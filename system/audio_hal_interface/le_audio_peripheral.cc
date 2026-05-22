@@ -20,16 +20,21 @@
 #include <base/memory/weak_ptr.h>
 #include <bluetooth/log.h>
 #include <bluetooth/sysprop.h>
+#include <com_android_bluetooth_flags.h>
 
+#include "audio_hal_interface/le_audio_peripheral_impl.h"
 #include "bta/le_audio/le_audio_types.h"
 #include "bta/le_audio/le_audio_utils.h"
+#include "hal_version_manager.h"
 #include "le_audio_software.h"
 
 namespace bluetooth::audio::le_audio {
-
-namespace {
 using namespace bluetooth::le_audio::codec_spec_caps;
 using namespace bluetooth::le_audio::types;
+
+// Do not test the legacy workaround
+#if !defined(UNIT_TESTS)
+namespace {
 
 static void EndpointConfigResponseLegacyBuilder(const std::vector<endpoint_config_req>& requests,
                                                 endpoint_config_rsp& result) {
@@ -318,7 +323,6 @@ private:
   StreamCallbacks legacy_callbacks_;
   base::WeakPtrFactory<PeripheralAudioInLegacyAdapter> weak_factory_{this};
 };
-}  // namespace
 
 class LegacyAudioProviderImpl : public IPeripheralAudioProvider {
 public:
@@ -328,18 +332,12 @@ public:
   std::vector<AudioHalCapability> GetProviderCapabilities() override {
     // This is a helper map to convert sample rate in hertz to a BAP-defined enum
     const std::map<uint32_t, uint16_t> sample_rate_map = {
-            {8000, kLeAudioSamplingFreq8000Hz},
-            {11025, kLeAudioSamplingFreq11025Hz},
-            {16000, kLeAudioSamplingFreq16000Hz},
-            {22050, kLeAudioSamplingFreq22050Hz},
-            {24000, kLeAudioSamplingFreq24000Hz},
-            {32000, kLeAudioSamplingFreq32000Hz},
-            {44100, kLeAudioSamplingFreq44100Hz},
-            {48000, kLeAudioSamplingFreq48000Hz},
-            {88200, kLeAudioSamplingFreq88200Hz},
-            {96000, kLeAudioSamplingFreq96000Hz},
-            {176400, kLeAudioSamplingFreq176400Hz},
-            {192000, kLeAudioSamplingFreq192000Hz},
+            {8000, kLeAudioSamplingFreq8000Hz},     {11025, kLeAudioSamplingFreq11025Hz},
+            {16000, kLeAudioSamplingFreq16000Hz},   {22050, kLeAudioSamplingFreq22050Hz},
+            {24000, kLeAudioSamplingFreq24000Hz},   {32000, kLeAudioSamplingFreq32000Hz},
+            {44100, kLeAudioSamplingFreq44100Hz},   {48000, kLeAudioSamplingFreq48000Hz},
+            {88200, kLeAudioSamplingFreq88200Hz},   {96000, kLeAudioSamplingFreq96000Hz},
+            {176400, kLeAudioSamplingFreq176400Hz}, {192000, kLeAudioSamplingFreq192000Hz},
             {384000, kLeAudioSamplingFreq384000Hz},
     };
 
@@ -434,17 +432,37 @@ public:
 private:
   bool is_playback_;
 };
+}  // namespace
+#endif  // UNIT_TESTS
 
 class PeripheralAudioProviderFactoryImpl : public IPeripheralAudioProviderFactory {
 public:
   std::unique_ptr<IPeripheralAudioProvider> GetPlaybackSessionAudioProvider() override {
+    const auto isPeripheralHalSupported =
+            (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) &&
+            (HalVersionManager::GetHalVersion() >= BluetoothAudioHalVersion::VERSION_AIDL_V6);
+#if !defined(UNIT_TESTS)
     // TODO: b/480075117 - Update once HAL adapter is ready
-    return std::make_unique<LegacyAudioProviderImpl>(true);
+    if (!isPeripheralHalSupported ||
+        !com::android::bluetooth::flags::leaudio_peripheral_use_dedicated_hal_client()) {
+      return std::make_unique<LegacyAudioProviderImpl>(true);
+    }
+#endif  // UNIT_TESTS
+    return std::make_unique<PeripheralAudioProviderImpl>(true);
   }
 
   std::unique_ptr<IPeripheralAudioProvider> GetRecordingSessionAudioProvider() override {
+    const auto isPeripheralHalSupported =
+            (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) &&
+            (HalVersionManager::GetHalVersion() >= BluetoothAudioHalVersion::VERSION_AIDL_V6);
+#if !defined(UNIT_TESTS)
     // TODO: b/480075117 - Update once HAL adapter is ready
-    return std::make_unique<LegacyAudioProviderImpl>(false);
+    if (!isPeripheralHalSupported ||
+        !com::android::bluetooth::flags::leaudio_peripheral_use_dedicated_hal_client()) {
+      return std::make_unique<LegacyAudioProviderImpl>(false);
+    }
+#endif  // UNIT_TESTS
+    return std::make_unique<PeripheralAudioProviderImpl>(false);
   }
 };
 
@@ -462,8 +480,21 @@ public:
   std::unique_ptr<IPeripheralAudioOut> AcquirePlaybackSession(
           const PeripheralStreamCallbacks& callbacks,
           common::MessageLoopThread* message_loop) override {
-    // TODO: b/480075117 - Update once HAL adapter is ready
-    return std::make_unique<PeripheralAudioOutLegacyAdapter>(callbacks, message_loop);
+    const auto isPeripheralHalSupported =
+            (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) &&
+            (HalVersionManager::GetHalVersion() >= BluetoothAudioHalVersion::VERSION_AIDL_V6);
+    log::debug("HAL version: {}, isPeripheralHalSupported: {}",
+               (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL)
+                       ? HalVersionManager::GetHalVersion().toString()
+                       : BluetoothAudioHalVersion::VERSION_UNAVAILABLE.toString(),
+               isPeripheralHalSupported);
+#if !defined(UNIT_TESTS)
+    if (!isPeripheralHalSupported ||
+        !com::android::bluetooth::flags::leaudio_peripheral_use_dedicated_hal_client()) {
+      return std::make_unique<PeripheralAudioOutLegacyAdapter>(callbacks, message_loop);
+    }
+#endif  // UNIT_TESTS
+    return std::make_unique<PeripheralAudioOutImpl>(callbacks, message_loop);
   }
 
   void ReleasePlaybackSession(std::unique_ptr<IPeripheralAudioOut> /*session*/) override {
@@ -473,8 +504,17 @@ public:
   std::unique_ptr<IPeripheralAudioIn> AcquireRecordingSession(
           const PeripheralStreamCallbacks& callbacks,
           common::MessageLoopThread* message_loop) override {
-    // TODO: b/480075117 - Update once HAL adapter is ready
-    return std::make_unique<PeripheralAudioInLegacyAdapter>(callbacks, message_loop);
+    const auto isPeripheralHalSupported =
+            (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) &&
+            (HalVersionManager::GetHalVersion() >= BluetoothAudioHalVersion::VERSION_AIDL_V6);
+#if !defined(UNIT_TESTS)
+    if (!isPeripheralHalSupported ||
+        !com::android::bluetooth::flags::leaudio_peripheral_use_dedicated_hal_client()) {
+      return std::make_unique<PeripheralAudioInLegacyAdapter>(callbacks, message_loop);
+    }
+#endif  // UNIT_TESTS
+
+    return std::make_unique<PeripheralAudioInImpl>(callbacks, message_loop);
   }
 
   void ReleaseRecordingSession(std::unique_ptr<IPeripheralAudioIn> /*session*/) override {

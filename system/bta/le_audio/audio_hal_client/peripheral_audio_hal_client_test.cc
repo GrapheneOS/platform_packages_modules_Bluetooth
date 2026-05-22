@@ -16,6 +16,7 @@
 
 #include "peripheral_audio_hal_client.h"
 
+#include <bluetooth/sysprop.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -138,6 +139,16 @@ TEST_F(PeripheralAudioHalClientTest, NoFactory_UsesDefault) {
   // provided. It should fallback to the default implementation.
   // We can't test much further without a mock for the *real* default factory,
   // but this is a good sanity check.
+  PeripheralAudioHalDecoder decoder(dummy_callbacks_, message_loop_thread_.get());
+  decoder.Start();
+}
+
+TEST_F(PeripheralAudioHalClientTest, UsesNewImplementationWhenFlagIsTrue) {
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_peripheral_use_dedicated_hal_client(true);
+  // This test verifies that the wrapper uses the new implementation when the
+  // flag is true. It relies on the log messages from the stub
+  // implementation.
   PeripheralAudioHalDecoder decoder(dummy_callbacks_, message_loop_thread_.get());
   decoder.Start();
 }

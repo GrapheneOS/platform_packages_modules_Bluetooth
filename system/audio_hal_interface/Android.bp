@@ -66,6 +66,7 @@ cc_library_static {
                 "hidl/hearing_aid_software_encoding_hidl.cc",
                 "hidl/le_audio_software_hidl.cc",
                 "le_audio_peripheral.cc",
+                "le_audio_peripheral_impl.cc",
                 "le_audio_software.cc",
             ],
         },
@@ -310,6 +311,43 @@ cc_test {
     header_libs: ["libbluetooth_headers"],
     cflags: [
         "-DBUILDCFG",
+    ],
+}
+
+// Bluetooth Audio client interface library unit tests
+cc_test {
+    name: "bluetooth-test-audio-hal-le-audio-peripheral",
+    test_suites: ["general-tests"],
+    host_supported: true,
+    defaults: [
+        "libbt_audio_hal_interface_test_defaults",
+        "mts_defaults",
+    ],
+    include_dirs: [
+        "packages/modules/Bluetooth/system/audio_hal_interface",
+        "packages/modules/Bluetooth/system/bta",
+    ],
+    srcs: [
+        ":TestCommonMockFunctions",
+        ":TestMockAudioHalInterface",
+        "aidl/le_audio_software_aidl.cc",
+        "aidl/le_audio_utils.cc",
+        "le_audio_peripheral.cc",
+        "le_audio_peripheral_unittest.cc",
+    ],
+    static_libs: [
+        "bluetooth_flags_c_lib_for_test",
+        "libbt-bta",
+        "libcutils",
+        "libgmock",
+        "libgtest",
+        "libosi_fake",
+        "server_configurable_flags",
+    ],
+    header_libs: ["libbluetooth_headers"],
+    cflags: [
+        "-DBUILDCFG",
+        "-DUNIT_TESTS",
     ],
 }
 

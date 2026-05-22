@@ -18,6 +18,7 @@
 
 #include <functional>
 #include <memory>
+#include <sstream>
 
 #include "bta/le_audio/ascs/ascs_types.h"
 #include "bta/le_audio/le_audio_types.h"
@@ -73,8 +74,18 @@ struct AudioHalCapability {
   uint16_t vendor_codec_id;
   /** Codec-specific capabilities (e.g., supported sampling frequencies). */
   std::vector<uint8_t> codec_spec_caps;
+  /** Vendor codec-specific capabilities (opaque data). */
+  std::vector<uint8_t> vendor_codec_spec_caps;
   /** Codec-specific metadata. */
   std::vector<uint8_t> metadata;
+  std::string toString() const {
+    std::stringstream ss;
+    ss << "coding_format: " << static_cast<int>(coding_format)
+       << ", vendor_company_id: " << vendor_company_id << ", vendor_codec_id: " << vendor_codec_id
+       << ", codec_spec_caps size: " << codec_spec_caps.size()
+       << ", metadata size: " << metadata.size();
+    return ss.str();
+  }
 };
 
 /**

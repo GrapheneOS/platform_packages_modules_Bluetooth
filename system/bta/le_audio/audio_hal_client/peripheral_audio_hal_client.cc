@@ -159,6 +159,12 @@ public:
     }
   }
 
+  void CancelStreamingRequest() {
+    if (session_) {
+      session_->CancelStreamingRequest();
+    }
+  }
+
   void OnAudioChannelParametersChanged(RawAddress pseudo_address, uint16_t cis_conn_handle,
                                        const audio_channel_info& channel_info) {
     /* Recompute the stream map and update HAL with the new mapping */
@@ -217,6 +223,12 @@ void PeripheralAudioHalDecoder::Stop() {
 void PeripheralAudioHalDecoder::ConfirmStreamingRequest() {
   if (pimpl_) {
     pimpl_->ConfirmStreamingRequest();
+  }
+}
+
+void PeripheralAudioHalDecoder::CancelStreamingRequest() {
+  if (pimpl_) {
+    pimpl_->CancelStreamingRequest();
   }
 }
 
@@ -301,6 +313,12 @@ public:
     }
   }
 
+  void CancelStreamingRequest() {
+    if (session_) {
+      session_->CancelStreamingRequest();
+    }
+  }
+
   void OnAudioChannelParametersChanged(RawAddress pseudo_address, uint16_t cis_conn_handle,
                                        const audio_channel_info& channel_info) {
     stream_manager_.OnAudioChannelParametersChanged(pseudo_address, cis_conn_handle, channel_info);
@@ -358,6 +376,12 @@ void PeripheralAudioHalEncoder::Stop() {
 void PeripheralAudioHalEncoder::ConfirmStreamingRequest() {
   if (pimpl_) {
     pimpl_->ConfirmStreamingRequest();
+  }
+}
+
+void PeripheralAudioHalEncoder::CancelStreamingRequest() {
+  if (pimpl_) {
+    pimpl_->CancelStreamingRequest();
   }
 }
 

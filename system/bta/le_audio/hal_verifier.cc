@@ -53,3 +53,8 @@ bool LeAudioHalVerifier::SupportsIsoParameterUpdate() {
   return bluetooth::audio::HalVersionManager::GetHalVersion() >=
          bluetooth::audio::BluetoothAudioHalVersion::VERSION_AIDL_V6;
 }
+
+bool LeAudioHalVerifier::SupportsLeAudioPeripheral() {
+  return bluetooth::audio::HalVersionManager::GetHalVersion() >=
+         bluetooth::audio::BluetoothAudioHalVersion::VERSION_AIDL_V6;
+}

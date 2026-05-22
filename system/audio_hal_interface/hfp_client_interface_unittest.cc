@@ -150,6 +150,16 @@ BluetoothAudioClientInterface::getLeAudioBroadcastConfiguration(
   return IBluetoothAudioProvider::LeAudioBroadcastConfigurationSetting();
 }
 
+std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
+                      LeAudioAseCodecConfiguredResponse>
+BluetoothAudioClientInterface::getLeAudioAseCodecConfiguredParameters(
+        const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
+        /*in_sinkAseConfiguration*/,
+        const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
+        /*in_sourceAseConfiguration*/) const {
+  return std::nullopt;
+}
+
 std::ostream& operator<<(std::ostream& os, const BluetoothAudioCtrlAck& /*ack*/) { return os; }
 
 namespace hfp {

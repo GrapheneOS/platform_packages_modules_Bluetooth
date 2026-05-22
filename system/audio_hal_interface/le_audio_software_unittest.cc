@@ -132,6 +132,14 @@ public:
               GetProviderInfo,
               ((bluetooth::audio::aidl::SessionType),
                (std::shared_ptr<bluetooth::audio::aidl::IBluetoothAudioProviderFactory>)));
+  MOCK_METHOD(
+          std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
+                                LeAudioAseCodecConfiguredResponse>,
+          getLeAudioAseCodecConfiguredParameters,
+          (const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&,
+           const std::vector<
+                   ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&),
+          (const));
 
   static void SetInstance(MockBluetoothAudioClientInterfaceAidl* ptr) { instance_ptr = ptr; }
 
@@ -464,6 +472,21 @@ BluetoothAudioClientInterface::getLeAudioBroadcastConfiguration(
   }
 
   return IBluetoothAudioProvider::LeAudioBroadcastConfigurationSetting();
+}
+
+std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
+                      LeAudioAseCodecConfiguredResponse>
+BluetoothAudioClientInterface::getLeAudioAseCodecConfiguredParameters(
+        const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
+                in_sinkAseConfiguration,
+        const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
+                in_sourceAseConfiguration) const {
+  auto instance = MockBluetoothAudioClientInterfaceAidl::GetInstance();
+  if (instance) {
+    return instance->getLeAudioAseCodecConfiguredParameters(in_sinkAseConfiguration,
+                                                            in_sourceAseConfiguration);
+  }
+  return std::nullopt;
 }
 
 std::ostream& operator<<(std::ostream& os, const BluetoothAudioCtrlAck& ack) {
