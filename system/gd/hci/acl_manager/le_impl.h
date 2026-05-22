@@ -1277,8 +1277,8 @@ public:
         break;
       default:
         // If we added to filter accept list then the arming of the le state machine
-        // must wait until the filter accept list command as completed
-        if (add_to_accept_list) {
+        // must wait until the filter accept list command has completed
+        if (add_to_accept_list && !already_in_accept_list) {
           arm_on_resume_ = true;
           log::debug("Deferred until filter accept list has completed");
         } else {

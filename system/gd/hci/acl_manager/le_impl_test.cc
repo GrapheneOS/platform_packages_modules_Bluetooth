@@ -1742,6 +1742,47 @@ TEST_F(LeImplTest, direct_connection_cancel_but_connected) {
   sync_handler();
 }
 
+TEST_F(LeImplTest, ReconnectWhenAlreadyInAcceptListAndDisarmed) {
+  set_random_device_address_policy();
+
+  hci::AddressWithType address({0x21, 0x22, 0x23, 0x24, 0x25, 0x26},
+                               AddressType::PUBLIC_DEVICE_ADDRESS);
+
+  // 1. Create connection first time.
+  le_impl_->create_le_connection(address, /*add_to_accept_list=*/true, /*is_direct=*/false,
+                                 /*prefer_relax_mode=*/false);
+
+  // Handle accept list addition
+  hci_layer_->GetCommand(OpCode::LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST);
+  hci_layer_->IncomingEvent(
+          LeAddDeviceToFilterAcceptListCompleteBuilder::Create(0x01, ErrorCode::SUCCESS));
+
+  // It should try to arm (create connection)
+  auto raw_create_connection = hci_layer_->GetCommand(OpCode::LE_CREATE_CONNECTION);
+  EXPECT_TRUE(raw_create_connection.IsValid());
+
+  // Simulate arming FAILURE
+  hci_layer_->IncomingEvent(LeCreateConnectionStatusBuilder::Create(
+          ErrorCode::CONNECTION_REJECTED_LIMITED_RESOURCES, 0x01));
+  sync_handler();
+
+  // Verify state is DISARMED, but device is still in accept list
+  ASSERT_EQ(ConnectabilityState::DISARMED, le_impl_->connectability_state_);
+  ASSERT_TRUE(le_impl_->is_device_in_accept_list(address));
+
+  // 2. Try to connect AGAIN to the same device (direct)
+  le_impl_->create_le_connection(address, /*add_to_accept_list=*/true, /*is_direct=*/true,
+                                 /*prefer_relax_mode=*/false);
+  sync_handler();
+
+  // We should see another LE_CREATE_CONNECTION command
+  auto raw_recreate_connection = hci_layer_->GetCommand(OpCode::LE_CREATE_CONNECTION);
+  EXPECT_TRUE(raw_recreate_connection.IsValid());
+
+  // State should be ARMING
+  EXPECT_EQ(ConnectabilityState::ARMING, le_impl_->connectability_state_);
+}
+
 }  // namespace acl_manager
 }  // namespace hci
 }  // namespace bluetooth
