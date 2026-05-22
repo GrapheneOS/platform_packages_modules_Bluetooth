@@ -33,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
@@ -54,6 +55,7 @@ class BluetoothMapServiceTest {
         doReturn(context.packageName).whenever(adapterService).packageName
         doReturn(context.packageManager).whenever(adapterService).packageManager
         doReturn(context.resources).whenever(adapterService).resources
+        doReturn(adapterService).whenever(adapterService).createAttributionContext(any())
 
         adapterService.mockGetSystemService<TelephonyManager>()
         adapterService.mockGetSystemService<AlarmManager>()

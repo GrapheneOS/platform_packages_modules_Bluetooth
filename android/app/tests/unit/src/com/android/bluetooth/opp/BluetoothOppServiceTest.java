@@ -85,6 +85,7 @@ public class BluetoothOppServiceTest {
         doReturn(mContext.getPackageManager()).when(mAdapterService).getPackageManager();
         doReturn(mContext.getResources()).when(mAdapterService).getResources();
         doReturn(mContext.getContentResolver()).when(mAdapterService).getContentResolver();
+        doReturn(mAdapterService).when(mAdapterService).createAttributionContext(anyString());
         doReturn(mPrefs).when(mAdapterService).getSharedPreferences(anyString(), anyInt());
 
         doAnswer(

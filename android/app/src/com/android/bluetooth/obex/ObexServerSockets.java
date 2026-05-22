@@ -121,7 +121,11 @@ public class ObexServerSockets {
         BluetoothServerSocket l2capSocket = null;
         boolean initSocketOK = false;
 
-        final var adapter = adapterService.getSystemService(BluetoothManager.class).getAdapter();
+        final var adapter =
+                adapterService
+                        .createAttributionContext("Bluetooth/OBEX")
+                        .getSystemService(BluetoothManager.class)
+                        .getAdapter();
 
         // It's possible that create will fail in some cases. retry for 10 times
         for (int i = 0; i < CREATE_RETRY_TIME; i++) {
