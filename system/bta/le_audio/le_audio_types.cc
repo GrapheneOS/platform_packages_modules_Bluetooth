@@ -577,6 +577,50 @@ uint8_t GetMaxCodecFramesPerSduFromPac(const acs_ac_record* pac) {
 }
 
 namespace types {
+std::ostream& operator<<(std::ostream& os, const ConfigIdState& state) {
+  switch (state) {
+    case ConfigIdState::UNKNOWN:
+      os << "UNKNOWN";
+      break;
+    case ConfigIdState::INITIAL:
+      os << "INITIAL";
+      break;
+    case ConfigIdState::CREATING:
+      os << "CREATING";
+      break;
+    case ConfigIdState::CREATED:
+      os << "CREATED";
+      break;
+    case ConfigIdState::PENDING_UPDATE:
+      os << "PENDING_UPDATE";
+      break;
+    case ConfigIdState::ACTIVE:
+      os << "ACTIVE";
+      break;
+    default:
+      os << "UNKNOWN_VALUE(" << static_cast<int>(state) << ")";
+      break;
+  }
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const ConfigIdEntry& entry) {
+  os << "{config_id: ";
+  if (entry.config_id) {
+    os << static_cast<int>(*entry.config_id);
+  } else {
+    os << "INVALID";
+  }
+  os << ", tl_group_id: ";
+  if (entry.tl_group_id == kInvalidTlGroupId) {
+    os << "INVALID";
+  } else {
+    os << static_cast<int>(entry.tl_group_id);
+  }
+  os << ", state: " << entry.state << "}";
+  return os;
+}
+
 std::ostream& operator<<(std::ostream& os, const CisState& state) {
   static const char* char_value_[5] = {"IDLE", "ASSIGNED", "CONNECTING", "CONNECTED",
                                        "DISCONNECTING"};

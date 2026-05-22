@@ -353,6 +353,9 @@ constexpr uint32_t kPresDelayNoPreference = 0x00000000;
 constexpr uint16_t kMaxTransportLatencyMin = 0x0005;
 constexpr uint16_t kMaxTransportLatencyMax = 0x0FA0;
 
+constexpr uint8_t kInvalidTlGroupId = 0xFF;
+constexpr uint8_t kMaxTlGroupCount = 32;
+
 enum class CigState : uint8_t { NONE, CREATING, CREATED, REMOVING, RECOVERING, RECONFIGURING };
 
 /* ASE states according to BAP defined state machine states */
@@ -372,6 +375,23 @@ enum class CisState {
   CONNECTING,
   CONNECTED,
   DISCONNECTING,
+};
+
+enum class ConfigIdState : uint8_t {
+  UNKNOWN = 0x00,
+  INITIAL,
+  CREATING,
+  CREATED,
+  PENDING_UPDATE,
+  ACTIVE,
+};
+
+struct ConfigIdEntry {
+  ConfigIdEntry()
+      : config_id(std::nullopt), tl_group_id(kInvalidTlGroupId), state(ConfigIdState::UNKNOWN) {}
+  std::optional<uint8_t> config_id;
+  uint8_t tl_group_id;
+  ConfigIdState state;
 };
 
 enum class DataPathState {
@@ -1288,6 +1308,8 @@ std::ostream& operator<<(std::ostream& os, const CigState& state);
 std::ostream& operator<<(std::ostream& os, const LeAudioCodecId& codec_id);
 std::ostream& operator<<(std::ostream& os, const LeAudioCoreCodecConfig& config);
 std::string contextTypeToStr(const LeAudioContextType& context);
+std::ostream& operator<<(std::ostream& os, const ConfigIdState& state);
+std::ostream& operator<<(std::ostream& os, const ConfigIdEntry& entry);
 std::ostream& operator<<(std::ostream& os, const LeAudioContextType& context);
 std::ostream& operator<<(std::ostream& os, const DataPathState& state);
 std::ostream& operator<<(std::ostream& os, const CisState& state);
@@ -1532,4 +1554,8 @@ struct formatter<bluetooth::le_audio::types::CisType>
 template <>
 struct formatter<bluetooth::le_audio::types::LeAudioConfigurationStrategy>
     : enum_formatter<bluetooth::le_audio::types::LeAudioConfigurationStrategy> {};
+template <>
+struct formatter<bluetooth::le_audio::types::ConfigIdState> : ostream_formatter {};
+template <>
+struct formatter<bluetooth::le_audio::types::ConfigIdEntry> : ostream_formatter {};
 }  // namespace std

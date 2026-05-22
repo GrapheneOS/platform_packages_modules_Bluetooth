@@ -65,6 +65,7 @@
 #include "codec_manager.h"
 #include "common/le_conn_params.h"
 #include "common/time_util.h"
+#include "config_id_manager.h"
 #include "content_control_id_keeper.h"
 #include "devices.h"
 #include "gmap_client.h"
@@ -122,6 +123,7 @@ using bluetooth::hci::iso_manager::IsoClientHandle;
 using bluetooth::hci::iso_manager::IsoManagerCallbacks;
 using bluetooth::hci::iso_manager::kInvalidIsoClientHandle;
 using bluetooth::le_audio::CodecManager;
+using bluetooth::le_audio::ConfigIdManager;
 using bluetooth::le_audio::ConnectionState;
 using bluetooth::le_audio::ContentControlIdKeeper;
 using bluetooth::le_audio::DeviceConnectState;
@@ -7607,6 +7609,7 @@ void LeAudioClient::Initialize(
 
   CodecManager::GetInstance()->Start(offloading_preference);
   ContentControlIdKeeper::GetInstance()->Start();
+  ConfigIdManager::GetInstance()->Start();
 
   callbacks_->OnInitialized();
 
@@ -7673,6 +7676,7 @@ void LeAudioClient::Cleanup(void) {
 
   CodecManager::GetInstance()->Stop();
   ContentControlIdKeeper::GetInstance()->Stop();
+  ConfigIdManager::GetInstance()->Stop();
   LeAudioGroupStateMachine::Cleanup();
   bluetooth::le_audio::AudioContextTypeManager::Cleanup();
 
