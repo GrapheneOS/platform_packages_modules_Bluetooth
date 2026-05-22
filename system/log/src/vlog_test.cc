@@ -50,7 +50,7 @@ TEST(BluetoothLogTest, verbose) {
   EXPECT_EQ(androidLogMessage->priority, ANDROID_LOG_VERBOSE);
   EXPECT_STREQ(androidLogMessage->tag, LOG_TAG);
   EXPECT_EQ(androidLogMessage->file, nullptr);
-  EXPECT_EQ(androidLogMessage->line, 0);
+  EXPECT_EQ(androidLogMessage->line, 0u);
   EXPECT_STREQ(androidLogMessage->message, "system/log/src/vlog_test.cc:47 TestBody: verbose test");
 }
 
@@ -63,7 +63,7 @@ TEST(BluetoothLogTest, debug) {
   EXPECT_EQ(androidLogMessage->priority, ANDROID_LOG_DEBUG);
   EXPECT_STREQ(androidLogMessage->tag, LOG_TAG);
   EXPECT_STREQ(androidLogMessage->file, nullptr);
-  EXPECT_EQ(androidLogMessage->line, 0);
+  EXPECT_EQ(androidLogMessage->line, 0u);
   EXPECT_STREQ(androidLogMessage->message, "system/log/src/vlog_test.cc:60 TestBody: debug test");
 }
 
@@ -76,7 +76,7 @@ TEST(BluetoothLogTest, info) {
   EXPECT_EQ(androidLogMessage->priority, ANDROID_LOG_INFO);
   EXPECT_STREQ(androidLogMessage->tag, LOG_TAG);
   EXPECT_STREQ(androidLogMessage->file, nullptr);
-  EXPECT_EQ(androidLogMessage->line, 0);
+  EXPECT_EQ(androidLogMessage->line, 0u);
   EXPECT_STREQ(androidLogMessage->message, "system/log/src/vlog_test.cc:73 TestBody: info test");
 }
 
@@ -89,7 +89,7 @@ TEST(BluetoothLogTest, warn) {
   EXPECT_EQ(androidLogMessage->priority, ANDROID_LOG_WARN);
   EXPECT_STREQ(androidLogMessage->tag, LOG_TAG);
   EXPECT_STREQ(androidLogMessage->file, nullptr);
-  EXPECT_EQ(androidLogMessage->line, 0);
+  EXPECT_EQ(androidLogMessage->line, 0u);
   EXPECT_STREQ(androidLogMessage->message, "system/log/src/vlog_test.cc:86 TestBody: warn test");
 }
 
@@ -102,7 +102,7 @@ TEST(BluetoothLogTest, error) {
   EXPECT_EQ(androidLogMessage->priority, ANDROID_LOG_ERROR);
   EXPECT_STREQ(androidLogMessage->tag, LOG_TAG);
   EXPECT_STREQ(androidLogMessage->file, nullptr);
-  EXPECT_EQ(androidLogMessage->line, 0);
+  EXPECT_EQ(androidLogMessage->line, 0u);
   EXPECT_STREQ(androidLogMessage->message, "system/log/src/vlog_test.cc:99 TestBody: error test");
 }
 

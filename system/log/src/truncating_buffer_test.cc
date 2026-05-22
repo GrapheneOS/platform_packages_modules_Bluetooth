@@ -25,7 +25,7 @@
 using namespace bluetooth::log_internal;
 
 TEST(TruncatingBufferTest, 1byte) {
-  EXPECT_EQ(sizeof("ab"), 3);
+  EXPECT_EQ(sizeof("ab"), 3u);
   truncating_buffer<2> buffer_1;
   truncating_buffer<3> buffer_2;
   std::format_to(std::back_insert_iterator(buffer_1), "ab");
@@ -35,7 +35,7 @@ TEST(TruncatingBufferTest, 1byte) {
 }
 
 TEST(TruncatingBufferTest, 2bytes) {
-  EXPECT_EQ(sizeof("αβ"), 5);
+  EXPECT_EQ(sizeof("αβ"), 5u);
   truncating_buffer<3> buffer_1;
   truncating_buffer<4> buffer_2;
   truncating_buffer<5> buffer_3;
@@ -48,7 +48,7 @@ TEST(TruncatingBufferTest, 2bytes) {
 }
 
 TEST(TruncatingBufferTest, 3bytes) {
-  EXPECT_EQ(sizeof("ພຮ"), 7);
+  EXPECT_EQ(sizeof("ພຮ"), 7u);
   truncating_buffer<4> buffer_1;
   truncating_buffer<5> buffer_2;
   truncating_buffer<6> buffer_3;
@@ -64,7 +64,7 @@ TEST(TruncatingBufferTest, 3bytes) {
 }
 
 TEST(TruncatingBufferTest, 4bytes) {
-  EXPECT_EQ(sizeof("𐎡𐎪"), 9);
+  EXPECT_EQ(sizeof("𐎡𐎪"), 9u);
   truncating_buffer<5> buffer_1;
   truncating_buffer<6> buffer_2;
   truncating_buffer<7> buffer_3;
