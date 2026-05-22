@@ -36,6 +36,7 @@
 #include "osi/include/alarm.h"
 #include "osi/include/fixed_queue.h"
 #include "osi/include/list.h"
+#include "stack/btm/btm_sec_int_types.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/hci_error_code.h"
@@ -544,7 +545,7 @@ public:
   uint16_t tx_data_len;            /* tx data length used in data length extension */
   fixed_queue_t* le_sec_pending_q;  // LE coc channels waiting for security check
                                     //   completion
-  uint8_t sec_act;
+  tBTM_SEC_ACTION sec_act;
 
   uint8_t conn_update_mask;
 
@@ -834,6 +835,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
 void l2c_link_sec_comp(RawAddress p_bda, tBT_TRANSPORT transport, void* p_ref_data,
                        tBTM_STATUS status);
 void l2c_link_adjust_chnl_allocation(void);
+void l2cble_update_sec_act(const RawAddress& bd_addr, tBTM_SEC_ACTION sec_act);
 
 #if (L2CAP_CONFORMANCE_TESTING == TRUE)
 /* Used only for conformance testing */

@@ -22,6 +22,7 @@
 
 #include <cstdint>
 
+#include "stack/btm/btm_sec_int_types.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/l2cap_acl_interface.h"
@@ -68,6 +69,6 @@ void l2c_packets_completed(uint16_t /* handle */, uint16_t /* num_sent */) {
   inc_func_call_count(__func__);
 }
 void l2c_pin_code_request(const RawAddress& /* bd_addr */) { inc_func_call_count(__func__); }
-void l2cble_update_sec_act(const RawAddress& /* bd_addr */, uint16_t /* sec_act */) {
+void l2cble_update_sec_act(const RawAddress& /* bd_addr */, tBTM_SEC_ACTION /* sec_act */) {
   inc_func_call_count(__func__);
 }

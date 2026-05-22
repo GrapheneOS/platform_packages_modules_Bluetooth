@@ -97,13 +97,13 @@ typedef struct tBTM_SEC_DEVCB {
 } tBTM_SEC_DEVCB;
 
 /* security action for L2CAP COC channels */
-#define BTM_SEC_OK 1
-#define BTM_SEC_ENCRYPT 2         /* encrypt the link with current key */
-#define BTM_SEC_ENCRYPT_NO_MITM 3 /* unauthenticated encryption or better */
-#define BTM_SEC_ENCRYPT_MITM 4    /* authenticated encryption */
-#define BTM_SEC_ENC_PENDING 5     /* wait for link encryption pending */
-
-typedef uint8_t tBTM_SEC_ACTION;
+enum class tBTM_SEC_ACTION : uint8_t {
+  OK = 1,
+  ENCRYPT = 2,         /* encrypt the link with current key */
+  ENCRYPT_NO_MITM = 3, /* unauthenticated encryption or better */
+  ENCRYPT_MITM = 4,    /* authenticated encryption */
+  ENC_PENDING = 5,     /* wait for link encryption pending */
+};
 
 namespace std {
 template <>

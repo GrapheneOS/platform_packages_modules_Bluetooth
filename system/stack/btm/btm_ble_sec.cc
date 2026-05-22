@@ -58,6 +58,7 @@
 #include "stack/include/l2cap_security_interface.h"
 #include "stack/include/smp_api.h"
 #include "stack/include/smp_api_types.h"
+#include "stack/l2cap/l2c_int.h"
 
 #ifdef TARGET_FLOSS
 #include <openssl/crypto.h>
@@ -411,7 +412,7 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool outgoing, const RawAd
     if ((security_required & BTM_SEC_OUT_FLAGS) == 0 &&
         (security_required & BTM_SEC_OUT_MITM) == 0) {
       log::info("No security required for outgoing connection");
-      return BTM_SEC_OK;
+      return tBTM_SEC_ACTION::OK;
     }
 
     if (security_required & BTM_SEC_OUT_MITM) {
@@ -420,7 +421,7 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool outgoing, const RawAd
   } else {
     if ((security_required & BTM_SEC_IN_FLAGS) == 0 && (security_required & BTM_SEC_IN_MITM) == 0) {
       log::verbose("No security required for incoming connection");
-      return BTM_SEC_OK;
+      return tBTM_SEC_ACTION::OK;
     }
 
     if (security_required & BTM_SEC_IN_MITM) {
@@ -433,11 +434,11 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool outgoing, const RawAd
   log::verbose("bdaddr:{} auth_req:{:#x} ble_sec_act:{}", bdaddr, auth_req, ble_sec_act);
 
   if (ble_sec_act == BTM_BLE_SEC_REQ_ACT_DISCARD) {
-    return BTM_SEC_ENC_PENDING;
+    return tBTM_SEC_ACTION::ENC_PENDING;
   }
 
   if (ble_sec_act == BTM_BLE_SEC_REQ_ACT_NONE) {
-    return BTM_SEC_OK;
+    return tBTM_SEC_ACTION::OK;
   }
 
   bool is_link_encrypted = get_security_client_interface().BTM_IsEncrypted(bdaddr, BT_TRANSPORT_LE);
@@ -445,23 +446,23 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool outgoing, const RawAd
 
   if (auth_req & BTM_LE_AUTH_REQ_MITM) {
     if (!is_key_mitm) {
-      return BTM_SEC_ENCRYPT_MITM;
+      return tBTM_SEC_ACTION::ENCRYPT_MITM;
     } else {
       if (is_link_encrypted) {
-        return BTM_SEC_OK;
+        return tBTM_SEC_ACTION::OK;
       } else {
-        return BTM_SEC_ENCRYPT;
+        return tBTM_SEC_ACTION::ENCRYPT;
       }
     }
   } else {
     if (is_link_encrypted) {
-      return BTM_SEC_OK;
+      return tBTM_SEC_ACTION::OK;
     } else {
-      return BTM_SEC_ENCRYPT_NO_MITM;
+      return tBTM_SEC_ACTION::ENCRYPT_NO_MITM;
     }
   }
 
-  return BTM_SEC_OK;
+  return tBTM_SEC_ACTION::OK;
 }
 
 /*******************************************************************************
@@ -515,32 +516,32 @@ tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, boo
   tBTM_BLE_SEC_ACT ble_sec_act = BTM_BLE_SEC_NONE;
 
   switch (sec_act) {
-    case BTM_SEC_OK:
+    case tBTM_SEC_ACTION::OK:
       log::debug("Security met");
       p_callback(bd_addr, BT_TRANSPORT_LE, p_ref_data, tBTM_STATUS::BTM_SUCCESS);
       break;
 
-    case BTM_SEC_ENCRYPT:
+    case tBTM_SEC_ACTION::ENCRYPT:
       log::debug("Encryption needs to be done");
       ble_sec_act = BTM_BLE_SEC_ENCRYPT;
       break;
 
-    case BTM_SEC_ENCRYPT_MITM:
+    case tBTM_SEC_ACTION::ENCRYPT_MITM:
       log::debug("Pairing with MITM needs to be done");
       ble_sec_act = BTM_BLE_SEC_ENCRYPT_MITM;
       break;
 
-    case BTM_SEC_ENCRYPT_NO_MITM:
+    case tBTM_SEC_ACTION::ENCRYPT_NO_MITM:
       log::debug("Pairing with No MITM needs to be done");
       ble_sec_act = BTM_BLE_SEC_ENCRYPT_NO_MITM;
       break;
 
-    case BTM_SEC_ENC_PENDING:
+    case tBTM_SEC_ACTION::ENC_PENDING:
       log::debug("Encryption pending");
       break;
   }
 
-  if (ble_sec_act == BTM_BLE_SEC_NONE && sec_act != BTM_SEC_ENC_PENDING) {
+  if (ble_sec_act == BTM_BLE_SEC_NONE && sec_act != tBTM_SEC_ACTION::ENC_PENDING) {
     return tBTM_STATUS::BTM_SUCCESS;
   }
 

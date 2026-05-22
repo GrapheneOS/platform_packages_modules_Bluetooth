@@ -1344,7 +1344,7 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
                             tBTM_STATUS btm_status) {
   tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bda, BT_TRANSPORT_LE);
   tL2CAP_SEC_DATA* p_buf = NULL;
-  uint8_t sec_act;
+  tBTM_SEC_ACTION sec_act;
 
   if (!p_lcb) {
     log::warn("security complete for unknown device. bda={}", bda);
@@ -1352,7 +1352,7 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
   }
 
   sec_act = p_lcb->sec_act;
-  p_lcb->sec_act = 0;
+  p_lcb->sec_act = tBTM_SEC_ACTION::OK;
 
   if (!fixed_queue_is_empty(p_lcb->le_sec_pending_q)) {
     p_buf = (tL2CAP_SEC_DATA*)fixed_queue_dequeue(p_lcb->le_sec_pending_q);
@@ -1365,7 +1365,7 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
       (*(p_buf->p_callback))(bda, BT_TRANSPORT_LE, p_buf->p_ref_data, btm_status);
       osi_free(p_buf);
     } else {
-      if (sec_act == BTM_SEC_ENCRYPT_MITM) {
+      if (sec_act == tBTM_SEC_ACTION::ENCRYPT_MITM) {
         if (btm_is_link_key_authed(bda, transport)) {
           (*(p_buf->p_callback))(bda, BT_TRANSPORT_LE, p_buf->p_ref_data, btm_status);
         } else {
@@ -1374,7 +1374,7 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
                                  tBTM_STATUS::BTM_FAILED_ON_SECURITY);
         }
       } else {
-        log::verbose("MITM Protection not required sec_act = {}", p_lcb->sec_act);
+        log::verbose("MITM Protection not required");
 
         (*(p_buf->p_callback))(bda, BT_TRANSPORT_LE, p_buf->p_ref_data, btm_status);
       }
