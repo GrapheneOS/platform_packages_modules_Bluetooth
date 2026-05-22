@@ -48,7 +48,10 @@ cc_library_static {
 
 cc_library_host_shared {
     name: "libasrc_resampler_test",
-    defaults: ["bluetooth_cflags"],
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     srcs: [
         ":TestMockMainShimEntry",
         "asrc/asrc_resampler_test.cc",
