@@ -1444,6 +1444,20 @@ struct AudioSetConfiguration {
     return sdu_intervals;
   }
 
+  BidirectionalPair<uint32_t> getSamplingFrequencyHz() const {
+    BidirectionalPair<uint32_t> sampling_frequency = {0, 0};
+    /* same sampling frequency is used for all the ASEs, just take first one */
+    if (!confs.sink.empty()) {
+      sampling_frequency.sink = confs.sink[0].codec.GetSamplingFrequencyHz();
+    }
+
+    if (!confs.source.empty()) {
+      sampling_frequency.source = confs.source[0].codec.GetSamplingFrequencyHz();
+    }
+
+    return sampling_frequency;
+  }
+
   BidirectionalPair<uint16_t> getMaxSdu() const {
     BidirectionalPair<uint16_t> max_sdu = {0, 0};
     /* same max_sdu is used for all the ASEs, just take first one */
