@@ -11,26 +11,51 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""GAP proxy module."""
 
-import sys
 from threading import Thread
-from time import sleep
+import time
+from typing import Any, Dict, Optional, Tuple
+
+import grpc
 
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
-from pandora.host_grpc import Host
-from pandora.host_pb2 import (DISCOVERABLE_GENERAL, DISCOVERABLE_LIMITED, NOT_CONNECTABLE,
-                              NOT_DISCOVERABLE, PUBLIC, RANDOM, DataTypes)
-from pandora.security_grpc import Security, SecurityStorage
-from pandora.security_pb2 import LE_LEVEL3, LEVEL1, LEVEL2, PairingEventAnswer
+from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora._utils import Stream, StreamStream
 from pandora.gatt_grpc import GATT
-from pandora.gatt_pb2 import (GattCharacteristicParams, GattServiceParams)
+from pandora.gatt_pb2 import GattCharacteristicParams, GattServiceParams
+from pandora.host_grpc import Host
+from pandora.host_pb2 import (
+    DISCOVERABLE_GENERAL,
+    DISCOVERABLE_LIMITED,
+    NOT_CONNECTABLE,
+    NOT_DISCOVERABLE,
+    PUBLIC,
+    RANDOM,
+    AdvertiseResponse,
+    Connection,
+    DataTypes,
+    ScanningResponse,
+)
+from pandora.security_grpc import Security, SecurityStorage
+from pandora.security_pb2 import LE_LEVEL3, LEVEL1, LEVEL2, PairingEvent, PairingEventAnswer
 
 
 class GAPProxy(ProfileProxy):
+    gatt: GATT
+    host: Host
+    security: Security
+    security_storage: SecurityStorage
+    rootcanal: RootCanal
+    connection: Optional[Connection]
+    pairing_events: Optional[StreamStream[PairingEventAnswer, PairingEvent]]
+    scan_responses: Optional[Stream[ScanningResponse]]
+    advertise: Optional[Stream[AdvertiseResponse]]
+    counter: int
+    cached_passkey: Optional[int]
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
         self.gatt = GATT(channel)
         self.host = Host(channel)
@@ -40,15 +65,15 @@ class GAPProxy(ProfileProxy):
 
         self.connection = None
         self.pairing_events = None
-        self.inquiry_responses = None
         self.scan_responses = None
+        self.advertise = None
 
         self.counter = 0
         self.cached_passkey = None
 
         self._auto_confirm_requests()
 
-    def test_started(self, test: str, description: str, pts_addr: bytes):
+    def test_started(self, test: str, description: str, pts_addr: bytes) -> str:
         if test in [
                 "GAP/CONN/CPUP/BV-06-C",
         ]:
@@ -67,8 +92,9 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_iut_send_hci_connect_request(self, test: str, pts_addr: bytes, **kwargs):
-        """
+    def TSC_MMI_iut_send_hci_connect_request(self, test: str, pts_addr: bytes,
+                                             **kwargs: Any) -> str:
+        r"""
         Please send an HCI connect request to establish a basic rate
         connection( after the IUT discovers the Lower Tester over BR and LE)?.
         """
@@ -95,7 +121,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_222(self, **kwargs):
+    def _mmi_222(self, **kwargs: Any) -> str:
         """
         Please initiate a BR/EDR security authentication and pairing with
         interaction of HCI commands.
@@ -109,10 +135,11 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_2001(self, passkey: str, **kwargs):
+    def _mmi_2001(self, passkey: str, **kwargs: Any) -> str:
         """
         Please verify the passKey is correct: (?P<passkey>[0-9]+)
         """
+        assert self.pairing_events is not None
 
         for event in self.pairing_events:
             assert event.numeric_comparison == int(passkey), (event, passkey)
@@ -122,7 +149,8 @@ class GAPProxy(ProfileProxy):
         assert False, "did not receive expected pairing event"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_connectable_undirected(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_connectable_undirected(self,
+                                                                         **kwargs: Any) -> str:
         """
         Please send a connectable undirected advertising report.
         """
@@ -138,7 +166,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_enter_handle_for_insufficient_authentication(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_enter_handle_for_insufficient_authentication(self, pts_addr: bytes,
+                                                                 **kwargs: Any) -> str:
         """
         Please enter the handle(2 octet) to the characteristic in the IUT
         database where Insufficient Authentication error will be returned :
@@ -160,10 +189,11 @@ class GAPProxy(ProfileProxy):
         return handle_format(response.service.characteristics[0].handle)
 
     @match_description
-    def TSC_MMI_the_security_id_is(self, pts_addr: bytes, passkey: str, **kwargs):
+    def TSC_MMI_the_security_id_is(self, pts_addr: bytes, passkey: str, **kwargs: Any) -> str:
         """
         The Secure ID is (?P<passkey>[0-9]*)
         """
+        assert self.pairing_events is not None
 
         for event in self.pairing_events:
             if event.address == pts_addr and event.passkey_entry_request:
@@ -173,7 +203,7 @@ class GAPProxy(ProfileProxy):
         assert False
 
     @assert_description
-    def TSC_MMI_iut_send_le_connect_request(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_send_le_connect_request(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please send an LE connect request to establish a connection.
         """
@@ -221,10 +251,11 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_enter_security_id(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_enter_security_id(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please enter Secure Id.
         """
+        assert self.pairing_events is not None
 
         if self.cached_passkey is not None:
             self.log(f"Returning cached passkey entry {self.cached_passkey}")
@@ -240,11 +271,13 @@ class GAPProxy(ProfileProxy):
         assert False
 
     @match_description
-    def TSC_MMI_iut_send_att_service_request(self, pts_addr: bytes, handle: str, **kwargs):
+    def TSC_MMI_iut_send_att_service_request(self, pts_addr: bytes, handle: str,
+                                             **kwargs: Any) -> str:
         r"""
         Please send an ATT service request - read or write request with handle
         (?P<handle>[0-9a-e]+) \(octet\).Discover services if needed.
         """
+        assert self.connection is not None
 
         self.gatt.ReadCharacteristicFromHandle(
             connection=self.connection,
@@ -257,7 +290,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_service_uuid(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_service_uuid(self, **kwargs: Any) -> str:
         """
         Please prepare IUT to send an advertising report with Service UUID.
         """
@@ -270,7 +303,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_local_name(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_local_name(self, **kwargs: Any) -> str:
         """
         Please prepare IUT to send an advertising report with Local Name.
         """
@@ -285,7 +318,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_flags(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_flags(self, **kwargs: Any) -> str:
         """
         Please prepare IUT to send an advertising report with Flags.
         """
@@ -301,7 +334,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_manufacturer_specific_data(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_manufacturer_specific_data(self,
+                                                                             **kwargs: Any) -> str:
         """
         Please prepare IUT to send an advertising report with Manufacture
         Specific Data.
@@ -315,7 +349,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_tx_power_level(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_tx_power_level(self, **kwargs: Any) -> str:
         """
         Please prepare IUT to send an advertising report with TX Power Level.
         """
@@ -327,7 +361,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_connectable(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_connectable(self, **kwargs: Any) -> str:
         """
         Please send a connectable advertising report.
         """
@@ -343,7 +377,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_ADV_IND(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_ADV_IND(self, **kwargs: Any) -> str:
         """
         Please send connectable undirected advertising report.
         """
@@ -359,7 +393,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_confirm_idle_mode_security_4(self, **kwargs):
+    def TSC_MMI_iut_confirm_idle_mode_security_4(self, **kwargs: Any) -> str:
         """
         Please confirm that IUT is in Idle mode with security mode 4. Press OK
         when IUT is ready to start device discovery.
@@ -368,8 +402,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_iut_start_general_inquiry_found(self, pts_addr: bytes, **kwargs):
-        """
+    def TSC_MMI_iut_start_general_inquiry_found(self, pts_addr: bytes, **kwargs: Any) -> str:
+        r"""
         Please start general inquiry. Click 'Yes' If IUT does discovers PTS and
         ready for PTS to initiate (a|LE) create connection otherwise click 'No'.
         """
@@ -383,7 +417,8 @@ class GAPProxy(ProfileProxy):
         assert False
 
     @assert_description
-    def TSC_MMI_iut_send_att_read_by_type_request_name_request(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_send_att_read_by_type_request_name_request(self, pts_addr: bytes,
+                                                               **kwargs: Any) -> str:
         """
         Please start the Name Discovery Procedure to retrieve Device Name from
         the PTS.
@@ -395,10 +430,12 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_iut_confirm_device_discovery(self, test: str, pts_addr: bytes, **kwargs):
-        """
+    def TSC_MMI_iut_confirm_device_discovery(self, test: str, pts_addr: bytes,
+                                             **kwargs: Any) -> str:
+        r"""
         Please confirm that IUT has discovered PTS and retrieved its name '?(?P<name>[a-zA-Z\-0-9]*)'?\.?
         """
+
         #Verifying if the BD Address matches in Inquiry
         inquiry_responses = self.host.Inquiry()
         for response in inquiry_responses:
@@ -409,7 +446,7 @@ class GAPProxy(ProfileProxy):
         assert False
 
     @assert_description
-    def TSC_MMI_check_if_iut_support_non_connectable_advertising(self, **kwargs):
+    def TSC_MMI_check_if_iut_support_non_connectable_advertising(self, **kwargs: Any) -> str:
         """
         Does the IUT have an ability to send non-connectable advertising report?
         """
@@ -418,7 +455,7 @@ class GAPProxy(ProfileProxy):
 
     @assert_description
     def TSC_MMI_iut_send_advertising_report_event_general_discoverable_ok_to_continue(
-            self, **kwargs):
+            self, **kwargs: Any) -> str:
         """
         Please prepare IUT into general discoverable mode and send an
         advertising report. Press OK to continue.
@@ -436,7 +473,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_general_discoverable_0203(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_general_discoverable_0203(self,
+                                                                            **kwargs: Any) -> str:
         """
         Please prepare IUT into general discoverable mode and send an
         advertising report using either non - directed advertising or
@@ -455,7 +493,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_enter_undirected_connectable_mode_non_discoverable_mode(self, **kwargs):
+    def TSC_MMI_iut_enter_undirected_connectable_mode_non_discoverable_mode(self,
+                                                                            **kwargs: Any) -> str:
         """
         Please prepare IUT into non-discoverable mode and send an advertising
         report using connectable undirected advertising.
@@ -470,7 +509,8 @@ class GAPProxy(ProfileProxy):
 
         return "OK"
 
-    def TSC_MMI_iut_send_advertising_report_event_general_discoverable_00(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_general_discoverable_00(self,
+                                                                          **kwargs: Any) -> str:
         """
         Please prepare IUT into general discoverable mode and send an
         advertising report using connectable undirected advertising.
@@ -486,7 +526,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_start_general_discovery(self, **kwargs):
+    def TSC_MMI_iut_start_general_discovery(self, **kwargs: Any) -> str:
         """
         Please start General Discovery. Press OK to continue.
         """
@@ -496,7 +536,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_start_limited_discovery(self, **kwargs):
+    def TSC_MMI_iut_start_limited_discovery(self, **kwargs: Any) -> str:
         """
         Please start Limited Discovery. Press OK to continue.
         """
@@ -506,10 +546,11 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_confirm_general_discovered_device(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_confirm_general_discovered_device(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please confirm that PTS is discovered.
         """
+        assert self.scan_responses is not None
 
         for response in self.scan_responses:
             assert response.HasField("public")
@@ -521,10 +562,11 @@ class GAPProxy(ProfileProxy):
         assert False
 
     @assert_description
-    def TSC_MMI_iut_confirm_limited_discovered_device(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_confirm_limited_discovered_device(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please confirm that PTS is discovered.
         """
+        assert self.scan_responses is not None
 
         for response in self.scan_responses:
             assert response.HasField("public")
@@ -536,15 +578,18 @@ class GAPProxy(ProfileProxy):
         assert False
 
     @assert_description
-    def TSC_MMI_iut_confirm_general_discovered_device_not_found(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_confirm_general_discovered_device_not_found(self, pts_addr: bytes,
+                                                                **kwargs: Any) -> str:
         """
         Please confirm that PTS is NOT discovered.
         """
+        assert self.scan_responses is not None
 
         discovered = False
 
-        def search():
+        def search() -> None:
             nonlocal discovered
+            assert self.scan_responses is not None
             for response in self.scan_responses:
                 assert response.HasField("public")
                 if (response.public == pts_addr and
@@ -563,20 +608,23 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_confirm_limited_discovered_device_not_found(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_confirm_limited_discovered_device_not_found(self, pts_addr: bytes,
+                                                                **kwargs: Any) -> str:
         """
         Please confirm that PTS is NOT discovered.
         """
+        assert self.scan_responses is not None
 
         discovered = False
 
-        def search():
+        def search() -> None:
             nonlocal discovered
+            assert self.scan_responses is not None
             for response in self.scan_responses:
                 assert response.HasField("public")
                 if (response.public == pts_addr and
                         response.data.le_discoverability_mode == DISCOVERABLE_LIMITED):
-                    self.inquiry_responses.cancel()
+                    self.scan_responses.cancel()
                     discovered = True
                     return
 
@@ -590,7 +638,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_non_discoverable(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_non_discoverable(self, **kwargs: Any) -> str:
         """
         Please prepare IUT into non-discoverable and non-connectable mode and
         send an advertising report.
@@ -604,7 +652,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_set_iut_in_bondable_mode(self, **kwargs):
+    def TSC_MMI_set_iut_in_bondable_mode(self, **kwargs: Any) -> str:
         """
         Please set IUT into bondable mode. Press OK to continue.
         """
@@ -612,11 +660,14 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_le_disconnect_request(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_send_le_disconnect_request(self, test: str, pts_addr: bytes,
+                                               **kwargs: Any) -> str:
         """
         Please send a disconnect request to terminate connection.
         """
+
         if not self.connection:
+            assert self.advertise is not None
             self.connection = next(self.advertise).connection
         try:
             self.host.Disconnect(connection=self.connection)
@@ -626,15 +677,16 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_iut_start_bonding_procedure_bondable(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_start_bonding_procedure_bondable(self, test: str, pts_addr: bytes,
+                                                      **kwargs: Any) -> str:
         """
         (Please start the Bonding Procedure in bondable mode.|Please configure the IUT into LE Security and start pairing process.)
         """
-
         if not self.pairing_events:
             self.pairing_events = self.security.OnPairing()
 
         if not self.connection:
+            assert self.advertise is not None
             self.connection = next(self.advertise).connection
 
         if test == "GAP/DM/BON/BV-01-C":
@@ -648,7 +700,7 @@ class GAPProxy(ProfileProxy):
             self.security.Secure(connection=self.connection, classic=LEVEL1)
         else:
 
-            def secure():
+            def secure() -> None:
                 self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
             Thread(target=secure).start()
@@ -656,7 +708,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_make_iut_connectable(self, **kwargs):
+    def TSC_MMI_make_iut_connectable(self, **kwargs: Any) -> str:
         """
         Please make IUT connectable. Press OK to continue.
         """
@@ -664,15 +716,14 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_start_general_discovery_DM(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_start_general_discovery_DM(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please start general discovery over BR/EDR and over LE. If IUT discovers
         PTS with both BR/EDR and LE method, press OK.
         """
-
         discovered_bredr = False
 
-        def search_bredr():
+        def search_bredr() -> None:
             nonlocal discovered_bredr
             inquiry_responses = self.host.Inquiry()
             for response in inquiry_responses:
@@ -686,7 +737,7 @@ class GAPProxy(ProfileProxy):
 
         discovered_le = False
 
-        def search_le():
+        def search_le() -> None:
             nonlocal discovered_le
             scan_responses = self.host.Scan()
             for event in scan_responses:
@@ -707,7 +758,7 @@ class GAPProxy(ProfileProxy):
 
         return "OK"
 
-    def TSC_MMI_make_iut_general_discoverable(self, test: str, **kwargs):
+    def TSC_MMI_make_iut_general_discoverable(self, test: str, **kwargs: Any) -> str:
         """
         Please make IUT general discoverable. Press OK to continue.
         """
@@ -729,7 +780,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_start_basic_rate_name_discovery_DM(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_start_basic_rate_name_discovery_DM(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please start device name discovery over BR/EDR . If IUT discovers PTS,
         press OK to continue.
@@ -744,7 +795,7 @@ class GAPProxy(ProfileProxy):
         assert False
 
     @assert_description
-    def TSC_MMI_make_iut_not_connectable(self, **kwargs):
+    def TSC_MMI_make_iut_not_connectable(self, **kwargs: Any) -> str:
         """
         Please make IUT not connectable. Press OK to continue.
         """
@@ -755,7 +806,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_make_iut_not_discoverable(self, **kwargs):
+    def TSC_MMI_make_iut_not_discoverable(self, **kwargs: Any) -> str:
         """
         Please make IUT not discoverable. Press OK to continue.
         """
@@ -766,7 +817,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_press_ok_to_disconnect(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_MMI_press_ok_to_disconnect(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please press ok to disconnect the link.
         """
@@ -774,7 +825,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_att_disconnect_request(self, **kwargs):
+    def TSC_MMI_iut_send_att_disconnect_request(self, **kwargs: Any) -> str:
         """
         Please send an ATT disconnect request to terminate an L2CAP channel.
         """
@@ -788,7 +839,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_start_bonding_procedure_non_bondable(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_start_bonding_procedure_non_bondable(self, pts_addr: bytes,
+                                                         **kwargs: Any) -> str:
         """
         Please start the Bonding Procedure in non-bondable mode.
         """
@@ -799,7 +851,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_le_connection_update_request_timeout(self, **kwargs):
+    def TSC_MMI_iut_send_le_connection_update_request_timeout(self, **kwargs: Any) -> str:
         """
         Please send an L2CAP Connection Parameter Update request using valid
         parameters and wait for TSPX_iut_connection_parameter_timeout 30000ms
@@ -809,7 +861,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_perform_direct_connection_establishment_procedure(self, **kwargs):
+    def TSC_MMI_iut_perform_direct_connection_establishment_procedure(self, **kwargs: Any) -> str:
         """
         Please prepare IUT into the Direct Connection Establishment Procedure.
         """
@@ -817,7 +869,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_perform_general_connection_establishment_procedure(self, **kwargs):
+    def TSC_MMI_iut_perform_general_connection_establishment_procedure(self, **kwargs: Any) -> str:
         """
         Please prepare IUT into the General Connection Establishment Procedure.
         Press ok to continue.
@@ -826,8 +878,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_iut_enter_non_connectable_mode(self, **kwargs):
-        """
+    def TSC_MMI_iut_enter_non_connectable_mode(self, **kwargs: Any) -> str:
+        r"""
         Please enter (Non-Connectable|non connectable) mode( and genrate advertising report event)?.
         """
 
@@ -841,7 +893,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_enter_non_connectable_mode_general_discoverable_mode(self, **kwargs):
+    def TSC_MMI_iut_enter_non_connectable_mode_general_discoverable_mode(self,
+                                                                         **kwargs: Any) -> str:
         """
         Please enter General Discoverable and Non-Connectable mode.
         """
@@ -852,7 +905,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_advertising_report_event_0203_general_discoverable(self, **kwargs):
+    def TSC_MMI_iut_send_advertising_report_event_0203_general_discoverable(self,
+                                                                            **kwargs: Any) -> str:
         """
         Please send non-connectable undirected advertising report or
         discoverable undirected advertising report with general discoverable
@@ -870,7 +924,7 @@ class GAPProxy(ProfileProxy):
 
     @assert_description
     def TSC_MMI_iut_send_advertising_report_event_non_discoverable_and_undirected_connectable(
-            self, **kwargs):
+            self, **kwargs: Any) -> str:
         """
         Please prepare IUT into non-discoverable and connectable mode and send
         an advertising report.
@@ -886,7 +940,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_enter_undirected_connectable_mode_general_discoverable_mode(self, **kwargs):
+    def TSC_MMI_iut_enter_undirected_connectable_mode_general_discoverable_mode(
+            self, **kwargs: Any) -> str:
         """
         Please prepare IUT into general discoverable mode and send an
         advertising report using connectable undirected advertising.
@@ -902,7 +957,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_wait_for_encryption_change_event(self, **kwargs):
+    def TSC_MMI_wait_for_encryption_change_event(self, **kwargs: Any) -> str:
         """
         Waiting for HCI_ENCRYPTION_CHANGE_EVENT...
         """
@@ -910,7 +965,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_enter_security_mode_4(self, **kwargs):
+    def TSC_MMI_iut_enter_security_mode_4(self, **kwargs: Any) -> str:
         """
         Please order the IUT to go in connectable mode and in security mode 4.
         Press OK to continue.
@@ -921,7 +976,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_251(self, **kwargs):
+    def _mmi_251(self, **kwargs: Any) -> str:
         """
         Please send L2CAP Connection Response to PTS.
         """
@@ -929,7 +984,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_230(self, **kwargs):
+    def _mmi_230(self, **kwargs: Any) -> str:
         """
         Please order the IUT to be in security mode 4. Press OK to make
         connection to Lower Tester.
@@ -938,7 +993,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_start_simple_pairing(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_start_simple_pairing(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please start simple pairing procedure.
         """
@@ -947,7 +1002,7 @@ class GAPProxy(ProfileProxy):
 
         return "OK"
 
-    def TSC_MMI_iut_send_l2cap_connect_request(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_send_l2cap_connect_request(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please initiate BR/EDR security authentication and pairing to establish
         a service level enforced security!
@@ -956,9 +1011,8 @@ class GAPProxy(ProfileProxy):
 
         Press OK to continue.
         """
-
-        def after_that():
-            sleep(5)
+        def after_that() -> None:
+            time.sleep(5)
             self.host.Connect(address=pts_addr)
 
         Thread(target=after_that).start()
@@ -966,7 +1020,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_confirm_lost_bond(self, **kwargs):
+    def TSC_MMI_iut_confirm_lost_bond(self, **kwargs: Any) -> str:
         """
         Please confirm that IUT has informed of a lost bond.
         """
@@ -974,7 +1028,8 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_att_connect_request(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_send_att_connect_request(self, test: str, pts_addr: bytes,
+                                             **kwargs: Any) -> str:
         """
         Please send an ATT connect request to establish an L2CAP channel.
         """
@@ -983,7 +1038,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_iut_send_ll_connection_update_request(self, **kwargs):
+    def TSC_MMI_iut_send_ll_connection_update_request(self, **kwargs: Any) -> str:
         """
         Please send a LL Connection Parameter Update request using valid
         parameters.
@@ -991,7 +1046,7 @@ class GAPProxy(ProfileProxy):
          0x0046
         value set in TSPX_conn_update_int_max
          0x0001 value set in
-        TSPX_conn_update_peripheral_latency and
+         TSPX_conn_update_peripheral_latency and
          0x01F4 value set in
         TSPX_conn_update_supervision_timeout)?
         """
@@ -999,7 +1054,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_le_connection_update_request(self, **kwargs):
+    def TSC_MMI_iut_send_le_connection_update_request(self, **kwargs: Any) -> str:
         """
         Please start a Connection Update procedure using valid parameters.
         With 0x0032 value set in TSPX_conn_update_int_min
@@ -1015,7 +1070,7 @@ class GAPProxy(ProfileProxy):
 
     @assert_description
     def TSC_MMI_iut_enter_handle_for_insufficient_authentication_or_insufficient_encryption(
-            self, **kwargs):
+            self, **kwargs: Any) -> str:
         """
         Please enter the handle to the characteristic in the IUT database where
         Insufficient Authentication or Insufficient Encryption error will be
@@ -1038,33 +1093,31 @@ class GAPProxy(ProfileProxy):
         return handle_format(response.service.characteristics[0].handle)
 
     @assert_description
-    def TSC_MMI_iut_remove_bonding(self, pts_addr: bytes, **kwargs):
+    def TSC_MMI_iut_remove_bonding(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please have Upper Tester remove the bonding information of the PTS.
         Press OK to continue.
         """
-
         self.security_storage.DeleteBond(public=pts_addr)
 
         return "OK"
 
     @assert_description
-    def _mmi_231(self, test: str, pts_addr: bytes, **kwargs):
+    def _mmi_231(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please start the Bonding Procedure in bondable mode.
         After Bonding
         Procedure is completed, please send a disconnect request to terminate
         connection.
         """
-
         if test != "GAP/SEC/SEM/BV-08-C":
             # we already started in the Connect MMI
             self.pairing_events = self.security.OnPairing()
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-        def after_that():
+        def after_that() -> None:
             self.host.WaitConnection()  # this really waits for bonding
-            sleep(1)
+            time.sleep(1)
             self.host.Disconnect(connection=self.connection)
 
         Thread(target=after_that).start()
@@ -1072,10 +1125,12 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_helper_do_not_find_confirm(self, pts_addr: bytes, passkey: str, **kwargs):
+    def TSC_MMI_helper_do_not_find_confirm(self, pts_addr: bytes, passkey: str,
+                                           **kwargs: Any) -> str:
         """
         Please confirm the following number matches IUT: (?P<passkey>[0-9]+).
         """
+        assert self.pairing_events is not None
 
         for event in self.pairing_events:
             if event.address == pts_addr and event.numeric_comparison == int(passkey):
@@ -1085,13 +1140,12 @@ class GAPProxy(ProfileProxy):
         assert False
 
     @assert_description
-    def _mmi_208(self, **kwargs):
+    def _mmi_208(self, **kwargs: Any) -> str:
         """
         Please configure the IUT into LE Security Mode 1 Level 4 and start
         pairing process.
         """
-
-        def secure():
+        def secure() -> None:
             self.pairing_events = self.security.OnPairing()
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
@@ -1100,7 +1154,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_252(self, **kwargs):
+    def _mmi_252(self, **kwargs: Any) -> str:
         """
         Please send L2CAP Connection Response with Security Blocked to PTS.
         """
@@ -1110,7 +1164,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_261(self, **kwargs):
+    def _mmi_261(self, **kwargs: Any) -> str:
         """
         Please bring IUT to Security Mode 4 level 2. Press OK to continue.
         """
@@ -1120,7 +1174,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_263(self, **kwargs):
+    def _mmi_263(self, **kwargs: Any) -> str:
         """
         Please bring IUT to Security Mode 4 level 4. Press OK to continue.
         """
@@ -1130,7 +1184,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_264(self, **kwargs):
+    def _mmi_264(self, **kwargs: Any) -> str:
         """
         Please send L2CAP Connection Request to PTS.
         """
@@ -1140,7 +1194,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_265(self, **kwargs):
+    def _mmi_265(self, **kwargs: Any) -> str:
         """
         Please initiate a link encryption with the Lower Tester.
         """
@@ -1150,7 +1204,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_273(self, **kwargs):
+    def _mmi_273(self, **kwargs: Any) -> str:
         """
         Please trigger channel creation. Expect to perform link encryption
         before channel creation.
@@ -1161,7 +1215,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_20001(self, **kwargs):
+    def _mmi_20001(self, **kwargs: Any) -> str:
         """
         Please prepare IUT into a connectable mode.
 
@@ -1179,7 +1233,7 @@ class GAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_20115(self, **kwargs):
+    def _mmi_20115(self, **kwargs: Any) -> str:
         """
         Please initiate a GATT disconnection to the PTS.
 
@@ -1192,9 +1246,8 @@ class GAPProxy(ProfileProxy):
 
         return "OK"
 
-    def _auto_confirm_requests(self, times=None):
-
-        def task():
+    def _auto_confirm_requests(self, times: Optional[int] = None) -> None:
+        def task() -> None:
             cnt = 0
             pairing_events = self.security.OnPairing()
             for event in pairing_events:
@@ -1206,5 +1259,5 @@ class GAPProxy(ProfileProxy):
         Thread(target=task).start()
 
 
-def handle_format(handle):
+def handle_format(handle: int) -> str:
     return hex(handle)[2:].zfill(4)
