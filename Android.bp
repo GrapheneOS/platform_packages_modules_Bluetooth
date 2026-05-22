@@ -120,6 +120,12 @@ bluetooth_tidy_checks = [
     // Memory Safety & Bug Prevention
     "bugprone-dangling-handle",
     "bugprone-use-after-move",
+    "clang-analyzer-core.*",
+
+    // TODO: remove the bypass and properly fix occurrences.
+    "-clang-analyzer-core.DivideZero",
+    // TODO: remove the bypass and properly fix occurrences.
+    "-clang-analyzer-core.NonNullParamChecker",
 
     // Checks for unused and missing includes.
     // Should be enabled as an alternative to IWYU, but currently generates

@@ -362,8 +362,8 @@ private:
     log::info("is_public={}, broadcast_name={}, public_features={}",
               is_public ? "public" : "non-public", broadcast_name, public_announcement.features);
     if (advertiser_if_ != nullptr) {
-      ::AdvertiseParameters adv_params;
-      ::PeriodicAdvertisingParameters periodic_params;
+      ::AdvertiseParameters adv_params = {};
+      ::PeriodicAdvertisingParameters periodic_params = {};
       std::vector<uint8_t> adv_data;
       std::vector<uint8_t> periodic_data;
 

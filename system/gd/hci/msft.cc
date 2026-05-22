@@ -76,11 +76,12 @@ struct MsftExtensionManager::impl {
 
     // The monitor state is 0x00 when the controller stops monitoring the device.
     if (view.GetMonitorState() == 0x00 || view.GetMonitorState() == 0x01) {
-      AdvertisingFilterOnFoundOnLostInfo on_found_on_lost_info;
-      on_found_on_lost_info.advertiser_address_type = view.GetAddressType();
-      on_found_on_lost_info.advertiser_address = view.GetBdAddr();
-      on_found_on_lost_info.advertiser_state = view.GetMonitorState();
-      on_found_on_lost_info.monitor_handle = view.GetMonitorHandle();
+      AdvertisingFilterOnFoundOnLostInfo on_found_on_lost_info = {
+              .monitor_handle = view.GetMonitorHandle(),
+              .advertiser_state = view.GetMonitorState(),
+              .advertiser_address = view.GetBdAddr(),
+              .advertiser_address_type = view.GetAddressType(),
+      };
       scanning_callbacks_->OnTrackAdvFoundLost(on_found_on_lost_info);
     } else {
       log::warn("The Microsoft vendor event monitor state is invalid.");

@@ -81,7 +81,7 @@ bool BtifConfigInterface::GetStr(const std::string& section, const std::string& 
   }
   // std::string::copy does not null-terminate resultant string by default
   // avoided using strlcpy to prevent extra dependency
-  *size_bytes = str->copy(value, (*size_bytes - 1));
+  *size_bytes = str->copy(value, *size_bytes - 1);
   value[*size_bytes] = '\0';
   *size_bytes += 1;
   return true;

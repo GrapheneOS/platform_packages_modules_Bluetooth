@@ -163,7 +163,7 @@ static sco_socket_t* sco_socket_establish_locked(bool is_listening, const RawAdd
   }
 
   socket = socket_new_from_fd(pair[1]);
-  if (!socket) {
+  if (socket == nullptr) {
     log::error("unable to allocate socket from file descriptor {}.", pair[1]);
     goto error;
   }

@@ -87,7 +87,7 @@ public:
     auto distance_measurement_sight_type = static_cast<DistanceMeasurementSightType>(sight_type);
     auto distance_measurement_location_type =
             static_cast<DistanceMeasurementLocationType>(location_type);
-    hci::Role local_hci_role;
+    hci::Role local_hci_role = hci::Role::CENTRAL;
     if (!get_security_client_interface().BTM_IsEncrypted(identity_addr, BT_TRANSPORT_LE) &&
         distance_measurement_method == DistanceMeasurementMethod::METHOD_CS) {
       if (retries < kMaxRetryCount) {
@@ -239,7 +239,7 @@ public:
   // Must be called from main_thread
   // Callbacks of bluetooth::ras::RasServerCallbacks
   void OnRasServerConnected(const RawAddress& identity_address) override {
-    hci::Role local_hci_role;
+    hci::Role local_hci_role = hci::Role::CENTRAL;
     uint16_t connection_handle = GetConnectionHandleAndRole(identity_address, &local_hci_role);
     bluetooth::shim::GetDistanceMeasurementManager()->HandleRasServerConnected(
             identity_address, connection_handle, local_hci_role);

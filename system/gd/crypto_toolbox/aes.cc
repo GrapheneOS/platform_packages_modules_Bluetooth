@@ -393,7 +393,7 @@ static void copy_and_key(void* d, const void* s, const void* k) {
 static void add_round_key(uint_8t d[N_BLOCK], const uint_8t k[N_BLOCK]) { xor_block(d, k); }
 
 static void shift_sub_rows(uint_8t st[N_BLOCK]) {
-  uint_8t tt;
+  uint_8t tt = 0;
 
   st[0] = s_box(st[0]);
   st[4] = s_box(st[4]);
@@ -421,7 +421,7 @@ static void shift_sub_rows(uint_8t st[N_BLOCK]) {
 }
 
 static void inv_shift_sub_rows(uint_8t st[N_BLOCK]) {
-  uint_8t tt;
+  uint_8t tt = 0;
 
   st[0] = is_box(st[0]);
   st[4] = is_box(st[4]);
@@ -574,7 +574,7 @@ return_type aes_set_key(const unsigned char key[], length_type keylen, aes_conte
 return_type aes_encrypt(const unsigned char in[N_BLOCK], unsigned char out[N_BLOCK],
                         const aes_context ctx[1]) {
   if (ctx->rnd) {
-    uint_8t s1[N_BLOCK], r;
+    uint_8t s1[N_BLOCK] = {0}, r;
     copy_and_key(s1, in, ctx->ksch);
 
     for (r = 1; r < ctx->rnd; ++r)
@@ -585,7 +585,7 @@ return_type aes_encrypt(const unsigned char in[N_BLOCK], unsigned char out[N_BLO
     }
 #else
     {
-      uint_8t s2[N_BLOCK];
+      uint_8t s2[N_BLOCK] = {0};
       mix_sub_columns(s2, s1);
       copy_and_key(s1, s2, ctx->ksch + r * N_BLOCK);
     }
@@ -623,7 +623,7 @@ return_type aes_cbc_encrypt(const unsigned char* in, unsigned char* out, int n_b
 return_type aes_decrypt(const unsigned char in[N_BLOCK], unsigned char out[N_BLOCK],
                         const aes_context ctx[1]) {
   if (ctx->rnd) {
-    uint_8t s1[N_BLOCK], r;
+    uint_8t s1[N_BLOCK] = {0}, r;
     copy_and_key(s1, in, ctx->ksch + ctx->rnd * N_BLOCK);
     inv_shift_sub_rows(s1);
 
@@ -635,7 +635,7 @@ return_type aes_decrypt(const unsigned char in[N_BLOCK], unsigned char out[N_BLO
     }
 #else
     {
-      uint_8t s2[N_BLOCK];
+      uint_8t s2[N_BLOCK] = {0};
       copy_and_key(s2, s1, ctx->ksch + r * N_BLOCK);
       inv_mix_sub_columns(s1, s2);
     }
@@ -747,7 +747,7 @@ static void update_decrypt_key_128(uint_8t k[N_BLOCK], uint_8t* rc) {
 
 void aes_decrypt_128(const unsigned char in[N_BLOCK], unsigned char out[N_BLOCK],
                      const unsigned char key[N_BLOCK], unsigned char o_key[N_BLOCK]) {
-  uint_8t s1[N_BLOCK], r, rc = 0x6c;
+  uint_8t s1[N_BLOCK] = {0}, r, rc = 0x6c;
   if (o_key != key) {
     block_copy(o_key, key);
   }
@@ -764,7 +764,7 @@ void aes_decrypt_128(const unsigned char in[N_BLOCK], unsigned char out[N_BLOCK]
   }
 #else
   {
-    uint_8t s2[N_BLOCK];
+    uint_8t s2[N_BLOCK] = {0};
     update_decrypt_key_128(o_key, &rc);
     copy_and_key(s2, s1, o_key);
     inv_mix_sub_columns(s1, s2);
@@ -889,7 +889,7 @@ static void update_decrypt_key_256(uint_8t k[2 * N_BLOCK], uint_8t* rc) {
 */
 void aes_decrypt_256(const unsigned char in[N_BLOCK], unsigned char out[N_BLOCK],
                      const unsigned char key[2 * N_BLOCK], unsigned char o_key[2 * N_BLOCK]) {
-  uint_8t s1[N_BLOCK], r, rc = 0x80;
+  uint_8t s1[N_BLOCK] = {0}, r, rc = 0x80;
 
   if (o_key != key) {
     block_copy(o_key, key);
@@ -912,7 +912,7 @@ void aes_decrypt_256(const unsigned char in[N_BLOCK], unsigned char out[N_BLOCK]
   }
 #else
   {
-    uint_8t s2[N_BLOCK];
+    uint_8t s2[N_BLOCK] = {0};
     if (r & 1) {
       update_decrypt_key_256(o_key, &rc);
       copy_and_key(s2, s1, o_key + 16);

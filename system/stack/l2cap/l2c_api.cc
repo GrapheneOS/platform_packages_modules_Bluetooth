@@ -871,7 +871,7 @@ std::vector<uint16_t> L2CA_ConnectCreditBasedReq(uint16_t psm, const RawAddress&
 
 bool L2CA_ReconfigCreditBasedConnsReq(const RawAddress& /* bda */, std::vector<uint16_t>& lcids,
                                       tL2CAP_LE_CFG_INFO* p_cfg) {
-  tL2C_CCB* p_ccb;
+  tL2C_CCB* p_ccb = nullptr;
 
   log::verbose("L2CA_ReconfigCreditBasedConnsReq()");
 
@@ -908,6 +908,11 @@ bool L2CA_ReconfigCreditBasedConnsReq(const RawAddress& /* bda */, std::vector<u
       return false;
     }
     p_ccb->reconfig_started = true;
+  }
+
+  if (!p_ccb) {
+    log::error("p_ccb is null");
+    return false;
   }
 
   tL2C_LCB* p_lcb = p_ccb->p_lcb;
