@@ -21,7 +21,9 @@
 #include <map>
 #include <mutex>
 
+namespace {
 std::mutex mutex_{};
+}  // namespace
 
 static std::map<std::string, int>& _get_func_call_count_map() {
   static std::map<std::string, int> mock_function_count_map;

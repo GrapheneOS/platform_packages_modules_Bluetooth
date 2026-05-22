@@ -91,6 +91,7 @@ def run(fix: bool, modules: List[str]):
         "libbtcore",
         "libbtdevice",
         "libbte",
+        "libbte-mock",
         "libbtif",
         "libosi",
     ]

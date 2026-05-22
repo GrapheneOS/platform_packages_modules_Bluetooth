@@ -56,6 +56,10 @@ cc_library_static {
 
 cc_library_static {
     name: "libbte-mock",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     host_supported: true,
     include_dirs: [
         "packages/modules/Bluetooth/system",
