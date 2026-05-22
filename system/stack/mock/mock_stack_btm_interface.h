@@ -96,6 +96,8 @@ public:
   MOCK_METHOD(tBTM_STATUS, BTM_SetEScoMode, (enh_esco_params_t* p_parms));
   MOCK_METHOD(tBTM_SCO_DEBUG_DUMP, BTM_GetScoDebugDump, ());
   MOCK_METHOD(bool, BTM_IsScoActiveByBdaddr, (const RawAddress& remote_bda));
+  MOCK_METHOD(bool, BTM_IsAgSwbSupported, ());
+  MOCK_METHOD(void, BTM_RegisterAgCallbacks, (const tHFP_AG_CALLBACKS* callbacks));
   MOCK_METHOD(tBTM_STATUS, BTM_ReadLocalDeviceName, (const char** p_name));
   MOCK_METHOD(tBTM_STATUS, BTM_SetLocalDeviceName, (const char* p_name));
   MOCK_METHOD(tBTM_STATUS, BTM_SetDeviceClass, (DEV_CLASS dev_class));

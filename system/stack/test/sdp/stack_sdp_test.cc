@@ -25,7 +25,6 @@
 #include <cstdint>
 #include <functional>
 
-#include "bta/ag/bta_ag_int.h"
 #include "bta/sys/bta_sys.h"
 #include "btif_status.h"
 #include "include/macros.h"
@@ -56,8 +55,6 @@ using ::testing::StrEq;
 using ::testing::StrictMock;
 using ::testing::Test;
 
-// TODO: remove dependency on BTA symbols.
-bool bta_ag_get_swb_supported() { return false; }
 void bta_sys_add_uuid(uint16_t) {}
 
 bluetooth::common::MessageLoopThread message_loop_thread("test message loop");

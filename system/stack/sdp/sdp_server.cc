@@ -36,9 +36,11 @@
 #include "device/include/interop_config.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
+#include "stack/btm/btm_sco.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
+#include "stack/include/btm_client_interface.h"
 #include "stack/include/sdp_api.h"
 #include "stack/include/sdpdefs.h"
 #include "stack/sdp/sdpint.h"
@@ -123,7 +125,7 @@ bool sdp_dynamic_change_hfp_version(const tSDP_ATTRIBUTE* p_attr,
       !(bluetooth::os::GetSystemPropertyBool("vendor.bt.pts.certification", false))) {
     return false;
   }
-  if (bta_ag_get_swb_supported() && is_allowlisted_1_9) {
+  if (get_btm_client_interface().sco.BTM_IsAgSwbSupported() && is_allowlisted_1_9) {
     p_attr->value_ptr[PROFILE_VERSION_POSITION] = HFP_PROFILE_MINOR_VERSION_9;
   } else {
     p_attr->value_ptr[PROFILE_VERSION_POSITION] = HFP_PROFILE_MINOR_VERSION_7;

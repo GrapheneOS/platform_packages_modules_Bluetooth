@@ -28,6 +28,7 @@
 #include "macros.h"
 #include "stack/btm/sco_pkt_status.h"
 #include "stack/include/btm_api_types.h"
+#include "stack/include/hfp_ag_callbacks.h"
 
 #define BTM_MSBC_CODE_SIZE 240
 #define BTM_LC3_CODE_SIZE 480
@@ -303,3 +304,6 @@ bool btm_peer_supports_esco_2m_phy(RawAddress remote_bda);
 bool btm_peer_supports_esco_3m_phy(RawAddress remote_bda);
 bool btm_peer_supports_esco_ev3(RawAddress remote_bda);
 void btm_sco_acl_removed(const RawAddress* bda);
+
+bool BTM_IsAgSwbSupported();
+void BTM_RegisterAgCallbacks(const tHFP_AG_CALLBACKS* callbacks);

@@ -30,6 +30,7 @@
 #include "stack/btm/btm_sco.h"
 #include "stack/btm/neighbor_inquiry.h"
 #include "stack/include/btm_ble_api_types.h"
+#include "stack/include/hfp_ag_callbacks.h"
 #include "stack/rnr/remote_name_request.h"
 
 using TimestampedStringCircularBuffer = bluetooth::common::TimestampedStringCircularBuffer;
@@ -99,6 +100,8 @@ public:
   *****************************************************/
   tBTM_INQUIRY_VAR_ST btm_inq_vars;
 
+  tHFP_AG_CALLBACKS ag_callbacks;
+
   /*****************************************************
   **      SCO Management
   *****************************************************/
@@ -129,6 +132,7 @@ public:
     memset(&ble_ctr_cb, 0, sizeof(ble_ctr_cb));
     memset(&cmn_ble_vsc_cb, 0, sizeof(cmn_ble_vsc_cb));
     memset(&btm_inq_vars, 0, sizeof(btm_inq_vars));
+    memset(&ag_callbacks, 0, sizeof(ag_callbacks));
     memset(&sco_cb, 0, sizeof(sco_cb));
 
     acl_cb_ = {};
