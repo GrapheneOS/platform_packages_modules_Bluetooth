@@ -162,3 +162,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "gatt_op_completion_during_discovery_fix"
+    namespace: "bluetooth"
+    description: "Forward application GATT operations completion during service discovery"
+    bug: "515606249"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
