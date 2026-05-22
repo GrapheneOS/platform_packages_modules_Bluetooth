@@ -672,7 +672,7 @@ impl Module for LeAudioModule {
             .is_some_and(|stream| stream.rx_state == StreamState::Enabled);
 
         if is_rx_enabled {
-            Service::iso_data_received(iso_data.connection_handle, iso_data.payload);
+            Service::iso_data_received(iso_data.connection_handle, data);
         } else {
             self.next().in_iso(data);
         }

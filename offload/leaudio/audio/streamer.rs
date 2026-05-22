@@ -176,20 +176,29 @@ impl IsoState {
         let mut channels_mask = 0;
 
         for s in src.iter() {
-            let idx = s.channel_allocation.trailing_zeros() as usize;
-            if idx >= 2 || channels_mask & s.channel_allocation != 0 {
+            let (idx, channels) = if s.channel_allocation == 0 {
+                if src.len() != 1 {
+                    return Err("Invalid channel allocation definition".to_string());
+                }
+                (0, 1)
+            } else {
+                (
+                    s.channel_allocation.trailing_zeros() as usize,
+                    s.channel_allocation.count_ones() as usize,
+                )
+            };
+
+            if idx >= 2
+                || (s.channel_allocation != 0 && (channels_mask & s.channel_allocation) != 0)
+            {
                 return Err("Invalid channel allocation definition".to_string());
             }
             channels_mask |= s.channel_allocation;
 
-            streams[idx] = IsoStream {
-                handle: s.handle,
-                channels: s.channel_allocation.count_ones() as usize,
-                ..Default::default()
-            }
+            streams[idx] = IsoStream { handle: s.handle, channels, ..Default::default() }
         }
 
-        if channels_mask != 0b11 {
+        if src.len() == 2 && channels_mask != 0b11 {
             return Err("Missing allocation for Left or Right channel".to_string());
         }
 
