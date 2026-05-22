@@ -138,6 +138,11 @@ public:
     // Shut down before deallocations to clear out any work to avoid use after frees.
     main_thread_ptr->ShutDown();
 
+    alarm_free(smp_cb.smp_rsp_timer_ent);
+    smp_cb.smp_rsp_timer_ent = nullptr;
+    alarm_free(smp_cb.delayed_auth_timer_ent);
+    smp_cb.delayed_auth_timer_ent = nullptr;
+
     delete main_thread_ptr;
     main_thread_ptr = nullptr;
 
