@@ -433,8 +433,8 @@ public class AdapterService extends Service {
         }
     }
 
-    // Keep a constructor for ActivityThread.handleCreateService
-    AdapterService() {
+    // Keep a public constructor for ActivityThread.handleCreateService
+    public AdapterService() {
         this(
                 Looper.getMainLooper(),
                 new AdapterNativeInterface(),

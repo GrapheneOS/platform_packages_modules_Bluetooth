@@ -99,7 +99,7 @@ public class NotificationHelperService extends Service {
                                     R.string.bluetooth_stays_on_title,
                                     R.string.bluetooth_stays_on_message_due_to_media));
 
-    // Keep a constructor for Android framework
+    // Keep a public constructor for Android framework
     public NotificationHelperService() {}
 
     @VisibleForTesting
