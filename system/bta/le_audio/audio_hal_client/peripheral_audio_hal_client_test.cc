@@ -205,3 +205,98 @@ TEST_F(PeripheralAudioHalClientTest, EncoderRemovingStreamUpdatesHal) {
 
   encoder.OnAudioChannelRemoved(test_address, cis_conn_handle);
 }
+
+TEST_F(PeripheralAudioHalClientTest, DecoderMultipleStreamsOnSingleDevice) {
+  // Expect factory call during construction of the decoder
+  EXPECT_CALL(mock_factory_, AcquirePlaybackSession(_, message_loop_thread_.get()));
+  PeripheralAudioHalDecoder decoder(dummy_callbacks_, message_loop_thread_.get(), &mock_factory_);
+  ASSERT_NE(mock_audio_out_, nullptr);
+
+  RawAddress test_address = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  const uint16_t cis_conn_handle_1 = 0x0005;
+  const uint16_t cis_conn_handle_2 = 0x0006;
+  audio_channel_info channel_info;
+  channel_info.address_with_type.bda = test_address;
+
+  // Add first stream
+  EXPECT_CALL(*mock_audio_out_, UpdateAudioConfigToHal(testing::Truly(
+                                        [](const ::bluetooth::le_audio::stream_config& config) {
+                                          return config.stream_map.size() == 1;
+                                        })));
+  decoder.OnAudioChannelParametersChanged(test_address, cis_conn_handle_1, channel_info);
+  EXPECT_EQ(decoder.GetStreamingDevices().size(), 1u);
+  EXPECT_EQ(decoder.GetStreamingDevices()[0], test_address);
+
+  // Add second stream
+  EXPECT_CALL(*mock_audio_out_, UpdateAudioConfigToHal(testing::Truly(
+                                        [](const ::bluetooth::le_audio::stream_config& config) {
+                                          return config.stream_map.size() == 2;
+                                        })));
+  decoder.OnAudioChannelParametersChanged(test_address, cis_conn_handle_2, channel_info);
+  EXPECT_EQ(decoder.GetStreamingDevices().size(), 1u);  // Only one unique device address
+  EXPECT_EQ(decoder.GetStreamingDevices()[0], test_address);
+
+  // Remove first stream -> device should STILL be in streaming list
+  EXPECT_CALL(*mock_audio_out_, UpdateAudioConfigToHal(testing::Truly(
+                                        [](const ::bluetooth::le_audio::stream_config& config) {
+                                          return config.stream_map.size() == 1;
+                                        })));
+  decoder.OnAudioChannelRemoved(test_address, cis_conn_handle_1);
+  EXPECT_EQ(decoder.GetStreamingDevices().size(), 1u);
+  EXPECT_EQ(decoder.GetStreamingDevices()[0], test_address);
+
+  // Remove second stream -> device should now be REMOVED from streaming list
+  EXPECT_CALL(*mock_audio_out_, UpdateAudioConfigToHal(testing::Truly(
+                                        [](const ::bluetooth::le_audio::stream_config& config) {
+                                          return config.stream_map.empty();
+                                        })));
+  decoder.OnAudioChannelRemoved(test_address, cis_conn_handle_2);
+  EXPECT_TRUE(decoder.GetStreamingDevices().empty());
+}
+
+TEST_F(PeripheralAudioHalClientTest, EncoderMultipleStreamsOnSingleDevice) {
+  EXPECT_CALL(mock_factory_, AcquireRecordingSession(_, message_loop_thread_.get()));
+  PeripheralAudioHalEncoder encoder(dummy_callbacks_, message_loop_thread_.get(), &mock_factory_);
+  ASSERT_NE(mock_audio_in_, nullptr);
+
+  RawAddress test_address = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  const uint16_t cis_conn_handle_1 = 0x0005;
+  const uint16_t cis_conn_handle_2 = 0x0006;
+  audio_channel_info channel_info;
+  channel_info.address_with_type.bda = test_address;
+
+  // Add first stream
+  EXPECT_CALL(*mock_audio_in_, UpdateAudioConfigToHal(testing::Truly(
+                                       [](const ::bluetooth::le_audio::stream_config& config) {
+                                         return config.stream_map.size() == 1;
+                                       })));
+  encoder.OnAudioChannelParametersChanged(test_address, cis_conn_handle_1, channel_info);
+  EXPECT_EQ(encoder.GetStreamingDevices().size(), 1u);
+  EXPECT_EQ(encoder.GetStreamingDevices()[0], test_address);
+
+  // Add second stream
+  EXPECT_CALL(*mock_audio_in_, UpdateAudioConfigToHal(testing::Truly(
+                                       [](const ::bluetooth::le_audio::stream_config& config) {
+                                         return config.stream_map.size() == 2;
+                                       })));
+  encoder.OnAudioChannelParametersChanged(test_address, cis_conn_handle_2, channel_info);
+  EXPECT_EQ(encoder.GetStreamingDevices().size(), 1u);
+  EXPECT_EQ(encoder.GetStreamingDevices()[0], test_address);
+
+  // Remove first stream
+  EXPECT_CALL(*mock_audio_in_, UpdateAudioConfigToHal(testing::Truly(
+                                       [](const ::bluetooth::le_audio::stream_config& config) {
+                                         return config.stream_map.size() == 1;
+                                       })));
+  encoder.OnAudioChannelRemoved(test_address, cis_conn_handle_1);
+  EXPECT_EQ(encoder.GetStreamingDevices().size(), 1u);
+  EXPECT_EQ(encoder.GetStreamingDevices()[0], test_address);
+
+  // Remove second stream
+  EXPECT_CALL(*mock_audio_in_, UpdateAudioConfigToHal(testing::Truly(
+                                       [](const ::bluetooth::le_audio::stream_config& config) {
+                                         return config.stream_map.empty();
+                                       })));
+  encoder.OnAudioChannelRemoved(test_address, cis_conn_handle_2);
+  EXPECT_TRUE(encoder.GetStreamingDevices().empty());
+}

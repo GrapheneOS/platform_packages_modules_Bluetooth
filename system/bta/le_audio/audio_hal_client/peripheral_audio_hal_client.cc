@@ -90,7 +90,15 @@ public:
     std::erase_if(stream_config_.stream_map, [cis_conn_handle](auto const& map_entry) {
       return map_entry.stream_handle == cis_conn_handle;
     });
-    std::erase(streaming_devices_, pseudo_address);
+
+    auto const has_more_streams =
+            std::any_of(stream_config_.stream_map.begin(), stream_config_.stream_map.end(),
+                        [&pseudo_address](auto const& map_entry) {
+                          return map_entry.address == pseudo_address;
+                        });
+    if (!has_more_streams) {
+      std::erase(streaming_devices_, pseudo_address);
+    }
   }
 
   const ::bluetooth::le_audio::stream_config& GetConfig() const { return stream_config_; }
