@@ -13,45 +13,48 @@
 # limitations under the License.
 
 import threading
+from typing import Any, Optional
 
+import grpc
 from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._modem import Modem
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
-from pandora.host_grpc import Host
-from pandora.host_pb2 import RANDOM
-from pandora.security_grpc import Security, SecurityStorage
-from pandora.security_pb2 import PairingEventAnswer, LE_LEVEL3
+from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
+from pandora.hfp_grpc import HFP
+from pandora.host_grpc import Host
+from pandora.host_pb2 import Connection, RANDOM
 from pandora.le_audio_grpc import LeAudio
 from pandora.le_audio_pb2 import RINGER_MODE_NORMAL, RINGER_MODE_SILENT
-from pandora.hfp_grpc import HFP
+from pandora.security_grpc import Security, SecurityStorage
+from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
 IXIT_PHONE_NUMBER = "+19991111234"
 
 
 class GTBSProxy(ProfileProxy):
 
-    def __init__(self, channel, rootcanal, modem):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal, modem: Modem) -> None:
         super().__init__(channel)
-        self.advertise = None
-        self.security_storage = SecurityStorage(channel)
-        self.rootcanal = rootcanal
-        self.gatt = GATT(channel)
-        self.host = Host(channel)
-        self.le_audio = LeAudio(channel)
-        self.security = Security(channel)
-        self.pairing_events = self.security.OnPairing()
-        self.discovered_services = None
-        self.connection = None
-        self.hfp = HFP(channel)
-        self.modem = modem
+        self.security_storage: SecurityStorage = SecurityStorage(channel)
+        self.rootcanal: RootCanal = rootcanal
+        self.gatt: GATT = GATT(channel)
+        self.host: Host = Host(channel)
+        self.le_audio: LeAudio = LeAudio(channel)
+        self.security: Security = Security(channel)
+        self.pairing_events: StreamStream[PairingEventAnswer,
+                                          PairingEvent] = self.security.OnPairing()
+        self.connection: Optional[Connection] = None
+        self.hfp: HFP = HFP(channel)
+        self.modem: Modem = modem
 
-    def test_started(self, test: str, **kwargs):
+    def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
         return "OK"
 
     @assert_description
-    def IUT_INITIATE_CONNECTION(self, test, pts_addr: bytes, **kwargs):
+    def IUT_INITIATE_CONNECTION(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please initiate a GATT connection to the PTS.
 
@@ -63,15 +66,16 @@ class GTBSProxy(ProfileProxy):
         self.security_storage.DeleteBond(public=pts_addr)
         self.connection = self.host.ConnectLE(own_address_type=RANDOM, public=pts_addr).connection
 
-        def secure():
+        def secure() -> None:
+            assert self.connection is not None
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
         threading.Thread(target=secure).start()
         return "OK"
 
     @match_description
-    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs):
-        """
+    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs: Any) -> str:
+        r"""
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]+).
         """
 
@@ -87,7 +91,7 @@ class GTBSProxy(ProfileProxy):
             f"Passkey {passkey} not matched with any pairing event for {pts_addr}.")
 
     @assert_description
-    def _mmi_101(self, **kwargs):
+    def _mmi_101(self, **kwargs: Any) -> str:
         """
         Please generate incoming call from the Server.
         """
@@ -98,7 +102,7 @@ class GTBSProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_SEND_NOTIFICATION(self, **kwargs):
+    def IUT_SEND_NOTIFICATION(self, **kwargs: Any) -> str:
         """
         Please send notifications for Characteristic '0x006F, 0x007A, 0x007D, '
         to the PTS.
@@ -107,8 +111,8 @@ class GTBSProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_118(self, test: str, characteristic_name: str, handle: str, **kwargs):
-        """
+    def _mmi_118(self, test: str, characteristic_name: str, handle: str, **kwargs: Any) -> str:
+        r"""
         Please update (?P<characteristic_name>.*) characteristic\(Handle = (?P<handle>\S*)\) and
         send a notification containing the updated value of the characteristic.
         """
