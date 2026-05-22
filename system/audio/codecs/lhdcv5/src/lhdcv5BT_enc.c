@@ -51,7 +51,8 @@ lhdc_abr_para_t handle_abr;
 /*******************************************************************************/
 #define ABR_MIN_STAGE_BITRATE 160  // min bitrate(kbps) used in auto_bitrate_adjust_table_...
 #define ABR_MAX_STAGE_BITRATE \
-  400  // max bitrate(kbps) (NOTE: must be smaller and equal to LHDC_ABR_MAX_BITRATE)
+  400                                    // max bitrate(kbps) (NOTE: must be smaller and equal to
+                                         // LHDC_ABR_MAX_BITRATE)
 #define ABR_UP_RATE_TIME_CNT 3000        // ABR bitrate upgrade checking interval (by tick count)
 #define ABR_DOWN_RATE_TIME_CNT 4         // ABR bitrate downgrade checking interval (by tick count)
 #define ABR_UP_QUEUE_LENGTH_THRESHOLD 1  // The threshold of ABR bitrate upgrade condition
@@ -105,7 +106,8 @@ static const char* rate_to_string(uint32_t q) {
 //----------------------------------------------------------------
 // lhdcv5_enc_abr_adjust_bitrate ()
 //
-// Adjust bit rate automatically according to number of packets in queue for LHDC 5.0 encoding
+// Adjust bit rate automatically according to number of packets in queue for
+// LHDC 5.0 encoding
 //  Parameter
 //    handle: a pointer to the resource allocated and is returned
 //        by function lhdcBT_get_handle ()
@@ -143,13 +145,17 @@ static int lhdcv5_enc_abr_adjust_bitrate(HANDLE_LHDC_BT handle, uint32_t queueLe
       // get last bitrate
       func_ret = lhdcv5_enc_ffi_get_last_bitrate(handle, &last_bitrate);
       if (func_ret != LHDC_FRET_SUCCESS) {
-        ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_get_last_bitrate error %d", func_ret);
+        ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_get_last_bitrate error "
+              "%d",
+              func_ret);
         goto fail;
       }
 
       func_ret = lhdcv5_enc_ffi_get_bitrate_index(handle, last_bitrate, &last_bitrate_inx);
       if (func_ret != LHDC_FRET_SUCCESS) {
-        ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_get_bitrate_index error %d", func_ret);
+        ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_get_bitrate_index "
+              "error %d",
+              func_ret);
         goto fail;
       }
 
@@ -158,7 +164,9 @@ static int lhdcv5_enc_abr_adjust_bitrate(HANDLE_LHDC_BT handle, uint32_t queueLe
 
       func_ret = lhdcv5_enc_ffi_get_bitrate_index(handle, new_bitrate, &new_bitrate_inx);
       if (func_ret != LHDC_FRET_SUCCESS) {
-        ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_get_bitrate_index error %d", func_ret);
+        ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_get_bitrate_index "
+              "error %d",
+              func_ret);
         goto fail;
       }
 
@@ -175,7 +183,9 @@ static int lhdcv5_enc_abr_adjust_bitrate(HANDLE_LHDC_BT handle, uint32_t queueLe
           new_abr_bitrate_inx < handle_abr.gABR_table_index) {
         func_ret = lhdcv5_enc_ffi_set_bitrate_index(handle, new_bitrate_inx, upd_qual_status);
         if (func_ret != LHDC_FRET_SUCCESS) {
-          ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_set_bitrate_index error %d", func_ret);
+          ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_set_bitrate_index "
+                "error %d",
+                func_ret);
           goto fail;
         }
 
@@ -205,12 +215,16 @@ static int lhdcv5_enc_abr_adjust_bitrate(HANDLE_LHDC_BT handle, uint32_t queueLe
       // get last bitrate and index
       func_ret = lhdcv5_enc_ffi_get_last_bitrate(handle, &last_bitrate);
       if (func_ret != LHDC_FRET_SUCCESS) {
-        ALOGE("[AUTO_BITRATE][ABR_ADJ](UP) lhdcv5_enc_ffi_get_last_bitrate error %d", func_ret);
+        ALOGE("[AUTO_BITRATE][ABR_ADJ](UP) lhdcv5_enc_ffi_get_last_bitrate error "
+              "%d",
+              func_ret);
         goto fail;
       }
       func_ret = lhdcv5_enc_ffi_get_bitrate_index(handle, last_bitrate, &last_bitrate_inx);
       if (func_ret != LHDC_FRET_SUCCESS) {
-        ALOGE("[AUTO_BITRATE][ABR_ADJ](UP) lhdcv5_enc_ffi_get_bitrate_index error %d", func_ret);
+        ALOGE("[AUTO_BITRATE][ABR_ADJ](UP) lhdcv5_enc_ffi_get_bitrate_index "
+              "error %d",
+              func_ret);
         goto fail;
       }
 
@@ -223,7 +237,9 @@ static int lhdcv5_enc_abr_adjust_bitrate(HANDLE_LHDC_BT handle, uint32_t queueLe
 
       func_ret = lhdcv5_enc_ffi_get_bitrate_index(handle, new_bitrate, &new_bitrate_inx);
       if (func_ret != LHDC_FRET_SUCCESS) {
-        ALOGE("[AUTO_BITRATE][ABR_ADJ](UP) lhdcv5_enc_ffi_get_bitrate_index error %d", func_ret);
+        ALOGE("[AUTO_BITRATE][ABR_ADJ](UP) lhdcv5_enc_ffi_get_bitrate_index "
+              "error %d",
+              func_ret);
         goto fail;
       }
 
@@ -240,7 +256,9 @@ static int lhdcv5_enc_abr_adjust_bitrate(HANDLE_LHDC_BT handle, uint32_t queueLe
           (new_abr_bitrate_inx > handle_abr.gABR_table_index)) {
         func_ret = lhdcv5_enc_ffi_set_bitrate_index(handle, new_bitrate_inx, upd_qual_status);
         if (func_ret != LHDC_FRET_SUCCESS) {
-          ALOGE("[AUTO_BITRATE][ABR_ADJ](UP) lhdcv5_enc_ffi_set_bitrate_index error %d", func_ret);
+          ALOGE("[AUTO_BITRATE][ABR_ADJ](UP) lhdcv5_enc_ffi_set_bitrate_index "
+                "error %d",
+                func_ret);
           goto fail;
         }
 
@@ -422,7 +440,9 @@ int32_t lhdcv5BT_set_bitrate(HANDLE_LHDC_BT handle, uint32_t bitrate_inx) {
 
       func_ret = lhdcv5_enc_ffi_get_bitrate_index(handle, target_bitrate, &target_bitrate_inx);
       if (func_ret != LHDC_FRET_SUCCESS) {
-        ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_get_bitrate_index error %d", func_ret);
+        ALOGE("[AUTO_BITRATE][ABR_ADJ](DN) lhdcv5_enc_ffi_get_bitrate_index "
+              "error %d",
+              func_ret);
         return LHDC_FRET_ERROR;
       }
 
@@ -557,7 +577,8 @@ int32_t lhdcv5BT_set_min_bitrate(HANDLE_LHDC_BT handle, uint32_t min_bitrate_inx
 //----------------------------------------------------------------
 // lhdcv5BT_adjust_bitrate () - ABR
 //
-// Adjust bit rate automatically according to number of packets in queue for LHDC 5.0 encoding
+// Adjust bit rate automatically according to number of packets in queue for
+// LHDC 5.0 encoding
 //  Parameter
 //    handle: a pointer to the resource allocated and is returned
 //        by function lhdcBT_get_handle ()
@@ -617,7 +638,6 @@ int32_t lhdcv5BT_adjust_bitrate(HANDLE_LHDC_BT handle, uint32_t queueLen) {
 int32_t lhdcv5BT_init_encoder(HANDLE_LHDC_BT handle, uint32_t sampling_freq,
                               uint32_t bits_per_sample, uint32_t bitrate_inx, uint32_t mtu,
                               uint32_t interval, [[maybe_unused]] uint32_t reserved) {
-  uint32_t abr_table_size = 0;
   int32_t func_ret = LHDC_FRET_SUCCESS;
 
   if (handle == NULL) {
@@ -690,7 +710,8 @@ int32_t lhdcv5BT_init_encoder(HANDLE_LHDC_BT handle, uint32_t sampling_freq,
 // Get number of samples per block for LHDC 5.0 encoder
 //  Parameter
 //    handle: a pointer to the resource allocated and is returned by function
-//    lhdcv5Bt_get_handle ()     samples_per_frame: number of samples per block returned
+//    lhdcv5Bt_get_handle ()     samples_per_frame: number of samples per block
+//    returned
 //
 //  Return
 //    LHDC_FRET_SUCCESS: succeed to get number of samples per block

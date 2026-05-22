@@ -93,6 +93,7 @@ def run(fix: bool, modules: List[str]):
         "libbte",
         "libbte-mock",
         "libbtif",
+        "liblhdcv5_encoder",
         "libosi",
     ]
 

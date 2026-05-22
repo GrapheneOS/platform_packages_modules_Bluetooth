@@ -38,6 +38,10 @@ rust_ffi_static {
 
 cc_library_static {
     name: "liblhdcv5_encoder",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     vendor_available: true,
     host_supported: true,
     export_include_dirs: [
