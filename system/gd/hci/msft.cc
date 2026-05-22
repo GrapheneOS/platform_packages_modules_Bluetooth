@@ -67,11 +67,12 @@ struct MsftExtensionManager::impl {
 
   ~impl() = default;
 
-  void handle_rssi_event(MsftRssiEventPayloadView /* view */) {
+  void handle_rssi_event(const MsftRssiEventPayloadView& /* view */) {
     log::warn("The Microsoft MSFT_RSSI_EVENT is not supported yet.");
   }
 
-  void handle_le_monitor_device_event(MsftLeMonitorDeviceEventPayloadView view) {
+  void handle_le_monitor_device_event(const MsftLeMonitorDeviceEventPayloadView& v) {
+    MsftLeMonitorDeviceEventPayloadView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
 
     if (scanning_callbacks_ == nullptr) {
@@ -96,7 +97,7 @@ struct MsftExtensionManager::impl {
     scanning_callbacks_->OnTrackAdvFoundLost(on_found_on_lost_info);
   }
 
-  void handle_msft_events(VendorSpecificEventView view) {
+  void handle_msft_events(const VendorSpecificEventView& view) {
     auto payload = view.GetPayload();
     for (size_t i = 0; i < msft_.prefix.size() - 1; i++) {
       if (msft_.prefix[i + 1] != payload[i]) {
@@ -249,7 +250,8 @@ struct MsftExtensionManager::impl {
    * Get the event prefix from the packet for configuring MSFT's
    * Vendor Specific events. Also get the MSFT supported features.
    */
-  void on_msft_read_supported_features_complete(CommandCompleteView view) {
+  void on_msft_read_supported_features_complete(const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = MsftReadSupportedFeaturesCommandCompleteView::Create(
             MsftCommandCompleteView::Create(view));
@@ -294,7 +296,8 @@ struct MsftExtensionManager::impl {
   }
 
   void on_msft_adv_monitor_add_complete(MsftAdvMonitorAddCallback msft_adv_monitor_add_cb,
-                                        CommandCompleteView view) {
+                                        const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view =
             MsftLeMonitorAdvCommandCompleteView::Create(MsftCommandCompleteView::Create(view));
@@ -310,7 +313,8 @@ struct MsftExtensionManager::impl {
   }
 
   void on_msft_adv_monitor_remove_complete(MsftAdvMonitorRemoveCallback msft_adv_monitor_remove_cb,
-                                           CommandCompleteView view) {
+                                           const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = MsftLeCancelMonitorAdvCommandCompleteView::Create(
             MsftCommandCompleteView::Create(view));
@@ -326,7 +330,8 @@ struct MsftExtensionManager::impl {
   }
 
   void on_msft_adv_monitor_enable_complete(MsftAdvMonitorEnableCallback msft_adv_monitor_enable_cb,
-                                           CommandCompleteView view) {
+                                           const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = MsftLeSetAdvFilterEnableCommandCompleteView::Create(
             MsftCommandCompleteView::Create(view));

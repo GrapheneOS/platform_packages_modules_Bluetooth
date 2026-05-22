@@ -234,7 +234,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     advertising_callbacks_ = advertising_callback;
   }
 
-  void multi_advertising_state_change(hci::VendorSpecificEventView event) {
+  void multi_advertising_state_change(const hci::VendorSpecificEventView& event) {
     auto view = hci::LEAdvertiseStateChangeEventView::Create(event);
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
 
@@ -265,7 +265,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     }
   }
 
-  void handle_event(LeMetaEventView event) {
+  void handle_event(const LeMetaEventView& event) {
     switch (event.GetSubeventCode()) {
       case hci::SubeventCode::SCAN_REQUEST_RECEIVED:
         log::info("Ignoring HCI Scan Request Received event");
@@ -1541,7 +1541,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
 
   AdvertisingApiType advertising_api_type_{0};
 
-  void on_read_advertising_physical_channel_tx_power(CommandCompleteView view) {
+  void on_read_advertising_physical_channel_tx_power(const CommandCompleteView& view) {
     auto complete_view = LeReadAdvertisingPhysicalChannelTxPowerCompleteView::Create(view);
     if (!complete_view.IsValid()) {
       auto payload = view.GetPayload();
@@ -1560,8 +1560,9 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
   }
 
   template <class View>
-  void on_set_advertising_enable_complete(bool enable, std::vector<EnabledSet> enabled_sets,
-                                          bool trigger_callbacks, CommandCompleteView view) {
+  void on_set_advertising_enable_complete(bool enable, const std::vector<EnabledSet>& enabled_sets,
+                                          bool trigger_callbacks, const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto complete_view = View::Create(view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
@@ -1613,7 +1614,8 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
   void on_set_extended_advertising_enable_complete(bool enable,
                                                    std::vector<EnabledSet> enabled_sets,
                                                    bool trigger_callbacks,
-                                                   CommandCompleteView view) {
+                                                   const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto complete_view = LeSetExtendedAdvertisingEnableCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
@@ -1664,7 +1666,9 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
   }
 
   template <class View>
-  void on_set_extended_advertising_parameters_complete(AdvertiserId id, CommandCompleteView view) {
+  void on_set_extended_advertising_parameters_complete(AdvertiserId id,
+                                                       const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto complete_view = LeSetExtendedAdvertisingParametersCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
@@ -1690,7 +1694,8 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
 
   template <class View>
   void on_set_periodic_advertising_enable_complete(bool enable, AdvertiserId id,
-                                                   CommandCompleteView view) {
+                                                   const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto complete_view = LeSetPeriodicAdvertisingEnableCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
@@ -1717,7 +1722,8 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
   template <class View>
   void on_set_advertising_set_random_address_complete(AdvertiserId advertiser_id,
                                                       AddressWithType address_with_type,
-                                                      CommandCompleteView view) {
+                                                      const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto complete_view = LeSetAdvertisingSetRandomAddressCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
@@ -1736,7 +1742,8 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
   }
 
   template <class View>
-  void check_status_with_id(bool send_callback, AdvertiserId id, CommandCompleteView view) {
+  void check_status_with_id(bool send_callback, AdvertiserId id, const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = View::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");

@@ -77,7 +77,7 @@ void bta_dm_acl_up(const AclLinkSpec& acl_link_spec, uint16_t acl_handle, bool l
 
 namespace bluetooth::headset {
   Interface* GetInterface();
-} //namespace bluetooth::headset
+  }  // namespace bluetooth::headset
 
 const tBTA_AG_RES_DATA tBTA_AG_RES_DATA::kEmpty = {};
 
@@ -684,13 +684,14 @@ protected:
 
     std::promise<void> configuration_promise;
     auto configuration_done = configuration_promise.get_future();
-    EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
-                EnqueueCommand(_, Matcher<ContextualOnceCallback<void(CommandCompleteView)>>(_)))
+    EXPECT_CALL(
+            *bluetooth::hci::testing::mock_hci_layer_,
+            EnqueueCommand(_, Matcher<ContextualOnceCallback<void(const CommandCompleteView&)>>(_)))
             .WillOnce(
                     // Replace with real PDL for 0xfc17
                     [&configuration_promise](
                             std::unique_ptr<CommandBuilder> cmd,
-                            ContextualOnceCallback<void(CommandCompleteView)> callback) {
+                            ContextualOnceCallback<void(const CommandCompleteView&)> callback) {
                       auto cmd_view = VendorCommandView::Create(
                               CommandView::Create(BuilderToView(std::move(cmd))));
                       EXPECT_TRUE(cmd_view.IsValid());
@@ -702,10 +703,11 @@ protected:
                       configuration_promise.set_value();
                     })
             .RetiresOnSaturation();
-    EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
-                EnqueueCommand(_, Matcher<ContextualOnceCallback<void(CommandCompleteView)>>(_)))
+    EXPECT_CALL(
+            *bluetooth::hci::testing::mock_hci_layer_,
+            EnqueueCommand(_, Matcher<ContextualOnceCallback<void(const CommandCompleteView&)>>(_)))
             .WillOnce([](std::unique_ptr<CommandBuilder> cmd,
-                         ContextualOnceCallback<void(CommandCompleteView)> callback) {
+                         ContextualOnceCallback<void(const CommandCompleteView&)> callback) {
               auto cmd_view = ControllerBqrView::Create(VendorCommandView::Create(
                       CommandView::Create(BuilderToView(std::move(cmd)))));
               EXPECT_TRUE(cmd_view.IsValid());
@@ -729,8 +731,9 @@ protected:
     auto set_promise = [&disable_promise]() { disable_promise.set_value(); };
     EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
                 UnregisterVendorSpecificEventHandler(VseSubeventCode::BQR_EVENT));
-    EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
-                EnqueueCommand(_, Matcher<ContextualOnceCallback<void(CommandCompleteView)>>(_)))
+    EXPECT_CALL(
+            *bluetooth::hci::testing::mock_hci_layer_,
+            EnqueueCommand(_, Matcher<ContextualOnceCallback<void(const CommandCompleteView&)>>(_)))
             .WillOnce(Invoke(set_promise))
             .RetiresOnSaturation();
     do_in_main_thread(BindOnce([]() { bluetooth::bqr::DisableBtQualityReport(); }));
@@ -739,7 +742,7 @@ protected:
     bluetooth::hci::testing::mock_hci_layer_.reset();
     BtifCoreWithControllerTest::TearDown();
   }
-  ContextualCallback<void(VendorSpecificEventView)> vse_callback_;
+  ContextualCallback<void(const VendorSpecificEventView&)> vse_callback_;
 };
 
 TEST_F(BtifCoreWithVendorSupportTest, configure_bqr_test) {}

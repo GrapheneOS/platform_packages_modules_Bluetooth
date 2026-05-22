@@ -375,11 +375,11 @@ void leConnectionSetPhy(const RawAddress& bd_addr, uint8_t tx_phys, uint8_t rx_p
   UINT8_TO_STREAM(pp, rx_phys);
   UINT16_TO_STREAM(pp, phy_options);
   btu_hcif_send_cmd_with_cb(HCI_BLE_SET_PHY, data, kLen,
-                            base::BindOnce([](bluetooth::hci::CommandCompleteView) {}));
+                            base::BindOnce([](const bluetooth::hci::CommandCompleteView&) {}));
 }
 
 static void read_phy_cb(base::OnceCallback<void(uint8_t tx_phy, uint8_t rx_phy, uint8_t status)> cb,
-                        bluetooth::hci::CommandCompleteView view) {
+                        const bluetooth::hci::CommandCompleteView& view) {
   auto complete_view = bluetooth::hci::LeReadPhyCompleteView::Create(view);
 
   bluetooth::log::assert_that(complete_view.IsValid(), "Invalid LeReadPhyCompleteView");

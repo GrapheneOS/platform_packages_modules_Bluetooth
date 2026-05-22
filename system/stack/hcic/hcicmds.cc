@@ -1313,7 +1313,7 @@ void btsnd_hcic_read_rssi(uint16_t handle) {
 }
 
 static void read_encryption_key_size_complete(ReadEncKeySizeCb cb,
-                                              bluetooth::hci::CommandCompleteView view) {
+                                              const bluetooth::hci::CommandCompleteView& view) {
   auto complete_view = bluetooth::hci::ReadEncryptionKeySizeCompleteView::Create(view);
   if (!complete_view.IsValid()) {
     bluetooth::log::error("Invalid ReadEncryptionKeySize command complete view");
@@ -1381,7 +1381,7 @@ void btsnd_hcic_write_pagescan_type(uint8_t type) {
 }
 
 static void btsnd_hcic_vendor_spec_complete(tBTM_VSC_CMPL_CB* p_vsc_cplt_cback, uint16_t opcode,
-                                            bluetooth::hci::CommandCompleteView view) {
+                                            const bluetooth::hci::CommandCompleteView& view) {
   /* If there was a callback address for vcs complete, call it */
   if (p_vsc_cplt_cback) {
     auto payload = view.GetPayload();

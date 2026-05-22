@@ -505,7 +505,7 @@ void DisableBtQualityReport() {
   to_bind_ = nullptr;
 }
 
-static void BqrVscCompleteCallback(hci::CommandCompleteView complete);
+static void BqrVscCompleteCallback(const hci::CommandCompleteView& complete);
 
 // Configure Bluetooth Quality Report setting to the Bluetooth controller.
 //
@@ -559,7 +559,7 @@ static void ConfigureBqrCmpl(uint32_t current_evt_mask);
 //
 // @param p_vsc_cmpl_params A pointer to the parameters contained in the vendor
 //   specific command complete event.
-static void BqrVscCompleteCallback(hci::CommandCompleteView complete) {
+static void BqrVscCompleteCallback(const hci::CommandCompleteView& complete) {
   std::vector<uint8_t> payload_vector{complete.GetPayload().begin(), complete.GetPayload().end()};
   tBTM_VSC_CMPL vsc_cmpl_params = {.opcode = static_cast<uint16_t>(complete.GetCommandOpCode()),
                                    .param_len = static_cast<uint16_t>(payload_vector.size()),
@@ -667,7 +667,7 @@ static void ConfigBqrA2dpScoThreshold() {
   shim::GetHciLayer()->EnqueueCommand(
           hci::CommandBuilder::Create(static_cast<hci::OpCode>(HCI_VS_HOST_LOG_OPCODE),
                                       std::move(payload)),
-          to_bind_->BindOnce([](hci::CommandCompleteView) {}));
+          to_bind_->BindOnce([](const hci::CommandCompleteView&) {}));
 }
 
 // Invoked on completion of Bluetooth Quality Report configuration. Then it will
@@ -1136,7 +1136,7 @@ BluetoothQualityReportInterface* getBluetoothQualityReportInterface() {
 }
 
 static void vendor_specific_event_callback(
-        hci::VendorSpecificEventView vendor_specific_event_view) {
+        const hci::VendorSpecificEventView& vendor_specific_event_view) {
   auto bqr = hci::BqrEventView::CreateOptional(vendor_specific_event_view);
   if (!bqr) {
     return;

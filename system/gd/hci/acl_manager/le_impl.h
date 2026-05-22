@@ -164,7 +164,7 @@ struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
     connections.reset();
   }
 
-  void on_le_event(LeMetaEventView event_packet) {
+  void on_le_event(const LeMetaEventView& event_packet) {
     SubeventCode code = event_packet.GetSubeventCode();
     switch (code) {
       case SubeventCode::CONNECTION_COMPLETE:
@@ -201,7 +201,7 @@ struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
               pending_connection_complete_events_.end()) {
             log::warn("Event already pending for handle: {}.", handle);
           }
-          pending_connection_complete_events_.emplace(handle, std::move(event_packet));
+          pending_connection_complete_events_.emplace(handle, event_packet);
           return;  // our work here is done, the event will be processed later
         }
 
@@ -419,7 +419,7 @@ public:
     direct_connect_remove(address_with_type);
   }
 
-  void on_le_connection_complete(LeMetaEventView packet) {
+  void on_le_connection_complete(const LeMetaEventView& packet) {
     ErrorCode status;
     Address address;
     AddressType peer_address_type;
@@ -668,7 +668,7 @@ public:
     }
   }
 
-  void on_le_connection_update_complete(LeMetaEventView view) {
+  void on_le_connection_update_complete(const LeMetaEventView& view) {
     auto complete_view = LeConnectionUpdateCompleteView::Create(view);
     if (!complete_view.IsValid()) {
       log::error("Received on_le_connection_update_complete with invalid packet");
@@ -686,7 +686,7 @@ public:
     });
   }
 
-  void on_le_phy_update_complete(LeMetaEventView view) {
+  void on_le_phy_update_complete(const LeMetaEventView& view) {
     auto complete_view = LePhyUpdateCompleteView::Create(view);
     if (!complete_view.IsValid()) {
       log::error("Received on_le_phy_update_complete with invalid packet");
@@ -722,7 +722,7 @@ public:
     });
   }
 
-  void on_data_length_change(LeMetaEventView view) {
+  void on_data_length_change(const LeMetaEventView& view) {
     auto data_length_view = LeDataLengthChangeView::Create(view);
     if (!data_length_view.IsValid()) {
       log::error("Invalid packet");
@@ -740,7 +740,7 @@ public:
     });
   }
 
-  void on_data_length_change_v2(LeMetaEventView view) {
+  void on_data_length_change_v2(const LeMetaEventView& view) {
     auto data_length_v2_view = LeDataLengthChangeV2View::Create(view);
     if (!data_length_v2_view.IsValid()) {
       log::error("Invalid packet");
@@ -755,7 +755,7 @@ public:
     });
   }
 
-  void on_remote_connection_parameter_request(LeMetaEventView view) {
+  void on_remote_connection_parameter_request(const LeMetaEventView& view) {
     auto request_view = LeRemoteConnectionParameterRequestView::Create(view);
     if (!request_view.IsValid()) {
       log::error("Invalid packet");
@@ -774,7 +774,7 @@ public:
                         });
   }
 
-  void on_le_subrate_change(LeMetaEventView view) {
+  void on_le_subrate_change(const LeMetaEventView& view) {
     auto subrate_change_view = LeSubrateChangeView::Create(view);
     if (!subrate_change_view.IsValid()) {
       log::error("Invalid packet");
@@ -999,7 +999,8 @@ public:
     }
   }
 
-  void on_extended_create_connection(CommandStatusView status) {
+  void on_extended_create_connection(const CommandStatusView& s) {
+    CommandStatusView status = s;  // Manual copy for IsValid
     log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
     log::assert_that(
             status.GetCommandOpCode() == OpCode::LE_EXTENDED_CREATE_CONNECTION,
@@ -1007,7 +1008,8 @@ public:
     update_connectability_state_after_armed(status.GetStatus());
   }
 
-  void on_create_connection(CommandStatusView status) {
+  void on_create_connection(const CommandStatusView& s) {
+    CommandStatusView status = s;  // Manual copy for IsValid
     log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
     log::assert_that(status.GetCommandOpCode() == OpCode::LE_CREATE_CONNECTION,
                      "assert failed: status.GetCommandOpCode() == OpCode::LE_CREATE_CONNECTION");
@@ -1480,7 +1482,7 @@ public:
     check_for_unregister();
   }
 
-  void on_create_connection_cancel_complete(CommandCompleteView view) {
+  void on_create_connection_cancel_complete(const CommandCompleteView& view) {
     auto complete_view = LeCreateConnectionCancelCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
     if (complete_view.GetStatus() != ErrorCode::SUCCESS) {

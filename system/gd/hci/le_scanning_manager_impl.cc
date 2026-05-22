@@ -255,7 +255,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     periodic_sync_manager_.SetScanningCallback(scanning_callbacks_);
   }
 
-  void handle_scan_results(LeMetaEventView event) {
+  void handle_scan_results(const LeMetaEventView& event) {
     auto const subevent_code = event.GetSubeventCode();
     switch (subevent_code) {
       case SubeventCode::ADVERTISING_REPORT:
@@ -392,7 +392,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void handle_directed_advertising_report(LeDirectedAdvertisingReportView /*event_view*/) {
+  void handle_directed_advertising_report(const LeDirectedAdvertisingReportView& /*event_view*/) {
     log::warn("HCI Directed Advertising Report events are not supported");
   }
 
@@ -1605,7 +1605,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
 
   bool is_ad_type_filter_supported() { return is_ad_type_filter_supported_; }
 
-  void on_set_scan_parameter_complete(CommandCompleteView view) {
+  void on_set_scan_parameter_complete(const CommandCompleteView& view) {
     auto const opcode = view.GetCommandOpCode();
     switch (opcode) {
       case (OpCode::LE_SET_SCAN_PARAMETERS): {
@@ -1637,7 +1637,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_advertising_filter_complete(CommandCompleteView view) {
+  void on_advertising_filter_complete(const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeAdvFilterCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1723,7 +1724,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_apcf_read_extended_features_complete(CommandCompleteView view) {
+  void on_apcf_read_extended_features_complete(const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeAdvFilterCompleteView::Create(view);
     if (!status_view.IsValid()) {
@@ -1751,7 +1753,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
             is_ad_type_filter_supported_, is_transport_discovery_data_filter_supported_);
   }
 
-  void on_batch_scan_complete(CommandCompleteView view) {
+  void on_batch_scan_complete(const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1763,7 +1766,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_batch_scan_enable_complete(CommandCompleteView view) {
+  void on_batch_scan_enable_complete(const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1778,7 +1782,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_batch_scan_disable_complete(CommandCompleteView view) {
+  void on_batch_scan_disable_complete(const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1790,7 +1795,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   }
 
   void on_batch_scan_read_result_complete(ScannerId scanner_id, uint16_t total_num_of_records,
-                                          CommandCompleteView view) {
+                                          const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1817,7 +1823,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_storage_threshold_breach(VendorSpecificEventView /* event */) {
+  void on_storage_threshold_breach(const VendorSpecificEventView& /* event */) {
     if (batch_scan_config_.ref_value == kInvalidScannerId) {
       log::warn("storage threshold was not set !!");
       return;
@@ -1826,7 +1832,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
             static_cast<int>(batch_scan_config_.ref_value));
   }
 
-  void on_advertisement_tracking(VendorSpecificEventView event) {
+  void on_advertisement_tracking(const VendorSpecificEventView& event) {
     auto view = LEAdvertisementTrackingEventView::Create(event);
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     uint8_t filter_index = view.GetApcfFilterIndex();

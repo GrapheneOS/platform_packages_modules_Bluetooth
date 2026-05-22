@@ -751,7 +751,7 @@ void LeAddressManager::ClearResolvingList() {
 }
 
 template <class View>
-void LeAddressManager::on_command_complete(CommandCompleteView view) {
+void LeAddressManager::on_command_complete(const CommandCompleteView& view) {
   auto op_code = view.GetCommandOpCode();
 
   auto complete_view = View::Create(view);
@@ -766,7 +766,8 @@ void LeAddressManager::on_command_complete(CommandCompleteView view) {
   }
 }
 
-void LeAddressManager::OnCommandComplete(bluetooth::hci::CommandCompleteView view) {
+void LeAddressManager::OnCommandComplete(const bluetooth::hci::CommandCompleteView& v) {
+  bluetooth::hci::CommandCompleteView view = v;  // Manual copy for IsValid
   if (!view.IsValid()) {
     log::error("Received command complete with invalid packet");
     return;

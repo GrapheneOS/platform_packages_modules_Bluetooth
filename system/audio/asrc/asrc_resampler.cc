@@ -178,7 +178,7 @@ public:
                               bluetooth::hci::ReadClockBuilder::Create(
                                       0, bluetooth::hci::WhichClock::LOCAL),
                               get_main_thread()->BindOnce(
-                                      [](bluetooth::hci::CommandCompleteView) {}));
+                                      [](const bluetooth::hci::CommandCompleteView&) {}));
                     },
                     nullptr),
             std::chrono::milliseconds(100));

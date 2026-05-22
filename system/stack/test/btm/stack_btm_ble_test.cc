@@ -335,7 +335,7 @@ TEST_F(StackBtmBleTest, BTM_SetBleDataLength_V2_HDT_Supported) {
   EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
               EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
                              ::testing::An<bluetooth::common::ContextualOnceCallback<void(
-                                     bluetooth::hci::CommandCompleteView)>>()))
+                                     const bluetooth::hci::CommandCompleteView&)>>()))
           .Times(1);
 
   // Execute test API
@@ -415,7 +415,7 @@ TEST_F(StackBtmBleTest, BTM_SetBleDataLength_V2_HDT_Not_Supported) {
   EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
               EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
                              ::testing::An<bluetooth::common::ContextualOnceCallback<void(
-                                     bluetooth::hci::CommandCompleteView)>>()))
+                                     const bluetooth::hci::CommandCompleteView&)>>()))
           .Times(1);
 
   // Execute test API

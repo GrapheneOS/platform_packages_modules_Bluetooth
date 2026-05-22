@@ -128,7 +128,7 @@ void RemoteNameRequestModuleImpl::actually_start_remote_name_request(
 }
 
 void RemoteNameRequestModuleImpl::on_start_remote_name_request_status(
-        Address address, CompletionCallback on_completion, CommandStatusView status) {
+        Address address, CompletionCallback on_completion, const CommandStatusView& status) {
   log::assert_that(requests_.contains(address), "assert failed: requests_.contains(address)");
   log::assert_that(status.GetCommandOpCode() == OpCode::REMOTE_NAME_REQUEST,
                    "assert failed: status.GetCommandOpCode() == OpCode::REMOTE_NAME_REQUEST");
@@ -154,7 +154,8 @@ void RemoteNameRequestModuleImpl::actually_cancel_remote_name_request(Address ad
   }
 }
 
-void RemoteNameRequestModuleImpl::on_remote_host_supported_features_notification(EventView view) {
+void RemoteNameRequestModuleImpl::on_remote_host_supported_features_notification(
+        const EventView& view) {
   auto packet = RemoteHostSupportedFeaturesNotificationView::Create(view);
   log::assert_that(packet.IsValid(), "assert failed: packet.IsValid()");
 
@@ -185,14 +186,14 @@ void RemoteNameRequestModuleImpl::completed(ErrorCode status, std::array<uint8_t
   }
 }
 
-void RemoteNameRequestModuleImpl::on_remote_name_request_complete(EventView view) {
+void RemoteNameRequestModuleImpl::on_remote_name_request_complete(const EventView& view) {
   auto packet = RemoteNameRequestCompleteView::Create(view);
   log::assert_that(packet.IsValid(), "Invalid packet");
   completed(packet.GetStatus(), packet.GetRemoteName(), packet.GetBdAddr());
 }
 
 void RemoteNameRequestModuleImpl::check_cancel_status(Address remote,
-                                                      CommandCompleteView complete) {
+                                                      const CommandCompleteView& complete) {
   auto packet = RemoteNameRequestCancelCompleteView::Create(complete);
   if (!packet.IsValid()) {
     completed(ErrorCode::UNSPECIFIED_ERROR, std::array<uint8_t, 248>{}, remote);

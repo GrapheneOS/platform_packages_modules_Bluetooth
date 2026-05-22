@@ -1499,7 +1499,8 @@ void L2CA_SetEcosystemBaseInterval(uint32_t base_interval) {
   log::info("base_interval: {}ms", base_interval);
   bluetooth::shim::GetHciLayer()->EnqueueCommand(
           bluetooth::hci::SetEcosystemBaseIntervalBuilder::Create(base_interval),
-          get_main_thread()->BindOnce([](bluetooth::hci::CommandCompleteView view) {
+          get_main_thread()->BindOnce([](const bluetooth::hci::CommandCompleteView& v) {
+            bluetooth::hci::CommandCompleteView view = v;  // Manual copy for IsValid
             ASSERT(view.IsValid());
             auto status_view = bluetooth::hci::SetEcosystemBaseIntervalCompleteView::Create(
                     bluetooth::hci::SetEcosystemBaseIntervalCompleteView::Create(view));

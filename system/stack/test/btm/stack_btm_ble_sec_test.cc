@@ -493,7 +493,7 @@ TEST_F(StackBtmBleSecTest, btm_send_start_encryption_command_helper_v2) {
   EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
               EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
                              ::testing::An<bluetooth::common::ContextualOnceCallback<void(
-                                     bluetooth::hci::CommandStatusView)>>()))
+                                     const bluetooth::hci::CommandStatusView&)>>()))
           .Times(1);
 
   bool start_enc_v1_called = false;
@@ -533,7 +533,7 @@ TEST_F(StackBtmBleSecTest, btm_send_start_encryption_command_helper_v1_fallback)
   EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
               EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
                              ::testing::An<bluetooth::common::ContextualOnceCallback<void(
-                                     bluetooth::hci::CommandStatusView)>>()))
+                                     const bluetooth::hci::CommandStatusView&)>>()))
           .Times(0);
 
   bool start_enc_v1_called = false;
@@ -573,7 +573,7 @@ TEST_F(StackBtmBleSecTest, btm_send_start_encryption_command_helper_v1_flag_disa
   EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
               EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
                              ::testing::An<bluetooth::common::ContextualOnceCallback<void(
-                                     bluetooth::hci::CommandStatusView)>>()))
+                                     const bluetooth::hci::CommandStatusView&)>>()))
           .Times(0);
 
   bool start_enc_v1_called = false;

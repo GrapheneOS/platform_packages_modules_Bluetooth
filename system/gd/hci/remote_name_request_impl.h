@@ -51,7 +51,6 @@ public:
   void ReportRemoteNameRequestCancellation(Address address) override;
 
 private:
-
   void ReportRemoteNameRequestCancellationImpl(Address address);
   void actually_start_remote_name_request(
           Address address, std::unique_ptr<RemoteNameRequestBuilder> request,
@@ -59,12 +58,12 @@ private:
           RemoteHostSupportedFeaturesCallback on_remote_host_supported_features_notification,
           std::shared_ptr<RemoteNameCallback> on_remote_name_complete_ptr);
   void on_start_remote_name_request_status(Address address, CompletionCallback on_completion,
-                                           CommandStatusView status);
+                                           const CommandStatusView& status);
   void actually_cancel_remote_name_request(Address address);
-  void on_remote_host_supported_features_notification(EventView view);
+  void on_remote_host_supported_features_notification(const EventView& view);
   void completed(ErrorCode status, std::array<uint8_t, 248> name, Address address);
-  void on_remote_name_request_complete(EventView view);
-  void check_cancel_status(Address remote, CommandCompleteView complete);
+  void on_remote_name_request_complete(const EventView& view);
+  void check_cancel_status(Address remote, const CommandCompleteView& complete);
 
   os::Handler* handler_;
   HciInterface& hci_layer_;
@@ -75,7 +74,6 @@ private:
     RemoteHostSupportedFeaturesCallback on_remote_host_supported_features_notification;
   };
   std::map<Address, RemoteNameCallbacks> requests_;
-
 };
 
 }  // namespace hci

@@ -102,7 +102,7 @@ public:
                                      Address peer_identity_address);
   void ClearFilterAcceptList();
   void ClearResolvingList();
-  void OnCommandComplete(CommandCompleteView view);
+  void OnCommandComplete(const CommandCompleteView& view);
   void PrepareToRotateAddress();
   PrivateAddressIntervalRange GetNextPrivateAddressIntervalRange(const std::string& client_name);
   void CheckAddressRotationHappenedInExpectedTimeInterval(
@@ -172,7 +172,7 @@ private:
   void handle_next_command();
   void check_cached_commands();
   template <class View>
-  void on_command_complete(CommandCompleteView view);
+  void on_command_complete(const CommandCompleteView& view);
 
   base::RepeatingCallback<void(std::unique_ptr<CommandBuilder>)> enqueue_command_;
   os::Handler* handler_;

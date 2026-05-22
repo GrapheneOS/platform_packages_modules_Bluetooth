@@ -38,7 +38,7 @@ std::vector<uint8_t> GetArbitraryBytes(FuzzedDataProvider* fdp);
   }
 
 template <typename TView>
-void InvokeIfValid(common::ContextualOnceCallback<void(TView)> callback,
+void InvokeIfValid(common::ContextualOnceCallback<void(const TView&)> callback,
                    std::vector<uint8_t> data) {
   auto packet = TView::FromBytes(data);
   if (!packet.IsValid()) {
@@ -50,7 +50,8 @@ void InvokeIfValid(common::ContextualOnceCallback<void(TView)> callback,
 }
 
 template <typename TView>
-void InvokeIfValid(common::ContextualCallback<void(TView)> callback, std::vector<uint8_t> data) {
+void InvokeIfValid(common::ContextualCallback<void(const TView&)> callback,
+                   std::vector<uint8_t> data) {
   auto packet = TView::FromBytes(data);
   if (!packet.IsValid()) {
     return;

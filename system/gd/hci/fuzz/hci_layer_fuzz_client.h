@@ -59,13 +59,13 @@ private:
     if (uses_command_status_or_complete(commandPacket.GetOpCode())) {
       interface->EnqueueCommand(
               TBUILDER::FromView(commandPacket),
-              handler_->BindOnce([](CommandStatusOrCompleteView /* status */) {}));
+              handler_->BindOnce([](const CommandStatusOrCompleteView& /* status */) {}));
     } else if (uses_command_status(commandPacket.GetOpCode())) {
       interface->EnqueueCommand(TBUILDER::FromView(commandPacket),
-                                handler_->BindOnce([](CommandStatusView /* status */) {}));
+                                handler_->BindOnce([](const CommandStatusView& /* status */) {}));
     } else {
       interface->EnqueueCommand(TBUILDER::FromView(commandPacket),
-                                handler_->BindOnce([](CommandCompleteView /* status */) {}));
+                                handler_->BindOnce([](const CommandCompleteView& /* status */) {}));
     }
   }
 

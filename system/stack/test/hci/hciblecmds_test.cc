@@ -39,13 +39,14 @@ class BtuHcifMock {
 public:
   MOCK_METHOD(void, btu_hcif_send_cmd_with_cb,
               (uint16_t opcode, uint8_t* params, uint8_t params_len,
-               base::OnceCallback<void(bluetooth::hci::CommandCompleteView)> cb));
+               base::OnceCallback<void(const bluetooth::hci::CommandCompleteView&)> cb));
 };
 
 std::unique_ptr<BtuHcifMock> g_btu_hcif_mock;
 
-void btu_hcif_send_cmd_with_cb(uint16_t opcode, uint8_t* params, uint8_t params_len,
-                               base::OnceCallback<void(bluetooth::hci::CommandCompleteView)> cb) {
+void btu_hcif_send_cmd_with_cb(
+        uint16_t opcode, uint8_t* params, uint8_t params_len,
+        base::OnceCallback<void(const bluetooth::hci::CommandCompleteView&)> cb) {
   if (g_btu_hcif_mock) {
     g_btu_hcif_mock->btu_hcif_send_cmd_with_cb(opcode, params, params_len, std::move(cb));
   }

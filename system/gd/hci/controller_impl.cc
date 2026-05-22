@@ -327,7 +327,7 @@ struct ControllerImpl::impl {
 
   ~impl() { hci_ = nullptr; }
 
-  void NumberOfCompletedPackets(EventView event) {
+  void NumberOfCompletedPackets(const EventView& event) {
     if (!acl_credits_callback_) {
       log::warn("Received event when AclManager is not listening");
       return;
@@ -364,14 +364,14 @@ struct ControllerImpl::impl {
     acl_monitor_credits_callback_ = {};
   }
 
-  void write_secure_connections_host_support_complete_handler(CommandCompleteView view) {
+  void write_secure_connections_host_support_complete_handler(const CommandCompleteView& view) {
     auto complete_view = WriteSecureConnectionsHostSupportCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
   }
 
-  void read_cis_update_capabilities_handler(CommandCompleteView view) {
+  void read_cis_update_capabilities_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadCisUpdateCapabilitiesCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -385,7 +385,7 @@ struct ControllerImpl::impl {
     cis_max_configs_count_ = complete_view.GetMaxConfigsLocal();
   }
 
-  void read_local_version_information_complete_handler(CommandCompleteView view) {
+  void read_local_version_information_complete_handler(const CommandCompleteView& view) {
     auto complete_view = ReadLocalVersionInformationCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -400,7 +400,7 @@ struct ControllerImpl::impl {
             local_version_information_.hci_revision_);
   }
 
-  void read_local_supported_commands_complete_handler(CommandCompleteView view) {
+  void read_local_supported_commands_complete_handler(const CommandCompleteView& view) {
     auto complete_view = ReadLocalSupportedCommandsCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -415,7 +415,7 @@ struct ControllerImpl::impl {
   }
 
   void read_local_extended_features_complete_handler(std::promise<void> promise,
-                                                     CommandCompleteView view) {
+                                                     const CommandCompleteView& view) {
     auto complete_view = ReadLocalExtendedFeaturesCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -444,7 +444,7 @@ struct ControllerImpl::impl {
     }
   }
 
-  void read_buffer_size_complete_handler(CommandCompleteView view) {
+  void read_buffer_size_complete_handler(const CommandCompleteView& view) {
     auto complete_view = ReadBufferSizeCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -456,7 +456,8 @@ struct ControllerImpl::impl {
     sco_buffers_ = complete_view.GetTotalNumSynchronousDataPackets();
   }
 
-  void read_controller_mac_address_handler(std::promise<void> promise, CommandCompleteView view) {
+  void read_controller_mac_address_handler(std::promise<void> promise,
+                                           const CommandCompleteView& view) {
     auto complete_view = ReadBdAddrCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -465,7 +466,7 @@ struct ControllerImpl::impl {
     promise.set_value();
   }
 
-  void le_read_buffer_size_handler(CommandCompleteView view) {
+  void le_read_buffer_size_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadBufferSizeV1CompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -482,7 +483,7 @@ struct ControllerImpl::impl {
     }
   }
 
-  void read_local_supported_codecs_v1_handler(CommandCompleteView view) {
+  void read_local_supported_codecs_v1_handler(const CommandCompleteView& view) {
     auto complete_view = ReadLocalSupportedCodecsV1CompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -491,14 +492,14 @@ struct ControllerImpl::impl {
     local_supported_vendor_codec_ids_ = complete_view.GetVendorSpecificCodecs();
   }
 
-  void set_min_encryption_key_size_handler(CommandCompleteView view) {
+  void set_min_encryption_key_size_handler(const CommandCompleteView& view) {
     auto complete_view = SetMinEncryptionKeySizeCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
   }
 
-  void le_read_buffer_size_v2_handler(CommandCompleteView view) {
+  void le_read_buffer_size_v2_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadBufferSizeV2CompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -516,14 +517,14 @@ struct ControllerImpl::impl {
     }
   }
 
-  void le_set_host_feature_handler(CommandCompleteView view) {
+  void le_set_host_feature_handler(const CommandCompleteView& view) {
     auto complete_view = LeSetHostFeatureCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
   }
 
-  void read_default_erroneous_data_reporting_handler(CommandCompleteView view) {
+  void read_default_erroneous_data_reporting_handler(const CommandCompleteView& view) {
     ASSERT(view.GetCommandOpCode() == OpCode::READ_DEFAULT_ERRONEOUS_DATA_REPORTING);
     auto complete_view = ReadDefaultErroneousDataReportingCompleteView::Create(view);
     // Check to see that the opcode was correct.
@@ -558,7 +559,7 @@ struct ControllerImpl::impl {
     }
   }
 
-  void write_default_erroneous_data_reporting_handler(CommandCompleteView view) {
+  void write_default_erroneous_data_reporting_handler(const CommandCompleteView& view) {
     ASSERT(view.GetCommandOpCode() == OpCode::WRITE_DEFAULT_ERRONEOUS_DATA_REPORTING);
     auto complete_view = WriteDefaultErroneousDataReportingCompleteView::Create(view);
     // Check to see that the opcode was correct.
@@ -579,7 +580,7 @@ struct ControllerImpl::impl {
     }
   }
 
-  void le_read_local_supported_features_handler(CommandCompleteView view) {
+  void le_read_local_supported_features_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadLocalSupportedFeaturesCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -587,7 +588,7 @@ struct ControllerImpl::impl {
     le_local_supported_features_ = complete_view.GetLeFeatures();
   }
 
-  void le_read_supported_states_handler(CommandCompleteView view) {
+  void le_read_supported_states_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadSupportedStatesCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -595,7 +596,7 @@ struct ControllerImpl::impl {
     le_supported_states_ = complete_view.GetLeStates();
   }
 
-  void le_read_accept_list_size_handler(CommandCompleteView view) {
+  void le_read_accept_list_size_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadFilterAcceptListSizeCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -603,7 +604,7 @@ struct ControllerImpl::impl {
     le_accept_list_size_ = complete_view.GetFilterAcceptListSize();
   }
 
-  void le_read_resolving_list_size_handler(CommandCompleteView view) {
+  void le_read_resolving_list_size_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadResolvingListSizeCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -611,7 +612,7 @@ struct ControllerImpl::impl {
     le_resolving_list_size_ = complete_view.GetResolvingListSize();
   }
 
-  void le_read_maximum_data_length_handler(CommandCompleteView view) {
+  void le_read_maximum_data_length_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadMaximumDataLengthCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -620,7 +621,7 @@ struct ControllerImpl::impl {
   }
 
   void le_read_maximum_data_length_handler_v2(uint8_t phy_selected, std::promise<void> promise,
-                                              CommandCompleteView view) {
+                                              const CommandCompleteView& view) {
     auto complete_view = LeReadMaximumDataLengthV2CompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -648,7 +649,7 @@ struct ControllerImpl::impl {
     }
   }
 
-  void le_read_suggested_default_data_length_handler(CommandCompleteView view) {
+  void le_read_suggested_default_data_length_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadSuggestedDefaultDataLengthCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -656,7 +657,7 @@ struct ControllerImpl::impl {
     le_suggested_default_data_length_ = complete_view.GetTxOctets();
   }
 
-  void le_read_suggested_default_data_length_handler_v2(CommandCompleteView view) {
+  void le_read_suggested_default_data_length_handler_v2(const CommandCompleteView& view) {
     auto complete_view = LeReadSuggestedDefaultDataLengthV2CompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -664,7 +665,7 @@ struct ControllerImpl::impl {
     le_suggested_default_data_length_v2_ = complete_view.GetTxOctets();
   }
 
-  void le_read_maximum_advertising_data_length_handler(CommandCompleteView view) {
+  void le_read_maximum_advertising_data_length_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadMaximumAdvertisingDataLengthCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -672,7 +673,7 @@ struct ControllerImpl::impl {
     le_maximum_advertising_data_length_ = complete_view.GetMaximumAdvertisingDataLength();
   }
 
-  void le_read_number_of_supported_advertising_sets_handler(CommandCompleteView view) {
+  void le_read_number_of_supported_advertising_sets_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadNumberOfSupportedAdvertisingSetsCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -680,7 +681,7 @@ struct ControllerImpl::impl {
     le_number_supported_advertising_sets_ = complete_view.GetNumberSupportedAdvertisingSets();
   }
 
-  void le_read_periodic_advertiser_list_size_handler(CommandCompleteView view) {
+  void le_read_periodic_advertiser_list_size_handler(const CommandCompleteView& view) {
     auto complete_view = LeReadPeriodicAdvertiserListSizeCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -688,7 +689,7 @@ struct ControllerImpl::impl {
     le_periodic_advertiser_list_size_ = complete_view.GetPeriodicAdvertiserListSize();
   }
 
-  void le_set_hdt_default_parameters_handler(CommandCompleteView view) {
+  void le_set_hdt_default_parameters_handler(const CommandCompleteView& view) {
     auto complete_view = LeSetHdtDefaultParametersCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
@@ -696,7 +697,7 @@ struct ControllerImpl::impl {
   }
 
   void le_get_vendor_capabilities_handler(std::promise<void> vendor_promise,
-                                          CommandCompleteView view) {
+                                          const CommandCompleteView& view) {
     auto complete_view = LeGetVendorCapabilitiesCompleteView::Create(view);
 
     vendor_capabilities_.is_supported_ = 0x00;
@@ -842,7 +843,7 @@ struct ControllerImpl::impl {
   }
 
   void le_get_dynamic_audio_buffer_support_handler(std::promise<void> vendor_promise,
-                                                   CommandCompleteView view) {
+                                                   const CommandCompleteView& view) {
     vendor_promise.set_value();
     auto dab_complete_view = DynamicAudioBufferCompleteView::Create(view);
     if (!dab_complete_view.IsValid()) {
@@ -864,7 +865,7 @@ struct ControllerImpl::impl {
     dab_codec_capabilities_ = complete_view.GetAudioCodecCapabilities();
   }
 
-  void set_controller_dab_audio_buffer_time_complete(CommandCompleteView complete) {
+  void set_controller_dab_audio_buffer_time_complete(const CommandCompleteView& complete) {
     auto dab_complete = DynamicAudioBufferCompleteView::Create(complete);
     if (!dab_complete.IsValid()) {
       log::warn("Invalid command complete");
@@ -945,7 +946,8 @@ struct ControllerImpl::impl {
             handler_->BindOnceOn(this, &ControllerImpl::impl::le_rand_cb, std::move(cb)));
   }
 
-  void le_rand_cb(LeRandCallback cb, CommandCompleteView view) {
+  void le_rand_cb(LeRandCallback cb, const CommandCompleteView& v) {
+    CommandCompleteView view = v;  // Manual copy for IsValid
     log::assert_that(view.IsValid(), "View is invalid");
     auto status_view = LeRandCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "Status view is invalid");

@@ -28,17 +28,17 @@ using bluetooth::fuzz::GetArbitraryBytes;
 using bluetooth::fuzz::InvokeIfValid;
 
 hci::SecurityInterface* FuzzHciLayer::GetSecurityInterface(
-        ContextualCallback<void(hci::EventView)> /* event_handler */) {
+        ContextualCallback<void(const hci::EventView&)> /* event_handler */) {
   return &security_interface_;
 }
 
 hci::LeSecurityInterface* FuzzHciLayer::GetLeSecurityInterface(
-        ContextualCallback<void(hci::LeMetaEventView)> /* event_handler */) {
+        ContextualCallback<void(const hci::LeMetaEventView&)> /* event_handler */) {
   return &le_security_interface_;
 }
 
 hci::AclConnectionInterface* FuzzHciLayer::GetAclConnectionInterface(
-        ContextualCallback<void(hci::EventView)> /* event_handler */,
+        ContextualCallback<void(const hci::EventView&)> /* event_handler */,
         ContextualCallback<void(uint16_t, hci::ErrorCode)> /* on_disconnect */,
         ContextualCallback<void(Address, ClassOfDevice)> /* on_connection_request */,
         ContextualCallback<void(hci::ErrorCode, uint16_t, uint8_t version,
@@ -48,7 +48,7 @@ hci::AclConnectionInterface* FuzzHciLayer::GetAclConnectionInterface(
 }
 
 hci::LeAclConnectionInterface* FuzzHciLayer::GetLeAclConnectionInterface(
-        ContextualCallback<void(hci::LeMetaEventView)> /* event_handler */,
+        ContextualCallback<void(const hci::LeMetaEventView&)> /* event_handler */,
         ContextualCallback<void(uint16_t, hci::ErrorCode)> /* on_disconnect */,
         ContextualCallback<void(hci::ErrorCode, uint16_t, uint8_t version,
                                 uint16_t manufacturer_name, uint16_t sub_version)>
@@ -57,22 +57,22 @@ hci::LeAclConnectionInterface* FuzzHciLayer::GetLeAclConnectionInterface(
 }
 
 hci::LeAdvertisingInterface* FuzzHciLayer::GetLeAdvertisingInterface(
-        ContextualCallback<void(hci::LeMetaEventView)> /* event_handler */) {
+        ContextualCallback<void(const hci::LeMetaEventView&)> /* event_handler */) {
   return &le_advertising_interface_;
 }
 
 hci::LeScanningInterface* FuzzHciLayer::GetLeScanningInterface(
-        ContextualCallback<void(hci::LeMetaEventView)> /* event_handler */) {
+        ContextualCallback<void(const hci::LeMetaEventView&)> /* event_handler */) {
   return &le_scanning_interface_;
 }
 
 hci::LeIsoInterface* FuzzHciLayer::GetLeIsoInterface(
-        ContextualCallback<void(hci::LeMetaEventView)> /* event_handler */) {
+        ContextualCallback<void(const hci::LeMetaEventView&)> /* event_handler */) {
   return &le_iso_interface_;
 }
 
 hci::DistanceMeasurementInterface* FuzzHciLayer::GetDistanceMeasurementInterface(
-        ContextualCallback<void(hci::LeMetaEventView)> /* event_handler */) {
+        ContextualCallback<void(const hci::LeMetaEventView&)> /* event_handler */) {
   return &distance_measurement_interface_;
 }
 

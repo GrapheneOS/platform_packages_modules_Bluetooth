@@ -24,7 +24,8 @@ namespace bluetooth {
 namespace hci {
 
 template <class T>
-void check_complete(CommandCompleteView view) {
+void check_complete(const CommandCompleteView& v) {
+  CommandCompleteView view = v;  // Manual copy for IsValid
   log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
   auto status_view = T::Create(view);
   if (!status_view.IsValid()) {
@@ -40,7 +41,8 @@ void check_complete(CommandCompleteView view) {
 }
 
 template <class T>
-void check_status(CommandStatusView view) {
+void check_status(const CommandStatusView& v) {
+  CommandStatusView view = v;  // Manual copy for IsValid
   log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
   auto status_view = T::Create(view);
   if (!status_view.IsValid()) {
