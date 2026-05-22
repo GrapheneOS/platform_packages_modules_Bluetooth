@@ -431,10 +431,10 @@ struct HciLayer::impl {
   void unregister_event(EventCode event) { event_handlers_.erase(event); }
 
   void register_le_event(SubeventCode event,
-                         const ContextualCallback<void(const LeMetaEventView&)>& handler) {
+                         ContextualCallback<void(const LeMetaEventView&)> handler) {
     log::assert_that(le_event_handlers_.count(event) == 0,
                      "Can not register a second handler for {}", SubeventCodeText(event));
-    le_event_handlers_[event] = handler;
+    le_event_handlers_[event] = std::move(handler);
   }
 
   void unregister_le_event(SubeventCode event) {
@@ -802,7 +802,7 @@ void HciLayer::RegisterEventHandler(EventCode event,
   if (life_cycle_stopped) {
     return;
   }
-  impl_->handler_->CallOn(impl_, &impl::register_event, event, handler);
+  impl_->handler_->CallOn(impl_, &impl::register_event, event, std::move(handler));
 }
 
 void HciLayer::UnregisterEventHandler(EventCode event) {
@@ -819,7 +819,7 @@ void HciLayer::RegisterLeEventHandler(SubeventCode event,
   if (life_cycle_stopped) {
     return;
   }
-  impl_->handler_->CallOn(impl_, &impl::register_le_event, event, handler);
+  impl_->handler_->CallOn(impl_, &impl::register_le_event, event, std::move(handler));
 }
 
 void HciLayer::UnregisterLeEventHandler(SubeventCode event) {
@@ -968,14 +968,14 @@ void HciLayer::ReadRemoteVersion(hci::ErrorCode hci_status, uint16_t handle, uin
 AclConnectionInterface* HciLayer::GetAclConnectionInterface(
         ContextualCallback<void(const EventView&)> event_handler,
         ContextualCallback<void(uint16_t, ErrorCode)> on_disconnect,
-        ContextualCallback<void(Address, ClassOfDevice)> on_connection_request,
+        ContextualCallback<void(Address, const ClassOfDevice&)> on_connection_request,
         ContextualCallback<void(hci::ErrorCode hci_status, uint16_t, uint8_t version,
                                 uint16_t manufacturer_name, uint16_t sub_version)>
                 on_read_remote_version) {
   {
     os::AssertingTimedGuard lock(callback_handlers_guard_);
-    disconnect_handlers_.push_back(on_disconnect);
-    read_remote_version_handlers_.push_back(on_read_remote_version);
+    disconnect_handlers_.push_back(std::move(on_disconnect));
+    read_remote_version_handlers_.push_back(std::move(on_read_remote_version));
     on_acl_connection_request_ = std::move(on_connection_request);
   }
   for (const auto event : AclConnectionEvents) {
@@ -1003,8 +1003,8 @@ LeAclConnectionInterface* HciLayer::GetLeAclConnectionInterface(
                 on_read_remote_version) {
   {
     os::AssertingTimedGuard lock(callback_handlers_guard_);
-    disconnect_handlers_.push_back(on_disconnect);
-    read_remote_version_handlers_.push_back(on_read_remote_version);
+    disconnect_handlers_.push_back(std::move(on_disconnect));
+    read_remote_version_handlers_.push_back(std::move(on_read_remote_version));
   }
   for (const auto event : LeConnectionManagementEvents) {
     RegisterLeEventHandler(event, event_handler);
@@ -1024,10 +1024,10 @@ void HciLayer::PutLeAclConnectionInterface() {
 }
 
 void HciLayer::RegisterForScoConnectionRequests(
-        common::ContextualCallback<void(Address, ClassOfDevice, ConnectionRequestLinkType)>
+        common::ContextualCallback<void(Address, const ClassOfDevice&, ConnectionRequestLinkType)>
                 on_sco_connection_request) {
   os::AssertingTimedGuard lock(callback_handlers_guard_);
-  on_sco_connection_request_ = on_sco_connection_request;
+  on_sco_connection_request_ = std::move(on_sco_connection_request);
 }
 
 SecurityInterface* HciLayer::GetSecurityInterface(

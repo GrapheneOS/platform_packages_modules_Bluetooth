@@ -27,6 +27,7 @@
 #include <chrono>
 #include <complex>
 #include <unordered_map>
+#include <utility>
 
 #include "acl_manager/assembler.h"
 #include "channel_sounding/cs_metrics.h"
@@ -663,7 +664,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
 
   void handle_ras_client_connected_event(
           const Address address, uint16_t connection_handle, uint16_t att_handle,
-          const std::vector<hal::VendorSpecificCharacteristic> vendor_specific_data,
+          const std::vector<hal::VendorSpecificCharacteristic>& vendor_specific_data,
           uint16_t conn_interval) {
     log::info(
             "address:{}, connection_handle 0x{:04x}, att_handle 0x{:04x}, size of "
@@ -747,7 +748,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
 
   void handle_ras_server_vendor_specific_reply(
           const Address& address, uint16_t connection_handle,
-          const std::vector<hal::VendorSpecificCharacteristic> vendor_specific_reply) {
+          const std::vector<hal::VendorSpecificCharacteristic>& vendor_specific_reply) {
     auto it = cs_responder_trackers_.find(connection_handle);
     if (it == cs_responder_trackers_.end()) {
       log::info("no cs tracker found for {}", connection_handle);

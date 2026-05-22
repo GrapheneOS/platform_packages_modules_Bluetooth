@@ -136,13 +136,13 @@ MockLeAudioClientInterfaceSource* source_mock;
 LeAudioClientInterface* LeAudioClientInterface::Get() { return interface_mock; }
 
 LeAudioClientInterface::Sink* LeAudioClientInterface::GetSink(
-        StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* message_loop,
+        const StreamCallbacks& stream_cb, bluetooth::common::MessageLoopThread* message_loop,
         bool is_broadcasting_session_type) {
   return interface_mock->GetSink(stream_cb, message_loop, is_broadcasting_session_type);
 }
 
 LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
-        StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* message_loop,
+        const StreamCallbacks& stream_cb, bluetooth::common::MessageLoopThread* message_loop,
         bool is_broadcasting_session_type) {
   return interface_mock->GetSource(stream_cb, message_loop, is_broadcasting_session_type);
 }
@@ -152,7 +152,7 @@ bool LeAudioClientInterface::ReleaseSource(LeAudioClientInterface::Source* /*sou
   return true;
 }
 
-void LeAudioClientInterface::SetAllowedDsaModes(DsaModes /*dsa_modes*/) { return; }
+void LeAudioClientInterface::SetAllowedDsaModes(const DsaModes& /*dsa_modes*/) { return; }
 
 void LeAudioClientInterface::Sink::Cleanup() {}
 void LeAudioClientInterface::Sink::SetPcmParameters(const PcmParameters& /*params*/) {}

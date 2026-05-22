@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "bta/dm/bta_dm_act.h"
 #include "bta/dm/bta_dm_sec_int.h"
@@ -977,7 +978,7 @@ static tBTM_STATUS btm_sec_send_hci_disconnect(BtmDevice* p_device, tHCI_STATUS 
 
   log::debug("Send hci disconnect handle:0x{:04x} reason:{}", conn_handle,
              hci_reason_code_text(reason));
-  acl_disconnect_after_role_switch(conn_handle, reason, comment);
+  acl_disconnect_after_role_switch(conn_handle, reason, std::move(comment));
 
   return tBTM_STATUS::BTM_CMD_STARTED;
 }
@@ -3363,7 +3364,7 @@ tBTM_STATUS btm_sec_disconnect(uint16_t handle, tHCI_STATUS reason, std::string 
     return tBTM_STATUS::BTM_BUSY;
   }
 
-  return btm_sec_send_hci_disconnect(p_device, reason, handle, comment);
+  return btm_sec_send_hci_disconnect(p_device, reason, handle, std::move(comment));
 }
 
 void btm_sec_disconnected(uint16_t handle, tHCI_REASON reason, std::string comment) {

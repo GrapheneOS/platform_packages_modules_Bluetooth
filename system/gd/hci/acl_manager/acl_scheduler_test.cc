@@ -82,18 +82,14 @@ protected:
     delete thread_;
   }
 
-  common::ContextualOnceCallback<void(std::string)> impossibleCallbackTakingString() {
-    return client_handler_->BindOnce([](std::string /* _ */) { ADD_FAILURE(); });
+  common::ContextualOnceCallback<void(const std::string&)> impossibleCallbackTakingString() {
+    return client_handler_->BindOnce([](const std::string& /* _ */) { ADD_FAILURE(); });
   }
 
-  common::ContextualOnceCallback<void(std::string)> emptyCallbackTakingString() {
-    return client_handler_->BindOnce([](std::string /* _ */) {});
-  }
-
-  common::ContextualOnceCallback<void(std::string)> promiseCallbackTakingString(
+  common::ContextualOnceCallback<void(const std::string&)> promiseCallbackTakingString(
           std::promise<void> promise) {
     return client_handler_->BindOnce(
-            [](std::promise<void> promise, std::string /* _ */) { promise.set_value(); },
+            [](std::promise<void> promise, const std::string& /* _ */) { promise.set_value(); },
             std::move(promise));
   }
 

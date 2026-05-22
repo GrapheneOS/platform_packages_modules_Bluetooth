@@ -54,7 +54,7 @@ BtStatus do_in_main_thread_delayed(base::OnceClosure task, std::chrono::microsec
   return BtifStatus();
 }
 
-static void do_post_on_bt_main(BtMainClosure closure) { closure(); }
+static void do_post_on_bt_main(const BtMainClosure& closure) { closure(); }
 
 void post_on_bt_main(BtMainClosure closure) {
   log::assert_that(

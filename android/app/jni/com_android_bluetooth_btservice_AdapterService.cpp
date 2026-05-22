@@ -926,7 +926,7 @@ static bool cleanupNative(JNIEnv* env, jobject /* obj */) {
 }
 
 static void enableNative(JNIEnv* env, jobject /* obj */, jstring jLocalName) {
-  const std::string local_name = stringFromJstring(env, jLocalName);
+  std::string local_name = stringFromJstring(env, jLocalName);
   log::verbose("local_name={}", local_name);
 
   bluetooth_enable(std::move(local_name));

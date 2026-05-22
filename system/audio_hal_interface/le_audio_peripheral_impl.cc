@@ -295,7 +295,7 @@ static uint8_t getStackFramingFromAidl(
 }
 
 static uint8_t getStackPreferredPhyFromAidl(
-        std::vector<::aidl::android::hardware::bluetooth::audio::Phy> phys) {
+        const std::vector<::aidl::android::hardware::bluetooth::audio::Phy>& phys) {
   uint8_t preferred_phy = 0x00;
   static const std::map<::aidl::android::hardware::bluetooth::audio::Phy, uint8_t> phy_map = {
           {::aidl::android::hardware::bluetooth::audio::Phy::CODED, bluetooth::hci::kIsoCigPhyC},

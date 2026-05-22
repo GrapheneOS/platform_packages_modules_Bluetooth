@@ -38,6 +38,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "ble_appearance.h"
@@ -172,7 +173,7 @@ private:
     std::vector<uint8_t> data;
 
     Item(uint8_t addr_type, const RawAddress& addr, std::vector<uint8_t> data)
-        : addr_type(addr_type), addr(addr), data(data) {}
+        : addr_type(addr_type), addr(addr), data(std::move(data)) {}
   };
 
   std::list<Item>::iterator Find(uint8_t addr_type, const RawAddress& addr) {

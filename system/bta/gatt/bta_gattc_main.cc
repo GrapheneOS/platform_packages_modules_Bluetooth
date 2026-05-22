@@ -79,7 +79,7 @@ tBTA_GATTC_CLCB* bta_gattc_find_connected_clcb(tCONN_ID conn_id) {
   return p_clcb;
 }
 
-static void bta_gatt_event(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
+static void bta_gatt_event(tCONN_ID conn_id, const tBTA_GATTC_DATA& data) {
   if (bta_gattc_cb.state != BTA_GATTC_STATE_ENABLED) {
     return;
   }
@@ -91,7 +91,7 @@ static void bta_gatt_event(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
     return;
   }
 
-  bta_gattc_sm_execute(p_clcb, std::move(data));
+  bta_gattc_sm_execute(p_clcb, data);
 }
 
 void bta_gatt_handle_msg(tCONN_ID conn_id, tBTA_GATTC_DATA data) {

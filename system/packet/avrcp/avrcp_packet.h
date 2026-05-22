@@ -62,7 +62,7 @@ public:
   // TODO (apanicke): Right now we can use this to build an AvrcpPacket from
   // another packet type. In the future, we can remove this in favor of
   // getting an AVRCP Packet directly from an AVCTP Packet
-  static std::shared_ptr<Packet> Parse(std::shared_ptr<::bluetooth::Packet> pkt);
+  static std::shared_ptr<Packet> Parse(const std::shared_ptr<::bluetooth::Packet>& pkt);
 
   /**
    * Avrcp Packet Layout

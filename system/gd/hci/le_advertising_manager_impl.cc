@@ -488,7 +488,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     }
   }
 
-  void create_advertiser(int reg_id, const AdvertisingConfig config, os::Handler* handler) {
+  void create_advertiser(int reg_id, const AdvertisingConfig& config, os::Handler* handler) {
     AdvertiserId id = allocate_advertiser();
     if (id == kInvalidId) {
       log::warn("Number of max instances reached");
@@ -499,7 +499,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     create_advertiser_with_id(reg_id, id, config, handler);
   }
 
-  void create_advertiser_with_id(int reg_id, AdvertiserId id, const AdvertisingConfig config,
+  void create_advertiser_with_id(int reg_id, AdvertiserId id, const AdvertisingConfig& config,
                                  os::Handler* handler) {
     // check advertising data is valid before start advertising
     if (!check_advertising_data(config.advertisement, config.connectable && config.discoverable) ||
@@ -563,7 +563,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     }
   }
 
-  void start_advertising(AdvertiserId id, const AdvertisingConfig config, uint16_t duration,
+  void start_advertising(AdvertiserId id, const AdvertisingConfig& config, uint16_t duration,
                          base::OnceCallback<void(uint8_t /* status */)> status_callback,
                          base::OnceCallback<void(uint8_t /* status */)> timeout_callback,
                          os::Handler* handler) {
@@ -575,7 +575,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
                                        handler);
   }
 
-  void create_extended_advertiser(uint8_t app_id, int reg_id, const AdvertisingConfig config,
+  void create_extended_advertiser(uint8_t app_id, int reg_id, const AdvertisingConfig& config,
                                   uint16_t duration, uint8_t max_ext_adv_events,
                                   os::Handler* handler) {
     AdvertiserId id = allocate_advertiser();
@@ -589,7 +589,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
   }
 
   void create_extended_advertiser_with_id(uint8_t app_id, int reg_id, AdvertiserId id,
-                                          const AdvertisingConfig config, uint16_t duration,
+                                          const AdvertisingConfig& config, uint16_t duration,
                                           uint8_t max_ext_adv_events, os::Handler* handler) {
     id_map_[id] = reg_id;
 
@@ -983,7 +983,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     }
   }
 
-  AdvertisingType get_legacy_advertising_type(AdvertisingConfig config) {
+  AdvertisingType get_legacy_advertising_type(const AdvertisingConfig& config) {
     if (config.connectable && config.directed) {
       return config.high_duty_cycle ? AdvertisingType::ADV_DIRECT_IND_HIGH
                                     : AdvertisingType::ADV_DIRECT_IND_LOW;
@@ -994,7 +994,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     return AdvertisingType::ADV_IND;
   }
 
-  bool data_has_flags(std::vector<GapData> data) {
+  bool data_has_flags(const std::vector<GapData>& data) {
     for (auto& gap_data : data) {
       if (gap_data.data_type_ == GapDataType::FLAGS) {
         return true;
@@ -1183,8 +1183,8 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     }
   }
 
-  void send_data_fragment(AdvertiserId advertiser_id, bool set_scan_rsp, std::vector<GapData> data,
-                          Operation operation) {
+  void send_data_fragment(AdvertiserId advertiser_id, bool set_scan_rsp,
+                          const std::vector<GapData>& data, Operation operation) {
     // For first and intermediate fragment, do not trigger advertising_callbacks_.
     bool send_callback = (operation == Operation::COMPLETE_ADVERTISEMENT ||
                           operation == Operation::LAST_FRAGMENT);
@@ -1361,7 +1361,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     }
   }
 
-  void send_periodic_data_fragment(AdvertiserId advertiser_id, std::vector<GapData> data,
+  void send_periodic_data_fragment(AdvertiserId advertiser_id, const std::vector<GapData>& data,
                                    Operation operation) {
     // For first and intermediate fragment, do not trigger advertising_callbacks_.
     bool send_callback = (operation == Operation::COMPLETE_ADVERTISEMENT ||
@@ -1611,7 +1611,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
 
   template <class View>
   void on_set_extended_advertising_enable_complete(bool enable,
-                                                   std::vector<EnabledSet> enabled_sets,
+                                                   const std::vector<EnabledSet>& enabled_sets,
                                                    bool trigger_callbacks,
                                                    const CommandCompleteView& view) {
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");

@@ -42,7 +42,7 @@ public:
    */
   IsoAppProxy(hci::iso_manager::CigCallbacks* cig_callbacks,
               hci::iso_manager::BigCallbacks* big_callbacks = nullptr,
-              std::function<void(bool)> iso_traffic_active_callback = nullptr);
+              const std::function<void(bool)>& iso_traffic_active_callback = nullptr);
 
   virtual ~IsoAppProxy();
 
@@ -77,7 +77,7 @@ public:
    * @param path_params The parameters for the ISO data path.
    */
   virtual void SetupIsoDataPath(uint16_t cis_conn_handle,
-                                struct hci::iso_manager::iso_data_path_params path_params);
+                                const hci::iso_manager::iso_data_path_params& path_params);
 
   /**
    * @brief Requests to remove the ISO data path for a given CIS connection.

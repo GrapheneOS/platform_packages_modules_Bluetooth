@@ -30,6 +30,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "common/bind.h"
@@ -286,7 +287,7 @@ private:
       remove(handle);
     }
     void execute(uint16_t handle,
-                 std::function<void(LeConnectionManagementCallbacks* callbacks)> execute,
+                 const std::function<void(LeConnectionManagementCallbacks* callbacks)>& execute,
                  bool remove_afterwards = false) {
       std::unique_lock<std::mutex> lock(le_acl_connections_guard_);
       auto callbacks = find_callbacks(handle);
@@ -300,8 +301,9 @@ private:
         remove(handle);
       }
     }
-    bool send_packet_upward(uint16_t handle,
-                            std::function<void(struct acl_manager::assembler* assembler)> cb) {
+    bool send_packet_upward(
+            uint16_t handle,
+            const std::function<void(struct acl_manager::assembler* assembler)>& cb) {
       std::unique_lock<std::mutex> lock(le_acl_connections_guard_);
       auto connection = le_acl_connections_.find(handle);
       if (connection != le_acl_connections_.end()) {
@@ -387,7 +389,7 @@ public:
   }
 
   bool send_packet_upward(uint16_t handle,
-                          std::function<void(struct acl_manager::assembler* assembler)> cb) {
+                          const std::function<void(struct acl_manager::assembler* assembler)>& cb) {
     return connections.send_packet_upward(handle, cb);
   }
 

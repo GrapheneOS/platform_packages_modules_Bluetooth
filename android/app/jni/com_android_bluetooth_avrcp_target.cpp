@@ -77,7 +77,7 @@ std::vector<SongInfo> getNowPlayingList();
 uint16_t getCurrentPlayerId();
 std::vector<MediaPlayerInfo> getMediaPlayerList();
 using SetBrowsedPlayerCb = MediaInterface::SetBrowsedPlayerCallback;
-void setBrowsedPlayer(uint16_t player_id, std::string current_path, SetBrowsedPlayerCb);
+void setBrowsedPlayer(uint16_t player_id, const std::string& current_path, SetBrowsedPlayerCb);
 uint16_t setAddressedPlayer(uint16_t player_id);
 using GetFolderItemsCb = MediaInterface::FolderItemsCallback;
 void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb cb);
@@ -174,7 +174,7 @@ public:
     std::move(cb).Run(current_player);
   }
 
-  void SetBrowsedPlayer(uint16_t player_id, std::string current_path,
+  void SetBrowsedPlayer(uint16_t player_id, const std::string& current_path,
                         SetBrowsedPlayerCallback browse_cb) override {
     setBrowsedPlayer(player_id, current_path, std::move(browse_cb));
   }
@@ -729,7 +729,7 @@ std::vector<MediaPlayerInfo> getMediaPlayerList() {
   return ret_list;
 }
 
-void setBrowsedPlayer(uint16_t player_id, std::string current_path, SetBrowsedPlayerCb cb) {
+void setBrowsedPlayer(uint16_t player_id, const std::string& current_path, SetBrowsedPlayerCb cb) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);

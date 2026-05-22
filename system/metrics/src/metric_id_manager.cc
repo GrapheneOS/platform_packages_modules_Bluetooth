@@ -26,6 +26,7 @@
 #include <mutex>
 #include <optional>
 #include <thread>
+#include <utility>
 
 namespace bluetooth::metrics {
 
@@ -82,8 +83,8 @@ bool MetricIdManager::Init(const std::unordered_map<Address, int>& paired_device
   }
 
   // init callbacks
-  save_id_callback_ = save_id_callback;
-  forget_device_callback_ = forget_device_callback;
+  save_id_callback_ = std::move(save_id_callback);
+  forget_device_callback_ = std::move(forget_device_callback);
 
   return initialized_ = true;
 }

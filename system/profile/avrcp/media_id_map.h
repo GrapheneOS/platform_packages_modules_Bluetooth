@@ -39,7 +39,7 @@ public:
     return uid_it->second;
   }
 
-  uint64_t get_uid(std::string media_id) {
+  uint64_t get_uid(const std::string& media_id) {
     const auto& media_id_it = media_id_to_uid_.find(media_id);
     if (media_id_it == media_id_to_uid_.end()) {
       return 0;
@@ -47,7 +47,7 @@ public:
     return media_id_it->second;
   }
 
-  uint64_t insert(std::string media_id) {
+  uint64_t insert(const std::string& media_id) {
     if (media_id_to_uid_.find(media_id) != media_id_to_uid_.end()) {
       return media_id_to_uid_[media_id];
     }

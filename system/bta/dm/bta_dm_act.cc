@@ -1718,8 +1718,8 @@ void bta_dm_le_rand(bluetooth::hci::LeRandCallback cb) {
  * Parameters      std::vector of Classic Address and LE (Address, Address Type)
  *
  *******************************************************************************/
-void bta_dm_allow_wake_by_hid(std::vector<RawAddress> classic_hid_devices,
-                              std::vector<std::pair<RawAddress, uint8_t>> le_hid_devices) {
+void bta_dm_allow_wake_by_hid(const std::vector<RawAddress>& classic_hid_devices,
+                              const std::vector<std::pair<RawAddress, uint8_t>>& le_hid_devices) {
   // If there are any entries in the classic hid list, we should also make
   // the adapter connectable for classic.
   if (classic_hid_devices.size() > 0) {
@@ -1728,7 +1728,7 @@ void bta_dm_allow_wake_by_hid(std::vector<RawAddress> classic_hid_devices,
     }
   }
 
-  bluetooth::shim::BTM_AllowWakeByHid(std::move(classic_hid_devices), std::move(le_hid_devices));
+  bluetooth::shim::BTM_AllowWakeByHid(classic_hid_devices, le_hid_devices);
 }
 
 /*******************************************************************************

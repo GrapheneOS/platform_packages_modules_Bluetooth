@@ -45,7 +45,7 @@ public:
               (const RawAddress& device, uint8_t cig_id, uint8_t cis_id), (override));
   MOCK_METHOD((void), SetupIsoDataPath,
               (uint16_t cis_conn_handle,
-               struct bluetooth::hci::iso_manager::iso_data_path_params path_params),
+               const bluetooth::hci::iso_manager::iso_data_path_params& path_params),
               (override));
   MOCK_METHOD((void), RemoveIsoDataPath, (uint16_t cis_conn_handle, uint8_t data_path_dir),
               (override));

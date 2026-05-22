@@ -111,7 +111,7 @@ public:
   virtual AclConnectionInterface* GetAclConnectionInterface(
           common::ContextualCallback<void(const EventView&)> event_handler,
           common::ContextualCallback<void(uint16_t, hci::ErrorCode)> on_disconnect,
-          common::ContextualCallback<void(Address, ClassOfDevice)> on_connection_request,
+          common::ContextualCallback<void(Address, const ClassOfDevice&)> on_connection_request,
           common::ContextualCallback<void(hci::ErrorCode, uint16_t, uint8_t, uint16_t, uint16_t)>
                   on_read_remote_version_complete) = 0;
   virtual void PutAclConnectionInterface() = 0;
@@ -134,7 +134,7 @@ public:
   virtual void ReleaseLeScanningInterface() = 0;
 
   virtual void RegisterForScoConnectionRequests(
-          common::ContextualCallback<void(Address, ClassOfDevice, ConnectionRequestLinkType)>
+          common::ContextualCallback<void(Address, const ClassOfDevice&, ConnectionRequestLinkType)>
                   on_sco_connection_request) = 0;
 
   virtual LeIsoInterface* GetLeIsoInterface(

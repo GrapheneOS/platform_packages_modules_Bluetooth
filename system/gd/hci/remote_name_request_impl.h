@@ -56,7 +56,7 @@ private:
           Address address, std::unique_ptr<RemoteNameRequestBuilder> request,
           CompletionCallback on_completion,
           RemoteHostSupportedFeaturesCallback on_remote_host_supported_features_notification,
-          std::shared_ptr<RemoteNameCallback> on_remote_name_complete_ptr);
+          const std::shared_ptr<RemoteNameCallback>& on_remote_name_complete_ptr);
   void on_start_remote_name_request_status(Address address, CompletionCallback on_completion,
                                            const CommandStatusView& status);
   void actually_cancel_remote_name_request(Address address);

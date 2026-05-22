@@ -344,7 +344,7 @@ public:
 
   /* Helper function for updating local and in_call context metadata (if in call) for a specific
    * direction */
-  void UpdateLocalMetadataContextTypes(AudioContexts contexts, uint8_t direction) {
+  void UpdateLocalMetadataContextTypes(const AudioContexts& contexts, uint8_t direction) {
     /* Update cached fallback contexts */
     if (IsInCall()) {
       if (com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
@@ -363,12 +363,12 @@ public:
   }
 
   /* Helper function for update source local and in_call context metadata (if in call) */
-  inline void UpdateSourceLocalMetadataContextTypes(AudioContexts contexts) {
+  inline void UpdateSourceLocalMetadataContextTypes(const AudioContexts& contexts) {
     UpdateLocalMetadataContextTypes(contexts, bluetooth::le_audio::types::kLeAudioDirectionSource);
   }
 
   /* Helper function for update sink local and in_call context metadata (if in call) */
-  inline void UpdateSinkLocalMetadataContextTypes(AudioContexts contexts) {
+  inline void UpdateSinkLocalMetadataContextTypes(const AudioContexts& contexts) {
     UpdateLocalMetadataContextTypes(contexts, bluetooth::le_audio::types::kLeAudioDirectionSink);
   }
 
@@ -1233,7 +1233,7 @@ public:
 
   /* Return true if stream is started */
   bool GroupStream(LeAudioDeviceGroup* group, LeAudioContextType configuration_context_type,
-                   BidirectionalPair<AudioContexts> remote_contexts) {
+                   const BidirectionalPair<AudioContexts>& remote_contexts) {
     log::assert_that(group != nullptr, "Group shall not be null");
 
     log::verbose(
@@ -5964,7 +5964,8 @@ public:
    * than this, but it's reasonable to select a configuration context from
    * the metadata context types.
    */
-  LeAudioContextType ChooseConfigurationContextType(AudioContexts available_remote_contexts) {
+  LeAudioContextType ChooseConfigurationContextType(
+          const AudioContexts& available_remote_contexts) {
     log::verbose("Got contexts={} in config_context={}",
                  bluetooth::common::ToString(available_remote_contexts),
                  bluetooth::common::ToString(configuration_context_type_));
@@ -6038,7 +6039,7 @@ public:
   }
 
   bool stopStreamIfCurrentContextTypeIsNotAllowed(uint8_t direction, LeAudioDeviceGroup* group,
-                                                  AudioContexts local_contexts) {
+                                                  const AudioContexts& local_contexts) {
     AudioContexts allowed_contexts = group->GetAllowedContextMask(direction);
 
     /* Stream should be suspended if:
@@ -6395,7 +6396,8 @@ public:
     return true;
   }
 
-  bool UpdateMetadata(LeAudioDeviceGroup* group, BidirectionalPair<AudioContexts> remote_contexts) {
+  bool UpdateMetadata(LeAudioDeviceGroup* group,
+                      const BidirectionalPair<AudioContexts>& remote_contexts) {
     if (!group->IsStreaming()) {
       log::error("group_id: {} is not streaming.", group->group_id_);
       return false;
@@ -6425,7 +6427,7 @@ public:
   /* Return true if stream is started */
   bool ReconfigureOrUpdateMetadata(LeAudioDeviceGroup* group,
                                    LeAudioContextType new_configuration_context,
-                                   BidirectionalPair<AudioContexts> remote_contexts) {
+                                   const BidirectionalPair<AudioContexts>& remote_contexts) {
     bool is_dsa_reconfig_needed = DsaReconfigureNeeded(group, new_configuration_context);
     bool is_configuration_changed = (new_configuration_context != configuration_context_type_);
     /* Check if directional configuration has changed. E.g. for GAME we might switch from uni

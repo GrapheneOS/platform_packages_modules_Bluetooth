@@ -346,7 +346,8 @@ bool BtmServiceAccess::AccessSecureServiceFromTempBond(const BtmDevice* p_device
          p_device->sec_rec.is_bond_type_temporary();
 }
 
-uint8_t BtmServiceAccess::RemoveService(std::function<bool(const SecurityServiceRecord&)> matcher) {
+uint8_t BtmServiceAccess::RemoveService(
+        const std::function<bool(const SecurityServiceRecord&)>& matcher) {
   uint8_t num_freed = 0;
   for (auto& rec : sec_serv_rec_) {
     if ((rec.security_flags & BTM_SEC_IN_USE) && matcher(rec)) {

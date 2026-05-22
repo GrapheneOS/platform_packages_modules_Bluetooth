@@ -93,8 +93,9 @@ void bluetooth::shim::ACL_ConfigureLePrivacy(bool is_le_privacy_enabled) {
 
 void bluetooth::shim::ACL_Disconnect(uint16_t handle, bool is_classic, tHCI_STATUS reason,
                                      std::string comment) {
-  (is_classic) ? Stack::GetInstance()->GetAcl()->DisconnectClassic(handle, reason, comment)
-               : Stack::GetInstance()->GetAcl()->DisconnectLe(handle, reason, comment);
+  (is_classic)
+          ? Stack::GetInstance()->GetAcl()->DisconnectClassic(handle, reason, std::move(comment))
+          : Stack::GetInstance()->GetAcl()->DisconnectLe(handle, reason, std::move(comment));
 }
 
 void bluetooth::shim::ACL_Shutdown() { Stack::GetInstance()->GetAcl()->Shutdown(); }

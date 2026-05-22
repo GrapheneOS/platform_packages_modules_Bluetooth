@@ -346,7 +346,7 @@ struct ControllerImpl::impl {
 
   void register_completed_acl_packets_callback(CompletedAclPacketsCallback callback) {
     ASSERT(!acl_credits_callback_);
-    acl_credits_callback_ = callback;
+    acl_credits_callback_ = std::move(callback);
   }
 
   void unregister_completed_acl_packets_callback() {
@@ -356,7 +356,7 @@ struct ControllerImpl::impl {
 
   void register_completed_monitor_acl_packets_callback(CompletedAclPacketsCallback callback) {
     ASSERT(!acl_monitor_credits_callback_);
-    acl_monitor_credits_callback_ = callback;
+    acl_monitor_credits_callback_ = std::move(callback);
   }
 
   void unregister_completed_monitor_acl_packets_callback() {
@@ -1432,7 +1432,8 @@ struct ControllerImpl::impl {
 };  // namespace hci
 
 void ControllerImpl::RegisterCompletedAclPacketsCallback(CompletedAclPacketsCallback cb) {
-  impl_->handler_->CallOn(impl_.get(), &impl::register_completed_acl_packets_callback, cb);
+  impl_->handler_->CallOn(impl_.get(), &impl::register_completed_acl_packets_callback,
+                          std::move(cb));
 }
 
 void ControllerImpl::UnregisterCompletedAclPacketsCallback() {
@@ -1440,7 +1441,8 @@ void ControllerImpl::UnregisterCompletedAclPacketsCallback() {
 }
 
 void ControllerImpl::RegisterCompletedMonitorAclPacketsCallback(CompletedAclPacketsCallback cb) {
-  impl_->handler_->CallOn(impl_.get(), &impl::register_completed_monitor_acl_packets_callback, cb);
+  impl_->handler_->CallOn(impl_.get(), &impl::register_completed_monitor_acl_packets_callback,
+                          std::move(cb));
 }
 
 void ControllerImpl::UnregisterCompletedMonitorAclPacketsCallback() {

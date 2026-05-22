@@ -604,10 +604,10 @@ private:
   }
 
   bool LoadContent(
-          std::vector<std::pair<const char* /*schema*/, const char* /*content*/>> config_files,
-          std::vector<std::pair<const char* /*schema*/, const char* /*content*/>> scenario_files,
+          const std::vector<std::pair<const char* /*schema*/, const char* /*content*/>>& configs,
+          const std::vector<std::pair<const char* /*schema*/, const char* /*content*/>>& scenarios,
           types::CodecLocation location) {
-    for (auto [schema, content] : config_files) {
+    for (auto [schema, content] : configs) {
       log::verbose("Loading configs from files. Schema: {}, content: {}.", schema, content);
       if (!LoadConfigurationsFromFiles(schema, content, location)) {
         log::error("Error loading configs. Schema: {}, content: {}.", schema, content);
@@ -615,7 +615,7 @@ private:
       }
     }
 
-    for (auto [schema, content] : scenario_files) {
+    for (auto [schema, content] : scenarios) {
       log::verbose("Loading scenarios from files. Schema: {}, content: {}.", schema, content);
       if (!LoadScenariosFromFiles(schema, content)) {
         log::error("Error loading scenarios. Schema: {}, content: {}.", schema, content);

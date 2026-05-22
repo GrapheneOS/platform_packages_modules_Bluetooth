@@ -450,7 +450,7 @@ public:
                            CreationTime creation_time)
       : ShimAclConnection(connection->GetHandle(), send_data_upwards, handler,
                           connection->GetAclQueueEnd(), creation_time),
-        on_disconnect_(on_disconnect),
+        on_disconnect_(std::move(on_disconnect)),
         interface_(interface),
         connection_(std::move(connection)) {}
 
@@ -661,7 +661,7 @@ public:
                       std::chrono::time_point<std::chrono::system_clock> creation_time)
       : ShimAclConnection(connection->GetHandle(), send_data_upwards, handler,
                           connection->GetAclQueueEnd(), creation_time),
-        on_disconnect_(on_disconnect),
+        on_disconnect_(std::move(on_disconnect)),
         interface_(interface),
         connection_(std::move(connection)) {}
 
@@ -923,7 +923,7 @@ struct shim::Acl::impl {
     handle_to_classic_connection_map_[handle]->SetConnectionEncryption(enable);
   }
 
-  void disconnect_classic(uint16_t handle, tHCI_STATUS reason, const std::string& comment) {
+  void disconnect_classic(uint16_t handle, tHCI_STATUS reason, std::string comment) {
     auto connection = handle_to_classic_connection_map_.find(handle);
     if (connection != handle_to_classic_connection_map_.end()) {
       auto remote_address = connection->second->GetRemoteAddress();
@@ -932,13 +932,13 @@ struct shim::Acl::impl {
       BTM_LogHistory(
               kBtmLogTag, ToRawAddress(remote_address), "Disconnection initiated",
               std::format("classic reason:{} comment:{}", hci_status_code_text(reason), comment));
-      classic_acl_disconnect_reason_.Put(comment);
+      classic_acl_disconnect_reason_.Put(std::move(comment));
     } else {
       log::warn("Unable to disconnect unknown classic connection handle:0x{:04x}", handle);
     }
   }
 
-  void disconnect_le(uint16_t handle, tHCI_STATUS reason, const std::string& comment) {
+  void disconnect_le(uint16_t handle, tHCI_STATUS reason, std::string comment) {
     auto connection = handle_to_le_connection_map_.find(handle);
     if (connection == handle_to_le_connection_map_.end()) {
       log::warn("Unable to disconnect unknown le connection handle:0x{:04x}", handle);
@@ -954,7 +954,7 @@ struct shim::Acl::impl {
     BTM_LogHistory(kBtmLogTag, ToLegacyAddressWithType(remote_address_with_type),
                    "Disconnection initiated",
                    std::format("Le reason:{} comment:{}", hci_status_code_text(reason), comment));
-    le_acl_disconnect_reason_.Put(comment);
+    le_acl_disconnect_reason_.Put(std::move(comment));
   }
 
   void update_connection_parameters(uint16_t handle, uint16_t conn_int_min, uint16_t conn_int_max,
@@ -1273,22 +1273,22 @@ void shim::Acl::OnClassicLinkDisconnected(HciHandle handle, hci::ErrorCode reaso
           remote_address, creation_time, teardown_time, handle, is_locally_initiated, reason));
 }
 
-void shim::Acl::GetConnectionLocalAddress(
-        uint16_t handle, bool ota_address, std::promise<bluetooth::hci::AddressWithType> promise) {
+void shim::Acl::GetConnectionLocalAddress(uint16_t handle, bool ota_address,
+                                          std::promise<bluetooth::hci::AddressWithType> promise) {
   log::debug("GetConnectionLocalAddress handle:{} ota_address:{}", handle, ota_address);
   handler_->CallOn(pimpl_.get(), &Acl::impl::get_connection_local_address, handle, ota_address,
                    std::move(promise));
 }
 
-void shim::Acl::GetConnectionPeerAddress(
-        uint16_t handle, bool ota_address, std::promise<bluetooth::hci::AddressWithType> promise) {
+void shim::Acl::GetConnectionPeerAddress(uint16_t handle, bool ota_address,
+                                         std::promise<bluetooth::hci::AddressWithType> promise) {
   log::debug("GetConnectionPeerAddress handle:{} ota_address:{}", handle, ota_address);
   handler_->CallOn(pimpl_.get(), &Acl::impl::get_connection_peer_address, handle, ota_address,
                    std::move(promise));
 }
 
 void shim::Acl::GetAdvertisingSetConnectedTo(const RawAddress& remote_bda,
-                                                     std::promise<std::optional<uint8_t>> promise) {
+                                             std::promise<std::optional<uint8_t>> promise) {
   log::debug("GetAdvertisingSetConnectedTo {}", remote_bda);
   handler_->CallOn(pimpl_.get(), &Acl::impl::get_advertising_set_connected_to, remote_bda,
                    std::move(promise));
@@ -1473,12 +1473,13 @@ void shim::Acl::OnLeConnectFail(hci::AddressWithType address_with_type, hci::Err
                  std::format("le reason:{}", hci::ErrorCodeText(reason)));
 }
 
-void shim::Acl::DisconnectClassic(uint16_t handle, tHCI_STATUS reason, const std::string& comment) {
-  handler_->CallOn(pimpl_.get(), &Acl::impl::disconnect_classic, handle, reason, comment);
+void shim::Acl::DisconnectClassic(uint16_t handle, tHCI_STATUS reason, std::string comment) {
+  handler_->CallOn(pimpl_.get(), &Acl::impl::disconnect_classic, handle, reason,
+                   std::move(comment));
 }
 
-void shim::Acl::DisconnectLe(uint16_t handle, tHCI_STATUS reason, const std::string& comment) {
-  handler_->CallOn(pimpl_.get(), &Acl::impl::disconnect_le, handle, reason, comment);
+void shim::Acl::DisconnectLe(uint16_t handle, tHCI_STATUS reason, std::string comment) {
+  handler_->CallOn(pimpl_.get(), &Acl::impl::disconnect_le, handle, reason, std::move(comment));
 }
 
 void shim::Acl::UpdateConnectionParameters(uint16_t handle, uint16_t conn_int_min,

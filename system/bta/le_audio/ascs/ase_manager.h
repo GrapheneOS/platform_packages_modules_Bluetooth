@@ -85,7 +85,7 @@ public:
   };
 
   AseManager(std::shared_ptr<Ascs> ascs, AscsAseStateMachineFactory sm_factory,
-             IsoAppProxyFactory iso_app_factory);
+             const IsoAppProxyFactory& iso_app_factory);
   virtual ~AseManager();
   virtual void Dump(std::stringstream& stream) const;
 

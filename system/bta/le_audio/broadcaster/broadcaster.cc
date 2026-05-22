@@ -521,7 +521,7 @@ public:
   }
 
   /* Choose the dominating audio context when multiple contexts are mixed */
-  LeAudioContextType ChooseConfigurationContextType(AudioContexts audio_contexts) {
+  LeAudioContextType ChooseConfigurationContextType(const AudioContexts& audio_contexts) {
     log::debug("Got contexts={}", bluetooth::common::ToString(audio_contexts));
 
     /* Prioritize the most common use cases. */

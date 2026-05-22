@@ -438,21 +438,22 @@ public:
                             "Acquire DecodingAudioSession");
 
     auto resume_task = base::BindRepeating(
-            [](base::WeakPtr<LeAudioServerImpl> weak_server) {
+            [](const base::WeakPtr<LeAudioServerImpl>& weak_server) {
               if (weak_server) {
                 weak_server->OnDecodingAudioSessionResume();
               }
             },
             weak_ptr_factory_.GetWeakPtr());
     auto suspend_task = base::BindRepeating(
-            [](base::WeakPtr<LeAudioServerImpl> weak_server) {
+            [](const base::WeakPtr<LeAudioServerImpl>& weak_server) {
               if (weak_server) {
                 weak_server->OnDecodingAudioSessionSuspend();
               }
             },
             weak_ptr_factory_.GetWeakPtr());
     auto metadata_task = base::BindRepeating(
-            [](base::WeakPtr<LeAudioServerImpl> weak_server, const source_metadata_v7_t& metadata) {
+            [](const base::WeakPtr<LeAudioServerImpl>& weak_server,
+               const source_metadata_v7_t& metadata) {
               if (weak_server) {
                 weak_server->OnDecodingAudioSessionMetadataUpdate(metadata);
               }
@@ -466,13 +467,13 @@ public:
                         return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                       }
                       message_loop->DoInThread(base::BindOnce(
-                              [](base::RepeatingClosure c) { c.Run(); }, resume_task));
+                              [](const base::RepeatingClosure& c) { c.Run(); }, resume_task));
                       return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                     },
             .OnSuspendRequest =
                     [suspend_task, message_loop = message_loop_]() {
                       message_loop->DoInThread(base::BindOnce(
-                              [](base::RepeatingClosure c) { c.Run(); }, suspend_task));
+                              [](const base::RepeatingClosure& c) { c.Run(); }, suspend_task));
                       return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                     },
             .OnPlaybackMetadataUpdate =
@@ -485,7 +486,8 @@ public:
                       safe_metadata.tracks = nullptr;
 
                       message_loop->DoInThread(base::BindOnce(
-                              [](base::RepeatingCallback<void(const source_metadata_v7_t&)> c,
+                              [](const base::RepeatingCallback<void(const source_metadata_v7_t&)>&
+                                         c,
                                  source_metadata_v7_t m) { c.Run(m); },
                               metadata_task, safe_metadata));
                     },
@@ -540,21 +542,22 @@ public:
                             "Acquire EncodingAudioSession");
 
     auto resume_task = base::BindRepeating(
-            [](base::WeakPtr<LeAudioServerImpl> weak_server) {
+            [](const base::WeakPtr<LeAudioServerImpl>& weak_server) {
               if (weak_server) {
                 weak_server->OnEncodingAudioSessionResume();
               }
             },
             weak_ptr_factory_.GetWeakPtr());
     auto suspend_task = base::BindRepeating(
-            [](base::WeakPtr<LeAudioServerImpl> weak_server) {
+            [](const base::WeakPtr<LeAudioServerImpl>& weak_server) {
               if (weak_server) {
                 weak_server->OnEncodingAudioSessionSuspend();
               }
             },
             weak_ptr_factory_.GetWeakPtr());
     auto metadata_task = base::BindRepeating(
-            [](base::WeakPtr<LeAudioServerImpl> weak_server, const sink_metadata_v7_t& metadata) {
+            [](const base::WeakPtr<LeAudioServerImpl>& weak_server,
+               const sink_metadata_v7_t& metadata) {
               if (weak_server) {
                 weak_server->OnEncodingAudioSessionMetadataUpdate(metadata, DsaMode::DISABLED);
               }
@@ -568,13 +571,13 @@ public:
                         return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                       }
                       message_loop->DoInThread(base::BindOnce(
-                              [](base::RepeatingClosure c) { c.Run(); }, resume_task));
+                              [](const base::RepeatingClosure& c) { c.Run(); }, resume_task));
                       return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                     },
             .OnSuspendRequest =
                     [suspend_task, message_loop = message_loop_]() {
                       message_loop->DoInThread(base::BindOnce(
-                              [](base::RepeatingClosure c) { c.Run(); }, suspend_task));
+                              [](const base::RepeatingClosure& c) { c.Run(); }, suspend_task));
                       return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                     },
             .OnRecordingMetadataUpdate =
@@ -586,7 +589,7 @@ public:
                       safe_metadata.tracks = nullptr;
 
                       message_loop->DoInThread(base::BindOnce(
-                              [](base::RepeatingCallback<void(const sink_metadata_v7_t&)> c,
+                              [](const base::RepeatingCallback<void(const sink_metadata_v7_t&)>& c,
                                  sink_metadata_v7_t m) { c.Run(m); },
                               metadata_task, safe_metadata));
                     },

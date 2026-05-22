@@ -40,7 +40,7 @@ HciLayerFuzzClient::HciLayerFuzzClient(os::Handler* handler, HciInterface* hci)
           hci_->GetLeSecurityInterface(handler_->Bind([](const LeMetaEventView&) {}));
   acl_connection_interface_ = hci_->GetAclConnectionInterface(
           handler_->Bind([](const EventView&) {}), handler_->Bind([](uint16_t, hci::ErrorCode) {}),
-          handler_->Bind([](Address, ClassOfDevice) {}),
+          handler_->Bind([](Address, const ClassOfDevice&) {}),
           handler_->Bind([](hci::ErrorCode, uint16_t, uint8_t, uint16_t, uint16_t) {}));
   le_acl_connection_interface_ = hci_->GetLeAclConnectionInterface(
           handler_->Bind([](const LeMetaEventView&) {}),

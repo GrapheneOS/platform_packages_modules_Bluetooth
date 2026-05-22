@@ -23,6 +23,7 @@
 #include <hidl/MQDescriptor.h>
 
 #include <future>
+#include <utility>
 #include <vector>
 
 #include "common/stop_watch_legacy.h"
@@ -186,7 +187,7 @@ BluetoothAudioClientInterface::BluetoothAudioClientInterface(
       session_started_(false),
       mDataMQ(nullptr),
       transport_(instance) {
-  death_recipient_ = death_recipient;
+  death_recipient_ = std::move(death_recipient);
 }
 
 bool BluetoothAudioClientInterface::IsValid() const {

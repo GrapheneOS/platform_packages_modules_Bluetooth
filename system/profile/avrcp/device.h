@@ -23,6 +23,7 @@
 #include <iostream>
 #include <memory>
 #include <stack>
+#include <utility>
 #include <vector>
 
 #include "avrcp_internal.h"
@@ -148,9 +149,9 @@ public:
   // device will be passed in. The extensions of the Device class can contain
   // any interop handling for specific messages on specific devices.
 
-  void MessageReceived(uint8_t label, std::shared_ptr<Packet> pkt);
-  void BrowseMessageReceived(uint8_t label, std::shared_ptr<BrowsePacket> pkt);
-  void VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pkt);
+  void MessageReceived(uint8_t label, const std::shared_ptr<Packet>& pkt);
+  void BrowseMessageReceived(uint8_t label, const std::shared_ptr<BrowsePacket>& pkt);
+  void VendorPacketHandler(uint8_t label, const std::shared_ptr<VendorPacket>& pkt);
   void SetRcFeatures(RcFeature feature);
 
   /********************
@@ -159,8 +160,8 @@ public:
   // CURRENT TRACK CHANGED
   virtual void HandleTrackUpdate();
   virtual void TrackChangedNotificationResponse(uint8_t label, bool interim,
-                                                std::string curr_song_id,
-                                                std::vector<SongInfo> song_list);
+                                                const std::string& curr_song_id,
+                                                const std::vector<SongInfo>& song_list);
 
   // GET CAPABILITY
   virtual void HandleGetCapabilities(uint8_t label,
@@ -176,8 +177,8 @@ public:
   // NOW PLAYING LIST CHANGED
   virtual void HandleNowPlayingUpdate();
   virtual void HandleNowPlayingNotificationResponse(uint8_t label, bool interim,
-                                                    std::string curr_song_id,
-                                                    std::vector<SongInfo> song_list);
+                                                    const std::string& curr_song_id,
+                                                    const std::vector<SongInfo>& song_list);
 
   // PLAY POSITION CHANGED
   virtual void HandlePlayPosUpdate();
@@ -199,8 +200,8 @@ public:
   // needs to implement an interop fix, you only need to overload the one
   // function.
   virtual void GetElementAttributesResponse(uint8_t label,
-                                            std::shared_ptr<GetElementAttributesRequest> pkt,
-                                            SongInfo info);
+                                            const std::shared_ptr<GetElementAttributesRequest>& pkt,
+                                            const SongInfo& info);
 
   // AVAILABLE PLAYER CHANGED
   virtual void HandleAvailablePlayerUpdate();
@@ -212,49 +213,55 @@ public:
                                                    uint16_t curr_player);
 
   // GET FOLDER ITEMS
-  virtual void HandleGetFolderItems(uint8_t label, std::shared_ptr<GetFolderItemsRequest> request);
-  virtual void GetMediaPlayerListResponse(uint8_t label, std::shared_ptr<GetFolderItemsRequest> pkt,
+  virtual void HandleGetFolderItems(uint8_t label,
+                                    const std::shared_ptr<GetFolderItemsRequest>& request);
+  virtual void GetMediaPlayerListResponse(uint8_t label,
+                                          const std::shared_ptr<GetFolderItemsRequest>& pkt,
                                           uint16_t curr_player,
-                                          std::vector<MediaPlayerInfo> players);
-  virtual void GetVFSListResponse(uint8_t label, std::shared_ptr<GetFolderItemsRequest> pkt,
-                                  std::vector<ListItem> items);
-  virtual void GetNowPlayingListResponse(uint8_t label, std::shared_ptr<GetFolderItemsRequest> pkt,
-                                         std::string curr_song_id, std::vector<SongInfo> song_list);
+                                          const std::vector<MediaPlayerInfo>& players);
+  virtual void GetVFSListResponse(uint8_t label, const std::shared_ptr<GetFolderItemsRequest>& pkt,
+                                  const std::vector<ListItem>& items);
+  virtual void GetNowPlayingListResponse(uint8_t label,
+                                         const std::shared_ptr<GetFolderItemsRequest>& pkt,
+                                         const std::string& curr_song_id,
+                                         const std::vector<SongInfo>& song_list);
 
   // GET TOTAL NUMBER OF ITEMS
-  virtual void HandleGetTotalNumberOfItems(uint8_t label,
-                                           std::shared_ptr<GetTotalNumberOfItemsRequest> pkt);
+  virtual void HandleGetTotalNumberOfItems(
+          uint8_t label, const std::shared_ptr<GetTotalNumberOfItemsRequest>& pkt);
   virtual void GetTotalNumberOfItemsMediaPlayersResponse(uint8_t label, uint16_t curr_player,
-                                                         std::vector<MediaPlayerInfo> list);
-  virtual void GetTotalNumberOfItemsVFSResponse(uint8_t label, std::vector<ListItem> items);
+                                                         const std::vector<MediaPlayerInfo>& list);
+  virtual void GetTotalNumberOfItemsVFSResponse(uint8_t label, const std::vector<ListItem>& items);
 
   // GET ITEM ATTRIBUTES
   virtual void HandleGetItemAttributes(uint8_t label,
-                                       std::shared_ptr<GetItemAttributesRequest> request);
-  virtual void GetItemAttributesNowPlayingResponse(uint8_t label,
-                                                   std::shared_ptr<GetItemAttributesRequest> pkt,
-                                                   SongInfo info);
+                                       const std::shared_ptr<GetItemAttributesRequest>& request);
+  virtual void GetItemAttributesNowPlayingResponse(
+          uint8_t label, const std::shared_ptr<GetItemAttributesRequest>& pkt,
+          const SongInfo& info);
   virtual void GetItemAttributesVFSResponse(uint8_t label,
-                                            std::shared_ptr<GetItemAttributesRequest> pkt,
-                                            std::vector<ListItem> item_list);
+                                            const std::shared_ptr<GetItemAttributesRequest>& pkt,
+                                            const std::vector<ListItem>& item_list);
 
   // SET BROWSED PLAYER
   virtual void HandleSetBrowsedPlayer(uint8_t label,
-                                      std::shared_ptr<SetBrowsedPlayerRequest> request);
-  virtual void SetBrowsedPlayerResponse(uint8_t label, std::shared_ptr<SetBrowsedPlayerRequest> pkt,
-                                        bool success, std::string root_id, uint32_t num_items);
+                                      const std::shared_ptr<SetBrowsedPlayerRequest>& request);
+  virtual void SetBrowsedPlayerResponse(uint8_t label,
+                                        const std::shared_ptr<SetBrowsedPlayerRequest>& pkt,
+                                        bool success, const std::string& root_id,
+                                        uint32_t num_items);
 
   // CHANGE PATH
-  virtual void HandleChangePath(uint8_t label, std::shared_ptr<ChangePathRequest> request);
-  virtual void ChangePathResponse(uint8_t label, std::shared_ptr<ChangePathRequest> request,
-                                  std::vector<ListItem> list);
+  virtual void HandleChangePath(uint8_t label, const std::shared_ptr<ChangePathRequest>& request);
+  virtual void ChangePathResponse(uint8_t label, const std::shared_ptr<ChangePathRequest>& request,
+                                  const std::vector<ListItem>& list);
 
   // PLAY ITEM
-  virtual void HandlePlayItem(uint8_t label, std::shared_ptr<PlayItemRequest> request);
+  virtual void HandlePlayItem(uint8_t label, const std::shared_ptr<PlayItemRequest>& request);
 
   // SET ADDRESSED PLAYER
   virtual void HandleSetAddressedPlayer(uint8_t label,
-                                        std::shared_ptr<SetAddressedPlayerRequest> request,
+                                        const std::shared_ptr<SetAddressedPlayerRequest>& request,
                                         uint16_t curr_player);
 
   // LIST PLAYER APPLICATION SETTING ATTRIBUTES
@@ -321,7 +328,7 @@ private:
   }
 
   bool find_sink_service(tA2DP_FIND_CBACK p_cback) const {
-    return a2dp_interface_->find_audio_sink_service(address_, p_cback) == A2DP_SUCCESS;
+    return a2dp_interface_->find_audio_sink_service(address_, std::move(p_cback)) == A2DP_SUCCESS;
   }
 
   // TODO (apanicke): Initialize all the variables in the constructor.

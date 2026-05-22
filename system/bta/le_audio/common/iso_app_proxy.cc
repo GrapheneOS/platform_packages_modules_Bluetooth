@@ -30,7 +30,7 @@ namespace bluetooth {
 class IsoAppProxy::impl : public hci::iso_manager::CigCallbacks {
 public:
   impl(hci::iso_manager::CigCallbacks* cig_callbacks, hci::iso_manager::BigCallbacks* big_callbacks,
-       std::function<void(bool)> iso_traffic_active_callback) {
+       const std::function<void(bool)>& iso_traffic_active_callback) {
     iso_app_callbacks_.cig_callbacks = cig_callbacks;
     iso_app_callbacks_.big_callbacks = big_callbacks;
     iso_app_callbacks_.iso_traffic_active_callback = iso_traffic_active_callback;
@@ -188,7 +188,8 @@ public:
                                                                     cig_id, cis_id);
   }
 
-  void SetupIsoDataPath(uint16_t conn_handle, hci::iso_manager::iso_data_path_params path_params) {
+  void SetupIsoDataPath(uint16_t conn_handle,
+                        const hci::iso_manager::iso_data_path_params& path_params) {
     pending_data_path_req_by_conn_hdl_[conn_handle].push_back(path_params);
     hci::IsoManager::GetInstance()->SetupIsoDataPath(conn_handle, path_params);
   }
@@ -251,7 +252,7 @@ private:
 
 IsoAppProxy::IsoAppProxy(hci::iso_manager::CigCallbacks* cig_callbacks,
                          hci::iso_manager::BigCallbacks* big_callbacks,
-                         std::function<void(bool)> iso_traffic_active_callback) {
+                         const std::function<void(bool)>& iso_traffic_active_callback) {
   pimpl_ = std::make_unique<IsoAppProxy::impl>(cig_callbacks, big_callbacks,
                                                iso_traffic_active_callback);
 }
@@ -269,7 +270,7 @@ void IsoAppProxy::RemoveIncomingCisEventsListener(const RawAddress& device, uint
 }
 
 void IsoAppProxy::SetupIsoDataPath(uint16_t conn_handle,
-                                   struct hci::iso_manager::iso_data_path_params path_params) {
+                                   const hci::iso_manager::iso_data_path_params& path_params) {
   pimpl_->SetupIsoDataPath(conn_handle, path_params);
 }
 

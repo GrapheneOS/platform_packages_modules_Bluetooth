@@ -21,7 +21,8 @@
 namespace bluetooth {
 namespace common {
 
-void LogConnectionAdminAuditEvent(const char* action, const hci::Address& address, BtStatus status);
+void LogConnectionAdminAuditEvent(const char* action, const hci::Address& address,
+                                  const BtStatus& status);
 
 }  // namespace common
 }  // namespace bluetooth

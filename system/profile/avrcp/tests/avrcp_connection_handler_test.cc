@@ -92,7 +92,7 @@ public:
             .WillRepeatedly(DoAll(SetArgPointee<2>(AVRC_REV_1_6), Return(true)));
   }
 
-  void DeviceConnectionCallback(std::shared_ptr<Device> new_device) {
+  void DeviceConnectionCallback(const std::shared_ptr<Device>& new_device) {
     ASSERT_TRUE(new_device != nullptr);
     new_device->RegisterInterfaces(&mock_media_, &mock_a2dp_, &mock_volume_,
                                    &mock_player_settings_);
@@ -102,7 +102,7 @@ public:
 protected:
   ConnectionHandler* connection_handler_ = nullptr;
   std::shared_ptr<Device> current_device_ = nullptr;
-  base::RepeatingCallback<void(std::shared_ptr<Device>)> bound_connection_cb_;
+  base::RepeatingCallback<void(const std::shared_ptr<Device>&)> bound_connection_cb_;
 
   // We use NiceMock's here because each function of this code does quite a few
   // operations. This way it is much easier to write a higher number of smaller

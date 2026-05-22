@@ -38,9 +38,9 @@ public:
   virtual bool Serialize(const std::shared_ptr<::bluetooth::Packet>& pkt) override;
 
   // Returns false if adding an item would exceed the MTU
-  bool AddMediaPlayer(MediaPlayerItem item);
-  bool AddSong(MediaElementItem item);
-  bool AddFolder(FolderItem item);
+  bool AddMediaPlayer(const MediaPlayerItem& item);
+  bool AddSong(const MediaElementItem& item);
+  bool AddFolder(const FolderItem& item);
 
 protected:
   Scope scope_;

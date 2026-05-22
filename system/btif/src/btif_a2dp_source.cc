@@ -406,7 +406,7 @@ public:
 static const A2dpStreamCallbacks a2dp_stream_callbacks;
 
 bool btif_a2dp_source_init(bool offload_enabled, bool offload_v2_supported,
-                           std::vector<btav_a2dp_codec_config_t> offloading_preference) {
+                           const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   log::info("");
 
   // Start A2DP Source media task

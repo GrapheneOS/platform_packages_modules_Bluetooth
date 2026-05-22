@@ -29,6 +29,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <utility>
 
 #include "bluetooth/types/address.h"
 #include "bta/dm/sniff_offload/sniff_offload.h"
@@ -100,7 +101,8 @@ class BtaDmPmOffload : public sniff_offload::SniffOffloadCallbacks,
 public:
   static std::shared_ptr<BtaDmPmOffload> GetInstance(
           std::shared_ptr<sniff_offload::SniffOffload> sniff_offload_instance) {
-    static std::shared_ptr<BtaDmPmOffload> instance(new BtaDmPmOffload(sniff_offload_instance));
+    static std::shared_ptr<BtaDmPmOffload> instance(
+            new BtaDmPmOffload(std::move(sniff_offload_instance)));
     return instance;
   }
 
@@ -168,7 +170,7 @@ void bta_dm_init_pm_offload() {
 }
 
 BtaDmPmOffload::BtaDmPmOffload(std::shared_ptr<sniff_offload::SniffOffload> sniff_offload) {
-  sniff_offload_instance_ = sniff_offload;
+  sniff_offload_instance_ = std::move(sniff_offload);
 }
 
 // Since sniff is the only actively used power saving mode on a BR/EDR link,
@@ -193,7 +195,7 @@ void BtaDmPmOffload::Initialize() {
 
 void BtaDmPmOffload::OnSniffOffloadStarted(tHCI_STATUS reason) {
   log::info("Sniff Offload Started. Status = {}.", reason);
-  if(reason == HCI_SUCCESS) {
+  if (reason == HCI_SUCCESS) {
     // Register to receive profile status updates from BTA
     bta_sys_pm_register(BtaDmPmOffload::BtaProfileStatusCallback);
     sniff_offload_started_state_ = {.is_started = true, .status_code = HCI_SUCCESS};

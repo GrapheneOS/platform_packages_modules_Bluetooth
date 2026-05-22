@@ -18,6 +18,8 @@
 
 #include <bluetooth/log.h>
 
+#include <utility>
+
 #include "hci/acl_manager/acl_scheduler.h"
 #include "hci/hci_interface.h"
 #include "hci/hci_packets.h"
@@ -70,7 +72,7 @@ void RemoteNameRequestModuleImpl::StartRemoteNameRequest(
                                on_remote_name_complete_ptr),
           handler_->BindOnce(
                   [&](Address address,
-                      std::shared_ptr<RemoteNameCallback> on_remote_name_complete_ptr) {
+                      const std::shared_ptr<RemoteNameCallback>& on_remote_name_complete_ptr) {
                     log::info("Dequeued remote name request to {} since it was cancelled",
                               address.ToRedactedStringForLogging());
                     (*on_remote_name_complete_ptr)(ErrorCode::PAGE_TIMEOUT, {});
@@ -111,7 +113,7 @@ void RemoteNameRequestModuleImpl::actually_start_remote_name_request(
         Address address, std::unique_ptr<RemoteNameRequestBuilder> request,
         CompletionCallback on_completion,
         RemoteHostSupportedFeaturesCallback on_remote_host_supported_features_notification,
-        std::shared_ptr<RemoteNameCallback> on_remote_name_complete_ptr) {
+        const std::shared_ptr<RemoteNameCallback>& on_remote_name_complete_ptr) {
   log::info("Starting remote name request to {}", address.ToRedactedStringForLogging());
   log::assert_that(!requests_.contains(address), "assert failed: !requests_.contains(address)");
   RemoteNameCallbacks callbacks = {

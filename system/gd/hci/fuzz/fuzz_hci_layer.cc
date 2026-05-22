@@ -40,7 +40,7 @@ hci::LeSecurityInterface* FuzzHciLayer::GetLeSecurityInterface(
 hci::AclConnectionInterface* FuzzHciLayer::GetAclConnectionInterface(
         ContextualCallback<void(const hci::EventView&)> /* event_handler */,
         ContextualCallback<void(uint16_t, hci::ErrorCode)> /* on_disconnect */,
-        ContextualCallback<void(Address, ClassOfDevice)> /* on_connection_request */,
+        ContextualCallback<void(Address, const ClassOfDevice&)> /* on_connection_request */,
         ContextualCallback<void(hci::ErrorCode, uint16_t, uint8_t version,
                                 uint16_t manufacturer_name, uint16_t sub_version)>
         /* on_read_remote_version */) {

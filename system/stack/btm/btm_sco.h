@@ -300,7 +300,7 @@ void btm_sco_chk_pend_rolechange(uint16_t hci_handle);
 void btm_sco_disc_chk_pend_for_modechange(uint16_t hci_handle);
 
 /* Send a SCO packet */
-void btm_send_sco_packet(std::vector<uint8_t> data);
+void btm_send_sco_packet(const std::vector<uint8_t>& data);
 
 bool btm_peer_supports_esco_2m_phy(RawAddress remote_bda);
 bool btm_peer_supports_esco_3m_phy(RawAddress remote_bda);

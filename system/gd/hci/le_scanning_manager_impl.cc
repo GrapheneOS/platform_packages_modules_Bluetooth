@@ -22,6 +22,7 @@
 
 #include <memory>
 #include <unordered_map>
+#include <utility>
 
 #include "hci/acl_manager/acl_manager_le.h"
 #include "hci/controller.h"
@@ -854,7 +855,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void stop_scan(std::string caller) {
+  void stop_scan(const std::string& caller) {
     if (!is_scanning_) {
       log::verbose("Scanning already stopped, return. caller={}", caller);
       return;
@@ -1042,14 +1043,14 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   }
 
   void scan_filter_add(uint8_t filter_index,
-                       std::vector<AdvertisingPacketContentFilterCommand> filters) {
+                       const std::vector<AdvertisingPacketContentFilterCommand>& filters) {
     if (!is_filter_supported_) {
       log::warn("Advertising filter is not supported");
       return;
     }
 
     ApcfAction apcf_action = ApcfAction::ADD;
-    for (auto filter : filters) {
+    for (const auto& filter : filters) {
       /* If data is passed, both mask and data have to be the same length */
       if (filter.data.size() != filter.data_mask.size() && filter.data.size() != 0 &&
           filter.data_mask.size() != 0) {
@@ -1243,7 +1244,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   }
 
   void update_local_name_filter(ApcfAction action, uint8_t filter_index,
-                                std::vector<uint8_t> name) {
+                                const std::vector<uint8_t>& name) {
     le_scanning_interface_->EnqueueCommand(
             LeAdvFilterLocalNameBuilder::Create(action, filter_index, name),
             handler_->BindOnceOn(this, &impl::on_advertising_filter_complete));
@@ -1300,8 +1301,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   void update_transport_discovery_data_filter(ApcfAction action, uint8_t filter_index,
                                               uint8_t org_id, uint8_t tds_flags,
                                               uint8_t tds_flags_mask,
-                                              std::vector<uint8_t> transport_data,
-                                              std::vector<uint8_t> transport_data_mask,
+                                              const std::vector<uint8_t>& transport_data,
+                                              const std::vector<uint8_t>& transport_data_mask,
                                               ApcfMetaDataType meta_data_type,
                                               std::vector<uint8_t> meta_data) {
     LocalVersionInformation local_version_information = controller_->GetLocalVersionInformation();

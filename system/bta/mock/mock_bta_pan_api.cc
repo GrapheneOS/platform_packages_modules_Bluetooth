@@ -33,7 +33,7 @@ void BTA_PanOpen(const RawAddress& /* bd_addr */, tBTA_PAN_ROLE /* local_role */
                  tBTA_PAN_ROLE /* peer_role */) {
   inc_func_call_count(__func__);
 }
-void BTA_PanSetRole(tBTA_PAN_ROLE /* role */, const tBTA_PAN_ROLE_INFO /* p_user_info */,
-                    const tBTA_PAN_ROLE_INFO /* p_nap_info */) {
+void BTA_PanSetRole(tBTA_PAN_ROLE /* role */, const tBTA_PAN_ROLE_INFO& /* p_user_info */,
+                    const tBTA_PAN_ROLE_INFO& /* p_nap_info */) {
   inc_func_call_count(__func__);
 }

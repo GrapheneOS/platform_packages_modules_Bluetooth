@@ -1113,7 +1113,7 @@ LeAudioClientInterface::Source::GetBroadcastConfig(
 }
 
 LeAudioClientInterface::Sink* LeAudioClientInterface::GetSink(
-        StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* message_loop,
+        const StreamCallbacks& stream_cb, bluetooth::common::MessageLoopThread* message_loop,
         bool is_broadcasting_session_type) {
   if (is_broadcasting_session_type &&
       HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
@@ -1135,7 +1135,7 @@ LeAudioClientInterface::Sink* LeAudioClientInterface::GetSink(
     hidl::SessionType_2_1 session_type = hidl::SessionType_2_1::LE_AUDIO_SOFTWARE_ENCODING_DATAPATH;
 
     hidl::le_audio::LeAudioSinkTransport::instance =
-            new hidl::le_audio::LeAudioSinkTransport(session_type, std::move(stream_cb));
+            new hidl::le_audio::LeAudioSinkTransport(session_type, stream_cb);
     hidl::le_audio::LeAudioSinkTransport::interface = new hidl::BluetoothAudioSinkClientInterface(
             hidl::le_audio::LeAudioSinkTransport::instance, message_loop);
     if (!hidl::le_audio::LeAudioSinkTransport::interface->IsValid()) {
@@ -1164,7 +1164,7 @@ LeAudioClientInterface::Sink* LeAudioClientInterface::GetSink(
     if (session_type == aidl::SessionType::LE_AUDIO_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
         session_type == aidl::SessionType::LE_AUDIO_SOFTWARE_ENCODING_DATAPATH) {
       aidl::le_audio::LeAudioSinkTransport::instance_unicast_ =
-              new aidl::le_audio::LeAudioSinkTransport(session_type, std::move(stream_cb));
+              new aidl::le_audio::LeAudioSinkTransport(session_type, stream_cb);
       aidl::le_audio::LeAudioSinkTransport::interface_unicast_ =
               new aidl::BluetoothAudioSinkClientInterface(
                       aidl::le_audio::LeAudioSinkTransport::instance_unicast_, message_loop);
@@ -1181,7 +1181,7 @@ LeAudioClientInterface::Sink* LeAudioClientInterface::GetSink(
       }
     } else {
       aidl::le_audio::LeAudioSinkTransport::instance_broadcast_ =
-              new aidl::le_audio::LeAudioSinkTransport(session_type, std::move(stream_cb));
+              new aidl::le_audio::LeAudioSinkTransport(session_type, stream_cb);
       aidl::le_audio::LeAudioSinkTransport::interface_broadcast_ =
               new aidl::BluetoothAudioSinkClientInterface(
                       aidl::le_audio::LeAudioSinkTransport::instance_broadcast_, message_loop);
@@ -1232,7 +1232,7 @@ bool LeAudioClientInterface::ReleaseSink(LeAudioClientInterface::Sink* sink) {
 }
 
 LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
-        StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* message_loop,
+        const StreamCallbacks& stream_cb, bluetooth::common::MessageLoopThread* message_loop,
         bool is_broadcasting_session_type) {
   if (is_broadcasting_session_type &&
       HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
@@ -1257,7 +1257,7 @@ LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
     }
 
     hidl::le_audio::LeAudioSourceTransport::instance =
-            new hidl::le_audio::LeAudioSourceTransport(session_type, std::move(stream_cb));
+            new hidl::le_audio::LeAudioSourceTransport(session_type, stream_cb);
     hidl::le_audio::LeAudioSourceTransport::interface =
             new hidl::BluetoothAudioSourceClientInterface(
                     hidl::le_audio::LeAudioSourceTransport::instance, message_loop);
@@ -1290,7 +1290,7 @@ LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
     if (session_type == aidl::SessionType::LE_AUDIO_HARDWARE_OFFLOAD_DECODING_DATAPATH ||
         session_type == aidl::SessionType::LE_AUDIO_SOFTWARE_DECODING_DATAPATH) {
       aidl::le_audio::LeAudioSourceTransport::instance_unicast_ =
-              new aidl::le_audio::LeAudioSourceTransport(session_type, std::move(stream_cb));
+              new aidl::le_audio::LeAudioSourceTransport(session_type, stream_cb);
       aidl::le_audio::LeAudioSourceTransport::interface_unicast_ =
               new aidl::BluetoothAudioSourceClientInterface(
                       aidl::le_audio::LeAudioSourceTransport::instance_unicast_, message_loop);
@@ -1307,7 +1307,7 @@ LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
       }
     } else {
       aidl::le_audio::LeAudioSourceTransport::instance_broadcast_ =
-              new aidl::le_audio::LeAudioSourceTransport(session_type, std::move(stream_cb));
+              new aidl::le_audio::LeAudioSourceTransport(session_type, stream_cb);
       aidl::le_audio::LeAudioSourceTransport::interface_broadcast_ =
               new aidl::BluetoothAudioSourceClientInterface(
                         aidl::le_audio::LeAudioSourceTransport::instance_broadcast_, message_loop);
@@ -1357,7 +1357,7 @@ bool LeAudioClientInterface::ReleaseSource(LeAudioClientInterface::Source* sourc
   return true;
 }
 
-void LeAudioClientInterface::SetAllowedDsaModes(DsaModes dsa_modes) {
+void LeAudioClientInterface::SetAllowedDsaModes(const DsaModes& dsa_modes) {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
     if (aidl::le_audio::LeAudioSinkTransport::interface_unicast_ == nullptr ||
         aidl::le_audio::LeAudioSinkTransport::instance_unicast_ == nullptr) {

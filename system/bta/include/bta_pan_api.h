@@ -140,8 +140,8 @@ void BTA_PanDisable(void);
  * Returns          void
  *
  ******************************************************************************/
-void BTA_PanSetRole(tBTA_PAN_ROLE role, const tBTA_PAN_ROLE_INFO p_user_info,
-                    const tBTA_PAN_ROLE_INFO p_nap_info);
+void BTA_PanSetRole(tBTA_PAN_ROLE role, const tBTA_PAN_ROLE_INFO& p_user_info,
+                    const tBTA_PAN_ROLE_INFO& p_nap_info);
 
 /*******************************************************************************
  *

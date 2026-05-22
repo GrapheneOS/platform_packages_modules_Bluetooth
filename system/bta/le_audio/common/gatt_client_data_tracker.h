@@ -25,6 +25,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "bta/le_audio/le_audio_types.h"
@@ -59,7 +60,8 @@ namespace bluetooth {
 template <typename T>
 class GattClientDataTracker {
 public:
-  GattClientDataTracker(std::string storage_prefix = "") : storage_prefix_(storage_prefix) {}
+  GattClientDataTracker(std::string storage_prefix = "")
+      : storage_prefix_(std::move(storage_prefix)) {}
 
   void EnablePersistence(uint16_t handle, const std::string& logical_key) {
     handle_to_logical_key_[handle] = logical_key;
@@ -128,7 +130,7 @@ public:
     T data;
 
     DeviceEntry(bool is_stale, RawAddress pseudo_addr, T data)
-        : is_stale(is_stale), pseudo_addr(pseudo_addr), data(data) {}
+        : is_stale(is_stale), pseudo_addr(pseudo_addr), data(std::move(data)) {}
 
     uint16_t GetDescriptorValueAsU16(uint16_t descriptor_handle) const {
       uint16_t u16_value = 0x0000;
@@ -384,7 +386,7 @@ public:
    * @param dump_device A lambda function to dump device-specific data.
    */
   void Dump(std::stringstream& stream, const std::string& indent,
-            std::function<void(std::stringstream&, const T&)> dump_device) const {
+            const std::function<void(std::stringstream&, const T&)>& dump_device) const {
     if (connected_devices_.empty()) {
       stream << indent << "No connected devices.\n";
       return;

@@ -584,7 +584,7 @@ void AppendMetadataLtvEntryForCcidList(std::vector<uint8_t>& metadata,
 }
 
 void AppendMetadataLtvEntryForStreamingContext(std::vector<uint8_t>& metadata,
-                                               types::AudioContexts context_type) {
+                                               const types::AudioContexts& context_type) {
   std::vector<uint8_t> streaming_context_ltv_entry;
 
   streaming_context_ltv_entry.resize(types::kLeAudioMetadataTypeLen +
@@ -812,19 +812,19 @@ std::ostream& operator<<(std::ostream& os, const AudioContexts& contexts) {
 
 /* Bidirectional getter trait for AudioContexts bidirectional pair */
 template <>
-AudioContexts get_bidirectional(BidirectionalPair<AudioContexts> p) {
+AudioContexts get_bidirectional(const BidirectionalPair<AudioContexts>& p) {
   return p.sink | p.source;
 }
 
 template <>
-std::vector<uint8_t> get_bidirectional(BidirectionalPair<std::vector<uint8_t>> bidir) {
+std::vector<uint8_t> get_bidirectional(const BidirectionalPair<std::vector<uint8_t>>& bidir) {
   std::vector<uint8_t> res = bidir.sink;
   res.insert(std::end(res), std::begin(bidir.source), std::end(bidir.source));
   return res;
 }
 
 template <>
-AudioLocations get_bidirectional(BidirectionalPair<AudioLocations> bidir) {
+AudioLocations get_bidirectional(const BidirectionalPair<AudioLocations>& bidir) {
   return bidir.sink | bidir.source;
 }
 

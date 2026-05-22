@@ -70,7 +70,7 @@ bool PacketBuilder::PushCompanyId(const std::shared_ptr<::bluetooth::Packet>& pk
   return true;
 }
 
-std::shared_ptr<Packet> Packet::Parse(std::shared_ptr<::bluetooth::Packet> pkt) {
+std::shared_ptr<Packet> Packet::Parse(const std::shared_ptr<::bluetooth::Packet>& pkt) {
   return std::shared_ptr<Packet>(new Packet(pkt));
 }
 

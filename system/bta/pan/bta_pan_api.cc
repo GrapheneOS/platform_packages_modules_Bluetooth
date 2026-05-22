@@ -100,8 +100,8 @@ void BTA_PanDisable(void) {
  * Returns          void
  *
  ******************************************************************************/
-void BTA_PanSetRole(tBTA_PAN_ROLE role, const tBTA_PAN_ROLE_INFO user_info,
-                    const tBTA_PAN_ROLE_INFO nap_info) {
+void BTA_PanSetRole(tBTA_PAN_ROLE role, const tBTA_PAN_ROLE_INFO& user_info,
+                    const tBTA_PAN_ROLE_INFO& nap_info) {
   post_on_bt_main([=]() {
     tBTA_PAN_DATA data = {
             .api_set_role =

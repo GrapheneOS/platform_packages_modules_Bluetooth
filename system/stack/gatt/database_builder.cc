@@ -52,8 +52,9 @@ void DatabaseBuilder::AddService(uint16_t handle, uint16_t end_handle, const Uui
     auto& vec = database.services;
 
     // Find first service whose start handle is bigger than new service handle
-    auto it = std::lower_bound(vec.begin(), vec.end(), handle,
-                               [](Service s, uint16_t handle) { return s.end_handle < handle; });
+    auto it = std::lower_bound(
+            vec.begin(), vec.end(), handle,
+            [](const Service& s, uint16_t handle) { return s.end_handle < handle; });
 
     // Insert new service just before it
     vec.emplace(it, Service{

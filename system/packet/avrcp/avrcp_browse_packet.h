@@ -53,7 +53,7 @@ public:
 
   virtual ~BrowsePacket() = default;
 
-  static std::shared_ptr<BrowsePacket> Parse(std::shared_ptr<::bluetooth::Packet> pkt);
+  static std::shared_ptr<BrowsePacket> Parse(const std::shared_ptr<::bluetooth::Packet>& pkt);
 
   /**
    * Avrcp Browse Packet Layout

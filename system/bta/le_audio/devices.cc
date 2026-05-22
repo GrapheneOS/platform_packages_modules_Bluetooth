@@ -1439,7 +1439,7 @@ void LeAudioDevice::DisconnectAcl(void) {
   }
 }
 
-void LeAudioDevice::SetAvailableContexts(BidirectionalPair<AudioContexts> contexts) {
+void LeAudioDevice::SetAvailableContexts(const BidirectionalPair<AudioContexts>& contexts) {
   log::debug(
           "{}:\n\t previous_contexts_.sink: {}\n\t previous_contexts_.source: {} "
           " \n\t new_contexts.sink: {}\n\t new_contexts.source: {}\n\t",
@@ -1522,7 +1522,7 @@ void LeAudioDevice::DeactivateAllAses(void) {
   }
 }
 
-types::LeAudioLtvMap LeAudioDevice::GetMetadata(AudioContexts context_type,
+types::LeAudioLtvMap LeAudioDevice::GetMetadata(const AudioContexts& context_type,
                                                 const std::vector<uint8_t>& ccid_list) {
   types::LeAudioLtvMap metadata;
   metadata.Add(types::kLeAudioMetadataTypeStreamingAudioContext, context_type.value());

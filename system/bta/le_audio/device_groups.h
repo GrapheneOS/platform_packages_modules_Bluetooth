@@ -170,7 +170,7 @@ public:
   int NumOfAvailableForDirection(int direction) const;
   bool Activate(types::LeAudioContextType context_type,
                 const types::BidirectionalPair<types::AudioContexts>& metadata_context_types,
-                types::BidirectionalPair<std::vector<uint8_t>> ccid_lists);
+                const types::BidirectionalPair<std::vector<uint8_t>>& ccid_lists);
   void Deactivate(void);
   void ClearSinksFromConfiguration(void);
   void ClearSourcesFromConfiguration(void);
@@ -215,8 +215,8 @@ public:
   void AssignCisConnHandlesToAses(void);
   bool Configure(types::LeAudioContextType context_type,
                  const types::BidirectionalPair<types::AudioContexts>& metadata_context_types,
-                 types::BidirectionalPair<std::vector<uint8_t>> ccid_lists = {.sink = {},
-                                                                              .source = {}});
+                 const types::BidirectionalPair<std::vector<uint8_t>>& ccid_lists = {.sink = {},
+                                                                                     .source = {}});
   std::optional<types::CigQosConfig> GetActiveCigQosConfig(void);
   std::optional<types::AseQosConfiguration> GetValidatedQosConfig(
           types::LeAudioContextType context_type, const RawAddress& bd_addr,
@@ -594,7 +594,7 @@ private:
 
   void SetContextToCacheConfigurationsMap(std::shared_ptr<CacheMap> new_map) const {
     std::atomic_store(&context_to_configuration_cache_map_,
-                      std::const_pointer_cast<const CacheMap>(new_map));
+                      std::const_pointer_cast<const CacheMap>(std::move(new_map)));
   }
 
   void ClearContextToCacheConfigurationsMap() const {

@@ -22,7 +22,7 @@
 
 namespace bluetooth {
 
-Iterator::Iterator(std::shared_ptr<const Packet> packet, size_t i) {
+Iterator::Iterator(const std::shared_ptr<const Packet>& packet, size_t i) {
   packet_ = packet;
   index_ = i;
 

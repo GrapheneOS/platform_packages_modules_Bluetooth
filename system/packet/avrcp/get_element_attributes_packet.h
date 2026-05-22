@@ -69,8 +69,8 @@ public:
   using Builder = std::unique_ptr<GetElementAttributesResponseBuilder>;
   static Builder MakeBuilder(size_t mtu, PacketType type);
 
-  size_t AddAttributeEntry(AttributeEntry entry);
-  size_t AddAttributeEntry(Attribute attribute, const std::string& value);
+  size_t AddAttributeEntry(const AttributeEntry& entry);
+  size_t AddAttributeEntry(const Attribute& attribute, const std::string& value);
 
   virtual void clear() { entries_.clear(); }
 

@@ -712,7 +712,7 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
       // Execute pending operation of link block still present
       if (bluetooth::stack::l2cap::get_interface().L2CA_IsLinkEstablished(p_srcb->server_bda,
                                                                           p_clcb->transport)) {
-        bta_gattc_sm_execute(p_clcb.get(), std::move(q_cmd));
+        bta_gattc_sm_execute(p_clcb.get(), q_cmd);
       }
     }
 

@@ -122,12 +122,12 @@ void shim::Acl::OnLeConnectFail(hci::AddressWithType /* address_with_type */,
 }
 
 void shim::Acl::DisconnectClassic(uint16_t /* handle */, tHCI_STATUS /* reason */,
-                                  const std::string& /* comment */) {
+                                  std::string /* comment */) {
   inc_func_call_count(__func__);
 }
 
 void shim::Acl::DisconnectLe(uint16_t /* handle */, tHCI_STATUS /* reason */,
-                             const std::string& /* comment */) {
+                             std::string /* comment */) {
   inc_func_call_count(__func__);
 }
 

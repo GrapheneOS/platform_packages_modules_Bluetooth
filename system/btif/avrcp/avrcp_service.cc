@@ -178,7 +178,7 @@ public:
   }
 
   void GetSongInfo(std::string media_id, SongInfoCallback info_cb) override {
-    auto cb_lambda = [](SongInfoCallback cb, SongInfo data) {
+    auto cb_lambda = [](SongInfoCallback cb, const SongInfo& data) {
       do_in_main_thread(base::BindOnce(std::move(cb), data));
     };
 
@@ -200,10 +200,9 @@ public:
   }
 
   void GetNowPlayingList(NowPlayingCallback now_playing_cb) override {
-    auto cb_lambda = [](NowPlayingCallback cb, std::string curr_media_id,
-                        std::vector<SongInfo> song_list) {
-      do_in_main_thread(
-              base::BindOnce(std::move(cb), std::move(curr_media_id), std::move(song_list)));
+    auto cb_lambda = [](NowPlayingCallback cb, const std::string& curr_media_id,
+                        const std::vector<SongInfo>& song_list) {
+      do_in_main_thread(base::BindOnce(std::move(cb), curr_media_id, song_list));
     };
 
     auto bound_cb = base::BindOnce(cb_lambda, std::move(now_playing_cb));
@@ -214,8 +213,8 @@ public:
 
   void GetMediaPlayerList(MediaListCallback list_cb) override {
     auto cb_lambda = [](MediaListCallback cb, uint16_t curr_player,
-                        std::vector<MediaPlayerInfo> player_list) {
-      do_in_main_thread(base::BindOnce(std::move(cb), curr_player, std::move(player_list)));
+                        const std::vector<MediaPlayerInfo>& player_list) {
+      do_in_main_thread(base::BindOnce(std::move(cb), curr_player, player_list));
     };
 
     auto bound_cb = base::BindOnce(cb_lambda, std::move(list_cb));
@@ -226,8 +225,8 @@ public:
 
   void GetFolderItems(uint16_t player_id, std::string media_id,
                       FolderItemsCallback folder_cb) override {
-    auto cb_lambda = [](FolderItemsCallback cb, std::vector<ListItem> item_list) {
-      do_in_main_thread(base::BindOnce(std::move(cb), std::move(item_list)));
+    auto cb_lambda = [](FolderItemsCallback cb, const std::vector<ListItem>& item_list) {
+      do_in_main_thread(base::BindOnce(std::move(cb), item_list));
     };
 
     auto bound_cb = base::BindOnce(cb_lambda, std::move(folder_cb));
@@ -247,9 +246,9 @@ public:
                                     std::move(bound_cb)));
   }
 
-  void SetBrowsedPlayer(uint16_t player_id, std::string current_path,
+  void SetBrowsedPlayer(uint16_t player_id, const std::string& current_path,
                         SetBrowsedPlayerCallback browse_cb) override {
-    auto cb_lambda = [](SetBrowsedPlayerCallback cb, bool success, std::string root_id,
+    auto cb_lambda = [](SetBrowsedPlayerCallback cb, bool success, const std::string& root_id,
                         uint32_t num_items) {
       do_in_main_thread(base::BindOnce(std::move(cb), success, root_id, num_items));
     };
@@ -591,18 +590,18 @@ void AvrcpService::SendPlayerSettingsChanged(std::vector<PlayerAttribute> attrib
 
   // Ensure that the update is posted to the correct thread
   do_in_main_thread(base::BindOnce(
-      [](std::vector<PlayerAttribute> attr, std::vector<uint8_t> val) {
-        if (instance_ == nullptr || instance_->connection_handler_ == nullptr) {
-          return;
-        }
-        for (const auto& device : instance_->connection_handler_->GetListOfDevices()) {
-          device->HandlePlayerSettingChanged(attr, val);
-        }
-      },
-      std::move(attributes), std::move(values)));
+          [](const std::vector<PlayerAttribute>& attr, const std::vector<uint8_t>& val) {
+            if (instance_ == nullptr || instance_->connection_handler_ == nullptr) {
+              return;
+            }
+            for (const auto& device : instance_->connection_handler_->GetListOfDevices()) {
+              device->HandlePlayerSettingChanged(attr, val);
+            }
+          },
+          std::move(attributes), std::move(values)));
 }
 
-void AvrcpService::DeviceCallback(std::shared_ptr<Device> new_device) {
+void AvrcpService::DeviceCallback(const std::shared_ptr<Device>& new_device) {
   if (new_device == nullptr) {
     return;
   }

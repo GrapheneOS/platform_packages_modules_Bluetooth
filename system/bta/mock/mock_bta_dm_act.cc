@@ -107,9 +107,9 @@ void BTA_dm_on_hw_off() {
   inc_func_call_count(__func__);
   test::mock::bta_dm_act::BTA_dm_on_hw_off();
 }
-void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_promise) {
+void BTA_dm_on_hw_on(std::string local_name, std::promise<void> enable_promise) {
   inc_func_call_count(__func__);
-  test::mock::bta_dm_act::BTA_dm_on_hw_on(local_name, std::move(enable_promise));
+  test::mock::bta_dm_act::BTA_dm_on_hw_on(std::move(local_name), std::move(enable_promise));
 }
 void BTA_dm_report_role_change(const RawAddress bd_addr, tHCI_ROLE new_role,
                                tHCI_STATUS hci_status) {

@@ -125,7 +125,7 @@ public:
         auto status = cb_on_resume();
         if (status == BluetoothAudioStatus::SUCCESS && message_loop) {
           message_loop->DoInThread(
-                  base::BindOnce([](base::RepeatingClosure c) { c.Run(); }, confirm_task));
+                  base::BindOnce([](const base::RepeatingClosure& c) { c.Run(); }, confirm_task));
         }
         return (status == BluetoothAudioStatus::SUCCESS || status == BluetoothAudioStatus::PENDING);
       }
@@ -231,7 +231,7 @@ public:
         auto status = cb_on_resume();
         if (status == BluetoothAudioStatus::SUCCESS && message_loop) {
           message_loop->DoInThread(
-                  base::BindOnce([](base::RepeatingClosure c) { c.Run(); }, confirm_task));
+                  base::BindOnce([](const base::RepeatingClosure& c) { c.Run(); }, confirm_task));
         }
         return (status == BluetoothAudioStatus::SUCCESS || status == BluetoothAudioStatus::PENDING);
       }

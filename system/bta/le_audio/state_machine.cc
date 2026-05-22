@@ -1710,7 +1710,7 @@ public:
     }
 
     BtaGattQueue::WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl,
-                                      value, write_type, NULL, NULL);
+                                      std::move(value), write_type, NULL, NULL);
   }
 
   static void RemoveDataPathByCisHandle(LeAudioDevice* leAudioDevice, uint16_t cis_conn_hdl) {
@@ -1770,7 +1770,7 @@ public:
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeReceiverStopReady;
     SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
-    WriteToControlPoint(leAudioDevice, value);
+    WriteToControlPoint(leAudioDevice, std::move(value));
 
     log_history_->AddLogHistory(kLogControlPointCmd, leAudioDevice->group_id_,
                                 leAudioDevice->address_,
@@ -2887,7 +2887,7 @@ private:
     }
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeCodecConfiguration;
-    WriteToControlPoint(leAudioDevice, value);
+    WriteToControlPoint(leAudioDevice, std::move(value));
 
     log_history_->AddLogHistory(kLogControlPointCmd, group->group_id_, leAudioDevice->address_,
                                 msg_stream.str(), extra_stream.str());
@@ -3582,7 +3582,7 @@ private:
 
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeEnable;
-    WriteToControlPoint(leAudioDevice, value);
+    WriteToControlPoint(leAudioDevice, std::move(value));
 
     log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
     log_history_->AddLogHistory(kLogControlPointCmd, leAudioDevice->group_id_,
@@ -3664,7 +3664,7 @@ private:
     }
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeDisable;
-    WriteToControlPoint(leAudioDevice, value);
+    WriteToControlPoint(leAudioDevice, std::move(value));
 
     log_history_->AddLogHistory(kLogControlPointCmd, leAudioDevice->group_id_,
                                 leAudioDevice->address_, msg_stream.str());
@@ -3729,7 +3729,7 @@ private:
 
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeRelease;
-    WriteToControlPoint(leAudioDevice, value);
+    WriteToControlPoint(leAudioDevice, std::move(value));
 
     log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
     log_history_->AddLogHistory(kLogControlPointCmd, leAudioDevice->group_id_,
@@ -3846,7 +3846,7 @@ private:
     }
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeQosConfiguration;
-    WriteToControlPoint(leAudioDevice, value);
+    WriteToControlPoint(leAudioDevice, std::move(value));
 
     log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
     log_history_->AddLogHistory(kLogControlPointCmd, group->group_id_, leAudioDevice->address_,
@@ -3938,7 +3938,7 @@ private:
       }
       leAudioDevice->last_ase_ctp_command_sent =
               bluetooth::le_audio::client_parser::ascs::kCtpOpcodeUpdateMetadata;
-      WriteToControlPoint(leAudioDevice, value);
+      WriteToControlPoint(leAudioDevice, std::move(value));
 
       log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
 
@@ -3980,7 +3980,7 @@ private:
       }
       leAudioDevice->last_ase_ctp_command_sent =
               bluetooth::le_audio::client_parser::ascs::kCtpOpcodeReceiverStartReady;
-      WriteToControlPoint(leAudioDevice, value);
+      WriteToControlPoint(leAudioDevice, std::move(value));
 
       log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
       log_history_->AddLogHistory(kLogControlPointCmd, leAudioDevice->group_id_,

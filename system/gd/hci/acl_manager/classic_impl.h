@@ -175,8 +175,9 @@ private:
       std::unique_lock<std::mutex> lock(acl_connections_guard_);
       remove(handle);
     }
+
     void execute(uint16_t handle,
-                 std::function<void(ConnectionManagementCallbacks* callbacks)> execute,
+                 const std::function<void(ConnectionManagementCallbacks* callbacks)>& execute,
                  bool remove_afterwards = false) {
       std::unique_lock<std::mutex> lock(acl_connections_guard_);
       auto callbacks = find_callbacks(handle);
@@ -191,15 +192,16 @@ private:
       }
     }
     void execute(const Address& address,
-                 std::function<void(ConnectionManagementCallbacks* callbacks)> execute) {
+                 const std::function<void(ConnectionManagementCallbacks* callbacks)>& execute) {
       std::unique_lock<std::mutex> lock(acl_connections_guard_);
       auto callbacks = find_callbacks(address);
       if (callbacks != nullptr) {
         execute(callbacks);
       }
     }
-    bool send_packet_upward(uint16_t handle,
-                            std::function<void(struct acl_manager::assembler* assembler)> cb) {
+    bool send_packet_upward(
+            uint16_t handle,
+            const std::function<void(struct acl_manager::assembler* assembler)>& cb) {
       std::unique_lock<std::mutex> lock(acl_connections_guard_);
       auto connection = acl_connections_.find(handle);
       if (connection != acl_connections_.end()) {
@@ -248,11 +250,11 @@ private:
 
 public:
   bool send_packet_upward(uint16_t handle,
-                          std::function<void(struct acl_manager::assembler* assembler)> cb) {
+                          const std::function<void(struct acl_manager::assembler* assembler)>& cb) {
     return connections.send_packet_upward(handle, cb);
   }
 
-  void on_incoming_connection(Address address, ClassOfDevice cod) {
+  void on_incoming_connection(Address address, const ClassOfDevice& cod) {
     if (client_callbacks_ == nullptr) {
       log::error("No callbacks to call");
       auto reason = RejectConnectionReason::LIMITED_RESOURCES;
@@ -410,7 +412,7 @@ public:
   }
 
   void handle_unknown_connection(uint16_t handle, Address address, ErrorCode status,
-                                 std::string valid_incoming_addresses) {
+                                 const std::string& valid_incoming_addresses) {
     log::warn("No matching connection to {} ({})", address, ErrorCodeText(status));
     if (status == ErrorCode::SUCCESS) {
       pending_connection_complete_events_.erase(handle);

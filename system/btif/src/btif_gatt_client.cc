@@ -669,7 +669,7 @@ static void btif_gattc_preload_gatt_db_cb_impl(int status, const Octet16& hash) 
   }
 }
 
-static void btif_gattc_preload_gatt_db_impl(std::vector<btgatt_db_element_t> db) {
+static void btif_gattc_preload_gatt_db_impl(const std::vector<btgatt_db_element_t>& db) {
   Octet16 hash{0};
   tGATT_STATUS status = BTA_GATTC_PreloadGattDb(db, &hash);
   do_in_jni_thread(BindOnce(&btif_gattc_preload_gatt_db_cb_impl, (int)status, hash));

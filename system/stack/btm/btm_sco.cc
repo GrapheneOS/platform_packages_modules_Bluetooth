@@ -94,7 +94,7 @@ static tBTM_STATUS BTM_ChangeEScoLinkParms(uint16_t sco_inx, tBTM_CHG_ESCO_PARAM
 
 static void btm_sco_on_disconnected(uint16_t hci_handle, tHCI_REASON reason);
 static uint16_t btm_sco_voice_settings_to_legacy(enh_esco_params_t* p_parms);
-static void btm_route_sco_data(bluetooth::hci::ScoView valid_packet);
+static void btm_route_sco_data(const bluetooth::hci::ScoView& valid_packet);
 static bool btm_sco_removed(uint16_t hci_handle, tHCI_REASON reason);
 
 namespace cpp {
@@ -125,7 +125,7 @@ static void register_for_sco() {
 
   // Register SCO for connection requests
   bluetooth::shim::GetHciLayer()->RegisterForScoConnectionRequests(get_main_thread()->Bind(
-          [](bluetooth::hci::Address peer, bluetooth::hci::ClassOfDevice cod,
+          [](bluetooth::hci::Address peer, const bluetooth::hci::ClassOfDevice& cod,
              bluetooth::hci::ConnectionRequestLinkType link_type) {
             auto peer_raw_address = bluetooth::ToRawAddress(peer);
             DEV_CLASS dev_class{cod.cod[0], cod.cod[1], cod.cod[2]};
@@ -363,7 +363,7 @@ static tSCO_CONN* btm_get_active_sco() {
  * Returns          void
  *
  ******************************************************************************/
-static void btm_route_sco_data(bluetooth::hci::ScoView valid_packet) {
+static void btm_route_sco_data(const bluetooth::hci::ScoView& valid_packet) {
   uint16_t handle = valid_packet.GetHandle();
   if (handle > HCI_HANDLE_MAX) {
     log::error("Dropping SCO data with invalid handle: 0x{:X} > 0x{:X},", handle, HCI_HANDLE_MAX);
@@ -489,7 +489,7 @@ static void btm_route_sco_data(bluetooth::hci::ScoView valid_packet) {
         }
 
         auto data = std::vector<uint8_t>(encoded, encoded + rc);
-        btm_send_sco_packet(std::move(data));
+        btm_send_sco_packet(data);
       }
     }
   } else {
@@ -508,12 +508,12 @@ static void btm_route_sco_data(bluetooth::hci::ScoView valid_packet) {
        * We don't maintain buffer read/write offset for NB as we send all data
        * that we read from the audio server. */
       auto data = std::vector<uint8_t>(btm_pcm_buf, btm_pcm_buf + read);
-      btm_send_sco_packet(std::move(data));
+      btm_send_sco_packet(data);
     }
   }
 }
 
-void btm_send_sco_packet(std::vector<uint8_t> data) {
+void btm_send_sco_packet(const std::vector<uint8_t>& data) {
   auto* active_sco = btm_get_active_sco();
   if (active_sco == nullptr || data.empty()) {
     return;

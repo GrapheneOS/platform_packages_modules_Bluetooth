@@ -174,7 +174,7 @@ public:
   hci::AclConnectionInterface* GetAclConnectionInterface(
           common::ContextualCallback<void(const hci::EventView&)> event_handler,
           common::ContextualCallback<void(uint16_t, hci::ErrorCode)> on_disconnect,
-          common::ContextualCallback<void(Address, ClassOfDevice)> on_connection_request,
+          common::ContextualCallback<void(Address, const ClassOfDevice&)> on_connection_request,
           common::ContextualCallback<void(hci::ErrorCode hci_status, uint16_t, uint8_t, uint16_t,
                                           uint16_t)>
                   on_read_remote_version) override;

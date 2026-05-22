@@ -39,7 +39,7 @@ bool TrimAfterNewLine(std::string& value) {
   return false;
 }
 
-bool InEncryptKeyNameList(std::string key) {
+bool InEncryptKeyNameList(const std::string& key) {
   return kEncryptKeyNameList.find(key) != kEncryptKeyNameList.end();
 }
 

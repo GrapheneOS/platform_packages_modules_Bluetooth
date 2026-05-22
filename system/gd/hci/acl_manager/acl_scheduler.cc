@@ -61,7 +61,7 @@ struct AclScheduler::impl {
           const ConnectionCompleteView& connection_complete,
           common::ContextualOnceCallback<void()> handle_outgoing_connection,
           common::ContextualOnceCallback<void()> handle_incoming_connection,
-          common::ContextualOnceCallback<void(std::string)> handle_unknown_connection) {
+          common::ContextualOnceCallback<void(const std::string&)> handle_unknown_connection) {
     // Check if an outgoing request (a) exists, (b) is a Create Connection, (c) matches the received
     // address
     auto address = connection_complete.GetBdAddr();
@@ -319,7 +319,7 @@ void AclScheduler::ReportAclConnectionCompletion(
         const ConnectionCompleteView& connection_complete,
         common::ContextualOnceCallback<void()> handle_outgoing_connection,
         common::ContextualOnceCallback<void()> handle_incoming_connection,
-        common::ContextualOnceCallback<void(std::string)> handle_unknown_connection) {
+        common::ContextualOnceCallback<void(const std::string&)> handle_unknown_connection) {
   pimpl_->handler_->Call(&impl::ReportAclConnectionCompletion, common::Unretained(pimpl_.get()),
                          connection_complete, std::move(handle_outgoing_connection),
                          std::move(handle_incoming_connection),

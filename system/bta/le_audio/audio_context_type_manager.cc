@@ -474,7 +474,8 @@ public:
   }
 
 private:
-  LeAudioContextType getConfigurationContextType(AudioContexts contexts, bool gmap_available) {
+  LeAudioContextType getConfigurationContextType(const AudioContexts& contexts,
+                                                 bool gmap_available) {
     /* Mini policy - always prioritize sink+source configurations so that we are
      * sure that for a mixed content we enable all the needed directions.
      */

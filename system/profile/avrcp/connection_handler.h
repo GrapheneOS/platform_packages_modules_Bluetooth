@@ -53,7 +53,7 @@ public:
    * A reference to the new Avrcp device is located in the shared_ptr.
    * If there was an issue during connection the pointer value will be null.
    */
-  using ConnectionCallback = base::RepeatingCallback<void(std::shared_ptr<Device>)>;
+  using ConnectionCallback = base::RepeatingCallback<void(const std::shared_ptr<Device>&)>;
 
   /**
    * Initializes the singleton instance and sets up SDP. Also Opens the
@@ -146,9 +146,9 @@ private:
   static ConnectionHandler* instance_;
 
   using SdpCallback = base::Callback<void(tSDP_STATUS status, uint16_t version, uint16_t features)>;
-  virtual bool SdpLookup(const RawAddress& bdaddr, SdpCallback cb, bool retry,
+  virtual bool SdpLookup(const RawAddress& bdaddr, const SdpCallback& cb, bool retry,
                          bool incoming_connection);
-  void SdpCb(RawAddress bdaddr, SdpCallback cb, tSDP_DISCOVERY_DB* disc_db, bool retry,
+  void SdpCb(RawAddress bdaddr, const SdpCallback& cb, tSDP_DISCOVERY_DB* disc_db, bool retry,
              bool incoming_connection, tSDP_STATUS status);
 
   virtual bool AvrcpConnect(bool initiator, const RawAddress& bdaddr);
