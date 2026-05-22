@@ -267,8 +267,6 @@ android_app {
         optimize: false,
         ignore_warnings: false,
         proguard_flags_files: ["proguard.flags"],
-        // Enable super-fast D8 compilation automatically on local developer 'eng' builds
-        d8_on_eng: true,
     },
 
     lint: {
