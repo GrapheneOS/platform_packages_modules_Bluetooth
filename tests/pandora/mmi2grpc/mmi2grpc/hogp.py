@@ -16,43 +16,46 @@ import re
 import sys
 import textwrap
 import threading
+from typing import Any, Dict, Optional, Set, Tuple
 import uuid
 
+import grpc
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
-from pandora.host_grpc import Host
-from pandora.host_pb2 import RANDOM
-from pandora.security_grpc import Security
-from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
+from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
+from pandora.host_grpc import Host
+from pandora.host_pb2 import RANDOM, Connection
+from pandora.security_grpc import Security
+from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
 BASE_UUID = uuid.UUID("00000000-0000-1000-8000-00805F9B34FB")
 
 
-def short_uuid(full: uuid.UUID) -> int:
+def short_uuid(full: str) -> int:
     return (uuid.UUID(full).int - BASE_UUID.int) >> 96
 
 
 class HOGPProxy(ProfileProxy):
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
-        self.host = Host(channel)
-        self.security = Security(channel)
-        self.gatt = GATT(channel)
-        self.rootcanal = rootcanal
-        self.connection = None
-        self.pairing_stream = self.security.OnPairing()
-        self.characteristic_reads = {}
+        self.host: Host = Host(channel)
+        self.security: Security = Security(channel)
+        self.gatt: GATT = GATT(channel)
+        self.rootcanal: RootCanal = rootcanal
+        self.connection: Optional[Connection] = None
+        self.pairing_stream: StreamStream[PairingEventAnswer, PairingEvent] = self.security.OnPairing()
+        self.characteristic_reads: Dict[int, bytes] = {}
 
-    def test_started(self, test: str, **kwargs):
+    def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.CSR_RCK_PTS_DONGLE)
 
         return "OK"
 
     @assert_description
-    def IUT_INITIATE_CONNECTION(self, pts_addr: bytes, **kwargs):
+    def IUT_INITIATE_CONNECTION(self, pts_addr: bytes, **kwargs) -> str:
         """
         Please initiate a GATT connection to the PTS.
 
@@ -63,7 +66,7 @@ class HOGPProxy(ProfileProxy):
 
         self.connection = self.host.ConnectLE(own_address_type=RANDOM, public=pts_addr).connection
 
-        def secure():
+        def secure() -> None:
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
         threading.Thread(target=secure).start()
@@ -71,11 +74,11 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs):
+    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs) -> str:
         """
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]*).
         """
-        received = []
+        received: list[int] = []
         for event in self.pairing_stream:
             if event.address == pts_addr and event.numeric_comparison == int(passkey):
                 self.pairing_stream.send(PairingEventAnswer(
@@ -88,7 +91,7 @@ class HOGPProxy(ProfileProxy):
         assert False, f"mismatched passcode: expected {passkey}, received {received}"
 
     @match_description
-    def IUT_SEND_WRITE_REQUEST(self, handle: str, properties: str, **kwargs):
+    def IUT_SEND_WRITE_REQUEST(self, handle: str, properties: str, **kwargs) -> str:
         r"""
         Please send write request to handle (?P<handle>\S*) with following value.
         Client
@@ -105,7 +108,7 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def USER_CONFIRM_CHARACTERISTIC(self, body: str, **kwargs):
+    def USER_CONFIRM_CHARACTERISTIC(self, body: str, **kwargs) -> str:
         r"""
         Please verify that following attribute handle/UUID pair was returned
         containing the UUID for the (.*)\.
@@ -121,7 +124,7 @@ class HOGPProxy(ProfileProxy):
                 UUID = (?P<uuid>\S*)
                 """).strip().replace("\n", " "))
 
-        targets = set()
+        targets: Set[Tuple[int, int, int]] = set()
 
         for match in PATTERN.finditer(body):
             targets.add((
@@ -147,7 +150,7 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def USER_CONFIRM_CHARACTERISTIC_DESCRIPTOR(self, body: str, **kwargs):
+    def USER_CONFIRM_CHARACTERISTIC_DESCRIPTOR(self, body: str, **kwargs) -> str:
         r"""
         Please verify that following attribute handle/UUID pair was returned
         containing the UUID for the (.*)\.
@@ -157,7 +160,7 @@ class HOGPProxy(ProfileProxy):
 
         PATTERN = re.compile(rf"handle = (?P<handle>\S*)\s* uuid = (?P<uuid>\S*)")
 
-        targets = set()
+        targets: Set[Tuple[int, int]] = set()
 
         for match in PATTERN.finditer(body):
             targets.add((
@@ -183,7 +186,7 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def USER_CONFIRM_SERVICE_HANDLE(self, service_name: str, body: str, **kwargs):
+    def USER_CONFIRM_SERVICE_HANDLE(self, service_name: str, body: str, **kwargs) -> str:
         r"""
         Please confirm the following handles for (?P<service_name>.*)\.
 
@@ -219,7 +222,7 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_1(self, **kwargs):
+    def _mmi_1(self, **kwargs) -> str:
         """
         Please confirm that the IUT ignored the received Notification and did
         not report the values to the Upper Tester.
@@ -230,7 +233,7 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def IUT_CONFIG_NOTIFICATION(self, value: str, **kwargs):
+    def IUT_CONFIG_NOTIFICATION(self, value: str, **kwargs) -> str:
         r"""
         Please write to Client Characteristic Configuration Descriptor of Report
         characteristic to enable notification.
@@ -247,7 +250,7 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def IUT_READ_CHARACTERISTIC(self, test: str, characteristic_name: str, handle: str, **kwargs):
+    def IUT_READ_CHARACTERISTIC(self, test: str, characteristic_name: str, handle: str, **kwargs) -> str:
         r"""
         Please send Read Request to read (?P<characteristic_name>.*) characteristic with handle =
         (?P<handle>\S*).
@@ -263,16 +266,16 @@ class HOGPProxy(ProfileProxy):
                   if test in TESTS_READING_CHARACTERISTIC_NOT_DESCRIPTORS else
                   self.gatt.ReadCharacteristicDescriptorFromHandle)
 
-        handle = int(handle, base=16)
-        self.characteristic_reads[handle] = action(
+        handle_int = int(handle, base=16)
+        self.characteristic_reads[handle_int] = action(
             connection=self.connection,
-            handle=handle,
+            handle=handle_int,
         ).value.value
 
         return "OK"
 
     @match_description
-    def USER_CONFIRM_READ_RESULT(self, characteristic_name: str, body: str, **kwargs):
+    def USER_CONFIRM_READ_RESULT(self, characteristic_name: str, body: str, **kwargs) -> str:
         r"""
         Please verify following (?P<characteristic_name>.*) Characteristic value is Read.
 
@@ -294,11 +297,11 @@ class HOGPProxy(ProfileProxy):
             # first hex value is the handle, rest is the expected data
             handle, *data = data
 
-            handle = int(handle, base=16)
+            handle_int = int(handle, base=16)
 
-            actual = self.characteristic_reads[handle]
+            actual = self.characteristic_reads[handle_int]
 
-            expected = []
+            expected: list[int] = []
             for word in data:
                 if len(word) == len("0x0000"):
                     first = int(word[2:4], base=16)
@@ -316,12 +319,12 @@ class HOGPProxy(ProfileProxy):
                 else:
                     expected.append(int(word, base=16))
 
-            expected = bytes(expected)
+            expected_bytes = bytes(expected)
 
             num_checks += 1
             assert (
-                expected == actual
-            ), f"Got unexpected value for handle {handle}: {repr(expected)} != {repr(actual)}"
+                expected_bytes == actual
+            ), f"Got unexpected value for handle {handle_int}: {repr(expected_bytes)} != {repr(actual)}"
 
         assert (
             body.count("Handle:") == num_checks), "safety check that regex is matching something"
@@ -329,7 +332,7 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_VERIFY_SECURE_ID(self, pts_addr: bytes, **kwargs):
+    def MMI_VERIFY_SECURE_ID(self, pts_addr: bytes, **kwargs) -> str:
         """
         Please enter the secure ID.
         """
