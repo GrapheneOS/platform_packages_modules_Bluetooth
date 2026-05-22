@@ -37,6 +37,7 @@ static bool test_config_select_mock_dm_cfg = false;
 // Small storage arrays containing test configs
 // These shall be modifiable within each test
 #define SMALL_TEST_CONFIG_SIZE 5
+namespace {
 tBTA_DM_PM_CFG g_test_bta_dm_pm_cfg[SMALL_TEST_CONFIG_SIZE];
 tBTA_DM_PM_SPEC g_test_bta_dm_pm_spec[SMALL_TEST_CONFIG_SIZE];
 tBTM_PM_PWR_MD g_test_btm_pm_pwr_md[SMALL_TEST_CONFIG_SIZE];
@@ -44,6 +45,7 @@ tBTA_DM_SSR_SPEC g_test_bta_dm_ssr_spec[SMALL_TEST_CONFIG_SIZE];
 
 // Actual variable containing pm entry count for test
 size_t g_test_num_pm_entry = 0;
+}  // namespace
 
 // ------------------------------------ Dependencies --------------------------------------------
 // Define dependencies to default to the "Modifiable Configurations".
@@ -80,6 +82,7 @@ tBTM_PM_PWR_MD bta_dm_pm_get_sniff_entry(size_t index) {
 }
 
 // ----------------------------- Setup Functions to select dependency types ---------------------
+namespace {
 void SetupSmallTestConfiguration() {
   // Set the mock dm cfg to 'false'
   test_config_select_mock_dm_cfg = false;
@@ -93,6 +96,7 @@ void SetupMockDmCfgConfiguration() {
   p_bta_dm_pm_cfg = mock_bta_dm_pm_cfg;
   p_bta_dm_ssr_spec = mock_ssr_spec;
 }
+}  // namespace
 
 namespace bluetooth {
 namespace sniff_offload {
@@ -288,8 +292,7 @@ TEST_F(SniffConfigReaderTest, read_config__sco_close_returns_no_priority) {
   SetupSmallTestConfiguration();
 
   // Call ReadSniffConfig for SCO_CLOSE state.
-  auto config =
-          reader_->ReadSniffConfig(ProfileId::BTA_ID_AV, 0, ProfileState::BTA_SYS_SCO_CLOSE);
+  auto config = reader_->ReadSniffConfig(ProfileId::BTA_ID_AV, 0, ProfileState::BTA_SYS_SCO_CLOSE);
 
   // Verify that the returned config has no priority.
   ASSERT_EQ(config.priority_, Priority::kNoPriority);

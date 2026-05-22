@@ -1723,6 +1723,10 @@ cc_test {
 
 cc_test {
     name: "sniff_offload_config_reader_test",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     srcs: [
         "dm/sniff_offload/sniff_offload_config_reader.cc",
         "dm/sniff_offload/sniff_offload_config_reader_test.cc",
@@ -1753,11 +1757,6 @@ cc_test {
 
     header_libs: [
         "libbluetooth_headers",
-    ],
-
-    cflags: [
-        "-Wall",
-        "-Werror",
     ],
 
     sanitize: {

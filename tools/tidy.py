@@ -99,6 +99,7 @@ def run(fix: bool, modules: List[str]):
         "libbtif",
         "liblhdcv5_encoder",
         "libosi",
+        "sniff_offload_config_reader_test",
     ]
 
   p = subprocess.Popen(
