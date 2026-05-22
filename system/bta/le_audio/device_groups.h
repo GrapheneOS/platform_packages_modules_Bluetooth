@@ -414,7 +414,7 @@ public:
     DsaModes dsa_modes{};
     std::set<DsaMode> dsa_mode_set{};
 
-    for (auto leAudioDevice : leAudioDevices_) {
+    for (const auto& leAudioDevice : leAudioDevices_) {
       if (leAudioDevice.expired()) {
         continue;
       }
@@ -431,7 +431,7 @@ public:
 
   std::vector<DsaModes> GetAllowedDsaModesList() {
     std::vector<DsaModes> dsa_modes_list = {};
-    for (auto leAudioDevice : leAudioDevices_) {
+    for (const auto& leAudioDevice : leAudioDevices_) {
       DsaModes dsa_modes = {};
 
       if (!leAudioDevice.expired()) {
@@ -444,7 +444,7 @@ public:
 
   bool DsaReducedSduSizeSupported() {
     bool reduced_sdu = false;
-    for (auto leAudioDevice : leAudioDevices_) {
+    for (const auto& leAudioDevice : leAudioDevices_) {
       if (!leAudioDevice.expired()) {
         reduced_sdu |= leAudioDevice.lock()->DsaReducedSduSizeSupported();
       }

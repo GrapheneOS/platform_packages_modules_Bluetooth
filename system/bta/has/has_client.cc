@@ -979,7 +979,7 @@ public:
   void OnGroupOpCoordinatorTimeout(void* /*p*/) {
     log::error("Not all the devices notified their state change on time.");
 
-    for (auto op : pending_group_operation_timeouts_) {
+    for (const auto& op : pending_group_operation_timeouts_) {
       callbacks_->OnActivePresetSelectError(op.second.operation.addr_or_group, ErrorCode::TIMEOUT);
     }
     pending_group_operation_timeouts_.clear();

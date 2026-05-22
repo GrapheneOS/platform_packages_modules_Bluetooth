@@ -947,7 +947,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       return get_security_client_interface().BTM_IsBonded(RawAddress(target_address.address),
                                                           BT_TRANSPORT_LE);
     } else {
-      for (auto device : storage_module_->GetBondedDevices()) {
+      for (const auto& device : storage_module_->GetBondedDevices()) {
         if (device.GetAddress() == target_address) {
           log::verbose("Addresses match!");
           return true;

@@ -54,7 +54,7 @@ std::unique_ptr<ProviderInfo> bluetooth::audio::aidl::ProviderInfo::GetProviderI
 
 ProviderInfo::ProviderInfo(SessionType sessionType, std::vector<CodecInfo> codecs)
     : codecInfos(std::move(codecs)) {
-  for (auto codecInfo : codecInfos) {
+  for (const auto& codecInfo : codecInfos) {
     if (codecInfo.id == CodecId::Core::CVSD) {
       hfpScoConfigMap[tBTA_AG_UUID_CODEC::UUID_CODEC_CVSD] = recordHfpCodecInfo(codecInfo);
     } else if (codecInfo.id == CodecId::Core::MSBC) {

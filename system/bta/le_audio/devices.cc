@@ -1717,7 +1717,7 @@ void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int app_id,
   /* This function is called when bluetooth started, therefore here we will
    * try direct connection, if that failes, we fallback to background connection
    */
-  for (auto dev : leAudioDevices_) {
+  for (const auto& dev : leAudioDevices_) {
     if ((dev->group_id_ == group_id) &&
         (dev->GetConnectionState() == DeviceConnectState::DISCONNECTED)) {
       dev->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);

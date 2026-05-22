@@ -338,7 +338,7 @@ struct ControllerImpl::impl {
     }
     auto complete_view = NumberOfCompletedPacketsView::Create(event);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
-    for (auto completed_packets : complete_view.GetCompletedPackets()) {
+    for (const auto& completed_packets : complete_view.GetCompletedPackets()) {
       uint16_t handle = completed_packets.connection_handle_;
       uint16_t credits = completed_packets.host_num_of_completed_packets_;
       acl_credits_callback_(handle, credits);

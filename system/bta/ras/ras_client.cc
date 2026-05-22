@@ -832,7 +832,7 @@ public:
       log::debug("Create new cached data {}", address);
       cached_data_[address].id_ = next_id;
       cached_data_[address].remote_supported_features_ = tracker->remote_supported_features_;
-      for (auto data : tracker->vendor_specific_characteristics_) {
+      for (const auto& data : tracker->vendor_specific_characteristics_) {
         cached_data_[address].vendor_specific_data_[data.characteristicUuid_] = data.value_;
       }
 

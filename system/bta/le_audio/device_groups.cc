@@ -209,7 +209,7 @@ void LeAudioDeviceGroup::Cleanup(void) {
 
     /* Take care of the non-bidirectional CISes */
     if (!source_stream_locations.empty()) {
-      for (auto info : source_stream_locations) {
+      for (const auto& info : source_stream_locations) {
         bluetooth::hci::IsoManager::GetInstance()->DisconnectCis(info.stream_handle,
                                                                  HCI_ERR_PEER_USER);
       }
@@ -254,7 +254,7 @@ bool LeAudioDeviceGroup::Activate(LeAudioContextType context_type,
     directions_allowed_to_activate = current_config->getDirections();
   }
 
-  for (auto leAudioDevice : leAudioDevices_) {
+  for (const auto& leAudioDevice : leAudioDevices_) {
     if (leAudioDevice.expired()) {
       continue;
     }

@@ -128,6 +128,9 @@ bluetooth_tidy_checks = [
     // TODO: remove the bypass and properly fix occurrences.
     "-clang-analyzer-core.NonNullParamChecker",
 
+    // Performance
+    "performance-for-range-copy",
+
     // Checks for unused and missing includes.
     // Should be enabled as an alternative to IWYU, but currently generates
     // too many warnings.
