@@ -13,43 +13,46 @@
 # limitations under the License.
 
 import sys
-from typing import Dict, Optional
+from typing import Any, Dict, Iterator, Optional, Union
 
+import grpc
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
+from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora._utils import StreamStream
 from pandora.host_grpc import Host
-from pandora.host_pb2 import PUBLIC, RANDOM, Connection
+from pandora.host_pb2 import PUBLIC, RANDOM, AdvertiseResponse, Connection
 from pandora.l2cap_grpc import L2CAP
-from pandora.l2cap_pb2 import CreditBasedChannelRequest
+from pandora.l2cap_pb2 import Channel, CreditBasedChannelRequest, ReceiveResponse
 from pandora.security_grpc import Security
-from pandora.security_pb2 import PairingEventAnswer
+from pandora.security_pb2 import PairingEvent, PairingEventAnswer
 
 
 class L2CAPProxy(ProfileProxy):
     test_status_map: Dict[str, str] = {}  # record test status and pass them between MMI
-    LE_DATA_PACKET_LARGE = "data: LE_DATA_PACKET_LARGE"
-    LE_DATA_PACKET1 = "data: LE_PACKET1"
-    connection: Optional[Connection] = None
+    LE_DATA_PACKET_LARGE: str = "data: LE_DATA_PACKET_LARGE"
+    LE_DATA_PACKET1: str = "data: LE_PACKET1"
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
-        self.l2cap = L2CAP(channel)
-        self.host = Host(channel)
-        self.security = Security(channel)
-        self.rootcanal = rootcanal
+        self.l2cap: L2CAP = L2CAP(channel)
+        self.host: Host = Host(channel)
+        self.security: Security = Security(channel)
+        self.rootcanal: RootCanal = rootcanal
 
-        self.connection = None
-        self.pairing_events = None
-        self.channel = None
+        self.connection: Optional[Connection] = None
+        self.advertise: Optional[Iterator[AdvertiseResponse]] = None
+        self.pairing_events: Optional[StreamStream[PairingEventAnswer, PairingEvent]] = None
+        self.channel: Optional[Channel] = None
 
-    def test_started(self, test: str, **kwargs):
+    def test_started(self, test: str, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.CSR_RCK_PTS_DONGLE)
 
         return "OK"
 
     @assert_description
-    def MMI_IUT_SEND_LE_CREDIT_BASED_CONNECTION_REQUEST(self, test: str, pts_addr: bytes, **kwargs):
+    def MMI_IUT_SEND_LE_CREDIT_BASED_CONNECTION_REQUEST(self, test: str, pts_addr: bytes,
+                                                        **kwargs: Any) -> str:
         """
         Using the Implementation Under Test (IUT), send a LE Credit based
         connection request to PTS.
@@ -81,7 +84,9 @@ class L2CAPProxy(ProfileProxy):
 
         assert self.connection is None, f"the connection should be None for the first call"
 
+        assert self.advertise is not None
         self.connection = next(self.advertise).connection
+        assert self.connection is not None
 
         psm = 0x25  # default TSPX_spsm value
         if test == 'L2CAP/LE/CFC/BV-04-C':
@@ -110,7 +115,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_TESTER_ENABLE_LE_CONNECTION(self, test: str, **kwargs):
+    def MMI_TESTER_ENABLE_LE_CONNECTION(self, test: str, **kwargs: Any) -> str:
         """
         Place the IUT into LE connectable mode.
         """
@@ -145,7 +150,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_SEND_LE_DATA_PACKET_LARGE(self, **kwargs):
+    def MMI_UPPER_TESTER_SEND_LE_DATA_PACKET_LARGE(self, **kwargs: Any) -> str:
         """
         Upper Tester command IUT to send LE data packet(s) to the PTS.
         Description : The Implementation Under Test(IUT) should send multiple LE
@@ -159,13 +164,13 @@ class L2CAPProxy(ProfileProxy):
         # all data frames arrived
         # it seemed like when the time gap between the 1st frame and 2nd frame
         # larger than 100ms this problem will occur
-        assert self.channel
+        assert self.channel is not None
         self.l2cap.Send(channel=self.channel, data=bytes(self.LE_DATA_PACKET_LARGE, "utf-8"))
         return "OK"
 
     @match_description
-    def MMI_UPPER_TESTER_CONFIRM_LE_DATA(self, sent_data: str, test: str, **kwargs):
-        """
+    def MMI_UPPER_TESTER_CONFIRM_LE_DATA(self, sent_data: str, test: str, **kwargs: Any) -> str:
+        r"""
         Did the Upper Tester send the data (?P<sent_data>[0-9A-F]*) to to the
         PTS\? Click Yes if it matched, otherwise click No.
 
@@ -183,12 +188,12 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_SEND_LE_DATA_PACKET4(self, **kwargs):
+    def MMI_UPPER_TESTER_SEND_LE_DATA_PACKET4(self, **kwargs: Any) -> str:
         """
         Upper Tester command IUT to send at least 4 frames of LE data packets to
         the PTS.
         """
-        assert self.channel
+        assert self.channel is not None
         self.l2cap.Send(
             channel=self.channel,
             data=
@@ -197,11 +202,11 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_SEND_LE_DATA_PACKET_CONTINUE(self, **kwargs):
+    def MMI_UPPER_TESTER_SEND_LE_DATA_PACKET_CONTINUE(self, **kwargs: Any) -> str:
         """
         IUT continue to send LE data packet(s) to the PTS.
         """
-        assert self.channel
+        assert self.channel is not None
         self.l2cap.Send(
             channel=self.channel,
             data=
@@ -210,7 +215,8 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_COMMAND_NOT_UNDERSTAOOD(self, test: str, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_COMMAND_NOT_UNDERSTAOOD(self, test: str,
+                                                                 **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive L2CAP Reject with 'command
         not understood' error?
@@ -225,17 +231,17 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_DATA_RECEIVE(self, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_DATA_RECEIVE(self, **kwargs: Any) -> str:
         """
         Please confirm the Upper Tester receive data
         """
-        assert self.channel
+        assert self.channel is not None
         data = next(self.l2cap.Receive(channel=self.channel)).data
         assert data, "data received should not be empty"
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_PSM(self, test: str, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_PSM(self, test: str, **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive Request Reject with 'LE_PSM
         not supported' 0x0002 error.Click Yes if it is, otherwise click No.
@@ -248,7 +254,8 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_AUTHENTICATION(self, test: str, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_AUTHENTICATION(self, test: str,
+                                                               **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive Connection refused
         'Insufficient Authentication' 0x0005 error?
@@ -267,7 +274,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_135(self, test: str, **kwargs):
+    def _mmi_135(self, test: str, **kwargs: Any) -> str:
         """
         Please make sure an authentication requirement exists for a channel
         L2CAP.
@@ -277,7 +284,7 @@ class L2CAPProxy(ProfileProxy):
         return self.MMI_IUT_SEND_INSUFFICIENT_AUTHENTICATION_ON_LE(test, **kwargs)
 
     @assert_description
-    def MMI_IUT_SEND_INSUFFICIENT_AUTHENTICATION_ON_LE(self, test: str, **kwargs):
+    def MMI_IUT_SEND_INSUFFICIENT_AUTHENTICATION_ON_LE(self, test: str, **kwargs: Any) -> str:
         """
         Please make sure an authentication requirement exists for a channel
         L2CAP.
@@ -290,7 +297,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_136(self, **kwargs):
+    def _mmi_136(self, **kwargs: Any) -> str:
         """
         Please make sure an authorization requirement exists for a channel
         L2CAP.
@@ -300,7 +307,7 @@ class L2CAPProxy(ProfileProxy):
         return self.MMI_IUT_SEND_INSUFFICIENT_AUTHORIZATION_ON_LE(**kwargs)
 
     @assert_description
-    def MMI_IUT_SEND_INSUFFICIENT_AUTHORIZATION_ON_LE(self, **kwargs):
+    def MMI_IUT_SEND_INSUFFICIENT_AUTHORIZATION_ON_LE(self, **kwargs: Any) -> str:
         """
         Please make sure an authorization requirement exists for a channel
         L2CAP.
@@ -310,7 +317,8 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_AUTHORIZATION(self, test: str, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_AUTHORIZATION(self, test: str,
+                                                              **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive Connection refused
         'Insufficient Authorization' 0x0006 error?
@@ -328,7 +336,8 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_ENCRYPTION_KEY_SIZE(self, test: str, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_ENCRYPTION_KEY_SIZE(self, test: str,
+                                                                    **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive Connection refused
         'Insufficient Encryption Key Size' 0x0007 error?
@@ -347,7 +356,8 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_INVALID_SOURCE_CID(self, test: str, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_INVALID_SOURCE_CID(self, test: str,
+                                                                   **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive Connection refused 'Invalid
         Source CID' 0x0009 error? And does not send anything over refuse LE data
@@ -365,7 +375,7 @@ class L2CAPProxy(ProfileProxy):
 
     @assert_description
     def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_SOURCE_CID_ALREADY_ALLOCATED(
-            self, test: str, **kwargs):
+            self, test: str, **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive Connection refused 'Source
         CID Already Allocated' 0x000A error? And did not send anything over
@@ -381,7 +391,8 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_UNACCEPTABLE_PARAMETERS(self, test: str, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_UNACCEPTABLE_PARAMETERS(
+            self, test: str, **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive Connection refused
         'Unacceptable Parameters' 0x000B error? Click Yes if it is, otherwise
@@ -397,7 +408,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_RESOURCES(self, test: str, **kwargs):
+    def MMI_UPPER_TESTER_CONFIRM_RECEIVE_REJECT_RESOURCES(self, test: str, **kwargs: Any) -> str:
         """
         Did Implementation Under Test(IUT) receive Connection refused
         'Insufficient Resources' 0x0004 error? Click Yes if it is, otherwise
@@ -411,7 +422,7 @@ class L2CAPProxy(ProfileProxy):
             raise Exception("Unexpected RECEIVE_COMMAND")
         return "OK"
 
-    def MMI_IUT_ENABLE_LE_CONNECTION(self, pts_addr: bytes, **kwargs):
+    def MMI_IUT_ENABLE_LE_CONNECTION(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Initiate or create LE ACL connection to the PTS.
         """
@@ -419,7 +430,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_SEND_ACL_DISCONNECTION(self, test: str, **kwargs):
+    def MMI_IUT_SEND_ACL_DISCONNECTION(self, test: str, **kwargs: Any) -> str:
         """
         Initiate an ACL disconnection from the IUT to the PTS.
         Description :
@@ -436,11 +447,12 @@ class L2CAPProxy(ProfileProxy):
             "L2CAP/CMC/BI-06-C",
         ]
         if test not in tests_to_skip_disconnect:
+            assert self.connection is not None
             self.host.Disconnect(connection=self.connection)
 
         return "OK"
 
-    def MMI_TESTER_ENABLE_CONNECTION(self, **kwargs):
+    def MMI_TESTER_ENABLE_CONNECTION(self, **kwargs: Any) -> str:
         """
         Action: Place the IUT in connectable mode.
 
@@ -451,7 +463,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_INITIATE_ACL_CONNECTION(self, pts_addr: bytes, **kwargs):
+    def MMI_IUT_INITIATE_ACL_CONNECTION(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Using the Implementation Under Test(IUT), initiate ACL Create Connection
         Request to the PTS.
@@ -464,11 +476,12 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_2001(self, passkey: str, **kwargs):
-        """
+    def _mmi_2001(self, passkey: str, **kwargs: Any) -> str:
+        r"""
         Please verify the passKey is correct: (?P<passkey>[0-9]+)
         """
 
+        assert self.pairing_events is not None
         for event in self.pairing_events:
             if event.numeric_comparison == int(passkey):
                 self.pairing_events.send(PairingEventAnswer(event=event, confirm=True))
@@ -477,7 +490,7 @@ class L2CAPProxy(ProfileProxy):
         assert False, "Unexpected pairing event"
 
     @assert_description
-    def MMI_IUT_SEND_CONFIG_REQ(self, **kwargs):
+    def MMI_IUT_SEND_CONFIG_REQ(self, **kwargs: Any) -> str:
         """
         Please send Configure Request.
         """
@@ -485,7 +498,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_SEND_CONFIG_RSP(self, **kwargs):
+    def MMI_IUT_SEND_CONFIG_RSP(self, **kwargs: Any) -> str:
         """
         Please send Configure Response.
         """
@@ -493,7 +506,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_SEND_DISCONNECT_RSP(self, **kwargs):
+    def MMI_IUT_SEND_DISCONNECT_RSP(self, **kwargs: Any) -> str:
         """
         Please send L2CAP Disconnection Response to PTS.
         """
@@ -501,19 +514,19 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_UPPER_TESTER_SEND_LE_DATA_PACKET1(self, **kwargs):
+    def MMI_UPPER_TESTER_SEND_LE_DATA_PACKET1(self, **kwargs: Any) -> str:
         """
         Upper Tester command IUT to send a non-segmented LE data packet to the
         PTS with any values.
          Description : The Implementation Under Test(IUT)
         should send none segmantation LE frame of LE data to the PTS.
         """
-        assert self.channel
+        assert self.channel is not None
         self.l2cap.Send(channel=self.channel, data=bytes(self.LE_DATA_PACKET1, "utf-8"))
         return "OK"
 
     @assert_description
-    def MMI_IUT_SEND_L2CAP_DATA(self, **kwargs):
+    def MMI_IUT_SEND_L2CAP_DATA(self, **kwargs: Any) -> str:
         """
         Using the Implementation Under Test(IUT), send L2CAP_Data over the
         assigned channel with correct DCID to the PTS.
@@ -522,7 +535,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_DISABLE_CONNECTION(self, **kwargs):
+    def MMI_IUT_DISABLE_CONNECTION(self, **kwargs: Any) -> str:
         """
          Initiate an L2CAP disconnection from the IUT to the PTS.
 
@@ -534,7 +547,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_SEND_CONFIGURE_CONNECTION_ACCORDING_TO_FEATURE(self, **kwargs):
+    def MMI_IUT_SEND_CONFIGURE_CONNECTION_ACCORDING_TO_FEATURE(self, **kwargs: Any) -> str:
         """
         Please initiate Information Request procedure to discover supported
         features and configure connection.
@@ -543,7 +556,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_REPORT_ERROR(self, **kwargs):
+    def MMI_IUT_REPORT_ERROR(self, **kwargs: Any) -> str:
         """
         Did the Implementation Under Test(IUT) inform the Upper Tester the
         connection attempt failed?
@@ -552,7 +565,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_SEND_L2CAP_CONNECTION_REQ(self, **kwargs):
+    def MMI_IUT_SEND_L2CAP_CONNECTION_REQ(self, **kwargs: Any) -> str:
         """
         Please send L2CAP Connection REQ to PTS.
         """
@@ -560,7 +573,7 @@ class L2CAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_CONFIRM_UPPER_TESTER_DOES_NOT_RECEIVE_DATA(self, **kwargs):
+    def MMI_CONFIRM_UPPER_TESTER_DOES_NOT_RECEIVE_DATA(self, **kwargs: Any) -> str:
         """
         Please confirm the IUT does not send the L2CAP Data to the Upper Tester.
         Click Yes if the IUT is not sending data to the Upper Tester. Otherwise
