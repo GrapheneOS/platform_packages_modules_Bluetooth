@@ -1811,14 +1811,6 @@ static void stopDistanceMeasurementNative(JNIEnv* env, jobject /* object */, jst
   sGattIf->distance_measurement_manager->StopDistanceMeasurement(str2addr(env, address), method);
 }
 
-static void setBluetoothAudioStreamingNative(JNIEnv* /* env */, jobject /* object */,
-                                             jboolean streaming) {
-  if (!sGattIf) {
-    return;
-  }
-  sGattIf->distance_measurement_manager->SetBluetoothAudioStreaming(streaming);
-}
-
 // JNI functions defined in AdvertiseManagerNativeInterface
 static int register_com_android_bluetooth_gatt_advertise_manager(JNIEnv* env) {
   const JNINativeMethod methods[] = {
@@ -1877,7 +1869,6 @@ static int register_com_android_bluetooth_gatt_distance_measurement(JNIEnv* env)
            (void*)startDistanceMeasurementNative},
           {"stopDistanceMeasurementNative", "(Ljava/lang/String;I)V",
            (void*)stopDistanceMeasurementNative},
-          {"setBluetoothAudioStreamingNative", "(Z)V", (void*)setBluetoothAudioStreamingNative},
   };
   const int result = REGISTER_NATIVE_METHODS(
           env, "com/android/bluetooth/gatt/DistanceMeasurementNativeInterface", methods);

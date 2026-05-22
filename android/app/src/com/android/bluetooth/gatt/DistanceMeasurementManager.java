@@ -33,9 +33,6 @@ import android.bluetooth.le.DistanceMeasurementMethod;
 import android.bluetooth.le.DistanceMeasurementParams;
 import android.bluetooth.le.DistanceMeasurementResult;
 import android.bluetooth.le.IDistanceMeasurementCallback;
-import android.media.AudioDeviceInfo;
-import android.media.AudioManager;
-import android.media.AudioPlaybackConfiguration;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.RemoteException;
@@ -89,48 +86,6 @@ public class DistanceMeasurementManager {
     private final boolean mHasChannelSoundingFeature;
 
     private volatile boolean mIsTurnedOff = false;
-    private volatile boolean mIsBluetoothAudioStreaming = false;
-
-    private final Runnable mAudioStreamingFalseRunnable;
-
-    private final AudioManager.AudioPlaybackCallback mAudioPlaybackCallback =
-            new AudioManager.AudioPlaybackCallback() {
-                @Override
-                public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
-                    super.onPlaybackConfigChanged(configs);
-
-                    boolean isBtAudioActive = false;
-                    for (AudioPlaybackConfiguration config : configs) {
-                        if (config.isActive()) {
-                            AudioDeviceInfo device = config.getAudioDeviceInfo();
-                            if (device != null) {
-                                int type = device.getType();
-                                if (type == AudioDeviceInfo.TYPE_BLE_HEADSET
-                                        || type == AudioDeviceInfo.TYPE_BLE_SPEAKER
-                                        || type == AudioDeviceInfo.TYPE_BLE_BROADCAST
-                                        || type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
-                                        || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-                                    isBtAudioActive = true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-
-                    if (isBtAudioActive) {
-                        // Cancel any pending deactivate task as audio started again
-                        mHandler.removeCallbacks(mAudioStreamingFalseRunnable);
-                        if (!mIsBluetoothAudioStreaming) {
-                            mIsBluetoothAudioStreaming = true;
-                            mNativeInterface.setBluetoothAudioStreaming(mIsBluetoothAudioStreaming);
-                        }
-                    } else if (mIsBluetoothAudioStreaming) {
-                        // Delay deactivating to debounce transient pauses or track skips
-                        mHandler.removeCallbacks(mAudioStreamingFalseRunnable);
-                        mHandler.postDelayed(mAudioStreamingFalseRunnable, 2000);
-                    }
-                }
-            };
 
     DistanceMeasurementManager(
             AdapterService adapterService,
@@ -146,16 +101,6 @@ public class DistanceMeasurementManager {
                         nativeInterface,
                         () -> new DistanceMeasurementNativeInterface(nativeCallback));
         mNativeInterface.init();
-        mAudioStreamingFalseRunnable =
-                () -> {
-                    if (mIsBluetoothAudioStreaming) {
-                        mIsBluetoothAudioStreaming = false;
-                        logd(
-                                "Bluetooth Audio streaming state changed: "
-                                        + mIsBluetoothAudioStreaming);
-                        mNativeInterface.setBluetoothAudioStreaming(mIsBluetoothAudioStreaming);
-                    }
-                };
         mDistanceMeasurementBinder =
                 new DistanceMeasurementBinder(mAdapterService, gattService, this);
         mHasChannelSoundingFeature =
@@ -174,27 +119,9 @@ public class DistanceMeasurementManager {
                     }
                     MetricsLogger.getInstance().logChannelSoundingTypesSupported(csTypes);
                 });
-
-        if (Flags.adaptCsConfigForAudio()) {
-            AudioManager audioManager = mAdapterService.getSystemService(AudioManager.class);
-            if (audioManager != null) {
-                audioManager.registerAudioPlaybackCallback(mAudioPlaybackCallback, mHandler);
-            }
-            logd(
-                    "Initializing DistanceMeasurementManager, audio streaming: "
-                            + mIsBluetoothAudioStreaming);
-            mNativeInterface.setBluetoothAudioStreaming(mIsBluetoothAudioStreaming);
-        }
     }
 
     void cleanup() {
-        if (Flags.adaptCsConfigForAudio()) {
-            AudioManager audioManager = mAdapterService.getSystemService(AudioManager.class);
-            if (audioManager != null) {
-                audioManager.unregisterAudioPlaybackCallback(mAudioPlaybackCallback);
-            }
-            mHandler.removeCallbacks(mAudioStreamingFalseRunnable);
-        }
         if (Flags.gattThread()) {
             enforceThread();
 

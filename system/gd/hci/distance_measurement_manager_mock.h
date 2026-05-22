@@ -59,7 +59,6 @@ public:
               (const Address& address, uint16_t connection_handle,
                DistanceMeasurementMethod method),
               (override));
-  MOCK_METHOD(void, SetBluetoothAudioStreaming, (bool streaming), (override));
   MOCK_METHOD(void, HandleRasClientConnectedEvent,
               (const Address& address, uint16_t connection_handle, uint16_t att_handle,
                const std::vector<hal::VendorSpecificCharacteristic>& vendor_specific_data,

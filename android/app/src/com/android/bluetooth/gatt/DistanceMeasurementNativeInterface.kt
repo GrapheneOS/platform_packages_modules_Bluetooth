@@ -37,8 +37,6 @@ class DistanceMeasurementNativeInterface(nativeCallback: DistanceMeasurementNati
     fun stopDistanceMeasurement(address: String, method: Int) =
         stopDistanceMeasurementNative(address, method)
 
-    fun setBluetoothAudioStreaming(streaming: Boolean) = setBluetoothAudioStreamingNative(streaming)
-
     private external fun initializeNative()
 
     private external fun cleanupNative()
@@ -53,6 +51,4 @@ class DistanceMeasurementNativeInterface(nativeCallback: DistanceMeasurementNati
     )
 
     private external fun stopDistanceMeasurementNative(address: String, method: Int)
-
-    private external fun setBluetoothAudioStreamingNative(streaming: Boolean)
 }

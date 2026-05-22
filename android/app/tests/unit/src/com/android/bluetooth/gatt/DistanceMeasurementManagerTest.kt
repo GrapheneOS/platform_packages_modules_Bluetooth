@@ -26,9 +26,6 @@ import android.bluetooth.le.DistanceMeasurementParams
 import android.bluetooth.le.DistanceMeasurementResult
 import android.bluetooth.le.IDistanceMeasurementCallback
 import android.content.pm.PackageManager
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
 import android.os.HandlerThread
 import android.os.TestLooperManager
 import android.platform.test.annotations.EnableFlags
@@ -54,7 +51,6 @@ import org.mockito.Mock
 import org.mockito.kotlin.after
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -75,12 +71,10 @@ class DistanceMeasurementManagerTest {
     @Mock private lateinit var packageManager: PackageManager
     @Mock private lateinit var callback: IDistanceMeasurementCallback
     @Mock private lateinit var mockMetricsLogger: MetricsLogger
-    @Mock private lateinit var audioManager: AudioManager
 
     private val device = getTestDevice(57)
 
     private lateinit var distanceMeasurementManager: DistanceMeasurementManager
-    private lateinit var audioPlaybackCallback: AudioManager.AudioPlaybackCallback
     private lateinit var uuid: UUID
     private lateinit var handlerThread: HandlerThread
     private lateinit var testLooperManager: TestLooperManager
@@ -116,20 +110,11 @@ class DistanceMeasurementManagerTest {
 
         MetricsLogger.setInstanceForTesting(mockMetricsLogger)
 
-        doReturn(audioManager).whenever(adapterService).getSystemService(AudioManager::class.java)
-
         distanceMeasurementManager =
             DistanceMeasurementManager(adapterService, gattService, nativeInterface, looper)
         val msg = testLooperManager.next()
         testLooperManager.execute(msg)
         uuid = UUID.randomUUID()
-
-        if (Flags.adaptCsConfigForAudio()) {
-            val callbackCaptor = argumentCaptor<AudioManager.AudioPlaybackCallback>()
-            verify(audioManager).registerAudioPlaybackCallback(callbackCaptor.capture(), any())
-            audioPlaybackCallback = callbackCaptor.firstValue
-            clearInvocations(nativeInterface)
-        }
     }
 
     @After
@@ -576,80 +561,6 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface).startDistanceMeasurement(any(), any(), any(), any(), any(), any())
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ADAPT_CS_CONFIG_FOR_AUDIO)
-    fun testAudioPlaybackCallbackRegistration() {
-        // Verify that cleanup unregisters the callback
-        distanceMeasurementManager.cleanup()
-        verify(audioManager).unregisterAudioPlaybackCallback(audioPlaybackCallback)
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ADAPT_CS_CONFIG_FOR_AUDIO)
-    fun testAudioStreamingActive() {
-        val activeConfig = mock<AudioPlaybackConfiguration>()
-        doReturn(true).whenever(activeConfig).isActive
-        val deviceInfo = mock<AudioDeviceInfo>()
-        doReturn(AudioDeviceInfo.TYPE_BLE_HEADSET).whenever(deviceInfo).type
-        doReturn(deviceInfo).whenever(activeConfig).audioDeviceInfo
-
-        audioPlaybackCallback.onPlaybackConfigChanged(listOf(activeConfig))
-
-        verify(nativeInterface).setBluetoothAudioStreaming(true)
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ADAPT_CS_CONFIG_FOR_AUDIO)
-    fun testAudioStreamingInactiveDebounced() {
-        // Start streaming
-        val activeConfig = mock<AudioPlaybackConfiguration>()
-        doReturn(true).whenever(activeConfig).isActive
-        val deviceInfo = mock<AudioDeviceInfo>()
-        doReturn(AudioDeviceInfo.TYPE_BLE_HEADSET).whenever(deviceInfo).type
-        doReturn(deviceInfo).whenever(activeConfig).audioDeviceInfo
-        audioPlaybackCallback.onPlaybackConfigChanged(listOf(activeConfig))
-        verify(nativeInterface).setBluetoothAudioStreaming(true)
-
-        // Stop streaming
-        doReturn(false).whenever(activeConfig).isActive
-        audioPlaybackCallback.onPlaybackConfigChanged(listOf(activeConfig))
-
-        // Should not set to false immediately
-        verify(nativeInterface, never()).setBluetoothAudioStreaming(false)
-
-        // Wait for looper message and execute
-        val msg = testLooperManager.next()
-        testLooperManager.execute(msg)
-
-        // Verify now set to false
-        verify(nativeInterface).setBluetoothAudioStreaming(false)
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ADAPT_CS_CONFIG_FOR_AUDIO)
-    fun testAudioStreamingDebounceCancelled() {
-        // Start streaming
-        val activeConfig = mock<AudioPlaybackConfiguration>()
-        doReturn(true).whenever(activeConfig).isActive
-        val deviceInfo = mock<AudioDeviceInfo>()
-        doReturn(AudioDeviceInfo.TYPE_BLE_HEADSET).whenever(deviceInfo).type
-        doReturn(deviceInfo).whenever(activeConfig).audioDeviceInfo
-        audioPlaybackCallback.onPlaybackConfigChanged(listOf(activeConfig))
-        verify(nativeInterface).setBluetoothAudioStreaming(true)
-
-        // Stop streaming
-        doReturn(false).whenever(activeConfig).isActive
-        audioPlaybackCallback.onPlaybackConfigChanged(listOf(activeConfig))
-        verify(nativeInterface, never()).setBluetoothAudioStreaming(false)
-
-        // Start streaming again before debounce finishes
-        doReturn(true).whenever(activeConfig).isActive
-        audioPlaybackCallback.onPlaybackConfigChanged(listOf(activeConfig))
-
-        // Native interface should not have received false
-        verify(nativeInterface, never()).setBluetoothAudioStreaming(false)
     }
 
     companion object {
