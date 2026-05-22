@@ -26,6 +26,16 @@
 
 namespace bluetooth::le_audio {
 
+namespace {
+struct ConfigIdInfo {
+  ConfigIdInfo()
+      : config_id(0), tl_group_id(types::kInvalidTlGroupId), state(types::ConfigIdState::UNKNOWN) {}
+  uint8_t config_id;
+  uint8_t tl_group_id;
+  types::ConfigIdState state;
+};
+}  // namespace
+
 struct ConfigIdManager::impl {
   impl() : is_running_(false), max_cis_config_id_(0) {}
 
@@ -33,6 +43,10 @@ struct ConfigIdManager::impl {
     log::debug("ConfigIdManager::Start");
     is_running_ = true;
     max_cis_config_id_ = bluetooth::shim::GetController()->GetCisUpdateCapabilities();
+    config_id_info_.resize(max_cis_config_id_);
+    for (uint8_t i = 0; i < max_cis_config_id_; i++) {
+      config_id_info_[i].config_id = i;
+    }
     current_active_config_id_ = std::nullopt;
   }
 
@@ -43,22 +57,152 @@ struct ConfigIdManager::impl {
 
   bool IsRunning() const { return is_running_; }
 
-  void InitDefaultConfigEntry(const LeAudioDeviceGroup* /*group*/) {}
+  void InitDefaultConfigEntry(const LeAudioDeviceGroup* group) {
+    log::debug("group_id: {}", group->group_id_);
+    // We only support single group for now, so we reset the manager when
+    // initializing the default config entry.
+    ResetConfigId();
+    auto entry = AcquireConfigEntry(group);
+    if (entry && entry->config_id) {
+      SetConfigIdState(*entry->config_id, types::ConfigIdState::CREATING);
+    }
+  }
 
-  std::optional<types::ConfigIdEntry> AcquireConfigEntry(const LeAudioDeviceGroup* /*group*/) {
+  std::optional<types::ConfigIdEntry> AcquireConfigEntry(const LeAudioDeviceGroup* group) {
+    auto conf = group->GetActiveConfiguration();
+    if (conf == nullptr) {
+      log::error("group_id: {}, active configuration is null!", group->group_id_);
+      return std::nullopt;
+    }
+    const auto& config_name = conf->name;
+
+    if (auto entry = GetConfigId(config_name)) {
+      log::debug("group_id: {}, config_name: {}, config_id: {}, tl_group_id: {}, state: {}",
+                 group->group_id_, config_name,
+                 entry->config_id ? static_cast<int>(*entry->config_id) : -1, entry->tl_group_id,
+                 entry->state);
+      return entry;
+    }
+
+    for (uint8_t i = 0; i < max_cis_config_id_; i++) {
+      if (config_id_info_[i].state == types::ConfigIdState::UNKNOWN) {
+        uint8_t config_id = i;
+        config_id_map_[config_name] = config_id;
+        SetConfigIdState(config_id, types::ConfigIdState::INITIAL);
+        config_id_info_[config_id].tl_group_id = types::kInvalidTlGroupId;
+
+        auto entry = MakeConfigIdEntry(config_id);
+        log::debug("group_id: {}, config_name: {}, config_id: {}, tl_group_id: {}, state: {}",
+                   group->group_id_, config_name,
+                   entry.config_id ? static_cast<int>(*entry.config_id) : -1, entry.tl_group_id,
+                   entry.state);
+        return entry;
+      }
+    }
+
+    log::error(
+            "group_id: {}, config_name: {}, Could not assign config id, assigned_count: {}, "
+            "max_cis_config_id: {}, returned nullopt",
+            group->group_id_, config_name, static_cast<int>(config_id_map_.size()),
+            max_cis_config_id_);
     return std::nullopt;
   }
 
-  void ResetConfigId() {}
+  void ResetConfigId() {
+    log::verbose("");
+    config_id_map_.clear();
+    for (auto& info : config_id_info_) {
+      info.state = types::ConfigIdState::UNKNOWN;
+      info.tl_group_id = types::kInvalidTlGroupId;
+    }
+    current_active_config_id_ = std::nullopt;
+  }
 
-  void SetCisConfigIdState(const LeAudioDeviceGroup* /*group*/, uint8_t /*id*/,
-                           types::ConfigIdState /*state*/, uint16_t /*connection_handle*/) {}
+  void SetCisConfigIdState(const LeAudioDeviceGroup* /*group*/, uint8_t id,
+                           types::ConfigIdState state, uint16_t /*connection_handle*/) {
+    // Basic state update (no individual CIS tracking yet)
+    SetConfigIdState(id, state);
+  }
 
-  types::ConfigIdState GetConfigIdState(uint8_t /*id*/) const {
-    return types::ConfigIdState::UNKNOWN;
+  types::ConfigIdState GetConfigIdState(uint8_t id) const {
+    if (id >= max_cis_config_id_) {
+      log::error("Invalid id: {}", id);
+      return types::ConfigIdState::UNKNOWN;
+    }
+    auto state = config_id_info_[id].state;
+    log::debug("id: {}, state: {}", id, state);
+    return state;
+  }
+
+  types::ConfigIdEntry MakeConfigIdEntry(uint8_t config_id) const {
+    types::ConfigIdEntry entry;
+    entry.config_id = config_id;
+    entry.tl_group_id = config_id_info_[config_id].tl_group_id;
+    entry.state = config_id_info_[config_id].state;
+    return entry;
+  }
+
+  void SetConfigIdState(uint8_t id, types::ConfigIdState state) {
+    log::debug("id: {}, state: {}", id, state);
+
+    if (id >= max_cis_config_id_) {
+      log::error("Invalid id: {}", id);
+      return;
+    }
+
+    config_id_info_[id].state = state;
+
+    if (state == types::ConfigIdState::ACTIVE) {
+      SetActiveConfig(id);
+    } else if (current_active_config_id_ == id) {
+      log::debug("Resetting current_active_config_id_ from {} because state changed to {}", id,
+                 state);
+      current_active_config_id_ = std::nullopt;
+    }
+
+    Dump();
+  }
+
+  std::optional<types::ConfigIdEntry> GetConfigId(const std::string& conf_name) const {
+    auto it = config_id_map_.find(conf_name);
+    if (it != config_id_map_.end()) {
+      log::debug("Found config_id: {}, state: {} for {}", static_cast<int>(it->second),
+                 config_id_info_[it->second].state, conf_name);
+      return MakeConfigIdEntry(it->second);
+    }
+    log::warn("Could not find config_id for {}", conf_name);
+    return std::nullopt;
+  }
+
+  void SetActiveConfig(uint8_t new_id) {
+    // We only support single group for now, which implies only one active
+    // configuration globally.
+    if (current_active_config_id_ && *current_active_config_id_ != new_id) {
+      log::debug("Resetting previous active config {} from ACTIVE to CREATED",
+                 *current_active_config_id_);
+      auto& prev_info = config_id_info_[*current_active_config_id_];
+      prev_info.state = types::ConfigIdState::CREATED;
+    }
+    log::debug("Setting current_active_config_id_ to {}", new_id);
+    current_active_config_id_ = new_id;
+  }
+
+  void Dump() {
+    log::verbose("max_cis_config_id_: {}, current_active_config_id_: {}", max_cis_config_id_,
+                 current_active_config_id_ ? static_cast<int>(*current_active_config_id_) : -1);
+    for (const auto& entry : config_id_map_) {
+      log::verbose("config_id_map_[{}]: {}", entry.first, entry.second);
+    }
+    for (size_t i = 0; i < config_id_info_.size(); ++i) {
+      const auto& info = config_id_info_[i];
+      log::verbose("config_id_info_[{}]: id: {}, state: {}, tl_group_id: {}", i, info.config_id,
+                   info.state, info.tl_group_id);
+    }
   }
 
   bool is_running_;
+  std::unordered_map<std::string, uint8_t> config_id_map_;
+  std::vector<ConfigIdInfo> config_id_info_;
   uint8_t max_cis_config_id_;
   std::optional<uint8_t> current_active_config_id_;
   mutable std::mutex mutex_;
