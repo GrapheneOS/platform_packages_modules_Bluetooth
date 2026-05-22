@@ -386,7 +386,7 @@ void bta_hf_client_do_disc(tBTA_HF_CLIENT_CB* client_cb) {
   if (!db_inited) {
     log::warn("Unable to start SDP service search request peer:{}", client_cb->peer_addr);
     bta_collect_rfc_metrics_after_sdp_fail(tBTA_JV_STATUS::FAILURE, client_cb->peer_addr, 0,
-                                           BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, false, 0);
+                                           BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, false, 0);
     /*free discover db */
     osi_free_and_reset((void**)&client_cb->p_disc_db);
     /* sent failed event */

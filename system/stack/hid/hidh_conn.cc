@@ -33,7 +33,6 @@
 
 #include <cstdint>
 
-#include "bta/include/bta_sec_api.h"
 #include "hci_error_code.h"
 #include "hid_conn.h"
 #include "hiddefs.h"
@@ -50,6 +49,7 @@
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_log_history.h"
+#include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_types.h"
 #include "stack/include/l2cdefs.h"
@@ -117,7 +117,7 @@ tHID_STATUS hidh_conn_reg(void) {
   /* Now, register with L2CAP */
   if (!stack::l2cap::get_interface().L2CA_RegisterWithSecurity(
               HID_PSM_CONTROL, hst_reg_info, false /* enable_snoop */, nullptr, HID_HOST_MTU, 0,
-              BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT)) {
+              BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) {
     log::error("HID-Host Control Registration failed");
     bluetooth::metrics::Counter(
             bluetooth::metrics::CounterKey::HIDH_ERR_L2CAP_FAILED_AT_REGISTER_CONTROL);
@@ -125,7 +125,7 @@ tHID_STATUS hidh_conn_reg(void) {
   }
   if (!stack::l2cap::get_interface().L2CA_RegisterWithSecurity(
               HID_PSM_INTERRUPT, hst_reg_info, false /* enable_snoop */, nullptr, HID_HOST_MTU, 0,
-              BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT)) {
+              BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) {
     stack::l2cap::get_interface().L2CA_Deregister(HID_PSM_CONTROL);
     log::error("HID-Host Interrupt Registration failed");
     bluetooth::metrics::Counter(
@@ -521,7 +521,7 @@ static void hidh_l2cif_config_cfm(uint16_t l2cap_cid, uint16_t /* initiator */,
                                                     */
       p_hcon->intr_cid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
               HID_PSM_INTERRUPT, hh_cb.devices[dhandle].addr,
-              BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT);
+              BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT);
       if (p_hcon->intr_cid == 0) {
         log::warn("HID-Host INTR Originate failed");
         reason = HID_L2CAP_REQ_FAIL;
@@ -969,7 +969,7 @@ tHID_STATUS hidh_conn_initiate(uint8_t dhandle) {
 
   /* Check if L2CAP started the connection process */
   p_dev->conn.ctrl_cid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
-          HID_PSM_CONTROL, p_dev->addr, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT);
+          HID_PSM_CONTROL, p_dev->addr, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT);
   if (p_dev->conn.ctrl_cid == 0) {
     log::error("Control channel L2CAP connection failed {}", p_dev->addr);
     hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, HID_ERR_L2CAP_FAILED,

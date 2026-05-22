@@ -85,7 +85,7 @@ static BtaStatus toStatus(tBTA_JV_STATUS status) {
 static SocketConnectionSecurity toSecurity(int security) {
   if ((security == (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_ENCRYPT)) ||
       (security == (BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_ENCRYPT)) ||
-      (security == (BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT))) {
+      (security == (BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))) {
     return SocketConnectionSecurity::SOCKET_SECURITY_SECURE;
   } else if (security == BTM_SEC_NONE) {
     return SocketConnectionSecurity::SOCKET_SECURITY_INSECURE;

@@ -31,7 +31,6 @@
 
 #include <cstdint>
 
-#include "bta/include/bta_sec_api.h"
 #include "internal_include/bt_target.h"
 #include "main/shim/dumpsys.h"
 #include "osi/include/allocator.h"
@@ -39,6 +38,7 @@
 #include "stack/avct/avct_int.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
+#include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_types.h"
 #include "stack/include/l2cdefs.h"
@@ -69,7 +69,7 @@ void AVCT_Register() {
   /* initialize AVCTP data structures */
   memset(&avct_cb, 0, sizeof(tAVCT_CB));
 
-  uint16_t sec = BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT;
+  uint16_t sec = BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT;
 
   /* register PSM with L2CAP */
   if (!stack::l2cap::get_interface().L2CA_RegisterWithSecurity(

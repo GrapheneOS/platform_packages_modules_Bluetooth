@@ -95,6 +95,11 @@ enum : uint16_t {
   BTM_SEC_OUT_MITM = 0x2000,
   /* enforce a minimum of 16 digit for sec mode 2 */
   BTM_SEC_IN_MIN_16_DIGIT_PIN = 0x4000,
+
+  /* Authentication required */
+  BTM_SEC_AUTHENTICATE = (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_OUT_AUTHENTICATE),
+  /* Encryption required */
+  BTM_SEC_ENCRYPT = (BTM_SEC_IN_ENCRYPT | BTM_SEC_OUT_ENCRYPT),
 };
 
 /* Security Flags [bit mask] (BTM_GetSecurityFlags)

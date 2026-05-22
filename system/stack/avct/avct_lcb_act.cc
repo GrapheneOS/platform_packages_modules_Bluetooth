@@ -28,7 +28,6 @@
 #include <cstdint>
 
 #include "avct_int.h"
-#include "bta/include/bta_sec_api.h"
 #include "btif/include/btif_av.h"
 #include "device/include/device_iot_conf_defs.h"
 #include "device/include/device_iot_config.h"
@@ -40,6 +39,7 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_types.h"
 
@@ -190,7 +190,7 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
 void avct_lcb_chnl_open(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
   p_lcb->ch_state = AVCT_CH_CONN;
   p_lcb->ch_lcid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
-    BT_PSM_AVCTP, p_lcb->peer_addr, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT);
+          BT_PSM_AVCTP, p_lcb->peer_addr, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT);
   if (p_lcb->ch_lcid == 0) {
     /* if connect req failed, send ourselves close event */
     tAVCT_LCB_EVT avct_lcb_evt = {

@@ -261,14 +261,14 @@ void bta_ag_start_servers(tBTA_AG_SCB* p_scb, tBTA_SERVICE_MASK services) {
       int status = RFCOMM_CreateConnectionWithSecurity(
               bta_ag_uuid[i], bta_ag_cb.profile[i].scn, true, BTA_AG_MTU, RawAddress::kAny,
               &(p_scb->serv_handle[i]), bta_ag_mgmt_cback_tbl[management_callback_index],
-              BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, RfcommCfgInfo{});
+              BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, RfcommCfgInfo{});
       if (status == PORT_SUCCESS) {
         bta_ag_setup_port(p_scb, p_scb->serv_handle[i]);
       } else {
         /* TODO: CR#137125 to handle to error properly */
         bta_collect_rfc_metrics_after_port_fail(static_cast<tPORT_RESULT>(status), false,
                                                 tBTA_JV_STATUS::SUCCESS, p_scb->peer_addr, 0,
-                                                BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, true, 0);
+                                                BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, true, 0);
         log::error(
                 "RFCOMM_CreateConnectionWithSecurity ERROR {}, p_scb={}, "
                 "services=0x{:x}, mgmt_cback_index={}",
@@ -343,7 +343,7 @@ void bta_ag_rfc_do_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
   int status = RFCOMM_CreateConnectionWithSecurity(
           bta_ag_uuid[p_scb->conn_service], p_scb->peer_scn, false, BTA_AG_MTU, p_scb->peer_addr,
           &(p_scb->conn_handle), bta_ag_mgmt_cback_tbl[management_callback_index],
-          BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, RfcommCfgInfo{});
+          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, RfcommCfgInfo{});
   log::verbose("p_scb=0x{}, conn_handle={}, mgmt_cback_index={}, status={}", std::format_ptr(p_scb),
                p_scb->conn_handle, management_callback_index, status);
   if (status == PORT_SUCCESS) {
@@ -352,7 +352,7 @@ void bta_ag_rfc_do_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
     /* RFCOMM create connection failed; send ourselves RFCOMM close event */
     bta_collect_rfc_metrics_after_port_fail(
             static_cast<tPORT_RESULT>(status), p_scb->sdp_metrics.sdp_initiated,
-            p_scb->sdp_metrics.status, p_scb->peer_addr, 0, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT,
+            p_scb->sdp_metrics.status, p_scb->peer_addr, 0, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT,
             true, p_scb->sdp_metrics.sdp_start_ms - p_scb->sdp_metrics.sdp_end_ms);
     log::error("RFCOMM_CreateConnection ERROR {} for {}", status, p_scb->peer_addr);
     bta_ag_sm_execute(p_scb, BTA_AG_RFC_CLOSE_EVT, data);

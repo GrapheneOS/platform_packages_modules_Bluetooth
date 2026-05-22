@@ -30,7 +30,6 @@
 #include <cstdint>
 
 #include "bnep_int.h"
-#include "bta/include/bta_sec_api.h"
 #include "hci/controller.h"
 #include "internal_include/bt_target.h"
 #include "main/shim/entry.h"
@@ -42,6 +41,7 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_types.h"
 #include "stack/include/l2cdefs.h"
@@ -94,7 +94,7 @@ tBNEP_RESULT bnep_register_with_l2cap(void) {
   /* Now, register with L2CAP */
   if (!stack::l2cap::get_interface().L2CA_RegisterWithSecurity(
               BT_PSM_BNEP, bnep_cb.reg_info, false /* enable_snoop */, nullptr, BNEP_MTU_SIZE,
-              BNEP_MTU_SIZE, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT)) {
+              BNEP_MTU_SIZE, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) {
     log::error("BNEP - Registration failed");
     return BNEP_SECURITY_FAIL;
   }

@@ -33,11 +33,7 @@
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/hci_error_code.h"
 
-/* Security Setting Mask */
-#define BTA_SEC_AUTHENTICATE \
-  (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_OUT_AUTHENTICATE)             /* Authentication required. */
-#define BTA_SEC_ENCRYPT (BTM_SEC_IN_ENCRYPT | BTM_SEC_OUT_ENCRYPT) /* Encryption required. */
-
+/* Security Setting Mask (BTM_SEC_...) */
 typedef uint16_t tBTA_SEC;
 
 typedef enum : uint8_t {

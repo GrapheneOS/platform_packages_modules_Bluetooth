@@ -35,7 +35,6 @@
 #include <cstdint>
 #include <cstring>
 
-#include "bta/include/bta_sec_api.h"
 #include "hid_conn.h"
 #include "hidd_api.h"
 #include "hiddefs.h"
@@ -44,6 +43,7 @@
 #include "stack/hid/hidd_int.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
+#include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_types.h"
 #include "stack/include/l2cdefs.h"
@@ -348,7 +348,7 @@ static void hidd_l2cif_config_cfm(uint16_t cid, uint16_t /* initiator */, tL2CAP
     if (p_hcon->conn_flags & HID_CONN_FLAGS_IS_ORIG) {
       p_hcon->disc_reason = HID_L2CAP_CONN_FAIL;
       if ((p_hcon->intr_cid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
-                   HID_PSM_INTERRUPT, hd_cb.device.addr, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT)) ==
+                   HID_PSM_INTERRUPT, hd_cb.device.addr, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) ==
           0) {
         hidd_conn_disconnect();
         hidd_update_conn_state(HID_CONN_STATE_UNUSED);
@@ -630,7 +630,7 @@ tHID_STATUS hidd_conn_reg(void) {
 
   if (!stack::l2cap::get_interface().L2CA_RegisterWithSecurity(
               HID_PSM_CONTROL, dev_reg_info, false /* enable_snoop */, nullptr, HID_DEV_MTU_SIZE, 0,
-              BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT)) {
+              BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) {
     log::error("HID Control (device) registration failed");
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDD_ERR_L2CAP_FAILED_CONTROL);
     return HID_ERR_L2CAP_FAILED;
@@ -638,7 +638,7 @@ tHID_STATUS hidd_conn_reg(void) {
 
   if (!stack::l2cap::get_interface().L2CA_RegisterWithSecurity(
               HID_PSM_INTERRUPT, dev_reg_info, false /* enable_snoop */, nullptr, HID_DEV_MTU_SIZE,
-              0, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT)) {
+              0, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) {
     stack::l2cap::get_interface().L2CA_Deregister(HID_PSM_CONTROL);
     log::error("HID Interrupt (device) registration failed");
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDD_ERR_L2CAP_FAILED_INTERRUPT);
@@ -699,7 +699,7 @@ tHID_STATUS hidd_conn_initiate(void) {
 
   /* Check if L2CAP started the connection process */
   if ((p_dev->conn.ctrl_cid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
-               HID_PSM_CONTROL, p_dev->addr, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT)) == 0) {
+               HID_PSM_CONTROL, p_dev->addr, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) == 0) {
     log::error("could not start L2CAP connection");
     hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, HID_ERR_L2CAP_FAILED, NULL);
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDD_ERR_L2CAP_FAILED_INITIATE);

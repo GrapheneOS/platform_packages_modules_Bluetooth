@@ -199,7 +199,7 @@ void bta_hf_client_start_server() {
   port_status = RFCOMM_CreateConnectionWithSecurity(
           UUID_SERVCLASS_HF_HANDSFREE, bta_hf_client_cb_arr.scn, true, BTA_HF_CLIENT_MTU,
           RawAddress::kAny, &(bta_hf_client_cb_arr.serv_handle), bta_hf_client_mgmt_cback,
-          BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, RfcommCfgInfo{});
+          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, RfcommCfgInfo{});
 
   log::verbose("started rfcomm server with handle {}", bta_hf_client_cb_arr.serv_handle);
 
@@ -208,7 +208,7 @@ void bta_hf_client_start_server() {
   } else {
     bta_collect_rfc_metrics_after_port_fail(static_cast<tPORT_RESULT>(port_status), false,
                                             tBTA_JV_STATUS::SUCCESS, RawAddress::kAny, 0,
-                                            BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, true, 0);
+                                            BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, true, 0);
     log::verbose("RFCOMM_CreateConnection returned error:{}", port_status);
   }
 }
@@ -258,7 +258,7 @@ void bta_hf_client_rfc_do_open(tBTA_HF_CLIENT_DATA* p_data) {
   int status = RFCOMM_CreateConnectionWithSecurity(
           UUID_SERVCLASS_HF_HANDSFREE, client_cb->peer_scn, false, BTA_HF_CLIENT_MTU,
           client_cb->peer_addr, &(client_cb->conn_handle), bta_hf_client_mgmt_cback,
-          BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, RfcommCfgInfo{});
+          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, RfcommCfgInfo{});
   if (status == PORT_SUCCESS) {
     bta_hf_client_setup_port(client_cb->conn_handle);
     log::verbose("bta_hf_client_rfc_do_open : conn_handle = {}", client_cb->conn_handle);
@@ -267,7 +267,7 @@ void bta_hf_client_rfc_do_open(tBTA_HF_CLIENT_DATA* p_data) {
     bta_collect_rfc_metrics_after_port_fail(
             static_cast<tPORT_RESULT>(status), client_cb->sdp_metrics.sdp_initiated,
             client_cb->sdp_metrics.status, client_cb->peer_addr, 0,
-            BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, true,
+            BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, true,
             client_cb->sdp_metrics.sdp_start_ms - client_cb->sdp_metrics.sdp_end_ms);
     bta_hf_client_sm_execute(BTA_HF_CLIENT_RFC_CLOSE_EVT, p_data);
   }
