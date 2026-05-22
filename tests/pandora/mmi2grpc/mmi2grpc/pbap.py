@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """PBAP proxy module."""
+from typing import Any, Optional
 
-from typing import Optional
+import grpc
 
-from grpc import RpcError
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
 from pandora.host_grpc import Host
@@ -31,9 +31,12 @@ class PBAPProxy(ProfileProxy):
     Implements PBAP PTS MMIs.
     """
 
-    connection: Optional[Connection] = None
+    host: Host
+    pbap: PBAP
+    os: Os
+    connection: Optional[Connection]
 
-    def __init__(self, channel):
+    def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)
 
         self.host = Host(channel)
@@ -43,7 +46,7 @@ class PBAPProxy(ProfileProxy):
         self.connection = None
 
     @assert_description
-    def TSC_MMI_iut_connectable(self, **kwargs):
+    def TSC_MMI_iut_connectable(self, **kwargs: Any) -> str:
         """
         Click OK when the IUT becomes connectable.
         """
@@ -51,7 +54,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_slc_connect_l2cap(self, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_slc_connect_l2cap(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please accept the l2cap channel connection for an OBEX connection.
         """
@@ -61,7 +64,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please accept the OBEX CONNECT REQ.
         """
@@ -73,7 +76,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_set_path(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_set_path(self, **kwargs: Any) -> str:
         """
         Please accept the SET_PATH command.
         """
@@ -81,7 +84,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_verify_vcard(self, **kwargs):
+    def TSC_MMI_verify_vcard(self, **kwargs: Any) -> str:
         """
         Verify the content vcard sent by the IUT is accurate.
         """
@@ -89,8 +92,8 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_verify_phonebook_size(self, **kwargs):
-        """
+    def TSC_MMI_verify_phonebook_size(self, **kwargs: Any) -> str:
+        r"""
         Verify that the phonebook size = (?P<size>[0-9]+)(
 
         Note: Owner's card is also included in the count.)?
@@ -99,7 +102,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_reject_action(self, **kwargs):
+    def TSC_OBEX_MMI_iut_reject_action(self, **kwargs: Any) -> str:
         """
         Take action to reject the ACTION command sent by PTS.
         """
@@ -107,7 +110,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_reject_session(self, **kwargs):
+    def TSC_OBEX_MMI_iut_reject_session(self, **kwargs: Any) -> str:
         """
         Take action to reject the SESSION command sent by PTS.
         """
@@ -115,7 +118,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_get_srm(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_get_srm(self, **kwargs: Any) -> str:
         """
         Please accept the GET REQUEST with an SRM ENABLED header.
         """
@@ -123,7 +126,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_disconnect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_disconnect(self, **kwargs: Any) -> str:
         """
         Please accept the OBEX DISCONNECT REQ command.
         """
@@ -131,7 +134,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_put(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_put(self, **kwargs: Any) -> str:
         """
         Please accept the PUT REQUEST.
         """
@@ -139,7 +142,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_verify_user_confirmation(self, **kwargs):
+    def TSC_MMI_verify_user_confirmation(self, **kwargs: Any) -> str:
         """
         Click Ok if the Implementation Under Test (IUT) was prompted to accept
         the PBAP connection.
@@ -148,26 +151,25 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_MMI_verify_newmissedcall(self, **kwargs):
-        """
+    def TSC_MMI_verify_newmissedcall(self, **kwargs: Any) -> str:
+        r"""
          Verify that the new missed calls = (?P<size>[0-9]+)
         """
 
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_slc_connect_rfcomm(self, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_slc_connect_rfcomm(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
          Please accept the rfcomm channel connection for an OBEX connection.
         """
-
         self.os.SetAccessPermission(address=pts_addr, access_type=ACCESS_PHONEBOOK)
         self.connection = self.host.WaitConnection(address=pts_addr).connection
 
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_tester_verify_sent_file_or_folder(self, **kwargs):
+    def TSC_OBEX_MMI_tester_verify_sent_file_or_folder(self, **kwargs: Any) -> str:
         """
          Was the currently displayed file or folder sent by the IUT?
         """
@@ -175,7 +177,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_39(self, **kwargs):
+    def _mmi_39(self, **kwargs: Any) -> str:
         """
         Verify the content of the phonebook sent by the IUT is accurate.
         """
@@ -183,7 +185,7 @@ class PBAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_20000(self, pts_addr: bytes, **kwargs):
+    def _mmi_20000(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please prepare IUT into a connectable mode in BR/EDR.
 
@@ -191,7 +193,6 @@ class PBAPProxy(ProfileProxy):
         Verify that the Implementation Under Test (IUT) can accept GATT connect
         request from PTS.
         """
-
         self.connection = self.host.WaitConnection(address=pts_addr).connection
 
         return "OK"
