@@ -8,7 +8,7 @@ use num_traits::cast::FromPrimitive;
 use std::convert::{TryFrom, TryInto};
 use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex};
-use topshim_macros::{cb_variant, log_args, profile_enabled_or, profile_enabled_or_default};
+use topshim_macros::{cb_variant, log_topshim_out, profile_enabled_or, profile_enabled_or_default};
 
 use log::warn;
 
@@ -333,14 +333,12 @@ impl Default for A2dp {
 }
 
 impl A2dp {
-    #[log_args]
     pub fn new() -> A2dp {
         let a2dpif: cxx::UniquePtr<ffi::A2dpIntf> = ffi::GetA2dpProfile();
 
         A2dp { internal: a2dpif, _is_init: false, _is_enabled: false }
     }
 
-    #[log_args]
     pub fn initialize(&mut self, callbacks: A2dpCallbacksDispatcher) -> bool {
         if get_dispatchers().lock().unwrap().set::<A2dpCb>(Arc::new(Mutex::new(callbacks))) {
             panic!("Tried to set dispatcher for A2dp callbacks while it already exists");
@@ -354,49 +352,49 @@ impl A2dp {
         true
     }
 
-    #[log_args]
+    #[log_topshim_out("A2dp")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn connect(&mut self, addr: RawAddress) -> BtStatus {
         BtStatus::from(self.internal.connect(addr))
     }
 
-    #[log_args]
+    #[log_topshim_out("A2dp")]
     #[profile_enabled_or]
     pub fn set_active_device(&mut self, addr: RawAddress) {
         self.internal.set_active_device(addr);
     }
 
-    #[log_args]
+    #[log_topshim_out("A2dp")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn disconnect(&mut self, addr: RawAddress) -> BtStatus {
         BtStatus::from(self.internal.disconnect(addr))
     }
 
-    #[log_args]
+    #[log_topshim_out("A2dp")]
     #[profile_enabled_or]
     pub fn config_codec(&self, addr: RawAddress, config: Vec<A2dpCodecConfig>) {
         self.internal.config_codec(addr, config);
     }
 
-    #[log_args]
+    #[log_topshim_out("A2dp")]
     #[profile_enabled_or(false)]
     pub fn start_audio_request(&self) -> bool {
         self.internal.start_audio_request()
     }
 
-    #[log_args]
+    #[log_topshim_out("A2dp")]
     #[profile_enabled_or]
     pub fn stop_audio_request(&self) {
         self.internal.stop_audio_request();
     }
 
-    #[log_args]
+    #[log_topshim_out("A2dp")]
     #[profile_enabled_or]
     pub fn suspend_audio_request(&self) {
         self.internal.suspend_audio_request();
     }
 
-    #[log_args]
+    #[log_topshim_out("A2dp")]
     #[profile_enabled_or_default]
     pub fn get_presentation_position(&self) -> PresentationPosition {
         self.internal.get_presentation_position()

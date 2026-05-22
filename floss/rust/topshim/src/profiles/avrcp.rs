@@ -4,7 +4,7 @@ use crate::topstack::get_dispatchers;
 use bt_logger_attr::LogUseDebug;
 use std::fmt::{Debug, Formatter, Result};
 use std::sync::{Arc, Mutex};
-use topshim_macros::{cb_variant, log_args, profile_enabled_or};
+use topshim_macros::{cb_variant, log_topshim_out, profile_enabled_or};
 
 use log::warn;
 
@@ -152,7 +152,6 @@ impl Avrcp {
         Avrcp { internal: avrcpif, is_init: false, is_enabled: false }
     }
 
-    #[log_args]
     pub fn initialize(&mut self, callbacks: AvrcpCallbacksDispatcher) -> bool {
         if get_dispatchers().lock().unwrap().set::<AvrcpCb>(Arc::new(Mutex::new(callbacks))) {
             panic!("Tried to set dispatcher for Avrcp callbacks while it already exists");
@@ -161,38 +160,44 @@ impl Avrcp {
         true
     }
 
-    #[log_args]
+    #[log_topshim_out("Avrcp")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn connect(&mut self, addr: RawAddress) -> BtStatus {
         self.internal.pin_mut().connect(addr).into()
     }
 
+    #[log_topshim_out("Avrcp")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn disconnect(&mut self, addr: RawAddress) -> BtStatus {
         self.internal.pin_mut().disconnect(addr).into()
     }
 
+    #[log_topshim_out("Avrcp")]
     #[profile_enabled_or]
     pub fn set_volume(&mut self, addr: RawAddress, volume: i8) {
         self.internal.pin_mut().set_volume(addr, volume);
     }
 
+    #[log_topshim_out("Avrcp")]
     #[profile_enabled_or(false)]
     pub fn cleanup(&mut self) -> bool {
         self.internal.pin_mut().cleanup();
         true
     }
 
+    #[log_topshim_out("Avrcp")]
     #[profile_enabled_or]
     pub fn set_playback_status(&mut self, status: &String) {
         self.internal.pin_mut().set_playback_status(status);
     }
 
+    #[log_topshim_out("Avrcp")]
     #[profile_enabled_or]
     pub fn set_position(&mut self, position_us: i64) {
         self.internal.pin_mut().set_position(position_us);
     }
 
+    #[log_topshim_out("Avrcp")]
     #[profile_enabled_or]
     pub fn set_metadata(&mut self, metadata: &PlayerMetadata) {
         self.internal.pin_mut().set_metadata(
@@ -203,6 +208,7 @@ impl Avrcp {
         );
     }
 
+    #[log_topshim_out("Avrcp")]
     #[profile_enabled_or]
     pub fn add_player(&mut self, name: &String, browsing_supported: bool) {
         self.internal.pin_mut().add_player(name, browsing_supported);

@@ -108,6 +108,24 @@ impl<T: LoggerFormatter, const N: usize> LoggerFormatter for [T; N] {
     }
 }
 
+impl<T: LoggerFormatter> LoggerFormatter for &[T] {
+    fn log(data: &Self) -> String {
+        format!(
+            "[{}]",
+            data.iter().map(|d| <T as LoggerFormatter>::log(d)).collect::<Vec<String>>().join(", ")
+        )
+    }
+}
+
+impl<T: LoggerFormatter> LoggerFormatter for &mut [T] {
+    fn log(data: &Self) -> String {
+        format!(
+            "[{}]",
+            data.iter().map(|d| <T as LoggerFormatter>::log(d)).collect::<Vec<String>>().join(", ")
+        )
+    }
+}
+
 impl<T: LoggerFormatter> LoggerFormatter for Option<T> {
     fn log(data: &Self) -> String {
         if let Some(d) = data {

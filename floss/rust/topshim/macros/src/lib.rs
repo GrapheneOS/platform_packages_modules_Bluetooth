@@ -4,7 +4,8 @@ extern crate proc_macro;
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::parse::{Parse, ParseStream, Result};
+use syn::parse::{Parse, ParseStream, Parser, Result};
+use syn::token::Comma;
 use syn::{Block, Expr, FnArg, Ident, Pat, Path, Stmt, Token, Type, parse_macro_input};
 
 /// Parsed structure for callback variant
@@ -396,7 +397,7 @@ pub fn gen_cxx_extern_trivial_tuple(_attr: TokenStream, item: TokenStream) -> To
 ///
 /// Example usage:
 /// ```ignore
-///     #[log_args]
+///     #[log_topshim_out("Iface")]
 ///     pub fn example_function(&self, arg: i32) {
 ///         // The following is generated and added by the macro:
 ///         let log_string = format!("arg: {:?}", arg);
@@ -409,40 +410,66 @@ pub fn gen_cxx_extern_trivial_tuple(_attr: TokenStream, item: TokenStream) -> To
 ///         // The rest of the function stays as is:
 ///         ...
 ///     }
+///
+///     #[log_topshim_out("Iface", Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Info))]
+///     pub fn example_function2(&self) {
+///         ...
+///     }
 /// ```
-pub fn log_args(_attr: TokenStream, item: TokenStream) -> TokenStream {
+///
+/// # Args
+///
+/// `interface`: Name of the interface where this method belongs to (only for logging).
+/// `dbus_logging`: enum bt_logger::Logger, optional. Whether to enable logging and the log
+///                 verbosity. Note that log is disabled by default for outgoing dbus messages, but
+///                 enabled by default with verbose level for incoming messages.
+pub fn log_topshim_out(attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut input = parse_macro_input!(item as syn::ItemFn);
 
     let fn_name = input.sig.ident.to_string();
     let mut args = quote! {};
-    let mut args_format_vec: Vec<String> = vec![];
+    let mut args_format: Vec<&str> = vec![];
     for arg_values in &input.sig.inputs {
         if let FnArg::Typed(typed) = arg_values
             && let Pat::Ident(pat_ident) = &*typed.pat
         {
             let ident = pat_ident.ident.clone();
-
-            // Append arg value
-            args = quote! {
-                #args format!("{:?}", &#ident),
+            let type_ = if let Type::Reference(ty) = &*typed.ty {
+                // Remove reference (&) if it's not a reference of slice so we only need to
+                // implement LoggerFormatter for the owned one. Somehow we can't do the same for
+                // slices, so just keep it.
+                if let Type::Slice(_) = &*ty.elem { typed.ty.clone() } else { ty.elem.clone() }
+            } else {
+                typed.ty.clone()
             };
-
-            // Expand format string for this arg
-            args_format_vec.push("{:?}".to_string());
+            args.extend(quote! { <#type_ as bt_logger::LoggerFormatter>::log(&#ident), });
+            args_format.push("|{}|");
         }
     }
-    let args_format = args_format_vec.join(", ");
+    let args_format = args_format.join(", ");
+
+    let attrs =
+        syn::punctuated::Punctuated::<Expr, Comma>::parse_separated_nonempty.parse(attr).unwrap();
+    let Expr::Lit(intf_name) = &attrs[0] else { panic!("Interface name must be specified") };
+
+    let logger = if attrs.len() == 1 {
+        quote! {
+            bt_logger::Logger::Enable(
+                bt_logger::LoggerOptions::LogAll,
+                bt_logger::LoggerVerbosity::Verbose,
+            )
+        }
+    } else {
+        let logger = &attrs[1];
+        quote! { #logger }
+    };
 
     let log_stmt = quote::quote! {
         {
             let log_string = format!(#args_format, #args);
-            log::debug!("topshim out: {}: {}", #fn_name, log_string.as_str());
+            bt_logger::Logger::log(#logger, "topshim out", #intf_name, #fn_name, log_string.as_str());
         }
     };
     input.block.stmts.insert(0, syn::parse(log_stmt.into()).unwrap());
-
-    let output = quote::quote! {
-        #input
-    };
-    output.into()
+    quote! { #input }.into()
 }

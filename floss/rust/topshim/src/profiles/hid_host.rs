@@ -11,7 +11,8 @@ use num_traits::cast::FromPrimitive;
 use std::fmt::{Debug, Formatter, Result};
 use std::sync::{Arc, Mutex};
 use topshim_macros::{
-    cb_variant, gen_cxx_extern_trivial, gen_cxx_extern_trivial_tuple, log_args, profile_enabled_or,
+    cb_variant, gen_cxx_extern_trivial, gen_cxx_extern_trivial_tuple, log_topshim_out,
+    profile_enabled_or,
 };
 
 use log::warn;
@@ -127,7 +128,7 @@ impl From<BthhStatus> for CxxBthhStatus {
 
 #[gen_cxx_extern_trivial]
 pub type BthhHidInfo = bindings::bthh_hid_info_t;
-bt_logger::impl_logger_formatter_use_debug!(Box<BthhHidInfo>);
+bt_logger::impl_logger_formatter_use_debug!(BthhHidInfo, Box<BthhHidInfo>);
 
 #[derive(Debug, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
@@ -199,7 +200,7 @@ impl From<BthhReportType> for CxxBthhReportType {
     }
 }
 
-#[derive(Debug, PartialEq, PartialOrd)]
+#[derive(Debug, PartialEq, PartialOrd, LogUseDebug)]
 pub enum BthhReconnectPolicy {
     Allowed,
     NotAllowedTemporary,
@@ -469,7 +470,6 @@ impl ToggleableProfile for HidHost {
 }
 
 impl HidHost {
-    #[log_args]
     pub fn new(intf: &BluetoothInterface) -> HidHost {
         let hh_intf: cxx::UniquePtr<ffi::HhIntf> = ffi::GetHhProfile(intf.as_btif());
 
@@ -483,7 +483,6 @@ impl HidHost {
         }
     }
 
-    #[log_args]
     pub fn initialize(&mut self, callbacks: HHCallbacksDispatcher) -> bool {
         // Register dispatcher
         if get_dispatchers().lock().unwrap().set::<HHCb>(Arc::new(Mutex::new(callbacks))) {
@@ -493,7 +492,7 @@ impl HidHost {
         true
     }
 
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn connect(
         &self,
@@ -505,7 +504,7 @@ impl HidHost {
         BtStatus::from(self.internal.connect(addr, address_type.into(), transport.into(), direct))
     }
 
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn disconnect(
         &self,
@@ -522,7 +521,7 @@ impl HidHost {
         ))
     }
 
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn get_report(
         &self,
@@ -543,7 +542,7 @@ impl HidHost {
         ))
     }
 
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn set_report(
         &self,
@@ -562,7 +561,7 @@ impl HidHost {
         ))
     }
 
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     #[profile_enabled_or(BtStatus::NotReady)]
     pub fn send_data(
         &mut self,
@@ -580,7 +579,7 @@ impl HidHost {
     }
 
     /// return true if we need to restart hh
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     pub fn configure_enabled_profiles(&mut self) -> bool {
         let needs_restart = self.is_profile_updated;
         if self.is_profile_updated {
@@ -591,7 +590,7 @@ impl HidHost {
         needs_restart
     }
 
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     pub fn activate_hogp(&mut self, active: bool) {
         if self.is_hogp_activated != active {
             self.is_hogp_activated = active;
@@ -599,7 +598,7 @@ impl HidHost {
         }
     }
 
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     pub fn activate_hidp(&mut self, active: bool) {
         if self.is_hidp_activated != active {
             self.is_hidp_activated = active;
@@ -607,7 +606,7 @@ impl HidHost {
         }
     }
 
-    #[log_args]
+    #[log_topshim_out("HidHost")]
     #[profile_enabled_or]
     pub fn cleanup(&mut self) {
         self.internal.cleanup();

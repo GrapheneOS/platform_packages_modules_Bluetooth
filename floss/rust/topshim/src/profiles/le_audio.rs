@@ -3,7 +3,7 @@ use crate::topstack::get_dispatchers;
 
 use std::fmt::{Debug, Formatter, Result};
 use std::sync::{Arc, Mutex};
-use topshim_macros::{cb_variant, log_args, profile_enabled_or, profile_enabled_or_default};
+use topshim_macros::{cb_variant, log_topshim_out, profile_enabled_or, profile_enabled_or_default};
 
 use log::warn;
 
@@ -233,6 +233,8 @@ bt_logger::impl_logger_formatter_use_debug!(
     BtLeAudioSource,
     BtLeAudioUnicastMonitorModeStatus,
     BtLeAudioGroupStreamStatus,
+    SourceMetadata,
+    SinkMetadata,
 );
 
 impl From<BtLeAudioGroupStatus> for i32 {
@@ -590,7 +592,6 @@ impl ToggleableProfile for LeAudioClient {
 }
 
 impl LeAudioClient {
-    #[log_args]
     pub fn new(intf: &BluetoothInterface) -> LeAudioClient {
         let lea_client_if: cxx::UniquePtr<ffi::LeAudioClientIntf> =
             ffi::GetLeAudioClientProfile(intf.as_btif());
@@ -599,7 +600,6 @@ impl LeAudioClient {
     }
 
     // `internal.init` is invoked during `ToggleableProfile::enable`
-    #[log_args]
     pub fn initialize(&mut self, callbacks: LeAudioClientCallbacksDispatcher) -> bool {
         if self.is_init {
             warn!("LeAudioClient has already been initialized");
@@ -616,97 +616,97 @@ impl LeAudioClient {
         true
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn connect(&mut self, addr: RawAddress) {
         self.internal.pin_mut().connect(addr);
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn disconnect(&mut self, addr: RawAddress) {
         self.internal.pin_mut().disconnect(addr);
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn set_enable_state(&mut self, addr: RawAddress, enabled: bool) {
         self.internal.pin_mut().set_enable_state(addr, enabled);
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn cleanup(&mut self) {
         self.internal.pin_mut().cleanup();
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn remove_device(&mut self, addr: RawAddress) {
         self.internal.pin_mut().remove_device(addr);
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn group_set_active(&mut self, group_id: i32) {
         self.internal.pin_mut().group_set_active(group_id);
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or(false)]
     pub fn host_start_audio_request(&mut self) -> bool {
         self.internal.pin_mut().host_start_audio_request()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn host_stop_audio_request(&mut self) {
         self.internal.pin_mut().host_stop_audio_request();
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or(false)]
     pub fn peer_start_audio_request(&mut self) -> bool {
         self.internal.pin_mut().peer_start_audio_request()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn peer_stop_audio_request(&mut self) {
         self.internal.pin_mut().peer_stop_audio_request();
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or_default]
     pub fn get_host_pcm_config(&mut self) -> BtLePcmConfig {
         self.internal.pin_mut().get_host_pcm_config()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or_default]
     pub fn get_peer_pcm_config(&mut self) -> BtLePcmConfig {
         self.internal.pin_mut().get_peer_pcm_config()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or(BtLeStreamStartedStatus::Idle)]
     pub fn get_host_stream_started(&mut self) -> BtLeStreamStartedStatus {
         self.internal.pin_mut().get_host_stream_started()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or(BtLeStreamStartedStatus::Idle)]
     pub fn get_peer_stream_started(&mut self) -> BtLeStreamStartedStatus {
         self.internal.pin_mut().get_peer_stream_started()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn source_metadata_changed(&mut self, metadata: Vec<SourceMetadata>) {
         self.internal.pin_mut().source_metadata_changed(metadata);
     }
 
-    #[log_args]
+    #[log_topshim_out("LeAudioClient")]
     #[profile_enabled_or]
     pub fn sink_metadata_changed(&mut self, metadata: Vec<SinkMetadata>) {
         self.internal.pin_mut().sink_metadata_changed(metadata);

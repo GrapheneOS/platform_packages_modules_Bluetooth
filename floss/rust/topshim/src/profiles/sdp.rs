@@ -11,7 +11,7 @@ use crate::btif::{BluetoothInterface, BtStatus, RawAddress, Uuid, ascii_to_strin
 use crate::topstack::get_dispatchers;
 use crate::utils::{LTCheckedPtr, LTCheckedPtrMut};
 use bt_logger_attr::{LogRecursive, LogUseDebug};
-use topshim_macros::{cb_variant, gen_cxx_extern_trivial_tuple, log_args};
+use topshim_macros::{cb_variant, gen_cxx_extern_trivial_tuple, log_topshim_out};
 
 #[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
@@ -495,14 +495,12 @@ pub struct Sdp {
 unsafe impl Send for Sdp {}
 
 impl Sdp {
-    #[log_args]
     pub fn new(intf: &BluetoothInterface) -> Sdp {
         let sdp_intf: cxx::UniquePtr<ffi::SdpIntf> = ffi::GetSdpProfile(intf.as_btif());
 
         Sdp { internal: sdp_intf, is_init: false }
     }
 
-    #[log_args]
     pub fn initialize(&mut self, callbacks: SdpCallbacksDispatcher) -> bool {
         if get_dispatchers().lock().unwrap().set::<SdpCb>(Arc::new(Mutex::new(callbacks))) {
             panic!("Tried to set dispatcher for SdpCallbacks but it already existed");
@@ -513,17 +511,17 @@ impl Sdp {
         true
     }
 
-    #[log_args]
+    #[log_topshim_out("Sdp")]
     pub fn sdp_search(&self, address: RawAddress, uuid: Uuid) -> BtStatus {
         self.internal.sdp_search(address, uuid).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("Sdp")]
     pub fn create_sdp_record(&self, mut record: BtSdpRecord, handle: &mut i32) -> BtStatus {
         self.internal.create_sdp_record(CxxBtSdpRecord(record.get_unsafe_record()), handle).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("Sdp")]
     pub fn remove_sdp_record(&self, handle: i32) -> BtStatus {
         self.internal.remove_sdp_record(handle).into()
     }

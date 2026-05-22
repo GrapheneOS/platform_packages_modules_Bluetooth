@@ -5,7 +5,7 @@ use std::fs::File;
 use std::os::unix::io::FromRawFd;
 
 use bt_logger_attr::LogUseDebug;
-use topshim_macros::{gen_cxx_extern_trivial_tuple, log_args};
+use topshim_macros::{gen_cxx_extern_trivial_tuple, log_topshim_out};
 
 use crate::bindings::root as bindings;
 use crate::btif::{BluetoothInterface, BtStatus, RawAddress, Uuid};
@@ -252,13 +252,12 @@ pub fn try_from_fd(fd: i32) -> Result<File, FdError> {
 }
 
 impl BtSocket {
-    #[log_args]
     pub fn new(intf: &BluetoothInterface) -> Self {
         let sock_intf: cxx::UniquePtr<ffi::SocketIntf> = ffi::GetSocketProfile(intf.as_btif());
         BtSocket { internal: sock_intf }
     }
 
-    #[log_args]
+    #[log_topshim_out("BtSocket")]
     pub fn listen(
         &self,
         sock_type: SocketType,
@@ -301,7 +300,7 @@ impl BtSocket {
         (status, try_from_fd(sockfd))
     }
 
-    #[log_args]
+    #[log_topshim_out("BtSocket")]
     pub fn connect(
         &self,
         addr: RawAddress,
@@ -341,7 +340,7 @@ impl BtSocket {
         (status, try_from_fd(sockfd))
     }
 
-    #[log_args]
+    #[log_topshim_out("BtSocket")]
     pub fn send_msc(&self, dlci: u8, addr: RawAddress) -> BtStatus {
         // PORT_DTRDSR_ON | PORT_CTSRTS_ON | PORT_DCD_ON
         const DEFAULT_MODEM_SIGNAL: u8 = 0x01 | 0x02 | 0x08;
@@ -367,7 +366,7 @@ impl BtSocket {
             .into()
     }
 
-    #[log_args]
+    #[log_topshim_out("BtSocket")]
     pub fn disconnect_all(&self, addr: RawAddress) -> BtStatus {
         self.internal.disconnect_all(addr).into()
     }

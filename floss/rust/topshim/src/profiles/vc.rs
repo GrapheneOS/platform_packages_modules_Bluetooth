@@ -2,7 +2,7 @@ use crate::btif::{BluetoothInterface, RawAddress, ToggleableProfile};
 use crate::topstack::get_dispatchers;
 
 use std::sync::{Arc, Mutex};
-use topshim_macros::{cb_variant, profile_enabled_or};
+use topshim_macros::{cb_variant, log_topshim_out, profile_enabled_or};
 
 use log::warn;
 
@@ -184,26 +184,31 @@ impl VolumeControl {
         true
     }
 
+    #[log_topshim_out("VolumeControl")]
     #[profile_enabled_or]
     pub fn cleanup(&mut self) {
         self.internal.pin_mut().cleanup();
     }
 
+    #[log_topshim_out("VolumeControl")]
     #[profile_enabled_or]
     pub fn connect(&mut self, addr: RawAddress) {
         self.internal.pin_mut().connect(addr);
     }
 
+    #[log_topshim_out("VolumeControl")]
     #[profile_enabled_or]
     pub fn disconnect(&mut self, addr: RawAddress) {
         self.internal.pin_mut().disconnect(addr);
     }
 
+    #[log_topshim_out("VolumeControl")]
     #[profile_enabled_or]
     pub fn remove_device(&mut self, addr: RawAddress) {
         self.internal.pin_mut().remove_device(addr);
     }
 
+    #[log_topshim_out("VolumeControl")]
     #[profile_enabled_or]
     pub fn set_volume(&mut self, group_id: i32, volume: u8) {
         self.internal.pin_mut().set_volume(group_id, volume);

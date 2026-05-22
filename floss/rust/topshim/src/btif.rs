@@ -15,7 +15,9 @@ use std::os::fd::RawFd;
 use std::sync::{Arc, Mutex};
 use std::vec::Vec;
 use std::{cmp, mem};
-use topshim_macros::{cb_variant, gen_cxx_extern_trivial, gen_cxx_extern_trivial_tuple};
+use topshim_macros::{
+    cb_variant, gen_cxx_extern_trivial, gen_cxx_extern_trivial_tuple, log_topshim_out,
+};
 
 #[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Copy, LogUseDebug)]
 #[repr(u32)]
@@ -436,7 +438,7 @@ impl From<BtStatus> for i32 {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtScanMode {
     None_,
@@ -543,6 +545,7 @@ impl From<CxxBtHciErrorCode> for BtHciErrorCode {
 
 #[gen_cxx_extern_trivial]
 pub type BtPinCode = bindings::bt_pin_code_t;
+bt_logger::impl_logger_formatter_use_debug!(BtPinCode);
 
 impl Display for BtVendorProductInfo {
     fn fmt(&self, f: &mut Formatter) -> Result {
@@ -1320,72 +1323,89 @@ impl BluetoothInterface {
         self.is_init = true;
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn cleanup(&self) {
         self.internal.bluetooth_cleanup()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn enable(&self, local_name: String) {
         self.internal.bluetooth_enable(local_name)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn disable(&self) {
         self.internal.bluetooth_disable()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn get_adapter_property(&self, prop: BtPropertyType) -> i32 {
         self.internal.get_adapter_property(prop.into())
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn set_adapter_property(&self, prop: BluetoothProperty) -> i32 {
         let (_data, prop): (Box<[u8]>, CxxBluetoothProperty) = prop.into();
         self.internal.set_adapter_property(prop)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn set_scan_mode(&self, mode: BtScanMode) {
         self.internal.set_scan_mode(mode.into())
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn set_local_name(&self, local_name: String) {
         self.internal.set_local_name(local_name)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn set_remote_device_property(&self, addr: RawAddress, prop: BluetoothProperty) -> i32 {
         let (_data, prop): (Box<[u8]>, CxxBluetoothProperty) = prop.into();
         self.internal.set_remote_device_property(addr, prop)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn get_remote_services(&self, addr: RawAddress, transport: BtTransport) -> i32 {
         self.internal.get_remote_services(addr, transport.to_i32().unwrap())
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn start_discovery(&self) -> i32 {
         self.internal.start_discovery()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn cancel_discovery(&self) -> i32 {
         self.internal.cancel_discovery()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn pairing_is_busy(&self) -> bool {
         self.internal.pairing_is_busy()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn create_bond(&self, addr: RawAddress, transport: BtTransport) -> i32 {
         self.internal.create_bond(addr, transport as i32)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn remove_bond(&self, addr: RawAddress) -> i32 {
         self.internal.remove_bond(addr)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn cancel_bond(&self, addr: RawAddress) -> i32 {
         self.internal.cancel_bond(addr)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn get_connection_state(&self, addr: RawAddress) -> BtConnectionState {
         self.internal.get_connection_state(addr).into()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn pin_reply(
         &self,
         addr: RawAddress,
@@ -1396,6 +1416,7 @@ impl BluetoothInterface {
         self.internal.pin_reply(addr, accept, pin_len, pin_code)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn ssp_reply(
         &self,
         addr: RawAddress,
@@ -1406,30 +1427,37 @@ impl BluetoothInterface {
         self.internal.ssp_reply(addr, variant.into(), accept, passkey)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn clear_event_filter(&self) -> i32 {
         self.internal.clear_event_filter()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn disconnect_all_acls(&self) -> i32 {
         self.internal.disconnect_all_acls()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn allow_wake_by_hid(&self) -> i32 {
         self.internal.allow_wake_by_hid()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn get_wbs_supported(&self) -> bool {
         self.internal.get_wbs_supported()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn get_swb_supported(&self) -> bool {
         self.internal.get_swb_supported()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn is_coding_format_supported(&self, coding_format: u8) -> bool {
         self.internal.is_coding_format_supported(coding_format)
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn set_suspend_state(&self, suspend: bool) -> i32 {
         self.internal.set_suspend_state(suspend)
     }
@@ -1438,6 +1466,7 @@ impl BluetoothInterface {
         self.internal.as_ref().unwrap()
     }
 
+    #[log_topshim_out("BluetoothInterface")]
     pub fn dump(&self, fd: RawFd) {
         self.internal.dump(fd)
     }

@@ -12,7 +12,7 @@ use std::ffi::CString;
 
 use bt_logger::{Logger, LoggerOptions, LoggerVerbosity};
 use bt_logger_attr::LogUseDebug;
-use topshim_macros::{cb_variant, gen_cxx_extern_trivial, log_args};
+use topshim_macros::{cb_variant, gen_cxx_extern_trivial, log_topshim_out};
 
 pub type BtGattValue = bindings::btgatt_value_t;
 
@@ -36,6 +36,14 @@ pub type BtGattOffloadResult = bindings::btgatt_offload_result_t;
 
 #[gen_cxx_extern_trivial]
 pub type BtGattResponse = bindings::btgatt_response_t;
+
+// Stubbed implementation because reading into BtGattResponse which containing an union makes this
+// function unsafe.
+impl bt_logger::LoggerFormatter for BtGattResponse {
+    fn log(_data: &Self) -> String {
+        String::from("<LoggerFormatter not supported for BtGattResponse>")
+    }
+}
 
 #[cxx::bridge(namespace = bluetooth::topshim::rust)]
 pub mod ffi {
@@ -612,6 +620,7 @@ pub type AdvertisingTrackInfo = ffi::RustAdvertisingTrackInfo;
 pub type MsftAdvMonitor = ffi::RustMsftAdvMonitor;
 pub type MsftAdvMonitorPattern = ffi::RustMsftAdvMonitorPattern;
 pub type MsftAdvMonitorAddress = ffi::RustMsftAdvMonitorAddress;
+bt_logger::impl_logger_formatter_use_debug!(MsftAdvMonitorPattern);
 
 #[bt_logger_attr::build_formatter_for_existing_type]
 struct AdvertisingTrackInfo {
@@ -630,14 +639,45 @@ struct AdvertisingTrackInfo {
     scan_response_len: u8,
     scan_response: Vec<u8>,
 }
+#[bt_logger_attr::build_formatter_for_existing_type]
+struct MsftAdvMonitorAddress {
+    addr_type: u8,
+    bd_addr: RawAddress,
+}
+#[bt_logger_attr::build_formatter_for_existing_type]
+struct MsftAdvMonitor {
+    rssi_high_threshold: u8,
+    rssi_low_threshold: u8,
+    rssi_low_timeout: u8,
+    rssi_sampling_period: u8,
+    condition_type: u8,
+    patterns: Vec<MsftAdvMonitorPattern>,
+    addr_info: MsftAdvMonitorAddress,
+}
 
 #[gen_cxx_extern_trivial]
 pub type GattFilterParam = bindings::btgatt_filt_param_setup_t;
-
 #[gen_cxx_extern_trivial]
 pub type AdvertiseParameters = bindings::AdvertiseParameters;
 #[gen_cxx_extern_trivial]
 pub type PeriodicAdvertisingParameters = bindings::PeriodicAdvertisingParameters;
+
+bt_logger::impl_logger_formatter_use_debug!(GattFilterParam, PeriodicAdvertisingParameters);
+#[bt_logger_attr::build_formatter_for_existing_type]
+struct AdvertiseParameters {
+    advertising_event_properties: u16,
+    min_interval: u32,
+    max_interval: u32,
+    channel_map: u8,
+    tx_power: i8,
+    primary_advertising_phy: u8,
+    secondary_advertising_phy: u8,
+    scan_request_notification_enable: u8,
+    own_address_type: i8,
+    peer_address: RawAddress,
+    peer_address_type: i8,
+    discoverable: bool,
+}
 
 #[derive(Clone, Copy, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
@@ -1347,18 +1387,18 @@ pub struct GattClient {
 }
 
 impl GattClient {
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn register_client(&self, uuid: Uuid, eatt_support: bool) -> BtStatus {
         let cname = CString::new("rust_client").expect("CString::new failed");
         self.internal.register_client(uuid, cname.into(), eatt_support).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn unregister_client(&self, client_if: i32) -> BtStatus {
         self.internal.unregister_client(client_if).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     #[allow(clippy::too_many_arguments)]
     pub fn connect(
         &self,
@@ -1387,17 +1427,17 @@ impl GattClient {
             .into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn disconnect(&self, client_if: i32, addr: RawAddress, conn_id: i32) -> BtStatus {
         self.internal.disconnect(client_if, addr, conn_id).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn refresh(&self, client_if: i32, addr: RawAddress) -> BtStatus {
         self.internal.refresh(client_if, addr).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn search_service(&self, conn_id: i32, filter_uuid: Option<Uuid>) -> BtStatus {
         if let Some(filter_uuid) = filter_uuid {
             self.internal.search_service(conn_id, filter_uuid).into()
@@ -1406,17 +1446,17 @@ impl GattClient {
         }
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn btif_gattc_discover_service_by_uuid(&self, conn_id: i32, uuid: Uuid) {
         self.internal.btif_gattc_discover_service_by_uuid(conn_id, uuid)
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn read_characteristic(&self, conn_id: i32, handle: u16, auth_req: i32) -> BtStatus {
         self.internal.read_characteristic(conn_id, handle, auth_req).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn read_using_characteristic_uuid(
         &self,
         conn_id: i32,
@@ -1430,7 +1470,10 @@ impl GattClient {
             .into()
     }
 
-    #[log_args]
+    #[log_topshim_out(
+        "GattClient",
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    )]
     pub fn write_characteristic(
         &self,
         conn_id: i32,
@@ -1451,12 +1494,15 @@ impl GattClient {
             .into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn read_descriptor(&self, conn_id: i32, handle: u16, auth_req: i32) -> BtStatus {
         self.internal.read_descriptor(conn_id, handle, auth_req).into()
     }
 
-    #[log_args]
+    #[log_topshim_out(
+        "GattClient",
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    )]
     pub fn write_descriptor(
         &self,
         conn_id: i32,
@@ -1469,12 +1515,12 @@ impl GattClient {
             .into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn execute_write(&self, conn_id: i32, execute: i32) -> BtStatus {
         self.internal.execute_write(conn_id, execute).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn register_for_notification(
         &self,
         client_if: i32,
@@ -1484,7 +1530,7 @@ impl GattClient {
         self.internal.register_for_notification(client_if, addr, handle).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn deregister_for_notification(
         &self,
         client_if: i32,
@@ -1494,7 +1540,7 @@ impl GattClient {
         self.internal.deregister_for_notification(client_if, addr, handle).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattClient")]
     pub fn configure_mtu(&self, conn_id: i32, mtu: i32) -> BtStatus {
         self.internal.configure_mtu(conn_id, mtu).into()
     }
@@ -1505,17 +1551,17 @@ pub struct GattServer {
 }
 
 impl GattServer {
-    #[log_args]
+    #[log_topshim_out("GattServer")]
     pub fn register_server(&self, uuid: Uuid, eatt_support: bool) -> BtStatus {
         self.internal.register_server(uuid, eatt_support).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattServer")]
     pub fn unregister_server(&self, server_if: i32) -> BtStatus {
         self.internal.unregister_server(server_if).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattServer")]
     pub fn connect(
         &self,
         server_if: i32,
@@ -1527,22 +1573,28 @@ impl GattServer {
         self.internal.connect(server_if, addr, addr_type, is_direct, transport).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattServer")]
     pub fn disconnect(&self, server_if: i32, addr: RawAddress, conn_id: i32) -> BtStatus {
         self.internal.disconnect(server_if, addr, conn_id).into()
     }
 
-    #[log_args]
+    #[log_topshim_out(
+        "GattServer",
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    )]
     pub fn add_service(&self, server_if: i32, service: &[BtGattDbElement]) -> BtStatus {
         self.internal.add_service(server_if, service, service.len()).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("GattServer")]
     pub fn delete_service(&self, server_if: i32, service_handle: i32) -> BtStatus {
         self.internal.delete_service(server_if, service_handle).into()
     }
 
-    #[log_args]
+    #[log_topshim_out(
+        "GattServer",
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    )]
     pub fn send_indication(
         &self,
         server_if: i32,
@@ -1564,39 +1616,17 @@ impl GattServer {
     }
 
     /// Send a GATT response to a request.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure that all contents and sub-contents of the
-    /// BtGattResponse object are initialized.
-    ///
-    /// Access to a union field is unsafe, because said fields may be
-    /// uninitialized and cause undefined behavior.
-    pub unsafe fn send_response(
+    #[log_topshim_out(
+        "GattServer",
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    )]
+    pub fn send_response(
         &self,
         conn_id: i32,
         trans_id: i32,
         status: i32,
         response: BtGattResponse,
     ) -> BtStatus {
-        // SAFETY: `handle` and `btgatt_value_t` support all byte sequences as valid values, but
-        // said sequences must be preset to avoid undefined behavior.
-        unsafe {
-            // TODO(b/383549885) Devise a method to print bound wrapper type BtGattResponse
-            log::debug!(
-                "topshim out: send_response: \"{}\", \"{}\", \"{}\", \"BtGattResponse {{ handle: {}, \
-                attr_value: {{ value: {:?}, handle: {}, offset: {}, len: {}, auth_req: {} }} }}\"",
-                conn_id,
-                trans_id,
-                status,
-                response.handle,
-                response.attr_value.value,
-                response.attr_value.handle,
-                response.attr_value.offset,
-                response.attr_value.len,
-                response.attr_value.auth_req
-            );
-        }
         self.internal.send_response(conn_id, trans_id, status, response).into()
     }
 }
@@ -1606,12 +1636,12 @@ pub struct LeConnection {
 }
 
 impl LeConnection {
-    #[log_args]
+    #[log_topshim_out("LeConnection")]
     pub fn read_remote_rssi(&self, app_id: i32, addr: RawAddress) -> BtStatus {
         self.internal.read_remote_rssi(app_id, addr).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeConnection")]
     #[allow(clippy::too_many_arguments)]
     pub fn conn_parameter_update(
         &self,
@@ -1636,7 +1666,7 @@ impl LeConnection {
             .into()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeConnection")]
     pub fn set_preferred_phy(
         &self,
         addr: RawAddress,
@@ -1647,7 +1677,7 @@ impl LeConnection {
         self.internal.set_preferred_phy(addr, tx_phy, rx_phy, phy_options).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("LeConnection")]
     pub fn read_phy(&mut self, app_id: i32, addr: RawAddress) -> BtStatus {
         self.internal.read_phy(app_id, addr).into()
     }
@@ -1658,48 +1688,47 @@ pub struct BleScanner {
 }
 
 impl BleScanner {
-    #[log_args]
+    #[log_topshim_out("BleScanner")]
     pub fn register_scanner(&mut self, app_uuid: Uuid) {
         self.internal.pin_mut().RegisterScanner(app_uuid);
     }
 
-    #[log_args]
+    #[log_topshim_out("BleScanner")]
     pub fn unregister(&mut self, scanner_id: u8) {
         self.internal.pin_mut().Unregister(scanner_id);
     }
 
     // TODO(b/233124021): topshim should expose scan(enable) instead of start_scan and stop_scan.
-    #[log_args]
+    #[log_topshim_out("BleScanner")]
     pub fn start_scan(&mut self) {
         self.internal.pin_mut().Scan(true);
     }
 
-    #[log_args]
+    #[log_topshim_out("BleScanner")]
     pub fn stop_scan(&mut self) {
         self.internal.pin_mut().Scan(false);
     }
 
-    #[log_args]
     pub fn is_msft_supported(&mut self) -> bool {
         self.internal.pin_mut().IsMsftSupported()
     }
 
-    #[log_args]
+    #[log_topshim_out("BleScanner")]
     pub fn msft_adv_monitor_add(&mut self, monitor: &MsftAdvMonitor) {
         self.internal.pin_mut().MsftAdvMonitorAdd(monitor);
     }
 
-    #[log_args]
+    #[log_topshim_out("BleScanner")]
     pub fn msft_adv_monitor_remove(&mut self, monitor_handle: u8) {
         self.internal.pin_mut().MsftAdvMonitorRemove(monitor_handle);
     }
 
-    #[log_args]
+    #[log_topshim_out("BleScanner")]
     pub fn msft_adv_monitor_enable(&mut self, enable: bool) {
         self.internal.pin_mut().MsftAdvMonitorEnable(enable);
     }
 
-    #[log_args]
+    #[log_topshim_out("BleScanner")]
     #[allow(clippy::too_many_arguments)]
     pub fn set_scan_parameters(
         &mut self,
@@ -1730,34 +1759,34 @@ pub struct BleAdvertiser {
 }
 
 impl BleAdvertiser {
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn register_advertiser(&mut self) {
         self.internal.pin_mut().RegisterAdvertiser();
     }
 
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn unregister(&mut self, adv_id: u8) {
         self.internal.pin_mut().Unregister(adv_id);
     }
 
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn get_own_address(&mut self, adv_id: u8) {
         self.internal.pin_mut().GetOwnAddress(adv_id);
     }
 
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn set_parameters(&mut self, adv_id: u8, params: AdvertiseParameters) {
         self.internal.pin_mut().SetParameters(adv_id, params);
     }
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn set_data(&mut self, adv_id: u8, set_scan_rsp: bool, data: Vec<u8>) {
         self.internal.pin_mut().SetData(adv_id, set_scan_rsp, data);
     }
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn enable(&mut self, adv_id: u8, enable: bool, duration: u16, max_ext_adv_events: u8) {
         self.internal.pin_mut().Enable(adv_id, enable, duration, max_ext_adv_events);
     }
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn start_advertising(
         &mut self,
         adv_id: u8,
@@ -1774,7 +1803,7 @@ impl BleAdvertiser {
             timeout_in_sec,
         );
     }
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     #[allow(clippy::too_many_arguments)]
     pub fn start_advertising_set(
         &mut self,
@@ -1798,7 +1827,7 @@ impl BleAdvertiser {
             max_ext_adv_events,
         );
     }
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn set_periodic_advertising_parameters(
         &mut self,
         adv_id: u8,
@@ -1806,11 +1835,11 @@ impl BleAdvertiser {
     ) {
         self.internal.pin_mut().SetPeriodicAdvertisingParameters(adv_id, params);
     }
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn set_periodic_advertising_data(&mut self, adv_id: u8, data: Vec<u8>) {
         self.internal.pin_mut().SetPeriodicAdvertisingData(adv_id, data);
     }
-    #[log_args]
+    #[log_topshim_out("BleAdvertiser")]
     pub fn set_periodic_advertising_enable(&mut self, adv_id: u8, enable: bool, include_adi: bool) {
         self.internal.pin_mut().SetPeriodicAdvertisingEnable(adv_id, enable, include_adi);
     }
@@ -1828,7 +1857,6 @@ pub struct Gatt {
 }
 
 impl Gatt {
-    #[log_args]
     pub fn new(intf: &BluetoothInterface) -> Gatt {
         let gatt_intf = ffi::GetGattProfile(intf.as_btif());
         let gatt_client_intf = gatt_intf.GetGattClientIntf();
@@ -1848,12 +1876,10 @@ impl Gatt {
         }
     }
 
-    #[log_args]
     pub fn is_initialized(&self) -> bool {
         self.is_init
     }
 
-    #[log_args]
     pub fn initialize(
         &mut self,
         gatt_client_callbacks_dispatcher: GattClientCallbacksDispatcher,
