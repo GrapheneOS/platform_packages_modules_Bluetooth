@@ -15,16 +15,26 @@ fi
 # Build test independently, to prevent spamming logs in the terminal if it doesn't build
 m ServiceBluetoothRoboTests
 
+# Ensure we have jacocoagent.jar from Maven Central (to avoid classloader conflicts with non-relocated ASM in AOSP build)
+JACOCO_AGENT_MAVEN_PATH="${ANDROID_BUILD_TOP}/out/host/linux-x86/framework/jacocoagent-maven.jar"
+if [ ! -f "${JACOCO_AGENT_MAVEN_PATH}" ]
+then
+    printf "Downloading jacocoagent from Maven Central...\n"
+    curl -Lo "${JACOCO_AGENT_MAVEN_PATH}" https://repo1.maven.org/maven2/org/jacoco/org.jacoco.agent/0.8.4/org.jacoco.agent-0.8.4-runtime.jar
+fi
+
 # Setup tmp folder
 COVERAGE_TMP_FOLDER=/tmp/coverage_robolectric
 rm -rf ${COVERAGE_TMP_FOLDER}
 mkdir -p ${COVERAGE_TMP_FOLDER}/com/android/server/
 
 # Run test + collect coverage
-script -q ${COVERAGE_TMP_FOLDER}/atest_log \
-  -c 'atest ServiceBluetoothRoboTests -- \
-  --jacocoagent-path gs://tradefed_test_resources/teams/code_coverage/jacocoagent.jar \
-  --coverage --coverage-toolchain JACOCO'
+script -q -c 'atest ServiceBluetoothRoboTests -- \
+  --jacocoagent-path '"${JACOCO_AGENT_MAVEN_PATH}"' \
+  --coverage --coverage-toolchain JACOCO' \
+  "${COVERAGE_TMP_FOLDER}/atest_log"
+# This no longer work, keeping it as a comment for futur reference
+# --jacocoagent-path gs://tradefed_test_resources/teams/code_coverage/jacocoagent.jar
 
 # "Atest results and logs directory: /tmp/path<CR><LF>" -> "/tmp/path"
 COVERAGE_COLLECTED=$(rg 'Atest results and logs directory:' ${COVERAGE_TMP_FOLDER}/atest_log | cut -d ':' -f 2 | tr -d '\r' | xargs)
