@@ -13,7 +13,9 @@
 # limitations under the License.
 """MAP proxy module."""
 
-from typing import Optional
+from typing import Any, Optional
+
+import grpc
 
 from mmi2grpc._helpers import assert_description
 from mmi2grpc._proxy import ProfileProxy
@@ -30,9 +32,12 @@ class MAPProxy(ProfileProxy):
     Implements MAP PTS MMIs.
     """
 
-    connection: Optional[Connection] = None
+    host: Host
+    os: Os
+    map_profile: MapProfile
+    connection: Optional[Connection]
 
-    def __init__(self, channel):
+    def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)
 
         self.host = Host(channel)
@@ -43,7 +48,7 @@ class MAPProxy(ProfileProxy):
         self._init_send_sms()
 
     @assert_description
-    def TSC_MMI_iut_connectable(self, **kwargs):
+    def TSC_MMI_iut_connectable(self, **kwargs: Any) -> str:
         """
         Click OK when the IUT becomes connectable.
         """
@@ -51,22 +56,20 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_slc_connect_l2cap(self, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_slc_connect_l2cap(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please accept the l2cap channel connection for an OBEX connection.
         """
-
         self.os.SetAccessPermission(address=pts_addr, access_type=ACCESS_MESSAGE)
         self.connection = self.host.WaitConnection(address=pts_addr).connection
 
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please accept the OBEX CONNECT REQ.
         """
-
         if test in {"MAP/MSE/GOEP/BC/BV-01-I", "MAP/MSE/GOEP/BC/BV-03-I", "MAP/MSE/MMN/BV-02-I"}:
             if self.connection is None:
                 self.os.SetAccessPermission(address=pts_addr, access_type=ACCESS_MESSAGE)
@@ -75,7 +78,7 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_slc_connect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_slc_connect(self, **kwargs: Any) -> str:
         """
         Take action to create an l2cap channel or rfcomm channel for an OBEX
         connection.
@@ -87,7 +90,7 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_connect_MAP(self, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_connect_MAP(self, **kwargs: Any) -> str:
         """
         Take action to initiate an OBEX CONNECT REQ for MAP.
         """
@@ -95,7 +98,7 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_disconnect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_disconnect(self, **kwargs: Any) -> str:
         """
         Take action to initiate an OBEX DISCONNECT REQ.
         """
@@ -103,7 +106,7 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_disconnect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_disconnect(self, **kwargs: Any) -> str:
         """
         Please accept the OBEX DISCONNECT REQ command.
         """
@@ -111,7 +114,7 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_set_path(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_set_path(self, **kwargs: Any) -> str:
         """
         Please accept the SET_PATH command.
         """
@@ -119,7 +122,7 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_get_srm(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_get_srm(self, **kwargs: Any) -> str:
         """
         Please accept the GET REQUEST with an SRM ENABLED header.
         """
@@ -127,7 +130,7 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_browse_folders(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_browse_folders(self, **kwargs: Any) -> str:
         """
         Please accept the browse folders (GET) command.
         """
@@ -135,14 +138,14 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_set_event_message_MessageRemoved_request(self, **kwargs):
+    def TSC_MMI_iut_send_set_event_message_MessageRemoved_request(self, **kwargs: Any) -> str:
         """
         Send Set Event Report with MessageRemoved Message.
         """
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_verify_message_have_send(self, **kwargs):
+    def TSC_MMI_iut_verify_message_have_send(self, **kwargs: Any) -> str:
         """
         Verify that the message has been successfully delivered via the network,
         then click OK.  Otherwise click Cancel.
@@ -151,39 +154,37 @@ class MAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_reject_action(self, **kwargs):
+    def TSC_OBEX_MMI_iut_reject_action(self, **kwargs: Any) -> str:
         """
         Take action to reject the ACTION command sent by PTS.
         """
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_set_event_message_gsm_request(self, **kwargs):
+    def TSC_MMI_iut_send_set_event_message_gsm_request(self, **kwargs: Any) -> str:
         """
         Send Set Event Report with New GSM Message.
         """
-
         self.map_profile.SendSMS()
 
         return "OK"
 
     @assert_description
-    def TSC_MMI_iut_send_set_event_1_2_request(self, **kwargs):
+    def TSC_MMI_iut_send_set_event_1_2_request(self, **kwargs: Any) -> str:
         """
         Send 1.2 Event Report .
         """
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_reject_session(self, **kwargs):
+    def TSC_OBEX_MMI_iut_reject_session(self, **kwargs: Any) -> str:
         """
         Take action to reject the SESSION command sent by PTS.
         """
 
         return "OK"
 
-    def _init_send_sms(self):
-
+    def _init_send_sms(self) -> None:
         min_sms_count = 2  # Few test cases requires minimum 2 sms to pass
         for _ in range(min_sms_count):
             self.map_profile.SendSMS()
