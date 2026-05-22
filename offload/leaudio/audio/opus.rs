@@ -180,6 +180,14 @@ pub(crate) struct OpusCConfig {
     complexity: c_int,
 }
 
+impl OpusCConfig {
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub fn for_test() -> Self {
+        Self { frame_bytes: 160, vbr: true, complexity: 10 }
+    }
+}
+
 impl<'a> From<&'a AudioConfig> for &'a OpusCConfig {
     #[allow(unreachable_patterns)]
     fn from(audio: &'a AudioConfig) -> Self {

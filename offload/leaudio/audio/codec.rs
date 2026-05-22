@@ -46,9 +46,9 @@ impl AudioConfig {
             sample_rate: 48000,
             frame_duration_us: 10000,
             #[cfg(feature = "lc3")]
-            codec: CodecConfig::Lc3(crate::lc3::Lc3CConfig::default()),
+            codec: CodecConfig::Lc3(crate::lc3::Lc3CConfig::for_test()),
             #[cfg(not(feature = "lc3"))]
-            codec: CodecConfig::Opus(crate::opus::OpusCConfig::default()),
+            codec: CodecConfig::Opus(crate::opus::OpusCConfig::for_test()),
         }
     }
 }
@@ -104,6 +104,19 @@ pub fn new_encoder(config: &AudioConfig, channels: usize, max_enc_bytes: usize) 
 
 pub trait Encode {
     fn encode(&self, pcm: &PcmFrame) -> Vec<u8>;
+}
+
+pub fn new_decoder(config: &AudioConfig, channels: usize) -> Box<dyn Decode> {
+    match config.codec {
+        #[cfg(feature = "lc3")]
+        CodecConfig::Lc3(..) => Box::new(crate::lc3::Lc3Decoder::new(config, channels)),
+        #[cfg(feature = "opus")]
+        CodecConfig::Opus(..) => unimplemented!("Opus decoder not implemented"),
+    }
+}
+
+pub trait Decode: Send + Sync {
+    fn decode(&mut self, data: &[u8], channels: usize) -> Vec<f32>;
 }
 
 pub struct PcmFrame<'a> {
