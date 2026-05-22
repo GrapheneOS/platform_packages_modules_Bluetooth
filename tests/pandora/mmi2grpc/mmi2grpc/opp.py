@@ -13,7 +13,9 @@
 # limitations under the License.
 """OPP proxy module."""
 
-from typing import Optional
+from typing import Any, Optional
+
+import grpc
 
 from mmi2grpc._helpers import assert_description
 from mmi2grpc._proxy import ProfileProxy
@@ -27,9 +29,12 @@ class OPPProxy(ProfileProxy):
 
     Implements OPP PTS MMIs.
     """
-    connection: Optional[Connection] = None
 
-    def __init__(self, channel):
+    host: Host
+    opp: Opp
+    connection: Optional[Connection]
+
+    def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)
 
         self.host = Host(channel)
@@ -38,7 +43,7 @@ class OPPProxy(ProfileProxy):
         self.connection = None
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_connect_OPP(self, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_connect_OPP(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please accept the OBEX CONNECT REQ command for OPP.
         """
@@ -48,7 +53,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OPP_mmi_user_action_remove_object(self, **kwargs):
+    def TSC_OPP_mmi_user_action_remove_object(self, **kwargs: Any) -> str:
         """
         If necessary take action to remove any file(s) named 'BC_BV01.bmp' from
         the IUT.
@@ -60,7 +65,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_put(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_put(self, **kwargs: Any) -> str:
         """
         Please accept the PUT REQUEST.
         """
@@ -69,7 +74,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OPP_mmi_user_verify_does_object_exist(self, **kwargs):
+    def TSC_OPP_mmi_user_verify_does_object_exist(self, **kwargs: Any) -> str:
         """
         Does the IUT now contain the following files?
 
@@ -83,7 +88,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_slc_connect_l2cap(self, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_slc_connect_l2cap(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please accept the l2cap channel connection for an OBEX connection.
         """
@@ -92,7 +97,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_reject_action(self, **kwargs):
+    def TSC_OBEX_MMI_iut_reject_action(self, **kwargs: Any) -> str:
         """
         Take action to reject the ACTION command sent by PTS.
         """
@@ -100,7 +105,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_disconnect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_disconnect(self, **kwargs: Any) -> str:
         """
         Please accept the OBEX DISCONNECT REQ command.
         """
@@ -108,7 +113,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_slc_disconnect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_slc_disconnect(self, **kwargs: Any) -> str:
         """
         Please accept the disconnection of the transport channel.
         """
@@ -116,27 +121,25 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_slc_connect_rfcomm(self, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_slc_connect_rfcomm(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Take action to create an rfcomm channel for an OBEX connection.
         """
-
         self.opp.OpenRfcommChannel(address=pts_addr)
 
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_slc_connect_l2cap(self, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_slc_connect_l2cap(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Take action to create an l2cap channel for an OBEX connection.
         """
-
         self.opp.OpenL2capChannel(address=pts_addr)
 
         return "OK"
 
     @assert_description
-    def TSC_OPP_mmi_user_verify_opp_format_indication(self, **kwargs):
+    def TSC_OPP_mmi_user_verify_opp_format_indication(self, **kwargs: Any) -> str:
         """
         Does the IUT display that the tester (OPP server) supports the
         following Object Push Formats: vCards, vCal, vNote, vMsg and Other
@@ -150,7 +153,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_connect_OPP(self, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_connect_OPP(self, **kwargs: Any) -> str:
         """
         Take action to initiate an OBEX CONNECT REQ for OPP.
         """
@@ -158,7 +161,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_put(self, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_put(self, **kwargs: Any) -> str:
         """
         Take action to send a PUT request.  Then allow the operation to
         complete as normal.
@@ -167,7 +170,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OPP_mmi_user_verify_client_pushed_file(self, **kwargs):
+    def TSC_OPP_mmi_user_verify_client_pushed_file(self, **kwargs: Any) -> str:
         """
         Does the file named 'x-ms-bmp' in the recently opened window represent
         the file just pushed by the IUT?
@@ -176,7 +179,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_slc_disconnect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_slc_disconnect(self, **kwargs: Any) -> str:
         """
         Take action to disconnect the transport channel.
         """
@@ -184,7 +187,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_disconnect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_disconnect(self, **kwargs: Any) -> str:
         """
         Take action to initiate an OBEX DISCONNECT REQ.
         """
@@ -192,7 +195,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_delete_paring(self, **kwargs):
+    def TSC_OBEX_MMI_iut_delete_paring(self, **kwargs: Any) -> str:
         """
          Please remove pairing from the Implementation Under Test (IUT), then
         click Ok
@@ -201,7 +204,7 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_90(self, **kwargs):
+    def _mmi_90(self, **kwargs: Any) -> str:
         """
         Is the IUT capable of establishing connection to an unpaired device?
         """
@@ -209,12 +212,11 @@ class OPPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_initiate_slc_connect(self, pts_addr: bytes, **kwargs):
+    def TSC_OBEX_MMI_iut_initiate_slc_connect(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
          Take action to create an l2cap channel or rfcomm channel for an OBEX
         connection.
         """
-
         self.opp.OpenL2capChannel(address=pts_addr)
 
         return "OK"
