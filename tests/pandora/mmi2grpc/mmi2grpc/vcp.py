@@ -13,27 +13,35 @@
 # limitations under the License.
 """VCP proxy module."""
 import threading
+from time import sleep
+from typing import Any, List, Optional
 
+import grpc
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
-
-from pandora.vcp_grpc import VCP
+from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
-from pandora.security_grpc import Security, SecurityStorage
-from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
 from pandora.host_grpc import Host
-from pandora.host_pb2 import PUBLIC, RANDOM
-from pandora.security_grpc import Security
-from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
+from pandora.host_pb2 import RANDOM, Connection
 from pandora.le_audio_grpc import LeAudio
-
-from time import sleep
+from pandora.security_grpc import Security, SecurityStorage
+from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+from pandora.vcp_grpc import VCP
 
 
 class VCPProxy(ProfileProxy):
+    vcp: VCP
+    gatt: GATT
+    security_storage: SecurityStorage
+    host: Host
+    security: Security
+    le_audio: LeAudio
+    rootcanal: RootCanal
+    connection: Optional[Connection]
+    pairing_stream: StreamStream[PairingEventAnswer, PairingEvent]
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
         self.vcp = VCP(channel)
         self.gatt = GATT(channel)
@@ -45,13 +53,13 @@ class VCPProxy(ProfileProxy):
         self.connection = None
         self.pairing_stream = self.security.OnPairing()
 
-    def test_started(self, test: str, description: str, pts_addr: bytes):
+    def test_started(self, test: str, description: str, pts_addr: bytes, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
 
         return "OK"
 
     @assert_description
-    def IUT_INITIATE_CONNECTION(self, pts_addr: bytes, **kwargs):
+    def IUT_INITIATE_CONNECTION(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please initiate a GATT connection to the PTS.
 
@@ -62,10 +70,12 @@ class VCPProxy(ProfileProxy):
         self.security_storage.DeleteBond(public=pts_addr)
         self.connection = self.host.ConnectLE(own_address_type=RANDOM, public=pts_addr).connection
 
-        def secure():
+        def secure() -> None:
+            assert self.connection is not None
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-        def vcp_connect():
+        def vcp_connect() -> None:
+            assert self.connection is not None
             self.vcp.WaitConnect(connection=self.connection)
 
         threading.Thread(target=secure).start()
@@ -74,11 +84,11 @@ class VCPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs):
+    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs: Any) -> str:
         """
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]*).
         """
-        received = []
+        received: List[int] = []
         for event in self.pairing_stream:
             if event.address == pts_addr and event.numeric_comparison == int(passkey):
                 self.pairing_stream.send(PairingEventAnswer(
@@ -91,8 +101,8 @@ class VCPProxy(ProfileProxy):
         assert False, f"mismatched passcode: expected {passkey}, received {received}"
 
     @match_description
-    def IUT_INITIATE_DISCOVER_CHARACTERISTIC(self, **kwargs):
-        """
+    def IUT_INITIATE_DISCOVER_CHARACTERISTIC(self, **kwargs: Any) -> str:
+        r"""
         Please take action to discover the
         (Volume (Control Point|State|Flags|Offset Control Point)|Offset State|Audio Input (State|Type|Status|Control Point|Description)|Gain Setting Properties)
         characteristic from the (Volume( Offset)?|Audio Input) Control. Discover the primary service if needed.
@@ -101,12 +111,13 @@ class VCPProxy(ProfileProxy):
         """
         # PTS expects us to do discovery after bonding, but in fact Android does it as soon as
         # encryption is completed. Invalidate GATT cache so the discovery takes place again
+        assert self.connection is not None
         self.gatt.ClearCache(connection=self.connection)
 
         return "OK"
 
     @match_description
-    def IUT_READ_CHARACTERISTIC(self, name: str, handle: str, **kwargs):
+    def IUT_READ_CHARACTERISTIC(self, name: str, handle: str, **kwargs: Any) -> str:
         """
         Please send Read Request to read (?P<name>(Volume State|Volume Flags|Offset State|Audio Input (State|Status|Type)|Gain Setting Properties)) characteristic with handle
         = (?P<handle>(0x[0-9A-Fa-f]{4})).
@@ -116,10 +127,11 @@ class VCPProxy(ProfileProxy):
         # Although, for some tests, this is used as validation, for example for tests with invalid
         # behavior (BI tests). Just send GATT read to sattisfy this conditions, as VCP has no exposed
         # (or even existing, native) interface to trigger read on demand.
-        def read():
+        def read() -> None:
             nonlocal handle
-            self.gatt.ReadCharacteristicFromHandle(\
-                    connection=self.connection, handle=int(handle, base=16))
+            assert self.connection is not None
+            self.gatt.ReadCharacteristicFromHandle(connection=self.connection,
+                                                   handle=int(handle, base=16))
 
         worker = threading.Thread(target=read)
         worker.start()
@@ -128,8 +140,8 @@ class VCPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def USER_CONFIRM_SUPPORTED_CHARACTERISTIC(self, body: str, **kwargs):
-        """
+    def USER_CONFIRM_SUPPORTED_CHARACTERISTIC(self, body: str, **kwargs: Any) -> str:
+        r"""
         Please verify that for each supported characteristic, attribute
         handle/UUID pair\(s\) is returned to the (.*)\.(?P<body>.*)
         """
@@ -137,7 +149,7 @@ class VCPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def IUT_CONFIG_NOTIFICATION(self, name: str, **kwargs):
+    def IUT_CONFIG_NOTIFICATION(self, name: str, **kwargs: Any) -> str:
         """
         Please write to Client Characteristic Configuration Descriptor of
         (?P<name>(Volume State|Offset State|Audio Input State)) characteristic to enable notification.(.*)
@@ -147,7 +159,8 @@ class VCPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def IUT_SEND_WRITE_REQUEST(self, description: str, chr_name: str, op_code: str, **kwargs):
+    def IUT_SEND_WRITE_REQUEST(self, description: str, chr_name: str, op_code: str,
+                               **kwargs: Any) -> str:
         r"""
         Please send write request to handle 0x([0-9A-Fa-f]{4}) with following value.
         (?P<chr_name>(Volume Control Point|Volume Offset Control Point|Audio Input Control Point)):
@@ -156,6 +169,8 @@ class VCPProxy(ProfileProxy):
 
         # Wait a couple seconds so the VCP is ready (subscriptions and reads are completed)
         sleep(4)
+
+        assert self.connection is not None
 
         if (chr_name == "Volume Control Point"):
             if "Set Absolute Volume" in op_code:
@@ -190,7 +205,7 @@ class VCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_20501(self, **kwargs):
+    def _mmi_20501(self, **kwargs: Any) -> str:
         """
         Please start general inquiry. Click 'Yes' If IUT does discovers PTS
         otherwise click 'No'.
@@ -198,7 +213,7 @@ class VCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_WRITE_GAIN_SETTING_MAX(self, **kwargs):
+    def IUT_WRITE_GAIN_SETTING_MAX(self, **kwargs: Any) -> str:
         """
         Please write to Audio Input Control Point with the Set Gain Setting Op
         Code value of 0x01, the Gain Setting parameters set to a random value
@@ -207,48 +222,52 @@ class VCPProxy(ProfileProxy):
         # Wait a couple seconds so the VCP is ready (subscriptions and reads are completed)
         sleep(4)
 
+        assert self.connection is not None
         self.vcp.SetGainSetting(connection=self.connection, gainSetting=101)
 
         return "OK"
 
     @assert_description
-    def IUT_WRITE_UNMUTE_OPCODE(self, **kwargs):
+    def IUT_WRITE_UNMUTE_OPCODE(self, **kwargs: Any) -> str:
         """
         Please write to Audio Input Control Point with the Unmute Op Code.
         """
         # Wait a couple seconds so the VCP is ready (subscriptions and reads are completed)
         sleep(4)
 
+        assert self.connection is not None
         self.vcp.SetMute(connection=self.connection, mute=0x00)
 
         return "OK"
 
     @assert_description
-    def IUT_WRITE_MUTE_OPCODE(self, **kwargs):
+    def IUT_WRITE_MUTE_OPCODE(self, **kwargs: Any) -> str:
         """
         Please write to Audio Input Control Point with the Mute Op Code.
         """
         # Wait a couple seconds so the VCP is ready (subscriptions and reads are completed)
         sleep(4)
 
+        assert self.connection is not None
         self.vcp.SetMute(connection=self.connection, mute=0x01)
 
         return "OK"
 
     @assert_description
-    def IUT_WRITE_SET_MANUAL_GAIN_MODE_OPCODE(self, **kwargs):
+    def IUT_WRITE_SET_MANUAL_GAIN_MODE_OPCODE(self, **kwargs: Any) -> str:
         """
         Please write to Audio Input Control Point with the Set Manual Op Code.
         """
         # Wait a couple seconds so the VCP is ready (subscriptions and reads are completed)
         sleep(4)
 
+        assert self.connection is not None
         self.vcp.SetGainMode(connection=self.connection, gainMode=0x02)
 
         return "OK"
 
     @assert_description
-    def IUT_WRITE_SET_AUTOMATIC_GAIN_MODE_OPCODE(self, **kwargs):
+    def IUT_WRITE_SET_AUTOMATIC_GAIN_MODE_OPCODE(self, **kwargs: Any) -> str:
         """
         Please write to Audio Input Control Point with the Set Automatic Op
         Code.
@@ -256,6 +275,7 @@ class VCPProxy(ProfileProxy):
         # Wait a couple seconds so the VCP is ready (subscriptions and reads are completed)
         sleep(4)
 
+        assert self.connection is not None
         self.vcp.SetGainMode(connection=self.connection, gainMode=0x03)
 
         return "OK"
