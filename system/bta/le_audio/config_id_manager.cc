@@ -22,6 +22,7 @@
 
 #include "device_groups.h"
 #include "hci/controller.h"
+#include "le_audio_utils.h"
 #include "main/shim/entry.h"
 
 namespace bluetooth::le_audio {
@@ -48,11 +49,13 @@ struct ConfigIdManager::impl {
       config_id_info_[i].config_id = i;
     }
     current_active_config_id_ = std::nullopt;
+    used_tl_ids_mask_ = 0;
   }
 
   void Stop() {
     log::debug("ConfigIdManager::Stop");
     is_running_ = false;
+    ResetConfigId();
   }
 
   bool IsRunning() const { return is_running_; }
@@ -89,7 +92,17 @@ struct ConfigIdManager::impl {
         uint8_t config_id = i;
         config_id_map_[config_name] = config_id;
         SetConfigIdState(config_id, types::ConfigIdState::INITIAL);
-        config_id_info_[config_id].tl_group_id = types::kInvalidTlGroupId;
+        auto tl_group_id = AcquireTlGroupId(group, *conf);
+        if (tl_group_id == types::kInvalidTlGroupId) {
+          config_id_map_.erase(config_name);
+          SetConfigIdState(config_id, types::ConfigIdState::UNKNOWN);
+          log::error(
+                  "group_id: {}, config_name: {}, Could not acquire TL group ID (limit "
+                  "reached: {}), returned nullopt",
+                  group->group_id_, config_name, types::kMaxTlGroupCount);
+          return std::nullopt;
+        }
+        config_id_info_[config_id].tl_group_id = tl_group_id;
 
         auto entry = MakeConfigIdEntry(config_id);
         log::debug("group_id: {}, config_name: {}, config_id: {}, tl_group_id: {}, state: {}",
@@ -111,11 +124,13 @@ struct ConfigIdManager::impl {
   void ResetConfigId() {
     log::verbose("");
     config_id_map_.clear();
+    tl_group_id_map_.clear();
     for (auto& info : config_id_info_) {
       info.state = types::ConfigIdState::UNKNOWN;
       info.tl_group_id = types::kInvalidTlGroupId;
     }
     current_active_config_id_ = std::nullopt;
+    used_tl_ids_mask_ = 0;
   }
 
   void SetCisConfigIdState(const LeAudioDeviceGroup* /*group*/, uint8_t id,
@@ -174,6 +189,25 @@ struct ConfigIdManager::impl {
     return std::nullopt;
   }
 
+  uint8_t AcquireTlGroupId(const LeAudioDeviceGroup* group,
+                           const types::AudioSetConfiguration& conf) {
+    auto tl_hash = utils::GetTransportLatencyGroupHash(conf, group->GetFraming());
+    auto it = tl_group_id_map_.find(tl_hash);
+    if (it != tl_group_id_map_.end()) {
+      return it->second;
+    }
+
+    // Find new tl_group_id
+    for (uint8_t i = 0; i < types::kMaxTlGroupCount; i++) {
+      if (!(used_tl_ids_mask_ & (1U << i))) {
+        tl_group_id_map_[tl_hash] = i;
+        used_tl_ids_mask_ |= (1U << i);
+        return i;
+      }
+    }
+    return types::kInvalidTlGroupId;
+  }
+
   void SetActiveConfig(uint8_t new_id) {
     // We only support single group for now, which implies only one active
     // configuration globally.
@@ -193,6 +227,9 @@ struct ConfigIdManager::impl {
     for (const auto& entry : config_id_map_) {
       log::verbose("config_id_map_[{}]: {}", entry.first, entry.second);
     }
+    for (const auto& entry : tl_group_id_map_) {
+      log::verbose("tl_group_id_map_[{}]: {}", entry.first, entry.second);
+    }
     for (size_t i = 0; i < config_id_info_.size(); ++i) {
       const auto& info = config_id_info_[i];
       log::verbose("config_id_info_[{}]: id: {}, state: {}, tl_group_id: {}", i, info.config_id,
@@ -202,9 +239,13 @@ struct ConfigIdManager::impl {
 
   bool is_running_;
   std::unordered_map<std::string, uint8_t> config_id_map_;
+  std::unordered_map<size_t, uint8_t> tl_group_id_map_;
   std::vector<ConfigIdInfo> config_id_info_;
   uint8_t max_cis_config_id_;
   std::optional<uint8_t> current_active_config_id_;
+  uint32_t used_tl_ids_mask_;
+  static_assert(sizeof(used_tl_ids_mask_) * 8 >= types::kMaxTlGroupCount,
+                "used_tl_ids_mask_ is too small to hold kMaxTlGroupCount bits");
   mutable std::mutex mutex_;
 };
 

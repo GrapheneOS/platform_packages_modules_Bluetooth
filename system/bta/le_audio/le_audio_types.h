@@ -1429,6 +1429,20 @@ struct AudioSetConfiguration {
     return target_latencies;
   }
 
+  BidirectionalPair<uint32_t> getSduInterval() const {
+    BidirectionalPair<uint32_t> sdu_intervals = {0, 0};
+    /* same sdu interval is used for all the ASEs, just take first one */
+    if (!confs.sink.empty()) {
+      sdu_intervals.sink = confs.sink[0].qos.sduIntervalUs;
+    }
+
+    if (!confs.source.empty()) {
+      sdu_intervals.source = confs.source[0].qos.sduIntervalUs;
+    }
+
+    return sdu_intervals;
+  }
+
   BidirectionalPair<uint16_t> getMaxSdu() const {
     BidirectionalPair<uint16_t> max_sdu = {0, 0};
     /* same max_sdu is used for all the ASEs, just take first one */

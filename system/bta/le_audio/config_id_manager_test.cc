@@ -63,9 +63,18 @@ protected:
   NiceMock<bluetooth::manager::MockBtmInterface> mock_btm_interface_;
 };
 
-std::unique_ptr<types::AudioSetConfiguration> CreateDummyConfig(const std::string& name) {
+std::unique_ptr<types::AudioSetConfiguration> CreateDummyConfig(const std::string& name,
+                                                                uint32_t sdu_interval = 0,
+                                                                uint8_t target_latency = 0) {
   auto config = std::make_unique<types::AudioSetConfiguration>();
   config->name = name;
+  config->packing = bluetooth::hci::kIsoCigPackingSequential;
+
+  types::AseConfiguration sink_ase(types::CodecConfigSetting{});
+  sink_ase.qos.sduIntervalUs = sdu_interval;
+  sink_ase.qos.target_latency = target_latency;
+  config->confs.sink.push_back(sink_ase);
+
   return config;
 }
 
@@ -120,9 +129,9 @@ TEST_F(ConfigIdManagerTest, AcquireConfigEntry_Success) {
 
   LeAudioDeviceGroup group(1);
   auto dummy_device = AddDummyDevice(&group);
-  auto config1 = CreateDummyConfig("Config1");
-  auto config1_copy = CreateDummyConfig("Config1");
-  auto config2 = CreateDummyConfig("Config2");
+  auto config1 = CreateDummyConfig("Config1", 10000, 1);
+  auto config1_copy = CreateDummyConfig("Config1", 10000, 1);
+  auto config2 = CreateDummyConfig("Config2", 20000, 2);
 
   // 1. Acquire for Config1 (First time)
   EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
@@ -134,7 +143,7 @@ TEST_F(ConfigIdManagerTest, AcquireConfigEntry_Success) {
   auto entry1 = ConfigIdManager::GetInstance()->AcquireConfigEntry(&group);
   ASSERT_TRUE(entry1.has_value());
   EXPECT_EQ(*entry1->config_id, 0);
-  EXPECT_EQ(entry1->tl_group_id, types::kInvalidTlGroupId);  // Not implemented yet
+  EXPECT_EQ(entry1->tl_group_id, 0);
   EXPECT_EQ(entry1->state, types::ConfigIdState::INITIAL);
 
   // 2. Acquire for Config1 again
@@ -146,6 +155,7 @@ TEST_F(ConfigIdManagerTest, AcquireConfigEntry_Success) {
   auto entry1_again = ConfigIdManager::GetInstance()->AcquireConfigEntry(&group);
   ASSERT_TRUE(entry1_again.has_value());
   EXPECT_EQ(*entry1_again->config_id, 0);
+  EXPECT_EQ(entry1_again->tl_group_id, 0);
 
   // 3. Acquire for Config2
   EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
@@ -157,7 +167,7 @@ TEST_F(ConfigIdManagerTest, AcquireConfigEntry_Success) {
   auto entry2 = ConfigIdManager::GetInstance()->AcquireConfigEntry(&group);
   ASSERT_TRUE(entry2.has_value());
   EXPECT_EQ(*entry2->config_id, 1);
-  EXPECT_EQ(entry2->tl_group_id, types::kInvalidTlGroupId);
+  EXPECT_EQ(entry2->tl_group_id, 1);
 }
 
 TEST_F(ConfigIdManagerTest, AcquireConfigEntry_Limits) {
@@ -166,9 +176,9 @@ TEST_F(ConfigIdManagerTest, AcquireConfigEntry_Limits) {
 
   LeAudioDeviceGroup group(1);
   auto dummy_device = AddDummyDevice(&group);
-  auto config1 = CreateDummyConfig("Config1");
-  auto config2 = CreateDummyConfig("Config2");
-  auto config3 = CreateDummyConfig("Config3");
+  auto config1 = CreateDummyConfig("Config1", 10000, 1);
+  auto config2 = CreateDummyConfig("Config2", 20000, 2);
+  auto config3 = CreateDummyConfig("Config3", 30000, 3);
 
   // Acquire Config1 -> ID 0
   EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
@@ -200,13 +210,78 @@ TEST_F(ConfigIdManagerTest, AcquireConfigEntry_Limits) {
   EXPECT_FALSE(entry3.has_value());
 }
 
+TEST_F(ConfigIdManagerTest, AcquireConfigEntry_SameTlGroup) {
+  EXPECT_CALL(*hci::testing::mock_controller_, GetCisUpdateCapabilities()).WillOnce(Return(2));
+  ConfigIdManager::GetInstance()->Start();
+
+  LeAudioDeviceGroup group(1);
+  auto dummy_device = AddDummyDevice(&group);
+  auto config1 = CreateDummyConfig("Config1", 10000, 1);
+  auto config2 = CreateDummyConfig("Config2", 10000, 1);
+
+  // Acquire Config1 -> ID 0, TL Group 0
+  EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
+          .WillOnce(Return(::testing::ByMove(std::move(config1))));
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf = group.GetConfiguration(types::LeAudioContextType::MEDIA);
+  auto entry1 = ConfigIdManager::GetInstance()->AcquireConfigEntry(&group);
+  ASSERT_TRUE(entry1.has_value());
+  EXPECT_EQ(entry1->config_id, 0);
+  EXPECT_EQ(entry1->tl_group_id, 0);
+
+  // Acquire Config2 -> ID 1, TL Group 0 (Same TL Group!)
+  EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
+          .WillOnce(Return(::testing::ByMove(std::move(config2))));
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::CONVERSATIONAL);
+  group.SetConfigurationContextType(types::LeAudioContextType::CONVERSATIONAL);
+  group.stream_conf.conf = group.GetConfiguration(types::LeAudioContextType::CONVERSATIONAL);
+  auto entry2 = ConfigIdManager::GetInstance()->AcquireConfigEntry(&group);
+  ASSERT_TRUE(entry2.has_value());
+  EXPECT_EQ(entry2->config_id, 1);
+  EXPECT_EQ(entry2->tl_group_id, 0);
+}
+TEST_F(ConfigIdManagerTest, AcquireConfigEntry_TlGroupLimits) {
+  EXPECT_CALL(*hci::testing::mock_controller_, GetCisUpdateCapabilities()).WillOnce(Return(33));
+  ConfigIdManager::GetInstance()->Start();
+
+  LeAudioDeviceGroup group(1);
+  auto dummy_device = AddDummyDevice(&group);
+
+  for (int i = 0; i < 32; i++) {
+    auto config_name = "Config" + std::to_string(i);
+    auto config = CreateDummyConfig(config_name, 10000 + i * 1000, 1);
+    EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
+            .WillOnce(Return(::testing::ByMove(std::move(config))));
+    group.InvalidateCachedConfigurations();
+    group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+    group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+    group.stream_conf.conf = group.GetConfiguration(types::LeAudioContextType::MEDIA);
+
+    auto entry = ConfigIdManager::GetInstance()->AcquireConfigEntry(&group);
+    ASSERT_TRUE(entry.has_value());
+    EXPECT_EQ(entry->config_id, i);
+    EXPECT_EQ(entry->tl_group_id, i);
+  }
+
+  auto config33 = CreateDummyConfig("Config33", 50000, 1);
+  EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
+          .WillOnce(Return(::testing::ByMove(std::move(config33))));
+  group.InvalidateCachedConfigurations();
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf = group.GetConfiguration(types::LeAudioContextType::MEDIA);
+
+  auto entry33 = ConfigIdManager::GetInstance()->AcquireConfigEntry(&group);
+  EXPECT_FALSE(entry33.has_value());
+}
+
 TEST_F(ConfigIdManagerTest, Reset) {
   EXPECT_CALL(*hci::testing::mock_controller_, GetCisUpdateCapabilities()).WillOnce(Return(2));
   ConfigIdManager::GetInstance()->Start();
 
   LeAudioDeviceGroup group(1);
   auto dummy_device = AddDummyDevice(&group);
-  auto config1 = CreateDummyConfig("Config1");
+  auto config1 = CreateDummyConfig("Config1", 10000, 1);
 
   EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
           .WillOnce(Return(::testing::ByMove(std::move(config1))));
@@ -219,7 +294,7 @@ TEST_F(ConfigIdManagerTest, Reset) {
 
   ConfigIdManager::GetInstance()->ResetConfigId();
 
-  auto config1_retry = CreateDummyConfig("Config1");
+  auto config1_retry = CreateDummyConfig("Config1", 10000, 1);
   EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
           .WillOnce(Return(::testing::ByMove(std::move(config1_retry))));
   group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
