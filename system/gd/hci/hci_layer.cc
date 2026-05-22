@@ -338,8 +338,11 @@ struct HciLayer::impl {
     waiting_command_ = OpCode::NONE;
 
     // Ignore the response, since we don't know what might come back.
+    // Android HCI requirements mendate the response to a ControllerDebugInfo command (0x15B)
+    // to be either a Command Complete event or a Unknown HCI command (0x01) status. But some
+    // non compliant controllers return command status with Command Disallowed (0x0d).
     enqueue_command(ControllerDebugInfoBuilder::Create(),
-                    handler_->BindOnce([](CommandCompleteView) {}));
+                    handler_->BindOnce([](CommandStatusOrCompleteView) {}));
     // Don't time out for this one;
     if (hci_timeout_alarm_ != nullptr) {
       hci_timeout_alarm_->Cancel();
