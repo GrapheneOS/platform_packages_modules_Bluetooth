@@ -252,7 +252,11 @@ private:
     }
 
     // Store each ASE configuration
-    for (auto i = flat_subconfig->ase_cnt(); i; --i) {
+    auto ase_cnt = flat_subconfig->ase_cnt();
+    if (ase_cnt > 0) {
+      for (auto i = 0; i < ase_cnt - 1; ++i) {
+        subconfigs.push_back(config);
+      }
       subconfigs.push_back(std::move(config));
     }
   }
@@ -293,7 +297,7 @@ private:
     }
 
     log::verbose("Audio set config {}: codec config {}, qos_sink {}, qos_source {}",
-               flat_cfg->name()->c_str(), codec_config_key, qos_sink_key, qos_source_key);
+                 flat_cfg->name()->c_str(), codec_config_key, qos_sink_key, qos_source_key);
     const fbs::le_audio::QosConfiguration* qos_sink_cfg = nullptr;
     for (auto i = qos_cfgs->begin(); i != qos_cfgs->end(); ++i) {
       if ((*i)->name()->str() == qos_sink_key) {

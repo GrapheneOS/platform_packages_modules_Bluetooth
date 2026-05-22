@@ -118,6 +118,7 @@ bluetooth_tidy_checks = [
 
     // Memory Safety & Bug Prevention
     "bugprone-dangling-handle",
+    "bugprone-use-after-move",
 
     // Checks for unused and missing includes.
     // Should be enabled as an alternative to IWYU, but currently generates

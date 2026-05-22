@@ -377,12 +377,12 @@ public:
   BtStatus SetReconfigureStreamData(btif_av_reconfig_req_t&& req) {
     if (reconfig_req_ != std::nullopt) {
       log::error("Reconfiguration already in progress");
+      req.reconf_ready_promise.set_value();
       return BtifStatus(BUSY);
     }
     reconfig_req_ = std::make_optional<btif_av_reconfig_req_t>(std::move(req));
     return BtifStatus(SUCCESS);
   }
-
   std::optional<btif_av_reconfig_req_t> GetReconfigureStreamData() {
     std::optional<btif_av_reconfig_req_t> data = std::move(reconfig_req_);
     reconfig_req_ = std::nullopt;
@@ -614,6 +614,7 @@ public:
     BtifAvPeer* peer = FindPeer(peer_address);
     if (peer == nullptr) {
       log::error("Can not find peer: {}", peer_address.ToString());
+      reconf_ready_promise.set_value();
       return BtifStatus(NOT_READY);
     }
 
@@ -940,7 +941,6 @@ static void btif_av_source_set_optional_codecs_enabled_delayed(
                                                                 std::move(peer_ready_promise));
   if (!status) {
     log::error("SetPeerReconfigureStreamData failed, status: {}", status);
-    peer_ready_promise.set_value();
     return;
   }
 
@@ -2543,9 +2543,9 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       log::info("updating the codec configuration for low_latency={}", is_low_latency);
 
       peer_.SetLowLatencyMode(is_low_latency);
-      btav_a2dp_codec_audio_context_t audio_context =
-              is_low_latency ? BTAV_A2DP_CODEC_AUDIO_CONTEXT_GAME
-                             : BTAV_A2DP_CODEC_AUDIO_CONTEXT_MEDIA;
+      btav_a2dp_codec_audio_context_t audio_context = is_low_latency
+                                                              ? BTAV_A2DP_CODEC_AUDIO_CONTEXT_GAME
+                                                              : BTAV_A2DP_CODEC_AUDIO_CONTEXT_MEDIA;
 
       A2dpCodecConfig* current_codec = bta_av_get_a2dp_current_codec();
       if (current_codec == nullptr) {
@@ -3142,8 +3142,8 @@ void btif_av_handle_reconfig_event(const RawAddress& peer_address, bool restart_
   log::info("peer={} restart_output={} success={}", peer_address, restart_output, success);
   tBTA_AV local_reconfig = {};
   local_reconfig.reconfig = {
-      .status = static_cast<tBTA_AV_STATUS>(success ? BTA_AV_SUCCESS : BTA_AV_FAIL),
-      .restart_output = restart_output,
+          .status = static_cast<tBTA_AV_STATUS>(success ? BTA_AV_SUCCESS : BTA_AV_FAIL),
+          .restart_output = restart_output,
   };
 
   BtifAvEvent btif_av_event(BTA_AV_RECONFIG_EVT, &local_reconfig, sizeof(tBTA_AV));

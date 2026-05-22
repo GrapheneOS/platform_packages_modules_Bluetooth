@@ -248,7 +248,7 @@ public:
   }
 
   void AddCallbacks(DeviceGroupsCallbacks* callbacks) {
-    callbacks_.push_back(std::move(callbacks));
+    callbacks_.push_back(callbacks);
 
     /* Notify new user about known groups */
     for (const auto& [id, g] : groups_) {
