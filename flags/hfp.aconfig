@@ -183,3 +183,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "absolute_volume_single_volume_device"
+    namespace: "bluetooth"
+    description: "Listen to STREAM_MUSIC for absolute volume on single volume devices"
+    bug: "515643401"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
