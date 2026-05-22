@@ -30,7 +30,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothAdapter;
@@ -306,9 +305,9 @@ public class PbapClientObexClientTest {
         mObexClient.disconnect();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_CONNECTED), eq(STATE_DISCONNECTING));
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_DISCONNECTING), eq(STATE_DISCONNECTED));
         assertThat(mObexClient.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
     }
@@ -322,9 +321,9 @@ public class PbapClientObexClientTest {
         mObexClient.disconnect();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_CONNECTED), eq(STATE_DISCONNECTING));
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_DISCONNECTING), eq(STATE_DISCONNECTED));
         assertThat(mObexClient.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
     }
@@ -364,9 +363,9 @@ public class PbapClientObexClientTest {
         mObexClient.disconnect();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_CONNECTED), eq(STATE_DISCONNECTING));
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_DISCONNECTING), eq(STATE_DISCONNECTED));
         assertThat(mObexClient.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
     }
@@ -398,9 +397,9 @@ public class PbapClientObexClientTest {
         mObexClient.disconnect();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_CONNECTED), eq(STATE_DISCONNECTING));
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_DISCONNECTING), eq(STATE_DISCONNECTED));
         assertThat(mObexClient.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
     }

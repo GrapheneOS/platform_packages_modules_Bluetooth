@@ -907,7 +907,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // 9. Verify that A2DP.connect() was still only called ONCE (from the first timeout)
-        verify(mA2dpService, times(1)).connect(eq(mDevice1));
+        verify(mA2dpService).connect(eq(mDevice1));
     }
 
     /**

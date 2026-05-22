@@ -3757,8 +3757,8 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is still enabled, and background monitor is active
-        verify(mNativeInterface, times(1)).setInGame(true, false);
-        verify(mNativeInterface, times(1)).setInGame(true, true);
+        verify(mNativeInterface).setInGame(true, false);
+        verify(mNativeInterface).setInGame(true, true);
         assertThat(mService.mGameTrackingList).hasSize(1);
         assertThat(mService.mGameTrackingList.get(0).isBackgroundMonitorActive()).isTrue();
 
@@ -3824,7 +3824,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is enabled
-        verify(mNativeInterface, times(1)).setInGame(true, false);
+        verify(mNativeInterface).setInGame(true, false);
         assertThat(mService.mGameTrackingList).hasSize(1);
 
         // 2. Second game app comes to foreground
@@ -3835,7 +3835,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify setInGame(true) is not called again
-        verify(mNativeInterface, times(1)).setInGame(true, false);
+        verify(mNativeInterface).setInGame(true, false);
         assertThat(mService.mGameTrackingList).hasSize(2);
 
         // 3. First game app goes away

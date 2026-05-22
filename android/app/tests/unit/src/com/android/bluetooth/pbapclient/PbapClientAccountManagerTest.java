@@ -147,7 +147,7 @@ public class PbapClientAccountManagerTest {
         startAccountManager();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onAccountsChanged(mFromAccountsCaptor.capture(), mToAccountsCaptor.capture());
         assertThat(mFromAccountsCaptor.getValue()).isNull();
         assertThat(mToAccountsCaptor.getValue()).isNotNull();
@@ -167,7 +167,7 @@ public class PbapClientAccountManagerTest {
         startAccountManager();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onAccountsChanged(mFromAccountsCaptor.capture(), mToAccountsCaptor.capture());
         List<Account> fromAccounts = mFromAccountsCaptor.getValue();
         List<Account> toAccounts = mToAccountsCaptor.getValue();
@@ -185,7 +185,7 @@ public class PbapClientAccountManagerTest {
         startAccountManager();
         mTestLooper.dispatchAll();
 
-        verify(mMockAccountManager, times(1)).getAccountVisibility(any(Account.class), anyString());
+        verify(mMockAccountManager).getAccountVisibility(any(Account.class), anyString());
     }
 
     @Test
@@ -204,7 +204,7 @@ public class PbapClientAccountManagerTest {
         sendUserUnlocked();
         mTestLooper.dispatchAll();
 
-        verify(mMockAccountManager, times(1)).getAccountVisibility(any(Account.class), anyString());
+        verify(mMockAccountManager).getAccountVisibility(any(Account.class), anyString());
     }
 
     @Test
@@ -214,7 +214,7 @@ public class PbapClientAccountManagerTest {
         sendUserUnlocked();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onAccountsChanged(mFromAccountsCaptor.capture(), mToAccountsCaptor.capture());
         List<Account> fromAccounts = mFromAccountsCaptor.getValue();
         List<Account> toAccounts = mToAccountsCaptor.getValue();

@@ -7221,7 +7221,7 @@ public class BassClientServiceTest {
         // Expect NO additional onSearchStopped callback (background stop shouldn't trigger it)
         // We already verified one call in step 5.
         mLooper.dispatchAll();
-        verify(mCallback, times(1)).onSearchStopped(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST);
+        verify(mCallback).onSearchStopped(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST);
     }
 
     @Test

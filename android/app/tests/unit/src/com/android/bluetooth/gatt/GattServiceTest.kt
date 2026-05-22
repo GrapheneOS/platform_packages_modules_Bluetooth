@@ -267,7 +267,7 @@ class GattServiceTest(flags: FlagsWrapper) {
             .remove(CLIENT_IF, ContextMap.RemoveReason.REASON_UNREGISTER_CLIENT)
 
         // The second call is not propagated to the native stack.
-        verify(nativeInterface, times(1)).gattClientUnregisterApp(CLIENT_IF)
+        verify(nativeInterface).gattClientUnregisterApp(CLIENT_IF)
     }
 
     @Test

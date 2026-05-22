@@ -1027,7 +1027,7 @@ public class LeAudioBroadcastServiceTest {
         /* Expect clear of Inband Ringtone Support when device is changing to inactive and there is
          * no unicast to broadcast fallback device set
          */
-        verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
+        verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
         /* Imitate setting device in call */
         mService.handleAudioModeChange(AudioManager.MODE_IN_CALL);
@@ -1110,7 +1110,7 @@ public class LeAudioBroadcastServiceTest {
         /* Expect clear of Inband Ringtone Support when device is changing to inactive and there is
          * no unicast to broadcast fallback device set
          */
-        verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
+        verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
         verify(mLeAudioBroadcasterNativeInterface).startBroadcast(eq(broadcastId));
 
@@ -1196,7 +1196,7 @@ public class LeAudioBroadcastServiceTest {
         /* Expect clear of inband rington support after broadcast is create and before
          * fallback group would be set
          */
-        verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
+        verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
         /* Internal broadcast paused due to onAudioSuspend */
         LeAudioStackEvent state_event =
@@ -1277,7 +1277,7 @@ public class LeAudioBroadcastServiceTest {
         /* Expect clear of Inband Ringtone Support when device is changing to inactive and there is
          * no unicast to broadcast fallback device set
          */
-        verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
+        verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
         /* Internal broadcast paused due to onAudioSuspend */
         LeAudioStackEvent state_event =
@@ -1355,7 +1355,7 @@ public class LeAudioBroadcastServiceTest {
         /* Expect clear of Inband Ringtone Support when device is changing to inactive and there is
          * no unicast to broadcast fallback device set
          */
-        verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
+        verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
         /* Internal broadcast paused due to onAudioSuspend */
         LeAudioStackEvent state_event =
@@ -1399,7 +1399,7 @@ public class LeAudioBroadcastServiceTest {
          * unicast fallback group (first add device)
          */
         verify(mTbsService, never()).clearInbandRingtoneSupport(eq(mDevice2));
-        verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
+        verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
         mLooper.dispatchAll();
         assertThat(mService.mBroadcastToUnicastFallbackGroup).isEqualTo(groupId2);
@@ -1459,16 +1459,16 @@ public class LeAudioBroadcastServiceTest {
         /* Expect clear of inband rington support after broadcast is create and before
          * fallback group would be set
          */
-        tbsOrder.verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
+        tbsOrder.verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
         assertThat(mService.mBroadcastToUnicastFallbackGroup).isEqualTo(groupId);
-        tbsOrder.verify(mTbsService, times(1)).setInbandRingtoneSupport(eq(mDevice1));
+        tbsOrder.verify(mTbsService).setInbandRingtoneSupport(eq(mDevice1));
 
         reset(mAudioManager);
 
         mService.setBroadcastToUnicastFallbackGroup(groupId2);
-        tbsOrder.verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
-        tbsOrder.verify(mTbsService, times(1)).setInbandRingtoneSupport(eq(mDevice2));
+        tbsOrder.verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
+        tbsOrder.verify(mTbsService).setInbandRingtoneSupport(eq(mDevice2));
 
         assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(groupId2);
     }
@@ -1650,7 +1650,7 @@ public class LeAudioBroadcastServiceTest {
                         eq(expectedDataArray));
 
         /* Verify if broadcast is auto-started on start */
-        verify(mLeAudioBroadcasterNativeInterface, times(1)).startBroadcast(eq(broadcastId));
+        verify(mLeAudioBroadcasterNativeInterface).startBroadcast(eq(broadcastId));
     }
 
     private static BluetoothLeBroadcastSettings buildBroadcastSettingsFromMetadata(

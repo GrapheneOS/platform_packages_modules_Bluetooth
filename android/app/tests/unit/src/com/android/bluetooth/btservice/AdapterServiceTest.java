@@ -1377,7 +1377,7 @@ public class AdapterServiceTest {
         // Disconnect second client to device
         mAdapter.notifyGattClientDisconnect(clientIfTwo, mDevice1);
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, true);
-        orderNative.verify(mNativeInterface, times(1)).disconnectAcl(any(), eq(TRANSPORT_LE));
+        orderNative.verify(mNativeInterface).disconnectAcl(any(), eq(TRANSPORT_LE));
         assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 

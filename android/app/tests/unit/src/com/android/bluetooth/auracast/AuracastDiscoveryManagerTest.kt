@@ -180,7 +180,7 @@ class AuracastDiscoveryManagerTest {
 
         // Trigger screen unlock first time -> starts scan -> isScanRequested = true
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
-        verify(mockBassClientService, times(1)).startLowPowerSearchingForSources(emptyList())
+        verify(mockBassClientService).startLowPowerSearchingForSources(emptyList())
 
         // Simulate start scan failure callback
         scanCallback.onScanStartFailed(1)
@@ -207,11 +207,11 @@ class AuracastDiscoveryManagerTest {
 
         // Start scan first
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
-        verify(mockBassClientService, times(1)).startLowPowerSearchingForSources(emptyList())
+        verify(mockBassClientService).startLowPowerSearchingForSources(emptyList())
 
         // Trigger screen off first time -> stops scan -> isScanRequested = false
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_SCREEN_OFF))
-        verify(mockBassClientService, times(1)).stopSearchingForSources()
+        verify(mockBassClientService).stopSearchingForSources()
 
         // Simulate stop scan failure callback
         scanCallback.onScanStopFailed(1)
@@ -234,19 +234,19 @@ class AuracastDiscoveryManagerTest {
 
         // Trigger screen unlock -> starts scan -> isScanRequested = true
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
-        verify(mockBassClientService, times(1)).startLowPowerSearchingForSources(emptyList())
+        verify(mockBassClientService).startLowPowerSearchingForSources(emptyList())
 
         // Redundant unlock -> ignored by gating
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
-        verify(mockBassClientService, times(1)).startLowPowerSearchingForSources(emptyList())
+        verify(mockBassClientService).startLowPowerSearchingForSources(emptyList())
 
         // Trigger screen off -> stops scan -> isScanRequested = false
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_SCREEN_OFF))
-        verify(mockBassClientService, times(1)).stopSearchingForSources()
+        verify(mockBassClientService).stopSearchingForSources()
 
         // Redundant screen off -> ignored by gating
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_SCREEN_OFF))
-        verify(mockBassClientService, times(1)).stopSearchingForSources()
+        verify(mockBassClientService).stopSearchingForSources()
     }
 
     @Test
@@ -665,7 +665,7 @@ class AuracastDiscoveryManagerTest {
         // immediate execution)
         looper.dispatchAll()
 
-        verify(mockNotificationManager, times(1)).notify(any(), any())
+        verify(mockNotificationManager).notify(any(), any())
     }
 
     @Test
@@ -881,7 +881,7 @@ class AuracastDiscoveryManagerTest {
         looper.dispatchAll()
 
         // Verify notification shown for first found
-        verify(mockNotificationManager, times(1)).notify(any(), any())
+        verify(mockNotificationManager).notify(any(), any())
         // Now lose source
         scanCallback.onSourceLost(42)
         looper.dispatchAll()
@@ -889,7 +889,7 @@ class AuracastDiscoveryManagerTest {
         scanCallback.onSourceFound(mockDevice, mockMetadata)
         looper.dispatchAll()
         // Verify notification NOT shown immediately (due to delay)
-        verify(mockNotificationManager, times(1)).notify(any(), any())
+        verify(mockNotificationManager).notify(any(), any())
         looper.moveTimeForward(30000)
         looper.dispatchAll()
         // Verify notification IS shown after dispatch

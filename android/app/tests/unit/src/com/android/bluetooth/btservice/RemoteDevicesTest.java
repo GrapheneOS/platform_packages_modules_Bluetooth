@@ -1096,7 +1096,7 @@ public class RemoteDevicesTest {
         mRemoteDevices.fetchUuids(mDevice, BluetoothDevice.TRANSPORT_AUTO);
 
         // Verify that getRemoteServices is not called a second time
-        verify(mNativeInterface, times(1)).getRemoteServices(any(BluetoothDevice.class), anyInt());
+        verify(mNativeInterface).getRemoteServices(any(BluetoothDevice.class), anyInt());
     }
 
     private static Object[] getXEventArray(int batteryLevel, int numLevels) {

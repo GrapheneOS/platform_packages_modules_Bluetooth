@@ -25,7 +25,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.accounts.Account;
@@ -162,8 +161,8 @@ public class PbapClientContactsStorageTest {
     public void testStartStorage_withoutExistingAccounts_storageReadyWithNoAccounts() {
         startStorage(new ArrayList<Account>());
 
-        verify(mMockStorageCallback, times(1)).onStorageReady();
-        verify(mMockStorageCallback, times(1))
+        verify(mMockStorageCallback).onStorageReady();
+        verify(mMockStorageCallback)
                 .onStorageAccountsChanged(new ArrayList<Account>(), new ArrayList<Account>());
         assertThat(mStorage.isStorageReady()).isTrue();
         assertThat(mStorage.getStorageAccounts()).isEmpty();
@@ -179,11 +178,11 @@ public class PbapClientContactsStorageTest {
 
         startStorage(existingAccounts);
 
-        verify(mMockAccountManager, times(1)).removeAccount(eq(account1));
-        verify(mMockAccountManager, times(1)).removeAccount(eq(account2));
+        verify(mMockAccountManager).removeAccount(eq(account1));
+        verify(mMockAccountManager).removeAccount(eq(account2));
 
-        verify(mMockStorageCallback, times(1)).onStorageReady();
-        verify(mMockStorageCallback, times(1))
+        verify(mMockStorageCallback).onStorageReady();
+        verify(mMockStorageCallback)
                 .onStorageAccountsChanged(new ArrayList<Account>(), new ArrayList<Account>());
         assertThat(mStorage.isStorageReady()).isTrue();
         assertThat(mStorage.getStorageAccounts()).isEmpty();
@@ -542,7 +541,7 @@ public class PbapClientContactsStorageTest {
         mStorage.start();
         verify(mMockAccountManager).start();
         mAccountManagerCallback.onAccountsChanged(null, existingAccounts);
-        verify(mMockStorageCallback, times(1)).onStorageReady();
+        verify(mMockStorageCallback).onStorageReady();
         assertThat(mStorage.isStorageReady()).isTrue();
     }
 

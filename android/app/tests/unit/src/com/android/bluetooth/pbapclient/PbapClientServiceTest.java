@@ -37,7 +37,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.accounts.Account;
@@ -184,7 +183,7 @@ public class PbapClientServiceTest {
     public void testOnBrEdrAclDisconnected_forConnectedDevice_deviceCleanedUp() {
         mService.aclDisconnected(mDevice, TRANSPORT_BREDR);
         mTestLooper.dispatchAll();
-        verify(mDeviceStateMachine, times(1)).disconnect();
+        verify(mDeviceStateMachine).disconnect();
     }
 
     @Test
@@ -216,7 +215,7 @@ public class PbapClientServiceTest {
         mService.handleHeadsetClientConnectionStateChanged(
                 mDevice, STATE_DISCONNECTING, STATE_DISCONNECTED);
         Account account = Utils.getAccountForDevice(mDevice);
-        verify(mMockStorage, times(1)).removeCallHistory(eq(account));
+        verify(mMockStorage).removeCallHistory(eq(account));
     }
 
     @Test
@@ -225,7 +224,7 @@ public class PbapClientServiceTest {
         mService.handleHeadsetClientConnectionStateChanged(
                 mDevice, STATE_DISCONNECTING, STATE_DISCONNECTED);
         Account account = Utils.getAccountForDevice(mDevice);
-        verify(mMockStorage, times(1)).removeCallHistory(eq(account));
+        verify(mMockStorage).removeCallHistory(eq(account));
     }
 
     // SDP Events from AdapterService
@@ -234,8 +233,7 @@ public class PbapClientServiceTest {
     public void testOnSdpRecordReceived_deviceConnected_eventForwarded() {
         mService.receiveSdpSearchRecord(
                 mDevice, SDP_SUCCESS, mMockSdpRecord, BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, times(1))
-                .onSdpResultReceived(eq(SDP_SUCCESS), any(PbapSdpRecord.class));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_SUCCESS), any(PbapSdpRecord.class));
     }
 
     @Test
@@ -252,7 +250,7 @@ public class PbapClientServiceTest {
         // Verify that a null SdpPseRecord is forwarded to the state machine as a null
         // PbapSdpRecord, rather than being dropped.
         mService.receiveSdpSearchRecord(mDevice, SDP_SUCCESS, null, BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, times(1)).onSdpResultReceived(eq(SDP_SUCCESS), eq(null));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_SUCCESS), eq(null));
     }
 
     @Test
@@ -267,16 +265,14 @@ public class PbapClientServiceTest {
     public void testOnSdpResultReceived_statusFailed_eventForwarded() {
         mService.receiveSdpSearchRecord(
                 mDevice, SDP_FAILED, mMockSdpRecord, /* wrong */ BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, times(1))
-                .onSdpResultReceived(eq(SDP_FAILED), any(PbapSdpRecord.class));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_FAILED), any(PbapSdpRecord.class));
     }
 
     @Test
     public void testOnSdpResultReceived_statusBusy_eventForwarded() {
         mService.receiveSdpSearchRecord(
                 mDevice, SDP_BUSY, mMockSdpRecord, /* wrong */ BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, times(1))
-                .onSdpResultReceived(eq(SDP_BUSY), any(PbapSdpRecord.class));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_BUSY), any(PbapSdpRecord.class));
     }
 
     @Test
@@ -284,7 +280,7 @@ public class PbapClientServiceTest {
         // Verify that a BUSY status with a null record is forwarded to the state machine. This is
         // critical for the state machine to be able to retry the SDP search.
         mService.receiveSdpSearchRecord(mDevice, SDP_BUSY, null, BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, times(1)).onSdpResultReceived(eq(SDP_BUSY), eq(null));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_BUSY), eq(null));
     }
 
     // *********************************************************************************************
@@ -355,7 +351,7 @@ public class PbapClientServiceTest {
     @Test
     public void testDisconnect_onConnectedDevice_deviceDisconnectRequested() {
         assertThat(mService.disconnect(mDevice)).isTrue();
-        verify(mDeviceStateMachine, times(1)).disconnect();
+        verify(mDeviceStateMachine).disconnect();
     }
 
     // disconnect (device DNE) -> false
@@ -433,7 +429,7 @@ public class PbapClientServiceTest {
     @Test
     public void testSetConnectionPolicy_toForbidden_disconnectIssued() {
         assertThat(mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_FORBIDDEN)).isTrue();
-        verify(mDeviceStateMachine, times(1)).disconnect();
+        verify(mDeviceStateMachine).disconnect();
     }
 
     // setConnectionPolicy (device null) -> exception

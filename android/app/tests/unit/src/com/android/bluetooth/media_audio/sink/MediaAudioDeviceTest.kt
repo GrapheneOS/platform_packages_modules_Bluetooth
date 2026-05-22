@@ -124,7 +124,7 @@ class MediaAudioDeviceTest {
         assertThat(mediaAudioDevice.getMediaProtocols().size).isEqualTo(1)
         assertThat(mediaAudioDevice.getMediaProtocols()).contains(mediaSourceClassic.protocol)
 
-        verify(mediaSourceClassic, times(1)).registerCallback(any<MediaSource.Callback>())
+        verify(mediaSourceClassic).registerCallback(any<MediaSource.Callback>())
         assertThat(mediaAudioDevice.getPreferredMediaSource()).isEqualTo(mediaSourceClassic)
         assertThat(mediaAudioDevice.getPreferredAudioSource()).isNull()
     }
@@ -241,7 +241,7 @@ class MediaAudioDeviceTest {
         assertThat(mediaAudioDevice.getAudioProtocols().size).isEqualTo(1)
         assertThat(mediaAudioDevice.getAudioProtocols()).contains(audioSourceClassic.protocol)
 
-        verify(audioSourceClassic, times(1)).registerCallback(any<AudioSource.Callback>())
+        verify(audioSourceClassic).registerCallback(any<AudioSource.Callback>())
         assertThat(mediaAudioDevice.getPreferredAudioSource()).isEqualTo(audioSourceClassic)
         assertThat(mediaAudioDevice.getPreferredMediaSource()).isNull()
     }

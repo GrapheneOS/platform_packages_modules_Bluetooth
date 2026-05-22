@@ -508,7 +508,7 @@ public class AvrcpControllerStateMachineTest {
     private void setAvailablePlayers(List<AvrcpPlayer> playerList) {
         mAvrcpStateMachine.requestContents(mAvrcpStateMachine.mBrowseTree.mRootNode);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getPlayerList(eq(mTestAddress), eq(0), eq(19));
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_PLAYER_ITEMS, playerList);
         mLooper.dispatchAll();
@@ -913,7 +913,7 @@ public class AvrcpControllerStateMachineTest {
         // Request fetch the list of players
         mAvrcpStateMachine.requestContents(results);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Provide back a player object
         byte[] playerFeatures =
@@ -935,10 +935,10 @@ public class AvrcpControllerStateMachineTest {
                 mAvrcpStateMachine.findNode(results.getChildren().get(0).getID());
         mAvrcpStateMachine.requestContents(playerOneNode);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).setBrowsedPlayer(eq(mTestAddress), eq(1));
+        verify(mNativeInterface).setBrowsedPlayer(eq(mTestAddress), eq(1));
         mAvrcpStateMachine.sendMessage(AvrcpControllerStateMachine.MESSAGE_PROCESS_FOLDER_PATH, 5);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).getFolderList(eq(mTestAddress), eq(0), eq(4));
+        verify(mNativeInterface).getFolderList(eq(mTestAddress), eq(0), eq(4));
     }
 
     /**
@@ -973,7 +973,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we've uncached our browse root and made the call to fetch new players
         assertThat(mAvrcpStateMachine.mBrowseTree.mRootNode.isCached()).isFalse();
-        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getPlayerList(eq(mTestAddress), eq(0), eq(19));
     }
 
     /**
@@ -1002,7 +1002,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we've uncached our browse root and made the call to fetch new players
         assertThat(mAvrcpStateMachine.mBrowseTree.mRootNode.isCached()).isFalse();
-        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Send available players set that contains our addressed player
         byte[] playerFeatures =
@@ -1030,9 +1030,9 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we request metadata, playback state and now playing list
         assertThat(getNowPlayingList()).isEmpty();
-        verify(mNativeInterface, times(1)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
-        verify(mNativeInterface, times(1)).getCurrentMetadata(eq(mTestAddress));
-        verify(mNativeInterface, times(1)).getPlaybackState(eq(mTestAddress));
+        verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getCurrentMetadata(eq(mTestAddress));
+        verify(mNativeInterface).getPlaybackState(eq(mTestAddress));
     }
 
     /**
@@ -1050,7 +1050,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we've uncached our browse root and made the call to fetch new players
         assertThat(mAvrcpStateMachine.mBrowseTree.mRootNode.isCached()).isFalse();
-        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Send available players set that does not contain the addressed player
         byte[] playerFeatures =
@@ -1097,7 +1097,7 @@ public class AvrcpControllerStateMachineTest {
         // Request fetch the list of players
         mAvrcpStateMachine.requestContents(results);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Provide back two player objects, IDs 1 and 2
         byte[] playerFeatures =
@@ -1132,11 +1132,11 @@ public class AvrcpControllerStateMachineTest {
         assertThat(getNowPlayingList()).isEmpty();
 
         // Verify that a player change to a player with Now Playing support causes a refresh.
-        verify(mNativeInterface, times(1)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
 
         // Verify we request metadata and playback state
-        verify(mNativeInterface, times(1)).getCurrentMetadata(eq(mTestAddress));
-        verify(mNativeInterface, times(1)).getPlaybackState(eq(mTestAddress));
+        verify(mNativeInterface).getCurrentMetadata(eq(mTestAddress));
+        verify(mNativeInterface).getPlaybackState(eq(mTestAddress));
     }
 
     /**
@@ -1176,8 +1176,8 @@ public class AvrcpControllerStateMachineTest {
 
         // Make sure the Now Playing list is now cleared and we requested metadata
         assertThat(getNowPlayingList()).isEmpty();
-        verify(mNativeInterface, times(1)).getCurrentMetadata(eq(mTestAddress));
-        verify(mNativeInterface, times(1)).getPlaybackState(eq(mTestAddress));
+        verify(mNativeInterface).getCurrentMetadata(eq(mTestAddress));
+        verify(mNativeInterface).getPlaybackState(eq(mTestAddress));
     }
 
     /**
@@ -1232,9 +1232,9 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we make no assumptions about the player ID and still fetch metadata, play status
         // and now playing list (since player 1 supports it)
-        verify(mNativeInterface, times(1)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
-        verify(mNativeInterface, times(1)).getCurrentMetadata(eq(mTestAddress));
-        verify(mNativeInterface, times(1)).getPlaybackState(eq(mTestAddress));
+        verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getCurrentMetadata(eq(mTestAddress));
+        verify(mNativeInterface).getPlaybackState(eq(mTestAddress));
     }
 
     /** Test that the Now Playing playlist is updated when it changes. */
@@ -1243,7 +1243,7 @@ public class AvrcpControllerStateMachineTest {
         setUpConnectedState(true, true);
         mAvrcpStateMachine.nowPlayingContentChanged();
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
     }
 
     /** Test that AVRCP events such as playback commands can execute while performing browsing. */
@@ -1577,7 +1577,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_PLAY_STATUS_CHANGED,
                 PlaybackStateCompat.STATE_PLAYING);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -1614,7 +1614,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_PLAY_STATUS_CHANGED,
                 PlaybackStateCompat.STATE_PLAYING);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -1729,7 +1729,7 @@ public class AvrcpControllerStateMachineTest {
         // becoming inactive
         setActiveDevice(null);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -1842,7 +1842,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we send a pause, never request audio focus, and the playback state on
         // BluetoothMediaBrowserService never updates.
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -2519,7 +2519,7 @@ public class AvrcpControllerStateMachineTest {
         BrowseTree.BrowseNode playerNodes = mAvrcpStateMachine.findNode(results.getID());
         mAvrcpStateMachine.requestContents(playerNodes);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Provide back two player objects
         byte[] playerFeatures =
@@ -2548,13 +2548,13 @@ public class AvrcpControllerStateMachineTest {
                 mAvrcpStateMachine.findNode(results.getChildren().get(0).getID());
         mAvrcpStateMachine.requestContents(playerOneNode);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).setBrowsedPlayer(eq(mTestAddress), eq(1));
+        verify(mNativeInterface).setBrowsedPlayer(eq(mTestAddress), eq(1));
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_SET_BROWSED_PLAYER,
                 /* items= */ 5,
                 /* depth= */ 0);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).getFolderList(eq(mTestAddress), eq(0), eq(4));
+        verify(mNativeInterface).getFolderList(eq(mTestAddress), eq(0), eq(4));
 
         // Return some results for Player One
         List<AvrcpItem> testFolderContents = new ArrayList<AvrcpItem>();
@@ -2577,7 +2577,7 @@ public class AvrcpControllerStateMachineTest {
                 mAvrcpStateMachine.findNode(results.getChildren().get(1).getID());
         mAvrcpStateMachine.requestContents(playerTwoNode);
         mLooper.dispatchAll();
-        verify(mNativeInterface, times(1)).setBrowsedPlayer(eq(mTestAddress), eq(2));
+        verify(mNativeInterface).setBrowsedPlayer(eq(mTestAddress), eq(2));
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_SET_BROWSED_PLAYER,
                 /* items= */ 5,

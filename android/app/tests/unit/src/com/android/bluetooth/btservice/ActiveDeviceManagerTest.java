@@ -626,7 +626,7 @@ public class ActiveDeviceManagerTest {
 
         leAudioConnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
-        order.verify(mLeAudioService, times(1)).setActiveDevice(mLeAudioDevice);
+        order.verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
 
         headsetConnected(mHeadsetDevice, false);
         mTestLooper.dispatchAll();
@@ -1722,7 +1722,7 @@ public class ActiveDeviceManagerTest {
 
         leAudioConnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
-        order.verify(mLeAudioService, times(1)).setActiveDevice(mLeAudioDevice);
+        order.verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
 
         leAudioConnected(mLeAudioDevice2);
         mTestLooper.dispatchAll();
@@ -1762,7 +1762,7 @@ public class ActiveDeviceManagerTest {
 
         leAudioConnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
-        order.verify(mLeAudioService, times(1)).setActiveDevice(mLeAudioDevice);
+        order.verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
 
         leAudioConnected(mLeAudioDevice2);
         mTestLooper.dispatchAll();
@@ -1813,7 +1813,7 @@ public class ActiveDeviceManagerTest {
 
         leAudioConnected(mLeAudioDevice3);
         mTestLooper.dispatchAll();
-        order.verify(mLeAudioService, times(1)).setActiveDevice(mLeAudioDevice3);
+        order.verify(mLeAudioService).setActiveDevice(mLeAudioDevice3);
 
         leAudioConnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
@@ -1830,7 +1830,7 @@ public class ActiveDeviceManagerTest {
 
         leAudioDisconnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
-        order.verify(mLeAudioService, times(1)).setActiveDevice(mLeAudioDevice3);
+        order.verify(mLeAudioService).setActiveDevice(mLeAudioDevice3);
     }
 
     /**
@@ -1886,7 +1886,7 @@ public class ActiveDeviceManagerTest {
 
         leAudioDisconnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
-        order.verify(mLeAudioService, times(1)).setActiveDevice(mLeAudioDevice3);
+        order.verify(mLeAudioService).setActiveDevice(mLeAudioDevice3);
     }
 
     /**
@@ -2417,7 +2417,7 @@ public class ActiveDeviceManagerTest {
         hearingAidConnected(mHearingAidDevice);
         mTestLooper.dispatchAll();
         // setActiveDevice should not be called again
-        verify(mHearingAidService, times(1)).setActiveDevice(mHearingAidDevice);
+        verify(mHearingAidService).setActiveDevice(mHearingAidDevice);
     }
 
     /**

@@ -34,7 +34,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
@@ -121,7 +120,7 @@ public class HeadsetClientServiceTest {
         sendBatteryChangedIntent(50);
 
         // Expect send battery level changed event to state machine only once for the first change
-        verify(mStateMachine, times(1)).onBatteryLevelChanged(eq(50));
+        verify(mStateMachine).onBatteryLevelChanged(eq(50));
     }
 
     @Test

@@ -1667,7 +1667,7 @@ public class HeadsetStateMachineTest {
                         mDevice));
 
         // Should set nrec and wbs properties when AMSCO enabled
-        verify(mAudioManager, times(1)).setParameters(any());
+        verify(mAudioManager).setParameters(any());
     }
 
     /**
