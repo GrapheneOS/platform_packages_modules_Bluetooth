@@ -116,6 +116,9 @@ bluetooth_tidy_checks = [
     "-*",
     "misc-*",
 
+    // Memory Safety & Bug Prevention
+    "bugprone-dangling-handle",
+
     // Checks for unused and missing includes.
     // Should be enabled as an alternative to IWYU, but currently generates
     // too many warnings.

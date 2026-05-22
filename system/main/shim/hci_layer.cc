@@ -396,6 +396,7 @@ const hci_t* bluetooth::shim::hci_layer_get_interface() {
   return &interface;
 }
 
+namespace {
 template <typename T, typename RegCheck, typename RegAction>
 static void register_event_range(RegCheck check, RegAction action) {
   for (uint16_t i = 0; i < 0x100; i++) {
@@ -405,6 +406,7 @@ static void register_event_range(RegCheck check, RegAction action) {
     }
   }
 }
+}  // namespace
 
 void bluetooth::shim::hci_on_reset_complete() {
   log::assert_that(!send_data_upwards.is_null(), "assert failed: !send_data_upwards.is_null()");
