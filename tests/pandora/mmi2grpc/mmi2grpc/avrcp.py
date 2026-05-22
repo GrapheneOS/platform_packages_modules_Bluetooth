@@ -16,17 +16,18 @@ import functools
 
 import threading
 import time
-from typing import Optional
+from typing import Any, Dict, Optional, Tuple
 
+import grpc
 from grpc import RpcError
 from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description
 from mmi2grpc._proxy import ProfileProxy
 from pandora.a2dp_grpc import A2DP
 from pandora.a2dp_pb2 import Sink, Source
+from pandora.avrcp_grpc import AVRCP
 from pandora.host_grpc import Host
 from pandora.host_pb2 import Connection
-from pandora.avrcp_grpc import AVRCP
 from pandora.mediaplayer_grpc import MediaPlayer
 from pandora.mediaplayer_pb2 import ALL, GROUP, NONE
 
@@ -37,12 +38,20 @@ class AVRCPProxy(ProfileProxy):
     Implements AVRCP and AVCTP PTS MMIs.
     """
 
-    connection: Optional[Connection] = None
-    sink: Optional[Sink] = None
-    source: Optional[Source] = None
+    connection: Optional[Connection]
+    sink: Optional[Sink]
+    source: Optional[Source]
+    host: Host
+    a2dp: A2DP
+    avrcp: AVRCP
+    mediaplayer: MediaPlayer
 
-    def __init__(self, channel):
+    def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)
+
+        self.connection = None
+        self.sink = None
+        self.source = None
 
         self.host = Host(channel)
         self.a2dp = A2DP(channel)
@@ -50,7 +59,7 @@ class AVRCPProxy(ProfileProxy):
         self.mediaplayer = MediaPlayer(channel)
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Signaling Channel
         Connection initiated by the tester.
@@ -64,6 +73,7 @@ class AVRCPProxy(ProfileProxy):
 
         """
         self.connection = self.host.WaitConnection(address=pts_addr).connection
+        assert self.connection is not None
         if ("TG" in test and "TG/VLH" not in test) or "CT/VLH" in test:
             try:
                 self.source = self.a2dp.WaitSource(connection=self.connection).source
@@ -77,7 +87,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_iut_accept_connect_control(self, **kwargs):
+    def TSC_AVCTP_mmi_iut_accept_connect_control(self, **kwargs: Any) -> str:
         """
         Please wait while PTS creates an AVCTP control channel connection.
         Action: Make sure the IUT is in a connectable state.
@@ -87,7 +97,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_iut_accept_disconnect_control(self, **kwargs):
+    def TSC_AVCTP_mmi_iut_accept_disconnect_control(self, **kwargs: Any) -> str:
         """
         Please wait while PTS disconnects the AVCTP control channel connection.
 
@@ -95,7 +105,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_unit_info(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_unit_info(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Unit Info] command sent by
         the PTS.
@@ -104,7 +114,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_subunit_info(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_subunit_info(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Subunit Info] command sent
         by the PTS.
@@ -113,7 +123,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_iut_accept_connect_browsing(self, **kwargs):
+    def TSC_AVCTP_mmi_iut_accept_connect_browsing(self, **kwargs: Any) -> str:
         """
         Please wait while PTS creates an AVCTP browsing channel connection.
         Action: Make sure the IUT is in a connectable state.
@@ -123,7 +133,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_get_folder_items_media_player_list(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_get_folder_items_media_player_list(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Get Folder Items] with the
         scope <Media Player List> command sent by the PTS.
@@ -132,7 +142,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_confirm_media_players(self, **kwargs):
+    def TSC_AVRCP_mmi_user_confirm_media_players(self, **kwargs: Any) -> str:
         """
         Do the following media players exist on the IUT?
 
@@ -147,7 +157,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVP_mmi_iut_initiate_disconnect(self, **kwargs):
+    def TSC_AVP_mmi_iut_initiate_disconnect(self, **kwargs: Any) -> str:
         """
         Take action to disconnect all A2DP and/or AVRCP connections.
 
@@ -158,7 +168,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_set_addressed_player(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_set_addressed_player(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Set Addressed Player]
         command sent by the PTS.
@@ -167,7 +177,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_1002(self, test: str, pts_addr: bytes, **kwargs):
+    def _mmi_1002(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Signaling Channel
         Connection initiated by the tester.
@@ -180,6 +190,7 @@ class AVRCPProxy(ProfileProxy):
         the IUT connects to PTS to establish pairing.
         """
         self.connection = self.host.WaitConnection(address=pts_addr).connection
+        assert self.connection is not None
         try:
             self.sink = self.a2dp.WaitSink(connection=self.connection).sink
         except RpcError:
@@ -188,7 +199,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_send_AVCT_ConnectRsp(self, **kwargs):
+    def TSC_AVCTP_mmi_send_AVCT_ConnectRsp(self, **kwargs: Any) -> str:
         """
         Upon a call to the callback function ConnectInd_CBTest_System,  use the
         Upper Tester to send an AVCT_ConnectRsp message to the IUT with the
@@ -206,7 +217,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_verify_ConnectInd_CB(self, **kwargs):
+    def TSC_AVCTP_mmi_verify_ConnectInd_CB(self, **kwargs: Any) -> str:
         """
         Press 'OK' if the following conditions were met :
 
@@ -229,7 +240,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_register_ConnectInd_CB(self, **kwargs):
+    def TSC_AVCTP_mmi_register_ConnectInd_CB(self, **kwargs: Any) -> str:
         """
         Using the Upper Tester register the function ConnectInd_CBTest_System
         for callback on the AVCT_Connect_Ind event by sending an
@@ -247,7 +258,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_register_DisconnectInd_CB(self, **kwargs):
+    def TSC_AVCTP_mmi_register_DisconnectInd_CB(self, **kwargs: Any) -> str:
         """
         Using the Upper Tester register the DisconnectInd_CBTest_System function
         for callback on the AVCT_Disconnect_Ind event by sending an
@@ -265,7 +276,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_verify_DisconnectInd_CB(self, **kwargs):
+    def TSC_AVCTP_mmi_verify_DisconnectInd_CB(self, **kwargs: Any) -> str:
         """
         Press 'OK' if the following conditions were met :
 
@@ -283,7 +294,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_verify_AVCT_SendMessage_TG(self, **kwargs):
+    def TSC_AVCTP_mmi_verify_AVCT_SendMessage_TG(self, **kwargs: Any) -> str:
         """
         Press 'OK' if the following conditions were met :
 
@@ -307,7 +318,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_iut_reject_invalid_profile_id(self, **kwargs):
+    def TSC_AVCTP_mmi_iut_reject_invalid_profile_id(self, **kwargs: Any) -> str:
         """
         Take action to reject the AVCTP DATA request with an invalid profile id.
         The IUT is expected to set the ipid field to invalid and return only the
@@ -316,7 +327,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_verify_fragmented_AVCT_SendMessage_TG(self, **kwargs):
+    def TSC_AVCTP_mmi_verify_fragmented_AVCT_SendMessage_TG(self, **kwargs: Any) -> str:
         """
         Press 'OK' if the following condition was met :
 
@@ -337,7 +348,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_iut_initiate_avctp_data_response(self, **kwargs):
+    def TSC_AVCTP_mmi_iut_initiate_avctp_data_response(self, **kwargs: Any) -> str:
         """
         Take action to send the data specified in TSPX_avctp_iut_response_data
         to the tester.
@@ -348,7 +359,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_register_MessageInd_CB_TG(self, **kwargs):
+    def TSC_AVCTP_mmi_register_MessageInd_CB_TG(self, **kwargs: Any) -> str:
         """
         Using the Upper Tester register the function MessageInd_CBTest_System
         for callback on the AVCT_MessageRec_Ind event by sending an
@@ -367,7 +378,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_connect(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_connect(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Create an AVDTP signaling channel.
 
@@ -375,13 +386,14 @@ class AVRCPProxy(ProfileProxy):
         connection with PTS.
         """
         self.connection = self.host.Connect(address=pts_addr).connection
+        assert self.connection is not None
         if ("TG" in test and "TG/VLH" not in test) or "CT/VLH" in test:
             self.source = self.a2dp.OpenSource(connection=self.connection).source
 
         return "OK"
 
     @assert_description
-    def _mmi_690(self, **kwargs):
+    def _mmi_690(self, **kwargs: Any) -> str:
         """
         Press 'YES' if the IUT indicated receiving the [PLAY] command.  Press
         'NO' otherwise.
@@ -396,7 +408,7 @@ class AVRCPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def _mmi_691(self, **kwargs):
+    def _mmi_691(self, **kwargs: Any) -> str:
         """
         Press 'YES' if the IUT indicated receiving the [STOP] command.  Press
         'NO' otherwise.
@@ -411,7 +423,7 @@ class AVRCPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def _mmi_540(self, **kwargs):
+    def _mmi_540(self, **kwargs: Any) -> str:
         """
         Press 'YES' if the IUT supports press and hold functionality for the
         [PLAY] command.  Press 'NO' otherwise.
@@ -425,7 +437,7 @@ class AVRCPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def _mmi_615(self, **kwargs):
+    def _mmi_615(self, **kwargs: Any) -> str:
         """
         Press 'YES' if the IUT indicated press and hold functionality for the
         [PLAY] command.  Press 'NO' otherwise.
@@ -438,7 +450,7 @@ class AVRCPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def _mmi_541(self, **kwargs):
+    def _mmi_541(self, **kwargs: Any) -> str:
         """
         Press 'YES' if the IUT supports press and hold functionality for the
         [STOP] command.  Press 'NO' otherwise.
@@ -452,7 +464,7 @@ class AVRCPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def _mmi_616(self, **kwargs):
+    def _mmi_616(self, **kwargs: Any) -> str:
         """
         Press 'YES' if the IUT indicated press and hold functionality for the
         [STOP] command.  Press 'NO' otherwise.
@@ -465,7 +477,7 @@ class AVRCPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_confirm_media_is_streaming(self, **kwargs):
+    def TSC_AVRCP_mmi_user_confirm_media_is_streaming(self, **kwargs: Any) -> str:
         """
         Press 'OK' when the IUT is in a state where media is playing.
         Description: PTS is preparing the streaming state for the next
@@ -473,11 +485,12 @@ class AVRCPProxy(ProfileProxy):
         this IUT, please press 'OK to continue.
         """
 
+        assert self.source is not None
         suspended = self.a2dp.IsSuspended(source=self.source).value
         return "Yes" if not suspended else "No"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_invalid_get_capabilities(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_invalid_get_capabilities(self, **kwargs: Any) -> str:
         """
         The IUT should reject the invalid Get Capabilities command sent by PTS.
         Description: Verify that the IUT can properly reject a Get Capabilities
@@ -487,7 +500,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_get_capabilities(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_get_capabilities(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Get Capabilities] command
         sent by the PTS.
@@ -497,7 +510,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_get_element_attributes(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_get_element_attributes(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Get Element Attributes]
         command sent by the PTS.
@@ -507,7 +520,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_invalid_command_control_channel(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_invalid_command_control_channel(self, **kwargs: Any) -> str:
         """
         PTS has sent an invalid command over the control channel.  The IUT must
         respond with a general reject on the control channel.
@@ -520,7 +533,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_invalid_command_browsing_channel(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_invalid_command_browsing_channel(self, **kwargs: Any) -> str:
         """
         PTS has sent an invalid command over the browsing channel.  The IUT must
         respond with a general reject on the browsing channel.
@@ -533,7 +546,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_register_ConnectCfm_CB(self, **kwargs):
+    def TSC_AVCTP_mmi_register_ConnectCfm_CB(self, **kwargs: Any) -> str:
         """
         Using the Upper Tester send an AVCT_EventRegistration command from the
         AVCTP Upper Interface to the IUT with the following input parameter
@@ -550,7 +563,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_set_browsed_player(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_set_browsed_player(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Set Browsed Player] command
         sent by the PTS.
@@ -559,7 +572,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_get_folder_items_virtual_file_system(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_get_folder_items_virtual_file_system(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Get Folder Items] with the
         scope <Virtual File System> command sent by the PTS.
@@ -568,7 +581,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_confirm_virtual_file_system(self, **kwargs):
+    def TSC_AVRCP_mmi_user_confirm_virtual_file_system(self, **kwargs: Any) -> str:
         """
         Are the following items found in the current folder?
 
@@ -583,7 +596,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_change_path_down(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_change_path_down(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Change Path] <Down> command
         sent by the PTS.
@@ -592,7 +605,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_change_path_up(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_change_path_up(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Change Path] <Up> command
         sent by the PTS.
@@ -601,7 +614,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_action_track_playing(self, **kwargs):
+    def TSC_AVRCP_mmi_user_action_track_playing(self, **kwargs: Any) -> str:
         """
         Place the IUT into a state where a track is currently playing, then
         press 'OK' to continue.
@@ -611,7 +624,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_get_item_attributes(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_get_item_attributes(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Get Item Attributes]
         command sent by the PTS.
@@ -621,7 +634,7 @@ class AVRCPProxy(ProfileProxy):
 
     @assert_description
     def TSC_AVRCP_mmi_iut_reject_list_player_application_setting_values_invalid_attribute(
-            self, **kwargs):
+            self, **kwargs: Any) -> str:
         """
         PTS has sent a List Player Application Setting Values command with an
         invalid Attribute Id.  The IUT must respond with the error code: Invalid
@@ -635,7 +648,8 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_set_player_application_setting_value_invalid_pair(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_set_player_application_setting_value_invalid_pair(
+            self, **kwargs: Any) -> str:
         """
         PTS has sent a Set Player Application Setting Value command with an
         invalid Attribute and Value.  The IUT must respond with the error code:
@@ -650,7 +664,7 @@ class AVRCPProxy(ProfileProxy):
 
     @assert_description
     def TSC_AVRCP_mmi_iut_reject_get_current_player_application_setting_value_invalid_attribute(
-            self, **kwargs):
+            self, **kwargs: Any) -> str:
         """
         PTS has sent a Get Current Player Application Setting Value command with
         an invalid Attribute.  The IUT must respond with the error code: Invalid
@@ -664,7 +678,8 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_get_current_player_application_setting_value(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_get_current_player_application_setting_value(self,
+                                                                              **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Get Current Player
         Application Setting Value] command sent by the PTS.
@@ -673,7 +688,8 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_list_player_application_setting_attributes(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_list_player_application_setting_attributes(self,
+                                                                            **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [List Player Application
         Setting Attributes] command sent by the PTS.
@@ -682,7 +698,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_list_player_application_setting_values(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_list_player_application_setting_values(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [List Player Application
         Setting Values] command sent by the PTS.
@@ -691,7 +707,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_set_addressed_player_invalid_player_id(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_set_addressed_player_invalid_player_id(self, **kwargs: Any) -> str:
         """
         PTS has sent a Set Addressed Player command with an invalid Player Id.
         The IUT must respond with the error code: Invalid Player Id (0x11).
@@ -703,7 +719,7 @@ class AVRCPProxy(ProfileProxy):
 
     @assert_description
     def TSC_AVRCP_mmi_iut_initiate_register_notification_changed_player_application_setting_changed(
-            self, **kwargs):
+            self, **kwargs: Any) -> str:
         """
         Take action to trigger a [Register Notification, Changed] response for
         <Player Application Setting Changed> to the PTS from the IUT.  This can
@@ -730,7 +746,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_get_folder_items_out_of_range(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_get_folder_items_out_of_range(self, **kwargs: Any) -> str:
         """
         PTS has sent a Get Folder Items command with invalid values for Start
         and End.  The IUT must respond with the error code: Range Out Of Bounds
@@ -743,7 +759,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_change_path_down_invalid_uid(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_change_path_down_invalid_uid(self, **kwargs: Any) -> str:
         """
         PTS has sent a Change Path Down command with an invalid folder UID.  The
         IUT must respond with the error code: Does Not Exist (0x09).
@@ -754,7 +770,8 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_get_item_attributes_invalid_uid_counter(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_get_item_attributes_invalid_uid_counter(self,
+                                                                         **kwargs: Any) -> str:
         """
         PTS has sent a Get Item Attributes command with an invalid UID Counter.
         The IUT must respond with the error code: UID Changed (0x05).
@@ -765,7 +782,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_play_item(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_play_item(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Play Item] command sent by
         the PTS.
@@ -776,7 +793,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_play_item_invalid_uid(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_play_item_invalid_uid(self, **kwargs: Any) -> str:
         """
         PTS has sent a Play Item command with an invalid UID.  The IUT must
         respond with the error code: Does Not Exist (0x09).
@@ -789,7 +806,8 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_initiate_register_notification_changed_track_changed(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_initiate_register_notification_changed_track_changed(
+            self, **kwargs: Any) -> str:
         """
         Take action to trigger a [Register Notification, Changed] response for
         <Track Changed> to the PTS from the IUT.  This can be accomplished by
@@ -806,7 +824,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_action_change_track(self, **kwargs):
+    def TSC_AVRCP_mmi_user_action_change_track(self, **kwargs: Any) -> str:
         """
         Take action to change the currently playing track.
         """
@@ -815,7 +833,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_set_browsed_player_invalid_player_id(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_set_browsed_player_invalid_player_id(self, **kwargs: Any) -> str:
         """
         PTS has sent a Set Browsed Player command with an invalid Player Id.
         The IUT must respond with the error code: Invalid Player Id (0x11).
@@ -826,7 +844,8 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_register_notification_notify_invalid_event_id(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_register_notification_notify_invalid_event_id(
+            self, **kwargs: Any) -> str:
         """
         PTS has sent a Register Notification command with an invalid Event Id.
         The IUT must respond with the error code: Invalid Parameter (0x01).
@@ -837,7 +856,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_action_play_large_metadata_media(self, **kwargs):
+    def TSC_AVRCP_mmi_user_action_play_large_metadata_media(self, **kwargs: Any) -> str:
         """
         Start playing a media item with more than 512 bytes worth of metadata,
         then press 'OK'.
@@ -848,7 +867,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_confirm_now_playing_list_updated_with_local(self, **kwargs):
+    def TSC_AVRCP_mmi_user_confirm_now_playing_list_updated_with_local(self, **kwargs: Any) -> str:
         """
         Is the newly added media item listed below?
 
@@ -865,7 +884,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_confirm_now_playing_list(self, **kwargs):
+    def TSC_AVRCP_mmi_user_confirm_now_playing_list(self, **kwargs: Any) -> str:
         """
         Do the following items match the current now playing list?
 
@@ -886,7 +905,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_action_queue_now_playing(self, **kwargs):
+    def TSC_AVRCP_mmi_user_action_queue_now_playing(self, **kwargs: Any) -> str:
         """
         Take action to populate the now playing list with multiple items.  Then
         make sure a track is playing and press 'OK'.
@@ -900,7 +919,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_accept_get_folder_items_now_playing(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_accept_get_folder_items_now_playing(self, **kwargs: Any) -> str:
         """
         Take action to send a valid response to the [Get Folder Items] with the
         scope <Now Playing> command sent by the PTS.
@@ -911,7 +930,7 @@ class AVRCPProxy(ProfileProxy):
 
     @assert_description
     def TSC_AVRCP_mmi_iut_initiate_register_notification_changed_now_playing_content_changed(
-            self, **kwargs):
+            self, **kwargs: Any) -> str:
         """
         Take action to trigger a [Register Notification, Changed] response for
         <Now Playing Content Changed> to the PTS from the IUT.  This can be
@@ -925,7 +944,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_1016(self, test: str, pts_addr: bytes, **kwargs):
+    def _mmi_1016(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Create an AVDTP signaling channel.
 
@@ -933,6 +952,7 @@ class AVRCPProxy(ProfileProxy):
         connection with PTS.
         """
         self.connection = self.host.Connect(address=pts_addr).connection
+        assert self.connection is not None
         if "TG" in test:
             try:
                 self.source = self.a2dp.OpenSource(connection=self.connection).source
@@ -947,7 +967,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_send_AVCT_ConnectReq(self, pts_addr: bytes, **kwargs):
+    def TSC_AVCTP_mmi_send_AVCT_ConnectReq(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Using the Upper Tester, send an AVCT_ConnectReq command to the IUT with
         the following input parameter values:
@@ -961,7 +981,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_verify_ConnectCfm_CB(self, pts_addr: bytes, **kwargs):
+    def TSC_AVCTP_mmi_verify_ConnectCfm_CB(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Press 'OK' if the following conditions were met :
 
@@ -983,7 +1003,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_register_DisconnectCfm_CB(self, pts_addr: bytes, **kwargs):
+    def TSC_AVCTP_mmi_register_DisconnectCfm_CB(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Using the Upper Tester register the function DisconnectCfm_CBTest_System
         for callback on the AVCT_Disconnect_Cfm event by sending an
@@ -1000,7 +1020,8 @@ class AVRCPProxy(ProfileProxy):
 
         return "OK"
 
-    def TSC_AVCTP_mmi_send_AVCT_Disconnect_Req(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_AVCTP_mmi_send_AVCT_Disconnect_Req(self, test: str, pts_addr: bytes,
+                                               **kwargs: Any) -> str:
         """
         Using the Upper Tester send an AVCT_DisconnectReq command to the IUT
         with the following parameter values:
@@ -1012,6 +1033,7 @@ class AVRCPProxy(ProfileProxy):
         """
         # Currently disconnect is required in TG role
         if "TG" in test:
+            assert self.connection is not None
             timer = threading.Timer(
                 3.0,
                 functools.partial(self.host.Disconnect, connection=self.connection),
@@ -1023,7 +1045,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_verify_DisconnectCfm_CB(self, **kwargs):
+    def TSC_AVCTP_mmi_verify_DisconnectCfm_CB(self, **kwargs: Any) -> str:
         """
         Press 'OK' if the following conditions were met :
 
@@ -1048,7 +1070,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_send_AVCT_SendMessage_TG(self, **kwargs):
+    def TSC_AVCTP_mmi_send_AVCT_SendMessage_TG(self, **kwargs: Any) -> str:
         """
         Upon a call to the call back function MessageInd_CBTest_System, use the
         Upper Tester to send an AVCT_SendMessage command to the IUT with the
@@ -1060,7 +1082,7 @@ class AVRCPProxy(ProfileProxy):
         Message)
            * PID = PIDTest_System
            * Data = ADDRESSdata_buffer
-        (Buffer containing DATA[]Upper_Tester)
+         (Buffer containing DATA[]Upper_Tester)
            * Length =
         LengthOf(DATA[]Upper_Tester) <= MTU – 3bytes
         """
@@ -1068,7 +1090,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVCTP_mmi_verify_MessageInd_CB_TG(self, **kwargs):
+    def TSC_AVCTP_mmi_verify_MessageInd_CB_TG(self, **kwargs: Any) -> str:
         """
         Press 'OK' if the following conditions were met :
 
@@ -1093,7 +1115,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_slc_connect_l2cap(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_slc_connect_l2cap(self, **kwargs: Any) -> str:
         """
          Please accept the l2cap channel connection for an OBEX connection.
         """
@@ -1101,7 +1123,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_iut_accept_connect(self, **kwargs):
+    def TSC_OBEX_MMI_iut_accept_connect(self, **kwargs: Any) -> str:
         """
          Please accept the OBEX CONNECT REQ.
         """
@@ -1109,7 +1131,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_queue_cover_art_element(self, **kwargs):
+    def TSC_AVRCP_mmi_user_queue_cover_art_element(self, **kwargs: Any) -> str:
         """
         Take action to play a media element with cover art.  Press 'Ok' when
         ready.
@@ -1119,7 +1141,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_iut_reject_invalid_get_img(self, **kwargs):
+    def TSC_AVRCP_mmi_iut_reject_invalid_get_img(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid 'get-img' request sent by the tester.
         """
@@ -1127,7 +1149,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_BIP_MMI_iut_accept_get_img_properties(self, **kwargs):
+    def TSC_BIP_MMI_iut_accept_get_img_properties(self, **kwargs: Any) -> str:
         """
          Take action to accept the GetImgProperties operation from the tester.
         """
@@ -1135,7 +1157,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_BIP_MMI_iut_accept_get_img(self, **kwargs):
+    def TSC_BIP_MMI_iut_accept_get_img(self, **kwargs: Any) -> str:
         """
          Take action to accept the GetImg operation from the tester.
         """
@@ -1143,7 +1165,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_OBEX_MMI_tester_verify_sent_file_or_folder(self, **kwargs):
+    def TSC_OBEX_MMI_tester_verify_sent_file_or_folder(self, **kwargs: Any) -> str:
         """
          Was the currently displayed file or folder sent by the IUT?
         """
@@ -1151,7 +1173,7 @@ class AVRCPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVRCP_mmi_user_queue_no_cover_art_element(self, **kwargs):
+    def TSC_AVRCP_mmi_user_queue_no_cover_art_element(self, **kwargs: Any) -> str:
         """
         Take action to play a media element that does not have any cover art
         with it.  Press 'Ok' when ready.
