@@ -31,7 +31,6 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetBluetoothManager;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
-import static com.android.bluetooth.Util.joinUninterruptibly;
 import static com.android.bluetooth.btservice.RemoteDevices.ACL_CONNECTION_DELIVERY_GROUP_POLICY;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -67,18 +66,16 @@ import android.companion.CompanionDeviceManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.os.HandlerThread;
 import android.os.Message;
 import android.os.ParcelUuid;
 import android.os.SystemProperties;
-import android.os.TestLooperManager;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothDeviceEventLogger;
+import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
@@ -91,7 +88,6 @@ import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.hamcrest.Matcher;
 import org.hamcrest.core.AllOf;
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -128,8 +124,7 @@ public class RemoteDevicesTest {
 
     private InOrder mInOrder;
     private RemoteDevices mRemoteDevices;
-    private HandlerThread mHandlerThread;
-    private TestLooperManager mTestLooperManager;
+    private TestLooper mLooper;
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
@@ -143,10 +138,7 @@ public class RemoteDevicesTest {
     @Before
     public void setUp() {
         mInOrder = inOrder(mAdapterService);
-        mHandlerThread = new HandlerThread("RemoteDevicesTestHandlerThread");
-        mHandlerThread.start();
-        var instrumentation = InstrumentationRegistry.getInstrumentation();
-        mTestLooperManager = instrumentation.acquireLooperManager(mHandlerThread.getLooper());
+        mLooper = new TestLooper();
 
         mockGetBluetoothManager(mAdapterService);
         mockGetSystemService(mAdapterService, CompanionDeviceManager.class);
@@ -155,20 +147,13 @@ public class RemoteDevicesTest {
         doReturn(mDeviceDiscovery).when(mAdapterService).getDeviceDiscovery();
 
         doReturn(mNativeInterface).when(mAdapterService).getNative();
-        mRemoteDevices = new RemoteDevices(mAdapterService, mHandlerThread.getLooper());
+        mRemoteDevices = new RemoteDevices(mAdapterService, mLooper.getLooper());
 
         doReturn(mMockBondingLogger).when(mAdapterService).getBondingLogger();
         verify(mAdapterService).getSystemService(BluetoothManager.class);
         verify(mAdapterService, times(2)).getPackageManager();
         verify(mAdapterService).getSystemService(CompanionDeviceManager.class);
         assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
-    }
-
-    @After
-    public void tearDown() {
-        mTestLooperManager.release();
-        mHandlerThread.quit();
-        joinUninterruptibly(mHandlerThread);
     }
 
     @Test
@@ -858,7 +843,7 @@ public class RemoteDevicesTest {
         // Then discovery result handler should be called
         mRemoteDevices.deviceFoundCallback(Util.getByteAddress(mDevice));
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
-            mTestLooperManager.execute(mTestLooperManager.next());
+            mLooper.dispatchNext();
         }
         verify(mAdapterService.getDeviceDiscovery())
                 .discoveryResultHandler(argThat(device -> device.equals(mDevice)), any());
@@ -872,7 +857,7 @@ public class RemoteDevicesTest {
         // Then discovery result handler should not be called
         mRemoteDevices.deviceFoundCallback(Util.getByteAddress(mDevice));
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
-            mTestLooperManager.execute(mTestLooperManager.next());
+            mLooper.dispatchNext();
         }
         verify(mAdapterService.getDeviceDiscovery(), never()).discoveryResultHandler(any(), any());
     }
@@ -895,7 +880,7 @@ public class RemoteDevicesTest {
         // Then discovery result handler should not be called
         mRemoteDevices.deviceFoundCallback(Util.getByteAddress(mDevice));
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
-            mTestLooperManager.execute(mTestLooperManager.next());
+            mLooper.dispatchNext();
         }
         verify(mAdapterService.getDeviceDiscovery(), never()).discoveryResultHandler(any(), any());
     }
@@ -917,7 +902,7 @@ public class RemoteDevicesTest {
         // Then discovery result handler should be called
         mRemoteDevices.deviceFoundCallback(Util.getByteAddress(mDevice));
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
-            mTestLooperManager.execute(mTestLooperManager.next());
+            mLooper.dispatchNext();
         }
         verify(mAdapterService.getDeviceDiscovery())
                 .discoveryResultHandler(argThat(device -> device.equals(mDevice)), any());
@@ -1029,12 +1014,11 @@ public class RemoteDevicesTest {
         // Trigger the UUID notification
         mRemoteDevices.triggerUuidNotification(mDevice);
 
-        // Verify that a handler message is sent by the method call
-        Message msg = mTestLooperManager.next();
+        Message msg = mLooper.nextMessage();
         assertThat(msg).isNotNull();
 
         // Verify that executing that message results in a direct call to deviceUuidsUpdated
-        mTestLooperManager.execute(msg);
+        msg.getTarget().dispatchMessage(msg);
         verify(mAdapterService)
                 .deviceUuidsUpdated(
                         argThat(device -> device.equals(mDevice)),
@@ -1061,9 +1045,9 @@ public class RemoteDevicesTest {
                 address, mDevice.getAddressType(), types, values);
 
         // Process the UUID update message.
-        Message msg = mTestLooperManager.next();
+        Message msg = mLooper.nextMessage();
         assertThat(msg).isNotNull();
-        mTestLooperManager.execute(msg);
+        msg.getTarget().dispatchMessage(msg);
 
         // Verify deviceUuidsUpdated is called only once.
         verify(mAdapterService, timeout(serviceDiscoveryTimeoutMs).times(1))
@@ -1082,10 +1066,12 @@ public class RemoteDevicesTest {
         mRemoteDevices.fetchUuids(mDevice, BluetoothDevice.TRANSPORT_AUTO);
         verify(mNativeInterface).getRemoteServices(any(), anyInt());
 
+        mLooper.moveTimeForward(serviceDiscoveryTimeoutMs);
+
         // Process the UUID update message.
-        Message msg = mTestLooperManager.next();
+        Message msg = mLooper.nextMessage();
         assertThat(msg).isNotNull();
-        mTestLooperManager.execute(msg);
+        msg.getTarget().dispatchMessage(msg);
 
         // Verify deviceUuidsUpdated is called only once.
         verify(mAdapterService, timeout(serviceDiscoveryTimeoutMs).times(1))
