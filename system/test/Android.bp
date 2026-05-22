@@ -140,6 +140,10 @@ filegroup {
 // each gtest to help investigating logs and analyze which test run when
 cc_library {
     name: "bluetooth_gtest_logger",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     srcs: ["common/gtest_logger.cc"],
     host_supported: true,
     static_libs: [

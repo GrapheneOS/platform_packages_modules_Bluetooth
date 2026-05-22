@@ -73,6 +73,7 @@ def run(fix: bool, modules: List[str]):
     modules = [
         # "libbt-audio-asrc",
         "avrcp-target-service",
+        "bluetooth_gtest_logger",
         "lib-bt-packets-avrcp",
         "lib-bt-packets-base",
         "libbluetooth_types",
