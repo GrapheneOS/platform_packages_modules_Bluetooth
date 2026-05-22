@@ -79,7 +79,7 @@ void AclManagerLeImpl::CancelLeConnect(AddressWithType address_with_type) {
 }
 
 void AclManagerLeImpl::CancelDirectConnect(AddressWithType address_with_type) {
-  handler_->CallOn(&le_impl_, &le_impl::direct_connect_remove, address_with_type);
+  handler_->CallOn(&le_impl_, &le_impl::cancel_direct_connect, address_with_type);
 }
 
 void AclManagerLeImpl::SetPrivacyPolicyForInitiatorAddress(

@@ -817,6 +817,18 @@ public:
     }
   }
 
+  void cancel_direct_connect(AddressWithType address_with_type) {
+    direct_connect_remove(address_with_type);
+    if (com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
+      if (background_connections_.contains(address_with_type)) {
+        disarm_connectability();
+      } else {
+        // no more connection attempt
+        remove_device_from_accept_list(address_with_type);
+      }
+    }
+  }
+
   void direct_connect_remove(AddressWithType address_with_type) {
     log::debug("{}", address_with_type);
     if (!com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
@@ -828,15 +840,6 @@ public:
     }
     direct_connections_.erase(address_with_type);
     relaxed_direct_connections_.erase(address_with_type);
-
-    if (com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-      if (background_connections_.contains(address_with_type)) {
-        disarm_connectability();
-      } else {
-        // no more connection attempt
-        remove_device_from_accept_list(address_with_type);
-      }
-    }
   }
 
   void add_device_to_accept_list(AddressWithType address_with_type) {
