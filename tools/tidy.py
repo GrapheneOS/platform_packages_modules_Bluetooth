@@ -54,57 +54,59 @@ def unique_tidy_errors(stdout):
 
 
 def run(fix: bool, modules: List[str]):
-    environ = os.environ
-    args = ["-k"]
+  environ = os.environ
+  args = ["-k"]
 
-    if not environ.get("ANDROID_BUILD_TOP"):
-        print(
+  if not environ.get("ANDROID_BUILD_TOP"):
+    print(
             "tidy.py must be run within an android build environment."
             + " Run build/envsetup.sh, lunch first.",
             file=sys.stderr,
         )
-        sys.exit(-1)
+    sys.exit(-1)
 
-    if fix:
-        environ["WITH_TIDY_FLAGS"] = "--fix"
-        args.append("-j1")
+  if fix:
+    environ["WITH_TIDY_FLAGS"] = "--fix"
+    args.append("-j1")
 
-    if not modules:
-        modules = [
-            # "libbt-audio-asrc",
-            "avrcp-target-service",
-            "lib-bt-packets-avrcp",
-            "lib-bt-packets-base",
-            "libbluetooth_types",
-            "libbluetooth_crypto_toolbox",
-            "libbluetooth_gd",
-            "libbluetooth_metrics",
-            "libbt-audio-hal-interface",
-            "libbt-bta",
-            "libbt-btu-main-thread",
-            "libbt-common",
-            "libbt-hci",
-            "libbt-jni-thread",
-            "libbt-stack",
-            "libbtcore",
-            "libbtdevice",
-            "libbte",
-            "libbtif",
-            "libosi",
-        ]
+  if not modules:
+    modules = [
+        # "libbt-audio-asrc",
+        "avrcp-target-service",
+        "lib-bt-packets-avrcp",
+        "lib-bt-packets-base",
+        "libbluetooth_types",
+        "libbluetooth_crypto_toolbox",
+        "libbluetooth_gd",
+        "libbluetooth_metrics",
+        "libbluetooth_sysprop",
+        "libbluetooth_sysprop_mock",
+        "libbt-audio-hal-interface",
+        "libbt-bta",
+        "libbt-btu-main-thread",
+        "libbt-common",
+        "libbt-hci",
+        "libbt-jni-thread",
+        "libbt-stack",
+        "libbtcore",
+        "libbtdevice",
+        "libbte",
+        "libbtif",
+        "libosi",
+    ]
 
-    p = subprocess.Popen(
+  p = subprocess.Popen(
         ["m"] + args + [module + "-tidy" for module in modules],
         env=environ,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
 
-    with open("tidy.log", "wb") as out:
-        for e in unique_tidy_errors(p.stdout):
-            out.write(e.encode("utf-8"))
-            out.write(b"\n")
-            out.flush()
+  with open("tidy.log", "wb") as out:
+    for e in unique_tidy_errors(p.stdout):
+      out.write(e.encode("utf-8"))
+      out.write(b"\n")
+      out.flush()
 
 
 def main():

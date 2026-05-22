@@ -47,6 +47,14 @@ static std::mutex g_properties_mutex;
 
 extern "C" {
 
+const prop_info* __system_property_find(const char* key);
+void __system_property_read_callback(const prop_info* pi,
+                                     void (*callback)(void* cookie, const char* key,
+                                                      const char* value, uint32_t serial),
+                                     void* cookie);
+int __system_property_get(const char* key, char* value);
+int __system_property_set(const char* key, const char* value);
+
 const prop_info* __system_property_find(const char* key) {
   std::lock_guard<std::mutex> lock(g_properties_mutex);
   auto it = g_properties.find(key);

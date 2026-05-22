@@ -30,6 +30,10 @@ sysprop_library {
 
 cc_library_static {
     name: "libbluetooth_sysprop",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     host_supported: true,
     srcs: [
         "src/system_properties_android.cc",
@@ -52,6 +56,10 @@ cc_library_static {
 
 cc_library_static {
     name: "libbluetooth_sysprop_mock",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     host_supported: true,
     srcs: [
         "src/system_properties_android.cc",
