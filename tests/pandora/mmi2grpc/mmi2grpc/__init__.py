@@ -18,7 +18,7 @@ __version__ = "0.0.1"
 import sys
 import time
 from threading import Thread
-from typing import List, Optional
+from typing import Any, Callable, List, Optional, ParamSpec, TypeVar
 
 import grpc
 from mmi2grpc._helpers import format_proxy
@@ -54,6 +54,9 @@ MODEM_SIMULATOR_PORT = 4242
 MAX_RETRIES = 10
 GRPC_SERVER_INIT_TIMEOUT = 10  # seconds
 
+P = ParamSpec('P')
+R = TypeVar('R')
+
 
 class IUT:
     """IUT class.
@@ -62,7 +65,39 @@ class IUT:
     proxy which translates MMI calls to gRPC calls to the IUT.
     """
 
-    def __init__(self, test: str, args: List[str], **kwargs):
+    pandora_server_port: int
+    rootcanal_control_port: int
+    modem_simulator_port: int
+    test: str
+    rootcanal: Optional[RootCanal]
+    modem: Optional[Modem]
+
+    # Profile proxies.
+    _a2dp: Optional[A2DPProxy]
+    _avrcp: Optional[AVRCPProxy]
+    _bap: Optional[BAPProxy]
+    _bnep: Optional[PANProxy]
+    _gatt: Optional[GATTProxy]
+    _gmap: Optional[GMAPProxy]
+    _gmcs: Optional[GMCSProxy]
+    _gtbs: Optional[GTBSProxy]
+    _hap: Optional[HAPProxy]
+    _gap: Optional[GAPProxy]
+    _hfp: Optional[HFPProxy]
+    _hid: Optional[HIDProxy]
+    _hogp: Optional[HOGPProxy]
+    _l2cap: Optional[L2CAPProxy]
+    _map: Optional[MAPProxy]
+    _opp: Optional[OPPProxy]
+    _pan: Optional[PANProxy]
+    _pbap: Optional[PBAPProxy]
+    _rfcomm: Optional[RFCOMMProxy]
+    _sdp: Optional[SDPProxy]
+    _sm: Optional[SMProxy]
+    _tmap: Optional[TMAPProxy]
+    _vcp: Optional[VCPProxy]
+
+    def __init__(self, test: str, args: List[str], **kwargs: Any) -> None:
         """Init IUT class for a given test.
 
         Args:
@@ -78,31 +113,31 @@ class IUT:
         self.modem = None
 
         # Profile proxies.
-        self._a2dp: Optional[A2DPProxy] = None
-        self._avrcp: Optional[AVRCPProxy] = None
-        self._bap: Optional[BAPProxy] = None
-        self._bnep: Optional[PANProxy] = None
-        self._gatt: Optional[GATTProxy] = None
-        self._gmap: Optional[GMAPProxy] = None
-        self._gmcs: Optional[GMCSProxy] = None
-        self._gtbs: Optional[GTBSProxy] = None
-        self._hap: Optional[HAPProxy] = None
-        self._gap: Optional[GAPProxy] = None
-        self._hfp: Optional[HFPProxy] = None
-        self._hid: Optional[HIDProxy] = None
-        self._hogp: Optional[HOGPProxy] = None
-        self._l2cap: Optional[L2CAPProxy] = None
-        self._map: Optional[MAPProxy] = None
-        self._opp: Optional[OPPProxy] = None
-        self._pan: Optional[PANProxy] = None
-        self._pbap: Optional[PBAPProxy] = None
-        self._rfcomm: Optional[RFCOMMProxy] = None
-        self._sdp: Optional[SDPProxy] = None
-        self._sm: Optional[SMProxy] = None
-        self._tmap: Optional[TMAPProxy] = None
-        self._vcp: Optional[VCPProxy] = None
+        self._a2dp = None
+        self._avrcp = None
+        self._bap = None
+        self._bnep = None
+        self._gatt = None
+        self._gmap = None
+        self._gmcs = None
+        self._gtbs = None
+        self._hap = None
+        self._gap = None
+        self._hfp = None
+        self._hid = None
+        self._hogp = None
+        self._l2cap = None
+        self._map = None
+        self._opp = None
+        self._pan = None
+        self._pbap = None
+        self._rfcomm = None
+        self._sdp = None
+        self._sm = None
+        self._tmap = None
+        self._vcp = None
 
-    def __enter__(self):
+    def __enter__(self) -> None:
         """Resets the IUT when starting a PTS test."""
 
         print(f"Connecting to RootCanal at port {self.rootcanal_control_port}", file=sys.stderr)
@@ -126,12 +161,19 @@ class IUT:
             if exn.code() != grpc.StatusCode.CANCELLED:
                 raise exn
 
-    def __exit__(self, exc_type, exc_value, exc_traceback):
-        self.rootcanal.close()
-        self.rootcanal = None
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_value: Optional[BaseException],
+        exc_traceback: Optional[Any],
+    ) -> None:
+        if self.rootcanal is not None:
+            self.rootcanal.close()
+            self.rootcanal = None
 
-        self.modem.close()
-        self.modem = None
+        if self.modem is not None:
+            self.modem.close()
+            self.modem = None
 
         self._a2dp = None
         self._avrcp = None
@@ -156,9 +198,9 @@ class IUT:
         self._tmap = None
         self._vcp = None
 
-    def _retry(self, func):
+    def _retry(self, func: Callable[P, R]) -> Callable[P, R]:
 
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             tries = 0
             while True:
                 try:
@@ -179,9 +221,9 @@ class IUT:
 
         Raises a timeout exception after GRPC_SERVER_INIT_TIMEOUT seconds.
         """
-        mut_address = None
+        mut_address: Optional[bytes] = None
 
-        def read_local_address():
+        def read_local_address() -> None:
             with grpc.insecure_channel(f"localhost:{self.pandora_server_port}") as channel:
                 nonlocal mut_address
                 mut_address = self._retry(
@@ -204,7 +246,7 @@ class IUT:
         interaction: str,
         description: str,
         style: str,
-        **kwargs,
+        **kwargs: Any,
     ) -> str:
         """Routes MMI calls to corresponding profile proxy.
 
