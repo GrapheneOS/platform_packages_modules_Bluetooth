@@ -1,3 +1,4 @@
+use bt_logger::Logger;
 use bt_topshim::btif::RawAddress;
 use bt_topshim::profiles::a2dp::{
     A2dpCodecBitsPerSample, A2dpCodecChannelMode, A2dpCodecConfig, A2dpCodecIndex,
@@ -338,7 +339,7 @@ impl IBluetoothMedia for IBluetoothMediaDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("SetHfpActiveDevice", DBusLog::Disable)]
+    #[dbus_method("SetHfpActiveDevice", Logger::Disable)]
     fn set_hfp_active_device(&mut self, address: RawAddress) {
         dbus_generated!()
     }
@@ -355,7 +356,7 @@ impl IBluetoothMedia for IBluetoothMediaDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("SetVolume", DBusLog::Disable)]
+    #[dbus_method("SetVolume", Logger::Disable)]
     fn set_volume(&mut self, volume: u8) {
         dbus_generated!()
     }
@@ -370,12 +371,12 @@ impl IBluetoothMedia for IBluetoothMediaDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("GetA2dpAudioStarted", DBusLog::Disable)]
+    #[dbus_method("GetA2dpAudioStarted", Logger::Disable)]
     fn get_a2dp_audio_started(&mut self, address: RawAddress) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("StopAudioRequest", DBusLog::Disable)]
+    #[dbus_method("StopAudioRequest", Logger::Disable)]
     fn stop_audio_request(&mut self, connection_listener: File) {
         dbus_generated!()
     }
@@ -401,7 +402,7 @@ impl IBluetoothMedia for IBluetoothMediaDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("GetPresentationPosition", DBusLog::Disable)]
+    #[dbus_method("GetPresentationPosition", Logger::Disable)]
     fn get_presentation_position(&mut self) -> PresentationPosition {
         dbus_generated!()
     }
@@ -409,12 +410,12 @@ impl IBluetoothMedia for IBluetoothMediaDBus {
     // Temporary AVRCP-related meida DBUS APIs. The following APIs intercept between Chrome CRAS
     // and cras_server as an expedited solution for AVRCP implementation. The APIs are subject to
     // change when retiring Chrome CRAS.
-    #[dbus_method("SetPlayerPlaybackStatus", DBusLog::Disable)]
+    #[dbus_method("SetPlayerPlaybackStatus", Logger::Disable)]
     fn set_player_playback_status(&mut self, status: String) {
         dbus_generated!()
     }
 
-    #[dbus_method("SetPlayerPosition", DBusLog::Disable)]
+    #[dbus_method("SetPlayerPosition", Logger::Disable)]
     fn set_player_position(&mut self, position_us: i64) {
         dbus_generated!()
     }

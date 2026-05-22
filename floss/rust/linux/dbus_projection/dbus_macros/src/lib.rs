@@ -38,15 +38,26 @@ fn debug_output_to_file(r#gen: &proc_macro2::TokenStream, filename: String) {
 /// Marks a method to be projected to a D-Bus method and specifies the D-Bus method name.
 ///
 /// Example:
-///   `#[dbus_method("GetAdapterFoo")]`
-///   `#[dbus_method("RegisterFoo", DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Info))`
+/// ```
+/// use bt_logger::{Logger, LoggerOptions, LoggerVerbosity};
+///
+/// #[dbus_method("GetAdapterFoo")]
+/// fn get_adapter_foo(&mut self) {
+///     dbus_generated!()
+/// }
+///
+/// #[dbus_method("RegisterFoo", Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Info))]
+/// fn register_foo(&mut self) {
+///     dbus_generated!()
+/// }
+/// ```
 ///
 /// # Args
 ///
 /// `dbus_method_name`: String. The D-Bus method name.
-/// `dbus_logging`: enum DBusLog, optional. Whether to enable logging and the log verbosity.
-///                 Note that log is disabled by default for outgoing dbus messages, but enabled
-///                 by default with verbose level for incoming messages.
+/// `dbus_logging`: enum bt_logger::Logger, optional. Whether to enable logging and the log
+///                 verbosity. Note that log is disabled by default for outgoing dbus messages, but
+///                 enabled by default with verbose level for incoming messages.
 #[proc_macro_attribute]
 pub fn dbus_method(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let ori_item: proc_macro2::TokenStream = item.clone().into();
@@ -150,8 +161,12 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
             let dbus_logging = if meta_list.nested.len() > 1 {
                 meta_list.nested[1].clone()
             } else {
-                let token =
-                    quote! { DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Verbose) };
+                let token = quote! {
+                    bt_logger::Logger::Enable(
+                        bt_logger::LoggerOptions::LogAll,
+                        bt_logger::LoggerVerbosity::Verbose,
+                    )
+                };
                 syn::parse2::<NestedMeta>(token).unwrap()
             };
 
@@ -238,7 +253,7 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
 
             let debug = quote! {
                 let args_formatted = format!(#args_debug_format, #args_debug);
-                DBusLog::log(#dbus_logging, "dbus in", #dbus_iface_name, #dbus_method_name, args_formatted.as_str());
+                bt_logger::Logger::log(#dbus_logging, "dbus in", #dbus_iface_name, #dbus_method_name, args_formatted.as_str());
             };
 
             let method_call = match mixin_name {
@@ -812,7 +827,7 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
             let dbus_logging = if meta_list.nested.len() > 1 {
                 meta_list.nested[1].clone()
             } else {
-                let token = quote! { DBusLog::Disable };
+                let token = quote! { bt_logger::Logger::Disable };
                 syn::parse2::<NestedMeta>(token).unwrap()
             };
 
@@ -847,7 +862,7 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
 
             let debug = quote! {
                 let args_formatted = format!(#args_debug_format, #args_debug);
-                DBusLog::log(#dbus_logging, "dbus out", #dbus_iface_name, #dbus_method_name, args_formatted.as_str());
+                bt_logger::Logger::log(#dbus_logging, "dbus out", #dbus_iface_name, #dbus_method_name, args_formatted.as_str());
             };
 
             method_impls = quote! {

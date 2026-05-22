@@ -42,19 +42,20 @@ use btstack::bluetooth_gatt::{
     IBluetoothGattServerCallback, IScannerCallback, ScanFilter, ScanFilterCondition,
     ScanFilterPattern, ScanResult, ScanSettings, ScanType,
 };
+use btstack::bluetooth_logging::IBluetoothLogging;
 use btstack::bluetooth_media::{
     BluetoothAudioDevice, IBluetoothMedia, IBluetoothMediaCallback, IBluetoothTelephony,
     IBluetoothTelephonyCallback,
 };
-use btstack::bluetooth_qa::IBluetoothQA;
+use btstack::bluetooth_qa::{IBluetoothQA, IBluetoothQACallback};
 use btstack::socket_manager::{
     BluetoothServerSocket, BluetoothSocket, CallbackId, IBluetoothSocketManager,
     IBluetoothSocketManagerCallbacks, SocketId, SocketResult,
 };
+use btstack::suspend::{ISuspend, ISuspendCallback, SuspendType};
 use btstack::{RPCProxy, SuspendMode};
 
-use btstack::bluetooth_logging::IBluetoothLogging;
-use btstack::suspend::{ISuspend, ISuspendCallback, SuspendType};
+use bt_logger::Logger;
 
 use dbus::arg::RefArg;
 use dbus::nonblock::SyncConnection;
@@ -76,8 +77,6 @@ use std::collections::HashMap;
 use std::convert::{TryFrom, TryInto};
 use std::fs::File;
 use std::sync::Arc;
-
-use btstack::bluetooth_qa::IBluetoothQACallback;
 
 use crate::dbus_arg::{DBusArg, DBusArgError, DirectDBus, RefArgToRust};
 
@@ -602,10 +601,10 @@ impl RPCProxy for IBluetoothCallbackDBus {}
     "org.chromium.bluetooth.BluetoothCallback"
 )]
 impl IBluetoothCallback for IBluetoothCallbackDBus {
-    #[dbus_method("OnAdapterPropertyChanged", DBusLog::Disable)]
+    #[dbus_method("OnAdapterPropertyChanged", Logger::Disable)]
     fn on_adapter_property_changed(&mut self, prop: BtPropertyType) {}
 
-    #[dbus_method("OnDevicePropertiesChanged", DBusLog::Disable)]
+    #[dbus_method("OnDevicePropertiesChanged", Logger::Disable)]
     fn on_device_properties_changed(
         &mut self,
         remote_device: BluetoothDevice,
@@ -613,28 +612,28 @@ impl IBluetoothCallback for IBluetoothCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnAddressChanged", DBusLog::Disable)]
+    #[dbus_method("OnAddressChanged", Logger::Disable)]
     fn on_address_changed(&mut self, addr: RawAddress) {}
 
-    #[dbus_method("OnNameChanged", DBusLog::Disable)]
+    #[dbus_method("OnNameChanged", Logger::Disable)]
     fn on_name_changed(&mut self, name: String) {}
 
-    #[dbus_method("OnDiscoverableChanged", DBusLog::Disable)]
+    #[dbus_method("OnDiscoverableChanged", Logger::Disable)]
     fn on_discoverable_changed(&mut self, discoverable: bool) {}
 
-    #[dbus_method("OnDeviceFound", DBusLog::Disable)]
+    #[dbus_method("OnDeviceFound", Logger::Disable)]
     fn on_device_found(&mut self, remote_device: BluetoothDevice) {}
 
-    #[dbus_method("OnDeviceCleared", DBusLog::Disable)]
+    #[dbus_method("OnDeviceCleared", Logger::Disable)]
     fn on_device_cleared(&mut self, remote_device: BluetoothDevice) {}
 
-    #[dbus_method("OnDeviceKeyMissing", DBusLog::Disable)]
+    #[dbus_method("OnDeviceKeyMissing", Logger::Disable)]
     fn on_device_key_missing(&mut self, remote_device: BluetoothDevice) {}
 
-    #[dbus_method("OnDiscoveringChanged", DBusLog::Disable)]
+    #[dbus_method("OnDiscoveringChanged", Logger::Disable)]
     fn on_discovering_changed(&mut self, discovering: bool) {}
 
-    #[dbus_method("OnSspRequest", DBusLog::Disable)]
+    #[dbus_method("OnSspRequest", Logger::Disable)]
     fn on_ssp_request(
         &mut self,
         remote_device: BluetoothDevice,
@@ -644,16 +643,16 @@ impl IBluetoothCallback for IBluetoothCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnPinRequest", DBusLog::Disable)]
+    #[dbus_method("OnPinRequest", Logger::Disable)]
     fn on_pin_request(&mut self, remote_device: BluetoothDevice, cod: u32, min_16_digit: bool) {}
 
-    #[dbus_method("OnPinDisplay", DBusLog::Disable)]
+    #[dbus_method("OnPinDisplay", Logger::Disable)]
     fn on_pin_display(&mut self, remote_device: BluetoothDevice, pincode: String) {}
 
-    #[dbus_method("OnBondStateChanged", DBusLog::Disable)]
+    #[dbus_method("OnBondStateChanged", Logger::Disable)]
     fn on_bond_state_changed(&mut self, status: u32, address: RawAddress, state: u32) {}
 
-    #[dbus_method("OnSdpSearchComplete", DBusLog::Disable)]
+    #[dbus_method("OnSdpSearchComplete", Logger::Disable)]
     fn on_sdp_search_complete(
         &mut self,
         remote_device: BluetoothDevice,
@@ -662,7 +661,7 @@ impl IBluetoothCallback for IBluetoothCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnSdpRecordCreated", DBusLog::Disable)]
+    #[dbus_method("OnSdpRecordCreated", Logger::Disable)]
     fn on_sdp_record_created(&mut self, record: BtSdpRecord, handle: i32) {}
 }
 
@@ -676,13 +675,13 @@ impl RPCProxy for IBluetoothConnectionCallbackDBus {}
     "org.chromium.bluetooth.BluetoothConnectionCallback"
 )]
 impl IBluetoothConnectionCallback for IBluetoothConnectionCallbackDBus {
-    #[dbus_method("OnDeviceConnected", DBusLog::Disable)]
+    #[dbus_method("OnDeviceConnected", Logger::Disable)]
     fn on_device_connected(&mut self, remote_device: BluetoothDevice) {}
 
-    #[dbus_method("OnDeviceDisconnected", DBusLog::Disable)]
+    #[dbus_method("OnDeviceDisconnected", Logger::Disable)]
     fn on_device_disconnected(&mut self, remote_device: BluetoothDevice) {}
 
-    #[dbus_method("OnDeviceConnectionFailed", DBusLog::Disable)]
+    #[dbus_method("OnDeviceConnectionFailed", Logger::Disable)]
     fn on_device_connection_failed(&mut self, remote_device: BluetoothDevice, status: BtStatus) {}
 }
 
@@ -696,27 +695,27 @@ impl RPCProxy for IScannerCallbackDBus {}
     "org.chromium.bluetooth.ScannerCallback"
 )]
 impl IScannerCallback for IScannerCallbackDBus {
-    #[dbus_method("OnScannerRegistered", DBusLog::Disable)]
+    #[dbus_method("OnScannerRegistered", Logger::Disable)]
     fn on_scanner_registered(&mut self, uuid: Uuid, scanner_id: u8, status: GattStatus) {
         dbus_generated!()
     }
 
-    #[dbus_method("OnScanResult", DBusLog::Disable)]
+    #[dbus_method("OnScanResult", Logger::Disable)]
     fn on_scan_result(&mut self, scan_result: ScanResult) {
         dbus_generated!()
     }
 
-    #[dbus_method("OnAdvertisementFound", DBusLog::Disable)]
+    #[dbus_method("OnAdvertisementFound", Logger::Disable)]
     fn on_advertisement_found(&mut self, scanner_id: u8, scan_result: ScanResult) {
         dbus_generated!()
     }
 
-    #[dbus_method("OnAdvertisementLost", DBusLog::Disable)]
+    #[dbus_method("OnAdvertisementLost", Logger::Disable)]
     fn on_advertisement_lost(&mut self, scanner_id: u8, scan_result: ScanResult) {
         dbus_generated!()
     }
 
-    #[dbus_method("OnSuspendModeChange", DBusLog::Disable)]
+    #[dbus_method("OnSuspendModeChange", Logger::Disable)]
     fn on_suspend_mode_change(&mut self, suspend_mode: SuspendMode) {
         dbus_generated!()
     }
@@ -1241,13 +1240,13 @@ impl RPCProxy for IBluetoothManagerCallbackDBus {}
     "org.chromium.bluetooth.ManagerCallback"
 )]
 impl IBluetoothManagerCallback for IBluetoothManagerCallbackDBus {
-    #[dbus_method("OnHciDeviceChanged", DBusLog::Disable)]
+    #[dbus_method("OnHciDeviceChanged", Logger::Disable)]
     fn on_hci_device_changed(&mut self, hci_interface: i32, present: bool) {}
 
-    #[dbus_method("OnHciEnabledChanged", DBusLog::Disable)]
+    #[dbus_method("OnHciEnabledChanged", Logger::Disable)]
     fn on_hci_enabled_changed(&mut self, hci_interface: i32, enabled: bool) {}
 
-    #[dbus_method("OnDefaultAdapterChanged", DBusLog::Disable)]
+    #[dbus_method("OnDefaultAdapterChanged", Logger::Disable)]
     fn on_default_adapter_changed(&mut self, hci_interface: i32) {}
 }
 
@@ -1261,7 +1260,7 @@ impl RPCProxy for IAdvertisingSetCallbackDBus {}
     "org.chromium.bluetooth.AdvertisingSetCallback"
 )]
 impl IAdvertisingSetCallback for IAdvertisingSetCallbackDBus {
-    #[dbus_method("OnAdvertisingSetStarted", DBusLog::Disable)]
+    #[dbus_method("OnAdvertisingSetStarted", Logger::Disable)]
     fn on_advertising_set_started(
         &mut self,
         reg_id: i32,
@@ -1271,13 +1270,13 @@ impl IAdvertisingSetCallback for IAdvertisingSetCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnOwnAddressRead", DBusLog::Disable)]
+    #[dbus_method("OnOwnAddressRead", Logger::Disable)]
     fn on_own_address_read(&mut self, advertiser_id: i32, address_type: i32, address: RawAddress) {}
 
-    #[dbus_method("OnAdvertisingSetStopped", DBusLog::Disable)]
+    #[dbus_method("OnAdvertisingSetStopped", Logger::Disable)]
     fn on_advertising_set_stopped(&mut self, advertiser_id: i32) {}
 
-    #[dbus_method("OnAdvertisingEnabled", DBusLog::Disable)]
+    #[dbus_method("OnAdvertisingEnabled", Logger::Disable)]
     fn on_advertising_enabled(
         &mut self,
         advertiser_id: i32,
@@ -1286,13 +1285,13 @@ impl IAdvertisingSetCallback for IAdvertisingSetCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnAdvertisingDataSet", DBusLog::Disable)]
+    #[dbus_method("OnAdvertisingDataSet", Logger::Disable)]
     fn on_advertising_data_set(&mut self, advertiser_id: i32, status: AdvertisingStatus) {}
 
-    #[dbus_method("OnScanResponseDataSet", DBusLog::Disable)]
+    #[dbus_method("OnScanResponseDataSet", Logger::Disable)]
     fn on_scan_response_data_set(&mut self, advertiser_id: i32, status: AdvertisingStatus) {}
 
-    #[dbus_method("OnAdvertisingParametersUpdated", DBusLog::Disable)]
+    #[dbus_method("OnAdvertisingParametersUpdated", Logger::Disable)]
     fn on_advertising_parameters_updated(
         &mut self,
         advertiser_id: i32,
@@ -1301,7 +1300,7 @@ impl IAdvertisingSetCallback for IAdvertisingSetCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnPeriodicAdvertisingParametersUpdated", DBusLog::Disable)]
+    #[dbus_method("OnPeriodicAdvertisingParametersUpdated", Logger::Disable)]
     fn on_periodic_advertising_parameters_updated(
         &mut self,
         advertiser_id: i32,
@@ -1309,10 +1308,10 @@ impl IAdvertisingSetCallback for IAdvertisingSetCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnPeriodicAdvertisingDataSet", DBusLog::Disable)]
+    #[dbus_method("OnPeriodicAdvertisingDataSet", Logger::Disable)]
     fn on_periodic_advertising_data_set(&mut self, advertiser_id: i32, status: AdvertisingStatus) {}
 
-    #[dbus_method("OnPeriodicAdvertisingEnabled", DBusLog::Disable)]
+    #[dbus_method("OnPeriodicAdvertisingEnabled", Logger::Disable)]
     fn on_periodic_advertising_enabled(
         &mut self,
         advertiser_id: i32,
@@ -1321,7 +1320,7 @@ impl IAdvertisingSetCallback for IAdvertisingSetCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnSuspendModeChange", DBusLog::Disable)]
+    #[dbus_method("OnSuspendModeChange", Logger::Disable)]
     fn on_suspend_mode_change(&mut self, suspend_mode: SuspendMode) {}
 }
 
@@ -1446,12 +1445,12 @@ impl RPCProxy for IBluetoothAdminPolicyCallbackDBus {}
     "org.chromium.bluetooth.AdminPolicyCallback"
 )]
 impl IBluetoothAdminPolicyCallback for IBluetoothAdminPolicyCallbackDBus {
-    #[dbus_method("OnServiceAllowlistChanged", DBusLog::Disable)]
+    #[dbus_method("OnServiceAllowlistChanged", Logger::Disable)]
     fn on_service_allowlist_changed(&mut self, allowed_list: Vec<Uuid>) {
         dbus_generated!()
     }
 
-    #[dbus_method("OnDevicePolicyEffectChanged", DBusLog::Disable)]
+    #[dbus_method("OnDevicePolicyEffectChanged", Logger::Disable)]
     fn on_device_policy_effect_changed(
         &mut self,
         device: BluetoothDevice,
@@ -1910,10 +1909,10 @@ impl RPCProxy for IBluetoothGattCallbackDBus {}
     "org.chromium.bluetooth.BluetoothGattCallback"
 )]
 impl IBluetoothGattCallback for IBluetoothGattCallbackDBus {
-    #[dbus_method("OnClientRegistered", DBusLog::Disable)]
+    #[dbus_method("OnClientRegistered", Logger::Disable)]
     fn on_client_registered(&mut self, status: GattStatus, client_id: i32) {}
 
-    #[dbus_method("OnClientConnectionState", DBusLog::Disable)]
+    #[dbus_method("OnClientConnectionState", Logger::Disable)]
     fn on_client_connection_state(
         &mut self,
         status: GattStatus,
@@ -1923,7 +1922,7 @@ impl IBluetoothGattCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnPhyUpdate", DBusLog::Disable)]
+    #[dbus_method("OnPhyUpdate", Logger::Disable)]
     fn on_phy_update(
         &mut self,
         addr: RawAddress,
@@ -1933,10 +1932,10 @@ impl IBluetoothGattCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnPhyRead", DBusLog::Disable)]
+    #[dbus_method("OnPhyRead", Logger::Disable)]
     fn on_phy_read(&mut self, addr: RawAddress, tx_phy: LePhy, rx_phy: LePhy, status: GattStatus) {}
 
-    #[dbus_method("OnSearchComplete", DBusLog::Disable)]
+    #[dbus_method("OnSearchComplete", Logger::Disable)]
     fn on_search_complete(
         &mut self,
         addr: RawAddress,
@@ -1945,7 +1944,7 @@ impl IBluetoothGattCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnCharacteristicRead", DBusLog::Disable)]
+    #[dbus_method("OnCharacteristicRead", Logger::Disable)]
     fn on_characteristic_read(
         &mut self,
         addr: RawAddress,
@@ -1955,13 +1954,13 @@ impl IBluetoothGattCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnCharacteristicWrite", DBusLog::Disable)]
+    #[dbus_method("OnCharacteristicWrite", Logger::Disable)]
     fn on_characteristic_write(&mut self, addr: RawAddress, status: GattStatus, handle: i32) {}
 
-    #[dbus_method("OnExecuteWrite", DBusLog::Disable)]
+    #[dbus_method("OnExecuteWrite", Logger::Disable)]
     fn on_execute_write(&mut self, addr: RawAddress, status: GattStatus) {}
 
-    #[dbus_method("OnDescriptorRead", DBusLog::Disable)]
+    #[dbus_method("OnDescriptorRead", Logger::Disable)]
     fn on_descriptor_read(
         &mut self,
         addr: RawAddress,
@@ -1971,19 +1970,19 @@ impl IBluetoothGattCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnDescriptorWrite", DBusLog::Disable)]
+    #[dbus_method("OnDescriptorWrite", Logger::Disable)]
     fn on_descriptor_write(&mut self, addr: RawAddress, status: GattStatus, handle: i32) {}
 
-    #[dbus_method("OnNotify", DBusLog::Disable)]
+    #[dbus_method("OnNotify", Logger::Disable)]
     fn on_notify(&mut self, addr: RawAddress, handle: i32, value: Vec<u8>) {}
 
-    #[dbus_method("OnReadRemoteRssi", DBusLog::Disable)]
+    #[dbus_method("OnReadRemoteRssi", Logger::Disable)]
     fn on_read_remote_rssi(&mut self, addr: RawAddress, rssi: i32, status: GattStatus) {}
 
-    #[dbus_method("OnConfigureMtu", DBusLog::Disable)]
+    #[dbus_method("OnConfigureMtu", Logger::Disable)]
     fn on_configure_mtu(&mut self, addr: RawAddress, mtu: i32, status: GattStatus) {}
 
-    #[dbus_method("OnConnectionUpdated", DBusLog::Disable)]
+    #[dbus_method("OnConnectionUpdated", Logger::Disable)]
     fn on_connection_updated(
         &mut self,
         addr: RawAddress,
@@ -1994,7 +1993,7 @@ impl IBluetoothGattCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnServiceChanged", DBusLog::Disable)]
+    #[dbus_method("OnServiceChanged", Logger::Disable)]
     fn on_service_changed(&mut self, addr: RawAddress) {}
 }
 
@@ -2003,19 +2002,19 @@ impl IBluetoothGattCallback for IBluetoothGattCallbackDBus {
     "org.chromium.bluetooth.BluetoothGattServerCallback"
 )]
 impl IBluetoothGattServerCallback for IBluetoothGattCallbackDBus {
-    #[dbus_method("OnServerRegistered", DBusLog::Disable)]
+    #[dbus_method("OnServerRegistered", Logger::Disable)]
     fn on_server_registered(&mut self, status: GattStatus, client_id: i32) {}
 
-    #[dbus_method("OnServerConnectionState", DBusLog::Disable)]
+    #[dbus_method("OnServerConnectionState", Logger::Disable)]
     fn on_server_connection_state(&mut self, server_id: i32, connected: bool, addr: RawAddress) {}
 
-    #[dbus_method("OnServiceAdded", DBusLog::Disable)]
+    #[dbus_method("OnServiceAdded", Logger::Disable)]
     fn on_service_added(&mut self, status: GattStatus, service: BluetoothGattService) {}
 
-    #[dbus_method("OnServiceRemoved", DBusLog::Disable)]
+    #[dbus_method("OnServiceRemoved", Logger::Disable)]
     fn on_service_removed(&mut self, status: GattStatus, handle: i32) {}
 
-    #[dbus_method("OnCharacteristicReadRequest", DBusLog::Disable)]
+    #[dbus_method("OnCharacteristicReadRequest", Logger::Disable)]
     fn on_characteristic_read_request(
         &mut self,
         addr: RawAddress,
@@ -2026,7 +2025,7 @@ impl IBluetoothGattServerCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnDescriptorReadRequest", DBusLog::Disable)]
+    #[dbus_method("OnDescriptorReadRequest", Logger::Disable)]
     fn on_descriptor_read_request(
         &mut self,
         addr: RawAddress,
@@ -2037,7 +2036,7 @@ impl IBluetoothGattServerCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnCharacteristicWriteRequest", DBusLog::Disable)]
+    #[dbus_method("OnCharacteristicWriteRequest", Logger::Disable)]
     fn on_characteristic_write_request(
         &mut self,
         addr: RawAddress,
@@ -2051,7 +2050,7 @@ impl IBluetoothGattServerCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnDescriptorWriteRequest", DBusLog::Disable)]
+    #[dbus_method("OnDescriptorWriteRequest", Logger::Disable)]
     fn on_descriptor_write_request(
         &mut self,
         addr: RawAddress,
@@ -2065,16 +2064,16 @@ impl IBluetoothGattServerCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnExecuteWrite", DBusLog::Disable)]
+    #[dbus_method("OnExecuteWrite", Logger::Disable)]
     fn on_execute_write(&mut self, addr: RawAddress, trans_id: i32, exec_write: bool) {}
 
-    #[dbus_method("OnNotificationSent", DBusLog::Disable)]
+    #[dbus_method("OnNotificationSent", Logger::Disable)]
     fn on_notification_sent(&mut self, addr: RawAddress, status: GattStatus) {}
 
-    #[dbus_method("OnMtuChanged", DBusLog::Disable)]
+    #[dbus_method("OnMtuChanged", Logger::Disable)]
     fn on_mtu_changed(&mut self, addr: RawAddress, mtu: i32) {}
 
-    #[dbus_method("OnPhyUpdate", DBusLog::Disable)]
+    #[dbus_method("OnPhyUpdate", Logger::Disable)]
     fn on_phy_update(
         &mut self,
         addr: RawAddress,
@@ -2084,10 +2083,10 @@ impl IBluetoothGattServerCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnPhyRead", DBusLog::Disable)]
+    #[dbus_method("OnPhyRead", Logger::Disable)]
     fn on_phy_read(&mut self, addr: RawAddress, tx_phy: LePhy, rx_phy: LePhy, status: GattStatus) {}
 
-    #[dbus_method("OnConnectionUpdated", DBusLog::Disable)]
+    #[dbus_method("OnConnectionUpdated", Logger::Disable)]
     fn on_connection_updated(
         &mut self,
         addr: RawAddress,
@@ -2098,7 +2097,7 @@ impl IBluetoothGattServerCallback for IBluetoothGattCallbackDBus {
     ) {
     }
 
-    #[dbus_method("OnSubrateChange", DBusLog::Disable)]
+    #[dbus_method("OnSubrateChange", Logger::Disable)]
     fn on_subrate_change(
         &mut self,
         addr: RawAddress,
@@ -2321,17 +2320,17 @@ impl RPCProxy for IBluetoothSocketManagerCallbacksDBus {}
     "org.chromium.bluetooth.SocketManagerCallback"
 )]
 impl IBluetoothSocketManagerCallbacks for IBluetoothSocketManagerCallbacksDBus {
-    #[dbus_method("OnIncomingSocketReady", DBusLog::Disable)]
+    #[dbus_method("OnIncomingSocketReady", Logger::Disable)]
     fn on_incoming_socket_ready(&mut self, socket: BluetoothServerSocket, status: BtStatus) {
         dbus_generated!()
     }
 
-    #[dbus_method("OnIncomingSocketClosed", DBusLog::Disable)]
+    #[dbus_method("OnIncomingSocketClosed", Logger::Disable)]
     fn on_incoming_socket_closed(&mut self, listener_id: SocketId, reason: BtStatus) {
         dbus_generated!()
     }
 
-    #[dbus_method("OnHandleIncomingConnection", DBusLog::Disable)]
+    #[dbus_method("OnHandleIncomingConnection", Logger::Disable)]
     fn on_handle_incoming_connection(
         &mut self,
         listener_id: SocketId,
@@ -2340,7 +2339,7 @@ impl IBluetoothSocketManagerCallbacks for IBluetoothSocketManagerCallbacksDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("OnOutgoingConnectionResult", DBusLog::Disable)]
+    #[dbus_method("OnOutgoingConnectionResult", Logger::Disable)]
     fn on_outgoing_connection_result(
         &mut self,
         connecting_id: SocketId,
@@ -2401,11 +2400,11 @@ impl RPCProxy for ISuspendCallbackDBus {}
     "org.chromium.bluetooth.SuspendCallback"
 )]
 impl ISuspendCallback for ISuspendCallbackDBus {
-    #[dbus_method("OnCallbackRegistered", DBusLog::Disable)]
+    #[dbus_method("OnCallbackRegistered", Logger::Disable)]
     fn on_callback_registered(&mut self, callback_id: u32) {}
-    #[dbus_method("OnSuspendReady", DBusLog::Disable)]
+    #[dbus_method("OnSuspendReady", Logger::Disable)]
     fn on_suspend_ready(&mut self, suspend_id: i32) {}
-    #[dbus_method("OnResumed", DBusLog::Disable)]
+    #[dbus_method("OnResumed", Logger::Disable)]
     fn on_resumed(&mut self, suspend_id: i32) {}
 }
 
@@ -2627,34 +2626,34 @@ impl RPCProxy for IBluetoothQACallbackDBus {}
 #[generate_dbus_exporter(
     export_qa_callback_dbus_intf,
     "org.chromium.bluetooth.QACallback",
-    DBusLog::Disable
+    Logger::Disable
 )]
 impl IBluetoothQACallback for IBluetoothQACallbackDBus {
-    #[dbus_method("OnFetchDiscoverableModeComplete", DBusLog::Disable)]
+    #[dbus_method("OnFetchDiscoverableModeComplete", Logger::Disable)]
     fn on_fetch_discoverable_mode_completed(&mut self, disc_mode: BtDiscMode) {
         dbus_generated!()
     }
-    #[dbus_method("OnFetchConnectableComplete", DBusLog::Disable)]
+    #[dbus_method("OnFetchConnectableComplete", Logger::Disable)]
     fn on_fetch_connectable_completed(&mut self, connectable: bool) {
         dbus_generated!()
     }
-    #[dbus_method("OnSetConnectableComplete", DBusLog::Disable)]
+    #[dbus_method("OnSetConnectableComplete", Logger::Disable)]
     fn on_set_connectable_completed(&mut self, succeed: bool) {
         dbus_generated!()
     }
-    #[dbus_method("OnFetchAliasComplete", DBusLog::Disable)]
+    #[dbus_method("OnFetchAliasComplete", Logger::Disable)]
     fn on_fetch_alias_completed(&mut self, alias: String) {
         dbus_generated!()
     }
-    #[dbus_method("OnGetHIDReportComplete", DBusLog::Disable)]
+    #[dbus_method("OnGetHIDReportComplete", Logger::Disable)]
     fn on_get_hid_report_completed(&mut self, status: BtStatus) {
         dbus_generated!()
     }
-    #[dbus_method("OnSetHIDReportComplete", DBusLog::Disable)]
+    #[dbus_method("OnSetHIDReportComplete", Logger::Disable)]
     fn on_set_hid_report_completed(&mut self, status: BtStatus) {
         dbus_generated!()
     }
-    #[dbus_method("OnSendHIDDataComplete", DBusLog::Disable)]
+    #[dbus_method("OnSendHIDDataComplete", Logger::Disable)]
     fn on_send_hid_data_completed(&mut self, status: BtStatus) {
         dbus_generated!()
     }
@@ -2959,25 +2958,25 @@ impl RPCProxy for IBluetoothMediaCallbackDBus {}
     "org.chromium.bluetooth.BluetoothMediaCallback"
 )]
 impl IBluetoothMediaCallback for IBluetoothMediaCallbackDBus {
-    #[dbus_method("OnBluetoothAudioDeviceAdded", DBusLog::Disable)]
+    #[dbus_method("OnBluetoothAudioDeviceAdded", Logger::Disable)]
     fn on_bluetooth_audio_device_added(&mut self, device: BluetoothAudioDevice) {}
 
-    #[dbus_method("OnBluetoothAudioDeviceRemoved", DBusLog::Disable)]
+    #[dbus_method("OnBluetoothAudioDeviceRemoved", Logger::Disable)]
     fn on_bluetooth_audio_device_removed(&mut self, addr: RawAddress) {}
 
-    #[dbus_method("OnAbsoluteVolumeSupportedChanged", DBusLog::Disable)]
+    #[dbus_method("OnAbsoluteVolumeSupportedChanged", Logger::Disable)]
     fn on_absolute_volume_supported_changed(&mut self, supported: bool) {}
 
-    #[dbus_method("OnAbsoluteVolumeChanged", DBusLog::Disable)]
+    #[dbus_method("OnAbsoluteVolumeChanged", Logger::Disable)]
     fn on_absolute_volume_changed(&mut self, volume: u8) {}
 
-    #[dbus_method("OnHfpVolumeChanged", DBusLog::Disable)]
+    #[dbus_method("OnHfpVolumeChanged", Logger::Disable)]
     fn on_hfp_volume_changed(&mut self, volume: u8, addr: RawAddress) {}
 
-    #[dbus_method("OnHfpAudioDisconnected", DBusLog::Disable)]
+    #[dbus_method("OnHfpAudioDisconnected", Logger::Disable)]
     fn on_hfp_audio_disconnected(&mut self, addr: RawAddress) {}
 
-    #[dbus_method("OnHfpDebugDump", DBusLog::Disable)]
+    #[dbus_method("OnHfpDebugDump", Logger::Disable)]
     fn on_hfp_debug_dump(
         &mut self,
         active: bool,

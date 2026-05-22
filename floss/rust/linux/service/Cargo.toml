@@ -5,6 +5,7 @@ edition = "2024"
 build = "build.rs"
 
 [dependencies]
+bt_logger = { path = "../../logger" }
 bt_topshim = { path = "../../topshim" }
 btstack = { path = "../stack" }
 clap = "2.33.3"

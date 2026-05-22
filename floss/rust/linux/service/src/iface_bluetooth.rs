@@ -4,17 +4,14 @@ use bt_topshim::btif::{
     Uuid,
 };
 use bt_topshim::profiles::ProfileConnectionState;
-use bt_topshim::profiles::socket::SocketType;
-
 use bt_topshim::profiles::hfp::EscoCodingFormat;
-
 use bt_topshim::profiles::hid_host::BthhReportType;
-
 use bt_topshim::profiles::sdp::{
     BtSdpDipRecord, BtSdpHeaderOverlay, BtSdpMasRecord, BtSdpMnsRecord, BtSdpMpsRecord,
     BtSdpOpsRecord, BtSdpPceRecord, BtSdpPseRecord, BtSdpRecord, BtSdpSapRecord, BtSdpType,
     SupportedDependencies, SupportedFormatsList, SupportedScenarios,
 };
+use bt_topshim::profiles::socket::SocketType;
 
 use btstack::RPCProxy;
 use btstack::bluetooth::{
@@ -26,6 +23,8 @@ use btstack::socket_manager::{
     IBluetoothSocketManager, IBluetoothSocketManagerCallbacks, SocketId, SocketResult,
 };
 use btstack::suspend::{ISuspend, ISuspendCallback, Suspend, SuspendType};
+
+use bt_logger::{Logger, LoggerOptions, LoggerVerbosity};
 
 use dbus::arg::RefArg;
 use dbus::nonblock::SyncConnection;
@@ -127,10 +126,7 @@ impl IBluetoothCallback for BluetoothCallbackDBus {
     fn on_discovering_changed(&mut self, discovering: bool) {
         dbus_generated!()
     }
-    #[dbus_method(
-        "OnSspRequest",
-        DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Verbose)
-    )]
+    #[dbus_method("OnSspRequest", Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose))]
     fn on_ssp_request(
         &mut self,
         remote_device: BluetoothDevice,
@@ -150,7 +146,7 @@ impl IBluetoothCallback for BluetoothCallbackDBus {
     }
     #[dbus_method(
         "OnBondStateChanged",
-        DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose)
     )]
     fn on_bond_state_changed(&mut self, status: u32, address: RawAddress, state: u32) {
         dbus_generated!()
@@ -187,7 +183,7 @@ struct BluetoothConnectionCallbackDBus {}
 impl IBluetoothConnectionCallback for BluetoothConnectionCallbackDBus {
     #[dbus_method(
         "OnDeviceConnected",
-        DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose)
     )]
     fn on_device_connected(&mut self, remote_device: BluetoothDevice) {
         dbus_generated!()
@@ -195,7 +191,7 @@ impl IBluetoothConnectionCallback for BluetoothConnectionCallbackDBus {
 
     #[dbus_method(
         "OnDeviceDisconnected",
-        DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose)
     )]
     fn on_device_disconnected(&mut self, remote_device: BluetoothDevice) {
         dbus_generated!()
@@ -203,7 +199,7 @@ impl IBluetoothConnectionCallback for BluetoothConnectionCallbackDBus {
 
     #[dbus_method(
         "OnDeviceConnectionFailed",
-        DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose)
     )]
     fn on_device_connection_failed(&mut self, remote_device: BluetoothDevice, status: BtStatus) {
         dbus_generated!()
@@ -530,17 +526,17 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("GetAddress", DBusLog::Disable)]
+    #[dbus_method("GetAddress", Logger::Disable)]
     fn get_address(&self) -> RawAddress {
         dbus_generated!()
     }
 
-    #[dbus_method("GetUuids", DBusLog::Disable)]
+    #[dbus_method("GetUuids", Logger::Disable)]
     fn get_uuids(&self) -> Vec<Uuid> {
         dbus_generated!()
     }
 
-    #[dbus_method("GetName", DBusLog::Disable)]
+    #[dbus_method("GetName", Logger::Disable)]
     fn get_name(&self) -> String {
         dbus_generated!()
     }
@@ -550,7 +546,7 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("GetBluetoothClass", DBusLog::Disable)]
+    #[dbus_method("GetBluetoothClass", Logger::Disable)]
     fn get_bluetooth_class(&self) -> u32 {
         dbus_generated!()
     }
@@ -560,12 +556,12 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("GetDiscoverable", DBusLog::Disable)]
+    #[dbus_method("GetDiscoverable", Logger::Disable)]
     fn get_discoverable(&self) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("GetDiscoverableTimeout", DBusLog::Disable)]
+    #[dbus_method("GetDiscoverableTimeout", Logger::Disable)]
     fn get_discoverable_timeout(&self) -> u32 {
         dbus_generated!()
     }
@@ -575,12 +571,12 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("IsMultiAdvertisementSupported", DBusLog::Disable)]
+    #[dbus_method("IsMultiAdvertisementSupported", Logger::Disable)]
     fn is_multi_advertisement_supported(&self) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("IsLeExtendedAdvertisingSupported", DBusLog::Disable)]
+    #[dbus_method("IsLeExtendedAdvertisingSupported", Logger::Disable)]
     fn is_le_extended_advertising_supported(&self) -> bool {
         dbus_generated!()
     }
@@ -595,12 +591,12 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("IsDiscovering", DBusLog::Disable)]
+    #[dbus_method("IsDiscovering", Logger::Disable)]
     fn is_discovering(&self) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("GetDiscoveryEndMillis", DBusLog::Disable)]
+    #[dbus_method("GetDiscoveryEndMillis", Logger::Disable)]
     fn get_discovery_end_millis(&self) -> u64 {
         dbus_generated!()
     }
@@ -620,12 +616,12 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("GetBondedDevices", DBusLog::Disable)]
+    #[dbus_method("GetBondedDevices", Logger::Disable)]
     fn get_bonded_devices(&self) -> Vec<BluetoothDevice> {
         dbus_generated!()
     }
 
-    #[dbus_method("GetBondState", DBusLog::Disable)]
+    #[dbus_method("GetBondState", Logger::Disable)]
     fn get_bond_state(&self, device: BluetoothDevice) -> BtBondState {
         dbus_generated!()
     }
@@ -645,17 +641,17 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteName", DBusLog::Disable)]
+    #[dbus_method("GetRemoteName", Logger::Disable)]
     fn get_remote_name(&self, _device: BluetoothDevice) -> String {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteType", DBusLog::Disable)]
+    #[dbus_method("GetRemoteType", Logger::Disable)]
     fn get_remote_type(&self, _device: BluetoothDevice) -> BtDeviceType {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteAlias", DBusLog::Disable)]
+    #[dbus_method("GetRemoteAlias", Logger::Disable)]
     fn get_remote_alias(&self, _device: BluetoothDevice) -> String {
         dbus_generated!()
     }
@@ -665,62 +661,62 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteClass", DBusLog::Disable)]
+    #[dbus_method("GetRemoteClass", Logger::Disable)]
     fn get_remote_class(&self, _device: BluetoothDevice) -> u32 {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteAppearance", DBusLog::Disable)]
+    #[dbus_method("GetRemoteAppearance", Logger::Disable)]
     fn get_remote_appearance(&self, _device: BluetoothDevice) -> u16 {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteConnected", DBusLog::Disable)]
+    #[dbus_method("GetRemoteConnected", Logger::Disable)]
     fn get_remote_connected(&self, _device: BluetoothDevice) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteWakeAllowed", DBusLog::Disable)]
+    #[dbus_method("GetRemoteWakeAllowed", Logger::Disable)]
     fn get_remote_wake_allowed(&self, _device: BluetoothDevice) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteVendorProductInfo", DBusLog::Disable)]
+    #[dbus_method("GetRemoteVendorProductInfo", Logger::Disable)]
     fn get_remote_vendor_product_info(&self, _device: BluetoothDevice) -> BtVendorProductInfo {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteAddressType", DBusLog::Disable)]
+    #[dbus_method("GetRemoteAddressType", Logger::Disable)]
     fn get_remote_address_type(&self, device: BluetoothDevice) -> BtAddrType {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteRSSI", DBusLog::Disable)]
+    #[dbus_method("GetRemoteRSSI", Logger::Disable)]
     fn get_remote_rssi(&self, device: BluetoothDevice) -> i8 {
         dbus_generated!()
     }
 
-    #[dbus_method("GetConnectedDevices", DBusLog::Disable)]
+    #[dbus_method("GetConnectedDevices", Logger::Disable)]
     fn get_connected_devices(&self) -> Vec<BluetoothDevice> {
         dbus_generated!()
     }
 
-    #[dbus_method("GetConnectionState", DBusLog::Disable)]
+    #[dbus_method("GetConnectionState", Logger::Disable)]
     fn get_connection_state(&self, device: BluetoothDevice) -> BtConnectionState {
         dbus_generated!()
     }
 
-    #[dbus_method("GetProfileConnectionState", DBusLog::Disable)]
+    #[dbus_method("GetProfileConnectionState", Logger::Disable)]
     fn get_profile_connection_state(&self, profile: Uuid) -> ProfileConnectionState {
         dbus_generated!()
     }
 
-    #[dbus_method("GetRemoteUuids", DBusLog::Disable)]
+    #[dbus_method("GetRemoteUuids", Logger::Disable)]
     fn get_remote_uuids(&self, device: BluetoothDevice) -> Vec<Uuid> {
         dbus_generated!()
     }
 
-    #[dbus_method("FetchRemoteUuids", DBusLog::Disable)]
+    #[dbus_method("FetchRemoteUuids", Logger::Disable)]
     fn fetch_remote_uuids(&self, device: BluetoothDevice) -> bool {
         dbus_generated!()
     }
@@ -750,37 +746,37 @@ impl IBluetooth for IBluetoothDBus {
         dbus_generated!()
     }
 
-    #[dbus_method("IsWbsSupported", DBusLog::Disable)]
+    #[dbus_method("IsWbsSupported", Logger::Disable)]
     fn is_wbs_supported(&self) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("IsSwbSupported", DBusLog::Disable)]
+    #[dbus_method("IsSwbSupported", Logger::Disable)]
     fn is_swb_supported(&self) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("GetSupportedRoles", DBusLog::Disable)]
+    #[dbus_method("GetSupportedRoles", Logger::Disable)]
     fn get_supported_roles(&self) -> Vec<BtAdapterRole> {
         dbus_generated!()
     }
 
-    #[dbus_method("IsCodingFormatSupported", DBusLog::Disable)]
+    #[dbus_method("IsCodingFormatSupported", Logger::Disable)]
     fn is_coding_format_supported(&self, coding_format: EscoCodingFormat) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("IsLEAudioSupported", DBusLog::Disable)]
+    #[dbus_method("IsLEAudioSupported", Logger::Disable)]
     fn is_le_audio_supported(&self) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("IsDualModeAudioSinkDevice", DBusLog::Disable)]
+    #[dbus_method("IsDualModeAudioSinkDevice", Logger::Disable)]
     fn is_dual_mode_audio_sink_device(&self, device: BluetoothDevice) -> bool {
         dbus_generated!()
     }
 
-    #[dbus_method("GetDumpsys", DBusLog::Disable)]
+    #[dbus_method("GetDumpsys", Logger::Disable)]
     fn get_dumpsys(&self) -> String {
         dbus_generated!()
     }
