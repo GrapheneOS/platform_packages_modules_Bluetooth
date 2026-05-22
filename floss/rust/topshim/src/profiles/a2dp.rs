@@ -110,12 +110,6 @@ bitflags! {
     }
 }
 
-impl A2dpCodecSampleRate {
-    pub fn validate_bits(val: i32) -> bool {
-        val <= A2dpCodecSampleRate::all().bits()
-    }
-}
-
 impl TryInto<i32> for A2dpCodecSampleRate {
     type Error = ();
     fn try_into(self) -> Result<i32, Self::Error> {
@@ -140,12 +134,6 @@ bitflags! {
     }
 }
 
-impl A2dpCodecBitsPerSample {
-    pub fn validate_bits(val: i32) -> bool {
-        val <= A2dpCodecBitsPerSample::all().bits()
-    }
-}
-
 impl TryInto<i32> for A2dpCodecBitsPerSample {
     type Error = ();
     fn try_into(self) -> Result<i32, Self::Error> {
@@ -166,12 +154,6 @@ bitflags! {
         const MODE_NONE = 0x0;
         const MODE_MONO = 0x01;
         const MODE_STEREO = 0x02;
-    }
-}
-
-impl A2dpCodecChannelMode {
-    pub fn validate_bits(val: i32) -> bool {
-        val <= A2dpCodecChannelMode::all().bits()
     }
 }
 
@@ -227,10 +209,8 @@ pub mod ffi {
 
     unsafe extern "C++" {
         include!("topshim/btav/btav_shim.h");
-        include!("topshim/btav_sink/btav_sink_shim.h");
 
         type A2dpIntf;
-        type A2dpSinkIntf;
 
         fn GetA2dpProfile() -> UniquePtr<A2dpIntf>;
 
@@ -250,15 +230,6 @@ pub mod ffi {
         fn suspend_audio_request(self: &A2dpIntf) -> bool;
         fn cleanup(self: &A2dpIntf);
         fn get_presentation_position(self: &A2dpIntf) -> RustPresentationPosition;
-        // A2dp sink functions
-
-        fn GetA2dpSinkProfile() -> UniquePtr<A2dpSinkIntf>;
-
-        fn init(self: &A2dpSinkIntf) -> i32;
-        fn connect(self: &A2dpSinkIntf, bt_addr: RawAddress) -> i32;
-        fn disconnect(self: &A2dpSinkIntf, bt_addr: RawAddress) -> i32;
-        fn set_active_device(self: &A2dpSinkIntf, bt_addr: RawAddress) -> i32;
-        fn cleanup(self: &A2dpSinkIntf);
     }
     extern "Rust" {
         fn connection_state_callback(addr: RawAddress, state: u32, error: A2dpError);
@@ -270,11 +241,6 @@ pub mod ffi {
             codecs_selectable_capabilities: &Vec<A2dpCodecConfig>,
         );
         fn mandatory_codec_preferred_callback(addr: RawAddress);
-
-        // Currently only by qualification tests.
-        fn sink_audio_config_callback(addr: RawAddress, sample_rate: u32, channel_count: u8);
-        fn sink_connection_state_callback(addr: RawAddress, state: u32, error: A2dpError);
-        fn sink_audio_state_callback(addr: RawAddress, state: u32);
     }
 }
 
@@ -372,11 +338,6 @@ impl A2dp {
     }
 
     #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self._is_init
-    }
-
-    #[log_args]
     pub fn initialize(&mut self, callbacks: A2dpCallbacksDispatcher) -> bool {
         if get_dispatchers().lock().unwrap().set::<A2dpCb>(Arc::new(Mutex::new(callbacks))) {
             panic!("Tried to set dispatcher for A2dp callbacks while it already exists");
@@ -436,133 +397,5 @@ impl A2dp {
     #[profile_enabled_or_default]
     pub fn get_presentation_position(&self) -> PresentationPosition {
         self.internal.get_presentation_position()
-    }
-}
-
-#[derive(Debug)]
-pub enum A2dpSinkCallbacks {
-    ConnectionState(RawAddress, BtavConnectionState, A2dpError),
-    AudioState(RawAddress, BtavAudioState),
-    AudioConfig(RawAddress, u32, u8),
-}
-
-pub struct A2dpSinkCallbacksDispatcher {
-    pub dispatch: Box<dyn Fn(A2dpSinkCallbacks) + Send>,
-}
-
-impl Debug for A2dpSinkCallbacksDispatcher {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
-        write!(f, "A2dpSinkCallbacksDispatcher {{}}")
-    }
-}
-
-type A2dpSinkCb = Arc<Mutex<A2dpSinkCallbacksDispatcher>>;
-
-cb_variant!(A2dpSinkCb, sink_connection_state_callback -> A2dpSinkCallbacks::ConnectionState,
-    RawAddress, u32 -> BtavConnectionState, FfiA2dpError -> A2dpError);
-
-cb_variant!(A2dpSinkCb, sink_audio_state_callback -> A2dpSinkCallbacks::AudioState, RawAddress, u32 -> BtavAudioState);
-
-cb_variant!(A2dpSinkCb, sink_audio_config_callback -> A2dpSinkCallbacks::AudioConfig, RawAddress, u32, u8);
-
-pub struct A2dpSink {
-    internal: cxx::UniquePtr<ffi::A2dpSinkIntf>,
-    _is_init: bool,
-    _is_enabled: bool,
-}
-
-// For *const u8 opaque btif
-unsafe impl Send for A2dpSink {}
-
-impl ToggleableProfile for A2dpSink {
-    fn is_enabled(&self) -> bool {
-        self._is_enabled
-    }
-
-    fn enable(&mut self) -> bool {
-        self.internal.init();
-        self._is_enabled = true;
-        true
-    }
-
-    #[profile_enabled_or(false)]
-    fn disable(&mut self) -> bool {
-        self.internal.cleanup();
-        self._is_enabled = false;
-        true
-    }
-}
-
-impl Default for A2dpSink {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl A2dpSink {
-    #[log_args]
-    pub fn new() -> A2dpSink {
-        let a2dp_sink: cxx::UniquePtr<ffi::A2dpSinkIntf> = ffi::GetA2dpSinkProfile();
-
-        A2dpSink { internal: a2dp_sink, _is_init: false, _is_enabled: false }
-    }
-
-    #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self._is_init
-    }
-
-    #[log_args]
-    pub fn initialize(&mut self, callbacks: A2dpSinkCallbacksDispatcher) -> bool {
-        if get_dispatchers().lock().unwrap().set::<A2dpSinkCb>(Arc::new(Mutex::new(callbacks))) {
-            panic!("Tried to set dispatcher for A2dp Sink Callbacks while it already exists");
-        }
-        self._is_init = true;
-        true
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn connect(&mut self, bt_addr: RawAddress) {
-        self.internal.connect(bt_addr);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn disconnect(&mut self, bt_addr: RawAddress) {
-        self.internal.disconnect(bt_addr);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn set_active_device(&mut self, bt_addr: RawAddress) {
-        self.internal.set_active_device(bt_addr);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn cleanup(&mut self) {}
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn validate_sample_rate() {
-        assert!(!A2dpCodecSampleRate::validate_bits(256));
-        assert!(A2dpCodecSampleRate::validate_bits(2 + 32 + 128));
-    }
-
-    #[test]
-    fn validate_bits_per_sample() {
-        assert!(!A2dpCodecBitsPerSample::validate_bits(8));
-        assert!(A2dpCodecBitsPerSample::validate_bits(1 + 4));
-    }
-
-    #[test]
-    fn validate_channel_mode() {
-        assert!(!A2dpCodecChannelMode::validate_bits(4));
-        assert!(A2dpCodecChannelMode::validate_bits(1 + 2));
     }
 }

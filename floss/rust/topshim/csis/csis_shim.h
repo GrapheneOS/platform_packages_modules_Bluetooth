@@ -34,7 +34,6 @@ public:
   void init(/*CsisClientCallbacks* callbacks*/);
   void connect(RawAddress addr);
   void disconnect(RawAddress addr);
-  void lock_group(int group_id, bool lock);
   void remove_device(RawAddress addr);
   void cleanup();
 

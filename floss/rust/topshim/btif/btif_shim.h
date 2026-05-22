@@ -61,18 +61,9 @@ public:
   const void* get_profile_interface(const char* profile_id) const;
   void dump(int fd) const;
   bluetooth::avrcp::ServiceInterface* get_avrcp_service() const;
-  int generate_local_oob_data(tBT_TRANSPORT transport) const;
   int clear_event_filter() const;
-  int clear_event_mask() const;
-  int clear_filter_accept_list() const;
   int disconnect_all_acls() const;
-  int disconnect_acl(RawAddress bd_addr, int transport) const;
-  int le_rand() const;
-  int set_event_filter_inquiry_result_all_devices() const;
-  int set_default_event_mask_except(uint64_t mask, uint64_t le_mask) const;
-  int restore_filter_accept_list() const;
   int allow_wake_by_hid() const;
-  int set_event_filter_connection_setup_all_devices() const;
   int set_suspend_state(bool suspend) const;
   bool get_wbs_supported() const;
   bool get_swb_supported() const;

@@ -455,11 +455,6 @@ impl Hfp {
     }
 
     #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self._is_init
-    }
-
-    #[log_args]
     pub fn initialize(&mut self, callbacks: HfpCallbacksDispatcher) -> bool {
         if get_dispatchers().lock().unwrap().set::<HfpCb>(Arc::new(Mutex::new(callbacks))) {
             panic!("Tried to set dispatcher for HFP callbacks while it already exists");

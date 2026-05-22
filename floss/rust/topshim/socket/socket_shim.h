@@ -46,7 +46,6 @@ public:
                             int& sock_fd, int flags, int app_uid, btsock_data_path_t data_path,
                             ::rust::Vec<uint8_t> socket_name, uint64_t hub_id, uint64_t endpoint_id,
                             int max_rx_packet_size) const;
-  void request_max_tx_data_length(RawAddress bd_addr) const;
   tBT_STATUS_LEGACY control_req(uint8_t dlci, RawAddress bd_addr, uint8_t modem_signal,
                                 uint8_t break_signal, uint8_t discard_buffers,
                                 uint8_t break_signal_seq, bool fc) const;

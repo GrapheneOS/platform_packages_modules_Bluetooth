@@ -49,16 +49,7 @@ const std::vector<le_audio::btle_audio_codec_config_t>& offloading_preference
   void set_enable_state(RawAddress addr, bool enabled);
   void cleanup();
   void remove_device(RawAddress addr);
-  void group_add_node(int group_id, RawAddress addr);
-  void group_remove_node(int group_id, RawAddress addr);
   void group_set_active(int group_id);
-  void set_codec_config_preference(int group_id, BtLeAudioCodecConfig input_codec_config,
-                                   BtLeAudioCodecConfig output_codec_config);
-  void set_ccid_information(int ccid, int context_type);
-  void set_in_call(bool in_call);
-  void send_audio_profile_preferences(int group_id, bool is_output_preference_le_audio,
-                                      bool is_duplex_preference_le_audio);
-  void set_unicast_monitor_mode(BtLeAudioDirection direction, bool enable);
 
   // interface for audio server
   bool host_start_audio_request();

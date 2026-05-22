@@ -42,13 +42,6 @@ std::unique_ptr<ControllerIntf> GetControllerInterface() {
   return controller_intf;
 }
 
-RawAddress ControllerIntf::read_local_addr() const {
-  if (!controller_) {
-    std::abort();
-  }
-  return ToRawAddress(controller_->GetMacAddress());
-}
-
 uint64_t ControllerIntf::get_ble_supported_states() const {
   if (!controller_) {
     std::abort();

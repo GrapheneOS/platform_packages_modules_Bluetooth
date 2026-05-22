@@ -83,45 +83,11 @@ tBT_STATUS_LEGACY HhIntf::disconnect(RawAddress addr, tBLE_ADDR_TYPE addr_type,
   return toLegacyStatus(hh_intf_->disconnect(addr, addr_type, transport, reconnect_policy));
 }
 
-tBT_STATUS_LEGACY HhIntf::get_idle_time(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                        tBT_TRANSPORT transport) const {
-  return toLegacyStatus(hh_intf_->get_idle_time(addr, addr_type, transport));
-}
-
-tBT_STATUS_LEGACY HhIntf::set_idle_time(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                        tBT_TRANSPORT transport, uint8_t idle_time) const {
-  return toLegacyStatus(hh_intf_->set_idle_time(addr, addr_type, transport, idle_time));
-}
-
-tBT_STATUS_LEGACY HhIntf::set_info(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                   tBT_TRANSPORT transport, bthh_hid_info_t hid_info) const {
-  return toLegacyStatus(hh_intf_->set_info(addr, addr_type, transport, hid_info));
-}
-
-tBT_STATUS_LEGACY HhIntf::get_protocol(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                       tBT_TRANSPORT transport,
-                                       bthh_protocol_mode_t protocol_mode) const {
-  return toLegacyStatus(hh_intf_->get_protocol(addr, addr_type, transport, protocol_mode));
-}
-
-tBT_STATUS_LEGACY HhIntf::set_protocol(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                       tBT_TRANSPORT transport,
-                                       bthh_protocol_mode_t protocol_mode) const {
-  return toLegacyStatus(hh_intf_->set_protocol(addr, addr_type, transport, protocol_mode));
-}
-
 tBT_STATUS_LEGACY HhIntf::get_report(RawAddress addr, tBLE_ADDR_TYPE addr_type,
                                      tBT_TRANSPORT transport, bthh_report_type_t report_type,
                                      uint8_t report_id, int buffer_size) const {
   return toLegacyStatus(
           hh_intf_->get_report(addr, addr_type, transport, report_type, report_id, buffer_size));
-}
-
-tBT_STATUS_LEGACY HhIntf::get_report_reply(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                           tBT_TRANSPORT transport, bthh_status_t status,
-                                           ::rust::Vec<uint8_t> report, uint16_t size) const {
-  return toLegacyStatus(hh_intf_->get_report_reply(addr, addr_type, transport, status,
-                                                   reinterpret_cast<char*>(report.data()), size));
 }
 
 tBT_STATUS_LEGACY HhIntf::set_report(RawAddress addr, tBLE_ADDR_TYPE addr_type,

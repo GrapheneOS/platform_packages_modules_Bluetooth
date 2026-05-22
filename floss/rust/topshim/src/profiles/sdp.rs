@@ -502,11 +502,6 @@ impl Sdp {
     }
 
     #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self.is_init
-    }
-
-    #[log_args]
     pub fn initialize(&mut self, callbacks: SdpCallbacksDispatcher) -> bool {
         if get_dispatchers().lock().unwrap().set::<SdpCb>(Arc::new(Mutex::new(callbacks))) {
             panic!("Tried to set dispatcher for SdpCallbacks but it already existed");

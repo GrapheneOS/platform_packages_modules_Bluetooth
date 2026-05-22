@@ -382,10 +382,6 @@ tBT_STATUS_LEGACY LeConnectionIntf::read_remote_rssi(int client_if, RawAddress b
   return toLegacyStatus(le_conn_intf_->read_remote_rssi(client_if, bd_addr));
 }
 
-int LeConnectionIntf::get_device_type(RawAddress bd_addr) const {
-  return le_conn_intf_->get_device_type(bd_addr);
-}
-
 tBT_STATUS_LEGACY LeConnectionIntf::conn_parameter_update(RawAddress bd_addr, int min_interval,
                                                           int max_interval, int latency,
                                                           int timeout, uint16_t min_ce_len,

@@ -215,37 +215,6 @@ void VolumeControlIntf::remove_device(RawAddress addr) { return intf_->RemoveDev
 void VolumeControlIntf::set_volume(int group_id, uint8_t volume) {
   return intf_->SetVolume(group_id, volume);
 }
-
-void VolumeControlIntf::mute(RawAddress addr) { return intf_->Mute(addr); }
-
-void VolumeControlIntf::unmute(RawAddress addr) { return intf_->Unmute(addr); }
-
-void VolumeControlIntf::get_ext_audio_out_volume_offset(RawAddress addr, uint8_t ext_output_id) {
-  return intf_->GetExtAudioOutVolumeOffset(addr, ext_output_id);
-}
-
-void VolumeControlIntf::set_ext_audio_out_volume_offset(RawAddress addr, uint8_t ext_output_id,
-                                                        int16_t offset_val) {
-  return intf_->SetExtAudioOutVolumeOffset(addr, ext_output_id, offset_val);
-}
-
-void VolumeControlIntf::get_ext_audio_out_location(RawAddress addr, uint8_t ext_output_id) {
-  return intf_->GetExtAudioOutLocation(addr, ext_output_id);
-}
-
-void VolumeControlIntf::set_ext_audio_out_location(RawAddress addr, uint8_t ext_output_id,
-                                                   uint32_t location) {
-  return intf_->SetExtAudioOutLocation(addr, ext_output_id, location);
-}
-
-void VolumeControlIntf::get_ext_audio_out_description(RawAddress addr, uint8_t ext_output_id) {
-  return intf_->GetExtAudioOutDescription(addr, ext_output_id);
-}
-
-void VolumeControlIntf::set_ext_audio_out_description(RawAddress addr, uint8_t ext_output_id,
-                                                      const ::rust::String& descr) {
-  return intf_->SetExtAudioOutDescription(addr, ext_output_id, std::string(descr));
-}
 }  // namespace rust
 }  // namespace topshim
 }  // namespace bluetooth

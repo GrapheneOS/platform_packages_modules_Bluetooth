@@ -51,10 +51,6 @@ tBT_STATUS_LEGACY SocketIntf::connect(RawAddress bd_addr, btsock_type_t type, Uu
                                             hub_id, endpoint_id, max_rx_packet_size));
 }
 
-void SocketIntf::request_max_tx_data_length(RawAddress bd_addr) const {
-  sock_intf_->request_max_tx_data_length(bd_addr);
-}
-
 tBT_STATUS_LEGACY SocketIntf::control_req(uint8_t dlci, RawAddress bd_addr, uint8_t modem_signal,
                                           uint8_t break_signal, uint8_t discard_buffers,
                                           uint8_t break_signal_seq, bool fc) const {

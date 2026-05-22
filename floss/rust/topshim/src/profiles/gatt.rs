@@ -61,28 +61,6 @@ pub mod ffi {
 
     // Defined in C++ and needs a translation in shim.
     #[derive(Debug, Clone)]
-    pub struct RustApcfCommand {
-        type_: u8,
-        address: RawAddress,
-        addr_type: u8,
-        uuid: Uuid,
-        uuid_mask: Uuid,
-        name: Vec<u8>,
-        company: u16,
-        company_mask: u16,
-        ad_type: u8,
-        org_id: u8,
-        tds_flags: u8,
-        tds_flags_mask: u8,
-        meta_data_type: u8,
-        meta_data: Vec<u8>,
-        data: Vec<u8>,
-        data_mask: Vec<u8>,
-        irk: [u8; 16],
-    }
-
-    // Defined in C++ and needs a translation in shim.
-    #[derive(Debug, Clone)]
     pub struct RustMsftAdvMonitorPattern {
         pub ad_type: u8,
         pub start_byte: u8,
@@ -276,7 +254,6 @@ pub mod ffi {
         type LeConnectionIntf;
 
         fn read_remote_rssi(self: &LeConnectionIntf, app_id: i32, bd_addr: RawAddress) -> u32;
-        fn get_device_type(self: &LeConnectionIntf, bd_addr: RawAddress) -> i32;
         #[allow(clippy::too_many_arguments)]
         fn conn_parameter_update(
             self: &LeConnectionIntf,
@@ -434,20 +411,6 @@ pub mod ffi {
         fn RegisterScanner(self: Pin<&mut BleScannerIntf>, uuid: Uuid);
         fn Unregister(self: Pin<&mut BleScannerIntf>, scanner_id: u8);
         fn Scan(self: Pin<&mut BleScannerIntf>, start: bool);
-        fn ScanFilterParamSetup(
-            self: Pin<&mut BleScannerIntf>,
-            scanner_id: u8,
-            action: u8,
-            filter_index: u8,
-            filt_param: GattFilterParam,
-        );
-        fn ScanFilterAdd(
-            self: Pin<&mut BleScannerIntf>,
-            filter_index: u8,
-            filters: Vec<RustApcfCommand>,
-        );
-        fn ScanFilterClear(self: Pin<&mut BleScannerIntf>, filter_index: u8);
-        fn ScanFilterEnable(self: Pin<&mut BleScannerIntf>, enable: bool);
         fn IsMsftSupported(self: Pin<&mut BleScannerIntf>) -> bool;
         fn MsftAdvMonitorAdd(self: Pin<&mut BleScannerIntf>, monitor: &RustMsftAdvMonitor);
         fn MsftAdvMonitorRemove(self: Pin<&mut BleScannerIntf>, monitor_handle: u8);
@@ -463,54 +426,6 @@ pub mod ffi {
             scan_interval_coded: u16,
             scan_window_coded: u16,
             scan_phy: u8,
-        );
-
-        fn BatchScanConfigStorage(
-            self: Pin<&mut BleScannerIntf>,
-            scanner_id: u8,
-            batch_scan_full_max: i32,
-            batch_scan_trunc_max: i32,
-            batch_scan_notify_threshold: i32,
-        );
-        fn BatchScanEnable(
-            self: Pin<&mut BleScannerIntf>,
-            scan_mode: i32,
-            scan_interval: u16,
-            scan_window: u16,
-            addr_type: i32,
-            discard_rule: i32,
-        );
-        fn BatchScanDisable(self: Pin<&mut BleScannerIntf>);
-        fn BatchScanReadReports(self: Pin<&mut BleScannerIntf>, scanner_id: u8, scan_mode: i32);
-
-        fn StartSync(
-            self: Pin<&mut BleScannerIntf>,
-            sid: u8,
-            address: RawAddress,
-            address_type: u8,
-            skip: u16,
-            timeout: u16,
-        );
-        fn StopSync(self: Pin<&mut BleScannerIntf>, handle: u16);
-        fn CancelCreateSync(self: Pin<&mut BleScannerIntf>, sid: u8, address: RawAddress);
-        fn TransferSync(
-            self: Pin<&mut BleScannerIntf>,
-            address: RawAddress,
-            service_data: u16,
-            sync_handle: u16,
-        );
-        fn TransferSetInfo(
-            self: Pin<&mut BleScannerIntf>,
-            address: RawAddress,
-            service_data: u16,
-            adv_handle: u8,
-        );
-        fn SyncTxParameters(
-            self: Pin<&mut BleScannerIntf>,
-            address: RawAddress,
-            mode: u8,
-            skip: u16,
-            timeout: u16,
         );
 
         /// Registers a C++ |ScanningCallbacks| implementation with the BleScanner.
@@ -686,7 +601,6 @@ pub mod ffi {
 
 // Non-trivial types, conversion in .cc is necessary.
 pub type AdvertisingTrackInfo = ffi::RustAdvertisingTrackInfo;
-pub type ApcfCommand = ffi::RustApcfCommand;
 pub type MsftAdvMonitor = ffi::RustMsftAdvMonitor;
 pub type MsftAdvMonitorPattern = ffi::RustMsftAdvMonitorPattern;
 pub type MsftAdvMonitorAddress = ffi::RustMsftAdvMonitorAddress;
@@ -1663,11 +1577,6 @@ impl LeConnection {
     }
 
     #[log_args]
-    pub fn get_device_type(&self, addr: RawAddress) -> i32 {
-        self.internal.get_device_type(addr)
-    }
-
-    #[log_args]
     #[allow(clippy::too_many_arguments)]
     pub fn conn_parameter_update(
         &self,
@@ -1736,37 +1645,6 @@ impl BleScanner {
     }
 
     #[log_args]
-    pub fn scan_filter_setup(
-        &mut self,
-        scanner_id: u8,
-        action: u8,
-        filter_index: u8,
-        param: GattFilterParam,
-    ) {
-        self.internal.pin_mut().ScanFilterParamSetup(scanner_id, action, filter_index, param);
-    }
-
-    #[log_args]
-    pub fn scan_filter_add(&mut self, filter_index: u8, filters: Vec<ApcfCommand>) {
-        self.internal.pin_mut().ScanFilterAdd(filter_index, filters);
-    }
-
-    #[log_args]
-    pub fn scan_filter_clear(&mut self, filter_index: u8) {
-        self.internal.pin_mut().ScanFilterClear(filter_index);
-    }
-
-    #[log_args]
-    pub fn scan_filter_enable(&mut self) {
-        self.internal.pin_mut().ScanFilterEnable(true);
-    }
-
-    #[log_args]
-    pub fn scan_filter_disable(&mut self) {
-        self.internal.pin_mut().ScanFilterEnable(false);
-    }
-
-    #[log_args]
     pub fn is_msft_supported(&mut self) -> bool {
         self.internal.pin_mut().IsMsftSupported()
     }
@@ -1809,87 +1687,6 @@ impl BleScanner {
             scan_window_coded,
             scan_phy,
         );
-    }
-
-    #[log_args]
-    pub fn batch_scan_config_storage(
-        &mut self,
-        scanner_id: u8,
-        full_max: i32,
-        trunc_max: i32,
-        notify_threshold: i32,
-    ) {
-        self.internal.pin_mut().BatchScanConfigStorage(
-            scanner_id,
-            full_max,
-            trunc_max,
-            notify_threshold,
-        );
-    }
-
-    #[log_args]
-    pub fn batch_scan_enable(
-        &mut self,
-        scan_mode: i32,
-        scan_interval: u16,
-        scan_window: u16,
-        addr_type: i32,
-        discard_rule: i32,
-    ) {
-        self.internal.pin_mut().BatchScanEnable(
-            scan_mode,
-            scan_interval,
-            scan_window,
-            addr_type,
-            discard_rule,
-        );
-    }
-
-    #[log_args]
-    pub fn batch_scan_disable(&mut self) {
-        self.internal.pin_mut().BatchScanDisable();
-    }
-
-    #[log_args]
-    pub fn batch_scan_read_reports(&mut self, scanner_id: u8, scan_mode: i32) {
-        self.internal.pin_mut().BatchScanReadReports(scanner_id, scan_mode);
-    }
-
-    #[log_args]
-    pub fn start_sync(
-        &mut self,
-        sid: u8,
-        addr: RawAddress,
-        addr_type: u8,
-        skip: u16,
-        timeout: u16,
-    ) {
-        self.internal.pin_mut().StartSync(sid, addr, addr_type, skip, timeout);
-    }
-
-    #[log_args]
-    pub fn stop_sync(&mut self, handle: u16) {
-        self.internal.pin_mut().StopSync(handle);
-    }
-
-    #[log_args]
-    pub fn cancel_create_sync(&mut self, sid: u8, addr: RawAddress) {
-        self.internal.pin_mut().CancelCreateSync(sid, addr);
-    }
-
-    #[log_args]
-    pub fn transfer_sync(&mut self, addr: RawAddress, service_data: u16, sync_handle: u16) {
-        self.internal.pin_mut().TransferSync(addr, service_data, sync_handle);
-    }
-
-    #[log_args]
-    pub fn transfer_set_info(&mut self, addr: RawAddress, service_data: u16, adv_handle: u8) {
-        self.internal.pin_mut().TransferSetInfo(addr, service_data, adv_handle);
-    }
-
-    #[log_args]
-    pub fn sync_tx_parameters(&mut self, addr: RawAddress, mode: u8, skip: u16, timeout: u16) {
-        self.internal.pin_mut().SyncTxParameters(addr, mode, skip, timeout);
     }
 }
 

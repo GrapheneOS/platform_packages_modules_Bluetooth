@@ -28,7 +28,6 @@ namespace bluetooth {
 namespace topshim {
 namespace rust {
 
-struct RustApcfCommand;
 struct RustMsftAdvMonitor;
 
 class BleScannerIntf : public ScanningCallbacks {
@@ -76,21 +75,6 @@ public:
   // Start/Stop LE scanning.
   void Scan(bool start);
 
-  // Setup scan filter parameters. Get responses via
-  // |OnFilterParamSetupCallback|.
-  void ScanFilterParamSetup(uint8_t scanner_id, uint8_t action, uint8_t filter_index,
-                            btgatt_filt_param_setup_t filter_param);
-
-  // Adds filters to given filter index. Gets responses via
-  // |OnFilterConfigCallback|.
-  void ScanFilterAdd(uint8_t filter_index, ::rust::Vec<RustApcfCommand> filters);
-
-  // Clear scan filter conditions for a specific index.
-  void ScanFilterClear(uint8_t filter_index);
-
-  // Enable/disable scan filter. Gets responses via |OnEnableCallback|.
-  void ScanFilterEnable(bool enable);
-
   // Is MSFT Extension supported?
   bool IsMsftSupported();
 
@@ -110,43 +94,6 @@ public:
                          uint16_t scan_interval_coded, uint16_t scan_window_coded,
                          uint8_t scan_phy);
 
-  // Configure the batchscan storage and get a response via |OnStatusCallback|.
-  void BatchScanConfigStorage(uint8_t scanner_id, int32_t batch_scan_full_max,
-                              int32_t batch_scan_trunc_max, int32_t batch_scan_notify_threshold);
-
-  // Enable batchscan. Gets responses via |OnStatusCallback| with scanner id
-  // = 0 (since multiple scanners can be registered).
-  void BatchScanEnable(int32_t scan_mode, uint16_t scan_interval, uint16_t scan_window,
-                       int32_t addr_type, int32_t discard_rule);
-
-  // Disable batchscan. Gets responses via |OnStatusCallback| with a scanner id
-  // = 0 (since multiple scanners can be registered).
-  void BatchScanDisable();
-
-  // Read out batchscan report for a specific scanner. Gets responses via
-  // |ScanningCallbacks::OnBatchScanReports|.
-  void BatchScanReadReports(uint8_t scanner_id, int32_t scan_mode);
-
-  // Start periodic sync. Gets responses via |OnStartSyncCb|. Periodic reports
-  // come via |OnSyncReportCb| and |OnSyncLostCb|.
-  void StartSync(uint8_t sid, RawAddress addr, uint8_t addr_type, uint16_t skip, uint16_t timeout);
-
-  // Stop periodic sync.
-  void StopSync(uint16_t handle);
-
-  // Cancel creating a periodic sync.
-  void CancelCreateSync(uint8_t sid, RawAddress addr);
-
-  // Transfer sync data to target address. Gets responses via
-  // |OnSyncTransferCb|.
-  void TransferSync(RawAddress addr, uint16_t service_data, uint16_t sync_handle);
-
-  // Transfer set info to target address. Gets responses via |OnSyncTransferCb|.
-  void TransferSetInfo(RawAddress addr, uint16_t service_data, uint8_t adv_handle);
-
-  // Sync tx parameters to target address. Gets responses via |OnStartSyncCb|.
-  void SyncTxParameters(RawAddress addr, uint8_t mode, uint16_t skip, uint16_t timeout);
-
   // Register scanning callbacks to be dispatched to the Rust layer via static
   // methods.
   void RegisterCallbacks();
@@ -158,12 +105,6 @@ private:
   // callback and will need the values to be base::Bind at the callsite.
 
   void OnRegisterCallback(bluetooth::Uuid uuid, uint8_t scanner_id, uint8_t btm_status);
-  void OnStatusCallback(uint8_t scanner_id, uint8_t btm_status);
-  void OnEnableCallback(uint8_t action, uint8_t btm_status);
-  void OnFilterParamSetupCallback(uint8_t scanner_id, uint8_t avbl_space, uint8_t action_type,
-                                  uint8_t btm_status);
-  void OnFilterConfigCallback(uint8_t filt_index, uint8_t filt_type, uint8_t avbl_space,
-                              uint8_t action, uint8_t btm_status);
   void OnMsftAdvMonitorAddCallback(uint8_t monitor_handle, uint8_t status);
   void OnMsftAdvMonitorRemoveCallback(uint8_t status);
   void OnMsftAdvMonitorEnableCallback(bool enable, uint8_t status);

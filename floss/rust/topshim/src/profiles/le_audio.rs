@@ -149,28 +149,7 @@ pub mod ffi {
         fn set_enable_state(self: Pin<&mut LeAudioClientIntf>, addr: RawAddress, enabled: bool);
         fn cleanup(self: Pin<&mut LeAudioClientIntf>);
         fn remove_device(self: Pin<&mut LeAudioClientIntf>, addr: RawAddress);
-        fn group_add_node(self: Pin<&mut LeAudioClientIntf>, group_id: i32, addr: RawAddress);
-        fn group_remove_node(self: Pin<&mut LeAudioClientIntf>, group_id: i32, addr: RawAddress);
         fn group_set_active(self: Pin<&mut LeAudioClientIntf>, group_id: i32);
-        fn set_codec_config_preference(
-            self: Pin<&mut LeAudioClientIntf>,
-            group_id: i32,
-            input_codec_config: BtLeAudioCodecConfig,
-            output_codec_config: BtLeAudioCodecConfig,
-        );
-        fn set_ccid_information(self: Pin<&mut LeAudioClientIntf>, ccid: i32, context_type: i32);
-        fn set_in_call(self: Pin<&mut LeAudioClientIntf>, in_call: bool);
-        fn send_audio_profile_preferences(
-            self: Pin<&mut LeAudioClientIntf>,
-            group_id: i32,
-            is_output_preference_le_audio: bool,
-            is_duplex_preference_le_audio: bool,
-        );
-        fn set_unicast_monitor_mode(
-            self: Pin<&mut LeAudioClientIntf>,
-            direction: BtLeAudioDirection,
-            enable: bool,
-        );
 
         fn host_start_audio_request(self: Pin<&mut LeAudioClientIntf>) -> bool;
         fn host_stop_audio_request(self: Pin<&mut LeAudioClientIntf>);
@@ -606,11 +585,6 @@ impl LeAudioClient {
         LeAudioClient { internal: lea_client_if, is_init: false, is_enabled: false }
     }
 
-    #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self.is_init
-    }
-
     // `internal.init` is invoked during `ToggleableProfile::enable`
     #[log_args]
     pub fn initialize(&mut self, callbacks: LeAudioClientCallbacksDispatcher) -> bool {
@@ -661,68 +635,8 @@ impl LeAudioClient {
 
     #[log_args]
     #[profile_enabled_or]
-    pub fn group_add_node(&mut self, group_id: i32, addr: RawAddress) {
-        self.internal.pin_mut().group_add_node(group_id, addr);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn group_remove_node(&mut self, group_id: i32, addr: RawAddress) {
-        self.internal.pin_mut().group_remove_node(group_id, addr);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
     pub fn group_set_active(&mut self, group_id: i32) {
         self.internal.pin_mut().group_set_active(group_id);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn set_codec_config_preference(
-        &mut self,
-        group_id: i32,
-        input_codec_config: BtLeAudioCodecConfig,
-        output_codec_config: BtLeAudioCodecConfig,
-    ) {
-        self.internal.pin_mut().set_codec_config_preference(
-            group_id,
-            input_codec_config,
-            output_codec_config,
-        );
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn set_ccid_information(&mut self, ccid: i32, context_type: i32) {
-        self.internal.pin_mut().set_ccid_information(ccid, context_type);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn set_in_call(&mut self, in_call: bool) {
-        self.internal.pin_mut().set_in_call(in_call);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn send_audio_profile_preferences(
-        &mut self,
-        group_id: i32,
-        is_output_preference_le_audio: bool,
-        is_duplex_preference_le_audio: bool,
-    ) {
-        self.internal.pin_mut().send_audio_profile_preferences(
-            group_id,
-            is_output_preference_le_audio,
-            is_duplex_preference_le_audio,
-        );
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn set_unicast_monitor_mode(&mut self, direction: BtLeAudioDirection, enable: bool) {
-        self.internal.pin_mut().set_unicast_monitor_mode(direction, enable);
     }
 
     #[log_args]

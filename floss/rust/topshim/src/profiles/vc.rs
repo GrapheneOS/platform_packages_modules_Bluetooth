@@ -37,41 +37,6 @@ pub mod ffi {
         fn disconnect(self: Pin<&mut VolumeControlIntf>, addr: RawAddress);
         fn remove_device(self: Pin<&mut VolumeControlIntf>, addr: RawAddress);
         fn set_volume(self: Pin<&mut VolumeControlIntf>, group_id: i32, volume: u8);
-        fn mute(self: Pin<&mut VolumeControlIntf>, addr: RawAddress);
-        fn unmute(self: Pin<&mut VolumeControlIntf>, addr: RawAddress);
-        fn get_ext_audio_out_volume_offset(
-            self: Pin<&mut VolumeControlIntf>,
-            addr: RawAddress,
-            ext_output_id: u8,
-        );
-        fn set_ext_audio_out_volume_offset(
-            self: Pin<&mut VolumeControlIntf>,
-            addr: RawAddress,
-            ext_output_id: u8,
-            offset_val: i16,
-        );
-        fn get_ext_audio_out_location(
-            self: Pin<&mut VolumeControlIntf>,
-            addr: RawAddress,
-            ext_output_id: u8,
-        );
-        fn set_ext_audio_out_location(
-            self: Pin<&mut VolumeControlIntf>,
-            addr: RawAddress,
-            ext_output_id: u8,
-            location: u32,
-        );
-        fn get_ext_audio_out_description(
-            self: Pin<&mut VolumeControlIntf>,
-            addr: RawAddress,
-            ext_output_id: u8,
-        );
-        fn set_ext_audio_out_description(
-            self: Pin<&mut VolumeControlIntf>,
-            addr: RawAddress,
-            ext_output_id: u8,
-            descr: &String,
-        );
     }
 
     extern "Rust" {
@@ -201,10 +166,6 @@ impl VolumeControl {
         VolumeControl { internal: vc_if, is_init: false, is_enabled: false }
     }
 
-    pub fn is_initialized(&self) -> bool {
-        self.is_init
-    }
-
     // `internal.init` is invoked during `ToggleableProfile::enable`
     pub fn initialize(&mut self, callbacks: VolumeControlCallbacksDispatcher) -> bool {
         if self.is_init {
@@ -245,60 +206,5 @@ impl VolumeControl {
     #[profile_enabled_or]
     pub fn set_volume(&mut self, group_id: i32, volume: u8) {
         self.internal.pin_mut().set_volume(group_id, volume);
-    }
-
-    #[profile_enabled_or]
-    pub fn mute(&mut self, addr: RawAddress) {
-        self.internal.pin_mut().mute(addr);
-    }
-
-    #[profile_enabled_or]
-    pub fn unmute(&mut self, addr: RawAddress) {
-        self.internal.pin_mut().unmute(addr);
-    }
-
-    #[profile_enabled_or]
-    pub fn get_ext_audio_out_volume_offset(&mut self, addr: RawAddress, ext_output_id: u8) {
-        self.internal.pin_mut().get_ext_audio_out_volume_offset(addr, ext_output_id);
-    }
-
-    #[profile_enabled_or]
-    pub fn set_ext_audio_out_volume_offset(
-        &mut self,
-        addr: RawAddress,
-        ext_output_id: u8,
-        offset_val: i16,
-    ) {
-        self.internal.pin_mut().set_ext_audio_out_volume_offset(addr, ext_output_id, offset_val);
-    }
-
-    #[profile_enabled_or]
-    pub fn get_ext_audio_out_location(&mut self, addr: RawAddress, ext_output_id: u8) {
-        self.internal.pin_mut().get_ext_audio_out_location(addr, ext_output_id);
-    }
-
-    #[profile_enabled_or]
-    pub fn set_ext_audio_out_location(
-        &mut self,
-        addr: RawAddress,
-        ext_output_id: u8,
-        location: u32,
-    ) {
-        self.internal.pin_mut().set_ext_audio_out_location(addr, ext_output_id, location);
-    }
-
-    #[profile_enabled_or]
-    pub fn get_ext_audio_out_description(&mut self, addr: RawAddress, ext_output_id: u8) {
-        self.internal.pin_mut().get_ext_audio_out_description(addr, ext_output_id);
-    }
-
-    #[profile_enabled_or]
-    pub fn set_ext_audio_out_description(
-        &mut self,
-        addr: RawAddress,
-        ext_output_id: u8,
-        descr: String,
-    ) {
-        self.internal.pin_mut().set_ext_audio_out_description(addr, ext_output_id, &descr);
     }
 }

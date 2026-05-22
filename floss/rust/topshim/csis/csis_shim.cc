@@ -140,10 +140,6 @@ void CsisClientIntf::connect(RawAddress addr) { return intf_->Connect(addr); }
 
 void CsisClientIntf::disconnect(RawAddress addr) { return intf_->Disconnect(addr); }
 
-void CsisClientIntf::lock_group(int group_id, bool lock) {
-  return intf_->LockGroup(group_id, lock);
-}
-
 void CsisClientIntf::remove_device(RawAddress addr) { return intf_->RemoveDevice(addr); }
 
 void CsisClientIntf::cleanup() { return intf_->Cleanup(); }

@@ -348,40 +348,6 @@ mod ffi {
             transport: BtTransport,
             reconnect_policy: BthhReconnectPolicy,
         ) -> u32;
-        fn get_idle_time(
-            self: &HhIntf,
-            addr: RawAddress,
-            addr_type: BtAddrType,
-            transport: BtTransport,
-        ) -> u32;
-        fn set_idle_time(
-            self: &HhIntf,
-            addr: RawAddress,
-            addr_type: BtAddrType,
-            transport: BtTransport,
-            idle_time: u8,
-        ) -> u32;
-        fn set_info(
-            self: &HhIntf,
-            addr: RawAddress,
-            addr_type: BtAddrType,
-            transport: BtTransport,
-            hid_info: BthhHidInfo,
-        ) -> u32;
-        fn get_protocol(
-            self: &HhIntf,
-            addr: RawAddress,
-            addr_type: BtAddrType,
-            transport: BtTransport,
-            protocol_mode: BthhProtocolMode,
-        ) -> u32;
-        fn set_protocol(
-            self: &HhIntf,
-            addr: RawAddress,
-            addr_type: BtAddrType,
-            transport: BtTransport,
-            protocol_mode: BthhProtocolMode,
-        ) -> u32;
         fn get_report(
             self: &HhIntf,
             addr: RawAddress,
@@ -390,15 +356,6 @@ mod ffi {
             report_type: BthhReportType,
             report_id: u8,
             buffer_size: i32,
-        ) -> u32;
-        fn get_report_reply(
-            self: &HhIntf,
-            addr: RawAddress,
-            addr_type: BtAddrType,
-            transport: BtTransport,
-            status: BthhStatus,
-            report: Vec<u8>,
-            size: u16,
         ) -> u32;
         fn set_report(
             self: &HhIntf,
@@ -525,11 +482,6 @@ impl HidHost {
     }
 
     #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self.is_init
-    }
-
-    #[log_args]
     pub fn initialize(&mut self, callbacks: HHCallbacksDispatcher) -> bool {
         // Register dispatcher
         if get_dispatchers().lock().unwrap().set::<HHCb>(Arc::new(Mutex::new(callbacks))) {
@@ -570,80 +522,6 @@ impl HidHost {
 
     #[log_args]
     #[profile_enabled_or(BtStatus::NotReady)]
-    pub fn set_info(
-        &self,
-        addr: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        info: BthhHidInfo,
-    ) -> BtStatus {
-        BtStatus::from(self.internal.set_info(addr, address_type.into(), transport.into(), info))
-    }
-
-    #[log_args]
-    #[profile_enabled_or(BtStatus::NotReady)]
-    pub fn get_protocol(
-        &self,
-        addr: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        mode: BthhProtocolMode,
-    ) -> BtStatus {
-        BtStatus::from(self.internal.get_protocol(
-            addr,
-            address_type.into(),
-            transport.into(),
-            mode.into(),
-        ))
-    }
-
-    #[log_args]
-    #[profile_enabled_or(BtStatus::NotReady)]
-    pub fn set_protocol(
-        &self,
-        addr: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        mode: BthhProtocolMode,
-    ) -> BtStatus {
-        BtStatus::from(self.internal.set_protocol(
-            addr,
-            address_type.into(),
-            transport.into(),
-            mode.into(),
-        ))
-    }
-
-    #[log_args]
-    #[profile_enabled_or(BtStatus::NotReady)]
-    pub fn get_idle_time(
-        &self,
-        addr: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-    ) -> BtStatus {
-        BtStatus::from(self.internal.get_idle_time(addr, address_type.into(), transport.into()))
-    }
-
-    #[log_args]
-    #[profile_enabled_or(BtStatus::NotReady)]
-    pub fn set_idle_time(
-        &self,
-        addr: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        idle_time: u8,
-    ) -> BtStatus {
-        BtStatus::from(self.internal.set_idle_time(
-            addr,
-            address_type.into(),
-            transport.into(),
-            idle_time,
-        ))
-    }
-
-    #[log_args]
-    #[profile_enabled_or(BtStatus::NotReady)]
     pub fn get_report(
         &self,
         addr: RawAddress,
@@ -660,27 +538,6 @@ impl HidHost {
             report_type.into(),
             report_id,
             buffer_size,
-        ))
-    }
-
-    #[log_args]
-    #[profile_enabled_or(BtStatus::NotReady)]
-    pub fn get_report_reply(
-        &self,
-        addr: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        status: BthhStatus,
-        report: &mut [u8],
-        size: u16,
-    ) -> BtStatus {
-        BtStatus::from(self.internal.get_report_reply(
-            addr,
-            address_type.into(),
-            transport.into(),
-            status.into(),
-            report.to_vec(),
-            size,
         ))
     }
 

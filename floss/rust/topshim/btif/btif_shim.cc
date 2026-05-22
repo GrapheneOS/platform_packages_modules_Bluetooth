@@ -226,39 +226,11 @@ bluetooth::avrcp::ServiceInterface* BtIntf::get_avrcp_service() const {
   return intf_->get_avrcp_service();
 }
 
-int BtIntf::generate_local_oob_data(tBT_TRANSPORT transport) const {
-  return intf_->generate_local_oob_data(transport);
-}
-
 int BtIntf::clear_event_filter() const { return intf_->clear_event_filter(); }
-
-int BtIntf::clear_event_mask() const { return intf_->clear_event_mask(); }
-
-int BtIntf::clear_filter_accept_list() const { return intf_->clear_filter_accept_list(); }
 
 int BtIntf::disconnect_all_acls() const { return intf_->disconnect_all_acls(); }
 
-int BtIntf::disconnect_acl(RawAddress bd_addr, int transport) const {
-  return intf_->disconnect_acl(bd_addr, transport);
-}
-
-int BtIntf::le_rand() const { return intf_->le_rand(); }
-
-int BtIntf::set_event_filter_inquiry_result_all_devices() const {
-  return intf_->set_event_filter_inquiry_result_all_devices();
-}
-
-int BtIntf::set_default_event_mask_except(uint64_t mask, uint64_t le_mask) const {
-  return intf_->set_default_event_mask_except(mask, le_mask);
-}
-
-int BtIntf::restore_filter_accept_list() const { return intf_->restore_filter_accept_list(); }
-
 int BtIntf::allow_wake_by_hid() const { return intf_->allow_wake_by_hid(); }
-
-int BtIntf::set_event_filter_connection_setup_all_devices() const {
-  return intf_->set_event_filter_connection_setup_all_devices();
-}
 
 int BtIntf::set_suspend_state(bool suspend) const { return intf_->set_suspend_state(suspend); }
 

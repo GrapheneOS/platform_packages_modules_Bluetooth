@@ -49,7 +49,6 @@ pub mod ffi {
         fn init(self: Pin<&mut CsisClientIntf>);
         fn connect(self: Pin<&mut CsisClientIntf>, addr: RawAddress);
         fn disconnect(self: Pin<&mut CsisClientIntf>, addr: RawAddress);
-        fn lock_group(self: Pin<&mut CsisClientIntf>, group_id: i32, lock: bool);
         fn remove_device(self: Pin<&mut CsisClientIntf>, addr: RawAddress);
         fn cleanup(self: Pin<&mut CsisClientIntf>);
     }
@@ -159,11 +158,6 @@ impl CsisClient {
         CsisClient { internal: csis_if, is_init: false, is_enabled: false }
     }
 
-    #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self.is_init
-    }
-
     // `internal.init` is invoked during `ToggleableProfile::enable`
     #[log_args]
     pub fn initialize(&mut self, callbacks: CsisClientCallbacksDispatcher) -> bool {
@@ -197,12 +191,6 @@ impl CsisClient {
     #[profile_enabled_or]
     pub fn disconnect(&mut self, addr: RawAddress) {
         self.internal.pin_mut().disconnect(addr);
-    }
-
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn lock_group(&mut self, group_id: i32, lock: bool) {
-        self.internal.pin_mut().lock_group(group_id, lock);
     }
 
     #[log_args]

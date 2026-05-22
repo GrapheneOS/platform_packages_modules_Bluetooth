@@ -104,7 +104,6 @@ public:
   ~LeConnectionIntf() = default;
 
   tBT_STATUS_LEGACY read_remote_rssi(int app_id, RawAddress bd_addr) const;
-  int get_device_type(RawAddress bd_addr) const;
   tBT_STATUS_LEGACY conn_parameter_update(RawAddress bd_addr, int min_interval, int max_interval,
                                           int latency, int timeout, uint16_t min_ce_len,
                                           uint16_t max_ce_len) const;

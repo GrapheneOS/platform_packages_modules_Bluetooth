@@ -215,7 +215,6 @@ mod ffi {
             endpoint_id: u64,
             max_rx_packet_size: i32,
         ) -> u32;
-        fn request_max_tx_data_length(self: &SocketIntf, bd_addr: RawAddress);
         #[allow(clippy::too_many_arguments)]
         fn control_req(
             self: &SocketIntf,
@@ -339,11 +338,6 @@ impl BtSocket {
             .into();
 
         (status, try_from_fd(sockfd))
-    }
-
-    #[log_args]
-    pub fn request_max_tx_data_length(&self, addr: RawAddress) {
-        self.internal.request_max_tx_data_length(addr);
     }
 
     #[log_args]

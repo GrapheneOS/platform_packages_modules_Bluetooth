@@ -433,25 +433,6 @@ impl From<BtStatus> for i32 {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct BtServiceRecord {
-    pub uuid: bindings::bluetooth::Uuid,
-    pub channel: u16,
-    pub name: String,
-}
-
-impl From<bindings::bt_service_record_t> for BtServiceRecord {
-    fn from(item: bindings::bt_service_record_t) -> Self {
-        let name = item.name.iter().map(|&x| x as u8).collect::<Vec<u8>>();
-
-        BtServiceRecord {
-            uuid: item.uuid,
-            channel: item.channel,
-            name: ascii_to_string(name.as_slice(), name.len()),
-        }
-    }
-}
-
 #[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
 #[repr(u32)]
 pub enum BtScanMode {
@@ -1209,18 +1190,9 @@ pub(crate) mod ffi {
             passkey: u32,
         ) -> i32;
         fn dump(self: &BtIntf, fd: i32);
-        fn generate_local_oob_data(self: &BtIntf, transport: BtTransport) -> i32;
         fn clear_event_filter(self: &BtIntf) -> i32;
-        fn clear_event_mask(self: &BtIntf) -> i32;
-        fn clear_filter_accept_list(self: &BtIntf) -> i32;
         fn disconnect_all_acls(self: &BtIntf) -> i32;
-        fn disconnect_acl(self: &BtIntf, bd_addr: RawAddress, transport: i32) -> i32;
-        fn le_rand(self: &BtIntf) -> i32;
-        fn set_event_filter_inquiry_result_all_devices(self: &BtIntf) -> i32;
-        fn set_default_event_mask_except(self: &BtIntf, mask: u64, le_mask: u64) -> i32;
-        fn restore_filter_accept_list(self: &BtIntf) -> i32;
         fn allow_wake_by_hid(self: &BtIntf) -> i32;
-        fn set_event_filter_connection_setup_all_devices(self: &BtIntf) -> i32;
         fn set_suspend_state(self: &BtIntf, suspend: bool) -> i32;
         fn get_wbs_supported(self: &BtIntf) -> bool;
         fn get_swb_supported(self: &BtIntf) -> bool;
@@ -1290,10 +1262,6 @@ unsafe impl Send for BluetoothInterface {}
 pub(crate) type CxxBluetoothInterface = bindings::bt_interface_t;
 
 impl BluetoothInterface {
-    pub fn is_initialized(&self) -> bool {
-        self.is_init
-    }
-
     /// Initialize the Bluetooth interface by setting up the underlying interface.
     ///
     /// # Arguments
@@ -1412,14 +1380,6 @@ impl BluetoothInterface {
         self.internal.clear_event_filter()
     }
 
-    pub fn clear_event_mask(&self) -> i32 {
-        self.internal.clear_event_mask()
-    }
-
-    pub fn clear_filter_accept_list(&self) -> i32 {
-        self.internal.clear_filter_accept_list()
-    }
-
     pub fn disconnect_all_acls(&self) -> i32 {
         self.internal.disconnect_all_acls()
     }
@@ -1438,30 +1398,6 @@ impl BluetoothInterface {
 
     pub fn is_coding_format_supported(&self, coding_format: u8) -> bool {
         self.internal.is_coding_format_supported(coding_format)
-    }
-
-    pub fn le_rand(&self) -> i32 {
-        self.internal.le_rand()
-    }
-
-    pub fn generate_local_oob_data(&self, transport: BtTransport) -> i32 {
-        self.internal.generate_local_oob_data(transport.into())
-    }
-
-    pub fn restore_filter_accept_list(&self) -> i32 {
-        self.internal.restore_filter_accept_list()
-    }
-
-    pub fn set_default_event_mask_except(&self, mask: u64, le_mask: u64) -> i32 {
-        self.internal.set_default_event_mask_except(mask, le_mask)
-    }
-
-    pub fn set_event_filter_inquiry_result_all_devices(&self) -> i32 {
-        self.internal.set_event_filter_inquiry_result_all_devices()
-    }
-
-    pub fn set_event_filter_connection_setup_all_devices(&self) -> i32 {
-        self.internal.set_event_filter_connection_setup_all_devices()
     }
 
     pub fn set_suspend_state(&self, suspend: bool) -> i32 {

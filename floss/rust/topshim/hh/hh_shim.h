@@ -43,22 +43,9 @@ public:
                             bool direct) const;
   tBT_STATUS_LEGACY disconnect(RawAddress addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
                                bthh_reconnect_policy_t reconnect_policy) const;
-  tBT_STATUS_LEGACY get_idle_time(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                  tBT_TRANSPORT transport) const;
-  tBT_STATUS_LEGACY set_idle_time(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                  tBT_TRANSPORT transport, uint8_t idle_time) const;
-  tBT_STATUS_LEGACY set_info(RawAddress addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
-                             bthh_hid_info_t hid_info) const;
-  tBT_STATUS_LEGACY get_protocol(RawAddress addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
-                                 bthh_protocol_mode_t protocol_mode) const;
-  tBT_STATUS_LEGACY set_protocol(RawAddress addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
-                                 bthh_protocol_mode_t protocol_mode) const;
   tBT_STATUS_LEGACY get_report(RawAddress addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
                                bthh_report_type_t report_type, uint8_t report_id,
                                int buffer_size) const;
-  tBT_STATUS_LEGACY get_report_reply(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                     tBT_TRANSPORT transport, bthh_status_t status,
-                                     ::rust::Vec<uint8_t> report, uint16_t size) const;
   tBT_STATUS_LEGACY set_report(RawAddress addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
                                bthh_report_type_t report_type, ::rust::Vec<uint8_t> report) const;
   tBT_STATUS_LEGACY send_data(RawAddress addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
