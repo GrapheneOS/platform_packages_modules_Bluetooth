@@ -32,6 +32,17 @@ flag {
 }
 
 flag {
+    name: "leaudio_fast_enable_support"
+    namespace: "bluetooth"
+    description: "Fast Enable for LE Audio"
+    bug: "515650362"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+
+}
+
+flag {
     name: "leaudio_gatt_multiread_quirk"
     namespace: "bluetooth"
     description: "Fix for remote devices that do not respond to GATT Multi-Read"
