@@ -16,26 +16,24 @@
 
 package android.bluetooth.le;
 
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.Manifest.permission.BLUETOOTH_SCAN;
-
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
-import android.annotation.RequiresPermission;
 import android.annotation.SystemApi;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevice.AddressType;
 import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.annotations.RequiresBluetoothScanPermission;
 import android.bluetooth.le.ScanRecord.AdvertisingDataType;
 import android.os.Parcel;
 import android.os.ParcelUuid;
 import android.os.Parcelable;
+
+import com.android.bluetooth.flags.Flags;
 
 import java.util.Arrays;
 import java.util.List;
@@ -225,7 +223,6 @@ public final class ScanFilter implements Parcelable {
                     return new ScanFilter[size];
                 }
 
-                @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
                 @Override
                 public ScanFilter createFromParcel(Parcel in) {
                     Builder builder = new Builder();
@@ -1120,11 +1117,10 @@ public final class ScanFilter implements Parcelable {
          *     Service advertisement
          * @return this builder
          */
-        @SuppressWarnings("IncorrectRequiresPermissionPropagation") // TODO(b/503212025): @ReqNoPerm
         @Hide
         @SystemApi
-        @RequiresBluetoothScanPermission
-        @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
+        @RequiresNoPermission
+        @FlaggedApi(Flags.FLAG_REMOVE_SCAN_FILTER_BUILDER_EXCEPTION)
         public @NonNull Builder setTransportBlockFilter(
                 @NonNull TransportBlockFilter transportBlockFilter) {
             mTransportBlockFilter = transportBlockFilter;

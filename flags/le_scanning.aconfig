@@ -108,6 +108,7 @@ flag {
 
 flag {
     name: "remove_scan_filter_builder_exception"
+    is_exported: true
     namespace: "bluetooth"
     description: "API change to remove exception from ScanFilter.Builder"
     bug: "515874053"
