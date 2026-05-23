@@ -603,10 +603,6 @@ void gatt_add_a_bonded_dev_for_srv_chg(const RawAddress& bda) {
 /** This function is called to send a service changed indication to the
  * specified bd address */
 void gatt_send_srv_chg_ind(const RawAddress& peer_bda, uint16_t start_handle) {
-  static const uint16_t sGATT_DEFAULT_START_HANDLE =
-          (uint16_t)bluetooth::os::GetSystemPropertyUint32(
-                  "bluetooth.gatt.default_start_handle_for_srvc_change.value",
-                  GATT_GATT_START_HANDLE);
   static const uint16_t sGATT_LAST_HANDLE = (uint16_t)bluetooth::os::GetSystemPropertyUint32(
           "bluetooth.gatt.last_handle_for_srvc_change.value", 0xFFFF);
 
@@ -624,12 +620,7 @@ void gatt_send_srv_chg_ind(const RawAddress& peer_bda, uint16_t start_handle) {
 
   uint8_t handle_range[GATT_SIZE_OF_SRV_CHG_HNDL_RANGE];
   uint8_t* p = handle_range;
-
-  if (com_android_bluetooth_flags_gatt_use_better_start_handle_in_service_changed()) {
-    UINT16_TO_STREAM(p, start_handle);
-  } else {
-    UINT16_TO_STREAM(p, sGATT_DEFAULT_START_HANDLE);
-  }
+  UINT16_TO_STREAM(p, start_handle);
   UINT16_TO_STREAM(p, sGATT_LAST_HANDLE);
   if (GATTS_HandleValueIndication(conn_id, gatt_cb.handle_of_h_r, GATT_SIZE_OF_SRV_CHG_HNDL_RANGE,
                                   handle_range) != GATT_SUCCESS) {
