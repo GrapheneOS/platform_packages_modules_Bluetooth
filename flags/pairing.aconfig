@@ -22,16 +22,6 @@ flag {
 }
 
 flag {
-    name: "fix_ongoing_rnr_while_bonding"
-    namespace: "bluetooth"
-    description: "Fix pairing failure when RNR ongoing"
-    bug: "430623282"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "skip_excess_name_discovery"
     namespace: "bluetooth"
     description: "Skip name discovery during BR/EDR pairing if the name is already known"
