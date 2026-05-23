@@ -24,6 +24,12 @@ android_app {
         "com.google.android.material_material",
     ],
 
+    // ScanningApp is a demo/QA debugging tool and does not need release-grade
+    // optimizations. Disabling optimization speeds up local build cycles.
+    optimize: {
+        enabled: false,
+    },
+
     platform_apis: true,
     lint: {
         baseline_filename: "lint-baseline.xml",
