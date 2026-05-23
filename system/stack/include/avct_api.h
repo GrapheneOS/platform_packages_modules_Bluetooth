@@ -91,18 +91,21 @@ inline std::string avct_role_text(const tAVCT_ROLE& role) {
 #define AVCT_REJ 3 /* Message rejected */
 
 /* Control callback events. */
-#define AVCT_CONNECT_CFM_EVT 0        /* Connection confirm */
-#define AVCT_CONNECT_IND_EVT 1        /* Connection indication */
-#define AVCT_DISCONNECT_CFM_EVT 2     /* Disconnect confirm */
-#define AVCT_DISCONNECT_IND_EVT 3     /* Disconnect indication */
-#define AVCT_CONG_IND_EVT 4           /* Congestion indication */
-#define AVCT_UNCONG_IND_EVT 5         /* Uncongestion indication */
-#define AVCT_BROWSE_CONN_CFM_EVT 6    /* Browse Connection confirm */
-#define AVCT_BROWSE_CONN_IND_EVT 7    /* Browse Connection indication */
-#define AVCT_BROWSE_DISCONN_CFM_EVT 8 /* Browse Disconnect confirm */
-#define AVCT_BROWSE_DISCONN_IND_EVT 9 /* Browse Disconnect indication */
-#define AVCT_BROWSE_CONG_IND_EVT 10   /* Congestion indication */
-#define AVCT_BROWSE_UNCONG_IND_EVT 11 /* Uncongestion indication */
+enum tAVCT_EVENT : uint8_t {
+  AVCT_CONNECT_CFM_EVT = 0,        /* Connection confirm */
+  AVCT_CONNECT_IND_EVT = 1,        /* Connection indication */
+  AVCT_DISCONNECT_CFM_EVT = 2,     /* Disconnect confirm */
+  AVCT_DISCONNECT_IND_EVT = 3,     /* Disconnect indication */
+  AVCT_CONG_IND_EVT = 4,           /* Congestion indication */
+  AVCT_UNCONG_IND_EVT = 5,         /* Uncongestion indication */
+  AVCT_BROWSE_CONN_CFM_EVT = 6,    /* Browse Connection confirm */
+  AVCT_BROWSE_CONN_IND_EVT = 7,    /* Browse Connection indication */
+  AVCT_BROWSE_DISCONN_CFM_EVT = 8, /* Browse Disconnect confirm */
+  AVCT_BROWSE_DISCONN_IND_EVT = 9, /* Browse Disconnect indication */
+  AVCT_BROWSE_CONG_IND_EVT = 10,   /* Congestion indication */
+  AVCT_BROWSE_UNCONG_IND_EVT = 11, /* Uncongestion indication */
+  AVCT_EVENT_MAX = AVCT_BROWSE_UNCONG_IND_EVT,
+};
 
 /* General purpose failure result code for callback events. */
 #define AVCT_RESULT_FAIL 5
@@ -112,7 +115,7 @@ inline std::string avct_role_text(const tAVCT_ROLE& role) {
  ****************************************************************************/
 
 /* Control callback function. */
-typedef void(tAVCT_CTRL_CBACK)(uint8_t handle, uint8_t event, uint16_t result,
+typedef void(tAVCT_CTRL_CBACK)(uint8_t handle, tAVCT_EVENT event, uint16_t result,
                                const RawAddress* peer_addr);
 
 /* Message callback function */

@@ -293,7 +293,7 @@ void avct_bcb_close_cfm(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
       /* if this ccb initiated close send disconnect cfm otherwise ind */
-      uint8_t event = ch_close ? AVCT_BROWSE_DISCONN_CFM_EVT : AVCT_BROWSE_DISCONN_IND_EVT;
+      tAVCT_EVENT event = ch_close ? AVCT_BROWSE_DISCONN_CFM_EVT : AVCT_BROWSE_DISCONN_IND_EVT;
       tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
       p_ccb->p_bcb = nullptr;
       if (p_ccb->p_lcb == nullptr) {
@@ -389,7 +389,7 @@ void avct_bcb_cong_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
   /* set event */
-  uint8_t event = (p_data->cong) ? AVCT_BROWSE_CONG_IND_EVT : AVCT_BROWSE_UNCONG_IND_EVT;
+  tAVCT_EVENT event = (p_data->cong) ? AVCT_BROWSE_CONG_IND_EVT : AVCT_BROWSE_UNCONG_IND_EVT;
 
   /* send event to all ccbs on this lcb */
   for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {

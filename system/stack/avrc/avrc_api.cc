@@ -155,11 +155,11 @@ bool avrcp_target_absolute_volume_enabled() {
  * Returns          Nothing.
  *
  *****************************************************************************/
-static void avrc_ctrl_cback(uint8_t handle, uint8_t event, uint16_t result,
+static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, uint16_t result,
                             const RawAddress* peer_addr) {
   uint8_t avrc_event;
 
-  if (event <= AVRC_MAX_RCV_CTRL_EVT && avrc_cb.ccb[handle].ctrl_cback) {
+  if (event <= AVCT_EVENT_MAX && avrc_cb.ccb[handle].ctrl_cback) {
     avrc_event = avrc_ctrl_event_map[event];
     if (event == AVCT_CONNECT_CFM_EVT) {
       if (result != 0) { /* failed */

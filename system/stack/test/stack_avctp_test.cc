@@ -94,7 +94,7 @@ TEST_F(StackAvctpTest, AVCT_CreateConn) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, uint8_t /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, uint16_t /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
@@ -113,7 +113,7 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, uint8_t /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, uint16_t /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
@@ -169,7 +169,7 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, uint8_t /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, uint16_t /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
