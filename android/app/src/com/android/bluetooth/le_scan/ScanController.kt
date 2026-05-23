@@ -374,7 +374,6 @@ constructor(
             }
 
             val settings = client.settings
-            val scanRecordData: ByteArray
 
             if (
                 (settings.scanType == ScanSettings.SCAN_TYPE_ACTIVE && requiresScanResponse) ||
@@ -386,18 +385,19 @@ constructor(
             }
 
             // This is for compatibility with applications that assume fixed size scan data.
-            if (settings.legacy) {
-                if ((eventType and ET_LEGACY_MASK) == 0) {
-                    // If this is legacy scan, but nonlegacy result - skip.
-                    legacyScanNonLegacyResult.add(client)
-                    continue
+            val scanRecordData =
+                if (settings.legacy) {
+                    if ((eventType and ET_LEGACY_MASK) == 0) {
+                        // If this is legacy scan, but nonlegacy result - skip.
+                        legacyScanNonLegacyResult.add(client)
+                        continue
+                    } else {
+                        // Some apps are used to fixed-size advertise data.
+                        legacyAdvData
+                    }
                 } else {
-                    // Some apps are used to fixed-size advertise data.
-                    scanRecordData = legacyAdvData
+                    advData
                 }
-            } else {
-                scanRecordData = advData
-            }
 
             val scanRecord = ScanRecord.parseFromBytes(scanRecordData)
             var result =

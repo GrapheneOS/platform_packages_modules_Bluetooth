@@ -107,6 +107,9 @@ class AppScanStats(
 
     private val consumptionStats = AppCurrentConsumptionStats(timeProvider)
 
+    private val isScanning: Boolean
+        get() = ongoingScans.isNotEmpty()
+
     val scanAllowanceLedger = ScanAllowanceLedger(timeProvider.elapsedRealtime())
 
     var isAppDead = false
@@ -624,9 +627,6 @@ class AppScanStats(
 
         if (isFilterScan) append(filterStringBuilder.toString().indent("  └ "))
     }
-
-    private val isScanning: Boolean
-        get() = ongoingScans.isNotEmpty()
 
     companion object {
         private const val LARGE_SCAN_TIME_GAP_MS = 24000
