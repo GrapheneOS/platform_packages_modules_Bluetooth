@@ -194,35 +194,27 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
     private external fun gattServerUnoffloadCharacteristicsNative(connId: Int, sessionId: Int)
 
     /** Initialize the native interface and native components */
-    fun init() {
-        initializeNative()
-    }
+    fun init() = initializeNative()
 
-    override fun cleanup() {
-        cleanupNative()
-    }
+    override fun cleanup() = cleanupNative()
 
     /**
      * @return type of Bluetooth device 0 for BR/EDR, 1 for BLE, 2 for DUAL mode (To be confirmed)
      */
-    fun gattClientGetDeviceType(device: BluetoothDevice): Int {
-        return gattClientGetDeviceTypeNative(device.address)
-    }
+    fun gattClientGetDeviceType(device: BluetoothDevice) =
+        gattClientGetDeviceTypeNative(device.address)
 
     /** Register the given client It will invoke [GattNativeCallback.onClientRegistered]. */
-    fun gattClientRegisterApp(uuid: UUID, name: String?, eattSupport: Boolean) {
+    fun gattClientRegisterApp(uuid: UUID, name: String?, eattSupport: Boolean) =
         gattClientRegisterAppNative(
             uuid.mostSignificantBits,
             uuid.leastSignificantBits,
             name,
             eattSupport,
         )
-    }
 
     /** Unregister the client */
-    fun gattClientUnregisterApp(clientIf: Int) {
-        gattClientUnregisterAppNative(clientIf)
-    }
+    fun gattClientUnregisterApp(clientIf: Int) = gattClientUnregisterAppNative(clientIf)
 
     /**
      * Connect to the remote Gatt server
@@ -239,7 +231,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         preferredMtu: Int,
         preferRelaxMode: Boolean,
         autoMtuEnabled: Boolean,
-    ) {
+    ) =
         gattClientConnectNative(
             clientIf,
             device.address,
@@ -251,41 +243,35 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             preferRelaxMode,
             autoMtuEnabled,
         )
-    }
 
     /** Disconnect from the remote Gatt server */
-    fun gattClientDisconnect(clientIf: Int, device: BluetoothDevice, connId: Int) {
+    fun gattClientDisconnect(clientIf: Int, device: BluetoothDevice, connId: Int) =
         gattClientDisconnectNative(clientIf, device.address, connId)
-    }
 
     /** Clear the internal cache and force a refresh of the services from the remote device */
-    fun gattClientRefresh(clientIf: Int, device: BluetoothDevice) {
+    fun gattClientRefresh(clientIf: Int, device: BluetoothDevice) =
         gattClientRefreshNative(clientIf, device.address)
-    }
 
     /** Discover GATT services */
-    fun gattClientSearchService(connId: Int, searchAll: Boolean, uuid: UUID) {
+    fun gattClientSearchService(connId: Int, searchAll: Boolean, uuid: UUID) =
         gattClientSearchServiceNative(
             connId,
             searchAll,
             uuid.mostSignificantBits,
             uuid.leastSignificantBits,
         )
-    }
 
     /** Discover the GATT service by the given UUID */
-    fun gattClientDiscoverServiceByUuid(connId: Int, uuid: UUID) {
+    fun gattClientDiscoverServiceByUuid(connId: Int, uuid: UUID) =
         gattClientDiscoverServiceByUuidNative(
             connId,
             uuid.mostSignificantBits,
             uuid.leastSignificantBits,
         )
-    }
 
     /** Read a characteristic by the given handle */
-    fun gattClientReadCharacteristic(connId: Int, handle: Int, authReq: Int) {
+    fun gattClientReadCharacteristic(connId: Int, handle: Int, authReq: Int) =
         gattClientReadCharacteristicNative(connId, handle, authReq)
-    }
 
     /** Read a characteristic by the given UUID */
     fun gattClientReadUsingCharacteristicUuid(
@@ -294,7 +280,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         sHandle: Int,
         eHandle: Int,
         authReq: Int,
-    ) {
+    ) =
         gattClientReadUsingCharacteristicUuidNative(
             connId,
             uuid.mostSignificantBits,
@@ -303,12 +289,10 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             eHandle,
             authReq,
         )
-    }
 
     /** Read a descriptor by the given handle */
-    fun gattClientReadDescriptor(connId: Int, handle: Int, authReq: Int) {
+    fun gattClientReadDescriptor(connId: Int, handle: Int, authReq: Int) =
         gattClientReadDescriptorNative(connId, handle, authReq)
-    }
 
     /** Write a characteristic by the given handle */
     fun gattClientWriteCharacteristic(
@@ -317,19 +301,15 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         writeType: Int,
         authReq: Int,
         value: ByteArray,
-    ) {
-        gattClientWriteCharacteristicNative(connId, handle, writeType, authReq, value)
-    }
+    ) = gattClientWriteCharacteristicNative(connId, handle, writeType, authReq, value)
 
     /** Write a descriptor by the given handle */
-    fun gattClientWriteDescriptor(connId: Int, handle: Int, authReq: Int, value: ByteArray) {
+    fun gattClientWriteDescriptor(connId: Int, handle: Int, authReq: Int, value: ByteArray) =
         gattClientWriteDescriptorNative(connId, handle, authReq, value)
-    }
 
     /** Execute a reliable write transaction */
-    fun gattClientExecuteWrite(connId: Int, execute: Boolean) {
+    fun gattClientExecuteWrite(connId: Int, execute: Boolean) =
         gattClientExecuteWriteNative(connId, execute)
-    }
 
     /** Register notification for the characteristic */
     fun gattClientRegisterForNotifications(
@@ -337,29 +317,22 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         device: BluetoothDevice,
         handle: Int,
         enable: Boolean,
-    ) {
-        gattClientRegisterForNotificationsNative(clientIf, device.address, handle, enable)
-    }
+    ) = gattClientRegisterForNotificationsNative(clientIf, device.address, handle, enable)
 
     /** Configure MTU size used for the connection */
-    fun gattClientConfigureMTU(connId: Int, mtu: Int) {
-        gattClientConfigureMTUNative(connId, mtu)
-    }
+    fun gattClientConfigureMTU(connId: Int, mtu: Int) = gattClientConfigureMTUNative(connId, mtu)
 
     /** Register GATT server */
-    fun gattServerRegisterApp(uuid: UUID, name: String?, eattSupport: Boolean) {
+    fun gattServerRegisterApp(uuid: UUID, name: String?, eattSupport: Boolean) =
         gattServerRegisterAppNative(
             uuid.mostSignificantBits,
             uuid.leastSignificantBits,
             name,
             eattSupport,
         )
-    }
 
     /** Unregister GATT server */
-    fun gattServerUnregisterApp(serverIf: Int) {
-        gattServerUnregisterAppNative(serverIf)
-    }
+    fun gattServerUnregisterApp(serverIf: Int) = gattServerUnregisterAppNative(serverIf)
 
     /** Connect to a remote device as a GATT server role */
     fun gattServerConnect(
@@ -368,34 +341,27 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         addressType: Int,
         isDirect: Boolean,
         transport: Int,
-    ) {
-        gattServerConnectNative(serverIf, device.address, addressType, isDirect, transport)
-    }
+    ) = gattServerConnectNative(serverIf, device.address, addressType, isDirect, transport)
 
     /** Disconnects from a remote device as a GATT server role */
-    fun gattServerDisconnect(serverIf: Int, device: BluetoothDevice, connId: Int) {
+    fun gattServerDisconnect(serverIf: Int, device: BluetoothDevice, connId: Int) =
         gattServerDisconnectNative(serverIf, device.address, connId)
-    }
 
     /** Add a service to the list of services to be hosted. */
-    fun gattServerAddService(serverIf: Int, service: List<GattDbElement>) {
+    fun gattServerAddService(serverIf: Int, service: List<GattDbElement>) =
         gattServerAddServiceNative(serverIf, service)
-    }
 
     /** Removes a service from the list of services to be provided */
-    fun gattServerDeleteService(serverIf: Int, svcHandle: Int) {
+    fun gattServerDeleteService(serverIf: Int, svcHandle: Int) =
         gattServerDeleteServiceNative(serverIf, svcHandle)
-    }
 
     /** Send an indication of the characteristic */
-    fun gattServerSendIndication(serverIf: Int, attrHandle: Int, connId: Int, valArr: ByteArray) {
+    fun gattServerSendIndication(serverIf: Int, attrHandle: Int, connId: Int, valArr: ByteArray) =
         gattServerSendIndicationNative(serverIf, attrHandle, connId, valArr)
-    }
 
     /** Send a notification of the characteristic */
-    fun gattServerSendNotification(serverIf: Int, attrHandle: Int, connId: Int, valArr: ByteArray) {
+    fun gattServerSendNotification(serverIf: Int, attrHandle: Int, connId: Int, valArr: ByteArray) =
         gattServerSendNotificationNative(serverIf, attrHandle, connId, valArr)
-    }
 
     /** Send a response as a GATT server role */
     fun gattServerSendResponse(
@@ -407,7 +373,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         offset: Int,
         valArr: ByteArray?,
         authReq: Int,
-    ) {
+    ) =
         gattServerSendResponseNative(
             serverIf,
             connId,
@@ -418,7 +384,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             valArr,
             authReq,
         )
-    }
 
     /** Offload client characteristics */
     fun gattClientOffloadCharacteristics(
@@ -428,8 +393,8 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         hubId: Long,
         uid: Int,
         attributionTag: String,
-    ): GattOffloadSession.InnerParcel {
-        return gattClientOffloadCharacteristicsNative(
+    ) =
+        gattClientOffloadCharacteristicsNative(
             connId,
             characteristics,
             endpointId,
@@ -437,7 +402,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             uid,
             attributionTag,
         )
-    }
 
     /** Offload server characteristics */
     fun gattServerOffloadCharacteristics(
@@ -447,8 +411,8 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         hubId: Long,
         uid: Int,
         attributionTag: String,
-    ): GattOffloadSession.InnerParcel {
-        return gattServerOffloadCharacteristicsNative(
+    ) =
+        gattServerOffloadCharacteristicsNative(
             connId,
             characteristics,
             endpointId,
@@ -456,23 +420,18 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             uid,
             attributionTag,
         )
-    }
 
     /** Unoffload client characteristics */
-    fun gattClientUnoffloadCharacteristics(connId: Int, sessionId: Int) {
+    fun gattClientUnoffloadCharacteristics(connId: Int, sessionId: Int) =
         gattClientUnoffloadCharacteristicsNative(connId, sessionId)
-    }
 
     /** Unoffload server characteristics */
-    fun gattServerUnoffloadCharacteristics(connId: Int, sessionId: Int) {
+    fun gattServerUnoffloadCharacteristics(connId: Int, sessionId: Int) =
         gattServerUnoffloadCharacteristicsNative(connId, sessionId)
-    }
 
     private external fun getDeviceTypeNative(address: String): Int
 
-    fun getDeviceType(device: BluetoothDevice): Int {
-        return getDeviceTypeNative(device.address)
-    }
+    fun getDeviceType(device: BluetoothDevice) = getDeviceTypeNative(device.address)
 
     private external fun setPreferredPhyNative(
         appId: Int,
@@ -488,21 +447,16 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         txPhy: Int,
         rxPhy: Int,
         phyOptions: Int,
-    ) {
-        setPreferredPhyNative(appId, device.address, txPhy, rxPhy, phyOptions)
-    }
+    ) = setPreferredPhyNative(appId, device.address, txPhy, rxPhy, phyOptions)
 
     private external fun readPhyNative(appId: Int, address: String)
 
-    fun readPhy(appId: Int, device: BluetoothDevice) {
-        readPhyNative(appId, device.address)
-    }
+    fun readPhy(appId: Int, device: BluetoothDevice) = readPhyNative(appId, device.address)
 
     private external fun readRemoteRssiNative(appId: Int, address: String)
 
-    fun readRemoteRssi(appId: Int, device: BluetoothDevice) {
+    fun readRemoteRssi(appId: Int, device: BluetoothDevice) =
         readRemoteRssiNative(appId, device.address)
-    }
 
     private external fun connectionParameterUpdateNative(
         appId: Int,
@@ -524,7 +478,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         timeout: Int,
         minConnectionEventLen: Int,
         maxConnectionEventLen: Int,
-    ) {
+    ) =
         connectionParameterUpdateNative(
             appId,
             device.address,
@@ -535,7 +489,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             minConnectionEventLen,
             maxConnectionEventLen,
         )
-    }
 
     private external fun subrateRequestNative(
         appId: Int,
@@ -555,8 +508,8 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         maxLatency: Int,
         contNumber: Int,
         supervisionTimeout: Int,
-    ): Int {
-        return subrateRequestNative(
+    ) =
+        subrateRequestNative(
             appId,
             device.address,
             subrateMin,
@@ -565,7 +518,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             contNumber,
             supervisionTimeout,
         )
-    }
 
     private external fun subrateModeRequestNative(
         appId: Int,
@@ -573,7 +525,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         subrateMode: Int,
     ): Int
 
-    fun subrateModeRequest(appId: Int, device: BluetoothDevice, subrateMode: Int): Int {
-        return subrateModeRequestNative(appId, device.address, subrateMode)
-    }
+    fun subrateModeRequest(appId: Int, device: BluetoothDevice, subrateMode: Int) =
+        subrateModeRequestNative(appId, device.address, subrateMode)
 }
