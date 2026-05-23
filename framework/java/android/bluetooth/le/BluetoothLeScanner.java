@@ -305,12 +305,11 @@ public final class BluetoothLeScanner {
      * specify on behalf of which application(s) the work is being done.
      *
      * <p>This method requires the calling app to have the {@link
-     * android.Manifest.permission#BLUETOOTH_SCAN} permission. Additionally, an app must have the
-     * {@link android.Manifest.permission#BLUETOOTH_PRIVILEGED} if it is used for BLE scan only mode
-     * (when the adapter state is not {@link BluetoothAdapter#STATE_ON}).
+     * android.Manifest.permission#BLUETOOTH_SCAN} permission and the {@link
+     * android.Manifest.permission#BLUETOOTH_PRIVILEGED} permission.
      *
      * <p>This method also requires the {@link android.Manifest.permission#UPDATE_DEVICE_STATS}
-     * permission if the {@code workSource} is not null.
+     * permission.
      *
      * @param workSource {@link WorkSource} identifying the application(s) for which to blame for
      *     the scan.
@@ -322,9 +321,7 @@ public final class BluetoothLeScanner {
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothScanPermission
     @RequiresBluetoothLocationPermission
-    @RequiresPermission(
-            allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN, UPDATE_DEVICE_STATS},
-            conditional = true)
+    @RequiresPermission(allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN, UPDATE_DEVICE_STATS})
     public void startScanFromSource(
             @NonNull final WorkSource workSource, @NonNull final ScanCallback callback) {
         startScanFromSource(null, new ScanSettings.Builder().build(), workSource, callback);
@@ -335,22 +332,11 @@ public final class BluetoothLeScanner {
      * allows the caller to specify on behalf of which application(s) the work is being done.
      *
      * <p>This method requires the calling app to have the {@link
-     * android.Manifest.permission#BLUETOOTH_SCAN} permission. Additionally, an app must have the
-     * {@link android.Manifest.permission#BLUETOOTH_PRIVILEGED} if any of the following is true:
-     *
-     * <ul>
-     *   <li>it is used for BLE scan only mode (when the adapter state is not {@link
-     *       BluetoothAdapter#STATE_ON}).
-     *   <li>the {@link ScanSettings} uses {@link ScanSettings#SCAN_MODE_AMBIENT_DISCOVERY}.
-     *   <li>the {@link ScanSettings} uses batched scanning ({@link
-     *       ScanSettings#getReportDelayMillis()} > 0) with {@link
-     *       ScanSettings#SCAN_RESULT_TYPE_ABBREVIATED}.
-     *   <li>a {@link ScanFilter} has a device address set, and either the address type is not
-     *       {@link BluetoothDevice#ADDRESS_TYPE_PUBLIC} or the IRK is not null.
-     * </ul>
+     * android.Manifest.permission#BLUETOOTH_SCAN} permission and the {@link
+     * android.Manifest.permission#BLUETOOTH_PRIVILEGED} permission.
      *
      * <p>This method also requires the {@link android.Manifest.permission#UPDATE_DEVICE_STATS}
-     * permission if the {@code workSource} is not null.
+     * permission.
      *
      * @param filters {@link ScanFilter}s for finding exact BLE devices.
      * @param settings Settings for the scan.
@@ -364,9 +350,7 @@ public final class BluetoothLeScanner {
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothScanPermission
     @RequiresBluetoothLocationPermission
-    @RequiresPermission(
-            allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN, UPDATE_DEVICE_STATS},
-            conditional = true)
+    @RequiresPermission(allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN, UPDATE_DEVICE_STATS})
     public void startScanFromSource(
             @Nullable final List<ScanFilter> filters,
             @NonNull final ScanSettings settings,

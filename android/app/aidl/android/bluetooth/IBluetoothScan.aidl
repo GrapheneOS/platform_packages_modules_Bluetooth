@@ -32,7 +32,7 @@ import android.bluetooth.le.IPeriodicAdvertisingCallback;
 interface IBluetoothScan {
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED,android.Manifest.permission.BLUETOOTH_SCAN}, conditional=true)")
     int startScan(in AttributionSource attributionSource, in IScannerCallback callback, in List<ScanFilter> filters, in ScanSettings settings);
-    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED,android.Manifest.permission.BLUETOOTH_SCAN,android.Manifest.permission.UPDATE_DEVICE_STATS}, conditional=true)")
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED,android.Manifest.permission.BLUETOOTH_SCAN,android.Manifest.permission.UPDATE_DEVICE_STATS})")
     int startScanFromWorkSource(in AttributionSource attributionSource, in IScannerCallback callback, in List<ScanFilter> filters, in ScanSettings settings, in WorkSource workSource);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED,android.Manifest.permission.BLUETOOTH_SCAN}, conditional=true)")
     int startScanPendingIntent(in AttributionSource attributionSource, in PendingIntent intent, in List<ScanFilter> filters, in ScanSettings settings);
