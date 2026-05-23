@@ -648,7 +648,7 @@ constructor(
         }
         client.appDied = true
         client.appScanStats.isAppDead = true
-        stopScan(client.scannerId)
+        dispatchStopScan(client.scannerId)
     }
 
     /** Callback method for batch scan reports */
@@ -1163,7 +1163,7 @@ constructor(
             return
         }
         Log.v(TAG, "stopScanAndUnregister(callback=$callback): For $app")
-        stopScan(app.scannerId)
+        dispatchStopScan(app.scannerId)
         unregisterScanner(app.scannerId)
     }
 
@@ -1175,19 +1175,8 @@ constructor(
         }
         Log.v(TAG, "stopScanForIntent(intent=$intent): For $app")
         intent.removeCancelListener(scanIntentCancelListener)
-        stopScan(app.scannerId)
+        dispatchStopScan(app.scannerId)
         unregisterScanner(app.scannerId)
-    }
-
-    private fun stopScan(scannerId: ScannerId) = enforceThread {
-        Log.d(
-            TAG,
-            "stopScan($scannerId): regularScanQueueSize=${scanManager.regularScanQueue.size}" +
-                ", batchScanQueueSize=${scanManager.batchScanQueue.size}",
-        )
-        val appScanStats = scannerMap.findAppScanStats(scannerId)
-        appScanStats?.recordScanStop(scannerId)
-        scanManager.stopScan(scannerId)
     }
 
     fun numHwTrackFiltersAvailable(): Int = enforceThread {
@@ -1207,6 +1196,12 @@ constructor(
             app.attributionTag,
         )
         scanManager.startScan(client)
+    }
+
+    private fun dispatchStopScan(scannerId: ScannerId) = enforceThread {
+        val appScanStats = scannerMap.findAppScanStats(scannerId)
+        appScanStats?.recordScanStop(scannerId)
+        scanManager.stopScan(scannerId)
     }
 
     /** PERIODIC SCANNING */
