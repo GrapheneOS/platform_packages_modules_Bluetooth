@@ -47,7 +47,11 @@ public class FileSystemWriteTest {
 
     @Test
     public void testBluetoothLogsDirWrite() throws IOException {
-        File file = new File("/data/misc/bluetooth/logs/test.file");
+        File dir = new File("/data/misc/bluetooth/logs");
+        if (!dir.exists()) {
+            assertThat(dir.mkdir()).isTrue();
+        }
+        File file = new File(dir, "test.file");
         assertThat(file.createNewFile()).isTrue();
         file.delete();
     }
