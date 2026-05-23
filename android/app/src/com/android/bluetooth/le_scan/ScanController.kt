@@ -1013,15 +1013,15 @@ constructor(
     fun registerAndStartScanInternal(
         uid: Int,
         pid: Int,
-        attributionTag: String,
+        tag: String,
         callback: IScannerCallback,
         settings: ScanSettings,
         filters: List<ScanFilter>,
     ) = enforceThread {
         Log.d(
             TAG,
-            "registerAndStartScanInternal(uid=$uid, pid=$pid, attributionTag=$attributionTag" +
-                ", ${settings.toStringShort()}, filters=$filters)",
+            "registerAndStartScanInternal(uid=$uid, tag=$tag, ${settings.toStringShort()}" +
+                ", filters=$filters)",
         )
         val app =
             scannerMap.add(
@@ -1029,7 +1029,7 @@ constructor(
                 uid,
                 pid,
                 workSource = null,
-                attributionTag,
+                tag,
                 settings,
                 filters,
                 Binder.getCallingUserHandle(), // TODO: Retrieve before post on scan thread
