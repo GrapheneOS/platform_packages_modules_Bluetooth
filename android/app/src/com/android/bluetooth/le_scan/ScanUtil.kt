@@ -30,6 +30,7 @@ import android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER
 import android.bluetooth.le.ScanSettings.SCAN_MODE_OPPORTUNISTIC
 import android.bluetooth.le.ScanSettings.SCAN_MODE_SCREEN_OFF
 import android.bluetooth.le.ScanSettings.SCAN_MODE_SCREEN_OFF_BALANCED
+import android.content.AttributionSource
 import android.os.SystemProperties
 import android.provider.Settings
 import android.util.Log
@@ -493,6 +494,8 @@ object ScanUtil {
             .setPhy(phy)
             .setRssiThreshold(rssiThreshold)
             .setScanType(scanType)
+
+    fun AttributionSource.toStringShort() = "Source(uid=$uid, $packageName, tag=$attributionTag)"
 
     fun ScanSettings.toStringShort() =
         "ScanSettings(mode=${ScanMode(scanMode)}" +

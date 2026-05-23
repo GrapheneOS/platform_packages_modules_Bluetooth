@@ -962,7 +962,10 @@ constructor(
                 return
             }
         }
-        Log.d(TAG, "registerAndStartScan($source, ${settings.toStringShort()}, filters=$filters)")
+        Log.d(
+            TAG,
+            "registerAndStartScan(${source.toStringShort()}, ${settings.toStringShort()}, filters=$filters)",
+        )
 
         val callingPackage = source.packageName!!
         val enforcedSettings = BatchScanUtil.enforceReportDelayFloor(settings)
@@ -1080,7 +1083,7 @@ constructor(
         val header = "startScanPendingIntent():"
         val enforcedSettings = BatchScanUtil.enforceReportDelayFloor(settings)
         val packageName = source.packageName!!
-        Log.d(TAG, "$header source=$source")
+        Log.d(TAG, "$header source=${source.toStringShort()}")
 
         // Don't start scan if `pendingIntent` is already in `scannerMap`
         if (scannerMap.findApp(pendingIntent) != null) {
