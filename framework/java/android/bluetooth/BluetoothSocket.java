@@ -1022,9 +1022,16 @@ public final class BluetoothSocket implements Closeable {
 
     @Override
     public void close() throws IOException {
-        if (mSocketState == SocketState.CLOSED) {
-            Log.v(TAG, "close() " + this + ": Already closed");
-            return;
+        if (!Flags.fixResourceLeakInSocketClose()) {
+            if (mSocketState == SocketState.CLOSED) {
+                Log.v(TAG, "close() " + this + ": Already closed and cleaned up");
+                return;
+            }
+        } else {
+            if (mSocketState == SocketState.CLOSED && mSocket == null && mPfd == null) {
+                Log.v(TAG, "close() " + this + ": Already closed and cleaned up");
+                return;
+            }
         }
         Log.d(
                 TAG,
@@ -1035,8 +1042,14 @@ public final class BluetoothSocket implements Closeable {
                         + (" mSocket=" + mSocket)
                         + (" mSocketState=" + mSocketState));
         synchronized (this) {
-            if (mSocketState == SocketState.CLOSED) {
-                return;
+            if (!Flags.fixResourceLeakInSocketClose()) {
+                if (mSocketState == SocketState.CLOSED) {
+                    return;
+                }
+            } else {
+                if (mSocketState == SocketState.CLOSED && mSocket == null && mPfd == null) {
+                    return;
+                }
             }
             mSocketState = SocketState.CLOSED;
             if (mSocket != null) {
