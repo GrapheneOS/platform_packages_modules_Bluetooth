@@ -671,7 +671,7 @@ class MediaAudioServer(private val context: Context) {
                 device.prepare()
             }
 
-            Log.v(TAG, "prepare(): have MediaPlayer = " + mediaPlayer)
+            Log.v(TAG, "prepare(): have MediaPlayer = $mediaPlayer")
         }
     }
 

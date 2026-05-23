@@ -402,7 +402,7 @@ class DckL2capTest : Closeable {
         val readThread = Thread {
             Log.d(TAG, "testReadReturnOnRemoteSocketDisconnect: Receive data on Android")
             val ret = inputStream.read()
-            Log.d(TAG, "testReadReturnOnRemoteSocketDisconnect: read returns : " + ret)
+            Log.d(TAG, "testReadReturnOnRemoteSocketDisconnect: Read returns: $ret")
             Log.d(
                 TAG,
                 "testReadReturnOnRemoteSocketDisconnect: isConnected() : " +
@@ -773,7 +773,7 @@ class DckL2capTest : Closeable {
     @Test
     @VirtualOnly
     fun testBluetoothSocketReadOoB() {
-        Log.d(TAG, "testBluetoothSockeReadtOoB: Connect L2CAP")
+        Log.d(TAG, "testBluetoothSocketReadtOoB: Connect L2CAP")
         val (l2capServer, bluetoothSocket, channel) =
             l2capServerOnPhoneAndConnectionFromBumbleUtil(false)
 
@@ -1109,7 +1109,7 @@ class DckL2capTest : Closeable {
         isAuthenticated: Boolean = false,
         psm: Int = -1,
     ): BluetoothServerSocket {
-        Log.i(TAG, "psm: " + psm)
+        Log.i(TAG, "psm: $psm")
         var socket: BluetoothServerSocket
         var socketSettings: BluetoothSocketSettings
 

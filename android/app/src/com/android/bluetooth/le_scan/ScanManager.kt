@@ -1013,7 +1013,7 @@ constructor(
             nativeInterface.scan(true, "configureRegularScanParams")
             recordScanRadioStart(client1m, clientCoded, newScanSetting1m, newScanSettingCoded)
         } else {
-            Log.d(TAG, header + " Queue empty, scan stopped")
+            Log.d(TAG, "$header Queue empty, scan stopped")
         }
         lastConfiguredScanSetting1m = newScanSetting1m
         lastConfiguredScanSettingCoded = newScanSettingCoded
