@@ -107,6 +107,7 @@ struct alarm_t {
 // a wakelock instead of setting a wake alarm so we're not bouncing in
 // and out of suspend frequently. This value is externally visible to allow
 // unit tests to run faster. It should not be modified by production code.
+extern int64_t TIMER_INTERVAL_FOR_WAKELOCK_IN_MS;  // override in tests
 int64_t TIMER_INTERVAL_FOR_WAKELOCK_IN_MS = 3000;
 static const clockid_t CLOCK_ID = CLOCK_BOOTTIME;
 

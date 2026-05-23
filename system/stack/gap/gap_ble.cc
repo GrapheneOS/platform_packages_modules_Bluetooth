@@ -39,7 +39,6 @@
 
 using bluetooth::Uuid;
 using namespace bluetooth;
-using stack::tGATT_REQ_CBACK;
 
 namespace {
 

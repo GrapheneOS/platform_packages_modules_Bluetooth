@@ -21,7 +21,6 @@
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
-#include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
 
 #include "bta/gatt/bta_gattc_int.h"
@@ -43,7 +42,6 @@
 #include "stack/include/stack_app.h"
 #include "stack/include/stack_le_connection.h"
 
-using bluetooth::Uuid;
 using namespace bluetooth;
 
 /* send open callback */
@@ -59,8 +57,7 @@ static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS stat
       if (p_clreg->cback.p_cfg_mtu_cb) {
         p_clreg->cback.p_cfg_mtu_cb(conn_id, status, mtu);
       }
-      tBTA_GATTC_CLCB* p_clcb =
-              bta_gattc_find_clcb_by_cif(p_clreg->app_id, remote_bda, transport);
+      tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_cif(p_clreg->app_id, remote_bda, transport);
       if (p_clcb != nullptr) {
         p_clcb->reported_mtu = mtu;
       } else {

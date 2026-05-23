@@ -19,6 +19,9 @@
 
 #pragma once
 
+#include <mutex>
+
+#include "osi/include/alarm.h"
 #include "osi/include/config.h"
 
 #define PROPERTY_ENABLE_LOGGING "persist.bluetooth.device_iot_config.enablelogging"
@@ -61,6 +64,15 @@ struct config_t;
 struct future_t;
 
 typedef bool (*compare_func)(const entry_t& first, const entry_t& second);
+
+extern enum ConfigSource device_iot_config_source;
+
+extern int device_iot_config_devices_loaded;
+extern char device_iot_config_time_created[TIME_STRING_LENGTH];
+
+extern std::mutex config_lock;  // protects operations on |config|.
+extern std::unique_ptr<config_t> config;
+extern alarm_t* config_timer;
 
 // config_lock is used by the callee in the following methods
 future_t* device_iot_config_module_init(void);

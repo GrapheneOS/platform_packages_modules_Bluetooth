@@ -305,6 +305,7 @@ static future_t* interop_clean_up(void) {
   return future_new_immediate(FUTURE_SUCCESS);
 }
 
+extern module_t interop_module;
 EXPORT_SYMBOL module_t interop_module = {
         .name = INTEROP_MODULE,
         .init = interop_init,

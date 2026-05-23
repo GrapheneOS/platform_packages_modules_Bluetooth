@@ -41,6 +41,7 @@
 #include "main/shim/le_advertising_manager.h"
 #include "stack/include/main_thread.h"
 
+extern const btgatt_callbacks_t* bt_gatt_callbacks;
 const btgatt_callbacks_t* bt_gatt_callbacks = NULL;
 
 /*******************************************************************************

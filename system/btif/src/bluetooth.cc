@@ -1230,6 +1230,7 @@ static void interop_database_add_remove_name(bool do_add, const char* feature_na
   }
 }
 
+extern bt_interface_t bluetoothInterface;
 EXPORT_SYMBOL bt_interface_t bluetoothInterface = {
         sizeof(bluetoothInterface),
 #ifdef TARGET_FLOSS

@@ -67,7 +67,6 @@ using bluetooth::vcp::internal::kControlPointOpcodeRelativeVolumeDown;
 using bluetooth::vcp::internal::kControlPointOpcodeRelativeVolumeUp;
 using bluetooth::vcp::internal::kControlPointOpcodeSetAbsoluteVolume;
 using bluetooth::vcp::internal::kControlPointOpcodeUnmute;
-using bluetooth::vcp::internal::kVolumeControlServiceUuid;
 using bluetooth::vcp::internal::kVolumeInputControlPointOpcodeMute;
 using bluetooth::vcp::internal::kVolumeInputControlPointOpcodeSetAutoGainMode;
 using bluetooth::vcp::internal::kVolumeInputControlPointOpcodeSetGain;
@@ -177,8 +176,8 @@ public:
   void OnGattConnected(tGATT_STATUS status, tCONN_ID connection_id, AppId /*app_id*/,
                        RawAddress address, tBT_TRANSPORT transport, uint16_t mtu) {
     bluetooth::log::debug("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", address,
-                         connection_id, bt_transport_text(transport), gatt_status_text(status),
-                         status);
+                          connection_id, bt_transport_text(transport), gatt_status_text(status),
+                          status);
 
     if (transport != BT_TRANSPORT_LE) {
       bluetooth::log::warn("Only LE connection is allowed (transport {})",
@@ -606,7 +605,7 @@ public:
 
     bluetooth::log::verbose("{}, len:{}", device->address, base::HexEncode(value, len));
     bluetooth::log::debug("{} id={:#x} offset: {:#x} counter: {:#x}", device->address, offset->id,
-                         offset->offset, offset->change_counter);
+                          offset->offset, offset->change_counter);
 
     if (!device->IsReady()) {
       bluetooth::log::debug("Device: {} is not ready yet.", device->address);
@@ -628,7 +627,7 @@ public:
 
     bluetooth::log::verbose("{}, data :{}", device->address, base::HexEncode(value, len));
     bluetooth::log::debug("{} id={:#x}, location={:#x}", device->address, offset->id,
-                         offset->location);
+                          offset->location);
 
     if (!device->IsReady()) {
       bluetooth::log::debug("Device: {} is not ready yet.", device->address);
@@ -745,7 +744,7 @@ public:
     }
 
     bluetooth::log::debug("{}, id={:#x}, descriptor: {}", device->address, input->id,
-                         input->description);
+                          input->description);
 
     if (!device->IsReady()) {
       return;
@@ -765,7 +764,7 @@ public:
     }
 
     bluetooth::log::debug("{}, Input Control Point write response handle {:#x}, status {:#x}",
-                         device->address, handle, status);
+                          device->address, handle, status);
     if (status == GATT_SUCCESS) {
       return;
     }
@@ -801,8 +800,8 @@ public:
 
     bluetooth::log::verbose("{}, len:{}", device->address, base::HexEncode(value, len));
     bluetooth::log::debug("{}, id={:#x} gain unit {:#x} gain min {:#x} gain max {:#x}",
-                         device->address, input->id, input->gain_settings.unit,
-                         input->gain_settings.min, input->gain_settings.max);
+                          device->address, input->id, input->gain_settings.unit,
+                          input->gain_settings.min, input->gain_settings.max);
     if (!device->IsReady()) {
       return;
     }
@@ -822,7 +821,7 @@ public:
     }
 
     bluetooth::log::debug("Offset Control Point write response handle {:#x} status: {:#x}", handle,
-                         static_cast<int>(status));
+                          static_cast<int>(status));
 
     /* TODO Design callback API to notify about changes */
   }
@@ -870,7 +869,7 @@ public:
     }
 
     bluetooth::log::debug("Successfully registered on ccc: 0x{:04x}, device: {}", handle,
-                         device->address);
+                          device->address);
 
     verify_device_ready(device, handle);
   }

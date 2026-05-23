@@ -47,7 +47,6 @@
 
 using bluetooth::Uuid;
 using namespace bluetooth;
-using stack::tGATT_REQ_CBACK;
 
 #define BLE_GATT_SVR_SUP_FEAT_EATT_BITMASK 0x01
 

@@ -59,10 +59,10 @@ const tL2CAP_APPL_INFO dyn_info = {gatt_l2cif_connect_ind_cback,
                                    NULL,
                                    NULL};
 
-void (*notify_pm_br_gatt_conn_open)(const RawAddress& bda) = nullptr;
-void (*notify_pm_br_gatt_conn_close)(const RawAddress& bda) = nullptr;
-void (*notify_pm_br_gatt_client_op)(const RawAddress& bda) = nullptr;
-void (*notify_pm_br_gatt_server_op)(const RawAddress& bda) = nullptr;
+static void (*notify_pm_br_gatt_conn_open)(const RawAddress& bda) = nullptr;
+static void (*notify_pm_br_gatt_conn_close)(const RawAddress& bda) = nullptr;
+static void (*notify_pm_br_gatt_client_op)(const RawAddress& bda) = nullptr;
+static void (*notify_pm_br_gatt_server_op)(const RawAddress& bda) = nullptr;
 
 void gatt_set_br_pm_callbacks(void (*open)(const RawAddress&), void (*close)(const RawAddress&),
                               void (*client)(const RawAddress&),

@@ -26,24 +26,13 @@
 #include <time.h>
 #include <unistd.h>
 
-#include <mutex>
 #include <string>
 
 #include "btcore/include/module.h"
 #include "btif/include/btif_common.h"
 #include "device/include/device_iot_config.h"
-#include "osi/include/alarm.h"
 #include "osi/include/config.h"
 #include "osi/include/future.h"
-
-extern enum ConfigSource device_iot_config_source;
-
-extern int device_iot_config_devices_loaded;
-extern char device_iot_config_time_created[TIME_STRING_LENGTH];
-
-extern std::mutex config_lock;  // protects operations on |config|.
-extern std::unique_ptr<config_t> config;
-extern alarm_t* config_timer;
 
 using namespace bluetooth;
 
@@ -171,6 +160,7 @@ future_t* device_iot_config_module_clean_up(void) {
   return future_new_immediate(FUTURE_SUCCESS);
 }
 
+extern module_t device_iot_config_module;
 EXPORT_SYMBOL module_t device_iot_config_module = {.name = DEVICE_IOT_CONFIG_MODULE,
                                                    .init = device_iot_config_module_init,
                                                    .start_up = device_iot_config_module_start_up,

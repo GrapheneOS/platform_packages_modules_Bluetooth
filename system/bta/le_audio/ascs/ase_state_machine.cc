@@ -65,7 +65,7 @@
 namespace bluetooth::le_audio {
 
 template <typename T>
-T& GetEventData(void* p_data) {
+static T& GetEventData(void* p_data) {
   return *static_cast<T*>(p_data);
 }
 

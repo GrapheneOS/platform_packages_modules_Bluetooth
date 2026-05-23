@@ -37,7 +37,6 @@
 #include "stack/include/avdt_api.h"
 
 using namespace bluetooth;
-using bluetooth::audio::a2dp::Status;
 
 void btif_a2dp_on_idle(const RawAddress& /*peer_addr*/, const A2dpType local_a2dp_type) {
   log::debug("Peer stream endpoint type:{}", btif_av_get_peer_sep(local_a2dp_type));
