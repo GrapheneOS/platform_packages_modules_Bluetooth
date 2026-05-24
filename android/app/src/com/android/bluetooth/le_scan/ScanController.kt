@@ -594,8 +594,14 @@ constructor(
         Log.d(TAG, header)
         app.scannerId = scannerId
         val type = app.type
-        if (type is ScannerApp.Type.Callback) {
-            type.linkToDeath(app.toString()) { post { onDeadScanClient(scannerId) } }
+        if (Flags.skipInternalScannerDeathRecipient()) {
+            if (type is ScannerApp.Type.Callback.External) {
+                type.linkToDeath(app.toString()) { post { onDeadScanClient(scannerId) } }
+            }
+        } else {
+            if (type is ScannerApp.Type.Callback) {
+                type.linkToDeath(app.toString()) { post { onDeadScanClient(scannerId) } }
+            }
         }
         dispatchStartScan(app)
     }
