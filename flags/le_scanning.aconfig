@@ -76,6 +76,16 @@ flag {
 }
 
 flag {
+    name: "skip_internal_scanner_death_recipient"
+    namespace: "bluetooth"
+    description: "Skips Binder death recipient registration ( linkToDeath ) for internal scanner clients"
+    bug: "516166588"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "enforce_correct_package_in_scan_binder"
     namespace: "bluetooth"
     description: "Enforces package ownership verification in the binder layer for LE scanning to prevent background thread crashes"
