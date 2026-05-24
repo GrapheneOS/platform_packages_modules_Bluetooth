@@ -148,6 +148,7 @@ android_library {
         "bluetooth_lint_rules",
     ],
     manifest: "LibAndroidManifest.xml",
+    enable_ksp: true,
 
     srcs: [
         ":statslog-bluetooth-java-gen",
