@@ -102,6 +102,7 @@ public class Metadata {
                 new LeAudioUnicastClientCodecPreferenceEntity();
     }
 
+    @NonNull
     public String getAddress() {
         return address;
     }
