@@ -158,21 +158,45 @@ class HeadsetClientAudioRoutePolicyTest {
     // Setting other defaults for the legacy method doesn't impact the policy
 
     @Test
-    fun testInit_setNonCallEstablishmentPolicies_dontImpactPolicy() {
-        setupPreconditions(
-            isWatch = false,
-            initialRouteEnabled = POLICY_ALLOWED,
-            connectingTimePolicy = POLICY_ALLOWED,
-            inBandRingtonePolicy = POLICY_NOT_ALLOWED,
-            forceEnabled = TRUE,
-        )
-
+    fun testInitConnectingTimePolicyAllowed() {
+        setupPreconditions(connectingTimePolicy = POLICY_ALLOWED)
         val policy = HeadsetClientAudioRoutePolicy(mockDevice, mockContext)
+        assertAudioPolicy(POLICY_ALLOWED, POLICY_ALLOWED, POLICY_UNCONFIGURED, policy)
+    }
 
-        assertThat(policy.isCallEstablishAllowed).isTrue()
-        assertThat(policy.isLegacyAudioRouteAllowed).isTrue()
+    @Test
+    fun testInitConnectingTimePolicyNotAllowed() {
+        setupPreconditions(connectingTimePolicy = POLICY_NOT_ALLOWED)
+        val policy = HeadsetClientAudioRoutePolicy(mockDevice, mockContext)
+        assertAudioPolicy(POLICY_ALLOWED, POLICY_NOT_ALLOWED, POLICY_UNCONFIGURED, policy)
+    }
+
+    @Test
+    fun testInitConnectingTimePolicyUnset() {
+        setupPreconditions(connectingTimePolicy = UNSET)
+        val policy = HeadsetClientAudioRoutePolicy(mockDevice, mockContext)
         assertAudioPolicy(POLICY_ALLOWED, POLICY_UNCONFIGURED, POLICY_UNCONFIGURED, policy)
-        assertAtCommand(POLICY_ALLOWED, POLICY_UNCONFIGURED, POLICY_UNCONFIGURED, policy)
+    }
+
+    @Test
+    fun testInitInBandRingtonePolicyAllowed() {
+        setupPreconditions(inBandRingtonePolicy = POLICY_ALLOWED)
+        val policy = HeadsetClientAudioRoutePolicy(mockDevice, mockContext)
+        assertAudioPolicy(POLICY_ALLOWED, POLICY_UNCONFIGURED, POLICY_ALLOWED, policy)
+    }
+
+    @Test
+    fun testInitInBandRingtonePolicyNotAllowed() {
+        setupPreconditions(inBandRingtonePolicy = POLICY_NOT_ALLOWED)
+        val policy = HeadsetClientAudioRoutePolicy(mockDevice, mockContext)
+        assertAudioPolicy(POLICY_ALLOWED, POLICY_UNCONFIGURED, POLICY_NOT_ALLOWED, policy)
+    }
+
+    @Test
+    fun testInitInBandRingtonePolicyUnset() {
+        setupPreconditions(inBandRingtonePolicy = UNSET)
+        val policy = HeadsetClientAudioRoutePolicy(mockDevice, mockContext)
+        assertAudioPolicy(POLICY_ALLOWED, POLICY_UNCONFIGURED, POLICY_UNCONFIGURED, policy)
     }
 
     // ---------------------------------------------------------------------------------------------

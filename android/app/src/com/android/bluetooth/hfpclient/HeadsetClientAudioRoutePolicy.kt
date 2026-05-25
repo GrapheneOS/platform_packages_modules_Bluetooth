@@ -106,13 +106,6 @@ class HeadsetClientAudioRoutePolicy(val device: BluetoothDevice, context: Contex
                 "bluetooth.headset_client.initial_audio_route.enabled",
                 !context.isWatch(),
             )
-
-        val initialPolicy = if (callEstablishAllowedDefault) POLICY_ALLOWED else POLICY_NOT_ALLOWED
-        audioPolicy =
-            BluetoothSinkAudioPolicy.Builder(audioPolicy)
-                .setCallEstablishPolicy(initialPolicy)
-                .build()
-
         connectingTimePolicyDefault =
             getAudioPolicySystemProp("bluetooth.headset_client.audio_policy.connecting_time.config")
         inBandRingtonePolicyDefault =
@@ -124,6 +117,19 @@ class HeadsetClientAudioRoutePolicy(val device: BluetoothDevice, context: Contex
                 "bluetooth.headset_client.audio_policy.force_enabled",
                 false,
             )
+
+        // Resolve the initial policy values (always set defaults if present)
+        val callEstablishPolicy =
+            if (callEstablishAllowedDefault) POLICY_ALLOWED else POLICY_NOT_ALLOWED
+        val connectingTimePolicy = connectingTimePolicyDefault
+        val inBandRingtonePolicy = inBandRingtonePolicyDefault
+
+        audioPolicy =
+            BluetoothSinkAudioPolicy.Builder(audioPolicy)
+                .setCallEstablishPolicy(callEstablishPolicy)
+                .setActiveDevicePolicyAfterConnection(connectingTimePolicy)
+                .setInBandRingtonePolicy(inBandRingtonePolicy)
+                .build()
     }
 
     // -------------------------------------------------------------------------------------------//
