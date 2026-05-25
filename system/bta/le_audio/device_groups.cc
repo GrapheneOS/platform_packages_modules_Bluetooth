@@ -72,6 +72,9 @@ using types::CisType;
 using types::DataPathState;
 using types::LeAudioContextType;
 
+static bool is_ipu_enabled_cached = false;
+static bool ipu_enabled_value = false;
+
 /* LeAudioDeviceGroup Class methods implementation */
 void LeAudioDeviceGroup::AddNode(const std::shared_ptr<LeAudioDevice>& leAudioDevice) {
   leAudioDevice->group_id_ = group_id_;
@@ -3191,6 +3194,15 @@ std::vector<int> LeAudioDeviceGroups::GetGroupsIds(void) const {
   }
 
   return result;
+}
+
+bool LeAudioDeviceGroup::IsIpuEnabled() {
+  if (!is_ipu_enabled_cached) {
+    ipu_enabled_value = com_android_bluetooth_flags_core_ipu_support() &&
+                        android::sysprop::bluetooth::LeAudio::ipu_enabled();
+    is_ipu_enabled_cached = true;
+  }
+  return ipu_enabled_value;
 }
 
 }  // namespace bluetooth::le_audio

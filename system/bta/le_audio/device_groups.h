@@ -492,6 +492,7 @@ public:
   bool IsIsoParameterUpdateSupported() const {
     return com_android_bluetooth_flags_core_ipu_support() && is_iso_parameter_update_supported_;
   }
+  static bool IsIpuEnabled();
 
 private:
   bool is_enabled_;
