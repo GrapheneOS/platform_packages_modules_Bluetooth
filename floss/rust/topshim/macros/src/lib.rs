@@ -6,7 +6,7 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::parse::{Parse, ParseStream, Parser, Result};
 use syn::token::Comma;
-use syn::{Block, Expr, FnArg, Ident, Pat, Path, Stmt, Token, Type, parse_macro_input};
+use syn::{Block, Expr, FnArg, Ident, Lit, Pat, Path, Stmt, Token, Type, parse_macro_input};
 
 /// Parsed structure for callback variant
 struct CbVariant {
@@ -125,7 +125,7 @@ pub fn cb_variant(input: TokenStream) -> TokenStream {
                 stmts.extend(quote! { let #ident = #to_type::from(#ident); });
             }
             args_debug_format.push("|{}|");
-            args_debug.extend(quote! { bt_logger::LoggerFormatter::log(&#ident), });
+            args_debug.extend(quote! { bt_logger::LazyLoggerArg(&#ident), });
             args.extend(quote! { #ident, });
         }
     }
@@ -133,10 +133,7 @@ pub fn cb_variant(input: TokenStream) -> TokenStream {
 
     let logger = parsed_cptr.logger.unwrap_or(
         syn::parse2(quote! {
-            bt_logger::Logger::Enable(
-                bt_logger::LoggerOptions::LogAll,
-                bt_logger::LoggerVerbosity::Verbose,
-            )
+            bt_logger::Logger::Enable(bt_logger::LoggerOptions::LogAll, log::Level::Debug)
         })
         .unwrap(),
     );
@@ -144,14 +141,12 @@ pub fn cb_variant(input: TokenStream) -> TokenStream {
     let cb_enum_str =
         cb_enum.segments.iter().map(|x| x.ident.to_string()).collect::<Vec<_>>().join("::");
     let dispatcher_str = quote!(#dispatcher).to_string();
+    let tag = format!("topshim in: {}: {}", dispatcher_str, cb_enum_str);
     let tokens = quote! {
         #[allow(clippy::too_many_arguments)]
         fn #ident(#params) {
             #stmts
-            let args_formatted = format!(#args_debug_format, #args_debug);
-            bt_logger::Logger::log(
-                #logger, "topshim in", #dispatcher_str, #cb_enum_str, args_formatted.as_str()
-            );
+            bt_logger::Logger::log(#logger, #tag, format_args!(#args_debug_format, #args_debug));
             (get_dispatchers()
                 .lock()
                 .expect("Couldn't lock dispatchers!")
@@ -411,7 +406,7 @@ pub fn gen_cxx_extern_trivial_tuple(_attr: TokenStream, item: TokenStream) -> To
 ///         ...
 ///     }
 ///
-///     #[log_topshim_out("Iface", Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Info))]
+///     #[log_topshim_out("Iface", Logger::Enable(LoggerOptions::LogAll, log::Level::Info))]
 ///     pub fn example_function2(&self) {
 ///         ...
 ///     }
@@ -434,15 +429,15 @@ pub fn log_topshim_out(attr: TokenStream, item: TokenStream) -> TokenStream {
             && let Pat::Ident(pat_ident) = &*typed.pat
         {
             let ident = pat_ident.ident.clone();
-            let type_ = if let Type::Reference(ty) = &*typed.ty {
-                // Remove reference (&) if it's not a reference of slice so we only need to
-                // implement LoggerFormatter for the owned one. Somehow we can't do the same for
-                // slices, so just keep it.
-                if let Type::Slice(_) = &*ty.elem { typed.ty.clone() } else { ty.elem.clone() }
+            // Remove reference (&) so we only need to implement LoggerFormatter for T but not &T.
+            // Slice is a special case that always requires a reference, so keep it.
+            if let Type::Reference(ty) = &*typed.ty
+                && !matches!(&*ty.elem, Type::Slice(_))
+            {
+                args.extend(quote! { bt_logger::LazyLoggerArg(#ident), });
             } else {
-                typed.ty.clone()
-            };
-            args.extend(quote! { <#type_ as bt_logger::LoggerFormatter>::log(&#ident), });
+                args.extend(quote! { bt_logger::LazyLoggerArg(&#ident), });
+            }
             args_format.push("|{}|");
         }
     }
@@ -451,24 +446,18 @@ pub fn log_topshim_out(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attrs =
         syn::punctuated::Punctuated::<Expr, Comma>::parse_separated_nonempty.parse(attr).unwrap();
     let Expr::Lit(intf_name) = &attrs[0] else { panic!("Interface name must be specified") };
+    let Lit::Str(intf_name) = &intf_name.lit else { panic!("Interface name must be a string") };
 
     let logger = if attrs.len() == 1 {
-        quote! {
-            bt_logger::Logger::Enable(
-                bt_logger::LoggerOptions::LogAll,
-                bt_logger::LoggerVerbosity::Verbose,
-            )
-        }
+        quote! { bt_logger::Logger::Enable(bt_logger::LoggerOptions::LogAll, log::Level::Debug) }
     } else {
         let logger = &attrs[1];
         quote! { #logger }
     };
 
-    let log_stmt = quote::quote! {
-        {
-            let log_string = format!(#args_format, #args);
-            bt_logger::Logger::log(#logger, "topshim out", #intf_name, #fn_name, log_string.as_str());
-        }
+    let tag = format!("topshim out: {}: {}", intf_name.value(), fn_name);
+    let log_stmt = quote! {
+        bt_logger::Logger::log(#logger, #tag, format_args!(#args_format, #args));
     };
     input.block.stmts.insert(0, syn::parse(log_stmt.into()).unwrap());
     quote! { #input }.into()

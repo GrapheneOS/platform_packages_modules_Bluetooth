@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use std::ffi::CString;
 
-use bt_logger::{Logger, LoggerOptions, LoggerVerbosity};
+use bt_logger::{Logger, LoggerOptions};
 use bt_logger_attr::LogUseDebug;
 use topshim_macros::{cb_variant, gen_cxx_extern_trivial, log_topshim_out};
 
@@ -919,35 +919,35 @@ cb_variant!(
     GattClientCb,
     gc_notify_cb -> GattClientCallbacks::Notify,
     i32, BtGattNotifyParams -> Box::<BtGattNotifyParams>,
-    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
 );
 
 cb_variant!(
     GattClientCb,
     gc_read_characteristic_cb -> GattClientCallbacks::ReadCharacteristic,
     i32, i32 -> GattStatus, BtGattReadParams -> Box::<BtGattReadParams>,
-    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
 );
 
 cb_variant!(
     GattClientCb,
     gc_write_characteristic_cb -> GattClientCallbacks::WriteCharacteristic,
     i32, i32 -> GattStatus, u16, &[u8] -> Vec::<u8>,
-    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
 );
 
 cb_variant!(
     GattClientCb,
     gc_read_descriptor_cb -> GattClientCallbacks::ReadDescriptor,
     i32, i32 -> GattStatus, BtGattReadParams -> Box::<BtGattReadParams>,
-    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
 );
 
 cb_variant!(
     GattClientCb,
     gc_write_descriptor_cb -> GattClientCallbacks::WriteDescriptor,
     i32, i32 -> GattStatus, u16, &[u8] -> Vec::<u8>,
-    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
 );
 
 cb_variant!(
@@ -978,7 +978,7 @@ cb_variant!(
     GattClientCb,
     gc_get_gatt_db_cb -> GattClientCallbacks::GetGattDb,
     i32, &[BtGattDbElement] -> Vec::<BtGattDbElement>,
-    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
 );
 
 cb_variant!(
@@ -1020,7 +1020,7 @@ cb_variant!(
     GattServerCb,
     gs_service_added_cb -> GattServerCallbacks::ServiceAdded,
     i32 -> GattStatus, i32, &[BtGattDbElement] -> Vec::<BtGattDbElement>,
-    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
 );
 
 cb_variant!(
@@ -1472,7 +1472,7 @@ impl GattClient {
 
     #[log_topshim_out(
         "GattClient",
-        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
     )]
     pub fn write_characteristic(
         &self,
@@ -1501,7 +1501,7 @@ impl GattClient {
 
     #[log_topshim_out(
         "GattClient",
-        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
     )]
     pub fn write_descriptor(
         &self,
@@ -1580,7 +1580,7 @@ impl GattServer {
 
     #[log_topshim_out(
         "GattServer",
-        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
     )]
     pub fn add_service(&self, server_if: i32, service: &[BtGattDbElement]) -> BtStatus {
         self.internal.add_service(server_if, service, service.len()).into()
@@ -1593,7 +1593,7 @@ impl GattServer {
 
     #[log_topshim_out(
         "GattServer",
-        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
     )]
     pub fn send_indication(
         &self,
@@ -1618,7 +1618,7 @@ impl GattServer {
     /// Send a GATT response to a request.
     #[log_topshim_out(
         "GattServer",
-        Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogMethodNameOnly, log::Level::Debug)
     )]
     pub fn send_response(
         &self,

@@ -20,6 +20,7 @@ dbus_projection = { path = "../dbus_projection" }
 dbus_macros = { path = "../dbus_projection/dbus_macros" }
 
 futures = "0.3.13"
+log = "0.4.14"
 num-traits = "0.2"
 shell-words = "1.1.0"
 tokio = { version = "1", features = ['bytes', 'fs', 'io-util', 'libc', 'macros', 'mio', 'net', 'rt', 'rt-multi-thread', 'sync', 'time', 'tokio-macros'] }

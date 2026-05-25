@@ -23,7 +23,7 @@ use btstack::socket_manager::{
 };
 use btstack::suspend::{ISuspend, ISuspendCallback, Suspend, SuspendType};
 
-use bt_logger::{Logger, LoggerOptions, LoggerVerbosity};
+use bt_logger::{Logger, LoggerOptions};
 
 use dbus::arg::RefArg;
 use dbus::nonblock::SyncConnection;
@@ -121,7 +121,7 @@ impl IBluetoothCallback for BluetoothCallbackDBus {
     fn on_discovering_changed(&mut self, discovering: bool) {
         dbus_generated!()
     }
-    #[dbus_method("OnSspRequest", Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose))]
+    #[dbus_method("OnSspRequest", Logger::Enable(LoggerOptions::LogAll, log::Level::Debug))]
     fn on_ssp_request(
         &mut self,
         remote_device: BluetoothDevice,
@@ -139,10 +139,7 @@ impl IBluetoothCallback for BluetoothCallbackDBus {
     fn on_pin_display(&mut self, remote_device: BluetoothDevice, pincode: String) {
         dbus_generated!()
     }
-    #[dbus_method(
-        "OnBondStateChanged",
-        Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose)
-    )]
+    #[dbus_method("OnBondStateChanged", Logger::Enable(LoggerOptions::LogAll, log::Level::Debug))]
     fn on_bond_state_changed(&mut self, status: u32, address: RawAddress, state: u32) {
         dbus_generated!()
     }
@@ -176,25 +173,19 @@ struct BluetoothConnectionCallbackDBus {}
 
 #[dbus_proxy_obj(BluetoothConnectionCallback, "org.chromium.bluetooth.BluetoothConnectionCallback")]
 impl IBluetoothConnectionCallback for BluetoothConnectionCallbackDBus {
-    #[dbus_method(
-        "OnDeviceConnected",
-        Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose)
-    )]
+    #[dbus_method("OnDeviceConnected", Logger::Enable(LoggerOptions::LogAll, log::Level::Debug))]
     fn on_device_connected(&mut self, remote_device: BluetoothDevice) {
         dbus_generated!()
     }
 
-    #[dbus_method(
-        "OnDeviceDisconnected",
-        Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose)
-    )]
+    #[dbus_method("OnDeviceDisconnected", Logger::Enable(LoggerOptions::LogAll, log::Level::Debug))]
     fn on_device_disconnected(&mut self, remote_device: BluetoothDevice) {
         dbus_generated!()
     }
 
     #[dbus_method(
         "OnDeviceConnectionFailed",
-        Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Verbose)
+        Logger::Enable(LoggerOptions::LogAll, log::Level::Debug)
     )]
     fn on_device_connection_failed(&mut self, remote_device: BluetoothDevice, status: BtStatus) {
         dbus_generated!()

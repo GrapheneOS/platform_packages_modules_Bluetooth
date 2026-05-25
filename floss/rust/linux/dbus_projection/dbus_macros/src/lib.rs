@@ -13,7 +13,9 @@ use std::path::Path;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::token::Comma;
-use syn::{Expr, FnArg, ImplItem, ItemImpl, ItemStruct, Meta, NestedMeta, Pat, ReturnType, Type};
+use syn::{
+    Expr, FnArg, ImplItem, ItemImpl, ItemStruct, Lit, Meta, NestedMeta, Pat, ReturnType, Type,
+};
 
 use crate::proc_macro::TokenStream;
 
@@ -39,14 +41,14 @@ fn debug_output_to_file(r#gen: &proc_macro2::TokenStream, filename: String) {
 ///
 /// Example:
 /// ```
-/// use bt_logger::{Logger, LoggerOptions, LoggerVerbosity};
+/// use bt_logger::{Logger, LoggerOptions};
 ///
 /// #[dbus_method("GetAdapterFoo")]
 /// fn get_adapter_foo(&mut self) {
 ///     dbus_generated!()
 /// }
 ///
-/// #[dbus_method("RegisterFoo", Logger::Enable(LoggerOptions::LogAll, LoggerVerbosity::Info))]
+/// #[dbus_method("RegisterFoo", Logger::Enable(LoggerOptions::LogAll, log::Level::Info))]
 /// fn register_foo(&mut self) {
 ///     dbus_generated!()
 /// }
@@ -162,10 +164,7 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
                 meta_list.nested[1].clone()
             } else {
                 let token = quote! {
-                    bt_logger::Logger::Enable(
-                        bt_logger::LoggerOptions::LogAll,
-                        bt_logger::LoggerVerbosity::Verbose,
-                    )
+                    bt_logger::Logger::Enable(bt_logger::LoggerOptions::LogAll, log::Level::Debug)
                 };
                 syn::parse2::<NestedMeta>(token).unwrap()
             };
@@ -225,9 +224,7 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
                             let #ident = #ident.unwrap();
                         };
 
-                        args_debug.extend(quote! {
-                            <#arg_type as bt_logger::LoggerFormatter>::log(&#ident),
-                        });
+                        args_debug.extend(quote! { bt_logger::LazyLoggerArg(&#ident), });
 
                         if !args_debug_format.is_empty() {
                             args_debug_format.push_str(", ");
@@ -250,9 +247,23 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
                 output_names = quote! { "out", };
             }
 
+            let Lit::Str(dbus_iface_name_str) = &dbus_iface_name.lit else {
+                panic!("Interface name must be a string");
+            };
+            let NestedMeta::Lit(Lit::Str(dbus_method_name_str)) = &dbus_method_name else {
+                panic!("DBus method name must be a string");
+            };
+            let tag = format!(
+                "dbus in: {}: {}",
+                dbus_iface_name_str.value(),
+                dbus_method_name_str.value()
+            );
             let debug = quote! {
-                let args_formatted = format!(#args_debug_format, #args_debug);
-                bt_logger::Logger::log(#dbus_logging, "dbus in", #dbus_iface_name, #dbus_method_name, args_formatted.as_str());
+                bt_logger::Logger::log(
+                    #dbus_logging,
+                    #tag,
+                    format_args!(#args_debug_format, #args_debug),
+                );
             };
 
             let method_call = match mixin_name {
@@ -811,30 +822,38 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
             let mut args_debug_format = String::new();
 
             for input in method.sig.inputs {
-                if let FnArg::Typed(ref typed) = input {
-                    let arg_type = &typed.ty;
-                    if let Pat::Ident(pat_ident) = &*typed.pat {
-                        let ident = pat_ident.ident.clone();
+                if let FnArg::Typed(typed) = &input
+                    && let Pat::Ident(pat_ident) = &*typed.pat
+                {
+                    let ident = pat_ident.ident.clone();
 
-                        method_args = quote! {
-                            #method_args DBusArg::to_dbus(#ident).unwrap(),
-                        };
+                    method_args.extend(quote! { DBusArg::to_dbus(#ident).unwrap(), });
+                    args_debug.extend(quote! { bt_logger::LazyLoggerArg(&#ident), });
 
-                        args_debug.extend(quote! {
-                            <#arg_type as bt_logger::LoggerFormatter>::log(&#ident),
-                        });
-
-                        if !args_debug_format.is_empty() {
-                            args_debug_format.push_str(", ");
-                        }
-                        args_debug_format.push_str("|{}|");
+                    if !args_debug_format.is_empty() {
+                        args_debug_format.push_str(", ");
                     }
+                    args_debug_format.push_str("|{}|");
                 }
             }
 
+            let Lit::Str(dbus_iface_name_str) = &dbus_iface_name.lit else {
+                panic!("Interface name must be a string");
+            };
+            let NestedMeta::Lit(Lit::Str(dbus_method_name_str)) = &dbus_method_name else {
+                panic!("DBus method name must be a string");
+            };
+            let tag = format!(
+                "dbus out: {}: {}",
+                dbus_iface_name_str.value(),
+                dbus_method_name_str.value()
+            );
             let debug = quote! {
-                let args_formatted = format!(#args_debug_format, #args_debug);
-                bt_logger::Logger::log(#dbus_logging, "dbus out", #dbus_iface_name, #dbus_method_name, args_formatted.as_str());
+                bt_logger::Logger::log(
+                    #dbus_logging,
+                    #tag,
+                    format_args!(#args_debug_format, #args_debug),
+                );
             };
 
             method_impls = quote! {

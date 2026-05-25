@@ -6,37 +6,42 @@ pub enum LoggerOptions {
     LogMethodNameOnly,
 }
 
-pub enum LoggerVerbosity {
-    Error,
-    Warn,
-    Info,
-    Verbose,
-}
-
 pub enum Logger {
-    Enable(LoggerOptions, LoggerVerbosity),
+    Enable(LoggerOptions, log::Level),
     Disable,
 }
 
 impl Logger {
-    pub fn log(logging: Logger, prefix: &str, iface_name: &str, func_name: &str, param: &str) {
+    pub fn log(logging: Logger, prefix: &str, param: std::fmt::Arguments) {
         match logging {
-            Self::Enable(option, verbosity) => {
-                let part_before_param = format!("{}: {}: {}", prefix, iface_name, func_name);
-                let output = match option {
-                    LoggerOptions::LogAll => format!("{}: {}", part_before_param, param),
-                    LoggerOptions::LogMethodNameOnly => part_before_param,
-                };
-
-                match verbosity {
-                    LoggerVerbosity::Error => log::error!("{}", output),
-                    LoggerVerbosity::Warn => log::warn!("{}", output),
-                    LoggerVerbosity::Info => log::info!("{}", output),
-                    LoggerVerbosity::Verbose => log::debug!("{}", output),
-                }
-            }
+            Self::Enable(option, verbosity) => match option {
+                LoggerOptions::LogAll => log::log!(verbosity, "{}: {}", prefix, param),
+                LoggerOptions::LogMethodNameOnly => log::log!(verbosity, "{}", prefix),
+            },
             Self::Disable => {}
         }
+    }
+}
+
+/// Holds a reference to T, and implements Display with LoggerFormatter::log.
+/// A typical usage is the combo with format_args!() and Logger::log() - format_args!() will only
+/// call fmt to the LazyLoggerArg when the log really needs to be print, so the below pattern makes
+/// sure that the String allocation is on demand.
+/// ```
+/// use bt_logger::{LazyLoggerArg, Logger, LoggerOptions};
+///
+/// let x = 35;
+/// let y = vec![String::from("abc")];
+/// Logger::log(
+///     Logger::Enable(LoggerOptions::LogAll, log::Level::Info),
+///     "TAG",
+///     format_args!("|{}|, |{}|", LazyLoggerArg(&x), LazyLoggerArg(&y)),
+/// );
+/// ```
+pub struct LazyLoggerArg<'a, T>(pub &'a T);
+impl<T: LoggerFormatter> std::fmt::Display for LazyLoggerArg<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}", LoggerFormatter::log(self.0))
     }
 }
 
