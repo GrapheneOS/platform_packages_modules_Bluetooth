@@ -54,17 +54,19 @@ constructor(
         val rendererConfig =
             VcpRendererConfig(
                 initialVolume = getStreamVolume(streamType),
-                initialMuteState =
-                    if (audioManager.isStreamMute(streamType)) MuteState.MUTED
-                    else MuteState.NOT_MUTED,
+                initialMuteState = getMuteState(streamType),
                 initialVolumeSettingPersisted = VolumeSettingPersisted.RESET_VOLUME_SETTING,
                 volumeStepSize = DEFAULT_VOLUME_STEP_SIZE,
             )
         nativeInterface.init(rendererConfig)
 
+        // TODO: use AudioManager.STREAM_MUTE_CHANGED_ACTION when available
         volumeReceiver =
-            adapterService.registerReceiver(looper, AudioManager.ACTION_VOLUME_CHANGED) { _, intent
-                ->
+            adapterService.registerReceiver(
+                looper,
+                AudioManager.ACTION_VOLUME_CHANGED,
+                "android.media.STREAM_MUTE_CHANGED_ACTION",
+            ) { _, intent ->
                 onReceiveIntent(intent)
             }
     }
@@ -98,16 +100,15 @@ constructor(
     }
 
     fun onVolumeStateChangeRequest(volume: Int, muteState: Int) {
-        val muteState =
+        val newMuteState =
             if (muteState == MuteState.MUTED.value) MuteState.MUTED else MuteState.NOT_MUTED
         val streamType = getCurrentStreamType()
         val currentVolume = getStreamVolume(streamType)
-        val currentMuteState =
-            if (audioManager.isStreamMute(streamType)) MuteState.MUTED else MuteState.NOT_MUTED
+        var currentMuteState = getMuteState(streamType)
 
         Log.i(
             TAG,
-            "onVolumeStateChangeRequest: volume=$volume, muteState=$muteState, " +
+            "onVolumeStateChangeRequest: volume=$volume, muteState=$newMuteState, " +
                 "streamType=$streamType, currentVolume=$currentVolume, " +
                 "currentMuteState=$currentMuteState",
         )
@@ -118,14 +119,17 @@ constructor(
             audioManager.setStreamVolume(streamType, newVolume, AudioManager.FLAG_SHOW_UI)
         }
 
-        if (muteState != currentMuteState) {
-            if (muteState == MuteState.MUTED) {
+        // Re-query currentMuteState as setStreamVolume may have muted or unmuted the stream
+        currentMuteState = getMuteState(streamType)
+
+        if (newMuteState != currentMuteState) {
+            if (newMuteState == MuteState.MUTED) {
                 audioManager.adjustStreamVolume(
                     streamType,
                     AudioManager.ADJUST_MUTE,
                     AudioManager.FLAG_SHOW_UI,
                 )
-            } else if (muteState == MuteState.NOT_MUTED) {
+            } else if (newMuteState == MuteState.NOT_MUTED) {
                 audioManager.adjustStreamVolume(
                     streamType,
                     AudioManager.ADJUST_UNMUTE,
@@ -148,22 +152,20 @@ constructor(
         val streamType = intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, -1)
         Log.d(TAG, "onReceiveIntent: intent=${intent.action}, streamType=$streamType")
         if (streamType == getCurrentStreamType()) {
-            updateVolumeState(streamType)
+            val volume = getStreamVolume(streamType)
+            val muteState = getMuteState(streamType)
+            updateVolumeState(volume, muteState)
         }
     }
 
-    private fun updateVolumeState(streamType: Int) {
-        val streamVolume = getStreamVolume(streamType)
-        val isMuted = audioManager.isStreamMute(streamType)
-        val muteState = if (isMuted) MuteState.MUTED else MuteState.NOT_MUTED
-
-        updateVolumeState(streamVolume, muteState)
-    }
-
     private fun getStreamVolume(streamType: Int): Int {
-        val streamVolume = audioManager.getStreamVolume(streamType)
+        val streamVolume = audioManager.getLastAudibleStreamVolume(streamType)
         val maxStreamVolume = audioManager.getStreamMaxVolume(streamType)
         return (streamVolume.toDouble() / maxStreamVolume * MAX_VOLUME).roundToInt()
+    }
+
+    private fun getMuteState(streamType: Int): MuteState {
+        return if (audioManager.isStreamMute(streamType)) MuteState.MUTED else MuteState.NOT_MUTED
     }
 
     private fun getCurrentStreamType(): Int {

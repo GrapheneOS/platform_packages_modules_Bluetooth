@@ -38,6 +38,7 @@ import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
@@ -76,7 +77,7 @@ class VcpRendererServiceTest {
         // Default behavior: Music stream, max vol 10, current vol 5, not muted
         doReturn(AudioManager.MODE_NORMAL).whenever(audioManager).mode
         doReturn(TEST_STREAM_MAX_VOL).whenever(audioManager).getStreamMaxVolume(any())
-        doReturn(TEST_STREAM_VOL).whenever(audioManager).getStreamVolume(any())
+        doReturn(TEST_STREAM_VOL).whenever(audioManager).getLastAudibleStreamVolume(any())
         doReturn(false).whenever(audioManager).isStreamMute(any())
 
         service = VcpRendererService(adapterService, looper.looper, nativeInterface)
@@ -98,7 +99,12 @@ class VcpRendererServiceTest {
         assertThat(config.initialMuteState).isEqualTo(MuteState.NOT_MUTED)
         assertThat(config.volumeStepSize).isEqualTo(DEFAULT_VOLUME_STEP_SIZE)
 
-        verify(adapterService).registerReceiver(any(), any(), anyOrNull(), any())
+        verify(adapterService).registerReceiver(any(), filterCaptor.capture(), anyOrNull(), any())
+
+        val filter = filterCaptor.firstValue
+        assertThat(filter.countActions()).isEqualTo(2)
+        assertThat(filter.hasAction(AudioManager.ACTION_VOLUME_CHANGED)).isTrue()
+        assertThat(filter.hasAction("android.media.STREAM_MUTE_CHANGED_ACTION")).isTrue()
     }
 
     @Test
@@ -160,8 +166,10 @@ class VcpRendererServiceTest {
 
     @Test
     fun onVolumeStateChangeRequest_unmute() {
-        // Currently muted
+        // Re-create service so that it's initialized as muted
         doReturn(true).whenever(audioManager).isStreamMute(any())
+        service = VcpRendererService(adapterService, looper.looper, nativeInterface)
+        service.isAvailable = true
 
         service.onVolumeStateChangeRequest(TEST_VOL, MuteState.NOT_MUTED.value)
 
@@ -188,6 +196,23 @@ class VcpRendererServiceTest {
             .setStreamVolume(eq(AudioManager.STREAM_MUSIC), eq(expectedSystemVolume), any())
         verify(audioManager)
             .adjustStreamVolume(eq(AudioManager.STREAM_MUSIC), eq(AudioManager.ADJUST_MUTE), any())
+    }
+
+    @Test
+    fun onVolumeStateChangeRequest_setStreamVolume_changesMuteState() {
+        val vcpVolume = 0
+        doAnswer {
+                doReturn(true).whenever(audioManager).isStreamMute(any())
+                null
+            }
+            .whenever(audioManager)
+            .setStreamVolume(eq(AudioManager.STREAM_MUSIC), eq(0), any())
+
+        service.onVolumeStateChangeRequest(vcpVolume, MuteState.MUTED.value)
+
+        verify(audioManager).setStreamVolume(eq(AudioManager.STREAM_MUSIC), eq(0), any())
+        // Since setStreamVolume muted the stream, adjustStreamVolume should not be called
+        verify(audioManager, never()).adjustStreamVolume(any(), any(), any())
     }
 
     @Test
@@ -222,10 +247,11 @@ class VcpRendererServiceTest {
 
         // Change system volume to 8
         val newSystemVolume = 8
-        doReturn(newSystemVolume).whenever(audioManager).getStreamVolume(AudioManager.STREAM_MUSIC)
+        doReturn(newSystemVolume).whenever(audioManager).getLastAudibleStreamVolume(any())
 
         val intent = Intent(AudioManager.ACTION_VOLUME_CHANGED)
         intent.putExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, AudioManager.STREAM_MUSIC)
+        intent.putExtra(AudioManager.EXTRA_VOLUME_STREAM_VALUE, newSystemVolume)
 
         receiver.onReceive(adapterService, intent)
 
@@ -244,6 +270,39 @@ class VcpRendererServiceTest {
         val intent = Intent(AudioManager.ACTION_VOLUME_CHANGED)
         // Default mode is NORMAL -> STREAM_MUSIC. Send STREAM_VOICE_CALL
         intent.putExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, AudioManager.STREAM_VOICE_CALL)
+
+        receiver.onReceive(adapterService, intent)
+
+        verify(nativeInterface, never()).updateVolumeState(any(), any())
+    }
+
+    @Test
+    fun volumeReceiver_onMuteChanged_updatesNative() {
+        verify(adapterService)
+            .registerReceiver(receiverCaptor.capture(), filterCaptor.capture(), anyOrNull(), any())
+        val receiver = receiverCaptor.firstValue
+
+        doReturn(true).whenever(audioManager).isStreamMute(eq(AudioManager.STREAM_MUSIC))
+        val intent = Intent("android.media.STREAM_MUTE_CHANGED_ACTION")
+        intent.putExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, AudioManager.STREAM_MUSIC)
+        intent.putExtra("android.media.EXTRA_STREAM_VOLUME_MUTED", true)
+
+        receiver.onReceive(adapterService, intent)
+
+        // Volume is still 5 (default mock), but muted
+        verify(nativeInterface).updateVolumeState(eq(TEST_VOL), eq(MuteState.MUTED))
+    }
+
+    @Test
+    fun volumeReceiver_wrongStreamMute_doesNotUpdate() {
+        verify(adapterService)
+            .registerReceiver(receiverCaptor.capture(), filterCaptor.capture(), anyOrNull(), any())
+        val receiver = receiverCaptor.firstValue
+
+        val intent = Intent("android.media.STREAM_MUTE_CHANGED_ACTION")
+        // Default mode is NORMAL -> STREAM_MUSIC. Send STREAM_VOICE_CALL
+        intent.putExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, AudioManager.STREAM_VOICE_CALL)
+        intent.putExtra("android.media.EXTRA_STREAM_VOLUME_MUTED", true)
 
         receiver.onReceive(adapterService, intent)
 
