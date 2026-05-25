@@ -557,9 +557,8 @@ TEST_F(VcsTest, UpdateVolumeStateNotifies) {
   // When client subscribes, it should get an immediate notification with the
   // current value.
   std::vector<uint8_t> expected_val = {
-    svc_desc_.initial_volume, 
-    static_cast<uint8_t>(svc_desc_.initial_mute_state), 
-    0 // Initial counter
+          svc_desc_.initial_volume, static_cast<uint8_t>(svc_desc_.initial_mute_state),
+          0  // Initial counter
   };
   EXPECT_CALL(gatt_server_interface_,
               HandleValueNotification(_, _, ElementsAreArray(expected_val)));
@@ -605,9 +604,8 @@ TEST_F(VcsTest, UpdateVolumeStateSameValue) {
 
   // 2. Update with same volume, different mute state - expect notification and counter increment
   std::vector<uint8_t> notified_value = {
-    svc_desc_.initial_volume, 
-    static_cast<uint8_t>(MuteState::kMuted), 
-    1 // Counter incremented
+          svc_desc_.initial_volume, static_cast<uint8_t>(MuteState::kMuted),
+          1  // Counter incremented
   };
   EXPECT_CALL(gatt_server_interface_,
               HandleValueNotification(_, _, ElementsAreArray(notified_value)))
@@ -618,9 +616,8 @@ TEST_F(VcsTest, UpdateVolumeStateSameValue) {
   // 3. Update with different volume, same mute state - expect notification and counter increment
   uint8_t new_volume = svc_desc_.initial_volume + 1;
   notified_value = {
-    new_volume, 
-    static_cast<uint8_t>(MuteState::kMuted), 
-    2 // Counter incremented again
+          new_volume, static_cast<uint8_t>(MuteState::kMuted),
+          2  // Counter incremented again
   };
   EXPECT_CALL(gatt_server_interface_,
               HandleValueNotification(_, _, ElementsAreArray(notified_value)))
@@ -737,6 +734,70 @@ TEST_F(VcsTest, UpdateVolumeFlagsNotifies) {
   // Update with the same flags - expect NO notification
   EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
   vcs_->UpdateVolumeFlags(flags);
+}
+
+TEST_F(VcsTest, UpdateVolumeStateAutomaticallyUpdatesVolumeFlags) {
+  auto test_dev = GetTestAddress(0x10);
+  InjectGattConnectedEvent(test_dev);
+
+  // Client subscribes to Volume State notifications
+  EXPECT_CALL(gatt_server_interface_, SendRsp(_, _, GATT_SUCCESS, _));
+  EXPECT_CALL(gatt_server_interface_,
+              HandleValueNotification(
+                      _, _,
+                      ElementsAre(svc_desc_.initial_volume,
+                                  static_cast<uint8_t>(svc_desc_.initial_mute_state), 0)));
+  InjectCccDescriptorWriteRequest(test_dev, uuid::kVolumeStateUuid, GATT_CLT_CONFIG_NOTIFICATION);
+  Mock::VerifyAndClearExpectations(&gatt_server_interface_);
+
+  // Client subscribes to Volume Flags notifications
+  EXPECT_CALL(gatt_server_interface_, SendRsp(_, _, GATT_SUCCESS, _));
+  // Initial notification: Volume Flags is 0 (kResetVolumeSetting)
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, ElementsAre(0)));
+  InjectCccDescriptorWriteRequest(test_dev, uuid::kVolumeFlagsUuid, GATT_CLT_CONFIG_NOTIFICATION);
+  Mock::VerifyAndClearExpectations(&gatt_server_interface_);
+
+  // Update volume state to a different volume - should automatically set
+  // Volume_Setting_Persisted flag to USER_SET_VOLUME_SETTING (1) and notify.
+  // Under qualification spec, Volume State notification MUST be sent before Volume Flags
+  // notification.
+  {
+    testing::InSequence s;
+    // 1. Volume State Notification: new volume, not muted, counter 1
+    EXPECT_CALL(gatt_server_interface_,
+                HandleValueNotification(_, _,
+                                        ElementsAre(svc_desc_.initial_volume + 1,
+                                                    static_cast<uint8_t>(MuteState::kNotMuted), 1)))
+            .WillOnce(Return(GATT_SUCCESS));
+    // 2. Volume Flags Notification: persistent flag is true (1)
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, ElementsAre(1)))
+            .WillOnce(Return(GATT_SUCCESS));
+  }
+
+  vcs_->UpdateVolumeState(svc_desc_.initial_volume + 1, MuteState::kNotMuted);
+  Mock::VerifyAndClearExpectations(&gatt_server_interface_);
+
+  // Update volume state to yet another volume - since the flag is already
+  // USER_SET_VOLUME_SETTING, no notification is expected on Volume Flags.
+  // We still expect Volume State notification.
+  EXPECT_CALL(gatt_server_interface_,
+              HandleValueNotification(_, _,
+                                      ElementsAre(svc_desc_.initial_volume + 2,
+                                                  static_cast<uint8_t>(MuteState::kNotMuted), 2)))
+          .WillOnce(Return(GATT_SUCCESS));
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, ElementsAre(_))).Times(0);
+  vcs_->UpdateVolumeState(svc_desc_.initial_volume + 2, MuteState::kNotMuted);
+  Mock::VerifyAndClearExpectations(&gatt_server_interface_);
+
+  // Update mute state with same volume - no notification is expected on Volume Flags.
+  // We still expect Volume State notification.
+  EXPECT_CALL(gatt_server_interface_,
+              HandleValueNotification(_, _,
+                                      ElementsAre(svc_desc_.initial_volume + 2,
+                                                  static_cast<uint8_t>(MuteState::kMuted), 3)))
+          .WillOnce(Return(GATT_SUCCESS));
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, ElementsAre(_))).Times(0);
+  vcs_->UpdateVolumeState(svc_desc_.initial_volume + 2, MuteState::kMuted);
 }
 
 TEST_F(VcsTest, DumpNoCrash) {
