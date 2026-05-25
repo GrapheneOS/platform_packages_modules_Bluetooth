@@ -251,6 +251,8 @@ public:
     kFlagStarting = 0x4,             // Local START in progress; stack is waiting for response
     kFlagStopping = 0x8,             // Local STOP/CLOSE in progress; stack is waiting for response
     kFlagPendingReconfigure = 0x10,  // Reconfig pending, waiting for START process to finished
+    kFlagReconfiguring = 0x20,       // Reconfiguring is active, stack is waiting for response
+    kFlagPendingStart = 0x40,        // START pending, waiting for Reconfig process to finish
   };
   static constexpr uint64_t kTimeoutAvOpenOnRcMs = 2 * 1000;  // 2s
 
@@ -1116,6 +1118,18 @@ std::string BtifAvPeer::FlagsToString() const {
       result += "|";
     }
     result += "PENDING_RECONFIGURE";
+  }
+  if (flags_ & BtifAvPeer::kFlagReconfiguring) {
+    if (!result.empty()) {
+      result += "|";
+    }
+    result += "RECONFIGURING";
+  }
+  if (flags_ & BtifAvPeer::kFlagPendingStart) {
+    if (!result.empty()) {
+      result += "|";
+    }
+    result += "PENDING_START";
   }
   if (result.empty()) {
     result = "None";
@@ -2230,7 +2244,7 @@ void BtifAvStateMachine::StateOpened::OnEnter() {
   log::info("state=Opened peer={}", peer_.PeerAddress());
 
   peer_.ClearFlags(BtifAvPeer::kFlagSuspending | BtifAvPeer::kFlagStarting |
-                   BtifAvPeer::kFlagStopping);
+                   BtifAvPeer::kFlagStopping | BtifAvPeer::kFlagPendingStart);
 
   // Set the active peer if the first connected device.
   // NOTE: This should be done only if we are A2DP Sink, because the A2DP Sink
@@ -2248,7 +2262,7 @@ void BtifAvStateMachine::StateOpened::OnEnter() {
 void BtifAvStateMachine::StateOpened::OnExit() {
   log::info("state=Opened peer={}", peer_.PeerAddress());
 
-  peer_.ClearFlags(BtifAvPeer::kFlagStarting);
+  peer_.ClearFlags(BtifAvPeer::kFlagStarting | BtifAvPeer::kFlagPendingStart);
 }
 
 bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_data) {
@@ -2281,8 +2295,19 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
         peer_.SetUseLatencyMode(p_start_steam_req->use_latency_mode);
       }
 
-      BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
-      peer_.SetFlags(BtifAvPeer::kFlagStarting);
+      if (com_android_bluetooth_flags_a2dp_defer_start_during_reconfig()) {
+        if (peer_.CheckFlags(BtifAvPeer::kFlagReconfiguring)) {
+          log::info("Peer {} : avdtp is in re-configuration, deferring BTA_AvStart",
+                    peer_.PeerAddress());
+          peer_.SetFlags(BtifAvPeer::kFlagPendingStart);
+        } else {
+          peer_.SetFlags(BtifAvPeer::kFlagStarting);
+          BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
+        }
+      } else {
+        BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
+        peer_.SetFlags(BtifAvPeer::kFlagStarting);
+      }
     } break;
 
     // Event sent by lower layer to indicate that the AVDTP stream is started.
@@ -2383,12 +2408,22 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
                                    BtifStatus(), BTA_AV_SUCCESS,
                                    peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
       // Change state to Idle, send acknowledgement if start is pending
-      if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
-        log::warn("Peer {} : failed pending start request", peer_.PeerAddress());
-        bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
-        // Pending start flag will be cleared when exit current state
-      } else if (peer_.IsActivePeer()) {
-        btif_a2dp_on_stopped(nullptr, peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
+      if (com_android_bluetooth_flags_a2dp_defer_start_during_reconfig()) {
+        if (peer_.CheckFlags(BtifAvPeer::kFlagStarting | BtifAvPeer::kFlagPendingStart)) {
+          log::warn("Peer {} : failed pending start request", peer_.PeerAddress());
+          bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
+          // Pending start flag will be cleared when exit current state
+        } else if (peer_.IsActivePeer()) {
+          btif_a2dp_on_stopped(nullptr, peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
+        }
+      } else {
+        if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
+          log::warn("Peer {} : failed pending start request", peer_.PeerAddress());
+          bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
+          // Pending start flag will be cleared when exit current state
+        } else if (peer_.IsActivePeer()) {
+          btif_a2dp_on_stopped(nullptr, peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
+        }
       }
 
       // Inform the application that we are disconnected
@@ -2402,16 +2437,33 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       log::info("Peer {} : event={} status={} restart_output={} flags={}",
                 peer_.PeerAddress(), event, p_av->reconfig.status,
                 p_av->reconfig.restart_output, peer_.FlagsToString());
+      peer_.ClearFlags(BtifAvPeer::kFlagReconfiguring);
       if (!p_av->reconfig.restart_output) {
         log::info("Peer {} : reconfiguration without stream restart", peer_.PeerAddress());
+        if (peer_.CheckFlags(BtifAvPeer::kFlagPendingStart)) {
+          log::info("Peer {} : Reconfig done - executing deferred BTA_AvStart(0x{:x})",
+                    peer_.PeerAddress(), peer_.BtaHandle());
+          peer_.ClearFlags(BtifAvPeer::kFlagPendingStart);
+          peer_.SetFlags(BtifAvPeer::kFlagStarting);
+          BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
+        }
         break;
       }
+
       if (p_av->reconfig.status != BTA_AV_SUCCESS) {
         log::warn("Peer {} : failed reconfiguration", peer_.PeerAddress());
-        if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
-          log::error("Peer {} : cannot proceed to do AvStart", peer_.PeerAddress());
-          peer_.ClearFlags(BtifAvPeer::kFlagStarting);
-          bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
+        if (com_android_bluetooth_flags_a2dp_defer_start_during_reconfig()) {
+          if (peer_.CheckFlags(BtifAvPeer::kFlagStarting | BtifAvPeer::kFlagPendingStart)) {
+            log::error("Peer {} : cannot proceed to do AvStart", peer_.PeerAddress());
+            peer_.ClearFlags(BtifAvPeer::kFlagStarting | BtifAvPeer::kFlagPendingStart);
+            bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
+          }
+        } else {
+          if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
+            log::error("Peer {} : cannot proceed to do AvStart", peer_.PeerAddress());
+            peer_.ClearFlags(BtifAvPeer::kFlagStarting);
+            bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
+          }
         }
         if (peer_.IsSink()) {
           btif_av_source_disconnect(peer_.PeerAddress());
@@ -2427,17 +2479,29 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
         std::promise<void> peer_ready_promise;
         std::future<void> peer_ready_future = peer_ready_promise.get_future();
 
-        // The stream may not be restarted without an explicit request from the
-        // Bluetooth Audio HAL. Any start request that was pending before the
-        // reconfiguration is invalidated when the session is ended.
-        peer_.ClearFlags(BtifAvPeer::kFlagStarting);
+        if (!com_android_bluetooth_flags_a2dp_defer_start_during_reconfig()) {
+          // The stream may not be restarted without an explicit request from the
+          // Bluetooth Audio HAL. Any start request that was pending before the
+          // reconfiguration is invalidated when the session is ended.
+          peer_.ClearFlags(BtifAvPeer::kFlagStarting);
+        }
 
         btif_a2dp_source_start_session(peer_.PeerAddress(), std::move(peer_ready_promise));
       }
-      if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
-        log::info("Peer {} : Reconfig done - calling BTA_AvStart(0x{:x})", peer_.PeerAddress(),
-                  peer_.BtaHandle());
-        BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
+      if (com_android_bluetooth_flags_a2dp_defer_start_during_reconfig()) {
+        if (peer_.CheckFlags(BtifAvPeer::kFlagPendingStart)) {
+          log::info("Peer {} : Reconfig done - executing deferred BTA_AvStart(0x{:x})",
+                    peer_.PeerAddress(), peer_.BtaHandle());
+          peer_.ClearFlags(BtifAvPeer::kFlagPendingStart);
+          peer_.SetFlags(BtifAvPeer::kFlagStarting);
+          BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
+        }
+      } else {
+        if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
+          log::info("Peer {} : Reconfig done - calling BTA_AvStart(0x{:x})", peer_.PeerAddress(),
+                    peer_.BtaHandle());
+          BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
+        }
       }
       break;
 
@@ -2497,6 +2561,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
 
       const std::vector<btav_a2dp_codec_config_t> codec_preferences = {codec_config};
       std::promise<void> peer_ready_promise;
+      peer_.SetFlags(BtifAvPeer::kFlagReconfiguring);
       btif_av_source.UpdateCodecConfig(peer_.PeerAddress(), codec_preferences,
                                        std::move(peer_ready_promise));
     } break;
@@ -2519,6 +2584,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
         if (btif_av_source.Enabled()) {
           auto req_data = peer_.GetReconfigureStreamData();
           if (req_data) {
+            peer_.SetFlags(BtifAvPeer::kFlagReconfiguring);
             btif_av_source.UpdateCodecConfig(peer_.PeerAddress(),
                                              req_data.value().codec_preferences,
                                              std::move(req_data.value().reconf_ready_promise));
@@ -2725,6 +2791,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
       log::info("Peer {} : event={} status={} restart_output={} flags={}",
                 peer_.PeerAddress(), event, p_av->reconfig.status,
                 p_av->reconfig.restart_output, peer_.FlagsToString());
+      peer_.ClearFlags(BtifAvPeer::kFlagReconfiguring);
       break;
 
     case BTIF_AV_OFFLOAD_START_REQ_EVT:
@@ -2790,6 +2857,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
 
         const std::vector<btav_a2dp_codec_config_t> codec_preferences = {codec_config};
         std::promise<void> peer_ready_promise;
+        peer_.SetFlags(BtifAvPeer::kFlagReconfiguring);
         btif_av_source.UpdateCodecConfig(peer_.PeerAddress(), codec_preferences,
                                          std::move(peer_ready_promise));
       }
@@ -2804,6 +2872,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
       if (btif_av_source.Enabled()) {
         auto req_data = peer_.GetReconfigureStreamData();
         if (req_data) {
+          peer_.SetFlags(BtifAvPeer::kFlagReconfiguring);
           btif_av_source.UpdateCodecConfig(peer_.PeerAddress(), req_data.value().codec_preferences,
                                            std::move(req_data.value().reconf_ready_promise));
         }
