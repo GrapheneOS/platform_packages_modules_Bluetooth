@@ -88,10 +88,11 @@ public:
   } cig;
 
   bool IsGroupConfiguredTo(const types::AudioSetConfiguration& cfg) {
-    if (!stream_conf.conf) {
+    auto active_config = GetActiveConfiguration();
+    if (!active_config) {
       return false;
     }
-    return cfg == *stream_conf.conf;
+    return cfg == *active_config;
   }
 
   /* Current configuration strategy - recalculated on demand */

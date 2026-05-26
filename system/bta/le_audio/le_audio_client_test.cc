@@ -17996,7 +17996,8 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_thenSwitchBackToUnidi
     Mock::VerifyAndClearExpectations(&mock_state_machine_);
 
     log::debug("Check if configuration is bidirectional");
-    auto directions = group->GetActiveConfiguration()->getDirections();
+    auto directions =
+            group->GetCachedConfiguration(group->GetConfigurationContextType())->getDirections();
     ASSERT_TRUE(directions.sink);
     ASSERT_TRUE(directions.source);
 
@@ -18017,7 +18018,8 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_thenSwitchBackToUnidi
     SyncOnMainLoop();
 
     log::debug("Check if configuration is unidirectional");
-    directions = group->GetActiveConfiguration()->getDirections();
+    directions =
+            group->GetCachedConfiguration(group->GetConfigurationContextType())->getDirections();
     ASSERT_TRUE(directions.sink);
     ASSERT_FALSE(directions.source);
 

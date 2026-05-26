@@ -1265,7 +1265,7 @@ public:
             .vendor_codec_id = 0x0000};
     log::info("DSA mode used: {}", static_cast<int>(group->dsa_.mode));
 
-    auto config = group->stream_conf.conf;
+    auto config = group->GetActiveConfiguration();
     log::assert_that(config.get() != nullptr, "No valid active group configuration!");
 
     if (config->hasDsaBackChannel()) {
@@ -1869,7 +1869,7 @@ private:
 
           log::info("Device found with support for selected DsaMode");
           group->dsa_.active = true;
-          auto config = group->stream_conf.conf;
+          auto config = group->GetActiveConfiguration();
           log::assert_that(config.get() != nullptr, "No valid active group configuration!");
 
           if (config->hasDsaBackChannel()) {

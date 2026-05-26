@@ -2607,17 +2607,19 @@ TEST_F(StateMachineTest, testConfigureCodecSingleFb2) {
   ASSERT_TRUE(is_fb2_passed_as_sink_requirement);
 
   /* Make sure that data interval is based on the codec frame blocks count */
-  auto data_interval = group->GetActiveConfiguration()->confs.sink.at(0).codec.GetDataIntervalUs();
-  ASSERT_EQ(data_interval, group->GetActiveConfiguration()
+  auto data_interval = group->GetCachedConfiguration(group->GetConfigurationContextType())
+                               ->confs.sink.at(0)
+                               .codec.GetDataIntervalUs();
+  ASSERT_EQ(data_interval, group->GetCachedConfiguration(group->GetConfigurationContextType())
                                            ->confs.sink.at(0)
                                            .codec.params.GetAsCoreCodecConfig()
                                            .GetFrameDurationUs() *
                                    codec_frame_blocks_per_sdu_);
 
   /* Verify CIG parameters */
-  auto channel_count =
-          group->GetActiveConfiguration()->confs.sink.at(0).codec.GetChannelCountPerIsoStream();
-  auto frame_octets = group->GetActiveConfiguration()->confs.sink.at(0).codec.GetOctetsPerFrame();
+  auto current_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
+  auto channel_count = current_config->confs.sink.at(0).codec.GetChannelCountPerIsoStream();
+  auto frame_octets = current_config->confs.sink.at(0).codec.GetOctetsPerFrame();
   ASSERT_NE(last_cig_params_.cis_cfgs.size(), 0lu);
   ASSERT_EQ(last_cig_params_.sdu_interval_c_to_p, data_interval);
   ASSERT_EQ(last_cig_params_.cis_cfgs.at(0).max_sdu_size_c_to_p,
@@ -3483,7 +3485,7 @@ TEST_F(StateMachineTest, testStreamMultipleMedia_OneMemberHasNoAsesAndNotConnect
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   // Validate direcions
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -3546,7 +3548,7 @@ TEST_F(StateMachineTest, testStreamSingleConversational_TwsWithTwoBidirectional)
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   // Validate direcions
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -9059,7 +9061,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_enableOnlyRemoteSinkFirst) {
   VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -9135,7 +9137,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_enableOnlyRemoteSourceFirst) {
   VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -9215,7 +9217,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSink) {
   VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -9310,7 +9312,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSource) {
   VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -9409,7 +9411,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndReleaseSource) {
   ASSERT_NE(streaming_contexts.source, types::AudioContexts());
 
   log::debug("Make sure both directions are configured");
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -9508,7 +9510,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_QuickDisableAndEnableSink) {
   VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -9588,7 +9590,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_QuickDisableAndEnableSource) {
   VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(sink_is_enabled);
@@ -12660,7 +12662,7 @@ TEST_F(StateMachineTest, testStreamMultipleDsa) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   // Check if the config has DSA channel configuration
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   ASSERT_TRUE(group_config->hasDsaBackChannel());
 
@@ -12770,8 +12772,8 @@ TEST_F(StateMachineTest, testReconfigureWhileCreatingStreamWithDsa) {
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
 
-  /* When group is configured, the applied configuration is group->stream_conf.conf and it might
-   * happen that cached configuration is removed */
+  /* When group is configured, the applied configuration is returned by GetActiveConfiguration() and
+   * it might happen that cached configuration is removed */
 
   log::info("Simulate cached configuration is cleared.");
   group->InvalidateCachedConfigurations(context_type);
@@ -12784,7 +12786,7 @@ TEST_F(StateMachineTest, testReconfigureWhileCreatingStreamWithDsa) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   // Check if the config has DSA channel configuration
-  auto group_config = group->stream_conf.conf;
+  auto group_config = group->GetActiveConfiguration();
   ASSERT_NE(group_config, nullptr);
   ASSERT_TRUE(group_config->hasDsaBackChannel());
 
@@ -13345,7 +13347,7 @@ TEST_F(StateMachineTest, testReconfigureFromMediaToConversationalBeforeCigWasCre
   SyncOnMainLoop();
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
 
-  auto group_config = group->GetActiveConfiguration();
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [media_sink_is_enabled, media_source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(media_sink_is_enabled);
@@ -13358,7 +13360,7 @@ TEST_F(StateMachineTest, testReconfigureFromMediaToConversationalBeforeCigWasCre
                          {.sink = {}, .source = {}});
   SyncOnMainLoop();
 
-  group_config = group->GetActiveConfiguration();
+  group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
   ASSERT_NE(group_config, nullptr);
   auto [conv_sink_is_enabled, conv_source_is_enabled] = group_config->getDirections();
   ASSERT_TRUE(conv_sink_is_enabled);

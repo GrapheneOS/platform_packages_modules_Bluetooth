@@ -5753,19 +5753,19 @@ public:
         return;
       }
 
-      auto active_configuration = group->GetActiveConfiguration();
-      if (!active_configuration) {
+      auto current_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
+      if (!current_config) {
         /* Nothing to do, return */
         return;
       }
-      /* If active configuration is still cached, check if it does not need to be flushed so Audio
+      /* If current configuration is still cached, check if it does not need to be flushed so Audio
        * HAL can provide new one. This is needed e.g. when Audio HAL decides to change number of
        * directions for specific context type.*/
 
-      auto [sink, source] = active_configuration->getDirections();
-      bool is_active_bidirectional = sink && source;
+      auto [sink, source] = current_config->getDirections();
+      bool is_bidirectional = sink && source;
       log::verbose("configuration_context_type_: {}, is bidirectional {}",
-                   ToString(configuration_context_type_), is_active_bidirectional);
+                   ToString(configuration_context_type_), is_bidirectional);
 
       auto [new_context_type, new_expected_metadata] =
               audioContextTypeManager_->GetAudioContextsForTheGroup(
@@ -5779,9 +5779,9 @@ public:
                    is_new_bidirectional);
 
       if (configuration_context_type_ == new_context_type &&
-          is_active_bidirectional != is_new_bidirectional) {
+          is_bidirectional != is_new_bidirectional) {
         log::info("Clearing cache for {} which is changing from {} to {} directional",
-                  ToString(new_context_type), is_active_bidirectional ? "bi" : "uni",
+                  ToString(new_context_type), is_bidirectional ? "bi" : "uni",
                   is_new_bidirectional ? "bi" : "uni");
         group->InvalidateCachedConfigurations(new_context_type);
       }

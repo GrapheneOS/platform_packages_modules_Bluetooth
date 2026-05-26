@@ -236,11 +236,11 @@ bool LeAudioDeviceGroup::Activate(LeAudioContextType context_type,
    */
   BidirectionalPair<bool> directions_allowed_to_activate = {.sink = true, .source = true};
   if (com_android_bluetooth_flags_leaudio_game_handling_fixes()) {
-    auto active_configuration = GetActiveConfiguration();
-    if (active_configuration == nullptr) {
+    auto current_config = GetCachedConfiguration(GetConfigurationContextType());
+    if (current_config == nullptr) {
       return false;
     }
-    directions_allowed_to_activate = active_configuration->getDirections();
+    directions_allowed_to_activate = current_config->getDirections();
   }
 
   for (auto leAudioDevice : leAudioDevices_) {
@@ -825,12 +825,12 @@ uint8_t LeAudioDeviceGroup::GetSCA(void) const {
 }
 
 uint8_t LeAudioDeviceGroup::GetPacking(void) const {
-  if (stream_conf.conf) {
-    log::info("packing type: {}",
-              stream_conf.conf->packing == bluetooth::hci::kIsoCigPackingSequential
-                      ? "Sequential"
-                      : "Interleaved");
-    return stream_conf.conf->packing;
+  auto active_config = GetActiveConfiguration();
+  if (active_config) {
+    log::info("packing type: {}", active_config->packing == bluetooth::hci::kIsoCigPackingSequential
+                                          ? "Sequential"
+                                          : "Interleaved");
+    return active_config->packing;
   }
 
   if (android::sysprop::bluetooth::LeAudio::iso_interleaved_packing_enabled()) {
@@ -1118,12 +1118,13 @@ BidirectionalPair<bool> LeAudioDeviceGroup::GetDirectionSupport(
 }
 
 BidirectionalPair<bool> LeAudioDeviceGroup::GetConfiguredDirections(void) {
-  if (stream_conf.conf == nullptr) {
+  auto active_config = GetActiveConfiguration();
+  if (active_config == nullptr) {
     log::info("group_id: {} is not configured", group_id_);
     return {false, false};
   }
 
-  auto directions = stream_conf.conf->getDirections();
+  auto directions = active_config->getDirections();
   log::info("group_id: {}, sink: {}, source: {}", group_id_, directions.sink, directions.source);
   return directions;
 }
@@ -2549,7 +2550,7 @@ std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetCache
 
 std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetActiveConfiguration(
         void) const {
-  return GetCachedConfiguration(configuration_context_type_);
+  return stream_conf.conf;
 }
 
 std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetConfiguration(
@@ -2823,12 +2824,13 @@ bool LeAudioDeviceGroup::IsConfiguredForContext(LeAudioContextType context_type)
     return false;
   }
 
-  if (!stream_conf.conf) {
+  auto active_config = GetActiveConfiguration();
+  if (!active_config) {
     return false;
   }
 
   /* Check if used configuration is same as the active one.*/
-  return stream_conf.conf.get() == GetActiveConfiguration().get();
+  return active_config.get() == GetCachedConfiguration(GetConfigurationContextType()).get();
 }
 
 std::unique_ptr<types::AudioSetConfiguration> LeAudioDeviceGroup::FindFirstSupportedConfiguration(
@@ -2899,7 +2901,7 @@ bool LeAudioDeviceGroup::Configure(
 LeAudioDeviceGroup::~LeAudioDeviceGroup(void) { this->Cleanup(); }
 
 void LeAudioDeviceGroup::PrintDebugState(void) const {
-  auto active_conf = GetActiveConfiguration();
+  auto current_config = GetCachedConfiguration(GetConfigurationContextType());
   std::stringstream debug_str;
 
   debug_str << "\n Groupd id: " << group_id_ << (is_enabled_ ? " enabled" : " disabled")
@@ -2913,8 +2915,9 @@ void LeAudioDeviceGroup::PrintDebugState(void) const {
             << "\n group user allowed contexts: "
             << bluetooth::common::ToString(GetAllowedContextMask())
             << "\n configuration context type: "
-            << bluetooth::common::ToString(GetConfigurationContextType()) << "\n active config: \""
-            << (active_conf ? active_conf->name : " not set") << "\"";
+            << bluetooth::common::ToString(GetConfigurationContextType())
+            << "\n current group config: \"" << (current_config ? current_config->name : " not set")
+            << "\"";
 
   auto& cises = cig.GetCises();
   if (cises.size() > 0) {
@@ -3019,7 +3022,8 @@ void LeAudioDeviceGroup::DumpCachedConfigurations(std::stringstream& stream) con
 
 void LeAudioDeviceGroup::Dump(std::stringstream& stream, int active_group_id) const {
   bool is_active = (group_id_ == active_group_id);
-  auto active_conf = GetActiveConfiguration();
+  auto current_config = GetCachedConfiguration(GetConfigurationContextType());
+  auto active_config = GetActiveConfiguration();
 
   stream << "    ■ Group (gID): " << group_id_ << ", " << (is_enabled_ ? "Enabled" : "Disabled")
          << ", " << (is_active ? "Active (" : "Inactive (")
@@ -3047,9 +3051,10 @@ void LeAudioDeviceGroup::Dump(std::stringstream& stream, int active_group_id) co
          << bluetooth::common::ToString(GetConfigurationContextType()).c_str() << "\n"
          << "      Current Codec ID: " << +(stream_conf.codec_id.coding_format)
          << ",\tpending reconfiguration: " << stream_conf.pending_configuration << "\n"
-         << "      Active config: \"" << (active_conf ? active_conf->name : "Not set") << "\"\n"
+         << "      Current group config: \"" << (current_config ? current_config->name : "Not set")
+         << "\"\n"
          << "      Stream config: \""
-         << (stream_conf.conf != nullptr ? stream_conf.conf->name : "Not set") << "\"\n";
+         << (active_config != nullptr ? active_config->name : "Not set") << "\"\n";
 
   if (GetFirstActiveDevice() != nullptr) {
     uint32_t sink_delay;
