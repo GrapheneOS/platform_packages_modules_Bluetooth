@@ -46,6 +46,7 @@ public:
                                 DistanceMeasurementLocationType location_type) override;
   void StopDistanceMeasurement(const Address& address, uint16_t connection_handle,
                                DistanceMeasurementMethod method) override;
+  void SetBluetoothAudioStreaming(bool streaming) override;
   void HandleRasClientConnectedEvent(
           const Address& address, uint16_t connection_handle, uint16_t att_handle,
           const std::vector<hal::VendorSpecificCharacteristic>& vendor_specific_data,

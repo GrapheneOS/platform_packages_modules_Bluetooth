@@ -67,9 +67,7 @@ static constexpr CsSyncAntennaSelection kCsSyncAntennaSelection =
         CsSyncAntennaSelection::ANTENNAS_IN_ORDER;
 static constexpr uint8_t kMinMainModeSteps = 0x02;
 static constexpr uint8_t kMaxMainModeSteps = 0x05;
-static constexpr uint8_t kMainModeRepetition = 0x00;  // No repetition
-static constexpr uint8_t kMode0Steps =
-        0x03;  // Maximum number of mode-0 steps to increase success subevent rate
+static constexpr uint8_t kMainModeRepetition = 0x00;    // No repetition
 static constexpr uint8_t kChannelMapRepetition = 0x01;  // No repetition
 static constexpr uint8_t kCh3cJump = 0x03;              // Skip 3 Channels
 static constexpr uint16_t kMaxProcedureLen = 0x2710;    // 6.25s
@@ -241,6 +239,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     DistanceMeasurementLocationType location_type =
             DistanceMeasurementLocationType::LOCATION_TYPE_UNKNOWN;
     std::unique_ptr<cs::RequesterSessionMetrics> requester_metrics_ = nullptr;
+    bool last_bluetooth_audio_streaming = false;
   };
 
   bool get_free_config_id(uint16_t connection_handle, uint8_t& config_id) {
@@ -404,6 +403,11 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
         distance_measurement_callbacks_->OnVendorSpecificCharacteristics(vendor_specific_data);
       }
     }
+  }
+
+  void set_bluetooth_audio_streaming(bool streaming) {
+    log::info("set_bluetooth_audio_streaming:{}", streaming);
+    is_bluetooth_audio_streaming_ = streaming;
   }
 
   void start_distance_measurement(int32_t app_uid, const Address address,
@@ -910,16 +914,33 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   }
 
   void send_le_cs_create_config(uint16_t connection_handle, uint8_t config_id) {
-    log::info("connection_handle:0x{:04x}, config_id:{}", connection_handle, config_id);
+    log::info(
+            "send_le_cs_create_config: connection_handle:0x{:04x}, config_id:{}, "
+            "audio_streaming:{}",
+            connection_handle, config_id, is_bluetooth_audio_streaming_);
     if (cs_requester_trackers_.find(connection_handle) == cs_requester_trackers_.end()) {
       log::warn("no cs tracker found for {}", connection_handle);
     }
     log::debug("send cs create config");
     cs_requester_trackers_[connection_handle].state = CsTrackerState::WAIT_FOR_CONFIG_COMPLETE;
-    auto channel_vector = common::FromHexString("1FFFFFFFFFFFFC7FFFFC");  // use all 72 Channels
-    // If the interval is less than or equal to 1 second, then use half channels
-    if (cs_requester_trackers_[connection_handle].interval_ms <= 1000) {
-      channel_vector = common::FromHexString("15555555555554555554");
+    std::optional<std::vector<uint8_t>> channel_vector;
+    uint8_t mode_0_steps;
+    if (com_android_bluetooth_flags_adapt_cs_config_for_audio()) {
+      cs_requester_trackers_[connection_handle].last_bluetooth_audio_streaming =
+              is_bluetooth_audio_streaming_;
+      if (is_bluetooth_audio_streaming_) {
+        channel_vector = common::FromHexString("01418103050910214184");
+        mode_0_steps = 2;
+      } else {
+        channel_vector = common::FromHexString("1935935935935835935C");
+        mode_0_steps = 3;
+      }
+    } else {
+      channel_vector = common::FromHexString("1FFFFFFFFFFFFC7FFFFC");
+      if (cs_requester_trackers_[connection_handle].interval_ms <= 1000) {
+        channel_vector = common::FromHexString("15555555555554555554");
+      }
+      mode_0_steps = 3;
     }
     std::array<uint8_t, 10> channel_map;
     std::copy(channel_vector->begin(), channel_vector->end(), channel_map.begin());
@@ -928,7 +949,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
             LeCsCreateConfigBuilder::Create(
                     connection_handle, config_id, CsCreateContext::BOTH_LOCAL_AND_REMOTE_CONTROLLER,
                     CsMainModeType::MODE_2, CsSubModeType::UNUSED, kMinMainModeSteps,
-                    kMaxMainModeSteps, kMainModeRepetition, kMode0Steps, CsRole::INITIATOR,
+                    kMaxMainModeSteps, kMainModeRepetition, mode_0_steps, CsRole::INITIATOR,
                     CsConfigRttType::RTT_AA_ONLY, CsSyncPhy::LE_1M_PHY, channel_map,
                     kChannelMapRepetition, CsChannelSelectionType::TYPE_3B, CsCh3cShape::HAT_SHAPE,
                     kCh3cJump),
@@ -1078,6 +1099,15 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
         if (it->second.procedure_schedule_guard_alarm) {
           it->second.procedure_schedule_guard_alarm->Cancel();
         }
+        return;
+      }
+
+      if (com_android_bluetooth_flags_adapt_cs_config_for_audio() &&
+          it->second.last_bluetooth_audio_streaming != is_bluetooth_audio_streaming_) {
+        log::info("Bluetooth audio streaming state changed from {} to {}, recreating config",
+                  it->second.last_bluetooth_audio_streaming, is_bluetooth_audio_streaming_);
+        it->second.used_config_id = kInvalidConfigId;
+        send_le_cs_create_config(connection_handle, it->second.requesting_config_id);
         return;
       }
 
@@ -1294,10 +1324,18 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
 
     if (is_expected_by_requester) {
-      send_le_cs_set_procedure_parameters(event_view.GetConnectionHandle(),
-                                          req_it->second.used_config_id,
-                                          req_it->second.remote_num_antennas_supported_,
-                                          req_it->second.remote_max_antenna_paths_supported_);
+      if (com_android_bluetooth_flags_adapt_cs_config_for_audio() &&
+          req_it->second.setup_complete) {
+        log::info(
+                "Setup already complete, skip setting procedure parameters and enable "
+                "procedure.");
+        send_le_cs_procedure_enable(connection_handle, Enable::ENABLED);
+      } else {
+        send_le_cs_set_procedure_parameters(event_view.GetConnectionHandle(),
+                                            req_it->second.used_config_id,
+                                            req_it->second.remote_num_antennas_supported_,
+                                            req_it->second.remote_max_antenna_paths_supported_);
+      }
     }
     auto res_it = cs_responder_trackers_.find(connection_handle);
     if (res_it != cs_responder_trackers_.end() &&
@@ -3097,6 +3135,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   std::unordered_map<uint16_t, CsTracker> cs_responder_trackers_;
   std::unordered_map<uint16_t, uint16_t> gatt_mtus_;
   DistanceMeasurementCallbacks* distance_measurement_callbacks_ = nullptr;
+  bool is_bluetooth_audio_streaming_ = false;
   CsOptionalSubfeaturesSupported cs_subfeature_supported_;
   uint8_t num_antennas_supported_ = 0x01;
   bool local_support_phase_based_ranging_ = false;
@@ -3152,6 +3191,10 @@ void DistanceMeasurementManagerImpl::StopDistanceMeasurement(const Address& addr
                                                              DistanceMeasurementMethod method) {
   pimpl_->handler_->CallOn(pimpl_.get(), &impl::stop_distance_measurement, address,
                            connection_handle, method);
+}
+
+void DistanceMeasurementManagerImpl::SetBluetoothAudioStreaming(bool streaming) {
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::set_bluetooth_audio_streaming, streaming);
 }
 
 void DistanceMeasurementManagerImpl::HandleRasClientConnectedEvent(
