@@ -277,9 +277,9 @@ static void bta_av_rc_ctrl_cback(uint8_t handle, tAVRC_EVENT event, AvctResult /
  * Returns          void
  *
  ******************************************************************************/
-static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t opcode,
+static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, tAVRC_OP opcode,
                                         tAVRC_MSG* p_msg) {
-  log::debug("Control message callback handle:{} opcode=0x{:x}", handle, opcode);
+  log::debug("Control message callback handle:{} opcode={}", handle, opcode);
 
   // Get size of payload data for vendor and passthrough messages only
   uint8_t* p_data_src = nullptr;
@@ -326,9 +326,9 @@ static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t o
  * Returns          void
  *
  ******************************************************************************/
-static void bta_av_rc_msg_browse_cback(uint8_t handle, uint8_t label, uint8_t opcode,
+static void bta_av_rc_msg_browse_cback(uint8_t handle, uint8_t label, tAVRC_OP opcode,
                                        tAVRC_MSG* p_msg) {
-  log::debug("Browse message callback handle:{} opcode=0x{:x}", handle, opcode);
+  log::debug("Browse message callback handle:{} opcode={}", handle, opcode);
   log::assert_that(opcode == AVRC_OP_BROWSE, "Assertion failed: opcode == AVRC_OP_BROWSE");
 
   tBTA_AV_RC_MSG* p_buf = (tBTA_AV_RC_MSG*)osi_malloc(sizeof(tBTA_AV_RC_MSG));
@@ -1035,7 +1035,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
     return;
   }
 
-  log::debug("opcode={:x}, ctype={:x}", p_data->rc_msg.opcode, p_data->rc_msg.msg.hdr.ctype);
+  log::debug("opcode={}, ctype={:x}", p_data->rc_msg.opcode, p_data->rc_msg.msg.hdr.ctype);
 
   if (p_data->rc_msg.opcode == AVRC_OP_PASS_THRU) {
     /* if this is a pass thru command */

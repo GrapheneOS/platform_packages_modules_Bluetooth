@@ -201,8 +201,8 @@ tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_i
  * Returns          AVRC_OP_VENDOR, AVRC_OP_PASS_THRU or AVRC_OP_BROWSE
  *
  ******************************************************************************/
-uint8_t avrc_opcode_from_pdu(uint8_t pdu) {
-  uint8_t opcode = 0;
+tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu) {
+  tAVRC_OP opcode = AVRC_OP_VENDOR;
 
   switch (pdu) {
     case AVRC_PDU_SET_BROWSED_PLAYER:
@@ -226,25 +226,4 @@ uint8_t avrc_opcode_from_pdu(uint8_t pdu) {
   }
 
   return opcode;
-}
-
-/*******************************************************************************
- *
- * Function         avrc_is_valid_opcode
- *
- * Description      Check if the given opcode is valid
- *
- * Returns          returns true if it is valid
- *
- ******************************************************************************/
-bool avrc_is_valid_opcode(uint8_t opcode) {
-  bool is_valid = false;
-  switch (opcode) {
-    case AVRC_OP_BROWSE:
-    case AVRC_OP_PASS_THRU:
-    case AVRC_OP_VENDOR:
-      is_valid = true;
-      break;
-  }
-  return is_valid;
 }

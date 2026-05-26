@@ -425,7 +425,7 @@ tAVRC_STS AVRC_Ctrl_ParsCommand(tAVRC_MSG* p_msg, tAVRC_COMMAND* p_result) {
         break;
 
       default:
-        log::error("unknown opcode:0x{:x}", p_msg->hdr.opcode);
+        log::error("unknown opcode:{}", p_msg->hdr.opcode);
         break;
     }
     p_result->cmd.opcode = p_msg->hdr.opcode;
@@ -634,7 +634,7 @@ tAVRC_STS AVRC_ParsCommand(tAVRC_MSG* p_msg, tAVRC_COMMAND* p_result, uint8_t* p
         break;
 
       default:
-        log::error("unknown opcode:0x{:x}", p_msg->hdr.opcode);
+        log::error("unknown opcode:{}", p_msg->hdr.opcode);
         break;
     }
     p_result->cmd.opcode = p_msg->hdr.opcode;

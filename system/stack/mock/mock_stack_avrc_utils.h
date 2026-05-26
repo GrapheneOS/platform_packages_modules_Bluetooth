@@ -58,16 +58,6 @@ struct AVRC_IsValidPlayerAttr {
 };
 extern struct AVRC_IsValidPlayerAttr AVRC_IsValidPlayerAttr;
 
-// Name: avrc_is_valid_opcode
-// Params: uint8_t opcode
-// Return: bool
-struct avrc_is_valid_opcode {
-  static bool return_value;
-  std::function<bool(uint8_t opcode)> body{[](uint8_t /* opcode */) { return return_value; }};
-  bool operator()(uint8_t opcode) { return body(opcode); }
-};
-extern struct avrc_is_valid_opcode avrc_is_valid_opcode;
-
 // Name: avrc_is_valid_player_attrib_value
 // Params: uint8_t attrib, uint8_t value
 // Return: bool
@@ -83,9 +73,9 @@ extern struct avrc_is_valid_player_attrib_value avrc_is_valid_player_attrib_valu
 // Params: uint8_t pdu
 // Return: uint8_t
 struct avrc_opcode_from_pdu {
-  static uint8_t return_value;
-  std::function<uint8_t(uint8_t pdu)> body{[](uint8_t /* pdu */) { return return_value; }};
-  uint8_t operator()(uint8_t pdu) { return body(pdu); }
+  static tAVRC_OP return_value;
+  std::function<tAVRC_OP(uint8_t pdu)> body{[](uint8_t /* pdu */) { return return_value; }};
+  tAVRC_OP operator()(uint8_t pdu) { return body(pdu); }
 };
 extern struct avrc_opcode_from_pdu avrc_opcode_from_pdu;
 

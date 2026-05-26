@@ -39,7 +39,6 @@ namespace stack_avrc_utils {
 // Function state capture and return values, if needed
 struct AVRC_IsValidAvcType AVRC_IsValidAvcType;
 struct AVRC_IsValidPlayerAttr AVRC_IsValidPlayerAttr;
-struct avrc_is_valid_opcode avrc_is_valid_opcode;
 struct avrc_is_valid_player_attrib_value avrc_is_valid_player_attrib_value;
 struct avrc_opcode_from_pdu avrc_opcode_from_pdu;
 struct avrc_pars_pass_thru avrc_pars_pass_thru;
@@ -55,9 +54,8 @@ namespace stack_avrc_utils {
 
 bool AVRC_IsValidAvcType::return_value = false;
 bool AVRC_IsValidPlayerAttr::return_value = false;
-bool avrc_is_valid_opcode::return_value = false;
 bool avrc_is_valid_player_attrib_value::return_value = false;
-uint8_t avrc_opcode_from_pdu::return_value = 0;
+tAVRC_OP avrc_opcode_from_pdu::return_value = AVRC_OP_VENDOR;
 tAVRC_STS avrc_pars_pass_thru::return_value = AVRC_STS_BAD_CMD;
 
 }  // namespace stack_avrc_utils
@@ -73,15 +71,11 @@ bool AVRC_IsValidPlayerAttr(uint8_t attr) {
   inc_func_call_count(__func__);
   return test::mock::stack_avrc_utils::AVRC_IsValidPlayerAttr(attr);
 }
-bool avrc_is_valid_opcode(uint8_t opcode) {
-  inc_func_call_count(__func__);
-  return test::mock::stack_avrc_utils::avrc_is_valid_opcode(opcode);
-}
 bool avrc_is_valid_player_attrib_value(uint8_t attrib, uint8_t value) {
   inc_func_call_count(__func__);
   return test::mock::stack_avrc_utils::avrc_is_valid_player_attrib_value(attrib, value);
 }
-uint8_t avrc_opcode_from_pdu(uint8_t pdu) {
+tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu) {
   inc_func_call_count(__func__);
   return test::mock::stack_avrc_utils::avrc_opcode_from_pdu(pdu);
 }

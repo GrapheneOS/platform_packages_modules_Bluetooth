@@ -2755,7 +2755,7 @@ TEST_F(StackAvrcpTest, AVRC_ParsCommand_UnknownOpcode) {
   tAVRC_COMMAND result{};
   uint8_t buf[255];
   uint16_t buf_len = sizeof(buf);
-  msg.hdr.opcode = 0xFF;  // Unknown opcode
+  msg.hdr.opcode = AVRC_OP_BROWSE;  // Handled as browse but fails due to null data
   EXPECT_EQ(AVRC_ParsCommand(&msg, &result, buf, buf_len), AVRC_STS_BAD_CMD);
 }
 

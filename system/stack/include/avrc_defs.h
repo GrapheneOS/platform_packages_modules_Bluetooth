@@ -27,6 +27,7 @@
 #include <bluetooth/log.h>
 
 #include <cstdint>
+#include <format>
 #include <string>
 
 #include "include/macros.h"
@@ -121,14 +122,37 @@
 #define AVRC_SUB_EXT 0x1E      /* Subunit type extended to next byte */
 #define AVRC_SUB_UNIT 0x1F     /* Unit */
 
-/* opcodes - defined by 1394ta */
-#define AVRC_OP_UNIT_INFO 0x30 /* Report unit information */
-#define AVRC_OP_SUB_INFO 0x31  /* Report subunit information */
-#define AVRC_OP_VENDOR 0x00    /* Vendor-dependent commands */
-#define AVRC_OP_PASS_THRU 0x7C /* panel subunit opcode */
-/* opcodes 80-9F and E0-FF are not used by 1394ta.  Sneak one for browsing */
-#define AVRC_OP_BROWSE 0xFF  /* Browsing */
-#define AVRC_OP_INVALID 0xFE /* invalid one */
+// opcodes - defined by 1394ta
+enum tAVRC_OP : uint8_t {
+  AVRC_OP_VENDOR = 0x00,           // Vendor-dependent commands
+  AVRC_OP_UNIT_INFO = 0x30,        // Report unit information
+  AVRC_OP_SUB_INFO = 0x31,         // Report subunit information
+  AVRC_OP_PASS_THRU = 0x7C,        // panel subunit opcode
+  AVRC_OP_DROP_N_FREE = 0xFD,      // Drop the message and free the buffer
+  AVRC_OP_INVALID = 0xFE,          // Internal invalid one
+  AVRC_OP_DROP = AVRC_OP_INVALID,  // Internal drop the message
+  AVRC_OP_BROWSE = 0xFF,           // Internal Browsing
+};
+
+inline std::string avrc_op_text(const tAVRC_OP& op) {
+  switch (op) {
+    case AVRC_OP_VENDOR:
+      return "VENDOR";
+    case AVRC_OP_UNIT_INFO:
+      return "UNIT_INFO";
+    case AVRC_OP_SUB_INFO:
+      return "SUB_INFO";
+    case AVRC_OP_PASS_THRU:
+      return "PASS_THRU";
+    case AVRC_OP_DROP_N_FREE:
+      return "DROP_N_FREE";
+    case AVRC_OP_INVALID:
+      return "INVALID";
+    case AVRC_OP_BROWSE:
+      return "BROWSE";
+  }
+  RETURN_UNKNOWN_TYPE_STRING(tAVRC_OP, op);
+}
 
 /* Company ID's
  */
@@ -910,7 +934,7 @@ typedef struct {
   uint8_t subunit_id;   /* Subunit ID.  This value is typically ignored in AVRCP,
                          * except for VENDOR DEPENDENT messages when the value is
                          * vendor-dependent.  Value range is 0-7. */
-  uint8_t opcode;       /* Op Code (passthrough, vendor, etc) */
+  tAVRC_OP opcode;      /* Op Code (passthrough, vendor, etc) */
 } tAVRC_HDR;
 
 /* This structure contains a UNIT INFO message. */
@@ -1119,7 +1143,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t capability_id;
 } tAVRC_GET_CAPS_CMD;
 
@@ -1127,7 +1151,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t attr_id;
 } tAVRC_LIST_APP_VALUES_CMD;
 
@@ -1135,7 +1159,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t num_attr;
   uint8_t attrs[AVRC_MAX_APP_ATTR_SIZE];
 } tAVRC_GET_CUR_APP_VALUE_CMD;
@@ -1144,7 +1168,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t num_val;
   tAVRC_APP_SETTING* p_vals;
 } tAVRC_SET_APP_VALUE_CMD;
@@ -1153,7 +1177,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t num_attr;
   uint8_t attrs[AVRC_MAX_APP_ATTR_SIZE];
 } tAVRC_GET_APP_ATTR_TXT_CMD;
@@ -1162,7 +1186,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t attr_id;
   uint8_t num_val;
   uint8_t vals[AVRC_MAX_APP_ATTR_SIZE];
@@ -1172,7 +1196,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t num_id;
   uint16_t charsets[AVRC_MAX_CHARSET_SIZE];
 } tAVRC_INFORM_CHARSET_CMD;
@@ -1181,7 +1205,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t battery_status;
 } tAVRC_BATTERY_STATUS_CMD;
 
@@ -1189,7 +1213,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t num_attr;
   uint32_t attrs[AVRC_MAX_ELEM_ATTR_SIZE];
 } tAVRC_GET_ELEM_ATTRS_CMD;
@@ -1198,7 +1222,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   tAVRC_EVT event_id;
   uint32_t param;
 } tAVRC_REG_NOTIF_CMD;
@@ -1207,7 +1231,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint16_t player_id;
 } tAVRC_SET_ADDR_PLAYER_CMD;
 
@@ -1215,7 +1239,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint16_t player_id;
 } tAVRC_SET_BR_PLAYER_CMD;
 
@@ -1223,7 +1247,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t volume;
 } tAVRC_SET_VOLUME_CMD;
 
@@ -1231,7 +1255,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t scope;
   uint32_t start_item;
   uint32_t end_item;
@@ -1243,7 +1267,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint16_t uid_counter;
   uint8_t direction;
   tAVRC_UID folder_uid;
@@ -1253,7 +1277,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t scope;
   tAVRC_UID uid;
   uint16_t uid_counter;
@@ -1265,7 +1289,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   tAVRC_FULL_NAME string;
 } tAVRC_SEARCH_CMD;
 
@@ -1273,7 +1297,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t scope;
   tAVRC_UID uid;
   uint16_t uid_counter;
@@ -1283,7 +1307,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t scope;
   tAVRC_UID uid;
   uint16_t uid_counter;
@@ -1293,21 +1317,21 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t scope;
 } tAVRC_GET_NUM_OF_ITEMS_CMD;
 
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
 } tAVRC_CMD;
 
 /* Continue and Abort */
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
+  tAVRC_OP opcode;
   uint8_t target_pdu;
 } tAVRC_NEXT_CMD;
 
@@ -1345,8 +1369,7 @@ typedef union {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint8_t capability_id;
   uint8_t count;
   tAVRC_CAPS_PARAM param;
@@ -1356,8 +1379,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint8_t num_attr;
   uint8_t attrs[AVRC_MAX_APP_ATTR_SIZE];
 } tAVRC_LIST_APP_ATTR_RSP;
@@ -1366,8 +1388,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint8_t num_val;
   uint8_t vals[AVRC_MAX_APP_ATTR_SIZE];
 } tAVRC_LIST_APP_VALUES_RSP;
@@ -1376,8 +1397,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint8_t num_val;
   tAVRC_APP_SETTING* p_vals;
 } tAVRC_GET_CUR_APP_VALUE_RSP;
@@ -1386,8 +1406,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint8_t num_attr;
   tAVRC_APP_SETTING_TEXT* p_attrs;
 } tAVRC_GET_APP_ATTR_TXT_RSP;
@@ -1396,8 +1415,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint32_t song_len;
   uint32_t song_pos;
   uint8_t play_status;
@@ -1436,8 +1454,7 @@ typedef union {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   tAVRC_EVT event_id;
   tAVRC_NOTIF_RSP_PARAM param;
 } tAVRC_REG_NOTIF_RSP;
@@ -1446,8 +1463,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint8_t volume;
 } tAVRC_SET_VOLUME_RSP;
 
@@ -1455,8 +1471,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint16_t uid_counter;
   uint32_t num_items;
   uint16_t charset_id;
@@ -1468,8 +1483,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint16_t uid_counter;
   uint16_t item_count;
   tAVRC_ITEM* p_item_list;
@@ -1479,8 +1493,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint32_t num_items;
 } tAVRC_CHG_PATH_RSP;
 
@@ -1488,8 +1501,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint8_t num_attrs;
   tAVRC_ATTR_ENTRY* p_attrs;
 } tAVRC_GET_ATTRS_RSP;
@@ -1498,8 +1510,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint16_t uid_counter;
   uint32_t num_items;
 } tAVRC_GET_NUM_OF_ITEMS_RSP;
@@ -1508,8 +1519,7 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint16_t uid_counter;
   uint32_t num_items;
 } tAVRC_SEARCH_RSP;
@@ -1517,16 +1527,14 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
   uint8_t target_pdu;
 } tAVRC_NEXT_RSP;
 
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. Invalid one to generate according to PDU. */
+  tAVRC_OP opcode;
 } tAVRC_RSP;
 
 typedef union {
@@ -1560,6 +1568,8 @@ typedef union {
 namespace std {
 template <>
 struct formatter<tAVRC_STS> : enum_formatter<tAVRC_STS> {};
+template <>
+struct formatter<tAVRC_OP> : string_formatter<tAVRC_OP, avrc_op_text> {};
 }  // namespace std
 
 #endif
