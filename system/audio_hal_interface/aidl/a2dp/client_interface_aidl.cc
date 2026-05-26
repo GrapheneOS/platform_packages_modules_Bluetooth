@@ -538,6 +538,8 @@ size_t BluetoothAudioClientInterface::ReadAudioData(uint8_t* p_buf, size_t len) 
 }
 
 void BluetoothAudioClientInterface::FlushAudioData() {
+  std::lock_guard<std::mutex> guard(internal_mutex_);
+
   // Clear the FMQ buffer.
   fmq_buffer_size_ = 0;
 
