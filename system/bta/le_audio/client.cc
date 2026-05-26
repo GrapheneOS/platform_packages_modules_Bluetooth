@@ -1328,17 +1328,6 @@ public:
     }
   }
 
-  bool IsUsingPreferredCodecConfig(int group_id, int context_type) {
-    LeAudioDeviceGroup* group = aseGroups_.FindById(group_id);
-    if (!group) {
-      log::error("Unknown group id: %d", group_id);
-      return false;
-    }
-
-    return group->IsUsingPreferredAudioSetConfiguration(
-            static_cast<LeAudioContextType>(context_type));
-  }
-
   void SetCcidInformation(int ccid, int context_type) override {
     log::debug("Ccid: {}, context type {}", ccid, context_type);
 

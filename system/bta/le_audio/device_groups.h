@@ -230,8 +230,7 @@ public:
   uint8_t GetPhyBitmask(uint8_t direction) const;
   bool GetPresentationDelay(uint32_t* delay, uint8_t direction) const;
   uint16_t GetRemoteDelay(uint8_t direction) const;
-  bool UpdateAudioSetConfigurationCache(types::LeAudioContextType ctx_type,
-                                        bool use_preferred = false) const;
+  bool UpdateAudioSetConfigurationCache(types::LeAudioContextType ctx_type) const;
   CodecManager::UnicastConfigurationRequirements GetAudioSetConfigurationRequirements(
           types::LeAudioContextType ctx_type) const;
   types::BidirectionalPair<bool> GetDirectionSupport(types::LeAudioContextType ctx_type) const;
@@ -254,11 +253,7 @@ public:
   bool IsPendingConfiguration(void) const;
   std::shared_ptr<const types::AudioSetConfiguration> GetConfiguration(
           types::LeAudioContextType ctx_type) const;
-  std::shared_ptr<const types::AudioSetConfiguration> GetPreferredConfiguration(
-          types::LeAudioContextType ctx_type) const;
   std::shared_ptr<const types::AudioSetConfiguration> GetCachedConfiguration(
-          types::LeAudioContextType ctx_type) const;
-  std::shared_ptr<const types::AudioSetConfiguration> GetCachedPreferredConfiguration(
           types::LeAudioContextType ctx_type) const;
   void InvalidateCachedConfigurations(void);
   void InvalidateCachedConfigurations(types::LeAudioContextType context_type);
@@ -524,20 +519,12 @@ private:
   types::BidirectionalPair<types::AudioContexts> group_user_allowed_context_mask_;
 
   /* Possible configuration cache - refreshed on each group context availability
-   * change. Stored as a pair of (is_valid_cache, configuration*). `pair.first`
+   * change. Stored as a pair of (is_preferred, configuration*). `pair.first`
    * being `false` means that the cached value should be refreshed.
    */
   mutable std::map<types::LeAudioContextType,
                    std::pair<bool, const std::shared_ptr<types::AudioSetConfiguration>>>
           context_to_configuration_cache_map_;
-
-  /* Possible preferred configuration cache - refreshed on each group context
-   * availability change. Stored as a pair of (is_valid_cache, configuration*).
-   * `pair.first` being `false` means that the cached value should be refreshed.
-   */
-  mutable std::map<types::LeAudioContextType,
-                   std::pair<bool, const std::shared_ptr<types::AudioSetConfiguration>>>
-          context_to_preferred_configuration_cache_map_;
 
   mutable types::BidirectionalPair<
           std::unique_ptr<const bluetooth::le_audio::btle_audio_codec_config_t>>

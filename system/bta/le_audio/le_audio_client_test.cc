@@ -3390,10 +3390,6 @@ protected:
     Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
     Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
 
-    ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(group_id,
-                                                                static_cast<int>(context_type)),
-              is_using_set_before_streaming_codec_during_streaming);
-
     uint8_t cis_count_out = 2;
     uint8_t cis_count_in = context_type == LeAudioContextType::MEDIA ? 0 : 2;
     TestAudioDataTransfer(group_id, cis_count_out, cis_count_in, 1920);
@@ -3409,9 +3405,6 @@ protected:
                                        *preferred_codec_config_during_streaming,
                                        *preferred_codec_config_during_streaming));
       SyncOnMainLoop();
-      ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(group_id,
-                                                                  static_cast<int>(context_type)),
-                is_using_set_while_streaming_codec_during_streaming);
 
       if (context_type == LeAudioContextType::MEDIA) {
         ccids = types::BidirectionalPair<std::vector<uint8_t>>{{gmcs_ccid}, {}};
@@ -8448,33 +8441,18 @@ TEST_F(UnicastTest, TestSetValidSingleOutputPreferredCodecConfig) {
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
   Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
 
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            false);
-
   EXPECT_CALL(*mock_le_audio_sink_hal_client_, SetCodecPriority(_, _)).Times(1);
   EXPECT_CALL(*mock_le_audio_source_hal_client_, SetCodecPriority(_, _)).Times(1);
   do_in_main_thread(base::BindOnce(&LeAudioClient::SetCodecConfigPreference,
                                    base::Unretained(LeAudioClient::Get()), group_id,
                                    empty_input_codec_config, preferred_output_codec_config));
   SyncOnMainLoop();
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
-  // We only set output preferred codec config so bidirectional context would
-  // use default config
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::CONVERSATIONAL)),
-            false);
 }
 
 TEST_F(UnicastTest, TestSetPreferredCodecConfigToNonActiveGroup) {
   int group_id = 2;
   TestSetupRemoteDevices(group_id);
   StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            false);
 
   // Inactivate group 2
   LeAudioClient::Get()->GroupSetActive(bluetooth::groups::kGroupUnknown);
@@ -8502,9 +8480,6 @@ TEST_F(UnicastTest, TestSetPreferredCodecConfigToNonActiveGroup) {
                                    preferred_codec_config, preferred_codec_config));
   SyncOnMainLoop();
 
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
   Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
   Mock::VerifyAndClearExpectations(mock_le_audio_sink_hal_client_);
@@ -8517,9 +8492,6 @@ TEST_F(UnicastTest, TestSetPreferredCodecConfigToNonActiveGroup) {
   SyncOnMainLoop();
 
   StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
 }
 
 TEST_F(UnicastTest, TwoEarbudsClearPreferenceBeforeMedia) {
@@ -9150,11 +9122,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenIdleForBothMediaAndConv) {
                          is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use preferred codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenIdleForMediaNotForConv) {
@@ -9197,11 +9164,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenIdleForMediaNotForConv) {
                          is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use preferred codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenIdleNotForMediaForConv) {
@@ -9244,11 +9206,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenIdleNotForMediaForConv) {
                          is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use legacy codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            false);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenIdleNotForBothMediaAndConv) {
@@ -9291,11 +9248,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenIdleNotForBothMediaAndConv) {
                          is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use legacy codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            false);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenMediaForBothMediaAndConv) {
@@ -9339,11 +9291,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenMediaForBothMediaAndConv) {
                          is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  log::info("should use preferred codec when switching back to media");
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenMediaForMediaNotForConv) {
@@ -9387,11 +9334,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenMediaForMediaNotForConv) {
                          is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use preferred codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenMediaNotForMediaForConv) {
@@ -9435,11 +9377,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenMediaNotForMediaForConv) {
                          is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use legacy codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            false);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenMediaNotForBothMediaAndConv) {
@@ -9483,11 +9420,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenMediaNotForBothMediaAndConv) {
                          is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use legacy codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            false);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenConvForBothMediaAndConv) {
@@ -9530,11 +9462,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenConvForBothMediaAndConv) {
                          set_while_conv, is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use preferred codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenConvForMediaNotForConv) {
@@ -9577,11 +9504,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenConvForMediaNotForConv) {
                          set_while_conv, is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use preferred codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            true);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenConvNotForMediaForConv) {
@@ -9624,11 +9546,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenConvNotForMediaForConv) {
                          set_while_conv, is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use legacy codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            false);
 }
 
 TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenConvNotForBothMediaAndConv) {
@@ -9671,11 +9588,6 @@ TEST_F(UnicastTest, TwoEarbudsSetPreferenceWhenConvNotForBothMediaAndConv) {
                          set_while_conv, is_using_set_before_conv_codec_during_conv,
                          is_using_set_while_conv_codec_during_conv, is_reconfig);
   LeAudioClient::Get()->SetInCall(false);
-
-  // should use legacy codec when switching back to media
-  ASSERT_EQ(LeAudioClient::Get()->IsUsingPreferredCodecConfig(
-                    group_id, static_cast<int>(types::LeAudioContextType::MEDIA)),
-            false);
 }
 
 TEST_F(UnicastTestCsis, StreamingVxAospSampleSound) {

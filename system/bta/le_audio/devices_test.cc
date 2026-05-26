@@ -1142,8 +1142,6 @@ protected:
       auto configuration_result = group_->Configure(context_type, group_audio_locations);
 
       ASSERT_TRUE(configuration_result);
-      ASSERT_EQ(group_->GetPreferredConfiguration(context_type) != nullptr,
-                should_use_preferred_codec);
       ASSERT_EQ(group_->IsUsingPreferredAudioSetConfiguration(context_type),
                 should_use_preferred_codec);
       bool matching_conf = true;

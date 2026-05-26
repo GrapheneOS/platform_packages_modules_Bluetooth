@@ -407,9 +407,7 @@ bool LeAudioDeviceGroup::IsGroupReadyToSuspendStream(void) const {
 
 bool LeAudioDeviceGroup::IsDirectionAvailableForConfiguration(
         LeAudioContextType configuration_context_type, uint8_t remote_direction) const {
-  auto current_config = IsUsingPreferredAudioSetConfiguration(configuration_context_type)
-                                ? GetCachedPreferredConfiguration(configuration_context_type)
-                                : GetCachedConfiguration(configuration_context_type);
+  auto current_config = GetCachedConfiguration(configuration_context_type);
   log::verbose("configuration_context_type_ = {}, group_id: {}, remote_direction: {}",
                common::ToString(configuration_context_type), group_id_,
                remote_direction == types::kLeAudioDirectionSink ? "Sink" : "Source");
@@ -723,9 +721,7 @@ std::optional<types::AseQosConfiguration> LeAudioDeviceGroup::GetValidatedQosCon
     return std::nullopt;
   }
 
-  auto audio_set_config = IsUsingPreferredAudioSetConfiguration(context_type)
-                                  ? GetCachedPreferredConfiguration(context_type)
-                                  : GetCachedConfiguration(context_type);
+  auto audio_set_config = GetCachedConfiguration(context_type);
   if (!audio_set_config) {
     return std::nullopt;
   }
@@ -734,9 +730,7 @@ std::optional<types::AseQosConfiguration> LeAudioDeviceGroup::GetValidatedQosCon
 
 bool LeAudioDeviceGroup::HasValidatedQosConfig(LeAudioContextType context_type,
                                                const RawAddress& bd_addr) const {
-  auto audio_set_config = IsUsingPreferredAudioSetConfiguration(context_type)
-                                  ? GetCachedPreferredConfiguration(context_type)
-                                  : GetCachedConfiguration(context_type);
+  auto audio_set_config = GetCachedConfiguration(context_type);
   if (!audio_set_config) {
     return false;
   }
@@ -746,14 +740,8 @@ bool LeAudioDeviceGroup::HasValidatedQosConfig(LeAudioContextType context_type,
 
 void LeAudioDeviceGroup::StoreValidatedQosConfig(LeAudioContextType context_type) {
   std::shared_ptr<types::AudioSetConfiguration> current_config = nullptr;
-  if (IsUsingPreferredAudioSetConfiguration(context_type)) {
-    if (context_to_preferred_configuration_cache_map_.count(context_type) != 0) {
-      current_config = context_to_preferred_configuration_cache_map_.at(context_type).second;
-    }
-  } else {
-    if (context_to_configuration_cache_map_.count(context_type) != 0) {
-      current_config = context_to_configuration_cache_map_.at(context_type).second;
-    }
+  if (context_to_configuration_cache_map_.count(context_type) != 0) {
+    current_config = context_to_configuration_cache_map_.at(context_type).second;
   }
 
   if (!current_config) {
@@ -1309,31 +1297,41 @@ LeAudioDeviceGroup::GetAudioSetConfigurationRequirements(types::LeAudioContextTy
   return new_req;
 }
 
-bool LeAudioDeviceGroup::UpdateAudioSetConfigurationCache(LeAudioContextType ctx_type,
-                                                          bool use_preference) const {
+bool LeAudioDeviceGroup::UpdateAudioSetConfigurationCache(LeAudioContextType ctx_type) const {
   auto requirements = GetAudioSetConfigurationRequirements(ctx_type);
   if (!requirements.sink_pacs && !requirements.source_pacs) {
     log::debug("No requirements for context type: {}", common::ToString(ctx_type));
     return false;
   }
 
-  auto new_conf = CodecManager::GetInstance()->GetCodecConfig(
-          requirements, [this, use_preference](auto const& arg1, auto const& arg2) {
-            return FindFirstSupportedConfiguration(arg1, arg2, use_preference);
-          });
-  auto update_config = true;
+  bool use_preference = (preferred_config_.sink && preferred_config_.source &&
+                         preferred_config_.sink->codec_priority != -1 &&
+                         preferred_config_.source->codec_priority != -1);
 
-  auto& cached_map = use_preference ? context_to_preferred_configuration_cache_map_
-                                    : context_to_configuration_cache_map_;
+  std::unique_ptr<types::AudioSetConfiguration> new_conf = nullptr;
+  if (use_preference) {
+    new_conf = CodecManager::GetInstance()->GetCodecConfig(
+            requirements, std::bind(&LeAudioDeviceGroup::FindFirstSupportedConfiguration, this,
+                                    std::placeholders::_1, std::placeholders::_2, true));
+  }
+
+  if (!new_conf) {
+    if (use_preference) {
+      log::info("Preferred config not supported, fallback to default for context type: {}",
+                common::ToString(ctx_type));
+      use_preference = false;
+    }
+    new_conf = CodecManager::GetInstance()->GetCodecConfig(
+            requirements, std::bind(&LeAudioDeviceGroup::FindFirstSupportedConfiguration, this,
+                                    std::placeholders::_1, std::placeholders::_2, false));
+  }
+
+  auto update_config = true;
+  auto& cached_map = context_to_configuration_cache_map_;
 
   if (cached_map.count(ctx_type) != 0) {
-    auto& [is_valid, existing_conf] = cached_map.at(ctx_type);
-    update_config = (new_conf.get() != existing_conf.get());
-    /* Just mark it as still valid */
-    if (!update_config && !is_valid) {
-      cached_map.at(ctx_type).first = true;
-      return false;
-    }
+    auto& [is_preferred, existing_conf] = cached_map.at(ctx_type);
+    update_config = (new_conf.get() != existing_conf.get()) || (is_preferred != use_preference);
   }
 
   if (update_config) {
@@ -1341,7 +1339,8 @@ bool LeAudioDeviceGroup::UpdateAudioSetConfigurationCache(LeAudioContextType ctx
               new_conf ? new_conf->name.c_str() : "(none)", use_preference);
     cached_map.erase(ctx_type);
     if (new_conf) {
-      cached_map.insert(std::make_pair(ctx_type, std::make_pair(true, std::move(new_conf))));
+      cached_map.insert(
+              std::make_pair(ctx_type, std::make_pair(use_preference, std::move(new_conf))));
     }
   }
 
@@ -1363,7 +1362,7 @@ bool LeAudioDeviceGroup::SetPreferredAudioSetConfiguration(
   bool is_updated = false;
 
   for (LeAudioContextType ctx_type : types::kLeAudioContextAllTypesArray) {
-    is_updated |= UpdateAudioSetConfigurationCache(ctx_type, true);
+    is_updated |= UpdateAudioSetConfigurationCache(ctx_type);
   }
 
   return is_updated;
@@ -1372,8 +1371,6 @@ bool LeAudioDeviceGroup::SetPreferredAudioSetConfiguration(
 bool LeAudioDeviceGroup::IsUsingPreferredAudioSetConfiguration(
         const LeAudioContextType& context_type) const {
   if (!preferred_config_.sink || !preferred_config_.source) {
-    log::assert_that(!preferred_config_.sink && !preferred_config_.source,
-                     "Preferred config should be null for both direction");
     return false;
   }
 
@@ -1382,26 +1379,28 @@ bool LeAudioDeviceGroup::IsUsingPreferredAudioSetConfiguration(
     return false;
   }
 
-  return GetPreferredConfiguration(context_type).get();
+  if (context_to_configuration_cache_map_.count(context_type) != 0) {
+    return context_to_configuration_cache_map_.at(context_type).first;
+  }
+
+  return false;
 }
 
 void LeAudioDeviceGroup::ResetPreferredAudioSetConfiguration(void) const {
   log::info("Reset preferred configuration cached for all cotexts.");
-  context_to_preferred_configuration_cache_map_.clear();
   preferred_config_.sink = nullptr;
   preferred_config_.source = nullptr;
+  context_to_configuration_cache_map_.clear();
 }
 
 void LeAudioDeviceGroup::InvalidateCachedConfigurations(void) {
   log::info("Group id: {}", group_id_);
   context_to_configuration_cache_map_.clear();
-  context_to_preferred_configuration_cache_map_.clear();
 }
 
 void LeAudioDeviceGroup::InvalidateCachedConfigurations(LeAudioContextType context_type) {
   log::info("Group id: {} context_type: {}", group_id_, common::ToString(context_type));
   context_to_configuration_cache_map_.erase(context_type);
-  context_to_preferred_configuration_cache_map_.erase(context_type);
 }
 
 types::BidirectionalPair<AudioContexts> LeAudioDeviceGroup::GetLatestAvailableContexts() const {
@@ -1753,9 +1752,7 @@ void LeAudioDeviceGroup::CigConfiguration::GetCisCount(LeAudioContextType contex
   bool is_bidirectional = directions.sink && directions.source;
   bool is_source_only = !directions.sink && directions.source;
 
-  auto current_config = group_->IsUsingPreferredAudioSetConfiguration(context_type)
-                                ? group_->GetCachedPreferredConfiguration(context_type)
-                                : group_->GetCachedConfiguration(context_type);
+  auto current_config = group_->GetCachedConfiguration(context_type);
   if (!current_config) {
     log::warn("No valid group configuration is currently available, looking into PAC records.");
   }
@@ -2550,19 +2547,9 @@ std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetCache
   return nullptr;
 }
 
-std::shared_ptr<const types::AudioSetConfiguration>
-LeAudioDeviceGroup::GetCachedPreferredConfiguration(LeAudioContextType context_type) const {
-  if (context_to_preferred_configuration_cache_map_.count(context_type) != 0) {
-    return context_to_preferred_configuration_cache_map_.at(context_type).second;
-  }
-  return nullptr;
-}
-
 std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetActiveConfiguration(
         void) const {
-  return IsUsingPreferredAudioSetConfiguration(configuration_context_type_)
-                 ? GetCachedPreferredConfiguration(configuration_context_type_)
-                 : GetCachedConfiguration(configuration_context_type_);
+  return GetCachedConfiguration(configuration_context_type_);
 }
 
 std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetConfiguration(
@@ -2572,48 +2559,19 @@ std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetConfi
     return nullptr;
   }
 
-  if (IsUsingPreferredAudioSetConfiguration(context_type)) {
-    log::debug("Using preferred codec config: {}", common::ToString(context_type));
-    return GetCachedPreferredConfiguration(context_type);
-  }
-
   const types::AudioSetConfiguration* conf = nullptr;
-  bool is_valid = false;
 
-  /* Refresh the cache if there is no valid configuration */
+  /* Refresh the cache if there is no configuration */
   if (context_to_configuration_cache_map_.count(context_type) != 0) {
-    auto& valid_config_pair = context_to_configuration_cache_map_.at(context_type);
-    is_valid = valid_config_pair.first;
-    conf = valid_config_pair.second.get();
+    conf = context_to_configuration_cache_map_.at(context_type).second.get();
   }
-  if (!is_valid || (conf == nullptr)) {
+  if (conf == nullptr) {
     log::verbose("group_id: {}, {} - need to update configuration cache.", group_id_,
                  common::ToString(context_type));
     UpdateAudioSetConfigurationCache(context_type);
   }
 
   return GetCachedConfiguration(context_type);
-}
-
-std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetPreferredConfiguration(
-        LeAudioContextType context_type) const {
-  if (context_type == LeAudioContextType::UNINITIALIZED) {
-    return nullptr;
-  }
-
-  const types::AudioSetConfiguration* conf = nullptr;
-  bool is_valid = false;
-
-  if (context_to_preferred_configuration_cache_map_.count(context_type) != 0) {
-    auto& valid_config_pair = context_to_preferred_configuration_cache_map_.at(context_type);
-    is_valid = valid_config_pair.first;
-    conf = valid_config_pair.second.get();
-  }
-  if (!is_valid || conf == nullptr) {
-    UpdateAudioSetConfigurationCache(context_type, true);
-  }
-
-  return GetCachedPreferredConfiguration(context_type);
 }
 
 void LeAudioDeviceGroup::UpdateMetadataForActiveAndNotStreamingAses(
