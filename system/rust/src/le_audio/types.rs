@@ -1744,7 +1744,8 @@ impl From<BroadcastCode> for [u8; BROADCAST_CODE_LENGTH] {
 
 impl BroadcastCode {
     /// Creates a BroadcastCode from a slice, padding with zeros if shorter than 16 bytes.
-    /// Returns None if length is less than MIN_BROADCAST_CODE_LENGTH or greater than BROADCAST_CODE_LENGTH.
+    /// Returns None if length is less than MIN_BROADCAST_CODE_LENGTH or greater than
+    /// BROADCAST_CODE_LENGTH.
     pub fn from_padded(data: &[u8]) -> Option<Self> {
         if data.len() >= MIN_BROADCAST_CODE_LENGTH && data.len() <= BROADCAST_CODE_LENGTH {
             let mut array = [0u8; BROADCAST_CODE_LENGTH];

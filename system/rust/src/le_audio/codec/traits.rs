@@ -105,7 +105,8 @@ pub trait AudioEncoder: AudioCodec {
     ///
     /// # Arguments
     /// * `pcm_data` - The input 16-bit PCM samples to be encoded.
-    /// * `stride` - The spacing between samples (e.g., 1 for mono/non-interleaved, 2 for interleaved stereo).
+    /// * `stride` - The spacing between samples
+    ///   (e.g., 1 for mono/non-interleaved, 2 for interleaved stereo).
     /// * `out_size` - The expected size of the encoded frame in octets (bytes).
     /// * `target_encoder` - Optional destination encoder. If provided, the encoded result is
     ///   written directly into the target_encoder's internal buffer instead of this instance's

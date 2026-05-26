@@ -422,7 +422,10 @@ fn prepare_broadcast_metadata<'local>(
 
     env.new_object(
         jni_str!("android/bluetooth/BluetoothLeBroadcastMetadata"),
-        jni_sig!("(ILandroid/bluetooth/BluetoothDevice;IIIZZLjava/lang/String;[BIIILandroid/bluetooth/BluetoothLeAudioContentMetadata;Ljava/util/List;)V"),
+        jni_sig!(
+            "(ILandroid/bluetooth/BluetoothDevice;IIIZZLjava/lang/String;[BIII\
+            Landroid/bluetooth/BluetoothLeAudioContentMetadata;Ljava/util/List;)V"
+        ),
         &[
             JValue::Int(u8::from(broadcast_metadata.source_addr_type) as i32),
             JValue::Object(&j_device),
@@ -434,7 +437,7 @@ fn prepare_broadcast_metadata<'local>(
             JValue::Object(&j_broadcast_name.into()),
             JValue::Object(&j_broadcast_code),
             JValue::Int(broadcast_metadata.base.presentation_delay.as_micros() as i32),
-            JValue::Int(0), // audioConfigQuality
+            JValue::Int(0),  // audioConfigQuality
             JValue::Int(-1), // rssi
             JValue::Object(&j_public_content_metadata),
             JValue::Object(&j_subgroups),
@@ -486,7 +489,10 @@ fn prepare_subgroup<'local>(
 
     env.new_object(
         jni_str!("android/bluetooth/BluetoothLeBroadcastSubgroup"),
-        jni_sig!("(JLandroid/bluetooth/BluetoothLeAudioCodecConfigMetadata;Landroid/bluetooth/BluetoothLeAudioContentMetadata;Ljava/util/List;)V"),
+        jni_sig!(
+            "(JLandroid/bluetooth/BluetoothLeAudioCodecConfigMetadata;\
+            Landroid/bluetooth/BluetoothLeAudioContentMetadata;Ljava/util/List;)V"
+        ),
         &[
             JValue::Long(codec_id),
             JValue::Object(&j_codec_config_metadata),

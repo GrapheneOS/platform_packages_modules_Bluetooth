@@ -2815,7 +2815,8 @@ mod tests {
             .expect("Timeout waiting for message")
             .expect("Channel closed without message");
 
-        // Extract the joined BigSyncData from JoinSourceComplete and verify it has the correct new handles
+        // Extract the joined BigSyncData from JoinSourceComplete and verify it has the correct
+        // new handles.
         if let StateMachineMessage::JoinSourceComplete(ref new_data) = msg {
             let expected_conn_handles: HashSet<IsoConnectionHandle> =
                 [TEST_BIG_CONN_HANDLE_2].into_iter().collect();

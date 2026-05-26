@@ -383,8 +383,8 @@ mod test {
     #[googletest::test]
     #[tokio::test]
     async fn terminate_pa_sync_returns_error_for_unknown_broadcast_id() {
-        // Verify that TerminatePaSync message returns UnknownBroadcastId error when the broadcast ID
-        // is not registered in the worker.
+        // Verify that TerminatePaSync message returns UnknownBroadcastId error when the
+        // broadcast ID is not registered in the worker.
         let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
         let mut worker = Worker::<MockBroadcastSinkBackend>::new(
             receiver,
@@ -585,8 +585,8 @@ mod test {
     #[googletest::test]
     #[tokio::test]
     async fn terminate_pa_sync_forwards_message_when_id_is_registered() {
-        // Verify that TerminatePaSync is correctly forwarded to the state machine when the broadcast ID
-        // is registered.
+        // Verify that TerminatePaSync is correctly forwarded to the state machine when the
+        // broadcast ID is registered.
 
         // Arrange
         let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);

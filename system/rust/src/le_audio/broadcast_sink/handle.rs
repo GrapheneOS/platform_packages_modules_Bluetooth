@@ -336,7 +336,8 @@ mod test {
     #[googletest::test]
     #[tokio::test]
     async fn update_source_sends_request_without_code_to_worker() {
-        // Verify that update_source() correctly handles updates where no broadcast code is provided.
+        // Verify that update_source() correctly handles updates where no broadcast code
+        // is provided.
         let (sender, mut receiver) = async_mpsc::channel(CHANNEL_CAPACITY);
         let mut handle = LeAudioBroadcastSinkHandle::new(sender);
 

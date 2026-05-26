@@ -157,9 +157,11 @@ pub mod inner_ffi {
 unsafe impl Send for inner_ffi::SinkAudioHalClientShim {}
 // SAFETY: SinkAudioHalClientShim is a C++ object that is managed by a UniquePtr and is thread-safe.
 unsafe impl Sync for inner_ffi::SinkAudioHalClientShim {}
-// SAFETY: SourceAudioHalClientShim is a C++ object that is managed by a UniquePtr and is thread-safe.
+// SAFETY: SourceAudioHalClientShim is a C++ object that is managed by a UniquePtr and
+// is thread-safe.
 unsafe impl Send for inner_ffi::SourceAudioHalClientShim {}
-// SAFETY: SourceAudioHalClientShim is a C++ object that is managed by a UniquePtr and is thread-safe.
+// SAFETY: SourceAudioHalClientShim is a C++ object that is managed by a UniquePtr and
+// is thread-safe.
 unsafe impl Sync for inner_ffi::SourceAudioHalClientShim {}
 
 pub trait StreamingRequestResponder: Send + Sync {
