@@ -571,7 +571,6 @@ cc_test {
     ],
     sanitize: {
         address: true,
-        cfi: true,
     },
     static_libs: [
         "libbase",

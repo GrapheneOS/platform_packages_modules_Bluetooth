@@ -112,7 +112,6 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     sanitize: {
-        cfi: true,
         scs: true,
         address: true,
         all_undefined: true,

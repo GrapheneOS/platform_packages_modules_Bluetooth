@@ -21,7 +21,6 @@ cc_test {
     whole_static_libs: ["libaptx_enc"],
     sanitize: {
         address: true,
-        cfi: true,
     },
     min_sdk_version: "36",
 }
@@ -40,7 +39,6 @@ cc_test {
     whole_static_libs: ["libaptxhd_enc"],
     sanitize: {
         address: true,
-        cfi: true,
     },
     min_sdk_version: "36",
 }
