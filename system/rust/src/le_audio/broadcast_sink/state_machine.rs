@@ -45,6 +45,13 @@ use crate::le_audio::periodic_advertising_sync::traits::{
 use crate::le_audio::types as lea_types;
 use crate::pdl::hci::HciStatus;
 
+type PaEventStream<B> = Pin<
+    Box<
+        <<<B as BroadcastSinkBackend>::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync
+            as PeriodicAdvertisingSync>::EventStream,
+    >,
+>;
+
 const BIG_SYNC_TIMEOUT: Duration = Duration::from_secs(1);
 
 // Messages that can be sent to the state machine.
@@ -234,9 +241,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     }
 
     async fn loop_main(&mut self) {
-        let mut pa_sync_event_stream: Option<
-            Pin<Box<<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync as PeriodicAdvertisingSync>::EventStream>>,
-        > = None;
+        let mut pa_sync_event_stream: Option<PaEventStream<Backend>> = None;
 
         loop {
             tokio::select! {
@@ -267,9 +272,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     async fn handle_message(
         &mut self,
         message: StateMachineMessage<Backend>,
-        pa_sync_event_stream: &mut Option<
-            Pin<Box<<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync as PeriodicAdvertisingSync>::EventStream>>,
-        >,
+        pa_sync_event_stream: &mut Option<PaEventStream<Backend>>,
     ) -> bool {
         match message {
             // --- PA related ---
@@ -313,9 +316,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     async fn handle_pa_sync_event(
         &mut self,
         event: PeriodicAdvertisingSyncEvent,
-        pa_sync_event_stream: &mut Option<
-            Pin<Box<<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync as PeriodicAdvertisingSync>::EventStream>>,
-        >,
+        pa_sync_event_stream: &mut Option<PaEventStream<Backend>>,
     ) {
         match event {
             PeriodicAdvertisingSyncEvent::PeriodicAdvertisingReport { data, .. } => {
@@ -452,9 +453,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     async fn on_pa_sync_established(
         &mut self,
         pa_sync_data: Arc<PaSyncData<Backend>>,
-        pa_sync_event_stream: &mut Option<
-            Pin<Box<<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync as PeriodicAdvertisingSync>::EventStream>>,
-        >,
+        pa_sync_event_stream: &mut Option<PaEventStream<Backend>>,
     ) {
         if !matches!(self.pa_sync_state, PaSyncState::Syncing(_)) {
             warn!(
