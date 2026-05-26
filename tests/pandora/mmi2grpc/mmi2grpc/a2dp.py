@@ -13,17 +13,18 @@
 # limitations under the License.
 """A2DP proxy module."""
 
-import time
 import threading
-from typing import Optional
+import time
+from typing import Any, Callable, Iterable, List, Optional
 
+import grpc
 from grpc import RpcError
 from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
+from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora.a2dp_grpc import A2DP
-from pandora.a2dp_pb2 import MONO, PlaybackAudioRequest, Sink, Source, STEREO
+from pandora.a2dp_pb2 import MONO, STEREO, PlaybackAudioRequest, Sink, Source
 from pandora.host_grpc import Host
 from pandora.host_pb2 import Connection
 
@@ -41,24 +42,27 @@ class A2DPProxy(ProfileProxy):
     sink: Optional[Sink] = None
     source: Optional[Source] = None
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
 
         self.host = Host(channel)
         self.a2dp = A2DP(channel)
         self.rootcanal = rootcanal
 
-        def convert_frame(data):
+        def convert_frame(data: bytes) -> PlaybackAudioRequest:
             return PlaybackAudioRequest(data=data, source=self.source)
 
-        self.audio = AudioSignal(lambda frames: self.a2dp.PlaybackAudio(map(convert_frame, frames)),
-                                 AUDIO_SIGNAL_AMPLITUDE, AUDIO_SIGNAL_SAMPLING_RATE)
+        self.audio = AudioSignal(
+            lambda frames: self.a2dp.PlaybackAudio(map(convert_frame, frames)),
+            AUDIO_SIGNAL_AMPLITUDE,
+            AUDIO_SIGNAL_SAMPLING_RATE,
+        )
 
         print("Selecting the INTEL_BE200 dongle")
         self.rootcanal.select_pts_dongle(Dongle.INTEL_BE200)
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Signaling Channel
         Connection initiated by the tester.
@@ -75,9 +79,10 @@ class A2DPProxy(ProfileProxy):
         # interaction is started. To work around this we need to make the MMI
         # asynchronous.
 
-        def wait_source():
+        def wait_source() -> None:
             self.connection = self.connection or self.host.WaitConnection(
                 address=pts_addr).connection
+            assert self.connection is not None
             self.source = self.source or self.a2dp.WaitSource(connection=self.connection).source
 
         if test in [
@@ -113,6 +118,7 @@ class A2DPProxy(ProfileProxy):
         elif "SRC" in test:
             self.connection = self.host.WaitConnection(address=pts_addr).connection
             try:
+                assert self.connection is not None
                 if "INT" in test:
                     self.source = self.a2dp.OpenSource(connection=self.connection).source
                 else:
@@ -124,6 +130,7 @@ class A2DPProxy(ProfileProxy):
             self.connection = self.connection or self.host.WaitConnection(
                 address=pts_addr).connection
             try:
+                assert self.connection is not None
                 self.sink = self.a2dp.WaitSink(connection=self.connection).sink
             except RpcError:
                 pass
@@ -131,7 +138,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_disconnect(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_disconnect(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Signaling Channnel
         Disconnection initiated by the tester.
@@ -143,7 +150,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_discover(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_discover(self, **kwargs: Any) -> str:
         """
         Send a discover command to PTS.
 
@@ -156,7 +163,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_start(self, test: str, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_start(self, test: str, **kwargs: Any) -> str:
         """
         Send a start command to PTS.
 
@@ -174,27 +181,31 @@ class A2DPProxy(ProfileProxy):
             pass
 
         elif "SRC" in test:
+            assert self.source is not None
             self.a2dp.Start(source=self.source)
             self.audio.start()
         else:
+            assert self.sink is not None
             self.a2dp.Start(sink=self.sink)
 
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_suspend(self, test: str, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_suspend(self, test: str, **kwargs: Any) -> str:
         """
         Suspend the streaming channel.
         """
 
         if "SRC" in test:
+            assert self.source is not None
             self.a2dp.Suspend(source=self.source)
         else:
+            assert self.sink is not None
             self.a2dp.Suspend(sink=self.sink)
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_close_stream(self, test: str, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_close_stream(self, test: str, **kwargs: Any) -> str:
         """
         Close the streaming channel.
 
@@ -203,15 +214,17 @@ class A2DPProxy(ProfileProxy):
         """
 
         if "SRC" in test:
+            assert self.source is not None
             self.a2dp.Close(source=self.source)
             self.source = None
         else:
+            assert self.sink is not None
             self.a2dp.Close(sink=self.sink)
             self.sink = None
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_out_of_range(self, pts_addr: bytes, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_out_of_range(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Move the IUT out of range to create a link loss scenario.
 
@@ -219,7 +232,7 @@ class A2DPProxy(ProfileProxy):
         can be also be done by placing the IUT or PTS in an RF shielded box.
          """
 
-        assert self.connection, "Connection is not established"
+        assert self.connection is not None, "Connection is not established"
 
         self.rootcanal.move_out_of_range()
         self.host.WaitDisconnection(connection=self.connection)
@@ -233,7 +246,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_begin_streaming(self, test: str, **kwargs):
+    def TSC_AVDTP_mmi_iut_begin_streaming(self, test: str, **kwargs: Any) -> str:
         """
         Begin streaming media ...
 
@@ -250,13 +263,14 @@ class A2DPProxy(ProfileProxy):
             # Stream is not suspended when we receive the interaction
             time.sleep(1)
         if test != "A2DP/SRC/SET/BV-03-I":  # Not initiating a2dp start again for this test case
+            assert self.source is not None
             self.a2dp.Start(source=self.source)
 
         self.audio.start()
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_media(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_media(self, **kwargs: Any) -> str:
         """
         Take action if necessary to start streaming media to the tester.
         """
@@ -265,7 +279,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_stream_media(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_stream_media(self, **kwargs: Any) -> str:
         """
         Stream media to PTS.  If the IUT is a SNK, wait for PTS to start
         streaming media.
@@ -280,7 +294,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_user_verify_media_playback(self, **kwargs):
+    def TSC_AVDTP_mmi_user_verify_media_playback(self, **kwargs: Any) -> str:
         """
         Is the test system properly playing back the media being sent by the
         IUT?
@@ -293,7 +307,7 @@ class A2DPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_get_capabilities(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_get_capabilities(self, **kwargs: Any) -> str:
         """
         Send a get capabilities command to PTS.
 
@@ -307,7 +321,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_discover(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_discover(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Discover operation
         initiated by the tester.
@@ -316,7 +330,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_set_configuration(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_set_configuration(self, **kwargs: Any) -> str:
         """
         Send a set configuration command to PTS.
 
@@ -329,7 +343,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_close_stream(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_close_stream(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Close operation initiated
         by the tester.
@@ -338,7 +352,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_abort(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_abort(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Abort operation initiated
         by the tester..
@@ -347,7 +361,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_get_all_capabilities(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_get_all_capabilities(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Get All Capabilities
         operation initiated by the tester.
@@ -356,7 +370,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_get_capabilities(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_get_capabilities(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Get Capabilities operation
         initiated by the tester.
@@ -365,7 +379,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_set_configuration(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_set_configuration(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Set Configuration
         operation initiated by the tester.
@@ -374,7 +388,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_get_configuration(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_get_configuration(self, **kwargs: Any) -> str:
         """
         Take action to accept the AVDTP Get Configuration command from the
         tester.
@@ -383,7 +397,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_open_stream(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_open_stream(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Open operation initiated
         by the tester.
@@ -392,7 +406,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_start(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_start(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Start operation initiated
         by the tester.
@@ -401,7 +415,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_suspend(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_suspend(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Suspend operation
         initiated by the tester.
@@ -410,7 +424,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_reconfigure(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_reconfigure(self, **kwargs: Any) -> str:
         """
         If necessary, take action to accept the AVDTP Reconfigure operation
         initiated by the tester.
@@ -419,7 +433,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_media_transports(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_media_transports(self, **kwargs: Any) -> str:
         """
         Take action to accept transport channels for the recently configured
         media stream.
@@ -428,7 +442,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_confirm_streaming(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_confirm_streaming(self, **kwargs: Any) -> str:
         """
         Is the IUT (Implementation Under Test) receiving streaming media from
         PTS?
@@ -441,7 +455,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_open_stream(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_open_stream(self, **kwargs: Any) -> str:
         """
         Open a streaming media channel.
 
@@ -454,7 +468,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_accept_reconnect(self, pts_addr: bytes, **kwargs):
+    def TSC_AVDTP_mmi_iut_accept_reconnect(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Press OK when the IUT (Implementation Under Test) is ready to allow the
         PTS to reconnect the AVDTP signaling channel.
@@ -467,7 +481,7 @@ class A2DPProxy(ProfileProxy):
         # interaction is started. To work around this we need to make the MMI
         # asynchronous.
 
-        def wait_connection():
+        def wait_connection() -> None:
             self.connection = self.host.WaitConnection(address=pts_addr).connection
 
         threading.Thread(target=wait_connection).start()
@@ -475,7 +489,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_get_all_capabilities(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_get_all_capabilities(self, **kwargs: Any) -> str:
         """
         Send a GET ALL CAPABILITIES command to PTS.
 
@@ -488,7 +502,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_tester_verifying_suspend(self, **kwargs):
+    def TSC_AVDTP_mmi_tester_verifying_suspend(self, **kwargs: Any) -> str:
         """
         Please wait while the tester verifies the IUT does not send media during
         suspend ...
@@ -497,7 +511,7 @@ class A2DPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def TSC_A2DP_mmi_user_confirm_optional_data_attribute(self, **kwargs):
+    def TSC_A2DP_mmi_user_confirm_optional_data_attribute(self, **kwargs: Any) -> str:
         """
         Tester found the optional SDP attribute named 'Supported Features'.
         Press 'Yes' if the data displayed below is correct.
@@ -509,8 +523,9 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_A2DP_mmi_user_confirm_optional_string_attribute(self, name: str, test: str, **kwargs):
-        """
+    def TSC_A2DP_mmi_user_confirm_optional_string_attribute(self, name: str, test: str,
+                                                            **kwargs: Any) -> str:
+        r"""
         Tester found the optional SDP attribute named 'Service Name'.  Press
         'Yes' if the string displayed below is correct.
 
@@ -525,8 +540,8 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_A2DP_mmi_user_confirm_no_optional_attribute_support(self, **kwargs):
-        """
+    def TSC_A2DP_mmi_user_confirm_no_optional_attribute_support(self, **kwargs: Any) -> str:
+        r"""
         (Tester could not find the optional SDP attribute named 'Provider Name'. Is this correct?|Take
          action if necessary to initiate a Delay Reporting command.)
         """
@@ -534,7 +549,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_accept_delayreport(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_accept_delayreport(self, **kwargs: Any) -> str:
         """
         Take action if necessary to accept the Delay Reportl command from the
         tester.
@@ -543,7 +558,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_initiate_media_transport_connect(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_initiate_media_transport_connect(self, **kwargs: Any) -> str:
         """
         Take action to initiate an AVDTP media transport.
         """
@@ -551,7 +566,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_user_confirm_SIG_SMG_BV_28_C(self, **kwargs):
+    def TSC_AVDTPEX_mmi_user_confirm_SIG_SMG_BV_28_C(self, **kwargs: Any) -> str:
         """
         Were all the service capabilities reported to the upper tester valid?
         """
@@ -560,7 +575,7 @@ class A2DPProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_invalid_command(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_invalid_command(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid command sent by the tester.
         """
@@ -568,7 +583,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_open(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_open(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid OPEN command sent by the tester.
         """
@@ -576,7 +591,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_start(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_start(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid START command sent by the tester.
         """
@@ -584,7 +599,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_suspend(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_suspend(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid SUSPEND command sent by the tester.
         """
@@ -592,7 +607,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_reconfigure(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_reconfigure(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid or incompatible RECONFIGURE command
         sent by the tester.
@@ -601,7 +616,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_get_all_capabilities(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_get_all_capabilities(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid GET ALL CAPABILITIES command with the
         error code BAD_LENGTH.
@@ -610,7 +625,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_get_capabilities(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_get_capabilities(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid GET CAPABILITIES command with the
         error code BAD_LENGTH.
@@ -619,7 +634,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_set_configuration(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_set_configuration(self, **kwargs: Any) -> str:
         """
         Take action to reject the SET CONFIGURATION sent by the tester.  The IUT
         is expected to respond with SEP_IN_USE because the SEP requested was
@@ -628,7 +643,7 @@ class A2DPProxy(ProfileProxy):
 
         return "OK"
 
-    def TSC_AVDTPEX_mmi_iut_reject_get_configuration(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_get_configuration(self, **kwargs: Any) -> str:
         """
         Take action to reject the GET CONFIGURATION sent by the tester.  The IUT
         is expected to respond with BAD_ACP_SEID because the SEID requested was
@@ -638,7 +653,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_close(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_close(self, **kwargs: Any) -> str:
         """
         Take action to reject the invalid CLOSE command sent by the tester.
         """
@@ -646,7 +661,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_user_confirm_SIG_SMG_BV_18_C(self, **kwargs):
+    def TSC_AVDTPEX_mmi_user_confirm_SIG_SMG_BV_18_C(self, **kwargs: Any) -> str:
         """
         Did the IUT receive media with the following information?
 
@@ -662,7 +677,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_initiate_delayreport(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_initiate_delayreport(self, **kwargs: Any) -> str:
         """
         Take action if necessary to initiate a Delay Reporting command.
         """
@@ -670,7 +685,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_initiate_set_configuration_delay_reporting(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_initiate_set_configuration_delay_reporting(self, **kwargs: Any) -> str:
         """
         Take action to configure a stream with Delay Reporting.
         """
@@ -678,7 +693,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_initiate_set_configuration_delayreport(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_initiate_set_configuration_delayreport(self, **kwargs: Any) -> str:
         """
         Take action to initiate a stream using delay reporting.
 
@@ -690,7 +705,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_delayreport(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_delayreport(self, **kwargs: Any) -> str:
         """
         Take action if necessary to initiate a Delay Reporting command.
         """
@@ -698,7 +713,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_A2DP_mmi_user_verify_delay_report_value(self, **kwargs):
+    def TSC_A2DP_mmi_user_verify_delay_report_value(self, **kwargs: Any) -> str:
         """
         Is the delay value 3000, within a device acceptable range?
         """
@@ -706,8 +721,8 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_A2DP_mmi_iut_reject_set_configuration_error_code(self, **kwargs):
-        """
+    def TSC_A2DP_mmi_iut_reject_set_configuration_error_code(self, **kwargs: Any) -> str:
+        r"""
         Please prepare the IUT to reject an AVDTP SET CONFIGURATION command with
         error code (?P<errorcode>[A-Z_]+), then press 'OK' to continue.
         """
@@ -715,11 +730,12 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_reconfigure(self, **kwargs):
+    def TSC_AVDTP_mmi_iut_initiate_reconfigure(self, **kwargs: Any) -> str:
         """
         Send a reconfigure command to PTS.
         """
 
+        assert self.connection is not None
         currentConfig = self.a2dp.GetConfiguration(connection=self.connection)
         if currentConfig.configuration.id.HasField('sbc'):
             currentConfig.configuration.parameters.channel_mode = (
@@ -736,7 +752,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_33(self, test: str, pts_addr: bytes, **kwargs):
+    def _mmi_33(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please make IUT general discoverable.
         """
@@ -744,7 +760,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_A2DP_mmi_wait_delay_reporting(self, test: str, **kwargs):
+    def TSC_A2DP_mmi_wait_delay_reporting(self, test: str, **kwargs: Any) -> str:
         """
         Please wait while the tester periodically adjusts the delay reporting
         during the stream ...
@@ -757,13 +773,14 @@ class A2DPProxy(ProfileProxy):
         ]:
             # The PTS expects the host stack to start the stream for the above
             # listed tests.
+            assert self.source is not None
             self.a2dp.Start(source=self.source)
             self.audio.start(duration_s=60.)
 
         return "OK"
 
     @assert_description
-    def TSC_A2DP_mmi_sbc_playback_is_correct(self, **kwargs):
+    def TSC_A2DP_mmi_sbc_playback_is_correct(self, **kwargs: Any) -> str:
         """
         Take action if necessary to accept the Delay Reportl command from the
         tester.
@@ -772,7 +789,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_20000(self, **kwargs):
+    def _mmi_20000(self, **kwargs: Any) -> str:
         """
         Please prepare IUT into a connectable mode in BR/EDR.
 
@@ -785,7 +802,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_A2DP_mmi_user_delete_link_key(self, **kwargs):
+    def TSC_A2DP_mmi_user_delete_link_key(self, **kwargs: Any) -> str:
         """
         Delete the link key with PTS on the Implementation Under Test (IUT), and
         then click OK to continue.
@@ -797,7 +814,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_A2DP_mmi_iopt_iut_able_to_pair(self, **kwargs):
+    def TSC_A2DP_mmi_iopt_iut_able_to_pair(self, **kwargs: Any) -> str:
         """
         Is the IUT capable of establishing connection to an unpaired device?
         """
@@ -805,7 +822,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_102(self, pts_addr: bytes, **kwargs):
+    def _mmi_102(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please send an HCI connect request to establish a basic rate connection
         after the IUT discovers the Lower Tester over BR and LE.
@@ -815,7 +832,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_initiate_open_with_reporting(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_initiate_open_with_reporting(self, **kwargs: Any) -> str:
         """
         Action: Place the IUT in connectable mode.
 
@@ -827,7 +844,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_iut_reject_discover(self, **kwargs):
+    def TSC_AVDTPEX_mmi_iut_reject_discover(self, **kwargs: Any) -> str:
         """
         Please wait while the tester verifies that the IUT does not respond to
         the invalid DISCOVER command sent by the tester.
@@ -836,7 +853,7 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_AVDTPEX_mmi_user_verify_tester_discover_discarded(self, **kwargs):
+    def TSC_AVDTPEX_mmi_user_verify_tester_discover_discarded(self, **kwargs: Any) -> str:
         """
         Did the IUT successfully discard the invalid DISCOVER command sent by
         the tester?
@@ -845,14 +862,14 @@ class A2DPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_A2DP_mmi_user_verify_audio_video_in_sync(self, **kwargs):
+    def TSC_A2DP_mmi_user_verify_audio_video_in_sync(self, **kwargs: Any) -> str:
         """
         Were the spoken numbers the same as the number shown on the screen?
         """
 
         return "OK"
 
-    def TSC_A2DP_mmi_iut_initiate_local_video_remote_audio_sync(self, **kwargs):
+    def TSC_A2DP_mmi_iut_initiate_local_video_remote_audio_sync(self, **kwargs: Any) -> str:
         """
         Take action to start streaming the Conformance Test Video provided by
         the Bluetooth SIG, with delay reporting configured.  The video should
@@ -865,6 +882,7 @@ class A2DPProxy(ProfileProxy):
         PTS/bin/audio/conformanceTestVideo.3gp
         """
 
+        assert self.source is not None
         self.a2dp.Start(source=self.source)
         self.audio.start(duration_s=60.)
         return "OK"
