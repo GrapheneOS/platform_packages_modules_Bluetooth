@@ -511,7 +511,10 @@ public final class BluetoothQualityReport implements Parcelable {
         String str;
         str =
                 "BQR: {\n"
-                        + ("  mAddr: " + mAddr)
+                        + ("  mAddr: "
+                                + (Flags.anonymizeBqrAddress()
+                                        ? BluetoothUtils.toAnonymizedAddress(mAddr)
+                                        : mAddr))
                         + (", mLmpVer: " + String.format("0x%02X", mLmpVer))
                         + (", mLmpSubVer: " + String.format("0x%04X", mLmpSubVer))
                         + (", mManufacturerId: " + String.format("0x%04X", mManufacturerId))
@@ -1321,7 +1324,9 @@ public final class BluetoothQualityReport implements Parcelable {
                             + ", mUnderflowCount: "
                             + mUnderflowCount
                             + ", mAddr: "
-                            + mAddr
+                            + (Flags.anonymizeBqrAddress()
+                                    ? BluetoothUtils.toAnonymizedAddress(mAddr)
+                                    : mAddr)
                             + ", mCalFailedItemCount: "
                             + mCalFailedItemCount
                             + ",\n"

@@ -21,3 +21,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "anonymize_bqr_address"
+    namespace: "bluetooth"
+    description: "Anonymize remote device address in BluetoothQualityReport toString()"
+    bug: "516731692"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
