@@ -183,7 +183,7 @@ void btm_sec_add_device(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
   p_device->sec_rec.pin_code_length = pin_length;
   p_device->sec_rec.pairing_algorithm = pairing_type.algorithm;
 
-  p_device->sec_rec.persistent = true;
+  p_device->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
   p_device->clock_offset = BTM_GetCachedClockOffset(bd_addr);
 
   if (pin_length >= 16 || key_type == BTM_LKEY_TYPE_AUTH_COMB ||
@@ -266,8 +266,8 @@ bool btm_sec_delete_device(const RawAddress& bd_addr) {
   /* Tell controller to get rid of the link key, if it has one stored */
   get_security_client_interface().BTM_SecHciDeleteStoredLinkKey(p_device->bd_addr);
   BTM_LogHistory(kBtmLogTag, bd_addr, "Device removed",
-                 std::format("device_type:{} persistent:{}", DeviceTypeText(p_device->device_type),
-                             p_device->sec_rec.persistent ? "true" : "false"));
+                 std::format("device_type:{} bond_type:{}", DeviceTypeText(p_device->device_type),
+                             bond_type_text(p_device->sec_rec.bond_type)));
 
   /* Clear out any saved BLE keys */
   btm_sec_clear_ble_keys(p_device);
@@ -601,7 +601,7 @@ void btm_consolidate_dev(BtmDevice* p_target) {
     p_target->sec_rec.bredr_sc_enc_reason = temp_dev.sec_rec.bredr_sc_enc_reason;
     if (temp_dev.sec_rec.is_bonded(BT_TRANSPORT_BR_EDR)) {
       // bond_type is only valid for BR/EDR bond.
-      p_target->sec_rec.persistent = temp_dev.sec_rec.persistent;
+      p_target->sec_rec.bond_type = temp_dev.sec_rec.bond_type;
     }
 
     /* remove the combined record */
@@ -790,7 +790,7 @@ BtmDevice* btm_sec_allocate_dev_rec(const RawAddress& bd_addr) {
 
   // Initialize defaults
   p_device->sec_rec.sec_flags = BTM_SEC_IN_USE;
-  p_device->sec_rec.persistent = false;
+  p_device->sec_rec.bond_type = BOND_TYPE_UNKNOWN;
   p_device->sec_rec.bredr_sc_enc_reason = BtmSecurityRecord::BrEdrScEncReason::OTHER;
   p_device->timestamp = BtmSecurity::Get().dev_rec_count_++;
   p_device->sec_rec.rmt_io_caps = BtIoCap::IO_CAP_UNKNOWN;
@@ -803,7 +803,17 @@ BtmDevice* btm_sec_allocate_dev_rec(const RawAddress& bd_addr) {
   return p_device;
 }
 
-bool btm_set_bredr_pairing_type(const RawAddress& bd_addr, bool persistent) {
+/*******************************************************************************
+ *
+ * Function         btm_set_bond_type_dev
+ *
+ * Description      Set the bond type for a device in the device database
+ *                  with specified BD address
+ *
+ * Returns          true on success, otherwise false
+ *
+ ******************************************************************************/
+bool btm_set_bond_type_dev(const RawAddress& bd_addr, tBTM_BOND_TYPE bond_type) {
   BtmDevice* p_device = btm_get_dev(bd_addr);
 
   if (p_device == nullptr) {
@@ -811,11 +821,12 @@ bool btm_set_bredr_pairing_type(const RawAddress& bd_addr, bool persistent) {
     return false;
   }
 
-  if (p_device->sec_rec.persistent != persistent) {
-    log::info("{} persistent changed: {} -> {}", bd_addr, p_device->sec_rec.persistent, persistent);
+  if (p_device->sec_rec.bond_type != bond_type) {
+    log::info("{} bond_type changed: {} -> {}", bd_addr,
+              bond_type_text(p_device->sec_rec.bond_type), bond_type_text(bond_type));
   }
 
-  p_device->sec_rec.persistent = persistent;
+  p_device->sec_rec.bond_type = bond_type;
   return true;
 }
 

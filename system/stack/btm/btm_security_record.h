@@ -187,7 +187,7 @@ struct BtmSecurityRecord {
   uint8_t link_key_type;              /* Type of key used in pairing */
   uint8_t enc_key_size;               /* current link encryption key size for BR/EDR */
   uint8_t le_enc_key_size;            /* current link encryption key size for LE */
-  bool persistent;                    /* Whether the BR/EDR pairing was persistent or temporary */
+  tBTM_BOND_TYPE bond_type;           /* Whether the BR/EDR pairing was persistent or temporary */
   PairingAlgorithm pairing_algorithm; /* The pairing algorithm used for BR/EDR pairing */
 
   // LE Link Key Info
@@ -248,14 +248,18 @@ public:
     return classic_link == tSECURITY_STATE::GETTING_NAME;
   }
 
+  bool is_bond_type_unknown() const { return bond_type == BOND_TYPE_UNKNOWN; }
+  bool is_bond_type_persistent() const { return bond_type == BOND_TYPE_PERSISTENT; }
+  bool is_bond_type_temporary() const { return bond_type == BOND_TYPE_TEMPORARY; }
+
   bool is_bonded(tBT_TRANSPORT transport = BT_TRANSPORT_AUTO) const {
     bool bonded = false;
 
     // Check BR/EDR bond status if requested transport is BT_TRANSPORT_BR_EDR or BT_TRANSPORT_AUTO
     if (transport != BT_TRANSPORT_LE) {
-      bluetooth::log::verbose("BREDR bond status - persistent: {}, sec_flags: {}", persistent,
+      bluetooth::log::verbose("BREDR bond status - bond_type: {}, sec_flags: {}", bond_type,
                               sec_flags);
-      bonded = persistent && is_link_key_known();
+      bonded = is_bond_type_persistent() && is_link_key_known();
     }
 
     // Check LE bond status if requested transport is BT_TRANSPORT_LE or BT_TRANSPORT_AUTO
@@ -274,13 +278,12 @@ public:
 
   std::string ToString() const {
     return std::format(
-            "bredr_linkkey_known:{:c},le_linkkey_known:{:c},persistent:{},bredr_"
-            "linkkey_type:{},ble_"
+            "bredr_linkkey_known:{:c},le_linkkey_known:{:c},bond_type:{},bredr_linkkey_type:{},ble_"
             "enc_key_size:{},le_enc_key_size:{},bredr_authenticated:{:c},le_authenticated:{:c},16_"
             "digit_key_authenticated:{:c},bredr_encrypted:{:c},le_encrypted:{:c}, "
             "pairing_algorithm:{}, ble_pairing_algorithm:{}",
             is_link_key_known() ? 'T' : 'F', is_le_link_key_known() ? 'T' : 'F',
-            persistent ? "true" : "false", linkkey_type_text(link_key_type), enc_key_size,
+            bond_type_text(bond_type), linkkey_type_text(link_key_type), enc_key_size,
             le_enc_key_size, is_device_authenticated() ? 'T' : 'F',
             is_le_device_authenticated() ? 'T' : 'F',
             is_le_link_16_digit_key_authenticated() ? 'T' : 'F', is_device_encrypted() ? 'T' : 'F',

@@ -216,14 +216,15 @@ BtmDevice* btm_sec_allocate_dev_rec(const RawAddress& bd_addr);
 
 /*******************************************************************************
  *
- * Function         btm_set_bredr_pairing_type
+ * Function         btm_set_bond_type_dev
  *
- * Description      Sets whether the BR/EDR security record is persistent or temporary.
+ * Description      Set the bond type for a device in the device database
+ *                  with specified BD address
  *
  * Returns          true on success, otherwise false
  *
  ******************************************************************************/
-bool btm_set_bredr_pairing_type(const RawAddress& bd_addr, bool persistent);
+bool btm_set_bond_type_dev(const RawAddress& bd_addr, tBTM_BOND_TYPE bond_type);
 
 /*******************************************************************************
  *
