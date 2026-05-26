@@ -570,6 +570,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_refactor_qos_arbitration"
+    namespace: "bluetooth"
+    description: "Refactor QoS parameter arbitration inside Codec Configured status transition handler"
+    bug: "516741415"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_peripheral_persistent_storage"
     namespace: "bluetooth"
     description: "Enable persistent storage and notification logic for LE Audio Peripheral attributes"
