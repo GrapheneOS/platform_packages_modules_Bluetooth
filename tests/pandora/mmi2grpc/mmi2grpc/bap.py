@@ -127,7 +127,7 @@ class BAPProxy(ProfileProxy):
 
     @match_description
     def _mmi_20103(self, test: str, **kwargs: Any) -> str:
-        """
+        r"""
         Please take action to discover the (Sink PAC|Sink Audio Locations|Source PAC|
         |Source Audio Locations|Available Audio Contexts|Supported Audio Contexts|
         |Sink Audio Stream Endpoint|Source Audio Stream Endpoint|ASE Control Point|
@@ -145,7 +145,7 @@ class BAPProxy(ProfileProxy):
 
     @match_description
     def _mmi_20107(self, test: str, characteristic_name: str, handle: str, **kwargs: Any) -> str:
-        """
+        r"""
         Please send Read Request to read (?P<characteristic_name>.*) characteristic with handle = (?P<handle>\S*).
         """
 
@@ -182,7 +182,7 @@ class BAPProxy(ProfileProxy):
 
     @match_description
     def _mmi_20206(self, body: str, **kwargs: Any) -> str:
-        """
+        r"""
         Please verify that for each supported characteristic, attribute
         handle/UUID pair\(s\) is returned to the (.*)\.(?P<body>.*)
         """
@@ -238,7 +238,7 @@ class BAPProxy(ProfileProxy):
 
     @match_description
     def _mmi_20121(self, handle: str, **kwargs: Any) -> str:
-        """
+        r"""
         Please write value with write command \(without response\) to handle
         0x(?P<handle>[0-9A-Fa-f]{4}) with following value. Any attribute value
         """
@@ -342,7 +342,7 @@ class BAPProxy(ProfileProxy):
     def MMI_BAP_CONFIGURE_ASE_TO_QOS_CONFIGURED_STATE_LC3_SETTING(self, lc3_config: str,
                                                                   ase_role: str,
                                                                   **kwargs: Any) -> str:
-        """
+        r"""
         Please configure ASE state to QoS Configured with (?P<lc3_config>\d+(?:_\d+)*) in (?P<ase_role>SINK|SOURCE)
         direction.
         """
@@ -370,7 +370,7 @@ class BAPProxy(ProfileProxy):
                                                                     frequency: str,
                                                                     frame_duration: str,
                                                                     **kwargs: Any) -> str:
-        """
+        r"""
         Please configure ASE state to CODEC configured with (?P<ase_role>SINK|SOURCE) ASE, Freq: (?P<frequency>\d+(?:\.\d+)?)
         KHz, Frame Duration: (?P<frame_duration>\d+(?:\.\d+)?) ms
         """
@@ -395,7 +395,7 @@ class BAPProxy(ProfileProxy):
     @match_description
     def MMI_BAP_IUT_WRITE_CONFIG_CODEC_STREAMING_STATE(self, num_ases: str, ase_role: str,
                                                        **kwargs: Any) -> str:
-        """
+        r"""
         Please configure (?P<num_ases>\d) (?P<ase_role>SINK|SOURCE) ASE with Config Setting: IXIT.
         After that,
         configure to streaming state.
@@ -423,7 +423,7 @@ class BAPProxy(ProfileProxy):
                                                                    num_sink_ases: str,
                                                                    num_source_ases: str,
                                                                    **kwargs: Any) -> str:
-        """
+        r"""
         Please configure (?P<num_sink_ases>\d) SINK and (?P<num_source_ases>\d) SOURCE ASE with Config Setting: IXIT.
         After that, configure both ASEes to streaming state.
         """

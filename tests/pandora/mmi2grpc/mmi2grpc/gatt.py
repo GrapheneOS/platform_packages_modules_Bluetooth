@@ -34,8 +34,8 @@ from pandora.gatt_pb2 import (
     READ_NOT_PERMITTED, UNKNOWN_ERROR, WRITE_NOT_PERMITTED, GattCharacteristicParams,
     GattDescriptorParams, GattServiceParams, ReadCharacteristicResponse,
     ReadCharacteristicsFromUuidResponse, GattService, GattCharacteristic,
-    GattCharacteristicDescriptor, ReadCharacteristicDescriptorResponse,
-    WriteResponse, RegisterServiceResponse)
+    GattCharacteristicDescriptor, ReadCharacteristicDescriptorResponse, WriteResponse,
+    RegisterServiceResponse)
 
 # Tests that need GATT cache cleared before discovering services.
 NEEDS_CACHE_CLEARED = {
@@ -450,7 +450,8 @@ class GATTProxy(ProfileProxy):
                 return "Yes"
         raise ValueError
 
-    def MMI_IUT_DISCOVER_ALL_SERVICE_RECORD(self, pts_addr: bytes, description: str, **kwargs) -> str:
+    def MMI_IUT_DISCOVER_ALL_SERVICE_RECORD(self, pts_addr: bytes, description: str,
+                                            **kwargs) -> str:
         """
         Please send Service Discovery to discover all primary Services. Click
         YES if GATT='XXXX'O services are discovered, otherwise click No.
@@ -847,7 +848,8 @@ class GATTProxy(ProfileProxy):
 
         return self.MMI_IUT_WRITE_SUPPORT_FEATURE_MULTIPLE_HANDLE_VALUE(description, **kwargs)
 
-    def MMI_IUT_WRITE_SUPPORT_FEATURE_MULTIPLE_HANDLE_VALUE(self, description: str, **kwargs) -> str:
+    def MMI_IUT_WRITE_SUPPORT_FEATURE_MULTIPLE_HANDLE_VALUE(self, description: str,
+                                                            **kwargs) -> str:
         """
         Please send an ATT_Write_Request to Client Support Features handle =
         'XXXX'O to enable Multiple Handle Value Notifications.
@@ -1113,8 +1115,6 @@ class GATTProxy(ProfileProxy):
         ))
         return CUSTOM_CHARACTERISTIC_UUID[4:8].upper()
 
-
-
     def MMI_IUT_ENTER_UUID_ATTRIBUTE_NOT_FOUND(self, **kwargs) -> str:
         """
         Enter UUID(0x) response with Attribute Not Found.
@@ -1314,7 +1314,7 @@ class GATTProxy(ProfileProxy):
 
     @match_description
     def MMI_CONFIRM_IUT_PRIMARY_SERVICE(self, services: str, **kwargs) -> str:
-        """
+        r"""
         Please confirm IUT have following primary services UUID= (?P<services>.*?).
         Click Yes if IUT have it, otherwise click No.
         Description: Verify that the Implementation Under Test \(IUT\) can respond

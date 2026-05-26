@@ -202,7 +202,7 @@ class TMAPProxy(ProfileProxy):
     @match_description
     def MMI_BAP_IUT_WRITE_CONFIG_CODEC_STREAMING_STATE(self, ase_count: str, ase_direction: str,
                                                        config_setting: str, **kwargs) -> str:
-        """
+        r"""
         Please configure (?P<ase_count>\d+) (?P<ase_direction>SINK|SOURCE)
         ASE with Config Setting: (?P<config_setting>[\w_]+).
         After that, configure to streaming state.
@@ -228,7 +228,7 @@ class TMAPProxy(ProfileProxy):
 
     @match_description
     def _mmi_20107(self, test: str, characteristic_name: str, handle: str, **kwargs) -> str:
-        """
+        r"""
         Please send Read Request to read (?P<characteristic_name>.*) characteristic
         with handle = (?P<handle>\S*).
         """
@@ -247,7 +247,7 @@ class TMAPProxy(ProfileProxy):
 
     @match_description
     def _mmi_20110(self, volume_setting: str, **kwargs) -> str:
-        """
+        r"""
         Please send write request to handle 0x024A with following value.
         Volume Control Point:
             Op Code: \[4 \(0x04\)]\ Set Absolute Volume
