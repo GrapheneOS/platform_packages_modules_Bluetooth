@@ -131,3 +131,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "fix_resource_leak_in_socket_close"
+    namespace: "bluetooth"
+    description: "Fix resource leak in socket close"
+    bug: "516636067"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
