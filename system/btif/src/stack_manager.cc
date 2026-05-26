@@ -24,6 +24,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <future>
 
 #include "bta/dm/bta_dm_int.h"
 #include "bta/include/bta_gatt_api.h"
@@ -95,11 +96,6 @@ static bool is_running;
 static bluetooth::core::CoreInterface* interfaceToProfiles;
 
 bluetooth::core::CoreInterface* GetInterfaceToProfiles() { return interfaceToProfiles; }
-
-// Unvetted includes/imports, etc which should be removed or vetted in the
-// future
-static future_t* hack_future;
-// End unvetted section
 
 bool stack_is_running() { return is_running; }
 
@@ -221,18 +217,18 @@ void stack_disable(ProfileStopCallback stopProfiles) {
   log::info("Bringing down the stack");
   log::assert_that(is_running, "assert failed: is_running");
 
-  future_t* local_hack_future = future_new();
-  hack_future = local_hack_future;
+  std::promise<void> disable_promise;
+  std::future<void> disable_future = disable_promise.get_future();
   is_running = false;
 
   btif_dm_on_disable();
   stopProfiles();
 
-  do_in_main_thread(base::BindOnce(bta_dm_disable));
+  do_in_main_thread(base::BindOnce(bta_dm_disable, std::move(disable_promise)));
 
   btif_dm_cleanup();
 
-  future_await(local_hack_future);
+  disable_future.wait();
 
   bta_sys_disable();
   BTA_dm_on_hw_off();
@@ -284,8 +280,6 @@ void stack_cleanup() {
   module_management_stop();
   log::info("finished");
 }
-
-future_t* stack_manager_get_hack_future() { return hack_future; }
 
 namespace bluetooth {
 namespace legacy {

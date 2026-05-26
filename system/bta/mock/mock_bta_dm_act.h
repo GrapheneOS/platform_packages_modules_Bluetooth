@@ -301,11 +301,12 @@ struct bta_dm_confirm {
 extern struct bta_dm_confirm bta_dm_confirm;
 
 // Name: bta_dm_disable
-// Params:
+// Params: std::promise<void> disable_promise
 // Return: void
 struct bta_dm_disable {
-  std::function<void()> body{[]() {}};
-  void operator()() { body(); }
+  std::function<void(std::promise<void> disable_promise)> body{
+          [](std::promise<void> disable_promise) { disable_promise.set_value(); }};
+  void operator()(std::promise<void> disable_promise) { body(std::move(disable_promise)); }
 };
 extern struct bta_dm_disable bta_dm_disable;
 

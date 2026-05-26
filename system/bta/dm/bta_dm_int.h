@@ -293,7 +293,7 @@ void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_pro
 void BTA_dm_on_hw_off();
 
 void bta_dm_enable(const tBTA_DM_SEC_CBACK&, tBTA_DM_ACL_CBACK*);
-void bta_dm_disable();
+void bta_dm_disable(std::promise<void> disable_promise);
 void bta_dm_set_dev_name(const std::vector<uint8_t>&);
 
 void bta_dm_ble_set_data_length(const RawAddress& bd_addr);

@@ -34,10 +34,6 @@ void stack_enable(ProfileStartCallback startProfiles, const std::string local_na
 void stack_disable(ProfileStopCallback stopProfiles);
 void stack_cleanup();
 
-// TODO(zachoverflow): remove this terrible hack once the startup sequence is
-// more sane
-future_t* stack_manager_get_hack_future();
-
 bluetooth::core::CoreInterface* GetInterfaceToProfiles();
 
 namespace bluetooth::legacy::testing {

@@ -174,9 +174,9 @@ void bta_dm_confirm(const RawAddress& bd_addr, bool accept) {
   inc_func_call_count(__func__);
   test::mock::bta_dm_act::bta_dm_confirm(bd_addr, accept);
 }
-void bta_dm_disable() {
+void bta_dm_disable(std::promise<void> disable_promise) {
   inc_func_call_count(__func__);
-  test::mock::bta_dm_act::bta_dm_disable();
+  test::mock::bta_dm_act::bta_dm_disable(std::move(disable_promise));
 }
 void bta_dm_eir_update_cust_uuid(const tBTA_CUSTOM_UUID& curr, bool adding) {
   inc_func_call_count(__func__);

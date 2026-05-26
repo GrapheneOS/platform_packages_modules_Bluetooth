@@ -80,6 +80,7 @@ static void bta_dm_check_av();
 /* Extended Inquiry Response */
 static void bta_dm_set_eir(char* local_name);
 
+static void bta_dm_disable_conn_down_timer(std::promise<void> disable_promise);
 static void bta_dm_disable_conn_down_timer_cback(void* data);
 static void bta_dm_rm_cback(tBTA_SYS_CONN_STATUS status, tBTA_SYS_ID id, uint8_t app_id,
                             const RawAddress& peer_addr);
@@ -87,6 +88,7 @@ static void bta_dm_adjust_roles();
 static void bta_dm_adjust_roles_delayed();
 static void bta_dm_ctrl_features_rd_cmpl_cback(tHCI_STATUS result);
 static tBTA_DM_CONNECTION_INFO bta_dm_get_conn_info(const RawAddress& target);
+static std::optional<std::promise<void>> local_disable_promise = std::nullopt;
 
 static const char kPropertySniffOffloadEnabled[] = "persist.bluetooth.sniff_offload.enabled";
 
@@ -282,7 +284,7 @@ void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_pro
 }
 
 /** Disables the BT device manager */
-void bta_dm_disable() {
+void bta_dm_disable(std::promise<void> disable_promise) {
   // Set l2cap idle timeout to 0 (so BTE immediately disconnects ACL link after last channel is
   // closed)
   if (!stack::l2cap::get_interface().L2CA_SetIdleTimeoutByBdAddr(RawAddress::kAny, 0,
@@ -329,16 +331,18 @@ void bta_dm_disable() {
     switch (disable_delay_ms) {
       case 0:
         log::debug("Immediately disabling device manager");
-        bta_dm_disable_conn_down_timer_cback(nullptr);
+        bta_dm_disable_conn_down_timer(std::move(disable_promise));
         break;
       default:
         log::debug("Set timer to delay disable initiation:{} ms", disable_delay_ms);
+        local_disable_promise = std::move(disable_promise);
         alarm_set_on_mloop(bta_dm_cb.disable_timer, disable_delay_ms,
                            bta_dm_disable_conn_down_timer_cback, nullptr);
     }
   } else {
     log::debug("Set timer to wait for all ACL connections to close:{} ms",
                first_pass.TimeToWaitInMs());
+    local_disable_promise = std::move(disable_promise);
     alarm_set_on_mloop(bta_dm_cb.disable_timer, first_pass.time_to_wait_in_ms,
                        bta_dm_wait_for_acl_to_drain_cback, first_pass.AlarmCallbackData());
   }
@@ -389,7 +393,9 @@ static void bta_dm_wait_for_acl_to_drain_cback(void* data) {
     BTIF_dm_disable();
 
     log::info("Stack device manager shutdown completed");
-    future_ready(stack_manager_get_hack_future(), FUTURE_SUCCESS);
+    std::promise<void> disable_promise = std::move(*local_disable_promise);
+    local_disable_promise.reset();
+    disable_promise.set_value();
   }
 }
 
@@ -837,6 +843,14 @@ static void bta_dm_check_av() {
   }
 }
 
+static void bta_dm_disable_conn_down_timer(std::promise<void> disable_promise) {
+  // disable the power management module
+  bta_dm_disable_pm();
+
+  bta_dm_cb.disabling = false;
+  log::info("Stack device manager shutdown completed");
+  disable_promise.set_value();
+}
 /*******************************************************************************
  *
  * Function         bta_dm_disable_conn_down_timer_cback
@@ -848,12 +862,10 @@ static void bta_dm_check_av() {
  *
  ******************************************************************************/
 static void bta_dm_disable_conn_down_timer_cback(void* /* data */) {
-  // disable the power management module
-  bta_dm_disable_pm();
-
-  bta_dm_cb.disabling = false;
-  log::info("Stack device manager shutdown completed");
-  future_ready(stack_manager_get_hack_future(), FUTURE_SUCCESS);
+  log::assert_that(local_disable_promise.has_value(), "Disabling Bluetooth without promise set");
+  std::promise<void> disable_promise = std::move(*local_disable_promise);
+  local_disable_promise.reset();
+  bta_dm_disable_conn_down_timer(std::move(disable_promise));
 }
 
 /*******************************************************************************

@@ -24,6 +24,7 @@
 #include <gtest/gtest.h>
 
 #include <format>
+#include <future>
 #include <string>
 
 #include "bta/dm/bta_dm_device_search.h"
@@ -122,14 +123,16 @@ TEST_F(BtaDmCustomAlarmTest, disable_no_acl_links) {
   bta_dm_cb.disabling = true;
 
   EXPECT_CALL(mock_stack_acl_, btm_remove_acl(_, _)).Times(0);
-  bta_dm_disable();  // Waiting for all ACL connections to drain
+  std::promise<void> disable_promise;
+  std::future<void> disable_future = disable_promise.get_future();
+  bta_dm_disable(std::move(disable_promise));  // Waiting for all ACL connections to drain
   ASSERT_EQ(1, get_func_call_count("alarm_set_on_mloop"));
 
   // Execute timer callback
   alarm_callback(this->alarm_data);
   ASSERT_EQ(1, get_func_call_count("alarm_set_on_mloop"));
   ASSERT_EQ(0, get_func_call_count("BTIF_dm_disable"));
-  ASSERT_EQ(1, get_func_call_count("future_ready"));
+  ASSERT_EQ(disable_future.wait_for(0s), std::future_status::ready);
   ASSERT_TRUE(!bta_dm_cb.disabling);
 }
 
@@ -141,7 +144,8 @@ TEST_F(BtaDmCustomAlarmTest, disable_first_pass_with_acl_links) {
   // ACL link is open
   bta_dm_cb.link_db.count = 1;
 
-  bta_dm_disable();  // Waiting for all ACL connections to drain
+  std::promise<void> disable_promise;
+  bta_dm_disable(std::move(disable_promise));  // Waiting for all ACL connections to drain
   ASSERT_EQ(1, get_func_call_count("alarm_set_on_mloop"));
   ASSERT_EQ(0, get_func_call_count("BTIF_dm_disable"));
 
@@ -161,7 +165,8 @@ TEST_F(BtaDmCustomAlarmTest, disable_second_pass_with_acl_links) {
   // ACL link is open
   bta_dm_cb.link_db.count = 1;
 
-  bta_dm_disable();  // Waiting for all ACL connections to drain
+  std::promise<void> disable_promise;
+  bta_dm_disable(std::move(disable_promise));  // Waiting for all ACL connections to drain
   ASSERT_EQ(1, get_func_call_count("alarm_set_on_mloop"));
   ASSERT_EQ(0, get_func_call_count("BTIF_dm_disable"));
 
