@@ -31,7 +31,8 @@
 //!     *   **Source (Local-to-Remote)**: Receiving PCM data from the Audio HAL Source,
 //!         encoding it (in Host mode), and distributing it to the appropriate ISO streams.
 //! *   **Mixing and De-interleaving**: Handling multi-channel audio by mapping ISO handles
-//!     to specific HAL channels or mixing multiple ISO streams into a single HAL channel.
+//!     to specific HAL channels based on their `AudioLocation` (e.g., Left/Right) or downmixing
+//!     multiple ISO streams into appropriate HAL channels.
 //!
 //! ## Execution Model
 //!
@@ -67,7 +68,7 @@ use futures::future::BoxFuture;
 use futures::{StreamExt, stream};
 use log::{error, info};
 use std::cmp;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 use zerocopy::{FromBytes, IntoBytes};
@@ -81,6 +82,7 @@ use crate::le_audio::codec::manager::CodecManager;
 use crate::le_audio::codec::traits::{AudioCodec, AudioDecoder, AudioEncoder};
 use crate::le_audio::iso_manager::traits::{CodecId, IsoConnectionHandle, IsoDataStream};
 use crate::le_audio::types as lea_types;
+
 use crate::utils::{Pool, Pooled};
 
 // Maximum number of sequence numbers to cache for mixing before dropping old ones.
@@ -232,6 +234,8 @@ where
     is_streaming: bool,
     /// Indicates if the Audio HAL client has been started.
     is_hal_started: bool,
+    /// Mapping from ISO handle to Audio Location.
+    iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
 }
 
 impl<T> StreamHandler<T>
@@ -244,6 +248,7 @@ where
         senders: BTreeMap<IsoConnectionHandle, T>,
         receivers: BTreeMap<IsoConnectionHandle, T>,
         is_broadcast: bool,
+        iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
     ) -> Self {
         let codec_manager = CodecManager::new();
         let location = if is_broadcast {
@@ -269,6 +274,7 @@ where
             mode,
             is_streaming: false,
             is_hal_started: false,
+            iso_conn_handle_to_location,
         }
     }
 
@@ -293,6 +299,7 @@ where
             mode,
             is_streaming: false,
             is_hal_started: false,
+            iso_conn_handle_to_location: HashMap::new(),
         }
     }
 
@@ -462,6 +469,7 @@ where
                     handle_to_samples_map,
                     pcm_channels,
                     params.samples_per_frame,
+                    &self.iso_conn_handle_to_location,
                 );
                 client.send_data_to_hal(mixed_pcm.as_bytes());
             }
@@ -473,30 +481,122 @@ where
         handle_to_samples_map: BTreeMap<IsoConnectionHandle, Pooled<Vec<i16>>>,
         pcm_channels: u8,
         samples_per_frame: usize,
+        iso_conn_handle_to_location: &HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
     ) {
         let num_handles = handle_to_samples_map.len();
 
-        for i in 0..samples_per_frame {
+        struct PreparedStream<'a> {
+            samples: &'a [i16],
+            is_left: bool,
+            is_right: bool,
+        }
+
+        let mut prepared_streams = Vec::with_capacity(num_handles);
+        if pcm_channels == 2 {
+            let has_location_info = handle_to_samples_map
+                .keys()
+                .any(|handle| iso_conn_handle_to_location.contains_key(handle));
+
+            if has_location_info {
+                for (handle, samples) in &handle_to_samples_map {
+                    let location = iso_conn_handle_to_location.get(handle).cloned();
+                    let (is_left, is_right) = match location {
+                        None => {
+                            // Unknown location: treat as Center (both) to avoid audio loss
+                            (true, true)
+                        }
+                        Some(location_value) => {
+                            if location_value.is_empty() {
+                                // Explicit Mono: treat as Center (both)
+                                (true, true)
+                            } else {
+                                let is_left = location_value
+                                    .intersects(lea_types::AudioLocation::ANY_LEFT)
+                                    || location_value
+                                        .intersects(lea_types::AudioLocation::ANY_CENTER);
+                                let is_right = location_value
+                                    .intersects(lea_types::AudioLocation::ANY_RIGHT)
+                                    || location_value
+                                        .intersects(lea_types::AudioLocation::ANY_CENTER);
+                                (is_left, is_right)
+                            }
+                        }
+                    };
+                    prepared_streams.push(PreparedStream {
+                        samples: samples.as_slice(),
+                        is_left,
+                        is_right,
+                    });
+                }
+            } else {
+                // Fallback: sequential mapping for up to 2 streams when no location info is available
+                for (channel_index, samples) in handle_to_samples_map.values().take(2).enumerate() {
+                    let is_left = channel_index == 0;
+                    let is_right = channel_index == 1;
+                    prepared_streams.push(PreparedStream {
+                        samples: samples.as_slice(),
+                        is_left,
+                        is_right,
+                    });
+                }
+            }
+        }
+
+        for sample_index in 0..samples_per_frame {
             if pcm_channels == 1 && num_handles > 1 {
                 // TODO: b/483518040 - Support weighted mixing.
-                let sum: i32 = handle_to_samples_map
-                    .values()
-                    .fold(0, |acc, samples| acc + samples.get(i).map(|&v| v as i32).unwrap_or(0));
-                output[i] = (sum / num_handles as i32) as i16;
+                // Mono output: Average all channels.
+                let sum: i32 = handle_to_samples_map.values().fold(0, |acc, samples| {
+                    acc + samples
+                        .get(sample_index)
+                        .map(|&sample_value| sample_value as i32)
+                        .unwrap_or(0)
+                });
+                if let Some(out_sample) = output.get_mut(sample_index) {
+                    *out_sample = (sum / num_handles as i32) as i16;
+                }
+            } else if pcm_channels == 2 {
+                let mut left_sum = 0i32;
+                let mut left_count = 0;
+                let mut right_sum = 0i32;
+                let mut right_count = 0;
+
+                for stream in &prepared_streams {
+                    let sample = stream
+                        .samples
+                        .get(sample_index)
+                        .map(|&sample_value| sample_value as i32)
+                        .unwrap_or(0);
+                    if stream.is_left {
+                        left_sum += sample;
+                        left_count += 1;
+                    }
+                    if stream.is_right {
+                        right_sum += sample;
+                        right_count += 1;
+                    }
+                }
+
+                if let Some(left_out) = output.get_mut(sample_index * 2) {
+                    *left_out = if left_count > 0 { (left_sum / left_count) as i16 } else { 0 };
+                }
+                if let Some(right_out) = output.get_mut(sample_index * 2 + 1) {
+                    *right_out = if right_count > 0 { (right_sum / right_count) as i16 } else { 0 };
+                }
             } else {
-                // TODO: b/483518040 - Map ISO handles based on Audio Location LTV instead of
-                // handle order.
-                for (chan_idx, samples) in handle_to_samples_map.values().enumerate() {
-                    let out_idx = i * pcm_channels as usize + chan_idx;
-                    if out_idx < output.len() {
-                        output[out_idx] = samples.get(i).cloned().unwrap_or(0);
+                // Fallback for other channel counts: Map sequentially.
+                for (channel_index, samples) in handle_to_samples_map.values().enumerate() {
+                    let output_index = sample_index * pcm_channels as usize + channel_index;
+                    if let Some(out_sample) = output.get_mut(output_index) {
+                        *out_sample = samples.get(sample_index).cloned().unwrap_or(0);
                     }
                 }
                 let pad_count = (pcm_channels as usize).saturating_sub(num_handles);
-                for pad_idx in 0..pad_count {
-                    let out_idx = i * pcm_channels as usize + num_handles + pad_idx;
-                    if out_idx < output.len() {
-                        output[out_idx] = 0;
+                for pad_index in 0..pad_count {
+                    let output_index =
+                        sample_index * pcm_channels as usize + num_handles + pad_index;
+                    if let Some(out_sample) = output.get_mut(output_index) {
+                        *out_sample = 0;
                     }
                 }
             }
@@ -669,7 +769,6 @@ mod test {
     use super::*;
 
     use googletest::prelude::*;
-    use std::collections::HashMap;
     use std::time::Duration;
 
     use crate::le_audio::audio_hal_client::traits::{
@@ -705,6 +804,8 @@ mod test {
     const TEST_OCTETS_PER_FRAME: usize = 40;
     const TEST_ISO_CONN_HANDLE_10: IsoConnectionHandle = IsoConnectionHandle::from_masked(10);
     const TEST_ISO_CONN_HANDLE_11: IsoConnectionHandle = IsoConnectionHandle::from_masked(11);
+    const TEST_ISO_CONN_HANDLE_12: IsoConnectionHandle = IsoConnectionHandle::from_masked(12);
+    const TEST_ISO_CONN_HANDLE_13: IsoConnectionHandle = IsoConnectionHandle::from_masked(13);
 
     #[googletest::test]
     #[tokio::test]
@@ -723,6 +824,7 @@ mod test {
             BTreeMap::new(),
             BTreeMap::new(),
             false,
+            HashMap::new(),
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -792,6 +894,7 @@ mod test {
             BTreeMap::new(),
             BTreeMap::new(),
             false,
+            HashMap::new(),
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -860,6 +963,7 @@ mod test {
             BTreeMap::new(),
             BTreeMap::new(),
             false,
+            HashMap::new(),
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -1072,6 +1176,7 @@ mod test {
             BTreeMap::new(),
             BTreeMap::new(),
             false,
+            HashMap::new(),
         );
 
         handler.stop_streaming();
@@ -1088,6 +1193,7 @@ mod test {
             BTreeMap::new(),
             BTreeMap::new(),
             false,
+            HashMap::new(),
         );
 
         handler.is_hal_started = true;
@@ -1106,6 +1212,7 @@ mod test {
             BTreeMap::new(),
             BTreeMap::new(),
             false,
+            HashMap::new(),
         );
         handler.mode = StreamMode::Sink {
             client: Box::new(MockSinkAudioHalClient::new()),
@@ -1165,6 +1272,7 @@ mod test {
             BTreeMap::new(),
             BTreeMap::new(),
             false,
+            HashMap::new(),
         );
         handler.mode = StreamMode::OffloadSink { client: Box::new(MockSinkAudioHalClient::new()) };
 
@@ -1178,5 +1286,97 @@ mod test {
         let result =
             handler.setup_codecs(&[], CodecId::default(), &config, &config, TEST_OCTETS_PER_FRAME);
         expect_that!(result, is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn sink_process_multi_channel_iso_to_stereo_hal_blends_channels() {
+        // Verify that multiple incoming ISO streams mapped to the same location
+        // are blended (averaged) together in the stereo HAL output.
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        let (hal_command_sender, mut hal_command_receiver) = mpsc::unbounded_channel();
+        mock_hal_client.expect_send_data_to_hal().returning(move |data| {
+            let _ = hal_command_sender.send(data.to_vec());
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+            HashMap::new(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2, // Stereo HAL.
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+
+        // Setup 4 ISO handles: 2 Left, 2 Right.
+        let handles = [
+            TEST_ISO_CONN_HANDLE_10,
+            TEST_ISO_CONN_HANDLE_11,
+            TEST_ISO_CONN_HANDLE_12,
+            TEST_ISO_CONN_HANDLE_13,
+        ];
+        let samples = [0x1010i16, 0x2020i16, 0x3030i16, 0x4040i16];
+
+        // Set locations: 10, 11 are Left; 12, 13 are Right.
+        handler
+            .iso_conn_handle_to_location
+            .insert(handles[0], lea_types::AudioLocation::FRONT_LEFT);
+        handler.iso_conn_handle_to_location.insert(handles[1], lea_types::AudioLocation::BACK_LEFT);
+        handler
+            .iso_conn_handle_to_location
+            .insert(handles[2], lea_types::AudioLocation::FRONT_RIGHT);
+        handler
+            .iso_conn_handle_to_location
+            .insert(handles[3], lea_types::AudioLocation::BACK_RIGHT);
+
+        for (handle_index, &handle) in handles.iter().enumerate() {
+            let mut mock_decoder = MockAudioDecoder::new();
+            mock_decoder
+                .expect_get_num_samples_per_channel()
+                .return_const(TEST_SAMPLES_PER_FRAME as u16);
+            mock_decoder
+                .expect_get_num_bytes_per_sample()
+                .return_const(TEST_BITS_PER_SAMPLE.to_bytes());
+            let val = *samples.get(handle_index).unwrap_or(&0);
+            mock_decoder.expect_decode().returning(move |_| Ok(vec![val; TEST_SAMPLES_PER_FRAME]));
+
+            if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
+                decoders.insert(handle, Box::new(mock_decoder));
+            }
+            handler.transport.receivers.insert(handle, MockCis::new());
+        }
+
+        if let StreamMode::Sink { mixed_pcm, .. } = &mut handler.mode {
+            *mixed_pcm = vec![0i16; TEST_SAMPLES_PER_FRAME * 2]; // Stereo.
+        }
+
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config.clone(),
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_streaming = true;
+
+        // Send data for all 4 handles with the same sequence number.
+        for &handle in &handles {
+            handler.process_incoming_from_iso(handle, 100, &[0x10]);
+        }
+
+        let data = hal_command_receiver.recv().await.expect("HAL should receive mixed data");
+        let pcm_data = <[i16]>::ref_from_bytes(&data).expect("Data should be valid i16");
+
+        // Left channels (10 and 11): (0x1010 + 0x2020) / 2 = 0x1818
+        // Right channels (12 and 13): (0x3030 + 0x4040) / 2 = 0x3838
+        expect_that!(pcm_data.first().copied(), some(eq(0x1818)));
+        expect_that!(pcm_data.get(1).copied(), some(eq(0x3838)));
     }
 }

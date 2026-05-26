@@ -281,6 +281,40 @@ bitflags::bitflags! {
         const LEFT_SURROUND = 0x04000000;
         /// Right Surround.
         const RIGHT_SURROUND = 0x08000000;
+
+        /// Any Left side location.
+        const ANY_LEFT = Self::FRONT_LEFT.bits()
+            | Self::BACK_LEFT.bits()
+            | Self::FRONT_LEFT_OF_CENTER.bits()
+            | Self::SIDE_LEFT.bits()
+            | Self::TOP_FRONT_LEFT.bits()
+            | Self::TOP_BACK_LEFT.bits()
+            | Self::TOP_SIDE_LEFT.bits()
+            | Self::BOTTOM_FRONT_LEFT.bits()
+            | Self::FRONT_LEFT_WIDE.bits()
+            | Self::LEFT_SURROUND.bits();
+
+        /// Any Right side location.
+        const ANY_RIGHT = Self::FRONT_RIGHT.bits()
+            | Self::BACK_RIGHT.bits()
+            | Self::FRONT_RIGHT_OF_CENTER.bits()
+            | Self::SIDE_RIGHT.bits()
+            | Self::TOP_FRONT_RIGHT.bits()
+            | Self::TOP_BACK_RIGHT.bits()
+            | Self::TOP_SIDE_RIGHT.bits()
+            | Self::BOTTOM_FRONT_RIGHT.bits()
+            | Self::FRONT_RIGHT_WIDE.bits()
+            | Self::RIGHT_SURROUND.bits();
+
+        /// Any Center location.
+        const ANY_CENTER = Self::FRONT_CENTER.bits()
+            | Self::BACK_CENTER.bits()
+            | Self::TOP_FRONT_CENTER.bits()
+            | Self::TOP_CENTER.bits()
+            | Self::TOP_BACK_CENTER.bits()
+            | Self::BOTTOM_FRONT_CENTER.bits()
+            | Self::LOW_FREQ_EFFECTS_1.bits()
+            | Self::LOW_FREQ_EFFECTS_2.bits();
     }
 }
 

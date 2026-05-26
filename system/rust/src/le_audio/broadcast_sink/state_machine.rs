@@ -102,6 +102,7 @@ pub enum StateMachineEvent<Backend: BroadcastSinkBackend> {
         pcm_config: lea_types::LeAudioCodecConfiguration,
         octets_per_frame: usize,
         big_sync: <Backend::IsoManager as IsoManager>::BigSync,
+        iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
     },
     StreamingStopped {
         broadcast_id: lea_types::BroadcastId,
@@ -166,6 +167,7 @@ pub struct BigSyncData<Backend: BroadcastSinkBackend> {
     pub established_conn_handles: HashSet<IsoConnectionHandle>,
     pub config: BroadcastConfiguration,
     pub broadcast_code: Option<lea_types::BroadcastCode>,
+    pub iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
 }
 
 // Internal representation of BIG synchronization state.
@@ -877,6 +879,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 pcm_config: codec_config,
                 octets_per_frame: big_sync_data.config.octets_per_frame as usize,
                 big_sync: big_sync.clone(),
+                iso_conn_handle_to_location: big_sync_data.iso_conn_handle_to_location.clone(),
             })
             .await;
 
@@ -1063,6 +1066,28 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return Err(error);
         }
 
+        let mut iso_conn_handle_to_location = HashMap::new();
+        let metadata_guard = pa_sync_data.broadcast_metadata.lock().await;
+        if let Some(subgroup_idx) =
+            Self::validate_and_get_subgroup_index(&metadata_guard, bis_indices)
+        {
+            let metadata = metadata_guard.as_ref().unwrap();
+            let subgroup = &metadata.base.subgroups[subgroup_idx];
+            for (bis, idx) in bis_connections.iter().zip(bis_indices.indices()) {
+                if let Some(bis_config) =
+                    subgroup.bis_configs.iter().find(|bis_config| bis_config.bis_index == idx)
+                {
+                    let location = bis_config
+                        .codec_specific_config
+                        .audio_channel_allocation
+                        .or(subgroup.codec_specific_config.audio_channel_allocation)
+                        .unwrap_or(lea_types::AudioChannelAllocation::default());
+                    iso_conn_handle_to_location.insert(bis.conn_handle(), location.into());
+                }
+            }
+        }
+        drop(metadata_guard);
+
         let big_sync_data = BigSyncData::<Backend> {
             big_sync,
             conn_handle_to_bis_index: bis_connections
@@ -1073,6 +1098,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             established_conn_handles,
             config,
             broadcast_code,
+            iso_conn_handle_to_location,
         };
 
         Ok(big_sync_data)
@@ -2167,6 +2193,7 @@ mod tests {
             established_conn_handles: HashSet::new(),
             config: create_dummy_config(),
             broadcast_code: None,
+            iso_conn_handle_to_location: HashMap::new(),
         };
 
         {
@@ -2690,6 +2717,7 @@ mod tests {
             established_conn_handles: HashSet::new(),
             config: create_dummy_config(),
             broadcast_code: None,
+            iso_conn_handle_to_location: HashMap::new(),
         };
 
         let monitor = ManagedTask::default();
@@ -2820,6 +2848,7 @@ mod tests {
             established_conn_handles,
             config: create_dummy_config(),
             broadcast_code: None,
+            iso_conn_handle_to_location: HashMap::new(),
         };
         let monitor = ManagedTask::default();
         sm.big_sync_state = BigSyncState::Synced(big_sync_data, monitor);
@@ -2918,6 +2947,7 @@ mod tests {
             established_conn_handles: HashSet::new(),
             config: create_dummy_config(),
             broadcast_code: None,
+            iso_conn_handle_to_location: HashMap::new(),
         };
 
         let monitor = ManagedTask::default();
@@ -3002,6 +3032,7 @@ mod tests {
             established_conn_handles: HashSet::new(),
             config: create_dummy_config(),
             broadcast_code: None,
+            iso_conn_handle_to_location: HashMap::new(),
         };
         let monitor = ManagedTask::default();
         sm.big_sync_state = BigSyncState::Synced(big_sync_data, monitor);
@@ -3070,6 +3101,7 @@ mod tests {
             established_conn_handles,
             config: initial_config,
             broadcast_code: initial_code,
+            iso_conn_handle_to_location: HashMap::new(),
         };
         let monitor = ManagedTask::default();
         sm.big_sync_state = BigSyncState::Synced(big_sync_data, monitor);

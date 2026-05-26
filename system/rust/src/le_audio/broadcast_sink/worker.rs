@@ -238,6 +238,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 pcm_config,
                 octets_per_frame,
                 big_sync,
+                iso_conn_handle_to_location,
             } => {
                 info!("Starting data path for broadcast id: {broadcast_id}");
 
@@ -254,7 +255,11 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 let mut handler = StreamHandler::<
                     <<Backend::IsoManager as IsoManager>::BigSync as BigSync>::Bis,
                 >::new_sink(
-                    hal_client, BTreeMap::new(), bis_objects, true
+                    hal_client,
+                    BTreeMap::new(),
+                    bis_objects,
+                    true,
+                    iso_conn_handle_to_location,
                 );
 
                 if handler.setup_codecs(
@@ -827,6 +832,7 @@ mod test {
             pcm_config: codec_config,
             octets_per_frame: 40,
             big_sync: mock_big_sync,
+            iso_conn_handle_to_location: HashMap::new(),
         };
 
         // Act
