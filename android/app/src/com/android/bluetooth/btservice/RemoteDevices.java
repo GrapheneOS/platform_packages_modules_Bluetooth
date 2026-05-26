@@ -1909,7 +1909,8 @@ public class RemoteDevices {
         mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
     }
 
-    private void removeDeviceProperties(String address) {
+    // TODO (b/515404631): Remove this method when the flag device_property_cleanup is shipped
+    private void removeDeviceProperties_(String address) {
         DeviceProperties deviceProperties = mDevices.get(address);
         if (deviceProperties != null) {
             String pseudoAddress = mAddressMap.get(address);
@@ -1934,6 +1935,60 @@ public class RemoteDevices {
                         + (deviceProperties != null
                                 ? deviceProperties
                                 : toAnonymizedAddress(address)));
+
+        synchronized (mDevices) {
+            mDevices.remove(address);
+
+            // Remove from dual mode device mappings
+            mAddressMap.values().remove(address);
+            mAddressMap.remove(address);
+        }
+    }
+
+    private void removeDeviceProperties(String address) {
+        if (!Flags.devicePropertyCleanup()) {
+            removeDeviceProperties_(address);
+            return;
+        }
+
+        DeviceProperties prop1 = null;
+        DeviceProperties prop2 = null;
+
+        synchronized (mDevices) {
+            prop1 = mDevices.get(address);
+            String otherAddress = mAddressMap.get(address);
+            if (otherAddress == null && prop1 != null) {
+                BluetoothAddress identityAddress = prop1.getIdentityAddress();
+                if (identityAddress != DeviceProperties.UNKNOWN_ADDRESS) {
+                    // Identity address is known
+                    otherAddress = identityAddress.getAddress();
+                }
+            }
+            prop2 =
+                    (otherAddress == null || address.equals(otherAddress))
+                            ? null
+                            : mDevices.get(otherAddress);
+        }
+
+        removeDeviceProperties(prop1);
+        removeDeviceProperties(prop2);
+    }
+
+    private void removeDeviceProperties(DeviceProperties deviceProperties) {
+        if (deviceProperties == null) {
+            return;
+        }
+        Log.i(TAG, "removeDeviceProperties: " + deviceProperties);
+
+        int leConnectionHandle = deviceProperties.getConnectionHandle(TRANSPORT_LE);
+        int bredrConnectionHandle = deviceProperties.getConnectionHandle(TRANSPORT_BREDR);
+        if (leConnectionHandle != BluetoothDevice.ERROR
+                || bredrConnectionHandle != BluetoothDevice.ERROR) {
+            // Device still connected, wait for disconnection to remove the properties
+            return;
+        }
+
+        String address = deviceProperties.getDevice().getAddress();
 
         synchronized (mDevices) {
             mDevices.remove(address);
