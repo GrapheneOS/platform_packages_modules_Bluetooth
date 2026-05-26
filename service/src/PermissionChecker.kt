@@ -34,6 +34,7 @@ import android.content.pm.PackageManager.NameNotFoundException
 import android.content.pm.PackageManager.PackageInfoFlags
 import android.content.pm.PackageManager.SIGNATURE_MATCH
 import android.os.Binder
+import android.os.Process
 import android.os.Process.NFC_UID
 import android.os.Process.ROOT_UID
 import android.os.Process.SHELL_UID
@@ -43,6 +44,7 @@ import android.os.UserManager
 import android.permission.PermissionManager
 import com.android.bluetooth.beta.flags.Flags as BetaFlags
 import com.android.bluetooth.flags.Flags
+import com.android.modules.utils.build.SdkLevel
 import com.android.server.bluetooth.ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS
 import com.android.server.bluetooth.ChangeIds.RESTRICT_ENABLE_DISABLE
 
@@ -218,8 +220,18 @@ internal class PermissionChecker(
         }
     }
 
+    fun isPccUid(clientSource: AttributionSource): Boolean {
+        if (!SdkLevel.isAtLeastC()) {
+            return false
+        }
+        return Process.isPrivateComputeCoreUid(clientSource.uid)
+    }
+
     @RequiresPermission(BLUETOOTH_CONNECT)
     private fun enforceConnect(clientSource: AttributionSource, apiName: String) {
+        if (isPccUid(clientSource)) {
+            throw SecurityException("PCC UIDs are blocked by default from Bluetooth APIs.")
+        }
         val perm = BLUETOOTH_CONNECT
         val source =
             AttributionSource.Builder(context.attributionSource).setNext(clientSource).build()

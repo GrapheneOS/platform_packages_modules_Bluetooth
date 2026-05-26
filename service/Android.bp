@@ -212,6 +212,7 @@ android_robolectric_test {
         "kotlinx_coroutines_android",
         "kotlinx_coroutines_test",
         "mockito-kotlin-nodeps",
+        "modules-utils-build_system",
         "modules-utils-preconditions",
         "modules-utils-shell-command-handler",
         "platform-compat-test-rules",
