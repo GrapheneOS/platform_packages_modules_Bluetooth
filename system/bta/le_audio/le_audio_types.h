@@ -1294,7 +1294,6 @@ std::ostream& operator<<(std::ostream& os, const AudioContexts& contexts);
 
 struct QosConfigSetting {
   uint8_t target_latency;
-  uint8_t phy_bitmask;
   uint8_t retransmission_number;
   uint16_t max_transport_latency;
   int sduIntervalUs;
@@ -1304,10 +1303,8 @@ struct QosConfigSetting {
 
   bool operator==(const QosConfigSetting& other) const {
     return (target_latency == other.target_latency) &&
-           (phy_bitmask == other.phy_bitmask) &&
            (retransmission_number == other.retransmission_number) &&
-           (max_transport_latency == other.max_transport_latency) &&
-           (sduIntervalUs == other.sduIntervalUs) && (maxSdu == other.maxSdu);
+           (max_transport_latency == other.max_transport_latency);
   }
 };
 
@@ -1315,7 +1312,6 @@ std::ostream& operator<<(std::ostream& os, const QosConfigSetting& config);
 
 struct AseConfiguration {
   AseConfiguration(CodecConfigSetting codec, QosConfigSetting qos = {.target_latency = 0,
-                                                                     .phy_bitmask = 0,
                                                                      .retransmission_number = 0,
                                                                      .max_transport_latency = 0})
       : codec(codec), qos(qos) {}

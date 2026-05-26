@@ -108,9 +108,6 @@ std::optional<bluetooth::le_audio::ProviderInfo> GetStackProviderInfoFromAidl(
         std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProviderFactory::
                               ProviderInfo> const& decoding_provider_info);
 
-uint8_t GetStackPhyBitmaskFromAidl(
-        const std::vector<::aidl::android::hardware::bluetooth::audio::Phy>& phy_array);
-
 }  // namespace aidl
 }  // namespace audio
 }  // namespace bluetooth

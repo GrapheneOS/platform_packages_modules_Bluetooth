@@ -504,7 +504,6 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
       }
 
       ase->qos_config.sdu_interval = ase_cfg.qos.sduIntervalUs;
-      ase->qos_config.phy = GetPreferredPhyBitmask(ase_cfg.qos.phy_bitmask);
       ase->qos_config.max_sdu_size = ase_cfg.qos.maxSdu;
       ase->qos_config.retrans_nb = ase_cfg.qos.retransmission_number;
       ase->qos_config.max_transport_latency = ase_cfg.qos.max_transport_latency;
@@ -514,9 +513,9 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
 
     log::debug(
             "device={}, activated ASE id={}, direction={}, max_sdu_size={}, "
-            "cis_id={}, target_latency={}, phy={}",
+            "cis_id={}, target_latency={}",
             address_, ase->id, direction_str, ase->qos_config.max_sdu_size, ase->cis_id,
-            ase_cfg.qos.target_latency, ase->qos_config.phy);
+            ase_cfg.qos.target_latency);
 
     /* Try to use the already active ASE */
     ase = GetNextActiveAseWithSameDirection(ase);
@@ -1187,8 +1186,8 @@ uint8_t LeAudioDevice::GetPreferredPhyBitmask(uint8_t preferred_phy) const {
   if (preferred_phy && (phy_bitmask & preferred_phy)) {
     phy_bitmask &= preferred_phy;
     log::debug("{},  using ASE preferred phy 0x{:02x}", address_, static_cast<int>(phy_bitmask));
-  } else if (preferred_phy) {
-    log::warn("{}, ASE preferred 0x{:02x} has nothing common with phy_bitfield  0x{:02x}",
+  } else {
+    log::warn(" {}, ASE preferred 0x{:02x} has nothing common with phy_bitfield  0x{:02x}",
               address_, static_cast<int>(preferred_phy), static_cast<int>(phy_bitmask));
   }
   return phy_bitmask;
