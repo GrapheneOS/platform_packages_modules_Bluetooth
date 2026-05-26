@@ -308,6 +308,22 @@ where
         self.transport.senders.retain(|key, _| handles.contains(key));
         self.transport.receivers.retain(|key, _| handles.contains(key));
 
+        match &self.mode {
+            StreamMode::Sink { .. } => {
+                if self.transport.receivers.is_empty() {
+                    error!("setup_codecs: receivers is empty for Host Sink mode");
+                    return false;
+                }
+            }
+            StreamMode::Source { .. } => {
+                if self.transport.senders.is_empty() {
+                    error!("setup_codecs: senders is empty for Host Source mode");
+                    return false;
+                }
+            }
+            _ => {}
+        }
+
         let mut samples_per_frame = 0;
         let mut bits_per_sample = lea_types::BitsPerSample::Bits16;
 
@@ -1078,5 +1094,89 @@ mod test {
         handler.stop_streaming();
 
         expect_that!(handler.is_hal_started, is_false());
+    }
+
+    #[googletest::test]
+    fn setup_codecs_fails_for_host_sink_with_empty_receivers() {
+        // Verify that setup_codecs fails when the stream mode is Host Sink
+        // and the transport list of receivers is empty.
+        let mock_hal_client = MockSinkAudioHalClient::new();
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+        );
+        handler.mode = StreamMode::Sink {
+            client: Box::new(MockSinkAudioHalClient::new()),
+            decoders: BTreeMap::new(),
+            mixing_cache: BTreeMap::new(),
+            mixed_pcm: Vec::new(),
+            pcm_pool: Pool::new(),
+        };
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+
+        let result =
+            handler.setup_codecs(&[], CodecId::default(), &config, &config, TEST_OCTETS_PER_FRAME);
+        expect_that!(result, is_false());
+    }
+
+    #[googletest::test]
+    fn setup_codecs_fails_for_host_source_with_empty_senders() {
+        // Verify that setup_codecs fails when the stream mode is Host Source
+        // and the transport list of senders is empty.
+        let mock_hal_client = MockSourceAudioHalClient::new();
+        let mut handler = StreamHandler::<MockCis>::new_source(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        );
+        handler.mode = StreamMode::Source {
+            client: Box::new(MockSourceAudioHalClient::new()),
+            encoders: BTreeMap::new(),
+            scratch_buffers: BTreeMap::new(),
+        };
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+
+        let result =
+            handler.setup_codecs(&[], CodecId::default(), &config, &config, TEST_OCTETS_PER_FRAME);
+        expect_that!(result, is_false());
+    }
+
+    #[googletest::test]
+    fn setup_codecs_succeeds_for_offload_sink_with_empty_receivers() {
+        // Verify that setup_codecs succeeds when the stream mode is Offload Sink
+        // even if the transport list of receivers is empty.
+        let mock_hal_client = MockSinkAudioHalClient::new();
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+        );
+        handler.mode = StreamMode::OffloadSink { client: Box::new(MockSinkAudioHalClient::new()) };
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+
+        let result =
+            handler.setup_codecs(&[], CodecId::default(), &config, &config, TEST_OCTETS_PER_FRAME);
+        expect_that!(result, is_true());
     }
 }
