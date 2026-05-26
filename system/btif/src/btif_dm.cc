@@ -2372,6 +2372,11 @@ static void btif_on_gatt_results(RawAddress bd_addr, std::vector<bluetooth::Uuid
         do_in_main_thread_delayed(
                 base::BindOnce(
                         [](RawAddress bd_addr) {
+                          if (!stack_is_running()) {
+                            log::info("Stack is not running, skipping conn params unlock for {}",
+                                      bd_addr);
+                            return;
+                          }
                           stack::l2cap::get_interface().L2CA_LockBleConnParamsForProfileConnection(
                                   bd_addr, false);
                         },
