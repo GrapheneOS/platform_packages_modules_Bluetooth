@@ -1154,7 +1154,6 @@ static void btm_ble_update_inq_result(tINQ_DB_ENT* p_i, uint8_t addr_type,
   }
 
   uint8_t local_flag = 0;
-
   if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
     std::span<const uint8_t> ad(data.data(), data.size());
     auto flag_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_FLAG);
@@ -1212,13 +1211,12 @@ static void btm_ble_update_inq_result(tINQ_DB_ENT* p_i, uint8_t addr_type,
       STREAM_TO_BDADDR(p_cur->ble_ad_rsi, p_rsi);
     }
 
-    const uint8_t* p_service_data = data.data();
+    const uint8_t* p_service_data = nullptr;
     uint8_t service_data_len = 0;
+    size_t position = 0;
 
     while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                    p_service_data + service_data_len,
-                    data.size() - (p_service_data - data.data()) - service_data_len,
-                    BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
+                    data, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len, &position))) {
       uint16_t uuid;
       const uint8_t* p_uuid = p_service_data;
       if (service_data_len < 2) {

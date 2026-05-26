@@ -180,14 +180,13 @@ TEST(AdvertiseDataParserTest, GetFieldByTypeInLoop) {
                                    0x53, 0x18, 0x00, 0x0f, 0x09, 0x48, 0x5f, 0x43, 0x33, 0x45,
                                    0x41, 0x31, 0x36, 0x33, 0x46, 0x35, 0x36, 0x34, 0x46};
 
-  const uint8_t* p_service_data = data0.data();
+  const uint8_t* p_service_data = nullptr;
   uint8_t service_data_len = 0;
+  size_t pos = 0;
 
   int match_no = 0;
   while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                  p_service_data + service_data_len,
-                  data0.size() - (p_service_data - data0.data()) - service_data_len,
-                  AD_TYPE_SVC_DATA, &service_data_len))) {
+                  data0, AD_TYPE_SVC_DATA, &service_data_len, &pos))) {
     auto position = (p_service_data - data0.data());
     if (match_no == 0) {
       EXPECT_EQ(position, 13);

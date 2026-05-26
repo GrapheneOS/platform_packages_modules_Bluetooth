@@ -409,12 +409,12 @@ static void get_asha_service_data(const tBTA_DM_INQ_RES& inq_res, int16_t& asha_
                                         });
     } else {
       // iterate through advertisement service data
-      const uint8_t* p_service_data = inq_res.p_eir;
+      const uint8_t* p_service_data = nullptr;
       uint8_t service_data_len = 0;
+      size_t position = 0;
       while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                      p_service_data + service_data_len,
-                      inq_res.eir_len - (p_service_data - inq_res.p_eir) - service_data_len,
-                      BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
+                      inq_res.p_eir, inq_res.eir_len, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE,
+                      &service_data_len, &position))) {
         if (service_data_len < 2) {
           continue;
         }
@@ -2131,14 +2131,14 @@ static bool btif_extract_uuids_in_adv_data(const uint8_t* p_ad, size_t ad_len,
     } else {
       // 16bit UUIDs
       {
-        const uint8_t* p_service_data = p_ad;
+        const uint8_t* p_service_data = nullptr;
         uint8_t service_data_len = 0;
+        size_t position = 0;
 
         bool found = false;
         while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                        p_service_data + service_data_len,
-                        ad_len - (p_service_data - p_ad) - service_data_len,
-                        HCI_EIR_SERVICE_DATA_16BITS_UUID_TYPE, &service_data_len)) &&
+                        p_ad, ad_len, HCI_EIR_SERVICE_DATA_16BITS_UUID_TYPE, &service_data_len,
+                        &position)) &&
                remaining_uuid_slots > 0) {
           if (service_data_len < 2) {
             continue;
@@ -2164,14 +2164,14 @@ static bool btif_extract_uuids_in_adv_data(const uint8_t* p_ad, size_t ad_len,
 
       // 32bit UUIDs
       {
-        const uint8_t* p_service_data = p_ad;
+        const uint8_t* p_service_data = nullptr;
         uint8_t service_data_len = 0;
+        size_t position = 0;
 
         bool found = false;
         while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                        p_service_data + service_data_len,
-                        ad_len - (p_service_data - p_ad) - service_data_len,
-                        HCI_EIR_SERVICE_DATA_32BITS_UUID_TYPE, &service_data_len)) &&
+                        p_ad, ad_len, HCI_EIR_SERVICE_DATA_32BITS_UUID_TYPE, &service_data_len,
+                        &position)) &&
                remaining_uuid_slots > 0) {
           if (service_data_len < 4) {
             continue;
@@ -2197,14 +2197,14 @@ static bool btif_extract_uuids_in_adv_data(const uint8_t* p_ad, size_t ad_len,
 
       // 128bit UUIDs
       {
-        const uint8_t* p_service_data = p_ad;
+        const uint8_t* p_service_data = nullptr;
         uint8_t service_data_len = 0;
+        size_t position = 0;
 
         bool found = false;
         while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                        p_service_data + service_data_len,
-                        ad_len - (p_service_data - p_ad) - service_data_len,
-                        HCI_EIR_SERVICE_DATA_128BITS_UUID_TYPE, &service_data_len)) &&
+                        p_ad, ad_len, HCI_EIR_SERVICE_DATA_128BITS_UUID_TYPE, &service_data_len,
+                        &position)) &&
                remaining_uuid_slots > 0) {
           if (service_data_len < 16) {
             continue;
