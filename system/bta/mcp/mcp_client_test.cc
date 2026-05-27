@@ -77,12 +77,15 @@ public:
   void SetUp() override {
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer(true);
+    set_com_android_bluetooth_flags_leaudio_peripheral_mcp_ccd_configuration(true);
 
     reset_mock_function_count_map();
     mock_callbacks_ = std::make_unique<NiceMock<MockMcpClientCallbacks>>();
     bluetooth::manager::SetMockBtmInterface(&btm_interface);
     gatt::SetMockBtaGattInterface(&gatt_client_interface_);
     gatt::SetMockBtaGattQueue(&gatt_queue_mock_);
+
+    EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(_, _, _, _, _, _)).Times(AnyNumber());
 
     set_security_client_interface(mock_btm_security_);
 
@@ -109,7 +112,8 @@ public:
     gatt_callback_->p_open_cb(conn_id, GATT_SUCCESS, kTestAppId, address, BT_TRANSPORT_LE, 0);
   }
 
-  void SimulateSearchCompleteAndDiscover(const RawAddress& address, uint16_t conn_id) {
+  void SimulateSearchCompleteAndDiscover(const RawAddress& address, uint16_t conn_id,
+                                         bool expect_cccd_writes = true) {
     fake_services_ = BuildServices({});
     EXPECT_CALL(gatt_client_interface_, GetServices(conn_id)).WillOnce(Return(&fake_services_));
 
@@ -126,6 +130,34 @@ public:
                 RegisterForNotifications(_, address, kOpcodesSupportedHandle));
     EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, address, kPlaybackSpeedHandle));
     EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, address, kSeekingSpeedHandle));
+
+    if (expect_cccd_writes) {
+      // Verify CCCD descriptor configuration writes (all use Notifications as mandated by spec)
+      std::vector<uint8_t> notification_value = {0x01, 0x00};
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kMediaStateHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_,
+                  WriteDescriptor(conn_id, kMcpHandle + 1, notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kTrackChangedHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kTrackTitleHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kMediaPlayerNameHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kTrackDurationHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kTrackPositionHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kPlayingOrderHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kPlaybackSpeedHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kSeekingSpeedHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+    } else {
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, _, _, _, _, _)).Times(0);
+    }
+
     EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(conn_id, kMediaPlayerNameHandle, _, _));
     EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(conn_id, kMediaStateHandle, _, _));
     EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(conn_id, kOpcodesSupportedHandle, _, _));
@@ -145,6 +177,9 @@ public:
                                   uint8_t properties, const std::set<uint16_t>& missing_handles) {
     if (missing_handles.find(handle) == missing_handles.end()) {
       builder.AddCharacteristic(handle, handle, uuid, properties);
+      if (properties & (GATT_CHAR_PROP_BIT_NOTIFY | GATT_CHAR_PROP_BIT_INDICATE)) {
+        builder.AddDescriptor(handle + 1, Uuid::From16Bit(0x2902));
+      }
     }
   }
 
@@ -155,7 +190,7 @@ public:
                                GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
                                missing_handles);
     AddCharacteristicToBuilder(builder, kMcpHandle, kMediaControlPointUuid,
-                               GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_INDICATE,
+                               GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY,
                                missing_handles);
     AddCharacteristicToBuilder(builder, kOpcodesSupportedHandle,
                                kMediaControlPointOpcodesSupportedUuid, GATT_CHAR_PROP_BIT_READ,
@@ -168,10 +203,6 @@ public:
     AddCharacteristicToBuilder(builder, kPlayingOrdersSupportedHandle, kPlayingOrderSupportedUuid,
                                GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
                                missing_handles);
-    AddCharacteristicToBuilder(
-            builder, kPlayingOrderHandle, kPlayingOrderUuid,
-            GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY,
-            missing_handles);
     AddCharacteristicToBuilder(builder, kMediaPlayerNameHandle, kMediaPlayerNameUuid,
                                GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
                                missing_handles);
@@ -182,6 +213,12 @@ public:
             builder, kTrackPositionHandle, kTrackPositionUuid,
             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY,
             missing_handles);
+    AddCharacteristicToBuilder(builder, kContentControlIdHandle, kContentControlIdUuid,
+                               GATT_CHAR_PROP_BIT_READ, missing_handles);
+    AddCharacteristicToBuilder(
+            builder, kPlayingOrderHandle, kPlayingOrderUuid,
+            GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY,
+            missing_handles);
     AddCharacteristicToBuilder(
             builder, kPlaybackSpeedHandle, kPlaybackSpeedUuid,
             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY,
@@ -189,8 +226,6 @@ public:
     AddCharacteristicToBuilder(builder, kSeekingSpeedHandle, kSeekingSpeedUuid,
                                GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
                                missing_handles);
-    AddCharacteristicToBuilder(builder, kContentControlIdHandle, kContentControlIdUuid,
-                               GATT_CHAR_PROP_BIT_READ, missing_handles);
 
     return builder.Build().Services();
   }
@@ -271,7 +306,7 @@ TEST_F(McpClientTest, media_state_notification) {
                              media_state_value.data(), true, 0);
 }
 
-TEST_F(McpClientTest, media_control_point_indication) {
+TEST_F(McpClientTest, media_control_point_notification) {
   EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
           .WillOnce(Return(true));
   EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
@@ -282,13 +317,13 @@ TEST_F(McpClientTest, media_control_point_indication) {
 
   uint8_t opcode = kMcpOpcodePlay;
   auto result_code = MediaControlResultCode::SUCCESS;
-  std::vector<uint8_t> indication_value = {opcode, static_cast<uint8_t>(result_code)};
+  std::vector<uint8_t> notification_value = {opcode, static_cast<uint8_t>(result_code)};
 
   EXPECT_CALL(*mock_callbacks_, OnMediaControlResult(kTestAddress, 0, opcode, result_code));
-  EXPECT_CALL(gatt_client_interface_, SendIndConfirm(kTestConnId, _));
+  EXPECT_CALL(gatt_client_interface_, SendIndConfirm(kTestConnId, _)).Times(0);
 
-  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMcpHandle, indication_value.size(),
-                             indication_value.data(), false, 0);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMcpHandle, notification_value.size(),
+                             notification_value.data(), true, 0);
 }
 
 TEST_F(McpClientTest, playing_order_command) {
@@ -377,6 +412,33 @@ TEST_F(McpClientTest, optional_characteristics_missing_success) {
   EXPECT_CALL(gatt_client_interface_,
               RegisterForNotifications(_, kTestAddress, kPlayingOrderHandle));
 
+  // Verify CCCD writes for present characteristics
+  std::vector<uint8_t> notification_value = {0x01, 0x00};
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kMediaStateHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackChangedHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackTitleHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kMediaPlayerNameHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackDurationHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackPositionHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kPlayingOrderHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+
+  // Verify that writes to missing optional and non-notifying characteristics are never attempted
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kMcpHandle + 1, _, _, _, _)).Times(0);
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kPlaybackSpeedHandle + 1, _, _, _, _))
+          .Times(0);
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kSeekingSpeedHandle + 1, _, _, _, _))
+          .Times(0);
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteDescriptor(kTestConnId, kOpcodesSupportedHandle + 1, _, _, _, _))
+          .Times(0);
+
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaPlayerNameHandle, _, _));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaStateHandle, _, _));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kTrackTitleHandle, _, _));
@@ -423,6 +485,8 @@ TEST_F(McpClientTest, discovery_failed_gmcs_not_found) {
 TEST_F(McpClientTest, multiple_services_discovery_and_operation) {
   EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
           .WillOnce(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
   mcp_client_->Connect(kTestAddress);
   SimulateGattConnect(kTestAddress, kTestConnId);
 
@@ -595,6 +659,29 @@ TEST_F(McpClientTest, connect_cached_services_before_encryption) {
   EXPECT_CALL(gatt_client_interface_,
               RegisterForNotifications(_, kTestAddress, kSeekingSpeedHandle));
 
+  // Verify CCCD descriptor configuration writes occur strictly post-encryption
+  std::vector<uint8_t> notification_value = {0x01, 0x00};
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kMediaStateHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteDescriptor(kTestConnId, kMcpHandle + 1, notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackChangedHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackTitleHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kMediaPlayerNameHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackDurationHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackPositionHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kPlayingOrderHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kPlaybackSpeedHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kSeekingSpeedHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaPlayerNameHandle, _, _));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaStateHandle, _, _));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOpcodesSupportedHandle, _, _));
@@ -608,6 +695,16 @@ TEST_F(McpClientTest, connect_cached_services_before_encryption) {
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kSeekingSpeedHandle, _, _));
 
   gatt_callback_->p_enc_cmpl_cb(kTestAppId, kTestAddress);
+
+  // Verify dynamic expected writes occurred post-encryption successfully
+  Mock::VerifyAndClearExpectations(&gatt_client_interface_);
+  Mock::VerifyAndClearExpectations(&gatt_queue_mock_);
+
+  // Restore wildcards to cleanly absorb teardown writes, reads, and local BTA deregistrations
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(_, _, _, _, _, _)).Times(AnyNumber());
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(_, _, _, _)).Times(AnyNumber());
+  EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, _, _)).Times(AnyNumber());
+  EXPECT_CALL(gatt_client_interface_, DeregisterForNotifications(_, _, _)).Times(AnyNumber());
 }
 
 TEST_F(McpClientTest, add_from_storage) {
@@ -654,4 +751,46 @@ TEST_F(McpClientTest, reconnect_after_connection_failure) {
   EXPECT_CALL(gatt_client_interface_, Open(kTestAppId, kTestAddress, BTM_BLE_OPPORTUNISTIC));
 
   gatt_callback_->p_open_cb(kTestConnId, GATT_ERROR, kTestAppId, kTestAddress, BT_TRANSPORT_LE, 0);
+}
+
+TEST_F(McpClientTest, mcp_client_cccd_write_callback) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
+          .WillOnce(Return(true));
+  mcp_client_->Connect(kTestAddress);
+
+  EXPECT_CALL(*mock_callbacks_, OnConnectionState(kTestAddress, ConnectionState::CONNECTED));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+  EXPECT_CALL(gatt_client_interface_, ServiceSearchRequest(kTestConnId));
+  SimulateGattConnect(kTestAddress, kTestConnId);
+
+  // Setup services
+  fake_services_ = BuildServices({});
+  EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
+
+  // Capture the CCCD callback of media state handle CCCD write
+  GATT_WRITE_OP_CB cccd_cb = nullptr;
+  void* cccd_data = nullptr;
+
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteDescriptor(kTestConnId, kMediaStateHandle + 1, _, GATT_WRITE, _, _))
+          .WillOnce(DoAll(SaveArg<4>(&cccd_cb), SaveArg<5>(&cccd_data)))
+          .RetiresOnSaturation();
+
+  // Allow all other expected GATT stack calls to go through cleanly
+  EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, kTestAddress, _))
+          .Times(AnyNumber());
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, _, _, _)).Times(AnyNumber());
+  EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
+
+  // Trigger search complete to execute discover and registrations flow
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
+
+  ASSERT_NE(cccd_cb, nullptr);
+
+  // Trigger the static CCCD callback with SUCCESS
+  cccd_cb(kTestConnId, GATT_SUCCESS, kMediaStateHandle + 1, 0, nullptr, cccd_data);
+
+  // Trigger the static CCCD callback with ERROR
+  cccd_cb(kTestConnId, GATT_ERROR, kMediaStateHandle + 1, 0, nullptr, cccd_data);
 }

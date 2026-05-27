@@ -25,6 +25,7 @@ namespace mcp {
 static constexpr bluetooth::Uuid kMediaControlServiceUuid = bluetooth::Uuid::From16Bit(0x1848);
 static constexpr bluetooth::Uuid kGenericMediaControlServiceUuid =
         bluetooth::Uuid::From16Bit(0x1849);
+static constexpr bluetooth::Uuid kClientCharConfigUuid = bluetooth::Uuid::From16Bit(0x2902);
 
 /* Media Control Service Characteristics */
 static constexpr bluetooth::Uuid kMediaPlayerNameUuid = bluetooth::Uuid::From16Bit(0x2B93);
