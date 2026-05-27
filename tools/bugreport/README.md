@@ -68,3 +68,27 @@ Simple Pairing Complete, and Link Key Request/Notification. Unlike A2DP /
 AVRCP / SDP, SSP runs at the HCI layer and is not bound to a single L2CAP
 channel, so the analyzer reports across the entire BTSnoop log rather than
 per ACL connection.
+
+## SDP
+
+```
+usage: bugreport.py sdp [-h] [options] path
+
+Extract SDP service discovery information
+
+positional arguments:
+  path                  path to the bugreport file
+
+options:
+  -h, --help            show this help message and exit
+  --signal-lcid SIGNAL_LCID
+                        override the SDP local CID
+  --signal-rcid SIGNAL_RCID
+                        override the SDP remote CID
+```
+
+The SDP analyzer tracks L2CAP signaling for the SDP PSM (0x0001), decodes
+SDP requests/responses (Service Search, Service Attribute, Service Search
+Attribute, Error), and resolves well-known UUIDs and attribute IDs to
+human-readable names. It also lists the services discovered on each
+connection.
