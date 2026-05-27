@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "mcp/mcp_types.h"
+#include "otp/otp_client.h"
 #include "stack/include/gatt_api.h"
 
 namespace bluetooth {
@@ -64,6 +65,9 @@ struct Mcs {
   uint16_t media_state_ccc_handle = kInvalidGattHandle;
   uint16_t media_control_point_ccc_handle = kInvalidGattHandle;
   uint16_t opcodes_supported_ccc_handle = kInvalidGattHandle;
+
+  // Object Transfer Profile Client for included OTS
+  std::shared_ptr<bluetooth::otp::OtpClient> otp_client;
 };
 
 // Base class for GATT service devices, holding common connection state.
@@ -138,6 +142,9 @@ public:
              << bluetooth::common::ToHexString(service.opcodes_supported_handle)
              << "\n      Content Control ID Handle: "
              << bluetooth::common::ToHexString(service.content_control_id_handle) << "\n";
+      if (service.otp_client) {
+        service.otp_client->DebugDump(stream);
+      }
     }
   }
 
@@ -158,6 +165,9 @@ public:
   Mcs* GetServiceByHandle(uint16_t handle) {
     for (auto& s : services) {
       if (handle >= s.start_handle && handle <= s.end_handle) {
+        return &s;
+      }
+      if (s.otp_client && s.otp_client->ContainsHandle(handle)) {
         return &s;
       }
     }
