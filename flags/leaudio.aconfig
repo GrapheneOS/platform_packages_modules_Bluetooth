@@ -584,3 +584,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_broadcast_source_program_info_update"
+    namespace: "bluetooth"
+    description: "Update Broadcast Source program info with stream title updates dynamically"
+    bug: "517053720"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
