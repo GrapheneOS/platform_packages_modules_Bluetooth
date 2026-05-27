@@ -17,6 +17,7 @@
 #![allow(dead_code)]
 
 use log::{error, warn};
+use std::result;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -361,7 +362,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         peer_addr: Address,
     ) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
-        let result: std::result::Result<(), PeriodicAdvertisingSyncError> =
+        let result: result::Result<(), PeriodicAdvertisingSyncError> =
             status.err_or(()).map_err(PeriodicAdvertisingSyncError::HciError);
 
         let pa_source = match PaSource::try_from(pa_source_raw) {

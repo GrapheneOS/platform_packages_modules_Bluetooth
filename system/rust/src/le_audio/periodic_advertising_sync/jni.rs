@@ -21,6 +21,7 @@ use jni::sys::{jboolean, jint};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 use log::{error, info};
 use std::collections::HashMap;
+use std::result;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::task::AbortHandle;
@@ -470,7 +471,7 @@ async fn handle_transfer_completed(
     callback_obj: Arc<GlobalRef<JObject<'static>>>,
     pa_source: i32,
     address: Address,
-    result: std::result::Result<(), PeriodicAdvertisingSyncError>,
+    result: result::Result<(), PeriodicAdvertisingSyncError>,
 ) {
     execute_with_jvm(&jvm, |env| {
         let j_callback = callback_obj.as_obj();

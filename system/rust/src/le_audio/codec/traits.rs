@@ -21,9 +21,9 @@
 //! and provides hooks for optimized multi-channel processing.
 
 use std::any::Any;
-use std::fmt;
 #[cfg(test)]
 use std::ops::{Deref, DerefMut};
+use std::{fmt, result};
 use thiserror::Error;
 
 use crate::le_audio::types as lea_types;
@@ -46,7 +46,7 @@ pub enum CodecError {
 }
 
 /// A specialized Result type for codec operations.
-pub type Result<T> = std::result::Result<T, CodecError>;
+pub type Result<T> = result::Result<T, CodecError>;
 
 /// Shared interface for audio codecs (Encoders and Decoders).
 pub trait AudioCodec: Send + fmt::Debug {

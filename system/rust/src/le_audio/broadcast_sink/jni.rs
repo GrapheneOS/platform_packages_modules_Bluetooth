@@ -19,6 +19,7 @@ use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JString, JValue};
 use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 use log::{error, info, warn};
+use std::sync as std_sync;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Mutex, mpsc};
@@ -41,7 +42,7 @@ struct JniState {
     sink: LeAudioBroadcastSinkHandle,
 }
 
-static STATE: std::sync::Mutex<Option<JniState>> = std::sync::Mutex::new(None);
+static STATE: std_sync::Mutex<Option<JniState>> = std_sync::Mutex::new(None);
 
 struct LeAudioBroadcastSinkJniCallbacks {
     jvm: JavaVM,

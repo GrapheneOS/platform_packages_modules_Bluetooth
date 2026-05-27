@@ -18,7 +18,7 @@
 
 use cxx::UniquePtr;
 use std::any::Any;
-use std::fmt;
+use std::{fmt, ptr};
 use zerocopy::IntoBytes;
 
 use crate::le_audio::codec::interface::ffi::inner_ffi as codec_ffi;
@@ -110,10 +110,10 @@ impl AudioEncoder for Encoder {
                 // which expects a raw pointer to a sibling shim object.
                 unsafe { concrete_target.codec_interface.pin_mut().get_unchecked_mut() as *mut _ }
             } else {
-                std::ptr::null_mut()
+                ptr::null_mut()
             }
         } else {
-            std::ptr::null_mut()
+            ptr::null_mut()
         };
 
         // SAFETY: The pcm_data is converted to bytes and passed to the FFI call.

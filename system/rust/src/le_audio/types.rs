@@ -22,7 +22,7 @@ use num_traits::FromPrimitive;
 use pdl_runtime::Packet;
 use std::ops::Deref;
 use std::time::Duration;
-use std::{fmt, io};
+use std::{fmt, io, result};
 use thiserror::Error;
 
 use crate::le_audio::iso_manager::traits::{
@@ -46,7 +46,7 @@ pub enum Error {
 }
 
 /// Type alias for LE Audio results.
-pub type Result<T> = std::result::Result<T, Error>;
+pub type Result<T> = result::Result<T, Error>;
 
 // --- LTV (Length-Type-Value) Definition and helpers ---
 

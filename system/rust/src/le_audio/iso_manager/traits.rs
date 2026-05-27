@@ -52,9 +52,9 @@
 
 use bluetooth_macros::bt_handle;
 use futures::Stream;
-use std::fmt;
 use std::future::Future;
 use std::time::Duration;
+use std::{fmt, result};
 use thiserror::Error;
 #[cfg(test)]
 use tokio_stream::wrappers::ReceiverStream;
@@ -308,7 +308,7 @@ pub struct IsoDataPacket {
 }
 
 /// Result type for ISO manager operations.
-pub type Result<T> = std::result::Result<T, IsoManagerError>;
+pub type Result<T> = result::Result<T, IsoManagerError>;
 
 /// Error type for ISO Manager operations.
 #[derive(Error, Debug, Clone, PartialEq, Eq)]

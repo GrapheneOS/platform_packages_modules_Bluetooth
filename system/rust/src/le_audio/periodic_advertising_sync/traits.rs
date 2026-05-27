@@ -35,12 +35,13 @@
 //! data or metadata.
 
 use bluetooth_macros::bt_handle;
+use futures::Stream;
 #[cfg(test)]
 use mockall::automock;
-use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
+use std::{fmt, result};
 use thiserror::Error;
 #[cfg(test)]
 use tokio_stream::wrappers::ReceiverStream;
@@ -72,7 +73,7 @@ pub enum PaSource {
 impl TryFrom<i32> for PaSource {
     type Error = ();
 
-    fn try_from(value: i32) -> std::result::Result<Self, Self::Error> {
+    fn try_from(value: i32) -> result::Result<Self, Self::Error> {
         match value {
             1 => Ok(Self::Local),
             2 => Ok(Self::Remote),
@@ -179,7 +180,7 @@ pub enum PeriodicAdvertisingSyncError {
 }
 
 /// A specialized Result type for Periodic Advertising synchronization.
-pub type Result<T> = std::result::Result<T, PeriodicAdvertisingSyncError>;
+pub type Result<T> = result::Result<T, PeriodicAdvertisingSyncError>;
 
 /// Trait defining the interface for a single Periodic Advertising synchronization.
 ///
@@ -189,7 +190,7 @@ pub type Result<T> = std::result::Result<T, PeriodicAdvertisingSyncError>;
 #[cfg_attr(test, automock(type EventStream = ReceiverStream<PeriodicAdvertisingSyncEvent>;))]
 pub trait PeriodicAdvertisingSync: Send + Sync + fmt::Debug + 'static {
     /// The type of the stream returned by subscribe_events.
-    type EventStream: futures::Stream<Item = PeriodicAdvertisingSyncEvent> + Send + 'static;
+    type EventStream: Stream<Item = PeriodicAdvertisingSyncEvent> + Send + 'static;
 
     /// Returns the sync handle for this synchronization.
     fn handle(&self) -> SyncHandle;

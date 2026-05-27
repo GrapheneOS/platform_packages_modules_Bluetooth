@@ -40,8 +40,8 @@
 //!     the HAL session is properly stopped when the client object is dropped.
 
 use futures::future::BoxFuture;
-use std::fmt;
 use std::time::Duration;
+use std::{fmt, result};
 use thiserror::Error;
 
 use crate::le_audio::iso_manager::traits::CodecId;
@@ -64,7 +64,7 @@ pub enum AudioHalError {
 }
 
 /// A specialized Result type for Audio HAL client operations.
-pub type Result<T> = std::result::Result<T, AudioHalError>;
+pub type Result<T> = result::Result<T, AudioHalError>;
 
 /// Common interface for audio HAL clients.
 pub trait AudioHalClient: Send + Sync + fmt::Debug {

@@ -48,7 +48,7 @@
 
 #![allow(dead_code)]
 
-use std::fmt;
+use std::{fmt, result};
 use thiserror::Error;
 
 use crate::le_audio::iso_manager::traits::IsoManager;
@@ -82,7 +82,7 @@ pub enum Error {
 }
 
 /// Result type for Broadcast Sink operations.
-pub type Result<T> = std::result::Result<T, Error>;
+pub type Result<T> = result::Result<T, Error>;
 
 /// Trait for the LE Audio Broadcast Sink.
 pub trait LeAudioBroadcastSink: Send + Sync {
