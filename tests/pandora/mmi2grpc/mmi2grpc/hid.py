@@ -48,6 +48,7 @@ class HIDProxy(ProfileProxy):
         """
         self.rootcanal.move_in_range()
         self.connection = self.host.Connect(address=pts_addr).connection
+        self.hid.ConnectHost()
 
         return "OK"
 
@@ -83,8 +84,10 @@ class HIDProxy(ProfileProxy):
         host initiated virtual cable unplug and wait for the PTS to disconnect
         the channels.
         """
+
         assert self.connection is not None
 
+        self.hid.DisconnectHost()
         self.host.Disconnect(connection=self.connection)
         self.connection = None
 
@@ -203,6 +206,7 @@ class HIDProxy(ProfileProxy):
             time.sleep(1)
             self.rootcanal.move_in_range()
             self.connection = self.host.Connect(address=pts_addr).connection
+            self.hid.ConnectHost()
 
         Thread(target=connect).start()
 
