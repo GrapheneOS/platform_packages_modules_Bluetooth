@@ -1358,6 +1358,12 @@ void btm_ble_connection_established(const RawAddress& bda) {
 }
 
 static bool btm_ble_complete_evt_ignore(const BtmDevice* p_device, const tBTM_LE_EVT_DATA* p_data) {
+  // CTKD pairing over BR/EDR is a pairing procedure, not an LE encryption refresh.
+  // Never ignore SMP complete events for smp_over_br.
+  if (p_data->complt.smp_over_br) {
+    return false;
+  }
+
   // Peripheral role: Encryption request results in SMP Security request. SMP may generate a
   // SMP_COMPLT_EVT failure event cases like below:
   // 1) Some central devices don't handle cross-over between encryption and SMP security request
