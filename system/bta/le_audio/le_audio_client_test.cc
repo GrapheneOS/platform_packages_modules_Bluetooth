@@ -2090,6 +2090,41 @@ protected:
     Mock::VerifyAndClearExpectations(&mock_btm_interface_);
   }
 
+  LeAudioDeviceGroup* CreateDeviceAndRunTestStreamToGetDeviceGroup(void) {
+    auto test_address0 = GetTestAddress(0);
+    auto conn_id = 1;
+    int group_id = bluetooth::groups::kGroupUnknown;
+
+    SetSampleDatabaseEarbudsValid(conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                  codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                  default_channel_cnt, 0x0004,
+                                  /* source sample freq 16khz */ false /*add_csis*/,
+                                  true /*add_cas*/, true /*add_pacs*/,
+                                  default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/, 0 /*rank*/);
+
+    EXPECT_CALL(mock_audio_hal_client_callbacks_,
+                OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+            .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+    ConnectLeAudio(test_address0);
+    EXPECT_NE(group_id, bluetooth::groups::kGroupUnknown);
+    if (group_id == bluetooth::groups::kGroupUnknown) {
+      return nullptr;
+    }
+
+    // Start streaming
+    LeAudioClient::Get()->GroupSetActive(group_id);
+    SyncOnMainLoop();
+    StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
+    SyncOnMainLoop();
+    LeAudioDeviceGroup* group = streaming_groups.at(group_id);
+    StopStreaming(group_id);
+    SyncOnMainLoop();
+    DisconnectLeAudioWithAclClose(test_address0, conn_id);
+
+    return group;
+  }
+
   void ConnectCsisDevice(const RawAddress& addr, uint16_t conn_id, uint32_t sink_audio_allocation,
                          uint32_t source_audio_allocation, uint8_t group_size, int group_id,
                          uint8_t rank, bool connect_through_csis = false, bool new_device = true) {
@@ -4312,6 +4347,62 @@ TEST_F(UnicastTest, ConnectRemoteDisconnectOnTimeoutOneEarbud) {
   /* For background connect, test needs to Inject Connected Event */
   InjectConnectedEvent(test_address0, 1);
   SyncOnMainLoop();
+}
+
+TEST_F(UnicastTest, DisconnectDuringConnect_NoAutoConnect) {
+  auto group = CreateDeviceAndRunTestStreamToGetDeviceGroup();
+  ASSERT_TRUE(group);
+  SyncOnMainLoop();
+
+  /* Remove default action on the direct connect */
+  ON_CALL(mock_gatt_interface_, Open(_, _, _)).WillByDefault(Return());
+
+  auto device = group->GetFirstDevice();
+  ASSERT_TRUE(device);
+
+  device->autoconnect_flag_ = false;
+
+  log::info("Connect device");
+  EXPECT_CALL(mock_gatt_interface_, Open(_, device->address_, BTM_BLE_DIRECT_CONNECTION)).Times(1);
+  /* Since  BTA_GATTC_Open is stub it is OK to call it in the test thread. */
+  LeAudioClient::Get()->Connect(device->address_);
+  ASSERT_EQ(device->connection_state_, DeviceConnectState::CONNECTING_BY_USER);
+
+  log::info("Disconnect device");
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(_, device->address_, _)).Times(AtLeast(1));
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(_, device->address_, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .Times(0);
+  LeAudioClient::Get()->Disconnect(device->address_);
+  ASSERT_EQ(device->connection_state_, DeviceConnectState::DISCONNECTED);
+}
+
+TEST_F(UnicastTest, DisconnectDuringConnect_WithAutoConnect) {
+  auto group = CreateDeviceAndRunTestStreamToGetDeviceGroup();
+  ASSERT_TRUE(group);
+  SyncOnMainLoop();
+
+  /* Remove default action on the direct connect */
+  ON_CALL(mock_gatt_interface_, Open(_, _, _)).WillByDefault(Return());
+
+  auto device = group->GetFirstDevice();
+  ASSERT_TRUE(device);
+
+  device->autoconnect_flag_ = true;
+
+  log::info("Connect device");
+  EXPECT_CALL(mock_gatt_interface_, Open(_, device->address_, BTM_BLE_DIRECT_CONNECTION)).Times(1);
+  /* Since  BTA_GATTC_Open is stub it is OK to call it in the test thread. */
+  LeAudioClient::Get()->Connect(device->address_);
+  ASSERT_EQ(device->connection_state_, DeviceConnectState::CONNECTING_BY_USER);
+
+  log::info("Disconnect device");
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(_, device->address_, _)).Times(AtLeast(1));
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(_, device->address_, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .Times(1);
+  LeAudioClient::Get()->Disconnect(device->address_);
+  ASSERT_EQ(device->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
 }
 
 TEST_F(UnicastTestCsis, ConnectDeviceWithCsisButNotUsedForGrouping) {

@@ -2251,6 +2251,8 @@ public:
          * Cancel just direct connection and keep background if it is there.
          */
         BTA_GATTC_CancelOpen(app_id_, address, true);
+        leAudioDevice->SetConnectionState(DeviceConnectState::DISCONNECTED);
+
         /* If this is a device which is a part of the group which is connected,
          * lets start backgroup connect
          */
