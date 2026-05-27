@@ -1538,7 +1538,7 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
         mLooper.dispatchAll();
-        assertThat(mService.mBroadcastToUnicastFallbackGroup).isEqualTo(groupId2);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(groupId2);
 
         verify(mLeAudioCallbacks).onBroadcastToUnicastFallbackGroupChanged(groupId2);
 
@@ -1597,7 +1597,7 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
          */
         tbsOrder.verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
 
-        assertThat(mService.mBroadcastToUnicastFallbackGroup).isEqualTo(groupId);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(groupId);
         tbsOrder.verify(mTbsService).setInbandRingtoneSupport(eq(mDevice1));
 
         reset(mAudioManager);
