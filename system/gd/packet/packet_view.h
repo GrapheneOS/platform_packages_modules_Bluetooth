@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <forward_list>
 #include <vector>
@@ -53,10 +54,13 @@ public:
 
 protected:
   void Append(PacketView to_add);
+  void truncate_length(size_t max_length) const {
+    length_ = std::min(max_length, length_);
+  }
 
 private:
   std::forward_list<View> fragments_;
-  size_t length_;
+  mutable size_t length_;
 
   std::forward_list<View> GetSubviewList(size_t begin, size_t end) const;
 };

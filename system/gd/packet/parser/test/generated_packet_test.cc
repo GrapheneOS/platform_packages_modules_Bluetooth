@@ -1826,6 +1826,32 @@ TEST(GeneratedPacketTest, testArrays) {
     ASSERT_EQ(thirtytwos[i], thirtytwos_from_packet[i]);
   }
 }
+
+TEST(GeneratedPacketTest, testTruncateTrailingBytes) {
+  // Create a buffer with a valid Parent packet (5 bytes) followed by 3 trailing bytes.
+  std::shared_ptr<std::vector<uint8_t>> packet_bytes =
+      std::make_shared<std::vector<uint8_t>>(std::vector<uint8_t>{
+      0x12 /* fixed */,
+      0x02 /* Size of the payload */,
+      0xa1 /* First byte of the payload */,
+      0xa2,
+      0xb1 /* footer */,
+      0xc1, 0xc2, 0xc3 /* trailing bytes not part of the packet */
+  });
+
+  PacketView<kLittleEndian> packet_bytes_view(packet_bytes);
+  ASSERT_EQ(packet_bytes_view.size(), 8u);
+
+  ParentView parent_view = ParentView::Create(packet_bytes_view);
+  ASSERT_TRUE(parent_view.IsValid());
+
+  // Without truncate_length() in Validate(), parent_view.size() would be 8
+  // and parent_view.GetPayload().size() would be 5 (including the trailing bytes).
+  // With truncate_length(), parent_view is correctly bounded to the intended packet size (5 bytes).
+  ASSERT_EQ(parent_view.size(), 5u);
+  ASSERT_EQ(parent_view.GetPayload().size(), 2u);
+}
+
 }  // namespace parser
 }  // namespace packet
 }  // namespace bluetooth

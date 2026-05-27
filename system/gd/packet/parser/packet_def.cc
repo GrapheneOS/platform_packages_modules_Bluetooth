@@ -245,6 +245,10 @@ void PacketDef::GenValidator(std::ostream& s) const {
     } else {
       s << "it += (" << field_size.dynamic_string() << ") / 8;\n";
       s << "if (it > end()) return false;\n";
+      if (field->GetFieldType() == PayloadField::kFieldType ||
+          field->GetFieldType() == BodyField::kFieldType) {
+        s << "truncate_length(static_cast<size_t>(it - begin()));\n";
+      }
     }
   }
 
