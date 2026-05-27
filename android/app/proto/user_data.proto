@@ -82,6 +82,17 @@ message Device {
 
   optional bool microphone_preferred_for_calls = 9;
   uint32 key_missing_count = 10;
+  CarKitInfo car_kit_info = 11;
+}
+
+message CarKitInfo {
+  string manufacturer_name = 1;
+  string model_name = 2;
+  string model_year = 3;
+  string head_unit_manufacturer_name = 4;
+  string head_unit_model_name = 5;
+  string head_unit_build = 6;
+  string head_unit_software_version = 7;
 }
 
 enum Policy {

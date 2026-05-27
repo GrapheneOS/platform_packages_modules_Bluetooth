@@ -761,6 +761,11 @@ public class AdapterService extends Service {
         return mRemoteDevices;
     }
 
+    @VisibleForTesting
+    BluetoothStorageManager getStorage() {
+        return mStorage;
+    }
+
     public Optional<SdpManagerNativeInterface> getSdpManagerNativeInterface() {
         return mSdpManager.map(SdpManager::getNativeInterface);
     }
@@ -2293,6 +2298,113 @@ public class AdapterService extends Service {
             mCompanionManager.setCompanionDevice(device, value);
         }
         return status;
+    }
+
+    /**
+     * Set CarKit Remote Device Identification (RDI) manufacturer name for the given device.
+     *
+     * @return true if information is set successfully
+     */
+    public boolean setCarManufacturerName(BluetoothDevice device, String value) {
+        mStorage.setCarKitInfo(
+                device,
+                info -> {
+                    info.setManufacturerName(value);
+                    return kotlin.Unit.INSTANCE;
+                });
+        return true;
+    }
+
+    /**
+     * Set CarKit Remote Device Identification (RDI) model name for the given device.
+     *
+     * @return true if information is set successfully
+     */
+    public boolean setCarModelName(BluetoothDevice device, String value) {
+        mStorage.setCarKitInfo(
+                device,
+                info -> {
+                    info.setModelName(value);
+                    return kotlin.Unit.INSTANCE;
+                });
+        return true;
+    }
+
+    /**
+     * Set CarKit Remote Device Identification (RDI) model year for the given device.
+     *
+     * @return true if information is set successfully
+     */
+    public boolean setCarModelYear(BluetoothDevice device, String value) {
+        mStorage.setCarKitInfo(
+                device,
+                info -> {
+                    info.setModelYear(value);
+                    return kotlin.Unit.INSTANCE;
+                });
+        return true;
+    }
+
+    /**
+     * Set CarKit Remote Device Identification (RDI) head unit manufacturer name for the given
+     * device.
+     *
+     * @return true if information is set successfully
+     */
+    public boolean setHeadUnitManufacturerName(BluetoothDevice device, String value) {
+        mStorage.setCarKitInfo(
+                device,
+                info -> {
+                    info.setHeadUnitManufacturerName(value);
+                    return kotlin.Unit.INSTANCE;
+                });
+        return true;
+    }
+
+    /**
+     * Set CarKit Remote Device Identification (RDI) head unit model name for the given device.
+     *
+     * @return true if information is set successfully
+     */
+    public boolean setHeadUnitModelName(BluetoothDevice device, String value) {
+        mStorage.setCarKitInfo(
+                device,
+                info -> {
+                    info.setHeadUnitModelName(value);
+                    return kotlin.Unit.INSTANCE;
+                });
+        return true;
+    }
+
+    /**
+     * Set CarKit Remote Device Identification (RDI) head unit build for the given device.
+     *
+     * @return true if information is set successfully
+     */
+    public boolean setHeadUnitBuild(BluetoothDevice device, String value) {
+        mStorage.setCarKitInfo(
+                device,
+                info -> {
+                    info.setHeadUnitBuild(value);
+                    return kotlin.Unit.INSTANCE;
+                });
+        return true;
+    }
+
+    /**
+     * Set CarKit Remote Device Identification (RDI) head unit software version for the given
+     * device.
+     *
+     * @return true if information is set successfully
+     */
+    public boolean setHeadUnitSoftwareVersion(BluetoothDevice device, String value) {
+        mStorage.setCarKitInfo(
+                device,
+                info -> {
+                    info.setHeadUnitSoftwareVersion(value);
+                    return kotlin.Unit.INSTANCE;
+                });
+        return true;
     }
 
     private void logManufacturerInfo(BluetoothDevice device, int key, byte[] bytesValue) {

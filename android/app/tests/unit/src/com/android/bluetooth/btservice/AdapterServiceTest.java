@@ -107,6 +107,7 @@ import com.android.bluetooth.le_scan.ScanNativeInterface;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.sdp.SdpManagerNativeInterface;
+import com.android.bluetooth.storage.CarKitInfo;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
@@ -1615,6 +1616,34 @@ public class AdapterServiceTest {
 
         assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS);
         verify(mNativeInterface, never()).disconnectAllAcls(any(BluetoothDevice.class));
+    }
+
+    @Test
+    public void testCarKitRdiPersistToDisk() {
+        BluetoothDevice device = mDevice1;
+
+        // Initially, CarKitInfo should be null
+        assertThat(mAdapter.getStorage().getCarKitInfo(device)).isNull();
+
+        // Set values
+        assertThat(mAdapter.setCarManufacturerName(device, "Toyota")).isTrue();
+        assertThat(mAdapter.setCarModelName(device, "Camry")).isTrue();
+        assertThat(mAdapter.setCarModelYear(device, "2024")).isTrue();
+        assertThat(mAdapter.setHeadUnitManufacturerName(device, "Pioneer")).isTrue();
+        assertThat(mAdapter.setHeadUnitModelName(device, "AVH")).isTrue();
+        assertThat(mAdapter.setHeadUnitBuild(device, "build123")).isTrue();
+        assertThat(mAdapter.setHeadUnitSoftwareVersion(device, "v1.0")).isTrue();
+
+        // Verify they are stored in mStorage
+        CarKitInfo info = mAdapter.getStorage().getCarKitInfo(device);
+        assertThat(info).isNotNull();
+        assertThat(info.getManufacturerName()).isEqualTo("Toyota");
+        assertThat(info.getModelName()).isEqualTo("Camry");
+        assertThat(info.getModelYear()).isEqualTo("2024");
+        assertThat(info.getHeadUnitManufacturerName()).isEqualTo("Pioneer");
+        assertThat(info.getHeadUnitModelName()).isEqualTo("AVH");
+        assertThat(info.getHeadUnitBuild()).isEqualTo("build123");
+        assertThat(info.getHeadUnitSoftwareVersion()).isEqualTo("v1.0");
     }
 
     @SafeVarargs

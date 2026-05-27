@@ -255,6 +255,10 @@ constructor(
                     add("key_missing_count: ${device.keyMissingCount}")
                 }
 
+                if (BluetoothFlags.addCarkitRdiMetadataApi() && device.hasCarKitInfo()) {
+                    addField("CarKit RDI", device.carKitInfo.toString().cleanProtoDump())
+                }
+
                 // Only append Custom Metadata if we are using newlines
                 if (device.customMetadataMap.isNotEmpty()) {
                     if (separator != "\n") {
@@ -746,6 +750,21 @@ constructor(
             storage.copy {
                 val updatedDevice = existingDevice.copy {
                     avrcpSettings = avrcpSettings.copy { volume = newVolume }
+                }
+                devices[device.address] = updatedDevice
+            }
+        }
+
+    fun getCarKitInfo(device: BluetoothDevice): CarKitInfo? =
+        currentStorage.devicesMap[device.address]?.takeIf { it.hasCarKitInfo() }?.carKitInfo
+
+    fun setCarKitInfo(device: BluetoothDevice, transform: CarKitInfoKt.Dsl.() -> Unit) =
+        dataStore.blockingUpdateData { storage ->
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+
+            storage.copy {
+                val updatedDevice = existingDevice.copy {
+                    carKitInfo = carKitInfo.copy { transform() }
                 }
                 devices[device.address] = updatedDevice
             }
