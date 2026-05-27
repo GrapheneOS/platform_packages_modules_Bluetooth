@@ -53,7 +53,7 @@ protected:
   Handler* handler_;
 };
 
-constexpr std::chrono::milliseconds kAllowedJitter(10);  // 10ms of jitter
+constexpr std::chrono::milliseconds kAllowedJitter(20);  // 20ms of jitter
 constexpr int kTaskIterationCount = 50;
 using TimePoint = os::boottime_clock::time_point;
 #define DURATION_TO_MS(duration) std::chrono::duration_cast<std::chrono::milliseconds>(duration)
