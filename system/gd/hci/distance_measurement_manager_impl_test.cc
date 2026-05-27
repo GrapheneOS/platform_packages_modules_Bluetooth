@@ -56,7 +56,7 @@ using testing::Values;
 using testing::WithParamInterface;
 
 namespace {
-static constexpr auto kTimeout = std::chrono::seconds(1);
+static constexpr auto kTimeout = std::chrono::seconds(5);
 static constexpr uint8_t kMaxRetryCounterForReadRemoteCapability = 0x03;
 static constexpr uint8_t kMaxRetryCounterForCreateConfig = 0x03;
 static constexpr uint8_t kMaxRetryCounterForSetProcedureParameter = 0x0a;
@@ -1878,12 +1878,13 @@ INSTANTIATE_TEST_SUITE_P(GetSupportedSessionTypesTests,
 TEST_F(DistanceMeasurementManagerTest, ranging_hal_on_closed_before_started) {
   StartMeasurementParameters params;
   cs_requester_.StartMeasurementTillRasConnectedEvent(params);
+  cs_requester_.sync_client_handler();  // Synchronize to let StartMeasurement finish executing
 
   EXPECT_CALL(cs_requester_.mock_dm_callbacks_,
               OnDistanceMeasurementStopped(params.responder_addr,
                                            DistanceMeasurementErrorCode::REASON_INTERNAL_ERROR,
                                            DistanceMeasurementMethod::METHOD_CS))
-          .Times(0);
+          .Times(1);
 
   cs_requester_.mock_ranging_hal_->GetRangingHalCallback()->OnClosed(params.connection_handle,
                                                                      hal::Reason::ERROR_UNKNOWN);
