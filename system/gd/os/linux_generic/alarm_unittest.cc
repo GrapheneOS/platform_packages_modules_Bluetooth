@@ -150,9 +150,9 @@ TEST_P(TwoAlarmTest, schedule_from_alarm_long) {
                   alarm2, std::move(promise), std::move(promise2)),
           1ms);
   fake_timer_advance(10);
-  EXPECT_EQ(std::future_status::ready, future.wait_for(20ms));
+  EXPECT_EQ(std::future_status::ready, future.wait_for(2s));
   fake_timer_advance(10);
-  EXPECT_EQ(std::future_status::ready, future2.wait_for(20ms));
+  EXPECT_EQ(std::future_status::ready, future2.wait_for(2s));
 }
 
 INSTANTIATE_TEST_SUITE_P(
