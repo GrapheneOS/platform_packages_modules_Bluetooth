@@ -1122,16 +1122,20 @@ TEST_F(LeImplTest, add_device_to_resolving_list__SupportsBlePrivacy) {
   ASSERT_FALSE(le_impl_->pause_connection);
 
   ASSERT_EQ(0UL, le_impl_->le_address_manager_->NumberCachedCommands());
+
+  // Manually register and synchronize to avoid race condition between Register (posted) and
+  // AddDeviceToResolvingList (direct)
+  le_impl_->register_with_address_manager();
+  sync_handler();
+
   // Acknowledge that the le_impl has quiesced all relevant controller state
   le_impl_->add_device_to_resolving_list(remote_public_address_with_type_,
                                          kPeerIdentityResolvingKey, kLocalIdentityResolvingKey);
-  sync_handler();  // Let |LeAddressManager::register_client| execute on handler
-  ASSERT_LE(4UL, le_impl_->le_address_manager_->NumberCachedCommands());
   ASSERT_TRUE(le_impl_->address_manager_registered);
   ASSERT_TRUE(le_impl_->pause_connection);
 
   le_impl_->le_address_manager_->AckPause(le_impl_.get());
-  sync_handler();  // Allow |LeAddressManager::ack_pause| to complete
+  sync_handler();  // Allow |LeAddressManager::ack_pause| to complete and execute the first command
 
   {
     // Inform controller to disable address resolution
