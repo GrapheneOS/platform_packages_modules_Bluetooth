@@ -99,14 +99,21 @@ std::vector<uint16_t> generateArbitraryAttrList(FuzzedDataProvider* fdp) {
 }
 
 void generateArbitrarySdpDiscAttrVal(FuzzedDataProvider* fdp, tSDP_DISC_ATVAL* new_attrval,
-                                     uint16_t attr_len, uint8_t depth = 0) {
-  new_attrval->v.u8 = fdp->ConsumeIntegral<uint8_t>();
-  new_attrval->v.u16 = fdp->ConsumeIntegral<uint16_t>();
-  new_attrval->v.u32 = fdp->ConsumeIntegral<uint32_t>();
-  for (uint16_t i = 0; i < attr_len; i++) {
-    new_attrval->v.array[i] = fdp->ConsumeIntegral<uint8_t>();
+                                     uint16_t attr_len_type, uint8_t depth = 0) {
+  uint16_t attr_type = SDP_DISC_ATTR_TYPE(attr_len_type);
+  uint16_t attr_len = SDP_DISC_ATTR_LEN(attr_len_type);
+
+  if (attr_type == DATA_ELE_SEQ_DESC_TYPE || attr_type == DATA_ELE_ALT_DESC_TYPE) {
+    new_attrval->v.p_sub_attr = generateArbitrarySdpDiscAttr(fdp, true, depth + 1).get();
+  } else {
+    new_attrval->v.p_sub_attr = nullptr;
+    new_attrval->v.u8 = fdp->ConsumeIntegral<uint8_t>();
+    new_attrval->v.u16 = fdp->ConsumeIntegral<uint16_t>();
+    new_attrval->v.u32 = fdp->ConsumeIntegral<uint32_t>();
+    for (uint16_t i = 0; i < attr_len; i++) {
+      new_attrval->v.array[i] = fdp->ConsumeIntegral<uint8_t>();
+    }
   }
-  new_attrval->v.p_sub_attr = generateArbitrarySdpDiscAttr(fdp, true, depth + 1).get();
 }
 
 std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider* fdp,
@@ -131,7 +138,7 @@ std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider*
   new_attr->attr_id =
           fdp->ConsumeBool() ? ATTR_ID_BT_PROFILE_DESC_LIST : fdp->ConsumeIntegral<uint16_t>();
   new_attr->attr_len_type = attr_len_type;
-  generateArbitrarySdpDiscAttrVal(fdp, &new_attr->attr_value, attr_len, depth + 1);
+  generateArbitrarySdpDiscAttrVal(fdp, &new_attr->attr_value, attr_len_type, depth + 1);
 
   return new_attr;
 }
