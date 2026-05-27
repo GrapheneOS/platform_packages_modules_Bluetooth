@@ -2215,7 +2215,8 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * android.companion.CompanionDeviceManager#associate( AssociationRequest,
      * android.companion.CompanionDeviceManager.Callback, Handler)}).
      *
-     * @return whether the messages were successfully sent to try to connect all profiles
+     * @return {@link BluetoothStatusCodes#SUCCESS} upon successful initiation of the operation,
+     *         otherwise an error code.
      * @throws IllegalArgumentException if the device address is invalid
      */
     @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
@@ -2247,7 +2248,8 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * Companion Device manager (see {@link android.companion.CompanionDeviceManager#associate(
      * AssociationRequest, android.companion.CompanionDeviceManager.Callback, Handler)}).
      *
-     * @return whether the messages were successfully sent to try to disconnect all profiles
+     * @return {@link BluetoothStatusCodes#SUCCESS} upon successful initiation of the operation,
+     *         otherwise an error code.
      * @throws IllegalArgumentException if the device address is invalid
      */
     @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
