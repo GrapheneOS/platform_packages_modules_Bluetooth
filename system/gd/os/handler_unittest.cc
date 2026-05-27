@@ -86,8 +86,8 @@ TEST_F(HandlerTest, post_task_cleared) {
   auto can_continue_future = closure_can_continue.get_future();
   handler_->Post(common::BindOnce(
           [](int* val, std::promise<void> closure_started, std::future<void> can_continue_future) {
-            closure_started.set_value();
             *val = 1;
+            closure_started.set_value();
             can_continue_future.wait();
           },
           common::Unretained(&val), std::move(closure_started), std::move(can_continue_future)));
