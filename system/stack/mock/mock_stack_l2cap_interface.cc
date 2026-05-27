@@ -20,14 +20,21 @@
 #include "stack/include/l2cap_module.h"
 
 namespace {
-bluetooth::testing::stack::l2cap::Mock default_l2cap_interface;
-bluetooth::stack::l2cap::Interface* interface_ = &default_l2cap_interface;
+bluetooth::testing::stack::l2cap::Mock& get_default_l2cap_interface() {
+  static auto* instance = []() {
+    auto* p = new bluetooth::testing::stack::l2cap::Mock();
+    testing::Mock::AllowLeak(p);
+    return p;
+  }();
+  return *instance;
+}
+bluetooth::stack::l2cap::Interface* interface_ = nullptr;
 bluetooth::testing::stack::l2cap::Mock* mock_interface_{};
 }  // namespace
 
 void bluetooth::testing::stack::l2cap::reset_interface() {
   mock_interface_ = nullptr;
-  interface_ = &default_l2cap_interface;
+  interface_ = &get_default_l2cap_interface();
 }
 
 void bluetooth::testing::stack::l2cap::set_interface(
@@ -36,6 +43,9 @@ void bluetooth::testing::stack::l2cap::set_interface(
 }
 
 bluetooth::stack::l2cap::Interface& bluetooth::stack::l2cap::get_interface() {
+  if (!mock_interface_ && !interface_) {
+    interface_ = &get_default_l2cap_interface();
+  }
   return (mock_interface_ != nullptr) ? (*mock_interface_) : (*interface_);
 }
 

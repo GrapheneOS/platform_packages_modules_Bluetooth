@@ -21,22 +21,39 @@
 
 namespace {
 
-// Initialize the working btm client interface to the default
-MockSecurityClientInterface default_mock_security_client_interface;
+Octet16 default_octet16{};
 
-// Initialize the working btm client interface to the default
-MockSecurityClientInterface* mock_security_client_interface =
-        &default_mock_security_client_interface;
+struct DefaultMockSecurityClientInterface : public testing::NiceMock<MockSecurityClientInterface> {
+  DefaultMockSecurityClientInterface() {
+    ON_CALL(*this, BTM_GetDeviceEncRoot).WillByDefault(testing::ReturnRef(default_octet16));
+    ON_CALL(*this, BTM_GetDeviceIDRoot).WillByDefault(testing::ReturnRef(default_octet16));
+    ON_CALL(*this, BTM_GetDeviceDHK).WillByDefault(testing::ReturnRef(default_octet16));
+  }
+};
+
+DefaultMockSecurityClientInterface& get_default_mock_security_client_interface() {
+  static DefaultMockSecurityClientInterface* instance = []() {
+    auto* p = new DefaultMockSecurityClientInterface();
+    testing::Mock::AllowLeak(p);
+    return p;
+  }();
+  return *instance;
+}
+
+MockSecurityClientInterface* mock_security_client_interface = nullptr;
 
 }  // namespace
 
 // Reset the working btm client interface to the default
 void reset_mock_security_client_interface() {
-  mock_security_client_interface = &default_mock_security_client_interface;
+  mock_security_client_interface = &get_default_mock_security_client_interface();
 }
 
 // Serve the working mock security interface
 const SecurityClientInterface& get_security_client_interface() {
+  if (!mock_security_client_interface) {
+    mock_security_client_interface = &get_default_mock_security_client_interface();
+  }
   return *mock_security_client_interface;
 }
 

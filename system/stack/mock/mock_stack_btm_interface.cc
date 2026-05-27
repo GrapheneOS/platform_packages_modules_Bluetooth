@@ -31,8 +31,24 @@
 #include "stack/include/btm_status.h"
 
 namespace {
-MockBtmClientInterface default_btm_client_interface_mock;
-MockBtmClientInterface* btm_client_interface_mock = &default_btm_client_interface_mock;
+MockBtmClientInterface& get_default_btm_client_interface_mock() {
+  static auto* instance = []() {
+    auto* p = new MockBtmClientInterface();
+    testing::Mock::AllowLeak(p);
+    return p;
+  }();
+  return *instance;
+}
+MockBtmClientInterface* g_btm_client_interface_mock = nullptr;
+
+MockBtmClientInterface* get_btm_client_interface_mock() {
+  if (!g_btm_client_interface_mock) {
+    g_btm_client_interface_mock = &get_default_btm_client_interface_mock();
+  }
+  return g_btm_client_interface_mock;
+}
+
+#define btm_client_interface_mock (get_btm_client_interface_mock())
 
 struct btm_client_interface_t btm_client_interface = {
         .lifecycle = {
@@ -334,10 +350,10 @@ tBTM_STATUS BTM_BleGetEnergyInfo(tBTM_BLE_ENERGY_INFO_CBACK* /* p_ener_cback */)
 
 // Reset the working btm client interface to the default
 void reset_mock_btm_client_interface() {
-  btm_client_interface_mock = &default_btm_client_interface_mock;
+  g_btm_client_interface_mock = &get_default_btm_client_interface_mock();
 }
 void set_mock_btm_client_interface(MockBtmClientInterface* mock) {
-  btm_client_interface_mock = mock;
+  g_btm_client_interface_mock = mock;
 }
 
 // Serve the working btm client interface
