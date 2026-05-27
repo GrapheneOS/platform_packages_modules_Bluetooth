@@ -40,6 +40,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -72,6 +73,7 @@ import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.media.AudioRecordingConfiguration;
 import android.media.BluetoothProfileConnectionInfo;
+import android.media.session.MediaSessionManager;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.ParcelUuid;
@@ -85,6 +87,9 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.Util;
+import com.android.bluetooth.audio_util.MediaData;
+import com.android.bluetooth.audio_util.MediaPlayerList;
+import com.android.bluetooth.audio_util.Metadata;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.AdapterService;
@@ -115,6 +120,7 @@ import org.mockito.hamcrest.MockitoHamcrest;
 
 import platform.test.runner.parameterized.Parameters;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -133,6 +139,7 @@ public class LeAudioBroadcastServiceTest {
     @Mock private AdapterService mAdapterService;
     @Mock private BluetoothStorageManager mStorage;
     @Mock private AudioManager mAudioManager;
+    @Mock private MediaSessionManager mMediaSessionManager;
     @Mock private LeAudioBroadcasterNativeInterface mLeAudioBroadcasterNativeInterface;
     @Mock private LeAudioNativeInterface mLeAudioNativeInterface;
     @Mock private LeAudioTmapGattServer mTmapGattServer;
@@ -145,6 +152,7 @@ public class LeAudioBroadcastServiceTest {
     @Mock private IBinder mBinder;
     @Mock private ActivityManager mActivityManager;
     @Mock private PackageManager mPackageManager;
+    @Mock private MediaPlayerList mMediaPlayerList;
 
     @Spy private LeAudioObjectsFactory mObjectsFactory = LeAudioObjectsFactory.getInstance();
 
@@ -218,6 +226,7 @@ public class LeAudioBroadcastServiceTest {
         // Use spied objects factory
         LeAudioObjectsFactory.setInstanceForTesting(mObjectsFactory);
         doReturn(mTmapGattServer).when(mObjectsFactory).getTmapGattServer(any());
+        doReturn(mMediaPlayerList).when(mObjectsFactory).getMediaPlayerList(any(), any());
 
         doReturn(true).when(mAdapterService).isLeAudioBroadcastSourceSupported();
 
@@ -231,6 +240,7 @@ public class LeAudioBroadcastServiceTest {
         MetricsLogger.setInstanceForTesting(mMetricsLogger);
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
+        mockGetSystemService(mAdapterService, MediaSessionManager.class, mMediaSessionManager);
 
         mLooper = new TestLooper();
 
@@ -662,11 +672,13 @@ public class LeAudioBroadcastServiceTest {
                         .setBroadcastId(TEST_BROADCAST_ID)
                         .setBroadcastCode(null)
                         .setPaSyncInterval(TEST_PA_SYNC_INTERVAL)
-                        .setPresentationDelayMicros(TEST_PRESENTATION_DELAY_MS);
+                        .setPresentationDelayMicros(TEST_PRESENTATION_DELAY_MS)
+                        .setBroadcastName(TEST_BROADCAST_NAME);
         // builder expect at least one subgroup
         builder.addSubgroup(createBroadcastSubgroup());
         return builder.build();
     }
+
 
     @Test
     public void testGetAllBroadcastMetadata() {
@@ -750,6 +762,129 @@ public class LeAudioBroadcastServiceTest {
 
         // Verify if broadcast is not active
         assertThat(mService.isBroadcastActive()).isFalse();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_PROGRAM_INFO_UPDATE)
+    public void testBroadcastSourceProgramInfoUpdate() throws RemoteException {
+        int broadcastId = 243;
+        byte[] code = {0x00, 0x01, 0x00, 0x02};
+
+        synchronized (mService.mBroadcastCallbacks) {
+            mService.mBroadcastCallbacks.register(mCallbacks);
+        }
+
+        // 1. Start broadcast and verify streaming state
+        BluetoothLeAudioContentMetadata meta =
+                new BluetoothLeAudioContentMetadata.Builder()
+                        .setLanguage("deu")
+                        .setProgramInfo("Initial Program Info")
+                        .build();
+        startBroadcastAndVerify(broadcastId, buildBroadcastSettingsFromMetadata(meta, code, 1));
+
+        // 2. Verify MediaPlayerList was started
+        assertThat(mService.mMediaPlayerList).isNotNull();
+
+        // Inject metadata stack event to populate mMetadata in service
+        LeAudioStackEvent metadataEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_METADATA_CHANGED);
+        metadataEvent.valueInt1 = broadcastId;
+        metadataEvent.broadcastMetadata = createBroadcastMetadata();
+        mService.messageFromNative(metadataEvent);
+        mLooper.dispatchAll();
+
+        // 3. Simulate MediaPlayerList callback with new stream title
+        String newTitle = "New Stream Title (Live)";
+        android.os.Bundle bundle = new android.os.Bundle();
+        bundle.putString(android.media.MediaMetadata.METADATA_KEY_TITLE, newTitle);
+        MediaData data =
+                new MediaData(
+                        new Metadata.Builder().fromBundle(bundle).build(), null, new ArrayList<>());
+
+        mService.mMediaPlayerCallback.run(data);
+        mLooper.dispatchAll();
+
+        // 4. Verify native updateMetadata is called with updated public metadata and subgroup
+        // metadata
+        verify(mLeAudioBroadcasterNativeInterface)
+                .updateMetadata(
+                        eq(broadcastId),
+                        eq(TEST_BROADCAST_NAME),
+                        any(byte[].class),
+                        any(byte[][].class));
+
+        // 5. Verify service metadata is updated in memory
+        List<BluetoothLeBroadcastMetadata> metadataList = mService.getAllBroadcastMetadata();
+        assertThat(metadataList).hasSize(1);
+        BluetoothLeBroadcastMetadata updatedMetadata = metadataList.get(0);
+        assertThat(updatedMetadata.getPublicBroadcastMetadata().getProgramInfo())
+                .isEqualTo(newTitle);
+        for (BluetoothLeBroadcastSubgroup subgroup : updatedMetadata.getSubgroups()) {
+            assertThat(subgroup.getContentMetadata().getProgramInfo()).isEqualTo(newTitle);
+        }
+
+        // 6. Pause broadcast and verify MediaPlayerList is stopped (set to null)
+        LeAudioStackEvent stateEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
+        stateEvent.valueInt1 = broadcastId;
+        stateEvent.valueInt2 = LeAudioStackEvent.BROADCAST_STATE_PAUSED;
+        mService.messageFromNative(stateEvent);
+        mLooper.dispatchAll();
+        assertThat(mService.mMediaPlayerList).isNull();
+
+        // 7. Resume broadcast and verify MediaPlayerList is started again
+        stateEvent = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
+        stateEvent.valueInt1 = broadcastId;
+        stateEvent.valueInt2 = LeAudioStackEvent.BROADCAST_STATE_STREAMING;
+        mService.messageFromNative(stateEvent);
+        mLooper.dispatchAll();
+        assertThat(mService.mMediaPlayerList).isNotNull();
+
+        // 8. Stop broadcast and verify MediaPlayerList is stopped
+        stopBroadcastAndVerify(broadcastId);
+        assertThat(mService.mMediaPlayerList).isNull();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_PROGRAM_INFO_UPDATE)
+    public void testBroadcastSourceProgramInfoUpdate_NullMetadata() throws RemoteException {
+        int broadcastId = 243;
+        byte[] code = {0x00, 0x01, 0x00, 0x02};
+
+        synchronized (mService.mBroadcastCallbacks) {
+            mService.mBroadcastCallbacks.register(mCallbacks);
+        }
+
+        // 1. Start broadcast and verify streaming state (leaves mMetadata as null)
+        BluetoothLeAudioContentMetadata meta =
+                new BluetoothLeAudioContentMetadata.Builder()
+                        .setLanguage("deu")
+                        .setProgramInfo("Initial Program Info")
+                        .build();
+        startBroadcastAndVerify(broadcastId, buildBroadcastSettingsFromMetadata(meta, code, 1));
+
+        // 2. Verify MediaPlayerList was started
+        assertThat(mService.mMediaPlayerList).isNotNull();
+
+        // Verify mMetadata is indeed null in service
+        List<BluetoothLeBroadcastMetadata> metadataList = mService.getAllBroadcastMetadata();
+        assertThat(metadataList).hasSize(1);
+        assertThat(metadataList.get(0)).isNull();
+
+        // 3. Simulate MediaPlayerList callback with new stream title
+        String newTitle = "New Stream Title (Live)";
+        android.os.Bundle bundle = new android.os.Bundle();
+        bundle.putString(android.media.MediaMetadata.METADATA_KEY_TITLE, newTitle);
+        MediaData data =
+                new MediaData(
+                        new Metadata.Builder().fromBundle(bundle).build(), null, new ArrayList<>());
+
+        mService.mMediaPlayerCallback.run(data);
+        mLooper.dispatchAll();
+
+        // 4. Verify native updateMetadata is NOT called (because of null metadata check)
+        verify(mLeAudioBroadcasterNativeInterface, never())
+                .updateMetadata(anyInt(), anyString(), any(byte[].class), any(byte[][].class));
     }
 
     private void initializeNative() {

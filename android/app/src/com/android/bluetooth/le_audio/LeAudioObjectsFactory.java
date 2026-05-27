@@ -17,9 +17,11 @@
 package com.android.bluetooth.le_audio;
 
 import android.content.Context;
+import android.os.Looper;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
+import com.android.bluetooth.audio_util.MediaPlayerList;
 import com.android.internal.annotations.VisibleForTesting;
 
 /** Factory class for object initialization to help with unit testing */
@@ -67,5 +69,15 @@ public class LeAudioObjectsFactory {
     public LeAudioTmapGattServer getTmapGattServer(Context context) {
         return new LeAudioTmapGattServer(
                 new LeAudioTmapGattServer.BluetoothGattServerProxy(context));
+    }
+
+    /**
+     * Get a {@link MediaPlayerList} object
+     *
+     * @param context local context
+     * @param looper looper to be used for player list events
+     */
+    public MediaPlayerList getMediaPlayerList(Context context, Looper looper) {
+        return new MediaPlayerList(context, looper);
     }
 }

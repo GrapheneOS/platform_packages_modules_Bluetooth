@@ -44,6 +44,7 @@ import android.bluetooth.BluetoothLeAudioCodecStatus;
 import android.bluetooth.BluetoothLeAudioContentMetadata;
 import android.bluetooth.BluetoothLeBroadcastMetadata;
 import android.bluetooth.BluetoothLeBroadcastSettings;
+import android.bluetooth.BluetoothLeBroadcastSubgroup;
 import android.bluetooth.BluetoothLeBroadcastSubgroupSettings;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothProtoEnums;
@@ -84,6 +85,8 @@ import android.util.Pair;
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
+import com.android.bluetooth.audio_util.MediaData;
+import com.android.bluetooth.audio_util.MediaPlayerList;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.bass_client.BassClientService.SetBigChannelMapClassificationAction;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
@@ -803,6 +806,25 @@ public class LeAudioService extends ConnectableProfile {
     private final Map<Integer, LeAudioBroadcastSessionStats> mBroadcastSessionStats =
             new LinkedHashMap<>();
 
+    private final Object mMediaPlayerListLock = new Object();
+    @VisibleForTesting MediaPlayerList mMediaPlayerList = null;
+
+    @VisibleForTesting
+    final MediaPlayerList.MediaUpdateCallback mMediaPlayerCallback =
+            new MediaPlayerList.MediaUpdateCallback() {
+                @Override
+                public void run(MediaData data) {
+                    if (data == null || data.metadata == null || data.metadata.title == null) {
+                        return;
+                    }
+                    String title = data.metadata.title;
+                    mHandler.post(() -> updateStreamingBroadcastsProgramInfo(title));
+                }
+
+                @Override
+                public void run(boolean availablePlayers, boolean addressedPlayers, boolean uids) {}
+            };
+
     private final Handler mHandler;
     private final AudioManagerAudioDeviceCallback mAudioManagerAudioDeviceCallback =
             new AudioManagerAudioDeviceCallback();
@@ -1034,6 +1056,12 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         mBroadcastDescriptors.clear();
+        synchronized (mMediaPlayerListLock) {
+            if (mMediaPlayerList != null) {
+                mMediaPlayerList.cleanup();
+                mMediaPlayerList = null;
+            }
+        }
         logAllBroadcastSessionStatsAndCleanup();
 
         mLeAudioBroadcasterNativeInterface.ifPresent(LeAudioBroadcasterNativeInterface::cleanup);
@@ -3630,6 +3658,121 @@ public class LeAudioService extends ConnectableProfile {
                 .anyMatch(d -> d.mState == LeAudioStackEvent.BROADCAST_STATE_STREAMING);
     }
 
+    private void startMediaUpdateListener() {
+        if (!Flags.leaudioBroadcastSourceProgramInfoUpdate()) {
+            return;
+        }
+        synchronized (mMediaPlayerListLock) {
+            if (mMediaPlayerList == null) {
+                Log.d(
+                        TAG,
+                        "startMediaUpdateListener: Starting media update listener for broadcast");
+                mMediaPlayerList =
+                        LeAudioObjectsFactory.getInstance()
+                                .getMediaPlayerList(getAdapterService(), mStateMachinesLooper);
+                mMediaPlayerList.init(mMediaPlayerCallback);
+            }
+        }
+    }
+
+    private void stopMediaUpdateListenerIfNeeded() {
+        synchronized (mMediaPlayerListLock) {
+            if (mMediaPlayerList != null && !isAnyBroadcastInStreamingState()) {
+                Log.d(TAG, "stopMediaUpdateListenerIfNeeded: Stopping media update listener");
+                mMediaPlayerList.cleanup();
+                mMediaPlayerList = null;
+            }
+        }
+    }
+
+    private void updateStreamingBroadcastsProgramInfo(String title) {
+        if (!Flags.leaudioBroadcastSourceProgramInfoUpdate()) {
+            return;
+        }
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
+            Log.w(TAG, "updateStreamingBroadcastsProgramInfo: Native interface not available.");
+            return;
+        }
+
+        for (Map.Entry<Integer, LeAudioBroadcastDescriptor> entry :
+                mBroadcastDescriptors.entrySet()) {
+            int broadcastId = entry.getKey();
+            LeAudioBroadcastDescriptor descriptor = entry.getValue();
+
+            synchronized (descriptor) {
+                if (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_STREAMING) {
+                    Log.d(
+                            TAG,
+                            "Updating program info to '"
+                                    + title
+                                    + "' for broadcastId: "
+                                    + broadcastId);
+
+                    if (descriptor.mMetadata == null) {
+                        Log.w(
+                                TAG,
+                                "updateStreamingBroadcastsProgramInfo: mMetadata is null for"
+                                        + " broadcastId: "
+                                        + broadcastId);
+                        continue;
+                    }
+
+                    BluetoothLeAudioContentMetadata publicMetadata =
+                            descriptor.mMetadata.getPublicBroadcastMetadata();
+                    if (publicMetadata != null
+                            && Objects.equals(publicMetadata.getProgramInfo(), title)) {
+                        continue;
+                    }
+                    BluetoothLeAudioContentMetadata.Builder builder =
+                            publicMetadata == null
+                                    ? new BluetoothLeAudioContentMetadata.Builder()
+                                    : new BluetoothLeAudioContentMetadata.Builder(publicMetadata);
+                    builder.setProgramInfo(title);
+                    BluetoothLeAudioContentMetadata updatedPublicMetadata = builder.build();
+
+                    List<BluetoothLeBroadcastSubgroup> updatedSubgroups = new ArrayList<>();
+                    for (BluetoothLeBroadcastSubgroup subgroup :
+                            descriptor.mMetadata.getSubgroups()) {
+                        BluetoothLeAudioContentMetadata subMetadata = subgroup.getContentMetadata();
+                        BluetoothLeAudioContentMetadata.Builder subBuilder =
+                                new BluetoothLeAudioContentMetadata.Builder(subMetadata);
+                        subBuilder.setProgramInfo(title);
+
+                        BluetoothLeBroadcastSubgroup.Builder subgroupBuilder =
+                                new BluetoothLeBroadcastSubgroup.Builder(subgroup);
+                        subgroupBuilder.setContentMetadata(subBuilder.build());
+                        updatedSubgroups.add(subgroupBuilder.build());
+                    }
+
+                    BluetoothLeBroadcastMetadata.Builder metadataBuilder =
+                            new BluetoothLeBroadcastMetadata.Builder(descriptor.mMetadata);
+                    metadataBuilder.setPublicBroadcastMetadata(updatedPublicMetadata);
+                    metadataBuilder.clearSubgroup();
+                    for (BluetoothLeBroadcastSubgroup subgroup : updatedSubgroups) {
+                        metadataBuilder.addSubgroup(subgroup);
+                    }
+                    descriptor.mMetadata = metadataBuilder.build();
+
+                    byte[][] metadataArray =
+                            descriptor.mMetadata.getSubgroups().stream()
+                                    .map(s -> s.getContentMetadata().getRawMetadata())
+                                    .toArray(byte[][]::new);
+
+                    mLeAudioBroadcasterNativeInterface
+                            .get()
+                            .updateMetadata(
+                                    broadcastId,
+                                    descriptor.mMetadata.getBroadcastName(),
+                                    descriptor
+                                            .mMetadata
+                                            .getPublicBroadcastMetadata()
+                                            .getRawMetadata(),
+                                    metadataArray);
+                }
+            }
+        }
+    }
+
     void transitionFromBroadcastToUnicast() {
         int groupIdToActivate = mBroadcastToUnicastFallbackGroup;
 
@@ -4399,6 +4542,8 @@ public class LeAudioService extends ConnectableProfile {
                         TAG,
                         "EVENT_TYPE_BROADCAST_DESTROYED: No valid descriptor for broadcastId: "
                                 + broadcastId);
+            } else {
+                stopMediaUpdateListenerIfNeeded();
             }
 
             /* Clean up the exposed broadcast device after destroy, skipping if a handover
@@ -4509,8 +4654,14 @@ public class LeAudioService extends ConnectableProfile {
                         bassClient.ifPresent(
                                 BassClientService::resumeReceiversSourceSynchronization);
                     }
+                    startMediaUpdateListener();
                 }
                 default -> Log.e(TAG, "Invalid state of broadcast: " + descriptor.mState);
+            }
+
+            if (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_STOPPED
+                    || descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_PAUSED) {
+                stopMediaUpdateListenerIfNeeded();
             }
 
             // Notify broadcast assistant
@@ -4530,7 +4681,9 @@ public class LeAudioService extends ConnectableProfile {
                                     + broadcastId);
                     return;
                 }
-                descriptor.mMetadata = stackEvent.broadcastMetadata;
+                synchronized (descriptor) {
+                    descriptor.mMetadata = stackEvent.broadcastMetadata;
+                }
                 mHandler.post(
                         () ->
                                 notifyBroadcastMetadataChanged(
