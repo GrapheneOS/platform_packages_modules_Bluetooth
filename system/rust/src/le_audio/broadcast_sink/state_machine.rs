@@ -1132,6 +1132,7 @@ mod tests {
 
     const TEST_BROADCAST_ID: lea_types::BroadcastId = lea_types::BroadcastId::from_masked(42);
     const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
+    const SINGLE_MESSAGE_BUFFER_SIZE: usize = 1;
     const TEST_BIG_CONN_HANDLE_1: IsoConnectionHandle = IsoConnectionHandle::from_masked(1);
     const TEST_BIG_CONN_HANDLE_2: IsoConnectionHandle = IsoConnectionHandle::from_masked(2);
     const TEST_PA_SYNC_HANDLE: SyncHandle = SyncHandle::from_masked(3);
@@ -1347,7 +1348,7 @@ mod tests {
         let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
         mock_pa_sync.expect_handle().return_const(TEST_PA_SYNC_HANDLE);
 
-        let (_, receiver) = mpsc::channel(1);
+        let (_, receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         mock_pa_sync.expect_subscribe_events().return_once(move || ReceiverStream::new(receiver));
 
         let mock_pa_sync_arc = Arc::new(mock_pa_sync);
@@ -1364,7 +1365,7 @@ mod tests {
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
         // Manually construct the StateMachine so we can intercept msg_receiver.
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -1451,7 +1452,7 @@ mod tests {
         let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -1562,7 +1563,7 @@ mod tests {
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
         // Manually construct the StateMachine so we can intercept msg_receiver.
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -2249,7 +2250,7 @@ mod tests {
         let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -2355,7 +2356,7 @@ mod tests {
         let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -2476,7 +2477,7 @@ mod tests {
         let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -2575,7 +2576,7 @@ mod tests {
         let (context, mut msg_receiver, _event_sender, mut event_receiver, backend) =
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -2647,7 +2648,7 @@ mod tests {
         let (context, mut msg_receiver, _event_sender, mut event_receiver, backend) =
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -2759,7 +2760,7 @@ mod tests {
         let (context, mut msg_receiver, _event_sender, mut event_receiver, backend) =
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,
@@ -2873,7 +2874,7 @@ mod tests {
         let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
             setup_test_components(iso_manager, pa_sync_manager, callbacks);
 
-        let (_, dummy_receiver) = mpsc::channel(1);
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let mut sm = StateMachine {
             context: context.clone(),
             message_receiver: dummy_receiver,

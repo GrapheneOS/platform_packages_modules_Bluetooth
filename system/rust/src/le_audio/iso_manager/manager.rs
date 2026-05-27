@@ -1478,6 +1478,7 @@ mod test {
     use crate::le_audio::periodic_advertising_sync::traits::SyncHandle;
 
     const TEST_BUFFER_SIZE: usize = 10;
+    const SINGLE_MESSAGE_BUFFER_SIZE: usize = 1;
     const TEST_ISO_CONN_HANDLE_1: IsoConnectionHandle = IsoConnectionHandle::from_masked(1);
     const TEST_ISO_CONN_HANDLE_2: IsoConnectionHandle = IsoConnectionHandle::from_masked(2);
     const TEST_CIG_ID: CigId = CigId::from_masked(1);
@@ -1495,7 +1496,7 @@ mod test {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(true),
-            disconnected_sender: broadcast::channel(1).0,
+            disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             disconnect_reason: Mutex::new(None),
         }));
         cis.write(&[1, 2, 3]);
@@ -1509,7 +1510,7 @@ mod test {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(true),
-            disconnected_sender: broadcast::channel(1).0,
+            disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             disconnect_reason: Mutex::new(None),
         }));
         let result = time::timeout(DEFAULT_TIMEOUT, cis.disconnect(HciStatus::Success)).await;
@@ -1524,7 +1525,7 @@ mod test {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(true),
-            disconnected_sender: broadcast::channel(1).0,
+            disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             disconnect_reason: Mutex::new(None),
         }));
         let result = time::timeout(
@@ -1549,7 +1550,7 @@ mod test {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(true),
-            disconnected_sender: broadcast::channel(1).0,
+            disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             disconnect_reason: Mutex::new(None),
         }));
         let result = time::timeout(DEFAULT_TIMEOUT, cis.read_iso_link_quality()).await;
@@ -1560,7 +1561,7 @@ mod test {
     #[tokio::test]
     async fn test_cis_impl_on_disconnected_waits_for_broadcast() {
         // Verify that on_disconnected future resolves correctly when the broadcast signal is sent.
-        let (sender, _) = broadcast::channel(1);
+        let (sender, _) = broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let cis = CisImpl(Arc::new(CisInner {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
@@ -1589,7 +1590,7 @@ mod test {
                 conn_handle: TEST_ISO_CONN_HANDLE_1,
                 manager: Arc::downgrade(&manager),
                 terminated: AtomicBool::new(false),
-                disconnected_sender: broadcast::channel(1).0,
+                disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
                 disconnect_reason: Mutex::new(None),
             }));
             // _cis goes out of scope here. Arc strong count of terminated flag drops to 1,
@@ -1626,7 +1627,7 @@ mod test {
                 conn_handle: TEST_ISO_CONN_HANDLE_1,
                 manager: Arc::downgrade(&manager),
                 terminated: AtomicBool::new(true),
-                disconnected_sender: broadcast::channel(1).0,
+                disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
                 disconnect_reason: Mutex::new(None),
             }));
         }
@@ -1653,7 +1654,7 @@ mod test {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&manager),
             terminated: AtomicBool::new(false),
-            disconnected_sender: broadcast::channel(1).0,
+            disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             disconnect_reason: Mutex::new(None),
         }));
 
@@ -1695,7 +1696,7 @@ mod test {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&manager),
             terminated: AtomicBool::new(false),
-            disconnected_sender: broadcast::channel(1).0,
+            disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             disconnect_reason: Mutex::new(None),
         }));
 
@@ -1737,7 +1738,7 @@ mod test {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&manager),
             terminated: AtomicBool::new(false),
-            disconnected_sender: broadcast::channel(1).0,
+            disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             disconnect_reason: Mutex::new(None),
         }));
         let cig = CigImpl(Arc::new(CigInner {
@@ -1916,7 +1917,7 @@ mod test {
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(true)),
-            lost_sender: broadcast::channel(1).0,
+            lost_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             lost_reason: Mutex::new(None),
             is_source: true,
         }));
@@ -1936,7 +1937,7 @@ mod test {
                 manager: Arc::downgrade(&manager),
                 bis_connections: vec![],
                 terminated: Arc::new(AtomicBool::new(false)),
-                lost_sender: broadcast::channel(1).0,
+                lost_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
                 lost_reason: Mutex::new(None),
                 is_source: true,
             }));
@@ -1970,7 +1971,7 @@ mod test {
             manager: Arc::downgrade(&manager),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
-            lost_sender: broadcast::channel(1).0,
+            lost_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             lost_reason: Mutex::new(None),
             is_source: true,
         }));
@@ -2006,7 +2007,7 @@ mod test {
                 manager: Arc::downgrade(&manager),
                 bis_connections: vec![],
                 terminated: Arc::new(AtomicBool::new(true)),
-                lost_sender: broadcast::channel(1).0,
+                lost_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
                 lost_reason: Mutex::new(None),
                 is_source: true,
             }));
@@ -2035,7 +2036,7 @@ mod test {
             manager: Arc::downgrade(&manager),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
-            lost_sender: broadcast::channel(1).0,
+            lost_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             lost_reason: Mutex::new(None),
             is_source: false,
         }));
@@ -2063,7 +2064,7 @@ mod test {
     #[tokio::test]
     async fn test_big_sync_impl_on_lost_resolves_correctly() {
         // Verify that BIG Sync on_lost correctly waits for the loss event signal.
-        let (sender, _) = broadcast::channel(1);
+        let (sender, _) = broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let big = BigSyncImpl(Arc::new(BigInner {
             big_handle: TEST_BIG_HANDLE,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
@@ -2095,7 +2096,7 @@ mod test {
                 manager: Arc::downgrade(&manager),
                 bis_connections: vec![],
                 terminated: Arc::new(AtomicBool::new(false)),
-                lost_sender: broadcast::channel(1).0,
+                lost_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
                 lost_reason: Mutex::new(None),
                 is_source: false,
             }));
@@ -2131,7 +2132,7 @@ mod test {
                 manager: Arc::downgrade(&manager),
                 bis_connections: vec![],
                 terminated: Arc::new(AtomicBool::new(true)),
-                lost_sender: broadcast::channel(1).0,
+                lost_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
                 lost_reason: Mutex::new(None),
                 is_source: false,
             }));
@@ -2155,7 +2156,7 @@ mod test {
     async fn test_big_sync_loss_marks_all_bis_as_terminated() {
         // Verify that a BIG Sync loss event correctly terminates all associated BIS objects.
         let manager = IsoManagerImpl::new();
-        let (sender, _) = broadcast::channel(1);
+        let (sender, _) = broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE);
 
         let big_inner = Arc::new(BigInner {
             big_handle: TEST_BIG_HANDLE,
@@ -2321,10 +2322,10 @@ mod test {
             conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Weak::new(),
             terminated: AtomicBool::new(false),
-            disconnected_sender: broadcast::channel(1).0,
+            disconnected_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             disconnect_reason: Mutex::new(None),
         });
-        let (sender, mut receiver) = broadcast::channel(1);
+        let (sender, mut receiver) = broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         registry.cis.insert(
             TEST_ISO_CONN_HANDLE_1,
             CisState {
@@ -2351,11 +2352,11 @@ mod test {
             manager: Weak::new(),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
-            lost_sender: broadcast::channel(1).0,
+            lost_sender: broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE).0,
             lost_reason: Mutex::new(None),
             is_source: false,
         });
-        let (sender, mut receiver) = broadcast::channel(1);
+        let (sender, mut receiver) = broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         registry.bigs.insert(
             TEST_BIG_HANDLE,
             BigState { inner: Arc::downgrade(&big_inner), lost_sender: Some(sender) },
@@ -2599,7 +2600,7 @@ mod test {
     async fn test_big_sync_impl_on_lost_prevents_terminate_command() {
         // Verify that once on_lost returns, the BIG is marked as terminated and calling
         // terminate() returns an error early instead of attempting to send an HCI command.
-        let (lost_sender, _) = broadcast::channel(1);
+        let (lost_sender, _) = broadcast::channel(SINGLE_MESSAGE_BUFFER_SIZE);
         let terminated = Arc::new(AtomicBool::new(false));
         let big_sync = BigSyncImpl(Arc::new(BigInner {
             big_handle: TEST_BIG_HANDLE,

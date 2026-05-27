@@ -772,7 +772,7 @@ mod test {
             Arc::new(MockIsoManager::default()),
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
-        let (control_sender, _control_receiver) = mpsc::channel(1);
+        let (control_sender, _control_receiver) = mpsc::channel(CHANNEL_CAPACITY);
         let mock_task = tokio::spawn(async {});
         worker.streams.controls.insert(TEST_BROADCAST_ID, control_sender);
         worker.streams.tasks.insert(TEST_BROADCAST_ID, mock_task);
