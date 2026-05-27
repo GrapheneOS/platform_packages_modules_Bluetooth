@@ -110,6 +110,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
@@ -671,9 +672,9 @@ public class LeAudioService extends ConnectableProfile {
             mAudioRecordingSessionId = AudioManager.AUDIO_SESSION_ID_GENERATE;
         }
 
-        Integer mState;
-        BluetoothLeBroadcastMetadata mMetadata;
-        Boolean mRequestedForDetails;
+        volatile int mState;
+        volatile BluetoothLeBroadcastMetadata mMetadata;
+        volatile boolean mRequestedForDetails;
         int mAudioRecordingSessionId;
     }
 
@@ -798,7 +799,7 @@ public class LeAudioService extends ConnectableProfile {
     private final Map<BluetoothDevice, LeAudioDeviceDescriptor> mDeviceDescriptors =
             new LinkedHashMap<>();
     private final Map<Integer, LeAudioBroadcastDescriptor> mBroadcastDescriptors =
-            new LinkedHashMap<>();
+            new ConcurrentHashMap<>();
     private final Map<Integer, LeAudioBroadcastSessionStats> mBroadcastSessionStats =
             new LinkedHashMap<>();
 
@@ -845,7 +846,7 @@ public class LeAudioService extends ConnectableProfile {
          * during active streaming.
          */
         for (LeAudioBroadcastDescriptor descriptor : mBroadcastDescriptors.values()) {
-            if (!descriptor.mState.equals(LeAudioStackEvent.BROADCAST_STATE_STOPPED)
+            if (descriptor.mState != LeAudioStackEvent.BROADCAST_STATE_STOPPED
                     && descriptor.mAudioRecordingSessionId == sessionId) {
                 return true;
             }
@@ -1783,7 +1784,7 @@ public class LeAudioService extends ConnectableProfile {
             return false;
         }
 
-        return (descriptor.mState.equals(LeAudioStackEvent.BROADCAST_STATE_STREAMING));
+        return (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_STREAMING);
     }
 
     /**
@@ -1799,7 +1800,7 @@ public class LeAudioService extends ConnectableProfile {
             return false;
         }
 
-        return (descriptor.mState.equals(LeAudioStackEvent.BROADCAST_STATE_PAUSED));
+        return (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_PAUSED);
     }
 
     /**
@@ -1928,11 +1929,6 @@ public class LeAudioService extends ConnectableProfile {
 
     /** Get local broadcast receiving devices */
     public Set<BluetoothDevice> getLocalBroadcastReceivers() {
-        if (mBroadcastDescriptors == null) {
-            Log.e(TAG, "getLocalBroadcastReceivers: Invalid Broadcast Descriptors");
-            return Collections.emptySet();
-        }
-
         final var bassClient = getAdapterService().getBassClientService();
         if (bassClient.isEmpty()) {
             Log.e(TAG, "getLocalBroadcastReceivers: Bass service not available");
@@ -1942,7 +1938,7 @@ public class LeAudioService extends ConnectableProfile {
         Set<BluetoothDevice> deviceList = new HashSet<>();
         for (Map.Entry<Integer, LeAudioBroadcastDescriptor> entry :
                 mBroadcastDescriptors.entrySet()) {
-            if (!entry.getValue().mState.equals(LeAudioStackEvent.BROADCAST_STATE_STOPPED)) {
+            if (entry.getValue().mState != LeAudioStackEvent.BROADCAST_STATE_STOPPED) {
                 List<BluetoothDevice> devices =
                         bassClient.get().getSyncedBroadcastSinks(entry.getKey());
                 deviceList.addAll(devices);
@@ -1962,24 +1958,14 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private boolean areBroadcastsAllStopped() {
-        if (mBroadcastDescriptors == null) {
-            Log.e(TAG, "areBroadcastsAllStopped: Invalid Broadcast Descriptors");
-            return false;
-        }
-
         return mBroadcastDescriptors.values().stream()
-                .allMatch(d -> d.mState.equals(LeAudioStackEvent.BROADCAST_STATE_STOPPED));
+                .allMatch(d -> d.mState == LeAudioStackEvent.BROADCAST_STATE_STOPPED);
     }
 
     private Optional<Integer> getFirstNotStoppedBroadcastId() {
-        if (mBroadcastDescriptors == null) {
-            Log.e(TAG, "getFirstNotStoppedBroadcastId: Invalid Broadcast Descriptors");
-            return Optional.empty();
-        }
-
         for (Map.Entry<Integer, LeAudioBroadcastDescriptor> entry :
                 mBroadcastDescriptors.entrySet()) {
-            if (!entry.getValue().mState.equals(LeAudioStackEvent.BROADCAST_STATE_STOPPED)) {
+            if (entry.getValue().mState != LeAudioStackEvent.BROADCAST_STATE_STOPPED) {
                 return Optional.of(entry.getKey());
             }
         }
@@ -3641,7 +3627,7 @@ public class LeAudioService extends ConnectableProfile {
 
     private boolean isAnyBroadcastInStreamingState() {
         return mBroadcastDescriptors.values().stream()
-                .anyMatch(d -> d.mState.equals(LeAudioStackEvent.BROADCAST_STATE_STREAMING));
+                .anyMatch(d -> d.mState == LeAudioStackEvent.BROADCAST_STATE_STREAMING);
     }
 
     void transitionFromBroadcastToUnicast() {
@@ -4408,14 +4394,11 @@ public class LeAudioService extends ConnectableProfile {
 
         } else if (stackEvent.type == LeAudioStackEvent.EVENT_TYPE_BROADCAST_DESTROYED) {
             final Integer broadcastId = stackEvent.valueInt1;
-            LeAudioBroadcastDescriptor descriptor = mBroadcastDescriptors.get(broadcastId);
-            if (descriptor == null) {
+            if (mBroadcastDescriptors.remove(broadcastId) == null) {
                 Log.e(
                         TAG,
                         "EVENT_TYPE_BROADCAST_DESTROYED: No valid descriptor for broadcastId: "
                                 + broadcastId);
-            } else {
-                mBroadcastDescriptors.remove(broadcastId);
             }
 
             /* Clean up the exposed broadcast device after destroy, skipping if a handover
@@ -4532,7 +4515,7 @@ public class LeAudioService extends ConnectableProfile {
 
             // Notify broadcast assistant
             bassClient.ifPresent(
-                    bass -> bass.notifyBroadcastStateChanged(descriptor.mState, broadcastId));
+                    bass -> bass.notifyBroadcastStateChanged(state, broadcastId));
         } else if (stackEvent.type == LeAudioStackEvent.EVENT_TYPE_BROADCAST_METADATA_CHANGED) {
             int broadcastId = stackEvent.valueInt1;
             if (stackEvent.broadcastMetadata == null) {
