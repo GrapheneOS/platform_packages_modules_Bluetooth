@@ -668,11 +668,13 @@ public class LeAudioService extends ConnectableProfile {
             mState = LeAudioStackEvent.BROADCAST_STATE_STOPPED;
             mMetadata = null;
             mRequestedForDetails = false;
+            mAudioRecordingSessionId = AudioManager.AUDIO_SESSION_ID_GENERATE;
         }
 
         Integer mState;
         BluetoothLeBroadcastMetadata mMetadata;
         Boolean mRequestedForDetails;
+        int mAudioRecordingSessionId;
     }
 
     private static class LeAudioBroadcastSessionStats {
@@ -835,7 +837,58 @@ public class LeAudioService extends ConnectableProfile {
         return true;
     }
 
-    void handleRecordingModeChange(boolean isRecording) {
+    private boolean isAudioSessionIdMatchingAnyBroadcast(int sessionId) {
+        /*
+         * 1. Check against currently active (non-stopped) broadcast sessions.
+         * When a broadcast is actively streaming, we match the ongoing AudioRecord capture stream
+         * against active broadcast descriptors to prevent inadvertent suspension
+         * during active streaming.
+         */
+        for (LeAudioBroadcastDescriptor descriptor : mBroadcastDescriptors.values()) {
+            if (!descriptor.mState.equals(LeAudioStackEvent.BROADCAST_STATE_STOPPED)
+                    && descriptor.mAudioRecordingSessionId == sessionId) {
+                return true;
+            }
+        }
+
+        /*
+         * 2. Check against pending (queued) broadcast creation requests.
+         * This defends against asynchronous startup race conditions. When a broadcast is initiated,
+         * Bluetooth proxy initialization introduces a slight delay, leaving the broadcast pending
+         * in mCreateBroadcastQueue before its descriptor is constructed. Meanwhile, the associated
+         * AudioRecord capture stream may already be active. Checking the pending queue ensures the
+         * broadcast is not prematurely aborted by early recording callbacks during startup.
+         */
+        for (BluetoothLeBroadcastSettings settings : mCreateBroadcastQueue) {
+            if (settings.getAudioRecordingSessionId() == sessionId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasExternalRecording(List<AudioRecordingConfiguration> configs) {
+        for (AudioRecordingConfiguration config : configs) {
+            int recordingSessionId = config.getClientAudioSessionId();
+
+            if (isAudioSessionIdMatchingAnyBroadcast(recordingSessionId)) {
+                continue;
+            }
+
+            Log.d(TAG,
+                    "hasExternalRecording: return true for audio source: "
+                    + config.getClientAudioSource());
+            return true;
+        }
+        Log.d(TAG, "hasExternalRecording: return false");
+        return false;
+    }
+
+    void handleRecordingModeChange(List<AudioRecordingConfiguration> configs) {
+        boolean isRecording = Flags.leaudioAuracastLiveMicFeature()
+                ? hasExternalRecording(configs)
+                : !configs.isEmpty();
+
         if (Flags.leaudioFixStreamConfirmDatapathRace()) {
             if (isRecording == mCurrentRecordingMode) {
                 return;
@@ -880,7 +933,7 @@ public class LeAudioService extends ConnectableProfile {
                  */
                 @Override
                 public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) {
-                    handleRecordingModeChange(configs.size() != 0);
+                    handleRecordingModeChange(configs);
                 }
             };
 
@@ -4273,11 +4326,23 @@ public class LeAudioService extends ConnectableProfile {
             int broadcastId = stackEvent.valueInt1;
             boolean success = stackEvent.valueBool1;
 
-            mCreateBroadcastQueue.remove();
+            BluetoothLeBroadcastSettings currSettings = mCreateBroadcastQueue.poll();
 
             if (success) {
-                Log.d(TAG, "Broadcast broadcastId: " + broadcastId + " created.");
-                mBroadcastDescriptors.put(broadcastId, new LeAudioBroadcastDescriptor());
+                int audioRecordingSessionId = AudioManager.AUDIO_SESSION_ID_GENERATE;
+                if (Flags.leaudioAuracastLiveMicFeature() && currSettings != null) {
+                    audioRecordingSessionId = currSettings.getAudioRecordingSessionId();
+                }
+                Log.d(
+                        TAG,
+                        "Broadcast broadcastId: "
+                                + broadcastId
+                                + " created."
+                                + " audioRecordingSessionId: "
+                                + audioRecordingSessionId);
+                LeAudioBroadcastDescriptor descriptor = new LeAudioBroadcastDescriptor();
+                descriptor.mAudioRecordingSessionId = audioRecordingSessionId;
+                mBroadcastDescriptors.put(broadcastId, descriptor);
                 mHandler.post(
                         () ->
                                 notifyBroadcastStarted(

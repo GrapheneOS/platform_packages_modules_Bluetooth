@@ -41,9 +41,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -68,6 +70,7 @@ import android.bluetooth.IBluetoothLeBroadcastCallback;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
+import android.media.AudioRecordingConfiguration;
 import android.media.BluetoothProfileConnectionInfo;
 import android.os.Binder;
 import android.os.IBinder;
@@ -1972,7 +1975,7 @@ public class LeAudioBroadcastServiceTest {
         int broadcastId = 243;
         byte[] code = {0x00, 0x01, 0x00, 0x02};
 
-        // 1. Perepare Unicast and start Broadcast
+        // 1. Prepare Unicast and start Broadcast
         InOrder inOrderNative = inOrder(mLeAudioNativeInterface);
 
         prepareHandoverStreamingBroadcast(groupId, broadcastId, code);
@@ -1980,17 +1983,21 @@ public class LeAudioBroadcastServiceTest {
         inOrderNative.verify(mLeAudioNativeInterface).groupSetActive(eq(LE_AUDIO_GROUP_ID_INVALID));
 
         // 2. Enable Recording Mode (First Time)
-        mService.handleRecordingModeChange(true);
+        AudioRecordingConfiguration config = mock(AudioRecordingConfiguration.class);
+        doReturn(100).when(config).getClientAudioSessionId();
+        List<AudioRecordingConfiguration> activeConfigs = List.of(config);
+
+        mService.handleRecordingModeChange(activeConfigs);
         verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(broadcastId);
 
-        Mockito.clearInvocations(mLeAudioBroadcasterNativeInterface);
+        clearInvocations(mLeAudioBroadcasterNativeInterface);
 
         // 3. Enable Recording Mode (Second Time - Duplicate)
-        mService.handleRecordingModeChange(true);
+        mService.handleRecordingModeChange(activeConfigs);
         verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(anyInt());
 
         // 4. Disable Recording Mode (First Time)
-        mService.handleRecordingModeChange(false);
+        mService.handleRecordingModeChange(List.of());
         verify(mLeAudioNativeInterface).groupSetActive(eq(LE_AUDIO_GROUP_ID_INVALID));
     }
 

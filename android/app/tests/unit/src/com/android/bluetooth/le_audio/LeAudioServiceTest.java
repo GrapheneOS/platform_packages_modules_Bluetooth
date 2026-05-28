@@ -53,6 +53,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -62,6 +63,9 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothLeAudioCodecConfig;
 import android.bluetooth.BluetoothLeAudioCodecStatus;
+import android.bluetooth.BluetoothLeAudioContentMetadata;
+import android.bluetooth.BluetoothLeBroadcastSettings;
+import android.bluetooth.BluetoothLeBroadcastSubgroupSettings;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothUuid;
 import android.bluetooth.IBluetoothLeAudioCallback;
@@ -73,6 +77,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.AudioRecordingConfiguration;
 import android.media.BluetoothProfileConnectionInfo;
 import android.os.Binder;
 import android.os.ParcelUuid;
@@ -3928,6 +3933,83 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mService.deviceConnected(device);
 
         verify(mNativeInterface).setAllowlistFlag(device, true);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleRecordingModeChange_activeBroadcastLiveMic_ignored() {
+        int testSessionId = 42;
+
+        BluetoothLeBroadcastSettings settings = mock(BluetoothLeBroadcastSettings.class);
+        BluetoothLeBroadcastSubgroupSettings subgroup =
+                mock(BluetoothLeBroadcastSubgroupSettings.class);
+        BluetoothLeAudioContentMetadata metadata =
+                mock(BluetoothLeAudioContentMetadata.class);
+        doReturn(new byte[0]).when(metadata).getRawMetadata();
+        doReturn(metadata).when(subgroup).getContentMetadata();
+        doReturn(List.of(subgroup)).when(settings).getSubgroupSettings();
+        doReturn(testSessionId).when(settings).getAudioRecordingSessionId();
+
+        mService.createBroadcast(settings);
+
+        LeAudioStackEvent createEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_CREATED);
+        createEvent.valueInt1 = 1;
+        createEvent.valueBool1 = true;
+        mService.messageFromNative(createEvent);
+        mLooper.dispatchAll();
+
+        LeAudioStackEvent stateEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
+        stateEvent.valueInt1 = 1;
+        stateEvent.valueInt2 = LeAudioStackEvent.BROADCAST_STATE_STREAMING;
+        mService.messageFromNative(stateEvent);
+        mLooper.dispatchAll();
+
+        AudioRecordingConfiguration configLiveMic =
+                mock(AudioRecordingConfiguration.class);
+        doReturn(testSessionId).when(configLiveMic).getClientAudioSessionId();
+
+        mService.handleRecordingModeChange(List.of(configLiveMic));
+        mLooper.dispatchAll();
+
+        verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(anyInt());
+
+        AudioRecordingConfiguration configExternal =
+                mock(AudioRecordingConfiguration.class);
+        doReturn(100).when(configExternal).getClientAudioSessionId();
+
+        mService.handleRecordingModeChange(List.of(configExternal));
+        mLooper.dispatchAll();
+
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(1);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleRecordingModeChange_pendingBroadcastLiveMic_ignored() {
+        int testSessionId = 42;
+
+        BluetoothLeBroadcastSettings settings = mock(BluetoothLeBroadcastSettings.class);
+        BluetoothLeBroadcastSubgroupSettings subgroup =
+                mock(BluetoothLeBroadcastSubgroupSettings.class);
+        BluetoothLeAudioContentMetadata metadata =
+                mock(BluetoothLeAudioContentMetadata.class);
+        doReturn(new byte[0]).when(metadata).getRawMetadata();
+        doReturn(metadata).when(subgroup).getContentMetadata();
+        doReturn(List.of(subgroup)).when(settings).getSubgroupSettings();
+        doReturn(testSessionId).when(settings).getAudioRecordingSessionId();
+
+        mService.createBroadcast(settings);
+
+        AudioRecordingConfiguration configLiveMic =
+                mock(AudioRecordingConfiguration.class);
+        doReturn(testSessionId).when(configLiveMic).getClientAudioSessionId();
+
+        mService.handleRecordingModeChange(List.of(configLiveMic));
+        mLooper.dispatchAll();
+
+        verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(anyInt());
     }
 
     private void verifyIntentSentMultiplePermissions(Matcher<Intent>... matchers) {
