@@ -331,3 +331,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "remove_duplicate_permission_clear"
+    namespace: "bluetooth"
+    description: "Remove duplicate permission clearing logic in BluetoothStorageManager"
+    bug: "517408283"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
