@@ -818,6 +818,7 @@ package android.bluetooth {
 
   public final class BluetoothLeBroadcastSettings implements android.os.Parcelable {
     method public int describeContents();
+    method @FlaggedApi("com.android.bluetooth.flags.leaudio_auracast_live_mic_feature") public int getAudioRecordingSessionId();
     method @Nullable public byte[] getBroadcastCode();
     method @Nullable public String getBroadcastName();
     method @Nullable public android.bluetooth.BluetoothLeAudioContentMetadata getPublicBroadcastMetadata();
@@ -833,6 +834,7 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder addSubgroupSettings(@NonNull android.bluetooth.BluetoothLeBroadcastSubgroupSettings);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings build();
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder clearSubgroupSettings();
+    method @FlaggedApi("com.android.bluetooth.flags.leaudio_auracast_live_mic_feature") @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setAudioRecordingSessionId(int);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setBroadcastCode(@Nullable byte[]);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setBroadcastName(@Nullable String);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setPublicBroadcast(boolean);

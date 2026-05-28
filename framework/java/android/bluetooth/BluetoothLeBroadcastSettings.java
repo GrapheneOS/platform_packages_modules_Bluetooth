@@ -18,13 +18,17 @@ package android.bluetooth;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
 import android.annotation.SystemApi;
+import android.media.AudioManager;
 import android.os.Parcel;
 import android.os.Parcelable;
+
+import com.android.bluetooth.flags.Flags;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,18 +44,21 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
     private final byte[] mBroadcastCode;
     private final BluetoothLeAudioContentMetadata mPublicBroadcastMetadata;
     private final List<BluetoothLeBroadcastSubgroupSettings> mSubgroupSettings;
+    private final int mAudioRecordingSessionId;
 
     private BluetoothLeBroadcastSettings(
             boolean isPublicBroadcast,
             String broadcastName,
             byte[] broadcastCode,
             BluetoothLeAudioContentMetadata publicBroadcastMetadata,
-            List<BluetoothLeBroadcastSubgroupSettings> subgroupSettings) {
+            List<BluetoothLeBroadcastSubgroupSettings> subgroupSettings,
+            int audioRecordingSessionId) {
         mIsPublicBroadcast = isPublicBroadcast;
         mBroadcastName = broadcastName;
         mBroadcastCode = broadcastCode;
         mPublicBroadcastMetadata = publicBroadcastMetadata;
         mSubgroupSettings = subgroupSettings;
+        mAudioRecordingSessionId = audioRecordingSessionId;
     }
 
     @Override
@@ -64,7 +71,8 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
                 && Objects.equals(mBroadcastName, other.getBroadcastName())
                 && Arrays.equals(mBroadcastCode, other.getBroadcastCode())
                 && Objects.equals(mPublicBroadcastMetadata, other.getPublicBroadcastMetadata())
-                && mSubgroupSettings.equals(other.getSubgroupSettings());
+                && mSubgroupSettings.equals(other.getSubgroupSettings())
+                && mAudioRecordingSessionId == other.mAudioRecordingSessionId;
     }
 
     @Override
@@ -74,7 +82,8 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
                 mBroadcastName,
                 Arrays.hashCode(mBroadcastCode),
                 mPublicBroadcastMetadata,
-                mSubgroupSettings);
+                mSubgroupSettings,
+                mAudioRecordingSessionId);
     }
 
     /**
@@ -133,6 +142,21 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
     }
 
     /**
+     * Get the audio session ID of the audio recording stream
+     * (e.g., {@link android.media.AudioRecord}) that is feeding this broadcast.
+     *
+     * @return audio session ID of the audio recording stream, or
+     *         {@link AudioManager#AUDIO_SESSION_ID_GENERATE} if not explicitly set
+     */
+    @Hide
+    @SystemApi
+    @RequiresNoPermission
+    @FlaggedApi(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public int getAudioRecordingSessionId() {
+        return mAudioRecordingSessionId;
+    }
+
+    /**
      * Get available subgroup settings in the broadcast group.
      *
      * @return list of subgroup settings in the broadcast group
@@ -156,6 +180,7 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
         out.writeByteArray(mBroadcastCode);
         out.writeTypedObject(mPublicBroadcastMetadata, 0);
         out.writeTypedList(mSubgroupSettings);
+        out.writeInt(mAudioRecordingSessionId);
     }
 
     /** A {@link Parcelable.Creator} to create {@link BluetoothLeBroadcastSettings} from parcel. */
@@ -177,6 +202,10 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
                     for (BluetoothLeBroadcastSubgroupSettings setting : subgroupSettings) {
                         builder.addSubgroupSettings(setting);
                     }
+                    final int audioRecordingSessionId = in.readInt();
+                    if (Flags.leaudioAuracastLiveMicFeature()) {
+                        builder.setAudioRecordingSessionId(audioRecordingSessionId);
+                    }
                     return builder.build();
                 }
 
@@ -194,6 +223,7 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
         private byte[] mBroadcastCode = null;
         private BluetoothLeAudioContentMetadata mPublicBroadcastMetadata = null;
         private List<BluetoothLeBroadcastSubgroupSettings> mSubgroupSettings = new ArrayList<>();
+        private int mAudioRecordingSessionId = AudioManager.AUDIO_SESSION_ID_GENERATE;
 
         /** Create an empty builder. */
         @Hide
@@ -213,6 +243,7 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
             mBroadcastCode = original.getBroadcastCode();
             mPublicBroadcastMetadata = original.getPublicBroadcastMetadata();
             mSubgroupSettings = original.getSubgroupSettings();
+            mAudioRecordingSessionId = original.mAudioRecordingSessionId;
         }
 
         /**
@@ -326,6 +357,36 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
         }
 
         /**
+         * Set the audio session ID of the audio recording stream that is feeding this broadcast.
+         *
+         * <p>Establishing this binding enables the Bluetooth stack to verify the topological link
+         * between an active audio recording session (e.g., {@link android.media.AudioRecord}) and
+         * the broadcast transmission. This allows the system to authorize the concurrent audio
+         * recording stream, preventing the broadcast from being inadvertently suspended by global
+         * recording privacy policies.
+         *
+         * <p>This is an optional configuration. If not explicitly set, the broadcast will maintain
+         * its default privacy behavior by adopting {@link AudioManager#AUDIO_SESSION_ID_GENERATE}.
+         *
+         * @param sessionId audio session ID of the audio recording stream
+         * @return this builder
+         * @throws IllegalArgumentException if the provided {@code sessionId} is not greater than 0
+         *         or {@link AudioManager#AUDIO_SESSION_ID_GENERATE}
+         */
+        @Hide
+        @SystemApi
+        @RequiresNoPermission
+        @FlaggedApi(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+        public @NonNull Builder setAudioRecordingSessionId(int sessionId) {
+            if (sessionId < 0) {
+                throw new IllegalArgumentException(
+                        "Invalid audio recording session ID: " + sessionId);
+            }
+            mAudioRecordingSessionId = sessionId;
+            return this;
+        }
+
+        /**
          * Build {@link BluetoothLeBroadcastSettings}.
          *
          * @return {@link BluetoothLeBroadcastSettings}
@@ -343,7 +404,8 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
                     mBroadcastName,
                     mBroadcastCode,
                     mPublicBroadcastMetadata,
-                    mSubgroupSettings);
+                    mSubgroupSettings,
+                    mAudioRecordingSessionId);
         }
     }
 }
