@@ -102,7 +102,9 @@ public:
                                         hci::Role local_hci_role, uint16_t interval,
                                         DistanceMeasurementMethod method,
                                         DistanceMeasurementSightType sight_type,
-                                        DistanceMeasurementLocationType location_type) = 0;
+                                        DistanceMeasurementLocationType location_type,
+                                        CsRole cs_role = CsRole::INITIATOR,
+                                        bool send_data_to_responder = false) = 0;
   virtual void StopDistanceMeasurement(const Address& address, uint16_t connection_handle,
                                        DistanceMeasurementMethod method) = 0;
   virtual void SetBluetoothAudioStreaming(bool streaming) = 0;

@@ -32,7 +32,19 @@ class DistanceMeasurementNativeInterface(nativeCallback: DistanceMeasurementNati
         method: Int,
         sightType: Int,
         locationType: Int,
-    ) = startDistanceMeasurementNative(appUid, address, interval, method, sightType, locationType)
+        csRole: Int,
+        sendDataToResponder: Boolean,
+    ) =
+        startDistanceMeasurementNative(
+            appUid,
+            address,
+            interval,
+            method,
+            sightType,
+            locationType,
+            csRole,
+            sendDataToResponder,
+        )
 
     fun stopDistanceMeasurement(address: String, method: Int) =
         stopDistanceMeasurementNative(address, method)
@@ -50,6 +62,8 @@ class DistanceMeasurementNativeInterface(nativeCallback: DistanceMeasurementNati
         method: Int,
         sightType: Int,
         locationType: Int,
+        csRole: Int,
+        sendDataToResponder: Boolean,
     )
 
     private external fun stopDistanceMeasurementNative(address: String, method: Int)

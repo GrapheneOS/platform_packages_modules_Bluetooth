@@ -375,7 +375,9 @@ public class DistanceMeasurementManager {
                 tracker.mInterval,
                 DISTANCE_MEASUREMENT_METHOD_RSSI,
                 tracker.mSightType,
-                tracker.mLocationType);
+                tracker.mLocationType,
+                tracker.mRole,
+                tracker.mRangingDataAccessibleToResponder);
     }
 
     private void startCsTracker(DistanceMeasurementTracker tracker) {
@@ -391,7 +393,9 @@ public class DistanceMeasurementManager {
                 tracker.mInterval,
                 DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
                 tracker.mSightType,
-                tracker.mLocationType);
+                tracker.mLocationType,
+                tracker.mRole,
+                tracker.mRangingDataAccessibleToResponder);
     }
 
     int stopDistanceMeasurement(UUID uuid, BluetoothDevice device, int method, boolean timeout) {
@@ -742,7 +746,7 @@ public class DistanceMeasurementManager {
                 continue;
             }
             try {
-                tracker.mCallback.onResult(tracker.mDevice, result);
+                tracker.mCallback.onResult(tracker.mDevice, tracker.filterResult(result));
             } catch (RemoteException e) {
                 Log.e(TAG, "Exception: " + e);
             }

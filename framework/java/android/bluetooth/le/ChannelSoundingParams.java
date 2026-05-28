@@ -16,6 +16,7 @@
 
 package android.bluetooth.le;
 
+import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -23,6 +24,8 @@ import android.annotation.RequiresNoPermission;
 import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
+
+import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -66,6 +69,25 @@ public final class ChannelSoundingParams implements Parcelable {
                 CS_SECURITY_LEVEL_FOUR
             })
     @interface CsSecurityLevel {}
+
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            value = {
+                ROLE_INITIATOR,
+                ROLE_REFLECTOR,
+            })
+    public @interface Role {}
+
+    /** Channel Sounding role is Initiator. */
+    @FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @SystemApi
+    public static final int ROLE_INITIATOR = 0;
+
+    /** Channel Sounding role is Reflector. */
+    @FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @SystemApi
+    public static final int ROLE_REFLECTOR = 1;
 
     /** Sight type is unknown. */
     @Hide @SystemApi public static final int SIGHT_TYPE_UNKNOWN = 0;
@@ -111,12 +133,24 @@ public final class ChannelSoundingParams implements Parcelable {
     private final int mSightType;
     private final int mLocationType;
     private final int mCsSecurityLevel;
+    private final int mRole;
+    private final boolean mRangingDataAccessibleToResponder;
+    private final boolean mMovingAverageFilterEnabled;
 
     @Hide
-    public ChannelSoundingParams(int sightType, int locationType, int csSecurityLevel) {
+    public ChannelSoundingParams(
+            int sightType,
+            int locationType,
+            int csSecurityLevel,
+            int role,
+            boolean rangingDataAccessibleToResponder,
+            boolean movingAverageFilterEnabled) {
         mSightType = sightType;
         mLocationType = locationType;
         mCsSecurityLevel = csSecurityLevel;
+        mRole = role;
+        mRangingDataAccessibleToResponder = rangingDataAccessibleToResponder;
+        mMovingAverageFilterEnabled = movingAverageFilterEnabled;
     }
 
     /** Returns sight type of this ChannelSoundingParams. */
@@ -143,6 +177,33 @@ public final class ChannelSoundingParams implements Parcelable {
         return mCsSecurityLevel;
     }
 
+    /** Returns channel sounding role of this ChannelSoundingParams. */
+    @FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @SystemApi
+    @RequiresNoPermission
+    public @Role int getRole() {
+        return mRole;
+    }
+
+    /**
+     * Returns whether the local device's raw ranging measurements will be made available to the
+     * remote responder.
+     */
+    @FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @SystemApi
+    @RequiresNoPermission
+    public boolean isRangingDataAccessibleToResponder() {
+        return mRangingDataAccessibleToResponder;
+    }
+
+    /** Returns whether the moving average filter is enabled for distance measurements. */
+    @FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @SystemApi
+    @RequiresNoPermission
+    public boolean isMovingAverageFilterEnabled() {
+        return mMovingAverageFilterEnabled;
+    }
+
     @Override
     public int describeContents() {
         return 0;
@@ -153,6 +214,9 @@ public final class ChannelSoundingParams implements Parcelable {
         out.writeInt(mSightType);
         out.writeInt(mLocationType);
         out.writeInt(mCsSecurityLevel);
+        out.writeInt(mRole);
+        out.writeBoolean(mRangingDataAccessibleToResponder);
+        out.writeBoolean(mMovingAverageFilterEnabled);
     }
 
     /** A {@link Parcelable.Creator} to create {@link ChannelSoundingParams} from parcel. */
@@ -164,6 +228,15 @@ public final class ChannelSoundingParams implements Parcelable {
                     builder.setSightType(in.readInt());
                     builder.setLocationType(in.readInt());
                     builder.setCsSecurityLevel(in.readInt());
+                    int role = in.readInt();
+                    boolean rangingDataAccessibleToResponder = in.readBoolean();
+                    boolean movingAverageFilterEnabled = in.readBoolean();
+                    if (Flags.channelSoundingApiEnhancements()) {
+                        builder.setRole(role);
+                        builder.setRangingDataAccessibleToResponder(
+                                rangingDataAccessibleToResponder);
+                        builder.setMovingAverageFilterEnabled(movingAverageFilterEnabled);
+                    }
                     return builder.build();
                 }
 
@@ -180,6 +253,9 @@ public final class ChannelSoundingParams implements Parcelable {
         private int mSightType = SIGHT_TYPE_UNKNOWN;
         private int mLocationType = LOCATION_TYPE_UNKNOWN;
         private int mCsSecurityLevel = CS_SECURITY_LEVEL_ONE;
+        private int mRole = ROLE_INITIATOR;
+        private boolean mRangingDataAccessibleToResponder = false;
+        private boolean mMovingAverageFilterEnabled = false;
 
         /**
          * Set sight type for the ChannelSoundingParams.
@@ -241,12 +317,78 @@ public final class ChannelSoundingParams implements Parcelable {
             return this;
         }
 
+        /**
+         * Set role for the ChannelSoundingParams. Defaults to {@link #ROLE_INITIATOR}.
+         *
+         * @param role role of this ChannelSoundingParams
+         * @return the same Builder instance
+         */
+        @FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+        @SystemApi
+        @RequiresNoPermission
+        public @NonNull Builder setRole(@Role int role) {
+            if (role != ROLE_INITIATOR && role != ROLE_REFLECTOR) {
+                throw new IllegalArgumentException("unknown role " + role);
+            }
+            mRole = role;
+            return this;
+        }
+
+        /**
+         * Sets whether to make the local device's raw ranging measurements available to the remote
+         * responder.
+         *
+         * <p>When set to {@code true}, the remote responder receives the local ranging measurements
+         * and can also calculate the distance. When set to {@code false}, the ranging measurements
+         * are kept locally to optimize transmission bandwidth, improve efficiency, and save power.
+         * Defaults to {@code false}.
+         *
+         * @param rangingDataAccessibleToResponder {@code true} to make local raw ranging
+         *     measurements available to the remote responder; {@code false} to keep them locally.
+         * @return the same Builder instance
+         */
+        @FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+        @SystemApi
+        @RequiresNoPermission
+        public @NonNull Builder setRangingDataAccessibleToResponder(
+                boolean rangingDataAccessibleToResponder) {
+            mRangingDataAccessibleToResponder = rangingDataAccessibleToResponder;
+            return this;
+        }
+
+        /**
+         * Sets whether to enable the moving average filter for distance measurements to smooth out
+         * raw estimations.
+         *
+         * <p>When set to {@code true}, an exponentially weighted moving average filter will be
+         * applied to distance results to reduce measurement noise and smooth the distance curve.
+         * When set to {@code false}, raw distance measurements will be reported directly without
+         * smoothing. Defaults to {@code false}.
+         *
+         * @param enabled {@code true} to enable the moving average filter; {@code false} to report
+         *     raw measurements directly.
+         * @return the same Builder instance
+         */
+        @FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+        @SystemApi
+        @RequiresNoPermission
+        public @NonNull Builder setMovingAverageFilterEnabled(boolean enabled) {
+            mMovingAverageFilterEnabled = enabled;
+            return this;
+        }
+
         /** Build the {@link ChannelSoundingParams} object. */
         @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull ChannelSoundingParams build() {
-            return new ChannelSoundingParams(mSightType, mLocationType, mCsSecurityLevel);
+            return new ChannelSoundingParams(
+                    mSightType,
+                    mLocationType,
+                    mCsSecurityLevel,
+                    mRole,
+                    mRangingDataAccessibleToResponder,
+                    mMovingAverageFilterEnabled);
         }
     }
 }

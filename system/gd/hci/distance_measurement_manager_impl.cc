@@ -243,6 +243,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
             DistanceMeasurementLocationType::LOCATION_TYPE_UNKNOWN;
     std::unique_ptr<cs::RequesterSessionMetrics> requester_metrics_ = nullptr;
     bool last_bluetooth_audio_streaming = false;
+    bool send_data_to_responder = false;
   };
 
   bool get_free_config_id(uint16_t connection_handle, uint8_t& config_id) {
@@ -416,8 +417,13 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   void start_distance_measurement(int32_t app_uid, const Address address,
                                   uint16_t connection_handle, hci::Role local_hci_role,
                                   uint16_t interval, DistanceMeasurementMethod method,
+                                  CsRole cs_role, bool send_data_to_responder,
                                   DistanceMeasurementSightType sight_type,
                                   DistanceMeasurementLocationType location_type) {
+    if (!com_android_bluetooth_flags_channel_sounding_api_enhancements()) {
+      cs_role = CsRole::INITIATOR;
+      send_data_to_responder = false;
+    }
     log::info("app_uid: {}, Address:{}, method:{}", app_uid, address, method);
 
     // Remove this check if we support any connection less method
@@ -450,7 +456,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       case METHOD_CS: {
         bool has_updated_procedure_params = false;
         if (init_cs_requester_tracker(app_uid, address, connection_handle, local_hci_role, interval,
-                                      &has_updated_procedure_params, sight_type, location_type)) {
+                                      &has_updated_procedure_params, cs_role,
+                                      send_data_to_responder, sight_type, location_type)) {
           start_distance_measurement_with_cs(address, connection_handle,
                                              has_updated_procedure_params);
         }
@@ -466,6 +473,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   bool init_cs_requester_tracker(int32_t app_uid, const Address& cs_remote_address,
                                  uint16_t connection_handle, hci::Role local_hci_role,
                                  uint16_t interval_ms, bool* has_updated_procedure_params,
+                                 CsRole cs_role, bool send_data_to_responder,
                                  DistanceMeasurementSightType sight_type,
                                  DistanceMeasurementLocationType location_type) {
     *has_updated_procedure_params = false;
@@ -498,6 +506,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
 
     it->second.address = cs_remote_address;
+    it->second.role = cs_role;
+    it->second.send_data_to_responder = send_data_to_responder;
     if (it->second.used_config_id == kInvalidConfigId) {
       uint8_t config_id;
       if (get_free_config_id(connection_handle, config_id)) {
@@ -938,6 +948,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
     log::debug("send cs create config");
     cs_requester_trackers_[connection_handle].state = CsTrackerState::WAIT_FOR_CONFIG_COMPLETE;
+    CsRole role = cs_requester_trackers_[connection_handle].role;
     std::optional<std::vector<uint8_t>> channel_vector;
     uint8_t mode_0_steps;
     if (com_android_bluetooth_flags_adapt_cs_config_for_audio()) {
@@ -964,7 +975,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
             LeCsCreateConfigBuilder::Create(
                     connection_handle, config_id, CsCreateContext::BOTH_LOCAL_AND_REMOTE_CONTROLLER,
                     CsMainModeType::MODE_2, CsSubModeType::UNUSED, kMinMainModeSteps,
-                    kMaxMainModeSteps, kMainModeRepetition, mode_0_steps, CsRole::INITIATOR,
+                    kMaxMainModeSteps, kMainModeRepetition, mode_0_steps, role,
                     CsConfigRttType::RTT_AA_ONLY, CsSyncPhy::LE_1M_PHY, channel_map,
                     kChannelMapRepetition, CsChannelSelectionType::TYPE_3B, CsCh3cShape::HAT_SHAPE,
                     kCh3cJump),
@@ -1858,8 +1869,10 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
 
     if (live_tracker->local_start) {
       check_cs_procedure_complete(live_tracker, procedure_data, connection_handle);
-      // Skip to send remote
-      return;
+      if (!live_tracker->send_data_to_responder) {
+        // Skip to send remote
+        return;
+      }
     }
 
     // Send data to RAS server
@@ -3170,10 +3183,11 @@ void DistanceMeasurementManagerImpl::RegisterDistanceMeasurementCallbacks(
 void DistanceMeasurementManagerImpl::StartDistanceMeasurement(
         int32_t app_uid, const Address& address, uint16_t connection_handle,
         hci::Role local_hci_role, uint16_t interval, DistanceMeasurementMethod method,
-        DistanceMeasurementSightType sight_type, DistanceMeasurementLocationType location_type) {
+        DistanceMeasurementSightType sight_type, DistanceMeasurementLocationType location_type,
+        CsRole cs_role, bool send_data_to_responder) {
   pimpl_->handler_->CallOn(pimpl_.get(), &impl::start_distance_measurement, app_uid, address,
-                           connection_handle, local_hci_role, interval, method, sight_type,
-                           location_type);
+                           connection_handle, local_hci_role, interval, method, cs_role,
+                           send_data_to_responder, sight_type, location_type);
 }
 
 void DistanceMeasurementManagerImpl::StopDistanceMeasurement(const Address& address,

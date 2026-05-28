@@ -16,11 +16,17 @@
 
 package com.android.bluetooth.gatt
 
+import android.bluetooth.le.ChannelSoundingParams
 import android.bluetooth.le.DistanceMeasurementMethod
 import android.bluetooth.le.DistanceMeasurementParams
+import android.bluetooth.le.DistanceMeasurementResult
 import android.bluetooth.le.IDistanceMeasurementCallback
 import android.os.HandlerThread
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
@@ -42,6 +48,7 @@ import org.mockito.kotlin.verify
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class DistanceMeasurementTrackerTest {
+    @get:Rule val setFlagsRule = SetFlagsRule()
     @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var distanceMeasurementManager: DistanceMeasurementManager
@@ -126,6 +133,127 @@ class DistanceMeasurementTrackerTest {
                 callback,
             )
         assertThat(tracker.hashCode()).isEqualTo(otherTracker.hashCode())
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    fun filterResult_filterEnabled_smoothsDistance() {
+        val csParams = ChannelSoundingParams.Builder().setMovingAverageFilterEnabled(true).build()
+        val dmParams =
+            DistanceMeasurementParams.Builder(device)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING)
+                .setChannelSoundingParams(csParams)
+                .build()
+        val trackerWithFilter =
+            DistanceMeasurementTracker(
+                distanceMeasurementManager,
+                APP_UID,
+                dmParams,
+                device.address,
+                uuid,
+                1000,
+                callback,
+            )
+
+        // First measurement: 10.0m
+        val result1 = DistanceMeasurementResult.Builder(10.0, 1.0).setConfidenceLevel(0.5).build()
+        val filtered1 = trackerWithFilter.filterResult(result1)
+        assertThat(filtered1.resultMeters).isEqualTo(10.0)
+
+        // Second measurement: 20.0m
+        // Weighted sum = 10.0 * 0.9 + 20.0 * 1.0 = 29.0
+        // Total weight = 0.9 + 1.0 = 1.9
+        // Result = 29.0 / 1.9 = 15.263... -> 15.26
+        val result2 = DistanceMeasurementResult.Builder(20.0, 1.0).setConfidenceLevel(0.5).build()
+        val filtered2 = trackerWithFilter.filterResult(result2)
+        assertThat(filtered2.resultMeters).isEqualTo(15.26)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    fun filterResult_filterDisabled_returnsOriginal() {
+        val csParams = ChannelSoundingParams.Builder().setMovingAverageFilterEnabled(false).build()
+        val dmParams =
+            DistanceMeasurementParams.Builder(device)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING)
+                .setChannelSoundingParams(csParams)
+                .build()
+        val trackerWithoutFilter =
+            DistanceMeasurementTracker(
+                distanceMeasurementManager,
+                APP_UID,
+                dmParams,
+                device.address,
+                uuid,
+                1000,
+                callback,
+            )
+
+        val result1 = DistanceMeasurementResult.Builder(10.0, 1.0).setConfidenceLevel(0.5).build()
+        trackerWithoutFilter.filterResult(result1)
+        val result2 = DistanceMeasurementResult.Builder(20.0, 1.0).setConfidenceLevel(0.5).build()
+        val filtered2 = trackerWithoutFilter.filterResult(result2)
+        assertThat(filtered2.resultMeters).isEqualTo(20.0)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    fun filterResult_confidenceZero_returnsOriginal() {
+        val csParams = ChannelSoundingParams.Builder().setMovingAverageFilterEnabled(true).build()
+        val dmParams =
+            DistanceMeasurementParams.Builder(device)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING)
+                .setChannelSoundingParams(csParams)
+                .build()
+        val trackerWithFilter =
+            DistanceMeasurementTracker(
+                distanceMeasurementManager,
+                APP_UID,
+                dmParams,
+                device.address,
+                uuid,
+                1000,
+                callback,
+            )
+
+        val result1 =
+            DistanceMeasurementResult.Builder(10.0, 1.0)
+                .setConfidenceLevel(0.0) // 0 confidence
+                .build()
+        trackerWithFilter.filterResult(result1)
+        val result2 =
+            DistanceMeasurementResult.Builder(20.0, 1.0)
+                .setConfidenceLevel(0.0) // 0 confidence
+                .build()
+        val filtered2 = trackerWithFilter.filterResult(result2)
+        assertThat(filtered2.resultMeters).isEqualTo(20.0)
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    fun filterResult_flagDisabled_returnsOriginal() {
+        val csParams = ChannelSoundingParams.Builder().setMovingAverageFilterEnabled(true).build()
+        val dmParams =
+            DistanceMeasurementParams.Builder(device)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING)
+                .setChannelSoundingParams(csParams)
+                .build()
+        val trackerWithFilter =
+            DistanceMeasurementTracker(
+                distanceMeasurementManager,
+                APP_UID,
+                dmParams,
+                device.address,
+                uuid,
+                1000,
+                callback,
+            )
+
+        val result1 = DistanceMeasurementResult.Builder(10.0, 1.0).setConfidenceLevel(0.5).build()
+        trackerWithFilter.filterResult(result1)
+        val result2 = DistanceMeasurementResult.Builder(20.0, 1.0).setConfidenceLevel(0.5).build()
+        val filtered2 = trackerWithFilter.filterResult(result2)
+        assertThat(filtered2.resultMeters).isEqualTo(20.0)
     }
 
     companion object {
