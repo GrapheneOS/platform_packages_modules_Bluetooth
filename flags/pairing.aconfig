@@ -311,3 +311,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "security_updgrade_repairing"
+    namespace: "bluetooth"
+    description: "Handling BR/EDR repairing request for security upgrade"
+    bug: "516863895"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
