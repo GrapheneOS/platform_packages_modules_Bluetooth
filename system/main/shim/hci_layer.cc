@@ -397,7 +397,7 @@ const hci_t* bluetooth::shim::hci_layer_get_interface() {
 }
 
 template <typename T, typename RegCheck, typename RegAction>
-void static register_event_range(RegCheck check, RegAction action) {
+static void register_event_range(RegCheck check, RegAction action) {
   for (uint16_t i = 0; i < 0x100; i++) {
     auto code = static_cast<T>(i);
     if (check(code)) {
