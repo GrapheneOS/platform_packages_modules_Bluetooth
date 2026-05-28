@@ -17,7 +17,8 @@ Copied from tools/rootcanal/scripts/test_channel.py
 
 import enum
 import socket
-from typing import Any, Iterable, List, Optional, Tuple
+from collections.abc import Iterable
+from typing import Any
 
 
 class Connection:
@@ -49,7 +50,7 @@ class TestChannel:
         self._connection.close()
         self._closed = True
 
-    def send_command(self, name: str, args: Iterable[Any]) -> Optional[str]:
+    def send_command(self, name: str, args: Iterable[Any]) -> str | None:
         args_str = [str(arg) for arg in args]
         name_size = len(name)
         args_size = len(args_str)
@@ -76,7 +77,7 @@ class TestChannel:
         response = self._connection.receive(response_size)
         return response
 
-    def lint_command(self, name: str, args: List[str], name_size: int, args_size: int) -> None:
+    def lint_command(self, name: str, args: list[str], name_size: int, args_size: int) -> None:
         assert name_size == len(name) and args_size == len(args)
         try:
             name.encode()
@@ -101,7 +102,7 @@ class Dongle(enum.Enum):
 
 class RootCanal:
     channel: TestChannel
-    disconnected_dev_phys: Optional[Any]
+    disconnected_dev_phys: Any | None
 
     def __init__(self, port: int) -> None:
         self.channel = TestChannel(port)
@@ -148,17 +149,17 @@ class RootCanal:
                 target_phys.append("BR_EDR")
 
             for (phy_id, phy_name, phy_devices) in phys:
-                if phy_name in target_phys and not device_id in phy_devices:
+                if phy_name in target_phys and device_id not in phy_devices:
                     self.channel.send_command("add_device_to_phy", [device_id, phy_id])
 
-    def _read_device_list(self) -> Tuple[List[Tuple[int, str]], List[Tuple[int, str, List[int]]]]:
+    def _read_device_list(self) -> tuple[list[tuple[int, str]], list[tuple[int, str, list[int]]]]:
         """Query the list of connected devices."""
         response = self.channel.send_command("list", [])
         if response is None:
             return ([], [])
 
-        devices: List[Tuple[int, str]] = []
-        phys: List[Tuple[int, str, List[int]]] = []
+        devices: list[tuple[int, str]] = []
+        phys: list[tuple[int, str, list[int]]] = []
         category = None
 
         for line in response.split("\n"):

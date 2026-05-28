@@ -15,18 +15,19 @@
 
 import threading
 import time
-from typing import Any, Callable, Iterable, List, Optional
+from typing import Any
 
 import grpc
 from grpc import RpcError
-from mmi2grpc._audio import AudioSignal
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora.a2dp_grpc import A2DP
 from pandora.a2dp_pb2 import MONO, STEREO, PlaybackAudioRequest, Sink, Source
 from pandora.host_grpc import Host
 from pandora.host_pb2 import Connection
+
+from mmi2grpc._audio import AudioSignal
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 AUDIO_SIGNAL_AMPLITUDE = 0.8
 AUDIO_SIGNAL_SAMPLING_RATE = 44100
@@ -38,9 +39,9 @@ class A2DPProxy(ProfileProxy):
     Implements A2DP and AVDTP PTS MMIs.
     """
 
-    connection: Optional[Connection] = None
-    sink: Optional[Sink] = None
-    source: Optional[Source] = None
+    connection: Connection | None = None
+    sink: Sink | None = None
+    source: Source | None = None
 
     def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)

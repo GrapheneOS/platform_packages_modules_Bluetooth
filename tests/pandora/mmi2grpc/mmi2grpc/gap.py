@@ -13,15 +13,11 @@
 # limitations under the License.
 """GAP proxy module."""
 
-from threading import Thread
 import time
-from typing import Any, Dict, Optional, Tuple
+from threading import Thread
+from typing import Any
 
 import grpc
-
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import Stream, StreamStream
 from pandora.gatt_grpc import GATT
 from pandora.gatt_pb2 import GattCharacteristicParams, GattServiceParams
@@ -39,7 +35,17 @@ from pandora.host_pb2 import (
     ScanningResponse,
 )
 from pandora.security_grpc import Security, SecurityStorage
-from pandora.security_pb2 import LE_LEVEL3, LEVEL1, LEVEL2, PairingEvent, PairingEventAnswer
+from pandora.security_pb2 import (
+    LE_LEVEL3,
+    LEVEL1,
+    LEVEL2,
+    PairingEvent,
+    PairingEventAnswer,
+)
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 
 class GAPProxy(ProfileProxy):
@@ -48,12 +54,12 @@ class GAPProxy(ProfileProxy):
     security: Security
     security_storage: SecurityStorage
     rootcanal: RootCanal
-    connection: Optional[Connection]
-    pairing_events: Optional[StreamStream[PairingEventAnswer, PairingEvent]]
-    scan_responses: Optional[Stream[ScanningResponse]]
-    advertise: Optional[Stream[AdvertiseResponse]]
+    connection: Connection | None
+    pairing_events: StreamStream[PairingEventAnswer, PairingEvent] | None
+    scan_responses: Stream[ScanningResponse] | None
+    advertise: Stream[AdvertiseResponse] | None
     counter: int
-    cached_passkey: Optional[int]
+    cached_passkey: int | None
 
     def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
@@ -678,7 +684,7 @@ class GAPProxy(ProfileProxy):
 
     @match_description
     def TSC_MMI_iut_start_bonding_procedure_bondable(self, test: str, pts_addr: bytes,
-                                                      **kwargs: Any) -> str:
+                                                     **kwargs: Any) -> str:
         """
         (Please start the Bonding Procedure in bondable mode.|Please configure the IUT into LE Security and start pairing process.)
         """
@@ -1011,6 +1017,7 @@ class GAPProxy(ProfileProxy):
 
         Press OK to continue.
         """
+
         def after_that() -> None:
             time.sleep(5)
             self.host.Connect(address=pts_addr)
@@ -1145,6 +1152,7 @@ class GAPProxy(ProfileProxy):
         Please configure the IUT into LE Security Mode 1 Level 4 and start
         pairing process.
         """
+
         def secure() -> None:
             self.pairing_events = self.security.OnPairing()
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
@@ -1246,7 +1254,8 @@ class GAPProxy(ProfileProxy):
 
         return "OK"
 
-    def _auto_confirm_requests(self, times: Optional[int] = None) -> None:
+    def _auto_confirm_requests(self, times: int | None = None) -> None:
+
         def task() -> None:
             cnt = 0
             pairing_events = self.security.OnPairing()

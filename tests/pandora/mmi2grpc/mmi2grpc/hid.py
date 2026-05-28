@@ -12,26 +12,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from threading import Thread
 import time
-from typing import Any, Optional
+from threading import Thread
+from typing import Any
 
 import grpc
-
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import RootCanal
 from pandora.hid_grpc import HID
 from pandora.hid_pb2 import HID_REPORT_TYPE_OUTPUT
 from pandora.host_grpc import Host
 from pandora.host_pb2 import Connection
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import RootCanal
 
 
 class HIDProxy(ProfileProxy):
     hid: HID
     host: Host
     rootcanal: RootCanal
-    connection: Optional[Connection]
+    connection: Connection | None
 
     def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)

@@ -16,6 +16,7 @@
 import unittest
 
 import grpc
+
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
 
@@ -183,9 +184,7 @@ class SDPProxy(ProfileProxy):
         test.assertCountEqual(movable_services_names_without_optional, movable_services)
 
         # 2nd: Check that all the services except the movable are in the specified order
-        reported_services = [
-            s for s in reported_services if s not in movable_services
-        ]
+        reported_services = [s for s in reported_services if s not in movable_services]
         expected_services_without_movable = [
             s for s in expected_services if s not in movable_services
         ]

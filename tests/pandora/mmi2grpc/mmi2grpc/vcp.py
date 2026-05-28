@@ -14,12 +14,9 @@
 """VCP proxy module."""
 import threading
 from time import sleep
-from typing import Any, List, Optional
+from typing import Any
 
 import grpc
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
 from pandora.host_grpc import Host
@@ -28,6 +25,10 @@ from pandora.le_audio_grpc import LeAudio
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 from pandora.vcp_grpc import VCP
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 
 class VCPProxy(ProfileProxy):
@@ -38,7 +39,7 @@ class VCPProxy(ProfileProxy):
     security: Security
     le_audio: LeAudio
     rootcanal: RootCanal
-    connection: Optional[Connection]
+    connection: Connection | None
     pairing_stream: StreamStream[PairingEventAnswer, PairingEvent]
 
     def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
@@ -88,7 +89,7 @@ class VCPProxy(ProfileProxy):
         """
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]*).
         """
-        received: List[int] = []
+        received: list[int] = []
         for event in self.pairing_stream:
             if event.address == pts_addr and event.numeric_comparison == int(passkey):
                 self.pairing_stream.send(PairingEventAnswer(

@@ -1,4 +1,3 @@
-import functools
 # Copyright (C) 2024 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,15 +13,12 @@ import functools
 # limitations under the License.
 """AVRCP proxy module."""
 
+import functools
 import threading
-import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import grpc
 from grpc import RpcError
-from mmi2grpc._audio import AudioSignal
-from mmi2grpc._helpers import assert_description
-from mmi2grpc._proxy import ProfileProxy
 from pandora.a2dp_grpc import A2DP
 from pandora.a2dp_pb2 import Sink, Source
 from pandora.avrcp_grpc import AVRCP
@@ -31,6 +27,9 @@ from pandora.host_pb2 import Connection
 from pandora.mediaplayer_grpc import MediaPlayer
 from pandora.mediaplayer_pb2 import ALL, GROUP, NONE
 
+from mmi2grpc._helpers import assert_description
+from mmi2grpc._proxy import ProfileProxy
+
 
 class AVRCPProxy(ProfileProxy):
     """AVRCP proxy.
@@ -38,9 +37,9 @@ class AVRCPProxy(ProfileProxy):
     Implements AVRCP and AVCTP PTS MMIs.
     """
 
-    connection: Optional[Connection]
-    sink: Optional[Sink]
-    source: Optional[Source]
+    connection: Connection | None
+    sink: Sink | None
+    source: Source | None
     host: Host
     a2dp: A2DP
     avrcp: AVRCP

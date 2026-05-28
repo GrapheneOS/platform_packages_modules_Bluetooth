@@ -14,9 +14,11 @@
 """Profile proxy base module."""
 
 from typing import Any
+
 import grpc
-from mmi2grpc._helpers import format_function
 from pandora.os_grpc import Os
+
+from mmi2grpc._helpers import format_function
 
 
 class ProfileProxy:

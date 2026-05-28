@@ -14,8 +14,8 @@
 """Audio tools."""
 
 import itertools
+from collections.abc import Callable, Iterable
 from threading import Thread
-from typing import Any, Callable, Iterable, Iterator, Optional
 
 import numpy as np
 
@@ -38,7 +38,7 @@ class AudioSignal:
         self.transport: Callable[[Iterable[bytes]], None] = transport
         self.amplitude: float = amplitude
         self.fs: int = fs
-        self.thread: Optional[Thread] = None
+        self.thread: Thread | None = None
 
     def start(self, duration_s: float = 8.0) -> None:
         """Generates the audio signal and send it to the transport."""

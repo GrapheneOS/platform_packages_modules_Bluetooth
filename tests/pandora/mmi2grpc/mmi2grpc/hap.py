@@ -15,16 +15,10 @@
 import random
 import string
 import threading
-import time
-from typing import Any, Dict, List, Optional
 import uuid
+from typing import Any
 
 import grpc
-
-from mmi2grpc._audio import AudioSignal
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
 from pandora.hap_grpc import HAP
@@ -35,6 +29,11 @@ from pandora.le_audio_grpc import LeAudio
 from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest
 from pandora.security_grpc import Security
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+
+from mmi2grpc._audio import AudioSignal
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 BASE_UUID = uuid.UUID("00000000-0000-1000-8000-00805F9B34FB")
 SINK_ASE_UUID = 0x2BC4
@@ -62,9 +61,9 @@ class HAPProxy(ProfileProxy):
         self.le_audio: LeAudio = LeAudio(channel)
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
-        self.preset_list: Optional[List[PresetRecord]] = None
+        self.preset_list: list[PresetRecord] | None = None
         self.rootcanal: RootCanal = rootcanal
-        self.connection: Optional[Connection] = None
+        self.connection: Connection | None = None
 
         def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
             return LeAudioPlaybackAudioRequest(data=data)
@@ -123,7 +122,7 @@ class HAPProxy(ProfileProxy):
 
         responseMessage = self.hap.GetAllPresets(connection=self.connection)
 
-        self.log(f"Received preset record:\n")
+        self.log("Received preset record:\n")
         for presetRecord in responseMessage.preset_record_list:
             self.log(f"    Index: {presetRecord.index}\n"
                      f"    Name: {presetRecord.name}\n"

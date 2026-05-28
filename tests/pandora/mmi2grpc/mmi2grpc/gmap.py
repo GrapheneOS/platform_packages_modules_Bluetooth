@@ -13,22 +13,27 @@
 # limitations under the License.
 
 import threading
-from typing import Any, Optional
+from typing import Any
 
 import grpc
+from pandora._utils import Stream, StreamStream
+from pandora.gatt_grpc import GATT
+from pandora.host_grpc import Host
+from pandora.host_pb2 import PUBLIC, RANDOM, AdvertiseResponse, Connection
+from pandora.le_audio_grpc import LeAudio
+from pandora.le_audio_pb2 import (
+    AUDIO_SOURCE_VOICE_PERFORMANCE,
+    AUDIO_USAGE_GAME,
+    LeAudioCaptureAudioResponse,
+    LeAudioPlaybackAudioRequest,
+)
+from pandora.security_grpc import Security, SecurityStorage
+from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+
 from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
 from mmi2grpc._rootcanal import Dongle, RootCanal
-from pandora._utils import Stream, StreamStream
-from pandora.gatt_grpc import GATT
-from pandora.host_grpc import Host
-from pandora.host_pb2 import Connection, PUBLIC, RANDOM, AdvertiseResponse
-from pandora.le_audio_grpc import LeAudio
-from pandora.le_audio_pb2 import (AUDIO_SOURCE_VOICE_PERFORMANCE, AUDIO_USAGE_GAME,
-                                  LeAudioPlaybackAudioRequest, LeAudioCaptureAudioResponse)
-from pandora.security_grpc import Security, SecurityStorage
-from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
 AUDIO_SIGNAL_AMPLITUDE = 0.8
 AUDIO_SIGNAL_SAMPLING_RATE = 44100
@@ -46,10 +51,10 @@ class GMAPProxy(ProfileProxy):
         self.security: Security = Security(channel)
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
-        self.connection: Optional[Connection] = None
+        self.connection: Connection | None = None
         self.is_recording_active: bool = False
-        self.capture_stream: Optional[Stream[LeAudioCaptureAudioResponse]] = None
-        self.advertise: Optional[Stream[AdvertiseResponse]] = None
+        self.capture_stream: Stream[LeAudioCaptureAudioResponse] | None = None
+        self.advertise: Stream[AdvertiseResponse] | None = None
 
         def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
             return LeAudioPlaybackAudioRequest(data=data)

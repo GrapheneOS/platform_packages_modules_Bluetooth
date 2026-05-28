@@ -58,3 +58,10 @@ follow_untyped_imports = true
 # Generated files.
 module = "a2dp.packets.*"
 ignore_errors = true
+
+[dependency-groups]
+dev = [
+    "ruff==0.9.3",
+]
+
+

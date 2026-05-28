@@ -13,17 +13,17 @@
 # limitations under the License.
 """MAP proxy module."""
 
-from typing import Any, Optional
+from typing import Any
 
 import grpc
-
-from mmi2grpc._helpers import assert_description
-from mmi2grpc._proxy import ProfileProxy
 from pandora.host_grpc import Host
 from pandora.host_pb2 import Connection
 from pandora.map_grpc import Map as MapProfile
 from pandora.os_grpc import Os
 from pandora.os_pb2 import ACCESS_MESSAGE
+
+from mmi2grpc._helpers import assert_description
+from mmi2grpc._proxy import ProfileProxy
 
 
 class MAPProxy(ProfileProxy):
@@ -35,7 +35,7 @@ class MAPProxy(ProfileProxy):
     host: Host
     os: Os
     map_profile: MapProfile
-    connection: Optional[Connection]
+    connection: Connection | None
 
     def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)

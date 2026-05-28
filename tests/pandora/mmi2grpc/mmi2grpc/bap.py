@@ -14,22 +14,30 @@
 
 import threading
 import time
-from typing import Any, Iterator, Optional
+from collections.abc import Iterator
+from typing import Any
 
 import grpc
+from pandora._utils import Stream, StreamStream
+from pandora.gatt_grpc import GATT
+from pandora.host_grpc import Host
+from pandora.host_pb2 import PUBLIC, RANDOM, AdvertiseResponse, Connection
+from pandora.le_audio_grpc import LeAudio
+from pandora.le_audio_pb2 import (
+    AUDIO_SOURCE_VOICE_COMMUNICATION,
+    AUDIO_USAGE_NOTIFICATION_RINGTONE,
+    GROUP_STREAM_STATUS_STREAMING,
+    LE_AUDIO_CONNECTION_POLICY_FORBIDDEN,
+    LeAudioCaptureAudioResponse,
+    LeAudioPlaybackAudioRequest,
+)
+from pandora.security_grpc import Security, SecurityStorage
+from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
 from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
 from mmi2grpc._rootcanal import Dongle, RootCanal
-from pandora.host_grpc import Host
-from pandora.host_pb2 import PUBLIC, RANDOM, Connection, AdvertiseResponse
-from pandora.security_grpc import Security, SecurityStorage
-from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
-from pandora.gatt_grpc import GATT
-from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest, AUDIO_SOURCE_VOICE_COMMUNICATION, \
-    AUDIO_USAGE_NOTIFICATION_RINGTONE, GROUP_STREAM_STATUS_STREAMING, LE_AUDIO_CONNECTION_POLICY_FORBIDDEN
-from pandora.le_audio_grpc import LeAudio
 
 ASCS_UUID16 = "184E"
 AUDIO_SIGNAL_AMPLITUDE = 0.8
@@ -40,7 +48,7 @@ class BAPProxy(ProfileProxy):
 
     def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
-        self.advertise: Optional[Iterator[AdvertiseResponse]] = None
+        self.advertise: Iterator[AdvertiseResponse] | None = None
         self.security_storage: SecurityStorage = SecurityStorage(channel)
         self.rootcanal: RootCanal = rootcanal
         self.gatt: GATT = GATT(channel)
@@ -49,7 +57,7 @@ class BAPProxy(ProfileProxy):
         self.security: Security = Security(channel)
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
-        self.connection: Optional[Connection] = None
+        self.connection: Connection | None = None
         self.capture_stream: Stream[LeAudioCaptureAudioResponse] = None
 
         def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:

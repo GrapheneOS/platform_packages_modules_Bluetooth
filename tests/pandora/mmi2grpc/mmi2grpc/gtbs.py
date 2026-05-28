@@ -13,22 +13,23 @@
 # limitations under the License.
 
 import threading
-from typing import Any, Optional
+from typing import Any
 
 import grpc
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._modem import Modem
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
 from pandora.hfp_grpc import HFP
 from pandora.host_grpc import Host
-from pandora.host_pb2 import Connection, RANDOM
+from pandora.host_pb2 import RANDOM, Connection
 from pandora.le_audio_grpc import LeAudio
 from pandora.le_audio_pb2 import RINGER_MODE_NORMAL, RINGER_MODE_SILENT
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._modem import Modem
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 IXIT_PHONE_NUMBER = "+19991111234"
 
@@ -45,7 +46,7 @@ class GTBSProxy(ProfileProxy):
         self.security: Security = Security(channel)
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
-        self.connection: Optional[Connection] = None
+        self.connection: Connection | None = None
         self.hfp: HFP = HFP(channel)
         self.modem: Modem = modem
 

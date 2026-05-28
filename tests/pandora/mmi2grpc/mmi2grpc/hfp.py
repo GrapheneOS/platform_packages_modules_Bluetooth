@@ -15,20 +15,21 @@
 import sys
 import threading
 import time
-from typing import Any, Optional, Union
+from typing import Any
 
 import grpc
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._modem import Modem
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import StreamStream
 from pandora.hfp_grpc import HFP
 from pandora.hfp_pb2 import AUDIO_PATH_HANDSFREE, AUDIO_PATH_SPEAKERS
 from pandora.host_grpc import Host
-from pandora.host_pb2 import CONNECTABLE, Connection, DISCOVERABLE_GENERAL
+from pandora.host_pb2 import CONNECTABLE, DISCOVERABLE_GENERAL, Connection
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import PairingEvent, PairingEventAnswer
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._modem import Modem
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import RootCanal
 
 # Standard time to wait before asking for waitConnection
 WAIT_DELAY_BEFORE_CONNECTION = 2
@@ -48,13 +49,13 @@ class HFPProxy(ProfileProxy):
         self.security_storage: SecurityStorage = SecurityStorage(channel)
         self.rootcanal: RootCanal = rootcanal
         self.modem: Modem = modem
-        self.connection: Optional[Connection] = None
+        self.connection: Connection | None = None
 
         self._auto_confirm_requests()
 
     def asyncWaitConnection(self,
                             pts_addr: bytes,
-                            delay: Union[int, float] = WAIT_DELAY_BEFORE_CONNECTION) -> None:
+                            delay: int | float = WAIT_DELAY_BEFORE_CONNECTION) -> None:
         """
         Send a WaitConnection in a grpc callback
         """
@@ -62,7 +63,7 @@ class HFPProxy(ProfileProxy):
         def waitConnectionCallback(proxy: "HFPProxy", pts_addr: bytes) -> None:
             proxy.connection = proxy.host.WaitConnection(address=pts_addr).connection
 
-        print(f"HFP placeholder mmi: asyncWaitConnection", file=sys.stderr)
+        print("HFP placeholder mmi: asyncWaitConnection", file=sys.stderr)
         th = threading.Timer(interval=delay, function=waitConnectionCallback, args=(self, pts_addr))
         th.start()
 
@@ -1053,7 +1054,7 @@ class HFPProxy(ProfileProxy):
 
         return "OK"
 
-    def _auto_confirm_requests(self, times: Optional[int] = None) -> None:
+    def _auto_confirm_requests(self, times: int | None = None) -> None:
 
         def task() -> None:
             cnt = 0

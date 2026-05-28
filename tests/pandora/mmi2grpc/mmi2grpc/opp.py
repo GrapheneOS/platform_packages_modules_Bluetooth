@@ -13,15 +13,15 @@
 # limitations under the License.
 """OPP proxy module."""
 
-from typing import Any, Optional
+from typing import Any
 
 import grpc
-
-from mmi2grpc._helpers import assert_description
-from mmi2grpc._proxy import ProfileProxy
 from pandora.host_grpc import Host
 from pandora.host_pb2 import Connection
 from pandora.opp_grpc import Opp
+
+from mmi2grpc._helpers import assert_description
+from mmi2grpc._proxy import ProfileProxy
 
 
 class OPPProxy(ProfileProxy):
@@ -32,7 +32,7 @@ class OPPProxy(ProfileProxy):
 
     host: Host
     opp: Opp
-    connection: Optional[Connection]
+    connection: Connection | None
 
     def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)

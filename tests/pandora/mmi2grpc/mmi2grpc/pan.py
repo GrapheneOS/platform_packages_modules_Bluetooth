@@ -13,16 +13,16 @@
 # limitations under the License.
 """PAN proxy module."""
 
-from typing import Any, Optional
+from typing import Any
 
 import grpc
-
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
 from pandora.host_grpc import Host
 from pandora.host_pb2 import Connection
 from pandora.os_grpc import Os
 from pandora.pan_grpc import PAN
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
 
 # IP address of PTS
 TSPX_PTS_IP_ADDRESS = "192.168.168.100"
@@ -33,7 +33,7 @@ class PANProxy(ProfileProxy):
     host: Host
     pan: PAN
     os: Os
-    connection: Optional[Connection]
+    connection: Connection | None
 
     def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)

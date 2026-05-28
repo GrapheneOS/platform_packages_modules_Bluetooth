@@ -19,8 +19,9 @@ Facilitates the implementation of a new profile proxy or a PTS MMI.
 import functools
 import re
 import textwrap
-from typing import Any, Callable, Dict, Optional, Tuple, TypeVar, cast
 import unittest
+from collections.abc import Callable
+from typing import Any, TypeVar, cast
 
 DOCSTRING_WIDTH = 80 - 8  # 80 cols - 8 indentation spaces
 

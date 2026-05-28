@@ -15,13 +15,14 @@
 
 import sys
 import threading
-from typing import Any, Optional
+from typing import Any
 
 import grpc
-from mmi2grpc._helpers import assert_description
-from mmi2grpc._proxy import ProfileProxy
 from pandora.host_grpc import Host
 from pandora.rfcomm_grpc import RFCOMM
+
+from mmi2grpc._helpers import assert_description
+from mmi2grpc._proxy import ProfileProxy
 
 
 class RFCOMMProxy(ProfileProxy):
@@ -35,8 +36,8 @@ class RFCOMMProxy(ProfileProxy):
         super().__init__(channel)
         self.rfcomm = RFCOMM(channel)
         self.host = Host(channel)
-        self.server: Optional[Any] = None
-        self.connection: Optional[Any] = None
+        self.server: Any | None = None
+        self.connection: Any | None = None
 
     @assert_description
     def TSC_RFCOMM_mmi_iut_initiate_slc(self, pts_addr: bytes, test: str, **kwargs) -> str:

@@ -13,20 +13,21 @@
 # limitations under the License.
 
 import threading
-from typing import Any, Optional
+from typing import Any
 
 import grpc
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
 from pandora.host_grpc import Host
-from pandora.host_pb2 import Connection, RANDOM
+from pandora.host_pb2 import RANDOM, Connection
 from pandora.le_audio_grpc import LeAudio
 from pandora.mediaplayer_grpc import MediaPlayer
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 
 class GMCSProxy(ProfileProxy):
@@ -41,7 +42,7 @@ class GMCSProxy(ProfileProxy):
         self.security: Security = Security(channel)
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
-        self.connection: Optional[Connection] = None
+        self.connection: Connection | None = None
         self.media_player: MediaPlayer = MediaPlayer(channel)
 
     def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:

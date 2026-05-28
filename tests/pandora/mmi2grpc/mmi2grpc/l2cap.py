@@ -13,23 +13,25 @@
 # limitations under the License.
 
 import sys
-from typing import Any, Dict, Iterator, Optional, Union
+from collections.abc import Iterator
+from typing import Any
 
 import grpc
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import StreamStream
 from pandora.host_grpc import Host
 from pandora.host_pb2 import PUBLIC, RANDOM, AdvertiseResponse, Connection
 from pandora.l2cap_grpc import L2CAP
-from pandora.l2cap_pb2 import Channel, CreditBasedChannelRequest, ReceiveResponse
+from pandora.l2cap_pb2 import Channel, CreditBasedChannelRequest
 from pandora.security_grpc import Security
 from pandora.security_pb2 import PairingEvent, PairingEventAnswer
 
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
+
 
 class L2CAPProxy(ProfileProxy):
-    test_status_map: Dict[str, str] = {}  # record test status and pass them between MMI
+    test_status_map: dict[str, str] = {}  # record test status and pass them between MMI
     LE_DATA_PACKET_LARGE: str = "data: LE_DATA_PACKET_LARGE"
     LE_DATA_PACKET1: str = "data: LE_PACKET1"
 
@@ -40,10 +42,10 @@ class L2CAPProxy(ProfileProxy):
         self.security: Security = Security(channel)
         self.rootcanal: RootCanal = rootcanal
 
-        self.connection: Optional[Connection] = None
-        self.advertise: Optional[Iterator[AdvertiseResponse]] = None
-        self.pairing_events: Optional[StreamStream[PairingEventAnswer, PairingEvent]] = None
-        self.channel: Optional[Channel] = None
+        self.connection: Connection | None = None
+        self.advertise: Iterator[AdvertiseResponse] | None = None
+        self.pairing_events: StreamStream[PairingEventAnswer, PairingEvent] | None = None
+        self.channel: Channel | None = None
 
     def test_started(self, test: str, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.CSR_RCK_PTS_DONGLE)
@@ -82,7 +84,7 @@ class L2CAPProxy(ProfileProxy):
         if self.connection and test == 'L2CAP/LE/CFC/BV-02-C':
             return "OK"
 
-        assert self.connection is None, f"the connection should be None for the first call"
+        assert self.connection is None, "the connection should be None for the first call"
 
         assert self.advertise is not None
         self.connection = next(self.advertise).connection

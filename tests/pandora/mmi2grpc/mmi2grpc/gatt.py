@@ -15,27 +15,49 @@
 import re
 import time
 from threading import Thread
-from typing import Optional, Union
 
 import grpc
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora.gatt_grpc import GATT
+from pandora.gatt_pb2 import (
+    APPLICATION_ERROR,
+    ATTRIBUTE_NOT_FOUND,
+    ENABLE_INDICATION_VALUE,
+    ENABLE_NOTIFICATION_VALUE,
+    INSUFFICIENT_AUTHENTICATION,
+    INVALID_ATTRIBUTE_LENGTH,
+    INVALID_HANDLE,
+    PERMISSION_NONE,
+    PERMISSION_READ,
+    PERMISSION_READ_ENCRYPTED,
+    PERMISSION_READ_ENCRYPTED_MITM,
+    PERMISSION_WRITE,
+    PERMISSION_WRITE_ENCRYPTED,
+    PERMISSION_WRITE_ENCRYPTED_MITM,
+    PROPERTY_READ,
+    PROPERTY_WRITE,
+    READ_NOT_PERMITTED,
+    UNKNOWN_ERROR,
+    WRITE_NOT_PERMITTED,
+    GattCharacteristic,
+    GattCharacteristicDescriptor,
+    GattCharacteristicParams,
+    GattDescriptorParams,
+    GattService,
+    GattServiceParams,
+    ReadCharacteristicDescriptorResponse,
+    ReadCharacteristicResponse,
+    ReadCharacteristicsFromUuidResponse,
+    RegisterServiceResponse,
+    WriteResponse,
+)
 from pandora.host_grpc import Host
 from pandora.host_pb2 import PUBLIC, RANDOM, Connection
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import PairingEventAnswer
-from pandora.gatt_grpc import GATT
-from pandora.gatt_pb2 import (
-    APPLICATION_ERROR, ATTRIBUTE_NOT_FOUND, ENABLE_INDICATION_VALUE, ENABLE_NOTIFICATION_VALUE,
-    INSUFFICIENT_AUTHENTICATION, INVALID_ATTRIBUTE_LENGTH, INVALID_HANDLE, PERMISSION_NONE,
-    PERMISSION_READ, PERMISSION_READ_ENCRYPTED, PERMISSION_READ_ENCRYPTED_MITM, PERMISSION_WRITE,
-    PERMISSION_WRITE_ENCRYPTED, PERMISSION_WRITE_ENCRYPTED_MITM, PROPERTY_READ, PROPERTY_WRITE,
-    READ_NOT_PERMITTED, UNKNOWN_ERROR, WRITE_NOT_PERMITTED, GattCharacteristicParams,
-    GattDescriptorParams, GattServiceParams, ReadCharacteristicResponse,
-    ReadCharacteristicsFromUuidResponse, GattService, GattCharacteristic,
-    GattCharacteristicDescriptor, ReadCharacteristicDescriptorResponse, WriteResponse,
-    RegisterServiceResponse)
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 # Tests that need GATT cache cleared before discovering services.
 NEEDS_CACHE_CLEARED = {
@@ -70,20 +92,16 @@ class GATTProxy(ProfileProxy):
         self.security = Security(channel)
         self.security_storage = SecurityStorage(channel)
         self.rootcanal = rootcanal
-        self.connection: Optional[Connection] = None
-        self.services: Optional[Union[list[GattService], list[str]]] = None
-        self.characteristics: Optional[list[GattCharacteristic]] = None
-        self.descriptors: Optional[list[GattCharacteristicDescriptor]] = None
-        self.read_response: Optional[Union[
-            ReadCharacteristicResponse,
-            ReadCharacteristicsFromUuidResponse,
-            ReadCharacteristicDescriptorResponse,
-        ]] = None
-        self.write_response: Optional[WriteResponse] = None
+        self.connection: Connection | None = None
+        self.services: list[GattService] | list[str] | None = None
+        self.characteristics: list[GattCharacteristic] | None = None
+        self.descriptors: list[GattCharacteristicDescriptor] | None = None
+        self.read_response: ReadCharacteristicResponse | ReadCharacteristicsFromUuidResponse | ReadCharacteristicDescriptorResponse | None = None
+        self.write_response: WriteResponse | None = None
         self.characteristic_notification_received: bool = False
         self.handles: list[int] = []
         self.written_over_length: bool = False
-        self.last_added_service: Optional[RegisterServiceResponse] = None
+        self.last_added_service: RegisterServiceResponse | None = None
 
     def test_started(self, test: str, **kwargs) -> str:
         self.rootcanal.select_pts_dongle(Dongle.CSR_RCK_PTS_DONGLE)
@@ -1156,7 +1174,7 @@ class GATTProxy(ProfileProxy):
         (IUT) can respond Insufficient Authentication.
         """
 
-        return "{:04x}".format(self.last_added_service.service.characteristics[0].handle)
+        return f"{self.last_added_service.service.characteristics[0].handle:04x}"
 
     def MMI_IUT_ENTER_HANDLE_READ_NOT_PERMITTED(self, **kwargs) -> str:
         """
@@ -1177,7 +1195,7 @@ class GATTProxy(ProfileProxy):
                 ),
             ],
         ))
-        return "{:04x}".format(self.last_added_service.service.characteristics[0].handle)
+        return f"{self.last_added_service.service.characteristics[0].handle:04x}"
 
     def MMI_IUT_CONFIRM_READ_MULTIPLE_HANDLE_VALUES(self, **kwargs) -> str:
         """
@@ -1209,7 +1227,7 @@ class GATTProxy(ProfileProxy):
                 ),
             ],
         ))
-        return "{:04x}".format(self.last_added_service.service.characteristics[0].handle)
+        return f"{self.last_added_service.service.characteristics[0].handle:04x}"
 
     def MMI_IUT_SEND_INDICATION(self, description: str, **kwargs) -> str:
         """

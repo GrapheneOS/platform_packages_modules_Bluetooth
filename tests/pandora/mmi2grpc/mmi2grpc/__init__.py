@@ -17,10 +17,13 @@ __version__ = "0.0.1"
 
 import sys
 import time
+from collections.abc import Callable
 from threading import Thread
-from typing import Any, Callable, List, Optional, ParamSpec, TypeVar
+from typing import Any, ParamSpec, TypeVar
 
 import grpc
+from pandora.host_grpc import Host
+
 from mmi2grpc._helpers import format_proxy
 from mmi2grpc._modem import Modem
 from mmi2grpc._rootcanal import RootCanal
@@ -46,7 +49,6 @@ from mmi2grpc.sdp import SDPProxy
 from mmi2grpc.sm import SMProxy
 from mmi2grpc.tmap import TMAPProxy
 from mmi2grpc.vcp import VCPProxy
-from pandora.host_grpc import Host
 
 PANDORA_SERVER_PORT = 8999
 ROOTCANAL_CONTROL_PORT = 6212
@@ -69,35 +71,35 @@ class IUT:
     rootcanal_control_port: int
     modem_simulator_port: int
     test: str
-    rootcanal: Optional[RootCanal]
-    modem: Optional[Modem]
+    rootcanal: RootCanal | None
+    modem: Modem | None
 
     # Profile proxies.
-    _a2dp: Optional[A2DPProxy]
-    _avrcp: Optional[AVRCPProxy]
-    _bap: Optional[BAPProxy]
-    _bnep: Optional[PANProxy]
-    _gatt: Optional[GATTProxy]
-    _gmap: Optional[GMAPProxy]
-    _gmcs: Optional[GMCSProxy]
-    _gtbs: Optional[GTBSProxy]
-    _hap: Optional[HAPProxy]
-    _gap: Optional[GAPProxy]
-    _hfp: Optional[HFPProxy]
-    _hid: Optional[HIDProxy]
-    _hogp: Optional[HOGPProxy]
-    _l2cap: Optional[L2CAPProxy]
-    _map: Optional[MAPProxy]
-    _opp: Optional[OPPProxy]
-    _pan: Optional[PANProxy]
-    _pbap: Optional[PBAPProxy]
-    _rfcomm: Optional[RFCOMMProxy]
-    _sdp: Optional[SDPProxy]
-    _sm: Optional[SMProxy]
-    _tmap: Optional[TMAPProxy]
-    _vcp: Optional[VCPProxy]
+    _a2dp: A2DPProxy | None
+    _avrcp: AVRCPProxy | None
+    _bap: BAPProxy | None
+    _bnep: PANProxy | None
+    _gatt: GATTProxy | None
+    _gmap: GMAPProxy | None
+    _gmcs: GMCSProxy | None
+    _gtbs: GTBSProxy | None
+    _hap: HAPProxy | None
+    _gap: GAPProxy | None
+    _hfp: HFPProxy | None
+    _hid: HIDProxy | None
+    _hogp: HOGPProxy | None
+    _l2cap: L2CAPProxy | None
+    _map: MAPProxy | None
+    _opp: OPPProxy | None
+    _pan: PANProxy | None
+    _pbap: PBAPProxy | None
+    _rfcomm: RFCOMMProxy | None
+    _sdp: SDPProxy | None
+    _sm: SMProxy | None
+    _tmap: TMAPProxy | None
+    _vcp: VCPProxy | None
 
-    def __init__(self, test: str, args: List[str], **kwargs: Any) -> None:
+    def __init__(self, test: str, args: list[str], **kwargs: Any) -> None:
         """Init IUT class for a given test.
 
         Args:
@@ -163,9 +165,9 @@ class IUT:
 
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
-        exc_value: Optional[BaseException],
-        exc_traceback: Optional[Any],
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        exc_traceback: Any | None,
     ) -> None:
         if self.rootcanal is not None:
             self.rootcanal.close()
@@ -221,7 +223,7 @@ class IUT:
 
         Raises a timeout exception after GRPC_SERVER_INIT_TIMEOUT seconds.
         """
-        mut_address: Optional[bytes] = None
+        mut_address: bytes | None = None
 
         def read_local_address() -> None:
             with grpc.insecure_channel(f"localhost:{self.pandora_server_port}") as channel:

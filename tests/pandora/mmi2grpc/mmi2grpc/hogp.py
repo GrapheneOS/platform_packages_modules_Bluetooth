@@ -16,19 +16,20 @@ import re
 import sys
 import textwrap
 import threading
-from typing import Any, Dict, Optional, Set, Tuple
 import uuid
+from typing import Any
 
 import grpc
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
 from pandora.host_grpc import Host
 from pandora.host_pb2 import RANDOM, Connection
 from pandora.security_grpc import Security
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 BASE_UUID = uuid.UUID("00000000-0000-1000-8000-00805F9B34FB")
 
@@ -45,9 +46,10 @@ class HOGPProxy(ProfileProxy):
         self.security: Security = Security(channel)
         self.gatt: GATT = GATT(channel)
         self.rootcanal: RootCanal = rootcanal
-        self.connection: Optional[Connection] = None
-        self.pairing_stream: StreamStream[PairingEventAnswer, PairingEvent] = self.security.OnPairing()
-        self.characteristic_reads: Dict[int, bytes] = {}
+        self.connection: Connection | None = None
+        self.pairing_stream: StreamStream[PairingEventAnswer,
+                                          PairingEvent] = self.security.OnPairing()
+        self.characteristic_reads: dict[int, bytes] = {}
 
     def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.CSR_RCK_PTS_DONGLE)
@@ -124,7 +126,7 @@ class HOGPProxy(ProfileProxy):
                 UUID = (?P<uuid>\S*)
                 """).strip().replace("\n", " "))
 
-        targets: Set[Tuple[int, int, int]] = set()
+        targets: set[tuple[int, int, int]] = set()
 
         for match in PATTERN.finditer(body):
             targets.add((
@@ -158,9 +160,9 @@ class HOGPProxy(ProfileProxy):
         (?P<body>.*)
         """
 
-        PATTERN = re.compile(rf"handle = (?P<handle>\S*)\s* uuid = (?P<uuid>\S*)")
+        PATTERN = re.compile(r"handle = (?P<handle>\S*)\s* uuid = (?P<uuid>\S*)")
 
-        targets: Set[Tuple[int, int]] = set()
+        targets: set[tuple[int, int]] = set()
 
         for match in PATTERN.finditer(body):
             targets.add((
@@ -250,7 +252,8 @@ class HOGPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def IUT_READ_CHARACTERISTIC(self, test: str, characteristic_name: str, handle: str, **kwargs) -> str:
+    def IUT_READ_CHARACTERISTIC(self, test: str, characteristic_name: str, handle: str,
+                                **kwargs) -> str:
         r"""
         Please send Read Request to read (?P<characteristic_name>.*) characteristic with handle =
         (?P<handle>\S*).

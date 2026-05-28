@@ -12,21 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """SMP proxy module."""
-import asyncio
-from queue import Empty, Queue
 import sys
+from collections.abc import Iterator
+from queue import Empty, Queue
 from threading import Thread
-from typing import Any, Dict, Iterator, Optional, Union
+from typing import Any
 
 import grpc
-from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora._utils import StreamStream
 from pandora.host_grpc import Host
 from pandora.host_pb2 import PUBLIC, RANDOM, AdvertiseResponse, Connection
 from pandora.security_grpc import Security
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+
+from mmi2grpc._helpers import assert_description, match_description
+from mmi2grpc._proxy import ProfileProxy
+from mmi2grpc._rootcanal import Dongle, RootCanal
 
 
 def debug(*args: Any, **kwargs: Any) -> None:
@@ -40,10 +41,10 @@ class SMProxy(ProfileProxy):
         self.security: Security = Security(channel)
         self.host: Host = Host(channel)
         self.rootcanal: RootCanal = rootcanal
-        self.connection: Optional[Connection] = None
-        self.pairing_stream: Optional[StreamStream[PairingEventAnswer, PairingEvent]] = None
+        self.connection: Connection | None = None
+        self.pairing_stream: StreamStream[PairingEventAnswer, PairingEvent] | None = None
         self.passkey_queue: Queue[str] = Queue()
-        self.advertise: Optional[Iterator[AdvertiseResponse]] = None
+        self.advertise: Iterator[AdvertiseResponse] | None = None
         self._handle_pairing_requests()
 
     def test_started(self, test: str, **kwargs: Any) -> str:
