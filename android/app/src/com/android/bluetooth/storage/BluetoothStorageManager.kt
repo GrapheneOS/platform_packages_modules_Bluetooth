@@ -284,7 +284,7 @@ constructor(
             }
 
             removeDevice(device)
-        } else if (fromState == BOND_BONDED) {
+        } else if (!BluetoothFlags.removeDuplicatePermissionClear() && fromState == BOND_BONDED) {
             // Remove the permissions for unbonded devices
             setMessageAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN)
             setPhonebookAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN)
