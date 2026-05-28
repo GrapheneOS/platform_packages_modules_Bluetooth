@@ -38,3 +38,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "channel_sounding_api_enhancements"
+    namespace: "bluetooth"
+    description: "Add CS role selection, bi-directional control, and EMA filter APIs for 26Q4"
+    bug: "517446485"
+}
