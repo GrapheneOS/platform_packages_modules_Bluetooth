@@ -67,6 +67,7 @@ void vlog(Level level, char const* tag, source_location location, std::string_vi
     TEMP_FAILURE_RETRY(write(2, buf, strlen(buf)));
     TEMP_FAILURE_RETRY(write(2, "\n", 1));
     __android_log_call_aborter(buf);
+    std::unreachable();
   }
 }
 

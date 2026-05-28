@@ -20,6 +20,7 @@
 #include <format>
 #include <sstream>
 #include <string_view>
+#include <utility>
 
 #ifndef LOG_TAG
 #define LOG_TAG "bluetooth"
@@ -205,6 +206,7 @@ struct assert_that {
     if (!cond) {
       vlog(log_internal::kFatal, LOG_TAG, location, fmt.get(),
            std::make_format_args(log_internal::format_replace(args)...));
+      std::unreachable();
     }
   }
 };
