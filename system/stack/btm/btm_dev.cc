@@ -248,6 +248,15 @@ bool btm_sec_delete_device(const RawAddress& bd_addr) {
     return false;
   }
 
+  if (com_android_bluetooth_flags_security_updgrade_repairing()) {
+    BtmSecurity& btm_security = BtmSecurity::Get();
+    if (btm_security.pairing_state_ != tBTM_PAIRING_STATE::BTM_PAIR_STATE_IDLE &&
+        btm_security.link_spec_.addrt.bda == bd_addr) {
+      log::info("Cancel pairing for {} due to device removal", bd_addr);
+      btm_security.change_pairing_state(tBTM_PAIRING_STATE::BTM_PAIR_STATE_IDLE);
+    }
+  }
+
   /* Invalidate bonded status */
   p_device->sec_rec.sec_flags &= ~BTM_SEC_LINK_KEY_KNOWN;
   p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_LINK_KEY_KNOWN;

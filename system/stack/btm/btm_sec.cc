@@ -2409,9 +2409,12 @@ void btm_io_capabilities_req(const RawAddress& bda) {
               p_device->bond_loss_reason.has_value()
                       ? bond_loss_reason_text(p_device->bond_loss_reason.value())
                       : "NA");
-    if (!is_autonomous_repairing_supported() || !p_device->bond_loss_reason.has_value()) {
-      // Do not remove the device, just proceed with re-pairing.
-      bta_dm_process_remove_device(bda);
+
+    if (!com_android_bluetooth_flags_security_updgrade_repairing()) {
+      if (!is_autonomous_repairing_supported() || !p_device->bond_loss_reason.has_value()) {
+        // Do not remove the device, just proceed with re-pairing.
+        bta_dm_process_remove_device(bda);
+      }
     }
   }
 
