@@ -1169,8 +1169,12 @@ constructor(
             return
         }
         Log.v(TAG, "stopScanAndUnregister(callback=$callback): For $app")
-        dispatchStopScan(app.scannerId)
-        unregisterScanner(app.scannerId)
+        if (app.scannerId.value == 0) {
+            scannerMap.removeAppAwaitingRegistration(app.uuid)
+        } else {
+            dispatchStopScan(app.scannerId)
+            unregisterScanner(app.scannerId)
+        }
     }
 
     fun stopScanForIntent(intent: PendingIntent): Unit = enforceThread {
@@ -1181,8 +1185,12 @@ constructor(
         }
         Log.v(TAG, "stopScanForIntent(intent=$intent): For $app")
         intent.removeCancelListener(scanIntentCancelListener)
-        dispatchStopScan(app.scannerId)
-        unregisterScanner(app.scannerId)
+        if (app.scannerId.value == 0) {
+            scannerMap.removeAppAwaitingRegistration(app.uuid)
+        } else {
+            dispatchStopScan(app.scannerId)
+            unregisterScanner(app.scannerId)
+        }
     }
 
     fun numHwTrackFiltersAvailable(): Int = enforceThread {

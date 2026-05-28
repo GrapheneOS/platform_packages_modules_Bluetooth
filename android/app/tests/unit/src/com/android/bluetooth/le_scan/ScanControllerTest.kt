@@ -636,6 +636,50 @@ class ScanControllerTest(flags: FlagsWrapper) {
     }
 
     @Test
+    fun stopScanAndUnregister_beforeOnScannerRegistered_removedFromAwaitingRegistration() {
+        // Test Callback path
+        val callback = mock<IScannerCallback>()
+        val app =
+            scanController
+                .getScannerMap()
+                .add(
+                    ScannerApp.Type.Callback(mock<AttributionSource>(), callback),
+                    UID,
+                    PID,
+                    null,
+                    APP_TAG,
+                    createSettings(),
+                    listOf(ScanFilter.Builder().build()),
+                    UserHandle.SYSTEM,
+                )
+
+        scanController.stopScanAndUnregister(callback)
+
+        assertThat(scanController.getScannerMap().findAppAwaitingRegistration(app.uuid)).isNull()
+
+        // Test PendingIntent path
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val appPI =
+            scanController
+                .getScannerMap()
+                .add(
+                    ScannerApp.Type.PendingIntent(intent),
+                    UID,
+                    PID,
+                    APP_TAG,
+                    createSettings(),
+                    listOf(ScanFilter.Builder().build()),
+                )
+
+        scanController.stopScanForIntent(intent)
+
+        assertThat(scanController.getScannerMap().findAppAwaitingRegistration(appPI.uuid)).isNull()
+
+        verify(scanManager, never()).stopScan(ScannerId(0))
+        verify(scanManager, never()).unregisterScanner(ScannerId(0))
+    }
+
+    @Test
     fun unregisterScanner() {
         scanController.unregisterScanner(TEST_SCANNER_ID)
         assertThat(scanController.getScannerMap().findApp(TEST_SCANNER_ID)).isNull()
