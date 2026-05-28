@@ -158,14 +158,20 @@ def plot_avdtp_stream(ax, stream: AvdtpStream):
             plot_aptx_hd_stream(ax, stream)
         elif codec_id == [0xE0, 0x00, 0x00, 0x00, 0x01, 0x00]:
             plot_opus_stream(ax, stream)
+        elif codec_id == [0x3A, 0x05, 0x00, 0x00, 0x35, 0x4C]:
+            plot_lhdcv5_stream(ax, stream)
         else:
-            raise ValueError(f"Unknown Vendor Codec Id {codec_id}")
+            vendor_company_id = int.from_bytes(codec_id[0:4], byteorder="little")
+            vendor_codec_id = int.from_bytes(codec_id[4:6], byteorder="little")
+            raise ValueError(
+                f"Unknown Vendor Codec Id {vendor_company_id:08x}:{vendor_codec_id:04x}"
+            )
 
 
 def plot_sbc_stream(ax, stream: AvdtpStream):
     """Plot and extract an A2DP audio stream encoded with the SBC codec"""
 
-    match stream.configuration.media_codec_specific_information_elements[0] & 0xf0:
+    match stream.configuration.media_codec_specific_information_elements[0] & 0xF0:
         case 0x10:
             sampling_frequency = 48000.0
         case 0x20:
@@ -177,7 +183,7 @@ def plot_sbc_stream(ax, stream: AvdtpStream):
         case _:
             raise ValueError("unknown SBC sampling frequency")
 
-    match stream.configuration.media_codec_specific_information_elements[0] & 0x0f:
+    match stream.configuration.media_codec_specific_information_elements[0] & 0x0F:
         case 0x01 | 0x02 | 0x04:
             nr_channels = 2
         case 0x08:
@@ -192,24 +198,24 @@ def plot_sbc_stream(ax, stream: AvdtpStream):
 
         while data:
             assert len(data) > 3, "frame header is 3 bytes"
-            assert data[0] == 0x9c, f"invalid syncword : {data[0]:02x}"
+            assert data[0] == 0x9C, f"invalid syncword : {data[0]:02x}"
 
             frame_count += 1
 
             sampling_frequency = (data[1] >> 6) & 0x3
-            blocks             = (1 + ((data[1] >> 4) & 0x3)) * 4
-            channel_mode       = (data[1] >> 2) & 0x3
-            subbands           = (1 + ((data[1] >> 0) & 0x1)) * 4
-            bitpool            = data[2]
+            blocks = (1 + ((data[1] >> 4) & 0x3)) * 4
+            channel_mode = (data[1] >> 2) & 0x3
+            subbands = (1 + ((data[1] >> 0) & 0x1)) * 4
+            bitpool = data[2]
 
             match channel_mode:
-                case 0x00: # MONO
+                case 0x00:  # MONO
                     frame_len = 4 + (subbands >> 1) + ((blocks * bitpool + 7) >> 3)
-                case 0x01: # DUAL_CHANNEL
+                case 0x01:  # DUAL_CHANNEL
                     frame_len = 4 + subbands + ((blocks * bitpool + 3) >> 2)
-                case 0x02: # STEREO
+                case 0x02:  # STEREO
                     frame_len = 4 + subbands + ((blocks * bitpool + 7) >> 3)
-                case 0x03: # JOINT_STEREO
+                case 0x03:  # JOINT_STEREO
                     frame_len = 4 + subbands + ((subbands + blocks * bitpool + 7) >> 3)
 
             data = data[frame_len:]
@@ -251,10 +257,18 @@ def plot_sbc_stream(ax, stream: AvdtpStream):
 
     # Run ffmpeg to decode the AptX stream.
     f.close()
-    subprocess.Popen([
-        'ffmpeg',
-        '-f', 'sbc', '-i', f'stream_SBC_{int(sampling_frequency)}_{started_ts}.bt',
-        '-f', 'wav', f'stream_SBC_{int(sampling_frequency)}_{started_ts}.wav'])
+    subprocess.Popen(
+        [
+            "ffmpeg",
+            "-f",
+            "sbc",
+            "-i",
+            f"stream_SBC_{int(sampling_frequency)}_{started_ts}.bt",
+            "-f",
+            "wav",
+            f"stream_SBC_{int(sampling_frequency)}_{started_ts}.wav",
+        ]
+    )
 
     ax.plot(real_ts, stream_ts, color="blue")
     ax.plot(real_ts, rtp_ts, color="orange")
@@ -263,9 +277,10 @@ def plot_sbc_stream(ax, stream: AvdtpStream):
 def plot_aac_stream(ax, stream: AvdtpStream):
     """Plot and extract an A2DP audio stream encoded with the AAC codec"""
 
-    sampling_frequency = (
-        stream.configuration.media_codec_specific_information_elements[1] |
-        ((stream.configuration.media_codec_specific_information_elements[2] & 0xf0) << 8)
+    sampling_frequency = stream.configuration.media_codec_specific_information_elements[
+        1
+    ] | (
+        (stream.configuration.media_codec_specific_information_elements[2] & 0xF0) << 8
     )
     match sampling_frequency:
         case 0x01:
@@ -295,7 +310,7 @@ def plot_aac_stream(ax, stream: AvdtpStream):
         case _:
             raise ValueError("unknown AAC sampling frequency")
 
-    match stream.configuration.media_codec_specific_information_elements[2] & 0xf:
+    match stream.configuration.media_codec_specific_information_elements[2] & 0xF:
         case 0x04:
             nr_channels = 2
         case 0x08:
@@ -337,10 +352,18 @@ def plot_aac_stream(ax, stream: AvdtpStream):
 
     # Run ffmpeg to decode the AptX stream.
     f.close()
-    subprocess.Popen([
-        'ffmpeg',
-        '-f', 'aac', '-i', f'stream_AAC_{int(sampling_frequency)}_{started_ts}.bt',
-        '-f', 'wav', f'stream_AAC_{int(sampling_frequency)}_{started_ts}.wav'])
+    subprocess.Popen(
+        [
+            "ffmpeg",
+            "-f",
+            "aac",
+            "-i",
+            f"stream_AAC_{int(sampling_frequency)}_{started_ts}.bt",
+            "-f",
+            "wav",
+            f"stream_AAC_{int(sampling_frequency)}_{started_ts}.wav",
+        ]
+    )
 
     ax.plot(real_ts, stream_ts, color="blue")
     ax.plot(real_ts, rtp_ts, color="orange")
@@ -414,8 +437,8 @@ def plot_ldac_stream(ax, stream: AvdtpStream):
 
             assert sync_word == 0xAA
             assert smpl_rate_ids[smpl_rate_id] == sampling_frequency, (
-                "Sampling frequency does not match session configuration:" +
-                 f" {smpl_rate_ids[smpl_rate_id]} != {sampling_frequency}"
+                "Sampling frequency does not match session configuration:"
+                + f" {smpl_rate_ids[smpl_rate_id]} != {sampling_frequency}"
             )
 
             nr_samples += frame_sizes[smpl_rate_id]
@@ -505,10 +528,18 @@ def plot_aptx_stream(ax, stream: AvdtpStream):
 
     # Run ffmpeg to decode the AptX stream.
     f.close()
-    subprocess.Popen([
-        'ffmpeg',
-        '-f', 'aptx', '-i', f'stream_AptX_{int(sampling_frequency)}_{started_ts}.bt',
-        '-f', 'wav', f'stream_AptX_{int(sampling_frequency)}_{started_ts}.wav'])
+    subprocess.Popen(
+        [
+            "ffmpeg",
+            "-f",
+            "aptx",
+            "-i",
+            f"stream_AptX_{int(sampling_frequency)}_{started_ts}.bt",
+            "-f",
+            "wav",
+            f"stream_AptX_{int(sampling_frequency)}_{started_ts}.wav",
+        ]
+    )
 
     ax.plot(real_ts, stream_ts, color="blue")
 
@@ -588,10 +619,18 @@ def plot_aptx_hd_stream(ax, stream: AvdtpStream):
 
     # Run ffmpeg to decode the AptX HD stream.
     f.close()
-    subprocess.Popen([
-        'ffmpeg',
-        '-f', 'aptx_hd', '-i', f'stream_AptX_HD_{int(sampling_frequency)}_{started_ts}.bt',
-        '-f', 'wav', f'stream_AptX_HD_{int(sampling_frequency)}_{started_ts}.wav'])
+    subprocess.Popen(
+        [
+            "ffmpeg",
+            "-f",
+            "aptx_hd",
+            "-i",
+            f"stream_AptX_HD_{int(sampling_frequency)}_{started_ts}.bt",
+            "-f",
+            "wav",
+            f"stream_AptX_HD_{int(sampling_frequency)}_{started_ts}.wav",
+        ]
+    )
 
     ax.plot(real_ts, stream_ts, color="blue")
     ax.plot(real_ts, rtp_ts, color="orange")
@@ -657,6 +696,65 @@ def plot_opus_stream(ax, stream: AvdtpStream):
     ax.plot(real_ts, rtp_ts, color="orange")
 
 
+def plot_lhdcv5_stream(ax, stream: AvdtpStream):
+    """Plot and extract an A2DP audio stream encoded with the LHDCv5 codec"""
+
+    match stream.configuration.media_codec_specific_information_elements[6] & 0x3F:
+        case 0x01:
+            sampling_frequency = 192000.0
+        case 0x04:
+            sampling_frequency = 96000.0
+        case 0x10:
+            sampling_frequency = 48000.0
+        case 0x20:
+            sampling_frequency = 44100.0
+        case _:
+            raise ValueError("unknown LHDCv5 sampling frequency")
+
+    # LHDCv5 is stereo only
+    nr_channels = 2
+
+    match stream.configuration.media_codec_specific_information_elements[9] & 0x40:
+        case 0x00:
+            frame_size = 0.010  # 0.020
+        case 0x40:
+            frame_size = 0.010
+
+    print(f"Plotting LHDCv5 stream {nr_channels}x{sampling_frequency}Hz")
+
+    started_ts = (
+        np.datetime64(stream.started.packet.timestamp_us, "us")
+        .item()
+        .strftime("%H:%M:%S.%f")
+    )
+    f = open(f"stream_LHDCv5_{int(sampling_frequency)}_{started_ts}.bt", "wb")
+
+    current_stream_ts = 0
+    real_ts = []
+    stream_ts = []
+    rtp_ts = []
+
+    for packet in stream.packets:
+        data = packet.payload
+        (current_rtp_ts,) = struct.unpack(">I", data[4:8])
+
+        real_ts.append(packet.packet.timestamp_us)
+        stream_ts.append(current_stream_ts)
+        rtp_ts.append(current_rtp_ts / sampling_frequency)
+
+        f.write(data)
+
+        current_stream_ts += frame_size
+
+    real_ts = np.array(real_ts)
+    stream_ts = np.array(stream_ts) - (real_ts - real_ts[0]) / 1000000.0
+    rtp_ts = np.array(rtp_ts) - rtp_ts[0] - (real_ts - real_ts[0]) / 1000000.0
+    real_ts = np.array(real_ts, dtype="datetime64[us]")
+
+    ax.plot(real_ts, stream_ts, color="blue")
+    ax.plot(real_ts, rtp_ts, color="orange")
+
+
 def plot_tx_queue(ax, acl_connection: btsnoop.AclConnection):
     """Plot the depth of the HCI Tx queue."""
 
@@ -679,13 +777,15 @@ def plot_tx_queue(ax, acl_connection: btsnoop.AclConnection):
         if disconnected and packet.timestamp_us > disconnected.timestamp_us:
             continue
 
-        if (packet.idc == btsnoop.Idc.EVENT and
-            packet.payload[0] == btsnoop.EventCode.NUMBER_OF_COMPLETED_PACKETS):
+        if (
+            packet.idc == btsnoop.Idc.EVENT
+            and packet.payload[0] == btsnoop.EventCode.NUMBER_OF_COMPLETED_PACKETS
+        ):
             num_handles = packet.payload[2]
 
             for n in range(0, num_handles):
                 connection_handle, num_completed_packets = struct.unpack(
-                    "<HH", packet.payload[3 + n * 4: 7 + n * 4]
+                    "<HH", packet.payload[3 + n * 4 : 7 + n * 4]
                 )
 
                 if connection_handle == acl_connection.connection_handle:
@@ -697,8 +797,10 @@ def plot_tx_queue(ax, acl_connection: btsnoop.AclConnection):
                         else:
                             tx_queue_offset += 1
 
-        elif (packet.idc == btsnoop.Idc.ACL_DATA and
-              packet.direction == btsnoop.Direction.SENT):
+        elif (
+            packet.idc == btsnoop.Idc.ACL_DATA
+            and packet.direction == btsnoop.Direction.SENT
+        ):
             (connection_handle,) = struct.unpack("<H", packet.payload[:2])
             connection_handle &= 0xFFF
 
@@ -712,80 +814,107 @@ def plot_tx_queue(ax, acl_connection: btsnoop.AclConnection):
     ax.scatter(real_ts, tx_delay / 1000000.0, color="green", marker=".")
 
 
-def generate_media_codec_capability(codec_type: Optional[str],
-                                    sampling_frequency: Optional[int]) -> avdtp.MediaCodecCapability:
+def generate_media_codec_capability(
+    codec_type: Optional[str], sampling_frequency: Optional[int]
+) -> avdtp.MediaCodecCapability:
     match codec_type:
-        case 'sbc':
+        case "sbc":
             return avdtp.MediaCodecCapability(
                 media_codec_type=0x0,
                 media_codec_specific_information_elements=[
                     # XXX
                 ],
             )
-        case 'aac':
+        case "aac":
             return avdtp.MediaCodecCapability(
                 media_codec_type=0x2,
                 media_codec_specific_information_elements=[
                     # XXX
                 ],
             )
-        case 'ldac':
-            sampling_frequencies = dict([
-                (192000, 0x01),
-                (176000, 0x02),
-                (96000, 0x04),
-                (88200, 0x08),
-                (48000, 0x10),
-                (44100, 0x20)
-            ])
+        case "ldac":
+            sampling_frequencies = dict(
+                [
+                    (192000, 0x01),
+                    (176000, 0x02),
+                    (96000, 0x04),
+                    (88200, 0x08),
+                    (48000, 0x10),
+                    (44100, 0x20),
+                ]
+            )
             if sampling_frequency not in sampling_frequencies:
                 raise ValueError(f"unknown sampling frequency {sampling_frequency}")
             return avdtp.MediaCodecCapability(
-                media_codec_type=0xff,
+                media_codec_type=0xFF,
                 media_codec_specific_information_elements=[
-                    0x2D, 0x01, 0x00, 0x00, 0xAA, 0x00,
+                    0x2D,
+                    0x01,
+                    0x00,
+                    0x00,
+                    0xAA,
+                    0x00,
                     sampling_frequencies[sampling_frequency],
-                    0x01, # Stereo
+                    0x01,  # Stereo
                 ],
             )
-        case 'aptx':
-            sampling_frequencies = dict([
-                (48000, 0x10),
-                (44100, 0x20),
-                (32000, 0x40),
-                (16000, 0x80),
-            ])
+        case "aptx":
+            sampling_frequencies = dict(
+                [
+                    (48000, 0x10),
+                    (44100, 0x20),
+                    (32000, 0x40),
+                    (16000, 0x80),
+                ]
+            )
             if sampling_frequency not in sampling_frequencies:
                 raise ValueError(f"unknown sampling frequency {sampling_frequency}")
             return avdtp.MediaCodecCapability(
-                media_codec_type=0xff,
+                media_codec_type=0xFF,
                 media_codec_specific_information_elements=[
-                    0x4F, 0x00, 0x00, 0x00, 0x01, 0x00,
+                    0x4F,
+                    0x00,
+                    0x00,
+                    0x00,
+                    0x01,
+                    0x00,
                     sampling_frequencies[sampling_frequency] | 0x01,
                 ],
             )
-        case 'aptx_hd':
-            sampling_frequencies = dict([
-                (48000, 0x10),
-                (44100, 0x20),
-                (32000, 0x40),
-                (16000, 0x80),
-            ])
+        case "aptx_hd":
+            sampling_frequencies = dict(
+                [
+                    (48000, 0x10),
+                    (44100, 0x20),
+                    (32000, 0x40),
+                    (16000, 0x80),
+                ]
+            )
             if sampling_frequency not in sampling_frequencies:
                 raise ValueError(f"unknown sampling frequency {sampling_frequency}")
             return avdtp.MediaCodecCapability(
-                media_codec_type=0xff,
+                media_codec_type=0xFF,
                 media_codec_specific_information_elements=[
-                    0xD7, 0x00, 0x00, 0x00, 0x24, 0x00,
+                    0xD7,
+                    0x00,
+                    0x00,
+                    0x00,
+                    0x24,
+                    0x00,
                     sampling_frequencies[sampling_frequency] | 0x01,
                 ],
             )
-        case 'opus':
+        case "opus":
             assert False, "TODO opus support"
             return avdtp.MediaCodecCapability(
-                media_codec_type=0xff,
+                media_codec_type=0xFF,
                 media_codec_specific_information_elements=[
-                    0xE0, 0x00, 0x00, 0x00, 0x01, 0x00,
+                    0xE0,
+                    0x00,
+                    0x00,
+                    0x00,
+                    0x01,
+                    0x00,
                     # XXX
                 ],
             )
@@ -793,13 +922,15 @@ def generate_media_codec_capability(codec_type: Optional[str],
             raise ValueError(f"unknown codec type '{codec_type}'")
 
 
-def plot_acl_connection(acl_connection: btsnoop.AclConnection,
-                        signal_lcid: Optional[int] = None,
-                        signal_rcid: Optional[int] = None,
-                        stream_cid: Optional[int] = None,
-                        codec_type: Optional[str] = None,
-                        sampling_frequency: Optional[int] = None,
-                        **kwargs):
+def plot_acl_connection(
+    acl_connection: btsnoop.AclConnection,
+    signal_lcid: Optional[int] = None,
+    signal_rcid: Optional[int] = None,
+    stream_cid: Optional[int] = None,
+    codec_type: Optional[str] = None,
+    sampling_frequency: Optional[int] = None,
+    **kwargs,
+):
 
     try:
         # Prepare packets for ACL parsing.
@@ -831,20 +962,31 @@ def plot_acl_connection(acl_connection: btsnoop.AclConnection,
                 int_seid=0,
                 service_capabilities=[
                     generate_media_codec_capability(
-                        codec_type or 'ldac',
+                        codec_type or "ldac",
                         sampling_frequency or 96000,
                     )
                 ],
-            ))
+            ),
+        )
         active_stream = AvdtpStream(
             generate_media_codec_capability(
-                codec_type or 'ldac',
+                codec_type or "ldac",
                 sampling_frequency or 96000,
             ),
-            acl_packets[0])
+            acl_packets[0],
+        )
         all_streams = [active_stream]
 
-    started_ts = acl_connection.connected.timestamp if acl_connection.connected else acl_packets[0].packet.timestamp
+    started_ts = (
+        acl_connection.connected.timestamp
+        if acl_connection.connected
+        else acl_packets[0].packet.timestamp
+    )
+    ended_ts = (
+        acl_connection.disconnected.timestamp
+        if acl_connection.disconnected
+        else acl_packets[-1].packet.timestamp
+    )
     print(f"---- {started_ts} | 0x{acl_connection.connection_handle:04x} ----")
 
     for packet in acl_packets:
@@ -884,12 +1026,18 @@ def plot_acl_connection(acl_connection: btsnoop.AclConnection,
                     # The L2CAP connection request is accepted, and
                     # either the signaling or transport channel is open.
                     if session:
-                        log(packet.packet.timestamp, f"AVDTP transport channel connected (0x{destination_cid:x})")
+                        log(
+                            packet.packet.timestamp,
+                            f"AVDTP transport channel connected (0x{destination_cid:x})",
+                        )
                         assert not session.stream_cid
                         session.stream_cid = destination_cid
                         pending_connection = None
                     else:
-                        log(packet.packet.timestamp, f"AVDTP signaling channel connected (0x{source_cid:x} - 0x{destination_cid:x})")
+                        log(
+                            packet.packet.timestamp,
+                            f"AVDTP signaling channel connected (0x{source_cid:x} - 0x{destination_cid:x})",
+                        )
                         session = AvdtpSession(source_cid, destination_cid)
                         pending_connection = None
 
@@ -932,8 +1080,9 @@ def plot_acl_connection(acl_connection: btsnoop.AclConnection,
             packet = AvdtpSignalingPacket.parse(packet)
             log(packet.packet.timestamp, f"<-- {type(packet.signal).__name__}")
 
-            if (isinstance(packet.signal, avdtp.SetConfigurationCommand) or
-                isinstance(packet.signal, avdtp.ReconfigureCommand)):
+            if isinstance(packet.signal, avdtp.SetConfigurationCommand) or isinstance(
+                packet.signal, avdtp.ReconfigureCommand
+            ):
                 session.configuration = packet
 
             elif isinstance(packet.signal, avdtp.StartResponse):
@@ -962,8 +1111,9 @@ def plot_acl_connection(acl_connection: btsnoop.AclConnection,
             packet = AvdtpSignalingPacket.parse(packet)
             log(packet.packet.timestamp, f"--> {type(packet.signal).__name__}")
 
-            if (isinstance(packet.signal, avdtp.SetConfigurationCommand) or
-                isinstance(packet.signal, avdtp.ReconfigureCommand)):
+            if isinstance(packet.signal, avdtp.SetConfigurationCommand) or isinstance(
+                packet.signal, avdtp.ReconfigureCommand
+            ):
                 session.configuration = packet
 
             elif isinstance(packet.signal, avdtp.StartResponse):
@@ -1001,11 +1151,25 @@ def plot_acl_connection(acl_connection: btsnoop.AclConnection,
     axs[1].xaxis.set_tick_params(rotation=45)
 
     for stream in all_streams:
-        if stream.suspended and stream.started:
+        if stream.started:
             start_ts = stream.started.packet.timestamp_us
-            suspend_ts = stream.suspended.packet.timestamp_us
-            axs[0].axvspan(np.datetime64(start_ts, 'us'), np.datetime64(suspend_ts, 'us'), color='lightblue')
-            axs[1].axvspan(np.datetime64(start_ts, 'us'), np.datetime64(suspend_ts, 'us'), color='lightblue')
+            suspend_ts = ended_ts
+
+            if stream.suspended:
+                suspend_ts = stream.suspended.packet.timestamp_us
+            elif stream.packets:
+                suspend_ts = stream.packets[-1].packet.timestamp_us
+
+            axs[0].axvspan(
+                np.datetime64(start_ts, "us"),
+                np.datetime64(suspend_ts, "us"),
+                color="lightblue",
+            )
+            axs[1].axvspan(
+                np.datetime64(start_ts, "us"),
+                np.datetime64(suspend_ts, "us"),
+                color="lightblue",
+            )
 
     for stream in all_streams:
         plot_avdtp_stream(axs[0], stream)
