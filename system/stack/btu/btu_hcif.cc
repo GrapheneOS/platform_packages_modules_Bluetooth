@@ -84,7 +84,7 @@ static void btu_hcif_sec_link_key_request(const uint8_t* p);
 static void btu_hcif_sec_rmt_host_support_feat_evt(const uint8_t* p);
 static void btu_hcif_proc_sp_req_evt(tBTM_SP_EVT event, const uint8_t* p);
 static void btu_hcif_rem_oob_req(const uint8_t* p);
-static void btu_hcif_simple_pair_complete(const uint8_t* p);
+static void btu_hcif_simple_pairing_complete(const uint8_t* p);
 static void btu_hcif_proc_sp_req_evt(const tBTM_SP_EVT event, const uint8_t* p);
 static void btu_hcif_create_conn_cancel_complete(bluetooth::hci::CommandCompleteView view);
 static void btu_hcif_read_local_oob_complete(bluetooth::hci::CommandCompleteView view);
@@ -289,7 +289,7 @@ static void btu_hcif_process_event(uint8_t /* controller_id */, const BT_HDR* p_
       btu_hcif_rem_oob_req(p);
       break;
     case HCI_SIMPLE_PAIRING_COMPLETE_EVT:
-      btu_hcif_simple_pair_complete(p);
+      btu_hcif_simple_pairing_complete(p);
       break;
     case HCI_USER_PASSKEY_NOTIFY_EVT:
       btu_hcif_proc_sp_req_evt(BTM_SP_KEY_NOTIF_EVT, p);
@@ -1218,12 +1218,12 @@ void btu_hcif_rem_oob_req(const uint8_t* p) {
   STREAM_TO_BDADDR(bda, p);
   btm_rem_oob_req(bda);
 }
-void btu_hcif_simple_pair_complete(const uint8_t* p) {
+void btu_hcif_simple_pairing_complete(const uint8_t* p) {
   RawAddress bd_addr;
   uint8_t status;
   status = *p++;
   STREAM_TO_BDADDR(bd_addr, p);
-  btm_simple_pair_complete(bd_addr, status);
+  btm_simple_pairing_complete(bd_addr, status);
 }
 void btu_hcif_sec_rmt_host_support_feat_evt(const uint8_t* p) {
   RawAddress bd_addr; /* peer address */

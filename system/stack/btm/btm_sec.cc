@@ -2760,7 +2760,7 @@ void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress& bd_addr, const uin
 
 /*******************************************************************************
  *
- * Function         btm_simple_pair_complete
+ * Function         btm_simple_pairing_complete
  *
  * Description      This function is called when simple pairing process is
  *                  complete
@@ -2768,7 +2768,7 @@ void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress& bd_addr, const uin
  * Returns          void
  *
  ******************************************************************************/
-void btm_simple_pair_complete(const RawAddress& bd_addr, uint8_t status) {
+void btm_simple_pairing_complete(const RawAddress& bd_addr, uint8_t status) {
   BtmDevice* p_device;
   bool disc = false;
 
@@ -2778,7 +2778,7 @@ void btm_simple_pair_complete(const RawAddress& bd_addr, uint8_t status) {
     return;
   }
 
-  log::verbose("btm_simple_pair_complete()  Pair State: {}  Status:{}  classic_link:{}",
+  log::verbose("Pair State: {}  Status:{}  classic_link:{}",
                btm_pair_state_descr(BtmSecurity::Get().pairing_state_), status,
                p_device->sec_rec.classic_link);
 
@@ -2809,7 +2809,7 @@ void btm_simple_pair_complete(const RawAddress& bd_addr, uint8_t status) {
     /* Avoid sending disconnect on HCI_ERR_PEER_USER */
     if ((status != HCI_ERR_PEER_USER) && (status != HCI_ERR_CONN_CAUSE_LOCAL_HOST)) {
       btm_sec_send_hci_disconnect(p_device, HCI_ERR_AUTH_FAILURE, p_device->hci_handle,
-                                  "stack::btm::btm_sec::btm_simple_pair_complete Auth fail");
+                                  "stack::btm::btm_sec::btm_simple_pairing_complete Auth fail");
     }
   }
 }

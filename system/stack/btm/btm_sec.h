@@ -512,7 +512,7 @@ void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress& bda, uint32_t valu
 
 /*******************************************************************************
  *
- * Function         btm_simple_pair_complete
+ * Function         btm_simple_pairing_complete
  *
  * Description      This function is called when simple pairing process is
  *                  complete
@@ -520,7 +520,7 @@ void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress& bda, uint32_t valu
  * Returns          void
  *
  ******************************************************************************/
-void btm_simple_pair_complete(const RawAddress& bd_addr, uint8_t status);
+void btm_simple_pairing_complete(const RawAddress& bd_addr, uint8_t status);
 
 /*******************************************************************************
  *

@@ -723,15 +723,15 @@ struct btm_sec_update_clock_offset {
 };
 extern struct btm_sec_update_clock_offset btm_sec_update_clock_offset;
 
-// Name: btm_simple_pair_complete
+// Name: btm_simple_pairing_complete
 // Params: RawAddress bd_addr, uint8_t status
 // Return: void
-struct btm_simple_pair_complete {
+struct btm_simple_pairing_complete {
   std::function<void(const RawAddress& bd_addr, uint8_t status)> body{
           [](const RawAddress& /* bd_addr */, uint8_t /* status */) {}};
   void operator()(const RawAddress& bd_addr, uint8_t status) { body(bd_addr, status); }
 };
-extern struct btm_simple_pair_complete btm_simple_pair_complete;
+extern struct btm_simple_pairing_complete btm_simple_pairing_complete;
 
 // Name: btm_is_bond_lost
 // Params: RawAddress bd_addr

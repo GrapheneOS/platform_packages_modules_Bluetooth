@@ -96,7 +96,7 @@ struct btm_sec_rmt_name_request_complete btm_sec_rmt_name_request_complete;
 struct btm_sec_role_changed btm_sec_role_changed;
 struct btm_sec_set_peer_sec_caps btm_sec_set_peer_sec_caps;
 struct btm_sec_update_clock_offset btm_sec_update_clock_offset;
-struct btm_simple_pair_complete btm_simple_pair_complete;
+struct btm_simple_pairing_complete btm_simple_pairing_complete;
 struct btm_is_bond_lost btm_is_bond_lost;
 struct btm_reset_bond_loss_state btm_reset_bond_loss_state;
 struct is_autonomous_repairing_supported is_autonomous_repairing_supported;
@@ -395,9 +395,9 @@ void btm_sec_update_clock_offset(uint16_t handle, uint16_t clock_offset) {
   inc_func_call_count(__func__);
   test::mock::stack_btm_sec::btm_sec_update_clock_offset(handle, clock_offset);
 }
-void btm_simple_pair_complete(const RawAddress& bd_addr, uint8_t status) {
+void btm_simple_pairing_complete(const RawAddress& bd_addr, uint8_t status) {
   inc_func_call_count(__func__);
-  test::mock::stack_btm_sec::btm_simple_pair_complete(bd_addr, status);
+  test::mock::stack_btm_sec::btm_simple_pairing_complete(bd_addr, status);
 }
 bool btm_is_bond_lost(const RawAddress& bd_addr) {
   inc_func_call_count(__func__);
