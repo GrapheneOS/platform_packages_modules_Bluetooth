@@ -342,8 +342,12 @@ uint8_t bta_av_rc_create(tBTA_AV_CB* p_cb, tAVCT_ROLE role, uint8_t shdl, uint8_
   if ((!btif_av_src_sink_coexist_enabled() ||
        (btif_av_src_sink_coexist_enabled() && !btif_av_is_sink_enabled() &&
         btif_av_is_source_enabled())) &&
-      is_new_avrcp_enabled()) {
-    log::info("Skipping RC creation for the old AVRCP profile");
+      is_avrcp_target_enabled()) {
+    log::info(
+            "Skipping avrc creation role:{} coexist:{} sink_enabled:{} source_enabled:{} "
+            "avrcp_tg_enabled:{}",
+            avct_role_text(role), btif_av_src_sink_coexist_enabled(), btif_av_is_sink_enabled(),
+            btif_av_is_source_enabled(), is_avrcp_target_enabled());
     return BTA_AV_RC_HANDLE_NONE;
   }
 
@@ -2691,11 +2695,11 @@ void bta_av_dereg_comp(tBTA_AV_DATA* p_data) {
     /* remove the A2DP SDP record, if no more audio stream is left */
     if (!p_cb->reg_audio) {
       /* Only remove the SDP record if we're the ones that created it */
-      if (is_new_avrcp_enabled()) {
+      if (is_avrcp_target_enabled()) {
         log::debug(
-                "newavrcp is the owner of the AVRCP Target SDP record. Don't dereg the SDP record");
+                "bluetooth::avrcp::TG owns the AVRCP Target SDP record so will not remove record");
       } else {
-        log::debug("newavrcp is not enabled. Remove SDP record");
+        log::debug("bluetooth::avrcp::TG is not enabled so will remove AVRCP Target SDP record");
         bta_ar_dereg_avrc(UUID_SERVCLASS_AV_REMOTE_CONTROL);
       }
 

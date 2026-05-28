@@ -120,6 +120,6 @@ private:
 }  // namespace avrcp
 }  // namespace bluetooth
 
-inline bool is_new_avrcp_enabled() {
+inline bool is_avrcp_target_enabled() {
   return bluetooth::os::GetSystemPropertyBool("bluetooth.profile.avrcp.target.enabled", false);
 }

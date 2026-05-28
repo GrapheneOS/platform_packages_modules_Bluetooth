@@ -2949,7 +2949,7 @@ void bta_av_security_rej(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
 void bta_av_open_rc(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   log::debug("use_rc: {}, wait: 0x{:x} role: 0x{:x}", p_scb->use_rc, p_scb->wait, p_scb->role);
   if ((p_scb->wait & BTA_AV_WAIT_ROLE_SW_BITS) && (p_scb->q_tag == BTA_AV_Q_TAG_START)) {
-    /* waiting for role switch for some reason & the timer expires */
+    log::info("Waiting for role switch and Q-tag indicated av start");
     if (!bta_av_link_role_ok(p_scb, A2DP_SET_ONE_BIT)) {
       log::error("failed to start streaming for role management reasons!!");
       alarm_cancel(p_scb->avrc_ct_timer);
@@ -2968,7 +2968,7 @@ void bta_av_open_rc(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       bta_av_cb.rs_idx = 0;
       (*bta_av_cb.p_cback)(BTA_AV_START_EVT, &bta_av_data);
     } else {
-      /* role switch is done. continue to start streaming */
+      log::info("Role switch completed about to start streaming");
       bta_av_cb.rs_idx = 0;
       p_data->hdr.offset = BTA_AV_RS_OK;
       bta_av_start_ok(p_scb, p_data);
@@ -2978,8 +2978,9 @@ void bta_av_open_rc(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
 
   if (p_scb->use_rc || (p_scb->role & BTA_AV_ROLE_AD_ACP)) {
     if (bta_av_cb.disc) {
-      /* AVRC discover db is in use */
+      log::info("AVRC SDP discovery db is in use");
       if (p_scb->rc_handle == BTA_AV_RC_HANDLE_NONE) {
+        log::info("AVRC channel not connected so delay a bit longer");
         /* AVRC channel is not connected. delay a little bit */
         if ((p_scb->wait & BTA_AV_WAIT_ROLE_SW_BITS) == 0) {
           if (!com_android_bluetooth_flags_no_avrcp_connection_delay()) {
@@ -2993,33 +2994,37 @@ void bta_av_open_rc(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
         }
       }
     } else {
-      /* use main SM for AVRC SDP activities */
       if (btif_av_both_enable()) {
-        /* if peer is sink, it should run new avrcp */
-        if ((p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SRC) && is_new_avrcp_enabled()) {
-          log::warn("local src Using the new AVRCP Profile");
+        log::debug("Both a2dp source and sink profiles are enabled");
+        /* if peer is sink, it should run avrcp */
+        if ((p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SRC) && is_avrcp_target_enabled()) {
           if (bluetooth::avrcp::AvrcpService::Get() != nullptr) {
             bluetooth::avrcp::AvrcpService::Get()->ConnectDevice(p_scb->PeerAddress());
+            log::info("Local a2dp source connecting as avrcp target to peer:{}",
+                      p_scb->PeerAddress());
             return;
           }
         }
 
-        log::warn("local sink Using the legacy AVRCP Profile");
+        log::info("Local a2dp sink connecting as avrcp controller to peer:{}",
+                  p_scb->PeerAddress());
         bta_av_rc_disc((uint8_t)(p_scb->hdi + 1));
-
         return;
       }
-      if (btif_av_is_source_enabled() && is_new_avrcp_enabled()) {
-        log::warn("Using the new AVRCP Profile");
+      if (btif_av_is_source_enabled() && is_avrcp_target_enabled()) {
+        log::info("Local a2dp source only connecting as avrcp target to peer:{}",
+                  p_scb->PeerAddress());
         bluetooth::avrcp::AvrcpService::Get()->ConnectDevice(p_scb->PeerAddress());
       } else {
+        log::info("Local a2dp sink only connecting as avrcp controller to peer:{}",
+                  p_scb->PeerAddress());
         bta_av_rc_disc((uint8_t)(p_scb->hdi + 1));
       }
     }
   } else {
+    log::debug("use_rc:{} BTA_AV_ROLE_AD_ACP:{}", p_scb->use_rc, p_scb->role & BTA_AV_ROLE_AD_ACP);
     if (BTA_AV_RC_HANDLE_NONE != p_scb->rc_handle) {
-      /* the open API said that this handle does not want a RC connection.
-       * disconnect it now */
+      log::info("Peer does not have RC connection closing avrc peer:{}", p_scb->PeerAddress());
       AVRC_Close(p_scb->rc_handle);
     }
   }

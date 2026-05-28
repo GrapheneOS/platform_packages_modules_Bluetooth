@@ -514,9 +514,9 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
 
         // Add target record for
         // a) A2DP sink profile. or
-        // b) A2DP source profile only if new avrcp service is disabled.
+        // b) A2DP source profile only if avrcp target service is disabled.
         if (profile_initialized == UUID_SERVCLASS_AUDIO_SINK ||
-            (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE && !is_new_avrcp_enabled())) {
+            (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE && !is_avrcp_target_enabled())) {
           if (avrcp_controller_absolute_volume_enabled()) {
             bta_ar_reg_avrc(UUID_SERVCLASS_AV_REM_CTRL_TARGET, "AV Remote Control Target", "",
                             p_bta_av_cfg->avrc_tg_cat, bta_av_cb.features & BTA_AV_FEAT_BROWSE,
@@ -652,15 +652,15 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
           bta_av_rc_create(&bta_av_cb, AVCT_ROLE_ACCEPTOR, 0, BTA_AV_NUM_LINKS + 1);
         }
         // Add control record for sink profile.
-        // Also adds control record for source profile when new avrcp service is not enabled.
+        // Also adds control record for source profile when avrcp target service is not enabled.
         if (profile_initialized == UUID_SERVCLASS_AUDIO_SINK ||
-            (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE && !is_new_avrcp_enabled())) {
+            (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE && !is_avrcp_target_enabled())) {
           uint16_t control_version = AVRC_GetControlProfileVersion();
           /* Create an SDP record as AVRC CT. We create 1.3 for SOURCE
            * because we rely on feature bits being scanned by external
            * devices more than the profile version itself.
            */
-          if (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE && !is_new_avrcp_enabled()) {
+          if (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE && !is_avrcp_target_enabled()) {
             control_version = AVRC_REV_1_3;
           }
           if (!btif_av_src_sink_coexist_enabled() &&
