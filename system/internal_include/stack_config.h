@@ -20,9 +20,8 @@
 
 #include <string>
 
-#include "btcore/include/module.h"
-
-static const char STACK_CONFIG_MODULE[] = "stack_config_module";
+void stack_config_init(void);
+void stack_config_clean_up(void);
 
 typedef struct {
   bool (*get_pts_avrcp_test)(void);

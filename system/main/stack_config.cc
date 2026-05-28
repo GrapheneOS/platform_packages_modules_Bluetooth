@@ -58,8 +58,7 @@ static std::unique_ptr<config_t> config;
 }  // namespace
 
 // Module lifecycle functions
-
-static future_t* init() {
+void stack_config_init(void) {
 // TODO(armansito): Find a better way than searching by a hardcoded path.
 #if defined(TARGET_FLOSS)
   const char* path = "/etc/bluetooth/bt_stack.conf";
@@ -70,28 +69,16 @@ static future_t* init() {
 #endif  // defined(__ANDROID__)
   log::assert_that(path != NULL, "assert failed: path != NULL");
 
-  log::info("attempt to load stack conf from {}", path);
+  log::info("Attempt to load stack conf from {}", path);
 
   config = config_new(path);
   if (!config) {
-    log::info("file >{}< not found", path);
+    log::info("File >{}< not found", path);
     config = config_new_empty();
   }
-
-  return future_new_immediate(FUTURE_SUCCESS);
 }
 
-static future_t* clean_up() {
-  config.reset();
-  return future_new_immediate(FUTURE_SUCCESS);
-}
-
-EXPORT_SYMBOL extern const module_t stack_config_module = {.name = STACK_CONFIG_MODULE,
-                                                           .init = init,
-                                                           .start_up = NULL,
-                                                           .shut_down = NULL,
-                                                           .clean_up = clean_up,
-                                                           .dependencies = {NULL}};
+void stack_config_clean_up(void) { config.reset(); }
 
 // Interface functions
 static bool get_pts_avrcp_test(void) {
