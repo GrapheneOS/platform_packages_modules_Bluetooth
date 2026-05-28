@@ -66,14 +66,14 @@ struct future_t;
 
 typedef bool (*compare_func)(const entry_t& first, const entry_t& second);
 
-extern enum ConfigSource device_iot_config_source;
+inline enum ConfigSource device_iot_config_source = NOT_LOADED;
 
-extern int device_iot_config_devices_loaded;
-extern char device_iot_config_time_created[TIME_STRING_LENGTH];
+inline int device_iot_config_devices_loaded = -1;
+inline char device_iot_config_time_created[TIME_STRING_LENGTH];
 
-extern std::mutex config_lock;  // protects operations on |config|.
-extern std::unique_ptr<config_t> config;
-extern alarm_t* config_timer;
+inline std::mutex config_lock;  // protects operations on |config|.
+inline std::unique_ptr<config_t> config;
+inline alarm_t* config_timer;
 
 // config_lock is used by the callee in the following methods
 future_t* device_iot_config_module_init(void);
