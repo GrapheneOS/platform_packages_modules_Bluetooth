@@ -450,6 +450,10 @@ public class AdapterProperties {
 
     boolean setDiscoverableTimeout(int timeout) {
         synchronized (mObject) {
+            if (mDiscoverableTimeout == timeout) {
+                Log.d(TAG, "setDiscoverableTimeout(" + timeout + "): value is already set");
+                return true;
+            }
             return mService.getNative()
                     .setAdapterProperty(
                             AbstractionLayer.BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT,
@@ -887,8 +891,6 @@ public class AdapterProperties {
             mProfilesConnected = 0;
             mProfilesConnecting = 0;
             mProfilesDisconnecting = 0;
-            // This keeps NV up-to date on first-boot after flash.
-            setDiscoverableTimeout(mDiscoverableTimeout);
         }
     }
 
