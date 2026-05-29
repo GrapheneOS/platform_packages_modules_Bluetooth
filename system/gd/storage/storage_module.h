@@ -49,8 +49,6 @@ class StorageModule {
 public:
   static const std::string kInfoSection;
   static const std::string kFileSourceProperty;
-  static const std::string kTimeCreatedProperty;
-  static const std::string kTimeCreatedFormat;
 
   static const std::string kAdapterSection;
 

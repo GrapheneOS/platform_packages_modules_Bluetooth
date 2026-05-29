@@ -123,21 +123,6 @@ protected:
   std::filesystem::path temp_config_;
 };
 
-TEST_F(StorageModuleTest, empty_config_no_op_test) {
-  storage_ = std::unique_ptr<StorageModule>(
-          new StorageModule(handler_, temp_config_.string(), kTestConfigSaveDelay,
-                            kTestTempDevicesCapacity, false, false));
-  storage_.reset();
-
-  // Verify states after test
-  ASSERT_TRUE(std::filesystem::exists(temp_config_));
-
-  // Verify config after test
-  auto config = LegacyConfigFile::FromPath(temp_config_.string()).Read(kTestTempDevicesCapacity);
-  ASSERT_TRUE(config);
-  ASSERT_TRUE(config->HasSection(StorageModule::kInfoSection));
-}
-
 static const std::string kReadTestConfig =
         "[Info]\n"
         "TimeCreated = 2020-05-20 01:20:56\n"
@@ -285,13 +270,13 @@ TEST_F(StorageModuleTest, changed_config_causes_a_write) {
   ASSERT_TRUE(std::filesystem::exists(temp_config_));
 }
 
-TEST_F(StorageModuleTest, no_config_causes_a_write) {
+TEST_F(StorageModuleTest, startModule_onEmptyConfig_noWriteOnDisk) {
   storage_ = std::unique_ptr<StorageModule>(
           new StorageModule(handler_, temp_config_.string(), kTestConfigSaveDelay,
                             kTestTempDevicesCapacity, false, false));
   storage_.reset();
 
-  ASSERT_TRUE(std::filesystem::exists(temp_config_));
+  ASSERT_FALSE(std::filesystem::exists(temp_config_));
 }
 
 }  // namespace bluetooth::storage

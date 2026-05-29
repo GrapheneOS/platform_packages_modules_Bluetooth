@@ -42,7 +42,6 @@
 #define TEMPORARY_SECTION_CAPACITY 10000
 
 #define INFO_SECTION "Info"
-#define FILE_TIMESTAMP "TimeCreated"
 #define FILE_SOURCE "FileSource"
 #define TIME_STRING_LENGTH sizeof("YYYY-MM-DD HH:MM:SS")
 #define DISABLED "disabled"

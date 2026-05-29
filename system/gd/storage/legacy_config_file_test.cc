@@ -99,7 +99,6 @@ TEST(LegacyConfigFileTest, read_test) {
 static const std::string kWriteTestConfig =
         "[Info]\n"
         "FileSource = Empty\n"
-        "TimeCreated = \n"
         "\n"
         "[Adapter]\n"
         "Address = 01:02:03:ab:cd:ef\n"
@@ -115,7 +114,6 @@ TEST(LegacyConfigFileTest, write_test) {
 
   ConfigCache config(100, Device::kLinkKeyProperties);
   config.SetProperty("Info", "FileSource", "Empty");
-  config.SetProperty("Info", "TimeCreated", "");
   config.SetProperty(BTIF_STORAGE_SECTION_ADAPTER, BTIF_STORAGE_KEY_ADDRESS, "01:02:03:ab:cd:ef");
   config.SetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME, "hello world");
   config.SetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_LINK_KEY,

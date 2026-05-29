@@ -54,9 +54,6 @@ const std::string kConfigFilePrefix = "bt_config-origin";
 const std::string kConfigFileHash = "hash";
 
 const std::string StorageModule::kInfoSection = BTIF_STORAGE_SECTION_INFO;
-const std::string StorageModule::kTimeCreatedProperty = "TimeCreated";
-const std::string StorageModule::kTimeCreatedFormat = "%Y-%m-%d %H:%M:%S";
-
 const std::string StorageModule::kAdapterSection = BTIF_STORAGE_SECTION_ADAPTER;
 
 struct StorageModule::impl {
@@ -95,27 +92,14 @@ StorageModule::StorageModule(os::Handler* handler, std::string config_file_path,
     LegacyConfigFile::FromPath(config_file_path_).Delete();
   }
   auto config = LegacyConfigFile::FromPath(config_file_path_).Read(temp_devices_capacity_);
-  bool save_needed = false;
   if (!config || !config->HasSection(kAdapterSection)) {
     log::warn("Failed to load config at {}; creating new empty ones", config_file_path_);
     config.emplace(temp_devices_capacity_, Device::kLinkKeyProperties);
-
-    // Set config file creation timestamp
-    std::stringstream ss;
-    auto now = std::chrono::system_clock::now();
-    auto now_time_t = std::chrono::system_clock::to_time_t(now);
-    ss << std::put_time(std::localtime(&now_time_t), kTimeCreatedFormat.c_str());
-    config->SetProperty(kInfoSection, kTimeCreatedProperty, ss.str());
-    save_needed = true;
   }
   pimpl_ = std::make_unique<impl>(handler_, std::move(config.value()), temp_devices_capacity_);
   pimpl_->cache_.SetPersistentConfigChangedCallback(
           [this] { handler_->CallOn(this, &StorageModule::SaveDelayed); });
   pimpl_->cache_.FixDeviceTypeInconsistencies();
-
-  if (save_needed) {
-    SaveDelayed();
-  }
 
   log::verbose("Storage module started !!");
 }
