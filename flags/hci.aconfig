@@ -10,3 +10,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hci_le_read_all_supported_features"
+    namespace: "bluetooth"
+    description: "LE Read All Supported Features command support"
+    bug: "517929277"
+}
