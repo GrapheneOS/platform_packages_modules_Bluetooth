@@ -1,3 +1,9 @@
 package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
+flag {
+  name: "concurrent_service_discovery"
+  namespace: "bluetooth"
+  description: "Modify bta_dm_disc to enable concurrent service discoveries & retries"
+  bug: "517821180"
+}
