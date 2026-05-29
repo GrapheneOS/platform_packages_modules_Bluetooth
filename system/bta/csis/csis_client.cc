@@ -2137,6 +2137,10 @@ public:
     }
 
     DoDisconnectCleanUp(device);
+
+    if (isCsisServerSafe(device)) {
+      StartOpportunisticConnect(device->addr);
+    }
   }
 
   void OnGattServiceSearchComplete(tCONN_ID conn_id, tGATT_STATUS status) {

@@ -813,6 +813,23 @@ TEST_F(CsisClientTest, test_connect_after_remove) {
   TestAppUnregister();
 }
 
+TEST_F(CsisClientTest, test_connect_disconnect_autoconnect) {
+  /* Scenario:
+   1. Connect CSIS
+   2. Disconnected by APP
+   3. Verify opportunistic connect is scheduled
+   */
+
+  TestAppRegister();
+  TestConnect(test_address);
+  InjectConnectedEvent(test_address, 1);
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_OPPORTUNISTIC));
+  InjectDisconnectedEvent(test_address, 1, GATT_CONN_TERMINATE_LOCAL_HOST);
+  Mock::VerifyAndClearExpectations(&gatt_interface);
+  TestAppUnregister();
+}
+
 TEST_F(CsisClientTest, test_discovery_csis_found) {
   SetSampleDatabaseCsis(1, 1);
   TestAppRegister();
