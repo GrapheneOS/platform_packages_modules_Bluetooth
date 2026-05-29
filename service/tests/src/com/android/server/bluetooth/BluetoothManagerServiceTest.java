@@ -102,7 +102,6 @@ import platform.test.runner.parameterized.Parameters;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.IntStream;
 
 @RunWith(ParameterizedAndroidJunit4.class)
 public class BluetoothManagerServiceTest {
@@ -271,6 +270,10 @@ public class BluetoothManagerServiceTest {
 
     @After
     public void tearDown() {
+        Message msg;
+        while ((msg = mLooper.nextMessage()) != null) {
+            Log.e("BluetoothManagerServiceTest", "Message queued: " + msg);
+        }
         IpcDataCache.setCacheTestMode(false);
         BluetoothAdapterState.disableCacheForTesting = false;
     }
@@ -309,15 +312,17 @@ public class BluetoothManagerServiceTest {
         msg.getTarget().dispatchMessage(msg);
     }
 
-    private void discardMessage(int... what) {
-        IntStream.of(what)
-                .forEach(
-                        w -> {
-                            Message msg = mLooper.nextMessage();
-                            assertThat(msg).isNotNull();
-                            assertThat(msg.what).isEqualTo(w);
-                            // Drop the message
-                        });
+    // Verify the recovery process is started, but don't run it to not bloat the test
+    private void discardRestartAfter(Duration delay) {
+        // Being too early is as bad as being too late. Check strict enforcement of timing
+        mLooper.moveTimeForward(delay.toMillis() - 1);
+        assertThat(mLooper.nextMessage()).isNull();
+        mLooper.moveTimeForward(1);
+
+        // Check the message is here... and drop it
+        Message msg = mLooper.nextMessage();
+        assertThat(msg).isNotNull();
+        assertThat(msg.what).isEqualTo(MESSAGE_RESTART_BLUETOOTH_SERVICE);
     }
 
     @Test
@@ -336,7 +341,7 @@ public class BluetoothManagerServiceTest {
     }
 
     @Test
-    public void enable_bindFailure_removesTimeoutAndStaysOff() throws Exception {
+    public void enable_bindFailure_attemptRecovery() throws Exception {
         doReturn(false).when(mContext).bindServiceAsUser(any(), any(), anyInt(), any());
         mManagerService.enableBle("enable_bindFailure_removesTimeout", mBleBinder);
         verifyBleStateIntentSent(State.OFF, State.BLE_TURNING_ON);
@@ -344,6 +349,8 @@ public class BluetoothManagerServiceTest {
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.OFF);
 
         assertThat(mManagerService.getState()).isEqualTo(State.OFF);
+
+        discardRestartAfter(SERVICE_RESTART_DELAY);
 
         endTest();
     }
@@ -361,8 +368,8 @@ public class BluetoothManagerServiceTest {
         mInOrder.verify(mContext).unbindService(any());
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.OFF);
 
-        mLooper.moveTimeForward(120_000);
-        discardMessage(MESSAGE_RESTART_BLUETOOTH_SERVICE); // verify recovery process is started
+        // Increased delay for message due to previous timeout issue
+        discardRestartAfter(SERVICE_RESTART_DELAY.multipliedBy(10));
 
         endTest();
     }
@@ -379,8 +386,8 @@ public class BluetoothManagerServiceTest {
         mInOrder.verify(mContext).unbindService(any());
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.OFF);
 
-        mLooper.moveTimeForward(120_000);
-        discardMessage(MESSAGE_RESTART_BLUETOOTH_SERVICE); // verify recovery process is started
+        // Increased delay for message due to previous timeout issue
+        discardRestartAfter(SERVICE_RESTART_DELAY.multipliedBy(10));
 
         endTest();
     }
@@ -597,18 +604,17 @@ public class BluetoothManagerServiceTest {
         btCallback.onBluetoothStateChange(State.BLE_TURNING_ON, State.BLE_ON);
         syncHandler(MESSAGE_BLUETOOTH_STATE_CHANGE);
 
-        // Bluetooth is still OFF and doesn't crash
+        // Despite late state change callback, Bluetooth is still OFF
         assertThat(mManagerService.getState()).isEqualTo(State.OFF);
 
-        mLooper.moveTimeForward(120_000);
-        discardMessage(MESSAGE_RESTART_BLUETOOTH_SERVICE);
+        discardRestartAfter(SERVICE_RESTART_DELAY);
 
         endTest();
     }
 
     @Test
-    public void crash_whenOn_goesToOffCorrectly_withBleOnWhenTurningOffFlagOn() throws Exception {
-        mManagerService.enable(0, "crash_whenOn_goesToOffCorrectly_withBleOnWhenTurningOffFlagOn");
+    public void crash_whenOn_goesToOffCorrectly() throws Exception {
+        mManagerService.enable(0, "crash_whenOn_goesToOffCorrectly");
 
         // Manually perform transition to ON to get the ServiceConnection
         var serviceConnection = acceptBluetoothBinding();
@@ -649,8 +655,7 @@ public class BluetoothManagerServiceTest {
         assertThat(mManagerService.getState()).isEqualTo(State.OFF);
 
         // Verify recovery is scheduled
-        mLooper.moveTimeForward(120_000);
-        discardMessage(MESSAGE_RESTART_BLUETOOTH_SERVICE);
+        discardRestartAfter(SERVICE_RESTART_DELAY);
 
         endTest();
     }
@@ -784,6 +789,9 @@ public class BluetoothManagerServiceTest {
         ExtendedMockito.verify(() -> BluetoothProperties.factory_reset(true));
 
         transition_onToOff(btCallback);
+
+        // Should restart immediately, without waiting for recovery
+
         transition_offToOn();
         assertThat(mManagerService.getState()).isEqualTo(State.ON);
 
@@ -1232,6 +1240,9 @@ public class BluetoothManagerServiceTest {
         btCallback.onBluetoothStateChange(State.BLE_TURNING_OFF, State.OFF);
         transition_bleTurningOffToOff();
 
+        mLooper.moveTimeForward(SERVICE_RESTART_DELAY.toMillis());
+        syncHandler(MESSAGE_RESTART_BLUETOOTH_SERVICE);
+
         transition_offToOn(); // reaching OFF when mEnable is true
         assertThat(mManagerService.getState()).isEqualTo(State.ON);
 
@@ -1240,10 +1251,13 @@ public class BluetoothManagerServiceTest {
 
     @Test
     public void timeout_whenBrEdrTurningOnWithBleApp_verifyTurnOffAndRetry() throws Exception {
-        mManagerService.enable(0, "timeout_whenBrEdrTurningOnWithBleApp_verifyTurnOffAndRetry");
-        IBluetoothCallback btCallback = transition_offToBleOn();
         mManagerService.enableBle(
                 "timeout_whenBrEdrTurningOnWithBleApp_verifyTurnOffAndRetry", mBleBinder);
+        IBluetoothCallback btCallback = transition_offToBleOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.BLE_ON);
+
+        mManagerService.enable(0, "timeout_whenBrEdrTurningOnWithBleApp_verifyTurnOffAndRetry");
+
         mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
@@ -1256,13 +1270,14 @@ public class BluetoothManagerServiceTest {
         verifyBleStateIntentSent(State.TURNING_ON, State.TURNING_OFF);
         verifyStateIntentSent(State.TURNING_ON, State.TURNING_OFF);
 
-        // Because of graceful disable, it should immediately call onToBleOn
-        // and then go through the full off transition.
         btCallback.onBluetoothStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
         transition_turningOffToBleTurningOff();
 
         btCallback.onBluetoothStateChange(State.BLE_TURNING_OFF, State.OFF);
         transition_bleTurningOffToOff();
+
+        mLooper.moveTimeForward(SERVICE_RESTART_DELAY.toMillis());
+        syncHandler(MESSAGE_RESTART_BLUETOOTH_SERVICE);
 
         transition_offToOn(); // reaching OFF when mEnable is true
         assertThat(mManagerService.getState()).isEqualTo(State.ON);

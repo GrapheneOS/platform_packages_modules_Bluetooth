@@ -156,7 +156,7 @@ public class BluetoothManagerService {
     private final TimeProvider mTimeProvider;
 
     private final BluetoothAdapterState mState = new BluetoothAdapterState();
-    private final List<Long> mCrashTimestamps = new ArrayList<>();
+    private final List<Instant> mCrashTimestamps = new ArrayList<>();
     private final RemoteCallbackList<IBluetoothManagerCallback> mCallbacks =
             new RemoteCallbackList<>();
     @VisibleForTesting final BluetoothHandler mHandler;
@@ -434,6 +434,7 @@ public class BluetoothManagerService {
             mActiveLogs.add(reason, false);
             bleTurningOnToOff();
         }
+        mHandler.removeMessages(MESSAGE_RESTART_BLUETOOTH_SERVICE);
     }
 
     private void handleAirplaneModeChanged(boolean isAirplaneModeOn) {
@@ -1245,29 +1246,12 @@ public class BluetoothManagerService {
                         break;
                     }
                     bluetoothStateChangeHandler(prevState, newState);
-                    // handle error state transition case from TURNING_ON to OFF
-                    // unbind and rebind bluetooth service and enable bluetooth
-                    if ((prevState == State.BLE_TURNING_ON) && (newState == State.OFF) && mEnable) {
-                        recoverBluetoothServiceFromError(false);
+                    if (prevState == State.TURNING_ON && newState == State.TURNING_OFF) {
+                        Log.e(TAG, "Unexpected transition from TURNING_ON to TURNING_OFF");
+                        addCrashLog();
+                        mActiveLogs.add(ENABLE_DISABLE_REASON_CRASH, false);
                     }
-                    if ((prevState == State.TURNING_ON) && (newState == State.BLE_ON) && mEnable) {
-                        recoverBluetoothServiceFromError(true);
-                    }
-                    // If we tried to enable BT while BT was in the process of shutting down,
-                    // wait for the BT process to fully tear down and then force a restart here.
-                    if (prevState == State.BLE_TURNING_OFF && newState == State.OFF) {
-                        if (mHandler.hasMessages(0, ON_AIRPLANE_MODE_CHANGED_TOKEN)) {
-                            mHandler.removeCallbacksAndMessages(ON_AIRPLANE_MODE_CHANGED_TOKEN);
-                            Log.d(TAG, "Handling delayed airplane mode event");
-                            handleAirplaneModeChanged(mAirplaneModeController.isOnForUser());
-                        }
-                        // When performing FactoryReset, we currently depend on this to restart
-                        if (mEnable && !isBinding()) {
-                            Log.d(TAG, "Entering State.OFF but mEnable is true; restarting");
-                            handleRestartMessage();
-                        }
-                    }
-                    if (newState == State.ON || newState == State.BLE_ON) {
+                    if (newState == State.ON || (newState == State.BLE_ON && !mEnable)) {
                         // bluetooth is working, reset the counter
                         if (mRetryCounter != 0) {
                             Log.i(TAG, "Bluetooth is recovered from error");
@@ -1283,12 +1267,8 @@ public class BluetoothManagerService {
                         break;
                     }
 
-                    // log the unexpected crash
                     addCrashLog();
                     mActiveLogs.add(ENABLE_DISABLE_REASON_CRASH, false);
-                    if (mEnable) {
-                        prepareRestartMessage(false);
-                    }
 
                     sendBluetoothServiceDownCallback();
 
@@ -1311,11 +1291,13 @@ public class BluetoothManagerService {
                 case MESSAGE_TIMEOUT_BIND -> {
                     Log.e(TAG, "TIMEOUT_BIND: Impossible to bind to Bluetooth service");
                     mContext.unbindService(mConnection);
-                    bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
-                    mHandler.removeMessages(MESSAGE_BLUETOOTH_SERVICE_CONNECTED);
+                    addCrashLog();
+                    mActiveLogs.add(ENABLE_DISABLE_REASON_CRASH, false);
                     if (mEnable) {
                         prepareRestartMessage(true);
                     }
+                    bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
+                    mHandler.removeMessages(MESSAGE_BLUETOOTH_SERVICE_CONNECTED);
                 }
 
                 default -> {} // Nothing to do
@@ -1327,13 +1309,31 @@ public class BluetoothManagerService {
         return mHandler.hasMessages(MESSAGE_TIMEOUT_BIND);
     }
 
-    private void prepareRestartMessage(boolean recoverFromTimeout) {
-        mEnable = false;
+    // return true if a crash was logged during the last minute
+    private boolean hasRecentCrash() {
+        if (mCrashTimestamps.isEmpty()) {
+            return false;
+        }
 
+        Instant lastCrashTime = mCrashTimestamps.get(mCrashTimestamps.size() - 1);
+        Instant oneMinuteAgo = Instant.now().minus(Duration.ofMinutes(1));
+
+        return oneMinuteAgo.isBefore(lastCrashTime);
+    }
+
+    private void prepareRestartMessage(boolean recoverFromTimeout) {
         mRetryCounter++;
         if (mRetryCounter > MAX_ERROR_RESTART_RETRIES) {
+            Log.e(TAG, "Reached maximum retry to restart Bluetooth! Clear internal state");
+            mBleAppManager.clearBleApps();
             resetAdapter();
-            Log.e(TAG, "Reached maximum retry to restart Bluetooth!");
+            return;
+        }
+
+        if (!recoverFromTimeout && mRetryCounter == 1 && !hasRecentCrash()) {
+            // Allows fast restart for normal scenario (factoryReset, fast toggle... aka non-crash)
+            Log.e(TAG, "Recovery #" + mRetryCounter + " scheduled immediately");
+            handleRestartMessage();
             return;
         }
 
@@ -1341,8 +1341,7 @@ public class BluetoothManagerService {
         if (mRetryCounter > MAX_ERROR_RESTART_RETRIES / 2) {
             // Last attempts should leave way more time
             delay = delay.multipliedBy(10);
-        }
-        if (recoverFromTimeout) {
+        } else if (recoverFromTimeout) {
             // Leave more time to recover when it come from a timeout, to not add load on an already
             // performance limited device.
             // This should also give enough time to terminate the Bluetooth process and make sure it
@@ -1356,8 +1355,14 @@ public class BluetoothManagerService {
 
     private void handleRestartMessage() {
         // Enable without persisting the setting as it doesn't change when Bluetooth restarts
-        mEnable = true;
-        mActiveLogs.add(ENABLE_DISABLE_REASON_RESTARTED, true);
+        if (!mEnable && mBleAppManager.isBleAppPresent()) {
+            mActiveLogs.add(ENABLE_DISABLE_REASON_RESTARTED, true, mBleAppManager.toString(), true);
+        } else if (mEnable) {
+            mActiveLogs.add(ENABLE_DISABLE_REASON_RESTARTED, true);
+        } else {
+            Log.e(TAG, "handleRestartMessage but should be off. Discarding");
+            return;
+        }
         bindToAdapterService();
     }
 
@@ -1469,9 +1474,9 @@ public class BluetoothManagerService {
         if (!mContext.bindServiceAsUser(intent, mConnection, bindFlags, mUser)) {
             Log.e(TAG, "bindToAdapterService: Fail to bind intent=" + intent);
             mContext.unbindService(mConnection);
-            bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
-            mBleAppManager.clearBleApps();
+            addCrashLog();
             mActiveLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false);
+            bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
             return;
         }
 
@@ -1531,9 +1536,9 @@ public class BluetoothManagerService {
         if (!mContext.bindServiceAsUser(intent, mConnection, flags, mUser)) {
             Log.e(TAG, "Fail to bind intent=" + intent);
             mContext.unbindService(mConnection);
-            bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
-            mBleAppManager.clearBleApps();
+            addCrashLog();
             mActiveLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false);
+            bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
             return;
         }
 
@@ -1719,15 +1724,26 @@ public class BluetoothManagerService {
             UserHandle nextUser = mPendingUser;
             mPendingUser = null;
             executeUserSwitch(nextUser);
+            mHandler.removeMessages(MESSAGE_RESTART_BLUETOOTH_SERVICE);
             return;
         }
 
-        if (prevState != State.BLE_TURNING_OFF) {
-            Log.d(TAG, header + "Invalid previous state: " + State.$.toString(prevState));
-            return;
+        if (mHandler.hasMessages(0, ON_AIRPLANE_MODE_CHANGED_TOKEN)) {
+            mHandler.removeCallbacksAndMessages(ON_AIRPLANE_MODE_CHANGED_TOKEN);
+            Log.d(TAG, header + "Handling delayed airplane mode event");
+            handleAirplaneModeChanged(mAirplaneModeController.isOnForUser());
         }
         if (mHandler.hasMessages(MESSAGE_RESTART_BLUETOOTH_SERVICE)) {
             Log.d(TAG, header + "Skipped since a restart is already scheduled");
+            return;
+        }
+        if (mEnable) {
+            Log.d(TAG, header + "Entering State.OFF but mEnable is true. Preparing restart");
+            prepareRestartMessage(false);
+            return;
+        }
+        if (prevState != State.BLE_TURNING_OFF) {
+            Log.d(TAG, header + "Invalid previous state: " + State.$.toString(prevState));
             return;
         }
         if (!mBleAppManager.isBleAppPresent()) {
@@ -1818,58 +1834,11 @@ public class BluetoothManagerService {
     }
 
     private void addCrashLog() {
-        synchronized (mCrashTimestamps) {
-            if (mCrashTimestamps.size() == CRASH_LOG_MAX_SIZE) {
-                mCrashTimestamps.remove(0);
-            }
-            mCrashTimestamps.add(System.currentTimeMillis());
-            mCrashes++;
+        if (mCrashTimestamps.size() == CRASH_LOG_MAX_SIZE) {
+            mCrashTimestamps.remove(0);
         }
-    }
-
-    private void recoverBluetoothServiceFromError(boolean clearBle) {
-        Log.e(TAG, "recoverBluetoothServiceFromError");
-        boolean repeatAirplaneRunnable = false;
-
-        // 0 means we are matching unset `what` since we are using a token instead
-        if (mHandler.hasMessages(0, ON_AIRPLANE_MODE_CHANGED_TOKEN)) {
-            mHandler.removeCallbacksAndMessages(ON_AIRPLANE_MODE_CHANGED_TOKEN);
-            repeatAirplaneRunnable = true;
-        }
-
-        if (mAdapter != null) {
-            try {
-                mAdapter.unregisterCallback(mBluetoothCallback);
-            } catch (RemoteException e) {
-                Log.e(TAG, "Unable to unregister", e);
-            }
-        }
-
-        Log.d(TAG, "Force sleep 500 ms for recovering from error");
-        SystemClock.sleep(500);
-
-        // disable
-        mActiveLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false);
-        onToBleOn();
-
-        waitForState(State.OFF);
-
-        sendBluetoothServiceDownCallback();
-
-        resetAdapter();
-
-        mHandler.removeMessages(MESSAGE_BLUETOOTH_STATE_CHANGE);
-        mState.set(State.OFF);
-
-        if (clearBle) {
-            mBleAppManager.clearBleApps();
-        }
-
-        prepareRestartMessage(false);
-
-        if (repeatAirplaneRunnable) {
-            onAirplaneModeChanged(mAirplaneModeController.isOnForUser());
-        }
+        mCrashTimestamps.add(Instant.now());
+        mCrashes++;
     }
 
     void dump(FileDescriptor fd, PrintWriter writer, String[] args) {
@@ -1890,10 +1859,10 @@ public class BluetoothManagerService {
         writer.println("");
 
         writer.println("Bluetooth crashed " + mCrashes + " time" + (mCrashes == 1 ? "" : "s"));
-        if (mCrashes == CRASH_LOG_MAX_SIZE) {
-            writer.println("(last " + CRASH_LOG_MAX_SIZE + ")");
+        if (mCrashes >= CRASH_LOG_MAX_SIZE) {
+            writer.println("Only showing the last " + CRASH_LOG_MAX_SIZE);
         }
-        for (Long time : mCrashTimestamps) {
+        for (Instant time : mCrashTimestamps) {
             writer.println("  " + Log.timeToStringWithZone(time));
         }
 
