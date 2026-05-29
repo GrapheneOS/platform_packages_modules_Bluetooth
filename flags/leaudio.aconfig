@@ -212,6 +212,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_peripheral_mcp_ccd_configuration"
+    namespace: "bluetooth"
+    description: "Discover and configure CCCD descriptors for Media Control Profile"
+    bug: "517812937"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_improve_switching_le_audio_devices"
     namespace: "bluetooth"
     description: "Decreasing time when switching between leAudio devices"
