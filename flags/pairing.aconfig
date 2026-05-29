@@ -321,3 +321,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "separate_smp_encryption_request"
+    namespace: "bluetooth"
+    description: "Separate interface for SMP encryption request in peripheral role"
+    bug: "517349781"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
