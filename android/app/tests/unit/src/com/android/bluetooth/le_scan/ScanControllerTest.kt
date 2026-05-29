@@ -47,6 +47,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.ActionOnDeathRecipient
 import com.android.bluetooth.R
 import com.android.bluetooth.TestLooper
+import com.android.bluetooth.anyScannerId
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
@@ -708,23 +709,17 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
     @Test
     fun flushPendingBatchResults() {
-        val app = addScannerApp(scannerId = TEST_SCANNER_ID)
-        val client = ScanClient(app)
-        doReturn(setOf(client)).whenever(scanManager).batchScanQueue
+        val callback = mock<IScannerCallback>()
+        val app = addScannerApp(callback = callback)
 
-        scanController.flushPendingBatchResults(TEST_SCANNER_ID)
-        verify(scanManager).flushBatchScanResults(client)
+        scanController.flushPendingBatchResults(callback)
+        verify(scanManager).flushBatchScanResults(app.scannerId)
     }
 
     @Test
     fun flushPendingBatchResults_clientNotFound() {
-        // Setup so that no client is found
-        doReturn(setOf<ScanClient>()).whenever(scanManager).batchScanQueue
-
-        scanController.flushPendingBatchResults(TEST_SCANNER_ID)
-
-        // Verify that flush is not called.
-        verify(scanManager, never()).flushBatchScanResults(any())
+        scanController.flushPendingBatchResults(mock<IScannerCallback>())
+        verify(scanManager, never()).flushBatchScanResults(anyScannerId())
     }
 
     @Test

@@ -772,7 +772,7 @@ constructor(
 
     fun onBatchScanThresholdCrossed(scannerId: ScannerId) = enforceThread {
         Log.d(TAG, "onBatchScanThresholdCrossed($scannerId)")
-        flushPendingBatchResults(scannerId)
+        scanManager.flushBatchScanResults(scannerId)
     }
 
     fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = enforceThread {
@@ -1135,17 +1135,8 @@ constructor(
     fun flushPendingBatchResults(callback: IScannerCallback) = enforceThread {
         val app = scannerMap.findApp(callback)
         if (app != null) {
-            flushPendingBatchResults(app.scannerId)
+            scanManager.flushBatchScanResults(app.scannerId)
         }
-    }
-
-    fun flushPendingBatchResults(scannerId: ScannerId) = enforceThread {
-        val client = scanManager.batchScanQueue.find { it.scannerId == scannerId }
-        if (client == null) {
-            Log.e(TAG, "flushPendingBatchResults(): Unexpectedly cannot find client for $scannerId")
-            return
-        }
-        scanManager.flushBatchScanResults(client)
     }
 
     fun stopScanAndUnregister(callback: IScannerCallback) = enforceThread {

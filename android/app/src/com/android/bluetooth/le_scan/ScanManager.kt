@@ -405,7 +405,16 @@ constructor(
         stopScan(client)
     }
 
-    fun flushBatchScanResults(client: ScanClient) {
+    fun flushBatchScanResults(scannerId: ScannerId) {
+        val client = batchClients.find { it.scannerId == scannerId }
+        if (client == null) {
+            Log.e(TAG, "flushBatchScanResults(): Unexpectedly cannot find client for $scannerId")
+            return
+        }
+        flushBatchResults(client)
+    }
+
+    private fun flushBatchScanResults(client: ScanClient) {
         Log.d(TAG, "flushBatchScanResults($client)")
         if (!batchClients.contains(client)) {
             Log.d(TAG, "There is no batch scan client to flush for $client")
