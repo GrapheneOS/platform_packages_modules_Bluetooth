@@ -140,12 +140,12 @@ class AppScanStatsTest {
                 timeProvider,
             )
 
-        val app1 = mock<ScannerApp>()
+        val app1 = mock<ScannerApp.Registered>()
         doReturn(101).whenever(app1).scannerId
         doReturn(UUID.randomUUID()).whenever(app1).uuid
         doReturn("appTag1").whenever(app1).attributionTag
 
-        val app2 = mock<ScannerApp>()
+        val app2 = mock<ScannerApp.Registered>()
         doReturn(102).whenever(app2).scannerId
         doReturn(UUID.randomUUID()).whenever(app2).uuid
         doReturn(null).whenever(app2).attributionTag

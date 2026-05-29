@@ -161,7 +161,7 @@ class BatchScanThrottlerTest {
 
     private fun createBatchScanClient(isFiltered: Boolean) =
         ScanClient(
-            mock<ScannerApp> {
+            mock<ScannerApp.Registered> {
                 doReturn(
                         ScanSettings.Builder()
                             .setScanMode(ScanSettings.SCAN_MODE_BALANCED)

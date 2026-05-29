@@ -164,7 +164,19 @@ class ScanControllerTest(flags: FlagsWrapper) {
         val binder = mock<IBinder>()
         val callback = mock<IScannerCallback>()
         doReturn(binder).whenever(callback).asBinder()
-        val app = addScannerApp(callback = callback)
+        val app =
+            scanController
+                .getScannerMap()
+                .add(
+                    ScannerApp.Type.Callback(source, callback),
+                    UID,
+                    PID,
+                    workSource = null,
+                    APP_TAG,
+                    createSettings(),
+                    listOf(ScanFilter.Builder().build()),
+                    mock<UserHandle>(),
+                )
         scanController.onScannerRegistered(NO_ERROR, TEST_SCANNER_ID, app.uuid)
 
         verify(binder).linkToDeath(any<ActionOnDeathRecipient>(), eq(0))
@@ -177,13 +189,25 @@ class ScanControllerTest(flags: FlagsWrapper) {
         val errorCode = ScanCallback.SCAN_FAILED_INTERNAL_ERROR
         val callback = mock<IScannerCallback>()
         doReturn(mock<IBinder>()).whenever(callback).asBinder()
-        val app = addScannerApp(callback = callback)
+        val app =
+            scanController
+                .getScannerMap()
+                .add(
+                    ScannerApp.Type.Callback(source, callback),
+                    UID,
+                    PID,
+                    workSource = null,
+                    APP_TAG,
+                    createSettings(),
+                    listOf(ScanFilter.Builder().build()),
+                    mock<UserHandle>(),
+                )
         scanController.onScannerRegistered(errorCode, INVALID_SCANNER_ID, app.uuid)
 
-        assertThat(scanController.getScannerMap().findAppAwaitingRegistration(app.uuid)).isNull()
+        assertThat(scanController.getScannerMap().findPendingApp(app.uuid)).isNull()
         verify(callback).onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
 
-        assertThat(scanController.getScannerMap().findApp(INVALID_SCANNER_ID)).isNull()
+        assertThat(scanController.getScannerMap().findRegisteredApp(INVALID_SCANNER_ID)).isNull()
         verify(scanManager).unregisterScanner(INVALID_SCANNER_ID)
     }
 
@@ -402,7 +426,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             recordData,
         )
 
-        assertThat(scanController.getScannerMap().findApp(TEST_SCANNER_ID)).isNull()
+        assertThat(scanController.getScannerMap().findRegisteredApp(TEST_SCANNER_ID)).isNull()
     }
 
     private fun verifyOnBatchScanReportsInternal(expectResults: Boolean, isTruncated: Boolean) {
@@ -638,7 +662,6 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
     @Test
     fun stopScanAndUnregister_beforeOnScannerRegistered_removedFromAwaitingRegistration() {
-        // Test Callback path
         val callback = mock<IScannerCallback>()
         val app =
             scanController
@@ -656,9 +679,11 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
         scanController.stopScanAndUnregister(callback)
 
-        assertThat(scanController.getScannerMap().findAppAwaitingRegistration(app.uuid)).isNull()
+        assertThat(scanController.getScannerMap().findPendingApp(app.uuid)).isNull()
+    }
 
-        // Test PendingIntent path
+    @Test
+    fun stopScanAndUnregister_pendingIntent_beforeOnScannerRegistered_removesPending() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val appPI =
             scanController
@@ -674,7 +699,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
         scanController.stopScanForIntent(intent)
 
-        assertThat(scanController.getScannerMap().findAppAwaitingRegistration(appPI.uuid)).isNull()
+        assertThat(scanController.getScannerMap().findPendingApp(appPI.uuid)).isNull()
 
         verify(scanManager, never()).stopScan(ScannerId(0))
         verify(scanManager, never()).unregisterScanner(ScannerId(0))
@@ -683,7 +708,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Test
     fun unregisterScanner() {
         scanController.unregisterScanner(TEST_SCANNER_ID)
-        assertThat(scanController.getScannerMap().findApp(TEST_SCANNER_ID)).isNull()
+        assertThat(scanController.getScannerMap().findRegisteredApp(TEST_SCANNER_ID)).isNull()
         verify(scanManager).stopScan(TEST_SCANNER_ID)
         verify(scanManager).unregisterScanner(TEST_SCANNER_ID)
     }
@@ -932,24 +957,26 @@ class ScanControllerTest(flags: FlagsWrapper) {
         hasNetworkSettingsPermission: Boolean = false,
         hasScanWithoutLocationPermission: Boolean = false,
         associatedDevices: List<String> = emptyList(),
-    ) =
-        scanController
-            .getScannerMap()
-            .add(
-                ScannerApp.Type.Callback(source, callback),
-                uid,
-                pid,
-                workSource = null,
-                tag,
-                settings,
-                filters,
-                mock<UserHandle>(),
-                hasLocationPermission = hasLocationPermission,
-                hasNetworkSettingsPermission = hasNetworkSettingsPermission,
-                hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
-                associatedDevices = associatedDevices,
-            )
-            .apply { this.scannerId = scannerId }
+    ): ScannerApp.Registered {
+        val pending =
+            scanController
+                .getScannerMap()
+                .add(
+                    ScannerApp.Type.Callback(source, callback),
+                    uid,
+                    pid,
+                    workSource = null,
+                    tag,
+                    settings,
+                    filters,
+                    mock<UserHandle>(),
+                    hasLocationPermission = hasLocationPermission,
+                    hasNetworkSettingsPermission = hasNetworkSettingsPermission,
+                    hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
+                    associatedDevices = associatedDevices,
+                )
+        return scanController.getScannerMap().register(pending, scannerId)
+    }
 
     private fun createTrackAdvInfo() =
         AdvtFilterOnFoundOnLostInfo(

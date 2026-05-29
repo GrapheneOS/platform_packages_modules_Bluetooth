@@ -426,8 +426,9 @@ class AppScanStats(
 
         if (isRegistered) {
             for (app in apps) {
-                fun tag() = app.attributionTag?.let { ", Tag: $it" } ?: ""
-                appendLine("  Scanner ID: ${app.scannerId}, UUID: ${app.uuid}${tag()}")
+                val scannerId = (app as? ScannerApp.Registered)?.scannerId ?: ScannerId.UNSET
+                val tag = app.attributionTag?.let { ", Tag: $it" } ?: ""
+                appendLine("  Scanner ID: $scannerId, UUID: ${app.uuid}$tag")
             }
         }
 

@@ -3390,7 +3390,7 @@ class ScanManagerTest {
                 }
         val scannerIdForClient = scannerId ?: ScannerId(++scannerIdCounter)
         return ScanClient(
-                mock<ScannerApp> {
+                mock<ScannerApp.Registered> {
                     doReturn(scannerIdForClient).whenever(it).scannerId
                     doReturn(uid).whenever(it).uid
                     doReturn(settings).whenever(it).settings

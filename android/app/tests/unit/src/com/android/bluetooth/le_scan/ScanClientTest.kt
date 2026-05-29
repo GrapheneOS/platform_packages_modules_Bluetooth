@@ -50,7 +50,7 @@ class ScanClientTest {
         val filters = emptyList<ScanFilter>()
         val userHandle = UserHandle.getUserHandleForUid(uid)
         val app =
-            mock<ScannerApp> {
+            mock<ScannerApp.Registered> {
                 doReturn(scannerId).whenever(it).scannerId
                 doReturn(uid).whenever(it).uid
                 doReturn(settings).whenever(it).settings
@@ -79,7 +79,7 @@ class ScanClientTest {
         val hasNetworkSetupWizardPermission = true
         val hasScanWithoutLocationPermission = true
         val app =
-            mock<ScannerApp> {
+            mock<ScannerApp.Registered> {
                 doReturn(mock<ScannerApp.Type.Callback.Internal>()).whenever(it).type
                 doReturn(scannerId).whenever(it).scannerId
                 doReturn(uid).whenever(it).uid
@@ -119,7 +119,7 @@ class ScanClientTest {
         val userHandle = UserHandle.getUserHandleForUid(uid)
 
         val app =
-            mock<ScannerApp> {
+            mock<ScannerApp.Registered> {
                 doReturn(scannerId).whenever(it).scannerId
                 doReturn(uid).whenever(it).uid
                 doReturn(settings).whenever(it).settings
@@ -218,7 +218,7 @@ class ScanClientTest {
         filters: List<ScanFilter> = listOf(ScanFilter.Builder().build()),
     ) =
         ScanClient(
-            mock<ScannerApp> {
+            mock<ScannerApp.Registered> {
                 doReturn(settings).whenever(it).settings
                 doReturn(filters).whenever(it).filters
                 doReturn(mock<UserHandle>()).whenever(it).userHandle

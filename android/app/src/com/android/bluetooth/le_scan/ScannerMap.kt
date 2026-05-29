@@ -41,7 +41,8 @@ class ScannerMap(
     /** Internal map to keep track of logging information by app uid */
     private val appScanStatsMap = mutableMapOf<Int, AppScanStats>()
 
-    private val apps = ArrayDeque<ScannerApp>()
+    private val pendingApps = mutableListOf<ScannerApp.Pending>()
+    private val registeredApps = mutableMapOf<ScannerId, ScannerApp.Registered>()
 
     fun add(
         typeCallback: ScannerApp.Type.Callback,
@@ -59,10 +60,10 @@ class ScannerMap(
         hasDisavowedLocation: Boolean = false,
         eligibleForSanitizedExposureNotification: Boolean = false,
         associatedDevices: List<String> = emptyList(),
-    ): ScannerApp {
+    ): ScannerApp.Pending {
         val appScanStats = getOrCreateAppScanStats(uid, pid, workSource)
         val app =
-            ScannerApp(
+            ScannerApp.Pending(
                 typeCallback,
                 appScanStats,
                 UUID.randomUUID(),
@@ -78,7 +79,7 @@ class ScannerMap(
                 eligibleForSanitizedExposureNotification,
                 associatedDevices,
             )
-        apps.add(app)
+        pendingApps.add(app)
         appScanStats.isRegistered = true
         return app
     }
@@ -97,10 +98,10 @@ class ScannerMap(
         hasDisavowedLocation: Boolean = false,
         eligibleForSanitizedExposureNotification: Boolean = false,
         associatedDevices: List<String> = emptyList(),
-    ): ScannerApp {
+    ): ScannerApp.Pending {
         val appScanStats = getOrCreateAppScanStats(uid, pid, workSource = null)
         val app =
-            ScannerApp(
+            ScannerApp.Pending(
                 typePendingIntent,
                 appScanStats,
                 UUID.randomUUID(),
@@ -116,63 +117,81 @@ class ScannerMap(
                 eligibleForSanitizedExposureNotification,
                 associatedDevices,
             )
-        apps.add(app)
+        pendingApps.add(app)
         appScanStats.isRegistered = true
         return app
     }
 
     fun clear() {
-        apps.forEach(ScannerApp::cleanup)
-        apps.clear()
+        pendingApps.forEach(ScannerApp::cleanup)
+        pendingApps.clear()
+        registeredApps.values.forEach(ScannerApp::cleanup)
+        registeredApps.clear()
     }
-
-    fun findAppAwaitingRegistration(uuid: UUID) = apps.find { it.uuid == uuid }
-
-    fun removeAppAwaitingRegistration(uuid: UUID) {
-        findAppAwaitingRegistration(uuid)?.let { app ->
-            app.cleanup()
-            apps.remove(app)
-        }
-    }
-
-    fun findApp(scannerId: ScannerId) = apps.firstOrNull { it.scannerId == scannerId }
-
-    fun findApp(callback: IScannerCallback) = apps.firstOrNull {
-        it.type is ScannerApp.Type.Callback && it.type.callback.asBinder() == callback.asBinder()
-    }
-
-    fun findApp(pendingIntent: PendingIntent) = apps.firstOrNull {
-        it.type is ScannerApp.Type.PendingIntent && it.type.intent == pendingIntent
-    }
-
-    fun removeApp(scannerId: ScannerId) {
-        val app = apps.find { it.scannerId == scannerId }
-        if (app != null) {
-            app.cleanup()
-            apps.remove(app)
-        }
-    }
-
-    fun findAppScanStats(scannerId: ScannerId) = findApp(scannerId)?.appScanStats
 
     fun findAppScanStats(uid: Int) = appScanStatsMap[uid]
 
+    fun findPendingApp(uuid: UUID) = pendingApps.find { it.uuid == uuid }
+
+    fun findPendingApp(callback: IScannerCallback) = pendingApps.firstOrNull {
+        it.type is ScannerApp.Type.Callback && it.type.callback.asBinder() == callback.asBinder()
+    }
+
+    fun findPendingApp(pendingIntent: PendingIntent) = pendingApps.firstOrNull {
+        it.type is ScannerApp.Type.PendingIntent && it.type.intent == pendingIntent
+    }
+
+    fun removePendingApp(uuid: UUID) {
+        findPendingApp(uuid)?.let { app ->
+            app.cleanup()
+            pendingApps.remove(app)
+        }
+    }
+
+    fun register(pending: ScannerApp.Pending, scannerId: ScannerId): ScannerApp.Registered {
+        pendingApps.remove(pending)
+        val registered = ScannerApp.Registered(scannerId, pending)
+        registeredApps[scannerId] = registered
+        return registered
+    }
+
+    fun findRegisteredApp(scannerId: ScannerId) = registeredApps[scannerId]
+
+    fun findRegisteredApp(callback: IScannerCallback): ScannerApp.Registered? =
+        registeredApps.values.firstOrNull {
+            it.type is ScannerApp.Type.Callback &&
+                it.type.callback.asBinder() == callback.asBinder()
+        }
+
+    fun findRegisteredApp(pendingIntent: PendingIntent): ScannerApp.Registered? =
+        registeredApps.values.firstOrNull {
+            it.type is ScannerApp.Type.PendingIntent && it.type.intent == pendingIntent
+        }
+
+    fun removeRegisteredApp(scannerId: ScannerId) = registeredApps.remove(scannerId)?.cleanup()
+
     fun dump(sb: StringBuilder) {
         sb.appendLine("LE Scanner:")
-        if (apps.isNotEmpty()) {
+        val allApps: List<ScannerApp> = pendingApps + registeredApps.values
+        if (allApps.isNotEmpty()) {
             val columns =
                 mutableListOf<Column<ScannerApp>>(
                     Column("UID", width = 5) { it.uid },
                     Column("PID", width = 5) { it.pid },
-                    Column("SCANNER_ID", width = 10) { it.scannerId.value },
+                    Column("SCANNER_ID", width = 10) {
+                        when (it) {
+                            is ScannerApp.Registered -> it.scannerId.value
+                            is ScannerApp.Pending -> ScannerId.UNSET.value
+                        }
+                    },
                     Column("PACKAGE") { it.name },
                 )
 
-            if (apps.any { !it.attributionTag.isNullOrEmpty() }) {
+            if (allApps.any { !it.attributionTag.isNullOrEmpty() }) {
                 columns.add(Column("TAG") { it.attributionTag ?: "" })
             }
 
-            sb.appendLine(apps.toTable(columns).indent("  "))
+            sb.appendLine(allApps.toTable(columns).indent("  "))
         }
         sb.appendLine()
 
@@ -180,7 +199,7 @@ class ScannerMap(
         val entriesSize = appScanStatsMap.size
         sb.appendLine("  Entries: $entriesSize")
         appScanStatsMap.values.forEachIndexed { index, appScanStats ->
-            val scannerApps = apps.filter { it.name == appScanStats.name }
+            val scannerApps = allApps.filter { it.name == appScanStats.name }
             sb.appendLine(appScanStats.dump("${index + 1}/$entriesSize", scannerApps).indent("  "))
         }
     }

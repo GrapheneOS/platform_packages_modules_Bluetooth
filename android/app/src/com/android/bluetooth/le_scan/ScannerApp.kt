@@ -29,7 +29,7 @@ import java.util.UUID
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScannerApp"
 
-class ScannerApp(
+sealed class ScannerApp(
     val type: Type,
     val appScanStats: AppScanStats,
     val uuid: UUID,
@@ -37,16 +37,14 @@ class ScannerApp(
     val attributionTag: String?, // Final attribution tag in chain
     val settings: ScanSettings,
     val filters: List<ScanFilter>,
-    val hasLocationPermission: Boolean = false,
-    val hasNetworkSettingsPermission: Boolean = false,
-    val hasNetworkSetupWizardPermission: Boolean = false,
-    val hasScanWithoutLocationPermission: Boolean = false,
-    val hasDisavowedLocation: Boolean = false,
-    val eligibleForSanitizedExposureNotification: Boolean = false,
-    val associatedDevices: List<String> = emptyList(),
+    val hasLocationPermission: Boolean,
+    val hasNetworkSettingsPermission: Boolean,
+    val hasNetworkSetupWizardPermission: Boolean,
+    val hasScanWithoutLocationPermission: Boolean,
+    val hasDisavowedLocation: Boolean,
+    val eligibleForSanitizedExposureNotification: Boolean,
+    val associatedDevices: List<String>,
 ) {
-    var scannerId = ScannerId(0)
-
     val uid = appScanStats.uid
     val pid = appScanStats.pid
     val name = appScanStats.name
@@ -94,10 +92,64 @@ class ScannerApp(
         class PendingIntent(val intent: android.app.PendingIntent) : Type()
     }
 
-    override fun toString() = "App($name, $scannerId)"
-
     fun cleanup() {
         if (type is Type.Callback) type.unlinkDeathRecipient(toString())
         appScanStats.isRegistered = false
+    }
+
+    /** A [ScannerApp] whose registration is in progress in native and lacks a scanner ID */
+    class Pending(
+        type: Type,
+        appScanStats: AppScanStats,
+        uuid: UUID,
+        userHandle: UserHandle,
+        attributionTag: String?,
+        settings: ScanSettings,
+        filters: List<ScanFilter>,
+        hasLocationPermission: Boolean = false,
+        hasNetworkSettingsPermission: Boolean = false,
+        hasNetworkSetupWizardPermission: Boolean = false,
+        hasScanWithoutLocationPermission: Boolean = false,
+        hasDisavowedLocation: Boolean = false,
+        eligibleForSanitizedExposureNotification: Boolean = false,
+        associatedDevices: List<String> = emptyList(),
+    ) :
+        ScannerApp(
+            type,
+            appScanStats,
+            uuid,
+            userHandle,
+            attributionTag,
+            settings,
+            filters,
+            hasLocationPermission,
+            hasNetworkSettingsPermission,
+            hasNetworkSetupWizardPermission,
+            hasScanWithoutLocationPermission,
+            hasDisavowedLocation,
+            eligibleForSanitizedExposureNotification,
+            associatedDevices,
+        ) {
+        override fun toString() = "PendingApp($name, $uuid)"
+    }
+
+    class Registered(val scannerId: ScannerId, pending: Pending) :
+        ScannerApp(
+            pending.type,
+            pending.appScanStats,
+            pending.uuid,
+            pending.userHandle,
+            pending.attributionTag,
+            pending.settings,
+            pending.filters,
+            pending.hasLocationPermission,
+            pending.hasNetworkSettingsPermission,
+            pending.hasNetworkSetupWizardPermission,
+            pending.hasScanWithoutLocationPermission,
+            pending.hasDisavowedLocation,
+            pending.eligibleForSanitizedExposureNotification,
+            pending.associatedDevices,
+        ) {
+        override fun toString() = "App($name, $scannerId)"
     }
 }
