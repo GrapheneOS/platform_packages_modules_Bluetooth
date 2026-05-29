@@ -104,7 +104,8 @@ public:
 
   // modifiers
   // Commit all mutation entries in sequence while holding the config mutex
-  virtual void SetProperty(std::string section, std::string property, std::string value);
+  virtual void SetProperty(std::string section, std::string property, std::string value,
+                           bool notify_change = true);
   virtual bool RemoveSection(const std::string& section);
   virtual bool RemoveProperty(const std::string& section, const std::string& property);
   virtual void ConvertEncryptOrDecryptKeyIfNeeded();

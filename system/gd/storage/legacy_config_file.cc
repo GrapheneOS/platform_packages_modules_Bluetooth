@@ -41,7 +41,7 @@ std::optional<ConfigCache> LegacyConfigFile::Read(size_t temp_devices_capacity) 
     log::error("unable to open file '{}', error: {}", path_, strerror(errno));
     return std::nullopt;
   }
-  [[maybe_unused]] int line_num = 0;
+  int line_num = 0;
   ConfigCache cache(temp_devices_capacity, Device::kLinkKeyProperties);
   std::string line;
   std::string section(ConfigCache::kDefaultSectionName);
@@ -70,7 +70,8 @@ std::optional<ConfigCache> LegacyConfigFile::Read(size_t temp_devices_capacity) 
       }
       tokens[0] = common::StringTrim(std::move(tokens[0]));
       tokens[1] = common::StringTrim(std::move(tokens[1]));
-      cache.SetProperty(section, tokens[0], std::move(tokens[1]));
+      // Update cache without notifying to avoid a write to the file we are currently reading
+      cache.SetProperty(section, tokens[0], std::move(tokens[1]), false);
     }
   }
   return cache;

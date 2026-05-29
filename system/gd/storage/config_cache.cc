@@ -163,7 +163,8 @@ std::optional<std::string> ConfigCache::GetProperty(const std::string& section,
   return std::nullopt;
 }
 
-void ConfigCache::SetProperty(std::string section, std::string property, std::string value) {
+void ConfigCache::SetProperty(std::string section, std::string property, std::string value,
+                              bool notify_change) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   TrimAfterNewLine(section);
   TrimAfterNewLine(property);
@@ -178,7 +179,9 @@ void ConfigCache::SetProperty(std::string section, std::string property, std::st
                              .first;
     }
     section_iter->second.insert_or_assign(property, std::move(value));
-    PersistentConfigChangedCallback();
+    if (notify_change) {  // Avoid re-writing the config for no reason when we are reading from disk
+      PersistentConfigChangedCallback();
+    }
     return;
   }
   auto section_iter = persistent_devices_.find(section);
@@ -206,7 +209,9 @@ void ConfigCache::SetProperty(std::string section, std::string property, std::st
       }
     }
     section_iter->second.insert_or_assign(property, std::move(value));
-    PersistentConfigChangedCallback();
+    if (notify_change) {  // Avoid re-writing the config for no reason when we are reading from disk
+      PersistentConfigChangedCallback();
+    }
     return;
   }
   section_iter = temporary_devices_.find(section);
