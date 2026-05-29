@@ -727,10 +727,13 @@ public class MediaPlayerList {
                         .getPackageManager()
                         .queryIntentServices(intentBrowsable, PackageManager.MATCH_ALL);
 
+        if (browsablePlayerList == null) {
+            return Collections.emptyList();
+        }
         List<ResolveInfo> validBrowsablePackagesList = new ArrayList<>();
         String bluetoothPackageName = mContext.getPackageName();
         for (ResolveInfo browsablePlayerInfo : browsablePlayerList) {
-            if (browsablePlayerInfo == null) {
+            if (browsablePlayerInfo == null || browsablePlayerInfo.serviceInfo == null) {
                 continue;
             }
             String browsablePlayerPackageName = browsablePlayerInfo.serviceInfo.packageName;
@@ -741,7 +744,7 @@ public class MediaPlayerList {
                 validBrowsablePackagesList.add(browsablePlayerInfo);
             }
         }
-        return validBrowsablePackagesList;
+        return Collections.unmodifiableList(validBrowsablePackagesList);
     }
 
     /** Returns true if {@code packageName} is present in {@link #mMediaPlayerIds}. */
