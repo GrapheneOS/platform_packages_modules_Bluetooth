@@ -595,3 +595,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_use_aidl_qos_and_phy_parameters"
+    namespace: "bluetooth"
+    description: "Use QoS and PHY configuration parameters provided by AIDL"
+    bug: "517912853"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
