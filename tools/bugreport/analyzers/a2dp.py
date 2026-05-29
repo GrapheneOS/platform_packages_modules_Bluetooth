@@ -1103,6 +1103,10 @@ def plot_acl_connection(
                 active_stream.suspended = packet
                 active_stream = None
 
+            elif isinstance(packet.signal, avdtp.DelayReportCommand):
+                delay = (packet.signal.delay_msb << 8) | packet.signal.delay_lsb
+                log(packet.packet.timestamp, f"    delay={delay / 10}ms")
+
         elif (
             packet.direction == Direction.SENT
             and session
