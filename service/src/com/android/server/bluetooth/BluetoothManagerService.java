@@ -69,6 +69,7 @@ import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.provider.Settings;
 import android.sysprop.BluetoothProperties;
 
@@ -1631,7 +1632,11 @@ public class BluetoothManagerService {
                         .putExtra(EXTRA_PREVIOUS_STATE, prevState)
                         .putExtra(EXTRA_STATE, newState)
                         .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
-        mContext.sendBroadcastAsUser(intent, mUser, null, getTempAllowlistBroadcastOptions());
+
+        var allowList = getTempAllowlistBroadcastOptions();
+        for (var userProfile : mUserContext.getSystemService(UserManager.class).getUserProfiles()) {
+            mUserContext.sendBroadcastAsUser(intent, userProfile, null, allowList);
+        }
     }
 
     private static boolean isBleState(int state) {

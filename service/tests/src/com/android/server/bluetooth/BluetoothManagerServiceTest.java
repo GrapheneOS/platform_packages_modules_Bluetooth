@@ -234,6 +234,7 @@ public class BluetoothManagerServiceTest {
         doReturn(mTargetContext.getPackageManager()).when(mContext).getPackageManager();
         doReturn(mTargetContext.getAttributionSource()).when(mContext).getAttributionSource();
         doReturn(mUserManager).when(mContext).getSystemService(UserManager.class);
+        doReturn(List.of(DEFAULT_USER)).when(mUserManager).getUserProfiles();
         doReturn(mAppOpsManager).when(mContext).getSystemService(AppOpsManager.class);
         doReturn(mPermissionManager).when(mContext).getSystemService(PermissionManager.class);
         doReturn(null).when(mContext).registerReceiver(any(), any(), any(), any());
@@ -279,7 +280,7 @@ public class BluetoothManagerServiceTest {
     }
 
     private void endTest() {
-        mLooper.moveTimeForward(200_000);
+        mLooper.moveTimeForward(2_000_000);
         assertThat(mLooper.nextMessage()).isNull();
         verifyNoMoreInteractions(ignoreStubs(mContext));
     }
@@ -312,9 +313,8 @@ public class BluetoothManagerServiceTest {
         msg.getTarget().dispatchMessage(msg);
     }
 
-    // Verify the recovery process is started, but don't run it to not bloat the test
-    private void discardRestartAfter(Duration delay) {
-        // Being too early is as bad as being too late. Check strict enforcement of timing
+    // Being too early is as bad as being too late. Check strict enforcement of timing
+    private Message getMessageAfter(Duration delay) {
         mLooper.moveTimeForward(delay.toMillis() - 1);
         assertThat(mLooper.nextMessage()).isNull();
         mLooper.moveTimeForward(1);
@@ -322,7 +322,13 @@ public class BluetoothManagerServiceTest {
         // Check the message is here... and drop it
         Message msg = mLooper.nextMessage();
         assertThat(msg).isNotNull();
-        assertThat(msg.what).isEqualTo(MESSAGE_RESTART_BLUETOOTH_SERVICE);
+        return msg;
+    }
+
+    // Verify the recovery process is started, but don't run it to not bloat the test
+    private void discardRestartAfter(Duration delay) {
+        // Check the message is here... and drop it
+        assertThat(getMessageAfter(delay).what).isEqualTo(MESSAGE_RESTART_BLUETOOTH_SERVICE);
     }
 
     @Test
@@ -336,6 +342,44 @@ public class BluetoothManagerServiceTest {
                 mContext, mManagerService::onRestrictionChange);
         transition_onToOff(btCallback);
         assertThat(mManagerService.getState()).isEqualTo(State.OFF);
+
+        endTest();
+    }
+
+    @Test
+    public void broadcastIntentStateChange_sendsToAllUserProfiles() throws Exception {
+        UserHandle profile1 = UserHandle.of(10);
+        UserHandle profile2 = UserHandle.of(11);
+        doReturn(List.of(profile1, profile2)).when(mUserManager).getUserProfiles();
+
+        mManagerService.enableBle("broadcastIntentStateChange_sendsToAllUserProfiles", mBleBinder);
+
+        // Verifies that the state change broadcast is sent to all user profiles
+        mInOrder.verify(mContext)
+                .sendBroadcastAsUser(
+                        MockitoHamcrest.argThat(
+                                AllOf.allOf(
+                                        hasAction(ACTION_BLE_STATE_CHANGED),
+                                        hasExtra(EXTRA_PREVIOUS_STATE, State.OFF),
+                                        hasExtra(EXTRA_STATE, State.BLE_TURNING_ON))),
+                        eq(profile1),
+                        any(),
+                        any());
+
+        mInOrder.verify(mContext)
+                .sendBroadcastAsUser(
+                        MockitoHamcrest.argThat(
+                                AllOf.allOf(
+                                        hasAction(ACTION_BLE_STATE_CHANGED),
+                                        hasExtra(EXTRA_PREVIOUS_STATE, State.OFF),
+                                        hasExtra(EXTRA_STATE, State.BLE_TURNING_ON))),
+                        eq(profile2),
+                        any(),
+                        any());
+
+        // Ignore enqueued timeout message as this test don't focus on this
+        var bind_delay = TIMEOUT_BIND.multipliedBy(20);
+        assertThat(getMessageAfter(bind_delay).what).isEqualTo(MESSAGE_TIMEOUT_BIND);
 
         endTest();
     }
