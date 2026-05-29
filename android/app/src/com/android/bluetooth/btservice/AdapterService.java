@@ -666,7 +666,11 @@ public class AdapterService extends Service {
                         refreshBondedDeviceUuids();
                         mNativeInterface.getAdapterProperty(
                                 AbstractionLayer.BT_PROPERTY_DYNAMIC_AUDIO_BUFFER);
-                        mAdapterState.sendMessage(AdapterState.BREDR_STARTED);
+                        if (Flags.adapterDispatchBredrStarted()) {
+                            mAdapterState.dispatchMessage(AdapterState.BREDR_STARTED);
+                        } else {
+                            mAdapterState.sendMessage(AdapterState.BREDR_STARTED);
+                        }
                         mCompanionManager.loadCompanionInfo();
                     }
                 }
@@ -1325,7 +1329,11 @@ public class AdapterService extends Service {
             if (supportedProfiles.length == 0) {
                 setScanMode(SCAN_MODE_CONNECTABLE, "startProfileServices");
                 refreshBondedDeviceUuids();
-                mAdapterState.sendMessage(AdapterState.BREDR_STARTED);
+                if (Flags.adapterDispatchBredrStarted()) {
+                    mAdapterState.dispatchMessage(AdapterState.BREDR_STARTED);
+                } else {
+                    mAdapterState.sendMessage(AdapterState.BREDR_STARTED);
+                }
             } else {
                 setAllProfileServiceStates(supportedProfiles, State.ON);
             }
@@ -1336,7 +1344,11 @@ public class AdapterService extends Service {
             if (supportedProfiles.length == 1 && supportedProfiles[0] == BluetoothProfile.GATT) {
                 setScanMode(SCAN_MODE_CONNECTABLE, "startProfileServices");
                 refreshBondedDeviceUuids();
-                mAdapterState.sendMessage(AdapterState.BREDR_STARTED);
+                if (Flags.adapterDispatchBredrStarted()) {
+                    mAdapterState.dispatchMessage(AdapterState.BREDR_STARTED);
+                } else {
+                    mAdapterState.sendMessage(AdapterState.BREDR_STARTED);
+                }
             } else {
                 setAllProfileServiceStates(supportedProfiles, State.ON);
             }

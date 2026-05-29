@@ -262,7 +262,9 @@ public class AdapterServiceTest {
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
-        return FlagsWrapper.progressionOf(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON);
+        return FlagsWrapper.progressionOf(
+                Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON,
+                Flags.FLAG_ADAPTER_DISPATCH_BREDR_STARTED);
     }
 
     public AdapterServiceTest(FlagsWrapper flags) {
@@ -499,7 +501,9 @@ public class AdapterServiceTest {
                 syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
             }
         }
-        syncHandler(AdapterState.BREDR_STARTED);
+        if (!Flags.adapterDispatchBredrStarted()) {
+            syncHandler(AdapterState.BREDR_STARTED);
+        }
         verifyStateChange(State.TURNING_ON, State.ON);
 
         assertThat(mAdapter.getState()).isEqualTo(State.ON);
@@ -749,7 +753,9 @@ public class AdapterServiceTest {
             syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         }
 
-        syncHandler(AdapterState.BREDR_STARTED);
+        if (!Flags.adapterDispatchBredrStarted()) {
+            syncHandler(AdapterState.BREDR_STARTED);
+        }
         verifyStateChange(State.TURNING_ON, State.ON);
 
         assertThat(mAdapter.getState()).isEqualTo(State.ON);
@@ -821,6 +827,39 @@ public class AdapterServiceTest {
         syncHandler(-1);
         syncHandler(-1); // DiscoveryStateMachine
 
+        assertThat(mLooper.nextMessage()).isNull();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ADAPTER_DISPATCH_BREDR_STARTED)
+    public void profileStarted_afterTimeout_ShortcutsTimeout() {
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
+        offToBleOn();
+
+        mAdapter.bleOnToOn(false);
+        syncHandler(AdapterState.USER_TURN_ON);
+
+        List<ProfileService> services = listOfMockServices();
+        assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(services.size());
+
+        for (ProfileService service : services) {
+            mAdapter.addProfile(service);
+            syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
+        }
+
+        for (ProfileService service : services) {
+            mAdapter.onProfileServiceStateChanged(service, State.ON);
+        }
+
+        mLooper.moveTimeForward(120_000); // Skip time so BREDR_START_TIMEOUT is due in the queue
+
+        // Process all the profile state changed messages. The last one will trigger BREDR_STARTED.
+        for (int i = 0; i < services.size(); i++) {
+            syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+        }
+
+        verifyStateChange(State.TURNING_ON, State.ON);
+        assertThat(mAdapter.getState()).isEqualTo(State.ON);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
