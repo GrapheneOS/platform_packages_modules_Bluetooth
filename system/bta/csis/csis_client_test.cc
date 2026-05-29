@@ -830,6 +830,33 @@ TEST_F(CsisClientTest, test_connect_disconnect_autoconnect) {
   TestAppUnregister();
 }
 
+TEST_F(CsisClientTest, test_connect_disconnect_encryption_complete) {
+  /* Scenario:
+   1. Connect CSIS
+   2. Disconnected by APP
+   3. Inject Encryption complete event
+   4. Verify Java layer is not notified about connected device.
+   */
+  SetSampleDatabaseCsis(1, 1);
+  TestAppRegister();
+  EXPECT_CALL(*callbacks, OnConnectionState(test_address, ConnectionState::CONNECTED));
+  EXPECT_CALL(*callbacks, OnDeviceAvailable(test_address, _, _, _, _));
+  TestConnect(test_address);
+  InjectConnectedEvent(test_address, 1);
+  GetSearchCompleteEvent(1);
+  Mock::VerifyAndClearExpectations(callbacks.get());
+  Mock::VerifyAndClearExpectations(&gatt_interface);
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_OPPORTUNISTIC));
+  InjectDisconnectedEvent(test_address, 1, GATT_CONN_TERMINATE_LOCAL_HOST);
+  Mock::VerifyAndClearExpectations(&gatt_interface);
+
+  EXPECT_CALL(*callbacks, OnConnectionState(test_address, ConnectionState::CONNECTED)).Times(0);
+  InjectEncryptionEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(callbacks.get());
+  TestAppUnregister();
+}
+
 TEST_F(CsisClientTest, test_discovery_csis_found) {
   SetSampleDatabaseCsis(1, 1);
   TestAppRegister();

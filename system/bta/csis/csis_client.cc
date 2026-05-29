@@ -2251,6 +2251,11 @@ public:
       return;
     }
 
+    if (device->conn_id == GATT_INVALID_CONN_ID) {
+      log::warn("Device is disconnected, skipping encryption completion");
+      return;
+    }
+
     if (status != tBTM_STATUS::BTM_SUCCESS) {
       log::error("encryption failed. status: 0x{:02x}", status);
 
