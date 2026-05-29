@@ -29,10 +29,12 @@ import android.media.BluetoothProfileConnectionInfo
 import android.media.HwAudioSource
 import android.media.MediaRecorder
 import android.os.Handler
+import android.os.SystemProperties
 import android.util.Log
 import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
+import com.android.modules.utils.build.SdkLevel
 
 /**
  * Abstracts away all interactions with the Android Audio framework.
@@ -71,6 +73,9 @@ open class AudioProxy(
     private val audioManager: AudioManager = context.getSystemService(AudioManager::class.java)!!
     private val audioManagerAudioDeviceCallback = AudioManagerAudioDeviceCallback()
     private val deviceAudioStates: MutableMap<BluetoothDevice, DeviceAudioState> = mutableMapOf()
+
+    private val isExposingPeripheralInfo: Boolean
+        get() = SystemProperties.getBoolean(USE_AUDIO_PERIPHERAL_INFO_PROP, true)
 
     fun init() {
         audioManager.registerAudioDeviceCallback(audioManagerAudioDeviceCallback, handler)
@@ -119,7 +124,6 @@ open class AudioProxy(
         previousDevice: BluetoothDevice?,
         direction: StreamDirection,
     ) {
-        val suppressNoisyIntent = false
         val isLeOutput = (direction == StreamDirection.SOURCE)
 
         Log.i(
@@ -127,11 +131,15 @@ open class AudioProxy(
             "$ACTIVE_AUDIO_DEVICE_DEBUG_TAG Notifying AudioManager of active LE Audio device." +
                 " isLeOutput=$isLeOutput, newDevice=$newDevice, previousDevice=$previousDevice",
         )
-        audioManager.handleBluetoothActiveDeviceChanged(
-            newDevice,
-            previousDevice,
-            BluetoothProfileConnectionInfo.createLeAudioInfo(suppressNoisyIntent, isLeOutput),
-        )
+
+        val deviceInfo =
+            if (isExposingPeripheralInfo && SdkLevel.isAtLeastC()) {
+                BluetoothProfileConnectionInfo.createLeAudioPeripheralInfo(isLeOutput)
+            } else {
+                val suppressNoisyIntent = false
+                BluetoothProfileConnectionInfo.createLeAudioInfo(suppressNoisyIntent, isLeOutput)
+            }
+        audioManager.handleBluetoothActiveDeviceChanged(newDevice, previousDevice, deviceInfo)
     }
 
     fun onSinkStreamReady(device: BluetoothDevice) {
@@ -220,10 +228,15 @@ open class AudioProxy(
     }
 
     private fun onAudioDeviceAdded(deviceInfo: AudioDeviceInfo) {
-        if (
-            deviceInfo.type != AudioDeviceInfo.TYPE_BLE_HEADSET &&
-                deviceInfo.type != AudioDeviceInfo.TYPE_BLE_HEARING_AID
-        ) {
+        val isExpectedType =
+            if (isExposingPeripheralInfo && SdkLevel.isAtLeastC()) {
+                deviceInfo.type == AudioDeviceInfo.TYPE_BLE_CENTRAL
+            } else {
+                deviceInfo.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    (SdkLevel.isAtLeastC() &&
+                        deviceInfo.type == AudioDeviceInfo.TYPE_BLE_HEARING_AID)
+            }
+        if (!isExpectedType) {
             return
         }
 
@@ -403,10 +416,15 @@ open class AudioProxy(
     }
 
     private fun onAudioDeviceRemoved(deviceInfo: AudioDeviceInfo) {
-        if (
-            deviceInfo.type != AudioDeviceInfo.TYPE_BLE_HEADSET &&
-                deviceInfo.type != AudioDeviceInfo.TYPE_BLE_HEARING_AID
-        ) {
+        val isExpectedType =
+            if (isExposingPeripheralInfo && SdkLevel.isAtLeastC()) {
+                deviceInfo.type == AudioDeviceInfo.TYPE_BLE_CENTRAL
+            } else {
+                deviceInfo.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    (SdkLevel.isAtLeastC() &&
+                        deviceInfo.type == AudioDeviceInfo.TYPE_BLE_HEARING_AID)
+            }
+        if (!isExpectedType) {
             return
         }
 
@@ -443,5 +461,7 @@ open class AudioProxy(
     companion object {
         private val TAG = AudioProxy::class.java.simpleName
         private const val ACTIVE_AUDIO_DEVICE_DEBUG_TAG = "[DEVICE_INFO_DEBUG]"
+        private const val USE_AUDIO_PERIPHERAL_INFO_PROP =
+            "bluetooth.profile.leaudio_peripheral.dedicated_audio_device.enabled"
     }
 }
