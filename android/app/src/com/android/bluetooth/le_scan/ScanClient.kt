@@ -22,7 +22,7 @@ import com.android.bluetooth.flags.Flags
 import java.util.Objects
 
 /** Helper class identifying a client that has requested LE scan results. */
-class ScanClient(private val app: ScannerApp) {
+class ScanClient(val app: ScannerApp) {
     val appScanStats = app.appScanStats
     val appUid = app.uid
     val scannerId = app.scannerId

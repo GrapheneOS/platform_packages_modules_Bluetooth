@@ -367,12 +367,6 @@ constructor(
         }
 
         for (client in scanManager.regularScanQueue) {
-            val app = scannerMap.findApp(client.scannerId)
-            if (app == null) {
-                Log.v(TAG, "App not found for $client; Skip")
-                continue
-            }
-
             val settings = client.settings
 
             if (
@@ -454,8 +448,9 @@ constructor(
             }
 
             try {
+                val app = client.app
                 app.appScanStats.addResults(
-                    client.scannerId,
+                    app.scannerId,
                     numberOfNewResults = 1,
                     client.settings.callbackType,
                     isBatch = false,
@@ -654,7 +649,7 @@ constructor(
         }
         client.appDied = true
         client.appScanStats.isAppDead = true
-        dispatchStopScan(client.scannerId)
+        dispatchStopScan(client.app)
     }
 
     /** Callback method for batch scan reports */
@@ -727,33 +722,24 @@ constructor(
 
     // Check and deliver scan results for different scan clients.
     private fun deliverBatchScan(client: ScanClient, allResults: Set<ScanResult>) {
-        val app = scannerMap.findApp(client.scannerId)
-        if (app == null) {
-            Log.e(TAG, "deliverBatchScan(): App not found for ${client.scannerId}")
-            return
-        }
-
         val permittedResults = permittedResults(adapterService, client, allResults)
         if (!client.isFiltered) {
-            sendBatchScanResults(app, client, permittedResults)
+            sendBatchScanResults(client, permittedResults)
             return
         }
         // Reconstruct the scan results.
         val results = permittedResults.filter { matchesFilters(client, it) }
-        sendBatchScanResults(app, client, results)
+        sendBatchScanResults(client, results)
     }
 
-    private fun sendBatchScanResults(
-        app: ScannerApp,
-        client: ScanClient,
-        results: List<ScanResult>,
-    ) {
+    private fun sendBatchScanResults(client: ScanClient, results: List<ScanResult>) {
         if (results.isEmpty()) {
             return
         }
         try {
+            val app = client.app
             app.appScanStats.addResults(
-                client.scannerId,
+                app.scannerId,
                 results.size,
                 client.settings.callbackType,
                 isBatch = true,
@@ -864,7 +850,7 @@ constructor(
         }
 
         app.appScanStats.addResults(
-            client.scannerId,
+            app.scannerId,
             numberOfNewResults = 1,
             client.settings.callbackType,
             isBatch = false,
@@ -1172,7 +1158,7 @@ constructor(
         if (app.scannerId.value == 0) {
             scannerMap.removeAppAwaitingRegistration(app.uuid)
         } else {
-            dispatchStopScan(app.scannerId)
+            dispatchStopScan(app)
             unregisterScanner(app.scannerId)
         }
     }
@@ -1188,7 +1174,7 @@ constructor(
         if (app.scannerId.value == 0) {
             scannerMap.removeAppAwaitingRegistration(app.uuid)
         } else {
-            dispatchStopScan(app.scannerId)
+            dispatchStopScan(app)
             unregisterScanner(app.scannerId)
         }
     }
@@ -1206,16 +1192,15 @@ constructor(
             client.filters,
             client.isFiltered,
             app.type is ScannerApp.Type.Callback,
-            client.scannerId,
+            app.scannerId,
             app.attributionTag,
         )
         scanManager.startScan(client)
     }
 
-    private fun dispatchStopScan(scannerId: ScannerId) = enforceThread {
-        val appScanStats = scannerMap.findAppScanStats(scannerId)
-        appScanStats?.recordScanStop(scannerId)
-        scanManager.stopScan(scannerId)
+    private fun dispatchStopScan(app: ScannerApp) = enforceThread {
+        app.appScanStats.recordScanStop(app.scannerId)
+        scanManager.stopScan(app.scannerId)
     }
 
     /** PERIODIC SCANNING */
