@@ -1,7 +1,7 @@
 # Usage:
-# pip install -e . --config-settings editable_mode=strict
+# uv sync
 [build-system]
-requires = ["setuptools>=61.0.0", "grpcio-tools"]
+requires = ["setuptools>=61.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,37 +10,29 @@ version = "0.1.0"
 authors = [{ name = "Google", email = "android-bluetooth@google.com" }]
 requires-python = ">=3.11"
 dependencies = [
-    "mobly",
-    "typing_extensions",
-    "numpy >=1.22",
-    "scipy >= 1.8",
-    "mypy == 1.15.0",
-    "protobuf",
-    "types-protobuf",
-    "yapf",
-    "types-portpicker",
-    "absl-py",
-    # Only for local test.
-    "pytest",
-    "bumble == 0.0.228",
-    "snippet-uiautomator"
+    "pandora",
+    "pandora_services",
+    "mmi2grpc",
+    "navi",
+    "avatar",
 ]
 
-[tool.setuptools.package-data]
-"*" = ["*.pyi", "py.typed"]
-
-[tool.setuptools.package-dir]
-"_pandora_build" = "tests/pandora/interfaces/python"
-"pandora_services" = "tests/pandora/bumble_server/pandora_services"
-"pandora" = "tests/pandora/interfaces/python/pandora"
-"mmi2grpc" = "tests/pandora/mmi2grpc/mmi2grpc"
-"navi" = "tests/navi/navi"
-
-[tool.setuptools.cmdclass]
-build_py = "_pandora_build._build.cmd.build_py"
+[tool.setuptools]
+packages = []
 
 [tool.mypy]
 disable_error_code = ["method-assign"]
+mypy_path = [
+    "tests/pandora/interfaces/python",
+    "tests/pandora/bumble_server",
+    "tests/pandora/mmi2grpc",
+    "tests/navi",
+    "tests/pandora/test",
+]
+explicit_package_bases = true
+exclude = [
+    "(^|/)build/",
+]
 
 [[tool.mypy.overrides]]
 module = "grpc.*"
@@ -59,9 +51,35 @@ follow_untyped_imports = true
 module = "a2dp.packets.*"
 ignore_errors = true
 
+[[tool.mypy.overrides]]
+# Generated pandora files.
+module = ["pandora", "pandora.*"]
+ignore_errors = true
+
 [dependency-groups]
 dev = [
     "ruff==0.9.3",
+    "mypy == 1.15.0",
+    "yapf",
+    "pytest",
+    "types-protobuf",
+    "types-portpicker",
 ]
+
+[tool.uv.workspace]
+members = [
+    "tests/pandora/interfaces/python",
+    "tests/pandora/bumble_server",
+    "tests/pandora/mmi2grpc",
+    "tests/navi",
+    "tests/pandora/test",
+]
+
+[tool.uv.sources]
+pandora = { workspace = true }
+pandora_services = { workspace = true }
+mmi2grpc = { workspace = true }
+navi = { workspace = true }
+avatar = { workspace = true }
 
 

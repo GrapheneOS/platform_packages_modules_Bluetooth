@@ -16,7 +16,7 @@
 """Build Pandora gRPC Bluetooth test interfaces."""
 
 import os
-import pkg_resources
+from importlib import resources
 from grpc_tools import protoc
 
 build_directory = os.path.dirname(os.path.realpath(__file__))
@@ -29,7 +29,7 @@ def build():
 
     os.environ['PATH'] = build_directory + ':' + os.environ['PATH']
 
-    proto_include = pkg_resources.resource_filename('grpc_tools', '_proto')
+    proto_include = str(resources.files('grpc_tools') / '_proto')
 
     files = [f'pandora/{f}' for f in os.listdir(proto_directory) if f.endswith('.proto')]
     protoc.main([
