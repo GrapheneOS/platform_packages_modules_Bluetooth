@@ -1059,8 +1059,19 @@ cc_test {
         "liblog",
         "libosi",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         misc_undefined: ["bounds"],
     },
     header_libs: ["libbluetooth_headers"],
@@ -1119,8 +1130,19 @@ cc_test {
         "liblog",
         "libosi_fake",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         misc_undefined: ["bounds"],
     },
     header_libs: ["libbluetooth_headers"],
@@ -1224,14 +1246,6 @@ cc_test {
         "packages/modules/Bluetooth/system/embdrv/encoder_for_aptxhd/include",
         "packages/modules/Bluetooth/system/gd",
     ],
-    target: {
-        android: {
-            test_config: "test/a2dp/AndroidTest.xml",
-        },
-        android_x86: {
-            test_config: "test/a2dp/AndroidTestForce32.xml",
-        },
-    },
     data: [
         "test/a2dp/raw_data/*",
     ],
@@ -1306,8 +1320,26 @@ cc_test {
         "libldacBT_abr",
         "libldacBT_enc",
     ],
+    target: {
+        android_x86: {
+            test_config: "test/a2dp/AndroidTestForce32.xml",
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            test_config: "test/a2dp/AndroidTest.xml",
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         misc_undefined: ["bounds"],
     },
     header_libs: ["libbluetooth_headers"],
@@ -1424,9 +1456,20 @@ cc_test {
         "libaconfig_storage_read_api_cc",
         "server_configurable_flags",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1665,8 +1708,19 @@ cc_test {
     shared_libs: [
         "libcrypto",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         scs: true,
@@ -1728,8 +1782,19 @@ cc_test {
         "libaconfig_storage_read_api_cc",
         "libcrypto",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         scs: true,
@@ -1791,8 +1856,19 @@ cc_test {
         "libbinder_ndk",
         "libcrypto",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         scs: true,
@@ -1880,8 +1956,19 @@ cc_test {
         "libcutils",
         "server_configurable_flags",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         scs: true,
@@ -1967,8 +2054,19 @@ cc_test {
         "liblog",
         "libosi",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         misc_undefined: ["bounds"],
     },
     header_libs: ["libbluetooth_headers"],
@@ -2050,8 +2148,19 @@ cc_test {
         "libcutils",
         "server_configurable_flags",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         scs: true,
@@ -2131,22 +2240,26 @@ cc_test {
                 "libPlatformProperties",
             ],
             sanitize: {
-                all_undefined: false,
                 address: false, // TODO(b/481480264) - Mts can't run with asan
+                all_undefined: false,
                 diag: {
                     undefined: false,
                 },
             },
         },
+        host: {
+            sanitize: {
+                address: true,
+                all_undefined: true,
+                diag: {
+                    undefined: true,
+                },
+            },
+        },
     },
     sanitize: {
-        address: true,
-        all_undefined: true,
         integer_overflow: true,
         scs: true,
-        diag: {
-            undefined: true,
-        },
     },
     header_libs: ["libbluetooth_headers"],
 }
@@ -2210,8 +2323,19 @@ cc_test {
         "libcrypto",
         "server_configurable_flags",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         scs: true,
@@ -2283,8 +2407,19 @@ cc_test {
         "libcutils",
         "server_configurable_flags",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         scs: true,
