@@ -1173,8 +1173,8 @@ void bta_jv_l2cap_connect(tBTA_JV_CONN_TYPE type, tBTA_SEC sec_mask, uint16_t re
       }(type);
 
       uint16_t max_mps = 0xffff;  // Let GAP_ConnOpen set the max_mps.
-      handle = GAP_ConnOpen("", sec_id, 0, &peer_bd_addr, remote_psm, max_mps, &cfg,
-                            ertm_info.get(), sec_mask, bta_jv_l2cap_client_cback, transport);
+      handle = GAP_ConnOpen("", sec_id, 0, &peer_bd_addr, remote_psm, max_mps, cfg, ertm_info.get(),
+                            sec_mask, bta_jv_l2cap_client_cback, transport);
       if (handle != GAP_INVALID_HANDLE) {
         evt_data.status = tBTA_JV_STATUS::SUCCESS;
       }
@@ -1364,7 +1364,7 @@ void bta_jv_l2cap_start_server(tBTA_JV_CONN_TYPE type, tBTA_SEC sec_mask, uint16
   }(type);
 
   if (0 == sec_id || ((type == tBTA_JV_CONN_TYPE::L2CAP) && (!bta_jv_check_psm(local_psm))) ||
-      (handle = GAP_ConnOpen("JV L2CAP", sec_id, 1, nullptr, local_psm, max_mps, &cfg,
+      (handle = GAP_ConnOpen("JV L2CAP", sec_id, 1, nullptr, local_psm, max_mps, cfg,
                              ertm_info.get(), sec_mask, bta_jv_l2cap_server_cback, transport)) ==
               GAP_INVALID_HANDLE) {
     bta_jv_free_sec_id(&sec_id);

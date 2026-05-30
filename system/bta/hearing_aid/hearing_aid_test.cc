@@ -326,8 +326,8 @@ protected:
     ON_CALL(mock_stack_gap_conn_interface_, GAP_ConnOpen(_, _, _, _, _, _, _, _, _, _, _))
             .WillByDefault(DoAll(SaveArg<9>(&gap_conn_cb),
                                  Invoke([&](const char*, uint8_t, bool, const RawAddress* p_rem_bda,
-                                            uint16_t, uint16_t, tL2CAP_CFG_INFO*, tL2CAP_ERTM_INFO*,
-                                            uint16_t, tGAP_CONN_CALLBACK*,
+                                            uint16_t, uint16_t, const tL2CAP_CFG_INFO&,
+                                            tL2CAP_ERTM_INFO*, uint16_t, tGAP_CONN_CALLBACK*,
                                             tBT_TRANSPORT) { return GetTestConnId(*p_rem_bda); })));
 
     ON_CALL(mock_stack_gap_conn_interface_, GAP_ConnGetRemoteAddr(_))

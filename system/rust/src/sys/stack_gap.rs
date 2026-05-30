@@ -230,7 +230,7 @@ pub async fn open(
     let gap::ChannelMode::CreditBasedFlowControl { mtu, mps, initial_credits } = mode;
     let address_bytes = address.raw();
 
-    let mut cfg_info = tL2CAP_CFG_INFO {
+    let cfg_info = tL2CAP_CFG_INFO {
         mtu,
         mtu_present: true,
         init_credit: initial_credits,
@@ -276,7 +276,7 @@ pub async fn open(
                 &address_bytes,
                 psm.value(),
                 mps,
-                &mut cfg_info,
+                &cfg_info,
                 ptr::null_mut(),
                 security_flags,
                 Some(gap_conn_callback),
