@@ -45,8 +45,7 @@ namespace bluetooth::stack {
  ******************************************************************************/
 [[nodiscard]] bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                                        tBLE_ADDR_TYPE addr_type, tBTM_BLE_CONN_TYPE connection_type,
-                                       uint16_t preferred_mtu, bool prefer_relax_mode,
-                                       bool auto_mtu_enabled);
+                                       bool prefer_relax_mode, bool auto_mtu_enabled);
 
 [[nodiscard]] bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                                        tBTM_BLE_CONN_TYPE connection_type);

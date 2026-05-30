@@ -35,7 +35,7 @@ public:
   virtual void AppDeregister(AppId app_id) = 0;
   virtual void Open(AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
-                    uint16_t preferred_mtu, bool prefer_relax_mode, bool auto_mtu_enabled) = 0;
+                    bool prefer_relax_mode, bool auto_mtu_enabled) = 0;
   virtual void Open(AppId app_id, const RawAddress& remote_bda,
                     tBTM_BLE_CONN_TYPE connection_type) = 0;
   virtual void CancelOpen(AppId app_id, const RawAddress& remote_bda, bool is_direct) = 0;
@@ -99,7 +99,7 @@ public:
   MOCK_METHOD((void), AppDeregister, (AppId app_id), (override));
   MOCK_METHOD((void), Open,
               (AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
-               tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport, uint16_t preferred_mtu,
+               tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
                bool prefer_relax_mode, bool auto_mtu_enabled),
               (override));
   MOCK_METHOD((void), Open,

@@ -357,8 +357,8 @@ static void btif_gatts_open_impl_use_address_type(int app_id, const RawAddress& 
   } else {
     tBTM_BLE_CONN_TYPE connection_type =
             is_direct ? BTM_BLE_DIRECT_CONNECTION : BTM_BLE_BKG_CONNECT_ALLOW_LIST;
-    std::ignore = stack::leConnectionConnect(app_id, address, addr_type, connection_type, 0, false,
-                                             false);
+    std::ignore =
+            stack::leConnectionConnect(app_id, address, addr_type, connection_type, false, false);
   }
 }
 

@@ -338,8 +338,8 @@ void bta_gattc_deregister_cmpl(tBTA_GATTC_RCB* p_clreg);
 
 void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
                                 tBLE_ADDR_TYPE addr_type, tBTM_BLE_CONN_TYPE connection_type,
-                                tBT_TRANSPORT transport, uint16_t preferred_mtu,
-                                bool prefer_relax_mode, bool auto_mtu_enabled);
+                                tBT_TRANSPORT transport, bool prefer_relax_mode,
+                                bool auto_mtu_enabled);
 void bta_gattc_process_api_open_cancel(AppId app_id, const RawAddress& remote_bda, bool is_direct);
 void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg);
 

@@ -46,7 +46,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         isDirect: Boolean,
         transport: Int,
         opportunistic: Boolean,
-        preferredMtu: Int,
         preferRelaxMode: Boolean,
         autoMtuEnabled: Boolean,
     )
@@ -228,7 +227,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         isDirect: Boolean,
         transport: Int,
         opportunistic: Boolean,
-        preferredMtu: Int,
         preferRelaxMode: Boolean,
         autoMtuEnabled: Boolean,
     ) =
@@ -239,7 +237,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             isDirect,
             transport,
             opportunistic,
-            preferredMtu,
             preferRelaxMode,
             autoMtuEnabled,
         )

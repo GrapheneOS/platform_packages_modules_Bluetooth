@@ -29,10 +29,6 @@ private const val TAG = "GattUtil"
 object GattUtil {
     const val TAG_PREFIX = "BtGatt."
 
-    private const val GATT_MTU_MAX = 517
-
-    @JvmField val EARLY_MTU_EXCHANGE_PACKAGES = mapOf("com.teslamotors" to GATT_MTU_MAX)
-
     @JvmField
     val GATT_CLIENTS_NOTIFY_TO_ADAPTER_PACKAGES =
         mapOf(

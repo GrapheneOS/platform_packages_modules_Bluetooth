@@ -94,22 +94,21 @@ extern struct leConnectionCancelConnect leConnectionCancelConnect;
 
 // Name: leConnectionConnect
 // Params: AppId app_id, const RawAddress& bd_addr, bool is_direct,
-// uint16_t preferred_mtu, bool prefer_relax_mode,
+// bool prefer_relax_mode,
 // bool auto_mtu_enabled Return: bool
 struct leConnectionConnect {
   static bool return_value;
   std::function<bool(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
-                     tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
-                     bool prefer_relax_mode, bool auto_mtu_enabled)>
+                     tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode,
+                     bool auto_mtu_enabled)>
           body{[](AppId /* app_id */, const RawAddress& /* bd_addr */,
                   tBLE_ADDR_TYPE /* addr_type */, tBTM_BLE_CONN_TYPE /* connection_type */,
-                  uint16_t /* preferred_mtu */, bool /* prefer_relax_mode */,
+                  bool /* prefer_relax_mode */,
                   bool /* auto_mtu_enabled */) { return return_value; }};
   bool operator()(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
-                  tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
-                  bool prefer_relax_mode, bool auto_mtu_enabled) {
-    return body(app_id, bd_addr, addr_type, connection_type, preferred_mtu, prefer_relax_mode,
-                auto_mtu_enabled);
+                  tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode,
+                  bool auto_mtu_enabled) {
+    return body(app_id, bd_addr, addr_type, connection_type, prefer_relax_mode, auto_mtu_enabled);
   }
 };
 extern struct leConnectionConnect leConnectionConnect;

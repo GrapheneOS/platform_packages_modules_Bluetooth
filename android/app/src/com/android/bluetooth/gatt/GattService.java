@@ -28,7 +28,6 @@ import static com.android.bluetooth.ChangeIds.DONOT_STEAL_AUDIO_ON_GATT_CONN;
 import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.Util.transportToString;
 import static com.android.bluetooth.gatt.ContextMap.RemoveReason.REASON_BINDER_DIED;
-import static com.android.bluetooth.gatt.GattUtil.EARLY_MTU_EXCHANGE_PACKAGES;
 import static com.android.bluetooth.gatt.GattUtil.GATT_CLIENTS_NOTIFY_TO_ADAPTER_PACKAGES;
 import static com.android.bluetooth.gatt.GattUtil.GATT_CLIENTS_PREFER_RELAX_MODE;
 import static com.android.bluetooth.gatt.GattUtil.isAndroidHeadtrackerSrvcUuid;
@@ -830,22 +829,9 @@ public class GattService extends ProfileService {
         mMetricsReporter.logConnectionStateChange(
                 device, clientIf, BluetoothProtoEnums.CONNECTION_STATE_CONNECTING, -1);
         mMetricsReporter.logConnect(device, isDirect, source.getUid());
-        int preferredMtu = 0;
         final var packageName = source.getPackageName();
         if (packageName != null) {
             getAdapterService().addAssociatedPackage(device, packageName);
-
-            // Some apps expect MTU to be exchanged immediately on connections
-            for (Map.Entry<String, Integer> entry : EARLY_MTU_EXCHANGE_PACKAGES.entrySet()) {
-                if (packageName.contains(entry.getKey())) {
-                    preferredMtu = entry.getValue();
-                    Log.i(
-                            TAG,
-                            ("Early MTU exchange preference (" + preferredMtu + ")")
-                                    + (" requested for " + packageName));
-                    break;
-                }
-            }
         }
 
         if (transport != TRANSPORT_BREDR && isDirect && !opportunistic) {
@@ -898,7 +884,6 @@ public class GattService extends ProfileService {
                 isDirect,
                 transport,
                 opportunistic,
-                preferredMtu,
                 preferRelaxMode,
                 autoMtuEnabled);
     }

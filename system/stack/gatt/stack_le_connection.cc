@@ -59,8 +59,8 @@ namespace bluetooth::stack {
  *
  ******************************************************************************/
 bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
-                         tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
-                         bool prefer_relax_mode, bool auto_mtu_enabled) {
+                         tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode,
+                         bool auto_mtu_enabled) {
   /* Make sure app is registered */
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (!p_reg) {
@@ -148,16 +148,10 @@ bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE
   }
 
   if (ret) {
-    // Save the current MTU preference for this app
-    p_reg->mtu_prefs.erase(bd_addr);
-    if (preferred_mtu > GATT_DEF_BLE_MTU_SIZE) {
-      log::verbose("Saving MTU preference from app {} for {}", app_id, bd_addr);
-      p_reg->mtu_prefs.insert({bd_addr, preferred_mtu});
-    }
     p_reg->auto_mtu_enabled.erase(bd_addr);
     p_reg->auto_mtu_enabled.insert({bd_addr, auto_mtu_enabled});
-    log::verbose("Saving MTU preference from app {} for {} : auto_mtu_enabled: {}", app_id, bd_addr,
-                 auto_mtu_enabled);
+    log::verbose("Saving auto MTU enabled from app {} for {} : auto_mtu_enabled: {}", app_id,
+                 bd_addr, auto_mtu_enabled);
   }
 
   return ret;
@@ -165,7 +159,7 @@ bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE
 
 bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                          tBTM_BLE_CONN_TYPE connection_type) {
-  return leConnectionConnect(app_id, bd_addr, BLE_ADDR_PUBLIC, connection_type, 0, false, false);
+  return leConnectionConnect(app_id, bd_addr, BLE_ADDR_PUBLIC, connection_type, false, false);
 }
 
 /*******************************************************************************

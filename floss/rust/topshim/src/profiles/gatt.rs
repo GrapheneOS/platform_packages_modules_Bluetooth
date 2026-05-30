@@ -142,7 +142,6 @@ pub mod ffi {
             is_direct: bool,
             transport: i32,
             opportunistic: bool,
-            preferred_mtu: i32,
             prefer_relax_mode: bool,
             auto_mtu_enabled: bool,
         ) -> u32;
@@ -1408,7 +1407,6 @@ impl GattClient {
         is_direct: bool,
         transport: i32,
         opportunistic: bool,
-        preferred_mtu: i32,
         prefer_relax_mode: bool,
         auto_mtu_enabled: bool,
     ) -> BtStatus {
@@ -1420,7 +1418,6 @@ impl GattClient {
                 is_direct,
                 transport,
                 opportunistic,
-                preferred_mtu,
                 prefer_relax_mode,
                 auto_mtu_enabled,
             )

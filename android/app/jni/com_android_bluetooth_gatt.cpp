@@ -1003,14 +1003,14 @@ static void gattClientUnregisterAppNative(JNIEnv* /* env */, jobject /* object *
 
 static void gattClientConnectNative(JNIEnv* env, jobject /* object */, jint app_id, jstring address,
                                     jint addressType, jboolean isDirect, jint transport,
-                                    jboolean opportunistic, jint preferred_mtu,
-                                    jboolean prefer_relax_mode, jboolean auto_mtu_enabled) {
+                                    jboolean opportunistic, jboolean prefer_relax_mode,
+                                    jboolean auto_mtu_enabled) {
   if (!sGattIf) {
     return;
   }
 
   sGattIf->client->connect(app_id, str2addr(env, address), addressType, isDirect, transport,
-                           opportunistic, preferred_mtu, prefer_relax_mode, auto_mtu_enabled);
+                           opportunistic, prefer_relax_mode, auto_mtu_enabled);
 }
 
 static void gattClientDisconnectNative(JNIEnv* env, jobject /* object */, jint app_id,
@@ -2001,7 +2001,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"gattClientRegisterAppNative", "(JJLjava/lang/String;Z)V",
            (void*)gattClientRegisterAppNative},
           {"gattClientUnregisterAppNative", "(I)V", (void*)gattClientUnregisterAppNative},
-          {"gattClientConnectNative", "(ILjava/lang/String;IZIZIZZ)V",
+          {"gattClientConnectNative", "(ILjava/lang/String;IZIZZZ)V",
            (void*)gattClientConnectNative},
           {"gattClientDisconnectNative", "(ILjava/lang/String;I)V",
            (void*)gattClientDisconnectNative},

@@ -69,30 +69,29 @@ static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS stat
 
 static void bta_gattc_init_bk_conn(AppId app_id, const RawAddress& remote_bda,
                                    tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
-                                   uint16_t preferred_mtu, bool prefer_relax_mode,
-                                   bool auto_mtu_enabled, tBTA_GATTC_RCB* p_clreg);
+                                   bool prefer_relax_mode, bool auto_mtu_enabled,
+                                   tBTA_GATTC_RCB* p_clreg);
 
 static void bta_gattc_cancel_bk_conn(AppId app_id, const RawAddress& remote_bda);
 
 void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
-                    uint16_t preferred_mtu, bool prefer_relax_mode, bool auto_mtu_enabled) {
+                    bool prefer_relax_mode, bool auto_mtu_enabled) {
   do_in_main_thread(base::Bind(&bta_gattc_process_api_open, app_id, remote_bda, addr_type,
-                               connection_type, transport, preferred_mtu, prefer_relax_mode,
-                               auto_mtu_enabled));
+                               connection_type, transport, prefer_relax_mode, auto_mtu_enabled));
 }
 
 void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda,
                     tBTM_BLE_CONN_TYPE connection_type) {
-  BTA_GATTC_Open(app_id, remote_bda, BLE_ADDR_PUBLIC, connection_type, BT_TRANSPORT_LE, 0, false,
+  BTA_GATTC_Open(app_id, remote_bda, BLE_ADDR_PUBLIC, connection_type, BT_TRANSPORT_LE, false,
                  false);
 }
 
 /** process connect API request */
 void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
                                 tBLE_ADDR_TYPE addr_type, tBTM_BLE_CONN_TYPE connection_type,
-                                tBT_TRANSPORT transport, uint16_t preferred_mtu,
-                                bool prefer_relax_mode, bool auto_mtu_enabled) {
+                                tBT_TRANSPORT transport, bool prefer_relax_mode,
+                                bool auto_mtu_enabled) {
   tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
   if (!p_clreg) {
     log::error("Failed, unknown app_id={}", app_id);
@@ -101,8 +100,8 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
 
   if ((connection_type == BTM_BLE_BKG_CONNECT_ALLOW_LIST) ||
       (connection_type == BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS)) {
-    bta_gattc_init_bk_conn(app_id, remote_bda, connection_type, transport, preferred_mtu,
-                           prefer_relax_mode, auto_mtu_enabled, p_clreg);
+    bta_gattc_init_bk_conn(app_id, remote_bda, connection_type, transport, prefer_relax_mode,
+                           auto_mtu_enabled, p_clreg);
     return;
   }
 
@@ -116,7 +115,7 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
     }
   } else {
     // BT_TRANSPORT_LE
-    if (!stack::leConnectionConnect(app_id, remote_bda, addr_type, connection_type, preferred_mtu,
+    if (!stack::leConnectionConnect(app_id, remote_bda, addr_type, connection_type,
                                     prefer_relax_mode, auto_mtu_enabled)) {
       log::warn("Cannot establish Connection to {}. Return GATT_ERROR({})", remote_bda, GATT_ERROR);
       bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, GATT_INVALID_CONN_ID, transport,
@@ -181,8 +180,8 @@ void bta_gattc_process_api_open_cancel(AppId app_id, const RawAddress& remote_bd
 /** Process API Open for a background connection */
 static void bta_gattc_init_bk_conn(AppId app_id, const RawAddress& remote_bda,
                                    tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
-                                   uint16_t preferred_mtu, bool prefer_relax_mode,
-                                   bool auto_mtu_enabled, tBTA_GATTC_RCB* p_clreg) {
+                                   bool prefer_relax_mode, bool auto_mtu_enabled,
+                                   tBTA_GATTC_RCB* p_clreg) {
   if (!bta_gattc_mark_bg_conn(app_id, remote_bda, true)) {
     log::warn("Unable to find space for accept list connection mask");
     bta_gattc_send_open_cback(p_clreg, GATT_NO_RESOURCES, remote_bda, GATT_INVALID_CONN_ID,
@@ -199,7 +198,7 @@ static void bta_gattc_init_bk_conn(AppId app_id, const RawAddress& remote_bda,
 
   /* always call open to hold a connection */
   if (!stack::leConnectionConnect(app_id, remote_bda, BLE_ADDR_PUBLIC, connection_type,
-                                  preferred_mtu, prefer_relax_mode, auto_mtu_enabled)) {
+                                  prefer_relax_mode, auto_mtu_enabled)) {
     log::error("Unable to connect to remote bd_addr={}", remote_bda);
     bta_gattc_send_open_cback(p_clreg, GATT_ILLEGAL_PARAMETER, remote_bda, GATT_INVALID_CONN_ID,
                               BT_TRANSPORT_LE, 0);

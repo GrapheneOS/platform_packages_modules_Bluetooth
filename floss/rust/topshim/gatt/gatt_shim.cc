@@ -238,11 +238,9 @@ tBT_STATUS_LEGACY GattClientIntf::unregister_client(int app_id) const {
 
 tBT_STATUS_LEGACY GattClientIntf::connect(int app_id, RawAddress bd_addr, uint8_t addr_type,
                                           bool is_direct, int transport, bool opportunistic,
-                                          int preferred_mtu, bool prefer_relax_mode,
-                                          bool auto_mtu_enabled) const {
+                                          bool prefer_relax_mode, bool auto_mtu_enabled) const {
   return toLegacyStatus(client_intf_->connect(app_id, bd_addr, addr_type, is_direct, transport,
-                                              opportunistic, preferred_mtu, prefer_relax_mode,
-                                              auto_mtu_enabled));
+                                              opportunistic, prefer_relax_mode, auto_mtu_enabled));
 }
 
 tBT_STATUS_LEGACY GattClientIntf::disconnect(int app_id, RawAddress bd_addr, int conn_id) const {

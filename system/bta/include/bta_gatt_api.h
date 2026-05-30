@@ -172,7 +172,7 @@ void BTA_GATTC_AppDeregister(AppId app_id);
 void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE connection_type);
 void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
-                    uint16_t preferred_mtu, bool prefer_relax_mode, bool auto_mtu_enabled = false);
+                    bool prefer_relax_mode, bool auto_mtu_enabled = false);
 
 /*******************************************************************************
  *

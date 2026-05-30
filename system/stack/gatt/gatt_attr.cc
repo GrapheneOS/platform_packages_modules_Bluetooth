@@ -865,7 +865,7 @@ void GATT_LE_ConfigServiceChangeCCC(const RawAddress& remote_bda, bool /* enable
 
   /* hold the link here */
   if (!stack::leConnectionConnect(gatt_cb.app_id, remote_bda, BLE_ADDR_PUBLIC,
-                                  BTM_BLE_OPPORTUNISTIC, 0, false,
+                                  BTM_BLE_OPPORTUNISTIC, false,
                                   com_android_bluetooth_flags_gatt_conn_settings())) {
     log::warn("Unable to connect GATT client app_id:{} peer:{} transport:{} connection_type:{}",
               gatt_cb.app_id, remote_bda, bt_transport_text(BT_TRANSPORT_LE),

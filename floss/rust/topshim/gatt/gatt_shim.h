@@ -40,8 +40,8 @@ public:
   tBT_STATUS_LEGACY register_client(Uuid uuid, ::rust::Vec<uint8_t> name, bool eatt_support) const;
   tBT_STATUS_LEGACY unregister_client(int app_id) const;
   tBT_STATUS_LEGACY connect(int app_id, RawAddress bd_addr, uint8_t addr_type, bool is_direct,
-                            int transport, bool opportunistic, int preferred_mtu,
-                            bool prefer_relax_mode, bool auto_mtu_enabled) const;
+                            int transport, bool opportunistic, bool prefer_relax_mode,
+                            bool auto_mtu_enabled) const;
   tBT_STATUS_LEGACY disconnect(int app_id, RawAddress bd_addr, int conn_id) const;
   tBT_STATUS_LEGACY refresh(int app_id, RawAddress bd_addr) const;
   tBT_STATUS_LEGACY search_service(int conn_id, Uuid filter_uuid) const;

@@ -125,7 +125,7 @@ void bta_gattc_sys_open(AppId app_id, uint64_t remote_bda, bool direct, uint8_t 
   bluetooth::log::info("app_id:{} bd_addr:{}", app_id, RawAddress::FromUint64(remote_bda));
   BTA_GATTC_Open(app_id, RawAddress::FromUint64(remote_bda), BLE_ADDR_PUBLIC,
                  direct ? BTM_BLE_DIRECT_CONNECTION : BTM_BLE_BKG_CONNECT_ALLOW_LIST,
-                 static_cast<tBT_TRANSPORT>(transport), 240, !opportunistic);
+                 static_cast<tBT_TRANSPORT>(transport), !opportunistic);
 }
 
 void bta_gattc_sys_close(uint16_t conn_id) {

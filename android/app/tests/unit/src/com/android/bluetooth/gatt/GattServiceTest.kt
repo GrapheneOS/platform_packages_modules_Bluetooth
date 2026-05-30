@@ -338,7 +338,6 @@ class GattServiceTest(flags: FlagsWrapper) {
                 isDirect,
                 transport,
                 opportunistic,
-                0,
                 false,
                 isAutomaticMtuEnabled,
             )
@@ -377,7 +376,6 @@ class GattServiceTest(flags: FlagsWrapper) {
                 isDirect,
                 transport,
                 opportunistic,
-                0,
                 true, /* preferRelaxMode */
                 isAutomaticMtuEnabled,
             )
@@ -419,7 +417,6 @@ class GattServiceTest(flags: FlagsWrapper) {
                 isDirect,
                 transport,
                 opportunistic,
-                0,
                 false,
                 isAutomaticMtuEnabled,
             )
@@ -470,7 +467,6 @@ class GattServiceTest(flags: FlagsWrapper) {
                 isDirect,
                 transport,
                 opportunistic,
-                0,
                 false,
                 isAutomaticMtuEnabled,
             )
@@ -517,7 +513,6 @@ class GattServiceTest(flags: FlagsWrapper) {
                 isDirect,
                 transport,
                 opportunistic,
-                0,
                 false,
                 isAutomaticMtuEnabled,
             )

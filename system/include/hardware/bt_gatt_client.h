@@ -168,7 +168,7 @@ typedef struct {
 
   /** Create a connection to a remote LE or dual-mode device */
   BtStatus (*connect)(int app_id, const RawAddress& bd_addr, uint8_t addr_type, bool is_direct,
-                      int transport, bool opportunistic, int preferred_mtu, bool prefer_relax_mode,
+                      int transport, bool opportunistic, bool prefer_relax_mode,
                       bool auto_mtu_enabled);
 
   /** Disconnect a remote device or cancel a pending connection */

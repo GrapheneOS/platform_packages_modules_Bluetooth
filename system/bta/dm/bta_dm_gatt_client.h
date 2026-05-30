@@ -40,8 +40,7 @@ struct gatt_interface_t {
   void (*BTA_GATTC_Close)(tCONN_ID conn_id);
   void (*BTA_GATTC_ServiceSearchRequest)(tCONN_ID conn_id);
   void (*BTA_GATTC_Open)(AppId app_id, const RawAddress& remote_bda,
-                         tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
-                         bool prefer_relax_mode);
+                         tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode);
 };
 
 //

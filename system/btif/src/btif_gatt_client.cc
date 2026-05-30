@@ -363,8 +363,8 @@ static BtStatus btif_gattc_unregister_app(int app_id) {
 }
 
 void btif_gattc_open_impl(int app_id, RawAddress address, tBLE_ADDR_TYPE addr_type, bool is_direct,
-                          tBT_TRANSPORT transport, bool opportunistic, int preferred_mtu,
-                          bool prefer_relax_mode, bool auto_mtu_enabled) {
+                          tBT_TRANSPORT transport, bool opportunistic, bool prefer_relax_mode,
+                          bool auto_mtu_enabled) {
   int device_type = BT_DEVICE_TYPE_UNKNOWN;
 
   if (addr_type == BLE_ADDR_RANDOM) {
@@ -399,18 +399,18 @@ void btif_gattc_open_impl(int app_id, RawAddress address, tBLE_ADDR_TYPE addr_ty
           bt_transport_text(transport), DeviceTypeText(device_type), address,
           AddressTypeText(addr_type), conn_type, auto_mtu_enabled);
 
-  BTA_GATTC_Open(app_id, address, addr_type, conn_type, transport, preferred_mtu, prefer_relax_mode,
+  BTA_GATTC_Open(app_id, address, addr_type, conn_type, transport, prefer_relax_mode,
                  auto_mtu_enabled);
 }
 
 static BtStatus btif_gattc_open(int app_id, const RawAddress& bd_addr, uint8_t addr_type,
                                 bool is_direct, int transport, bool opportunistic,
-                                int preferred_mtu, bool prefer_relax_mode, bool auto_mtu_enabled) {
+                                bool prefer_relax_mode, bool auto_mtu_enabled) {
   CHECK_BTGATT_INIT();
   // Closure will own this value and free it.
   return do_in_main_thread(BindOnce(&btif_gattc_open_impl, app_id, bd_addr, addr_type, is_direct,
-                                    to_bt_transport(transport), opportunistic, preferred_mtu,
-                                    prefer_relax_mode, auto_mtu_enabled));
+                                    to_bt_transport(transport), opportunistic, prefer_relax_mode,
+                                    auto_mtu_enabled));
 }
 
 void btif_gattc_close_impl(int app_id, RawAddress address, int conn_id) {

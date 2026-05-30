@@ -85,12 +85,12 @@ static gatt_interface_t default_gatt_interface = {
                 },
         .BTA_GATTC_Open =
                 [](AppId app_id, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE connection_type,
-                   uint16_t preferred_mtu, bool prefer_relax_mode) {
+                   bool prefer_relax_mode) {
                   gatt_history_.Push(std::format("{:<32s} bd_addr:{} app_id:{} type:0x{:x}",
                                                  "GATTC_Open", remote_bda, app_id,
                                                  connection_type));
                   BTA_GATTC_Open(app_id, remote_bda, BLE_ADDR_PUBLIC, connection_type,
-                                 BT_TRANSPORT_LE, preferred_mtu, prefer_relax_mode);
+                                 BT_TRANSPORT_LE, prefer_relax_mode);
                 },
 };
 

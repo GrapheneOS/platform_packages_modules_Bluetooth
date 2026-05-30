@@ -1866,36 +1866,6 @@ tTCB_IDX gatt_get_tcb_idx(tCONN_ID conn_id) { return static_cast<tTCB_IDX>(conn_
 
 AppId gatt_get_app_id(tCONN_ID conn_id) { return static_cast<AppId>(conn_id); }
 
-uint16_t gatt_get_mtu_pref(const tGATT_REG* p_reg, const RawAddress& bda) {
-  auto mtu_pref = p_reg->mtu_prefs.find(bda);
-  if (mtu_pref != p_reg->mtu_prefs.cend()) {
-    return mtu_pref->second;
-  }
-  return 0;
-}
-
-uint16_t gatt_get_apps_preferred_mtu(const RawAddress& bda) {
-  uint16_t preferred_mtu = 0;
-  for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
-    if (!p_reg->in_use) {
-      continue;
-    }
-
-    preferred_mtu = std::max(preferred_mtu, gatt_get_mtu_pref(p_reg.get(), bda));
-  }
-
-  return preferred_mtu;
-}
-
-void gatt_remove_apps_mtu_prefs(const RawAddress& bda) {
-  for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
-    if (!p_reg->in_use) {
-      continue;
-    }
-    p_reg.get()->mtu_prefs.erase(bda);
-  }
-}
-
 /*******************************************************************************
  *
  * Function         gatt_get_acl_handle_by_tcb

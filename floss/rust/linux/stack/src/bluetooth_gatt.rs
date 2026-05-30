@@ -2327,7 +2327,6 @@ impl IBluetoothGatt for BluetoothGatt {
             is_direct,
             transport as i32,
             opportunistic,
-            0,     // preferred_mtu
             false, // prefer_relax_mode
             false, // auto_mtu_enabled
         );

@@ -108,8 +108,7 @@ struct gatt_interface_t {
   void (*BTA_GATTC_Close)(tCONN_ID conn_id);
   void (*BTA_GATTC_ServiceSearchRequest)(tCONN_ID conn_id);
   void (*BTA_GATTC_Open)(AppId app_id, const RawAddress& remote_bda,
-                         tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
-                         bool prefer_relax_mode);
+                         tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode);
 } default_gatt_interface = {
         .BTA_GATTC_CancelOpen =
                 [](AppId app_id, const RawAddress& remote_bda, bool is_direct) {
@@ -130,9 +129,9 @@ struct gatt_interface_t {
                 [](tCONN_ID conn_id) { BTA_GATTC_ServiceSearchRequest(conn_id); },
         .BTA_GATTC_Open =
                 [](AppId app_id, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE connection_type,
-                   uint16_t preferred_mtu, bool prefer_relax_mode) {
+                   bool prefer_relax_mode) {
                   BTA_GATTC_Open(app_id, remote_bda, BLE_ADDR_PUBLIC, connection_type,
-                                 BT_TRANSPORT_LE, preferred_mtu, prefer_relax_mode);
+                                 BT_TRANSPORT_LE, prefer_relax_mode);
                 },
 };
 
@@ -624,7 +623,7 @@ static void bta_dm_start_gatt_discovery(const RawAddress& bd_addr) {
     }
   }
 
-  get_gatt_interface().BTA_GATTC_Open(bta_dm_discovery_cb.app_id, bd_addr, conn_type, 0, false);
+  get_gatt_interface().BTA_GATTC_Open(bta_dm_discovery_cb.app_id, bd_addr, conn_type, false);
 }
 
 /* process p_open_cb in DM */
