@@ -165,9 +165,9 @@ class IUT:
 
     def __exit__(
         self,
-        exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        exc_traceback: Any | None,
+        exc_type: type[BaseException] | None = None,
+        exc_value: BaseException | None = None,
+        exc_traceback: Any | None = None,
     ) -> None:
         if self.rootcanal is not None:
             self.rootcanal.close()
