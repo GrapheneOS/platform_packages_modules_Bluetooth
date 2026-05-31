@@ -33,6 +33,7 @@ use crate::le_audio::periodic_advertising_sync::manager::PeriodicAdvertisingSync
 use crate::le_audio::periodic_advertising_sync::traits::{
     PaSource, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync,
     PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncManager,
+    RegId,
 };
 use crate::pdl::hci::{AddressType, HciStatus};
 use crate::runtime::TASK_EXECUTOR;
@@ -45,7 +46,7 @@ type PaSyncObject = Arc<
 
 struct JniState {
     manager: Arc<PeriodicAdvertisingSyncManagerImpl>,
-    active_syncs: HashMap<i32, (PaSyncObject, AbortHandle)>,
+    active_syncs: HashMap<RegId, (PaSyncObject, AbortHandle)>,
     callback_obj: Arc<GlobalRef<JObject<'static>>>,
     jvm: JavaVM,
 }
@@ -167,6 +168,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
             let callback_obj = state.callback_obj.clone();
 
             TASK_EXECUTOR.spawn(async move {
+                let reg_id = RegId::new(reg_id);
                 match manager.create_sync(reg_id, params).await {
                     Ok(pa_sync) => {
                         handle_sync_established(jvm, callback_obj, reg_id, pa_sync).await;
@@ -193,7 +195,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
 ) {
     let mut state_guard = STATE.lock().unwrap();
     if let Some(state) = state_guard.as_mut()
-        && let Some((_, abort_handle)) = state.active_syncs.remove(&reg_id)
+        && let Some((_, abort_handle)) = state.active_syncs.remove(&RegId::new(reg_id))
     {
         abort_handle.abort();
         info!("PA Sync JNI: Stopped sync for reg_id={}", reg_id);
@@ -271,7 +273,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
 
         let state_guard = STATE.lock().unwrap();
         if let Some((pa_sync, _)) =
-            state_guard.as_ref().and_then(|state| state.active_syncs.get(&reg_id))
+            state_guard.as_ref().and_then(|state| state.active_syncs.get(&RegId::new(reg_id)))
         {
             let jvm = state_guard.as_ref().unwrap().jvm.clone();
             let manager = state_guard.as_ref().unwrap().manager.clone();
@@ -348,7 +350,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
 async fn handle_sync_established(
     jvm: JavaVM,
     callback_obj: Arc<GlobalRef<JObject<'static>>>,
-    reg_id: i32,
+    reg_id: RegId,
     pa_sync: PaSyncObject,
 ) {
     let info = pa_sync.info().clone();
@@ -413,7 +415,7 @@ async fn handle_sync_established(
             jni_str!("onSyncStarted"),
             jni_sig!("(IIIILjava/lang/String;III)V"),
             &[
-                JValue::Int(reg_id),
+                JValue::Int(i32::from(reg_id)),
                 JValue::Int(u16::from(info.sync_handle) as i32),
                 JValue::Int(u8::from(info.advertising_sid) as i32),
                 JValue::Int(info.advertiser_addr_type as i32),
@@ -433,7 +435,7 @@ async fn handle_sync_established(
 async fn handle_sync_failed(
     jvm: JavaVM,
     callback_obj: Arc<GlobalRef<JObject<'static>>>,
-    reg_id: i32,
+    reg_id: RegId,
     address: Address,
     error: PeriodicAdvertisingSyncError,
 ) {
@@ -449,7 +451,7 @@ async fn handle_sync_failed(
             jni_str!("onSyncStarted"),
             jni_sig!("(IIIILjava/lang/String;III)V"),
             &[
-                JValue::Int(reg_id),
+                JValue::Int(i32::from(reg_id)),
                 JValue::Int(0), // No handle
                 JValue::Int(0),
                 JValue::Int(0),

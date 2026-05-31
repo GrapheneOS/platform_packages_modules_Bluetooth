@@ -49,6 +49,11 @@ use tokio_stream::wrappers::ReceiverStream;
 use crate::Address;
 use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 
+/// Registration ID for periodic advertising synchronization clients.
+#[bt_handle]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RegId(i32);
+
 /// Sync handle for periodic advertising synchronization.
 #[bt_handle(mask = 0xeff)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -103,7 +108,7 @@ pub struct PeriodicAdvertisingCreateSyncParameters {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeriodicAdvertisingSyncInfo {
     /// Registration ID.
-    pub reg_id: i32,
+    pub reg_id: RegId,
     /// Identify the periodic advertising train.
     pub sync_handle: SyncHandle,
     /// Advertising SID.
@@ -219,7 +224,7 @@ pub trait PeriodicAdvertisingSyncManager: Send + Sync + 'static {
     /// lease on the existing synchronization.
     fn create_sync(
         &self,
-        reg_id: i32,
+        reg_id: RegId,
         params: PeriodicAdvertisingCreateSyncParameters,
     ) -> impl Future<Output = Result<Arc<Self::Sync>>> + Send;
 

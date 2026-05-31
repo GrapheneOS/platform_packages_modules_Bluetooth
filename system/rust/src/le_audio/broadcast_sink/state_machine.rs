@@ -40,7 +40,7 @@ use crate::le_audio::iso_manager::traits::{
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
     PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync, PeriodicAdvertisingSyncEvent,
-    PeriodicAdvertisingSyncManager,
+    PeriodicAdvertisingSyncManager, RegId,
 };
 use crate::le_audio::types as lea_types;
 use crate::pdl::hci::HciStatus;
@@ -979,7 +979,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         params: PeriodicAdvertisingCreateSyncParameters,
         state_name: &str,
     ) {
-        let reg_id = u32::from(broadcast_id) as i32;
+        let reg_id = RegId::new(u32::from(broadcast_id) as i32);
         match context.backend.pa_sync_manager.create_sync(reg_id, params).await {
             Ok(pa_sync) => {
                 let pa_sync_data =
@@ -1221,7 +1221,7 @@ mod tests {
 
     fn create_test_pa_sync_info() -> PeriodicAdvertisingSyncInfo {
         PeriodicAdvertisingSyncInfo {
-            reg_id: 42,
+            reg_id: RegId::new(42),
             sync_handle: TEST_PA_SYNC_HANDLE,
             advertising_sid: TEST_ADV_SID,
             advertiser_addr_type: AddressType::PublicDeviceAddress,

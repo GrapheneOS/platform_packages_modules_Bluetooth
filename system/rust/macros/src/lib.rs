@@ -134,6 +134,14 @@ pub fn bt_handle(attr: TokenStream, item: TokenStream) -> TokenStream {
                     Self(val)
                 }
             }
+
+            impl #name {
+                /// Creates a new handle.
+                #[inline]
+                pub const fn new(val: #inner_ty) -> Self {
+                    Self(val)
+                }
+            }
         }
     };
 

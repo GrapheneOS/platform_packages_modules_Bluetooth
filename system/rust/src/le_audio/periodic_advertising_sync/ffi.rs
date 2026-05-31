@@ -27,7 +27,7 @@ use crate::le_audio::periodic_advertising_sync::manager::{
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
     AdvertisingSid, PaSource, PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent,
-    PeriodicAdvertisingSyncInfo, SyncHandle,
+    PeriodicAdvertisingSyncInfo, RegId, SyncHandle,
 };
 use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 
@@ -183,6 +183,7 @@ impl PeriodicAdvertisingSyncCallbacks {
             sync_handle_raw,
             advertiser_addr
         );
+        let reg_id = RegId::new(reg_id);
         let advertiser_addr_type = AddressType::try_from(advertiser_addr_type_raw)
             .unwrap_or(AddressType::PublicDeviceAddress);
 
@@ -416,10 +417,10 @@ mod test {
 
     const SUBSCRIBER_EVENT_BUFFER: usize = 10;
     const TEST_SYNC_HANDLE: SyncHandle = SyncHandle::from_masked(1);
-    const TEST_REG_ID: i32 = 1;
+    const TEST_REG_ID: RegId = RegId::new(1);
     const TEST_TIMEOUT: Duration = Duration::from_secs(2);
 
-    fn create_test_info_with_id(handle: SyncHandle, reg_id: i32) -> PeriodicAdvertisingSyncInfo {
+    fn create_test_info_with_id(handle: SyncHandle, reg_id: RegId) -> PeriodicAdvertisingSyncInfo {
         PeriodicAdvertisingSyncInfo {
             reg_id,
             sync_handle: handle,
@@ -455,7 +456,7 @@ mod test {
         }
 
         callbacks.on_periodic_advertising_sync_created(
-            TEST_REG_ID,
+            i32::from(TEST_REG_ID),
             HciStatus::Success.into(),
             TEST_SYNC_HANDLE.into(),
             advertising_sid.into(),
@@ -508,7 +509,7 @@ mod test {
         }
 
         callbacks.on_periodic_advertising_sync_created(
-            TEST_REG_ID,
+            i32::from(TEST_REG_ID),
             HciStatus::UnknownHciCommand.into(), // failure
             TEST_SYNC_HANDLE.into(),
             advertising_sid.into(),
