@@ -204,3 +204,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "non_empty_calllist_on_conf_merging"
+    namespace: "bluetooth"
+    description: "CLCC with non empty call list during conference merging"
+    bug: "518744981"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
