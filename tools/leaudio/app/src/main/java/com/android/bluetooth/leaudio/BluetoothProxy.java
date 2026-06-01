@@ -39,6 +39,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.ParcelUuid;
 import android.util.Log;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.core.util.Pair;
@@ -300,10 +301,32 @@ public class BluetoothProxy {
                                                     }
 
                                                     getPeripheralEnabledStreamTypes(device);
+                                                    boolean wasAdvertising =
+                                                            Boolean.TRUE.equals(
+                                                                            isLeAudioAdvertisingMutable
+                                                                                    .getValue())
+                                                                    || Boolean.TRUE.equals(
+                                                                            isBapGeneralAnnouncementMutable
+                                                                                    .getValue())
+                                                                    || Boolean.TRUE.equals(
+                                                                            isBapTargetedAnnouncementMutable
+                                                                                    .getValue());
+
                                                     // Stop LE Audio peripheral advertising on
                                                     // connection
                                                     setAdvertising(false);
-                                                    isLeAudioAdvertisingMutable.postValue(false);
+
+                                                    // Stop BAP Announcement on connection
+                                                    startBapAnnouncement(false, false, null);
+
+                                                    if (wasAdvertising) {
+                                                        Toast.makeText(
+                                                                        context,
+                                                                        "Turning the advertisements"
+                                                                                + " off",
+                                                                        Toast.LENGTH_SHORT)
+                                                                .show();
+                                                    }
                                                     queryLeAudioDevices();
                                                 } else if (toState
                                                         == BluetoothProfile.STATE_DISCONNECTED) {
