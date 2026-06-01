@@ -193,3 +193,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hfp_sco_state_update"
+    namespace: "bluetooth"
+    description: "Flag to update sco state when remote device request sco connection"
+    bug: "518711425"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
