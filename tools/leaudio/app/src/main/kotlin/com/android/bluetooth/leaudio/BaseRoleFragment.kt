@@ -52,6 +52,14 @@ abstract class BaseRoleFragment : Fragment() {
         setupRecyclerViewAdapter(view)
         setupViewModelObservers()
 
+        val propertyCard = view.findViewById<View>(R.id.property_flipper_card)
+        if (getRole() == LeAudioRecycleViewAdapter.Role.PERIPHERAL) {
+            propertyCard?.visibility = View.VISIBLE
+            setupPropertyFlipper(view)
+        } else {
+            propertyCard?.visibility = View.GONE
+        }
+
         val fab = view.findViewById<FloatingActionButton>(R.id.fab)
         fab.setOnClickListener {
             leAudioViewModel.queryDevices()
@@ -597,6 +605,128 @@ abstract class BaseRoleFragment : Fragment() {
         if (devices != null) recyclerViewAdapter.updateLeAudioDeviceList(devices)
         leAudioViewModel.allLeAudioDevicesLive.observe(viewLifecycleOwner) { bluetoothDevices ->
             recyclerViewAdapter.updateLeAudioDeviceList(bluetoothDevices)
+        }
+    }
+
+    private fun getSystemProperty(name: String): String {
+        return try {
+            android.os.SystemProperties.get(name) ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun setSystemProperty(name: String, value: String) {
+        try {
+            android.os.SystemProperties.set(name, value)
+        } catch (e: java.lang.SecurityException) {
+            Toast.makeText(
+                    requireContext(),
+                    "Permission denied to write system property $name",
+                    Toast.LENGTH_LONG,
+                )
+                .show()
+        } catch (e: Exception) {
+            Toast.makeText(
+                    requireContext(),
+                    "Failed to set property $name: ${e.message}",
+                    Toast.LENGTH_SHORT,
+                )
+                .show()
+        }
+    }
+
+    private fun setupPropertyFlipper(view: View) {
+        val header = view.findViewById<View>(R.id.property_flipper_header) ?: return
+        val content = view.findViewById<View>(R.id.property_flipper_content) ?: return
+        val indicator =
+            view.findViewById<android.widget.TextView>(R.id.property_flipper_indicator) ?: return
+
+        val propNames =
+            listOf(
+                "bluetooth.profile.tmap.call_terminal.enabled",
+                "bluetooth.profile.tmap.unicast_media_receiver.enabled",
+                "bluetooth.leaudio.peripheral.use_legacy_hal_client",
+            )
+
+        val propStatuses =
+            listOf(
+                view.findViewById<android.widget.TextView>(R.id.prop_status_1),
+                view.findViewById<android.widget.TextView>(R.id.prop_status_2),
+                view.findViewById<android.widget.TextView>(R.id.prop_status_3),
+            )
+
+        val propCheckboxes =
+            listOf(
+                view.findViewById<android.widget.CheckBox>(R.id.prop_checkbox_1),
+                view.findViewById<android.widget.CheckBox>(R.id.prop_checkbox_2),
+                view.findViewById<android.widget.CheckBox>(R.id.prop_checkbox_3),
+            )
+
+        var allPropertiesSet = true
+
+        for (i in propNames.indices) {
+            val name = propNames[i]
+            val statusText = propStatuses[i]
+            val checkbox = propCheckboxes[i]
+
+            val rawValue = getSystemProperty(name)
+            val isEnabled = rawValue.equals("true", ignoreCase = true)
+
+            if (rawValue.isEmpty()) {
+                allPropertiesSet = false
+            }
+
+            // Update status text (green tick vs red cross)
+            statusText?.text = if (isEnabled) "✓" else "✗"
+            statusText?.setTextColor(
+                android.graphics.Color.parseColor(if (isEnabled) "#10B981" else "#EF4444")
+            )
+
+            // Checkbox state
+            checkbox?.setOnCheckedChangeListener(null)
+            checkbox?.isChecked = isEnabled
+
+            var listener: android.widget.CompoundButton.OnCheckedChangeListener? = null
+            listener =
+                android.widget.CompoundButton.OnCheckedChangeListener { _, isChecked ->
+                    setSystemProperty(name, isChecked.toString())
+                    // Re-evaluate and update this property's status after change
+                    val updatedValue = getSystemProperty(name)
+                    val updatedIsEnabled = updatedValue.equals("true", ignoreCase = true)
+                    statusText?.text = if (updatedIsEnabled) "✓" else "✗"
+                    statusText?.setTextColor(
+                        android.graphics.Color.parseColor(
+                            if (updatedIsEnabled) "#10B981" else "#EF4444"
+                        )
+                    )
+                    if (isChecked != updatedIsEnabled) {
+                        checkbox?.setOnCheckedChangeListener(null)
+                        checkbox?.isChecked = updatedIsEnabled
+                        checkbox?.setOnCheckedChangeListener(listener)
+                    }
+                }
+            checkbox?.setOnCheckedChangeListener(listener)
+        }
+
+        // Contract / Expand initially
+        if (allPropertiesSet) {
+            content.visibility = View.GONE
+            indicator.text = "▼"
+        } else {
+            content.visibility = View.VISIBLE
+            indicator.text = "▲"
+        }
+
+        // Toggle expand/collapse on click
+        header.setOnClickListener {
+            if (content.visibility == View.VISIBLE) {
+                content.visibility = View.GONE
+                indicator.text = "▼"
+            } else {
+                content.visibility = View.VISIBLE
+                indicator.text = "▲"
+            }
         }
     }
 }
