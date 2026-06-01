@@ -142,6 +142,7 @@ struct DataPathCallbacks {
 
 impl SinkAudioHalClientCallbacks for DataPathCallbacks {
     fn on_resume(&self) -> BoxFuture<'static, Result<()>> {
+        info!("HAL Callback: Sink on_resume requested");
         let (sender, receiver) = oneshot::channel();
         let event_sender = self.event_sender.clone();
         Box::pin(async move {
@@ -153,6 +154,7 @@ impl SinkAudioHalClientCallbacks for DataPathCallbacks {
     }
 
     fn on_suspend(&self) {
+        info!("HAL Callback: Sink on_suspend requested");
         let _ = self.event_sender.send(DataPathEvent::Control(DataPathControl::SuspendRequest));
     }
 
@@ -167,6 +169,7 @@ impl SourceAudioHalClientCallbacks for DataPathCallbacks {
     }
 
     fn on_resume(&self) -> BoxFuture<'static, Result<()>> {
+        info!("HAL Callback: Source on_resume requested");
         let (sender, receiver) = oneshot::channel();
         let event_sender = self.event_sender.clone();
         Box::pin(async move {
@@ -178,6 +181,7 @@ impl SourceAudioHalClientCallbacks for DataPathCallbacks {
     }
 
     fn on_suspend(&self) {
+        info!("HAL Callback: Source on_suspend requested");
         let _ = self.event_sender.send(DataPathEvent::Control(DataPathControl::SuspendRequest));
     }
 
@@ -452,6 +456,12 @@ where
             bits_per_sample,
             octets_per_frame,
         });
+
+        info!(
+            "StreamHandler: setup_codecs success: handles={:?}, codec_id={:?}, \
+             samples_per_frame={}, bits_per_sample={:?}, octets_per_frame={}",
+            handles, codec_id, samples_per_frame, bits_per_sample, octets_per_frame
+        );
 
         true
     }
@@ -732,6 +742,7 @@ where
     }
 
     fn stop_streaming(&mut self) {
+        info!("StreamHandler: stop_streaming: is_hal_started={}", self.is_hal_started);
         self.is_streaming = false;
         if self.is_hal_started {
             match &mut self.mode {
@@ -955,6 +966,13 @@ pub async fn run_data_path_task<T>(
             }
             Some(hal_event) = event_receiver.recv() => hal_event,
             Some(payload) = new_streams_receiver.recv() => {
+                info!(
+                    "StreamHandler Loop: new streams added: \
+                     locations={:?}, streams_count={}, source_id={:?}",
+                    payload.locations,
+                    payload.streams.len(),
+                    payload.source_id
+                );
                 for (handle, receiver) in payload.streams {
                     let mut decoder_instance = None;
                     if let StreamMode::Sink { .. } = &handler.mode {
@@ -1006,15 +1024,21 @@ pub async fn run_data_path_task<T>(
                 handler.process_outgoing_from_hal(&data);
             }
             DataPathEvent::Control(command) => match command {
-                DataPathControl::Stop => break,
+                DataPathControl::Stop => {
+                    info!("StreamHandler Loop: Stop control command received, exiting loop");
+                    break;
+                }
                 DataPathControl::ResumeRequest(responder) => {
+                    info!("StreamHandler Loop: ResumeRequest received, starting stream paths");
                     handler.is_streaming = true;
                     let _ = responder.send(Ok(()));
                 }
                 DataPathControl::SuspendRequest => {
+                    info!("StreamHandler Loop: SuspendRequest received, pausing stream paths");
                     handler.is_streaming = false;
                 }
                 DataPathControl::RemoveStreams(handles) => {
+                    info!("StreamHandler Loop: RemoveStreams: handles={handles:?}");
                     let mut source_ids_to_clear = HashSet::new();
                     for handle in &handles {
                         if let Some(id) = handler.iso_conn_handle_to_source_id.get(handle) {

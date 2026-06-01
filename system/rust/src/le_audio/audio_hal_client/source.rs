@@ -22,6 +22,7 @@
 #![allow(dead_code)]
 
 use cxx::UniquePtr;
+use log::debug;
 use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
@@ -81,6 +82,7 @@ impl SourceAudioHalClientImpl {
     }
 
     fn confirm_streaming_request(&self) {
+        debug!("Source Audio HAL: confirm_streaming_request");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_confirm_streaming_request();
@@ -88,6 +90,7 @@ impl SourceAudioHalClientImpl {
     }
 
     fn cancel_streaming_request(&self) {
+        debug!("Source Audio HAL: cancel_streaming_request");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_cancel_streaming_request();
@@ -113,6 +116,7 @@ impl StreamingRequestResponder for SourceResponder {
 
 impl AudioHalClient for SourceAudioHalClientImpl {
     fn stop(&self) {
+        debug!("Source Audio HAL: stop");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().stop_source_client();
@@ -120,6 +124,7 @@ impl AudioHalClient for SourceAudioHalClientImpl {
     }
 
     fn update_remote_delay(&self, delay: Duration) {
+        debug!("Source Audio HAL: update_remote_delay: delay={delay:?}");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_update_remote_delay(delay.as_millis() as u16);
@@ -127,6 +132,7 @@ impl AudioHalClient for SourceAudioHalClientImpl {
     }
 
     fn set_codec_priority(&self, codec_id: CodecId, priority: i32) {
+        debug!("Source Audio HAL: set_codec_priority: codec_id={codec_id:?}, priority={priority}");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_set_codec_priority(&codec_id, priority);
@@ -134,6 +140,7 @@ impl AudioHalClient for SourceAudioHalClientImpl {
     }
 
     fn suspended_for_reconfiguration(&self) {
+        debug!("Source Audio HAL: suspended_for_reconfiguration");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_suspended_for_reconfiguration();
@@ -141,6 +148,7 @@ impl AudioHalClient for SourceAudioHalClientImpl {
     }
 
     fn reconfiguration_complete(&self) {
+        debug!("Source Audio HAL: reconfiguration_complete");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_reconfiguration_complete();
@@ -148,6 +156,7 @@ impl AudioHalClient for SourceAudioHalClientImpl {
     }
 
     fn stream_suspended(&self) {
+        debug!("Source Audio HAL: stream_suspended");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_stream_suspended();
@@ -162,8 +171,10 @@ impl SourceAudioHalClient for SourceAudioHalClientImpl {
         dsa_modes: Option<Vec<lea_types::DsaMode>>,
         callbacks: Box<dyn SourceAudioHalClientCallbacks>,
     ) -> Result<()> {
+        debug!("Source Audio HAL: start: config={config:?}, dsa_modes={dsa_modes:?}");
         let mut inner = self.0.lock().unwrap();
         if inner.hal_client.is_null() {
+            debug!("Source Audio HAL: start failed: HAL client is not initialized");
             return Err(AudioHalError::NotInitialized);
         }
 
@@ -181,7 +192,13 @@ impl SourceAudioHalClient for SourceAudioHalClientImpl {
             &dsa_vec,
         );
 
-        if success { Ok(()) } else { Err(AudioHalError::StartFailed) }
+        if success {
+            debug!("Source Audio HAL: start success");
+            Ok(())
+        } else {
+            debug!("Source Audio HAL: start failed (start_source_client returned false)");
+            Err(AudioHalError::StartFailed)
+        }
     }
 }
 
