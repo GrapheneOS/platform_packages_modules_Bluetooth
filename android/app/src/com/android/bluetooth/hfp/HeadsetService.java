@@ -2190,6 +2190,7 @@ public class HeadsetService extends ConnectableProfile {
      * @param toState to which audio connection state is the change
      */
     void onAudioStateChangedFromStateMachine(BluetoothDevice device, int fromState, int toState) {
+        getAdapterService().onScoAudioStateChanged(device, fromState, toState);
         synchronized (mStateMachines) {
             if (toState == BluetoothHeadset.STATE_AUDIO_DISCONNECTED) {
                 if (fromState != BluetoothHeadset.STATE_AUDIO_DISCONNECTED) {
