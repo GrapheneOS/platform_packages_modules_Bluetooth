@@ -224,6 +224,9 @@ public class BluetoothProxy {
                             enabledBluetoothMutable.postValue(true);
                         } else if (toState == BluetoothAdapter.STATE_OFF) {
                             enabledBluetoothMutable.postValue(false);
+                            isLeAudioAdvertisingMutable.postValue(false);
+                            isBapGeneralAnnouncementMutable.postValue(false);
+                            isBapTargetedAnnouncementMutable.postValue(false);
                         }
                     }
                 }
@@ -721,7 +724,8 @@ public class BluetoothProxy {
         this.application = application;
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
 
-        enabledBluetoothMutable = new MutableLiveData<>();
+        enabledBluetoothMutable =
+                new MutableLiveData<>(bluetoothAdapter != null && bluetoothAdapter.isEnabled());
         allLeAudioDevicesMutable = new MutableLiveData<>();
 
         mBroadcastUpdateMutableLive = new MutableLiveData<>();

@@ -145,19 +145,30 @@ public class MainActivity extends AppCompatActivity {
         MenuItem bapGenItem = menu.findItem(R.id.action_advertise_general_announcement);
         MenuItem bapTgtItem = menu.findItem(R.id.action_advertise_targeted_announcement);
 
+        boolean isBtEnabled =
+                leAudioViewModel.getBluetoothEnabledLive().getValue() != null
+                        && leAudioViewModel.getBluetoothEnabledLive().getValue();
+
         if (advItem != null) {
+            advItem.setEnabled(isBtEnabled);
             advItem.setChecked(
-                    Boolean.TRUE.equals(leAudioViewModel.getLeAudioAdvertisingState().getValue()));
+                    isBtEnabled
+                            && Boolean.TRUE.equals(
+                                    leAudioViewModel.getLeAudioAdvertisingState().getValue()));
         }
         if (bapGenItem != null) {
+            bapGenItem.setEnabled(isBtEnabled);
             bapGenItem.setChecked(
-                    Boolean.TRUE.equals(
-                            leAudioViewModel.getBapGeneralAnnouncementState().getValue()));
+                    isBtEnabled
+                            && Boolean.TRUE.equals(
+                                    leAudioViewModel.getBapGeneralAnnouncementState().getValue()));
         }
         if (bapTgtItem != null) {
+            bapTgtItem.setEnabled(isBtEnabled);
             bapTgtItem.setChecked(
-                    Boolean.TRUE.equals(
-                            leAudioViewModel.getBapTargetedAnnouncementState().getValue()));
+                    isBtEnabled
+                            && Boolean.TRUE.equals(
+                                    leAudioViewModel.getBapTargetedAnnouncementState().getValue()));
         }
 
         return super.onPrepareOptionsMenu(menu);
@@ -303,6 +314,7 @@ public class MainActivity extends AppCompatActivity {
                                         new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
                                 startActivityForResult(enableBtIntent, 1);
                             }
+                            invalidateOptionsMenu();
 
                             Toast.makeText(
                                             MainActivity.this,
