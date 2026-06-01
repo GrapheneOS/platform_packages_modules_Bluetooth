@@ -807,7 +807,10 @@ public class BluetoothInCallService extends InCallService {
                 conferenceCallChildrenNotReady = call;
             }
         }
-        if (conferenceCallChildrenNotReady != null) {
+        if (conferenceCallChildrenNotReady != null
+                || (Flags.nonEmptyCalllistOnConfMerging()
+                        && calls.isEmpty()
+                        && !mBluetoothConferenceCallInference.isEmpty())) {
             SortedMap<Integer, Object[]> clccResponseMap = new TreeMap<>();
             for (BluetoothCall inferredCall : mBluetoothConferenceCallInference.values()) {
                 if (inferredCall.isCallNull() || inferredCall.getHandle() == null) {
