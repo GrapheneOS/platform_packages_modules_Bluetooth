@@ -71,7 +71,6 @@ import android.os.UserHandle;
 import android.os.UserManager;
 import android.os.test.TestLooper;
 import android.permission.PermissionManager;
-import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.sysprop.BluetoothProperties;
@@ -117,7 +116,6 @@ public class BluetoothManagerServiceTest {
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
         return FlagsWrapper.progressionOf(
-                com.android.bluetooth.beta.flags.Flags.FLAG_SYSTEM_SERVER_DIRECT_SWITCH,
                 com.android.bluetooth.beta.flags.Flags
                         .FLAG_SYSTEM_SERVER_SKIP_ROLE_PERMISSION_LISTENER);
     }
@@ -930,24 +928,6 @@ public class BluetoothManagerServiceTest {
     }
 
     @Test
-    @DisableFlags(com.android.bluetooth.beta.flags.Flags.FLAG_SYSTEM_SERVER_DIRECT_SWITCH)
-    public void userSwitch_onSameUserWhenBtOn_doesNothing() throws Exception {
-        mManagerService.enable(0, "userSwitch_onSameUserWhenBtOn_doesNothing");
-        transition_offToOn();
-        assertThat(mManagerService.getState()).isEqualTo(State.ON);
-
-        mManagerService.onUserSwitching(DEFAULT_USER);
-
-        assertThat(mManagerService.getState()).isEqualTo(State.ON);
-
-        // Verify a subsequent enable call still works (is not blocked by a pending user switch).
-        assertThat(mManagerService.enable(0, "userSwitch_onSameUserWhenBtOn_doesNothing")).isTrue();
-
-        endTest();
-    }
-
-    @Test
-    @EnableFlags(com.android.bluetooth.beta.flags.Flags.FLAG_SYSTEM_SERVER_DIRECT_SWITCH)
     public void userSwitch_onSameUserWhenTurningOn_doesNothing() throws Exception {
         mManagerService.enable(0, "userSwitch_onSameUserWhenBtOn_doesNothing");
 
@@ -975,7 +955,6 @@ public class BluetoothManagerServiceTest {
     }
 
     @Test
-    @EnableFlags(com.android.bluetooth.beta.flags.Flags.FLAG_SYSTEM_SERVER_DIRECT_SWITCH)
     public void userSwitch_onSameUserWhenBinding_startImmediatelyOnNewUser() throws Exception {
         mManagerService.enable(0, "userSwitch_onSameUserWhenBtOn_doesNothing");
         verifyBleStateIntentSent(State.OFF, State.BLE_TURNING_ON);
