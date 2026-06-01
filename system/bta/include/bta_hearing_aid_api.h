@@ -106,6 +106,7 @@ typedef enum {
   COMPLETED  // Connection Update is completed successfully
 } connection_update_status_t;
 
+// Connection context for a remote HA capable device.
 struct HearingDevice {
   RawAddress address;
   /*TODO: rename to stale_storage after continue_queued_command_after_discovery is released*/
@@ -234,6 +235,10 @@ struct HearingDevice {
   /* return true if this device represents left Hearing Aid. Returned value is
    * valid only after capabilities are discovered */
   bool isLeft() const { return !(capabilities & CAPABILITY_SIDE); }
+
+  // Audio Control Point operations.
+
+  void WriteStartCommand(uint8_t codec, uint8_t audiotype, int8_t volume, int8_t otherstate);
 };
 
 class HearingAid {

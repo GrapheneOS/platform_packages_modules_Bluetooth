@@ -1338,9 +1338,6 @@ public:
   }
 
   void SendStart(HearingDevice* device) {
-    std::vector<uint8_t> start({CONTROL_POINT_OP_START, codec_in_use, AUDIOTYPE_UNKNOWN,
-                                (uint8_t)current_volume, OTHER_SIDE_NOT_STREAMING});
-
     if (!audio_running) {
       if (!device->playback_started) {
         log::info("Skip Send Start since audio is not running, bd_addr={}", device->address);
@@ -1350,38 +1347,15 @@ public:
       return;
     }
 
-    if (current_volume == VOLUME_UNKNOWN) {
-      start[3] = (uint8_t)VOLUME_MIN;
-    }
-
     if (device->playback_started) {
       log::error("Playback already started, skip send Start cmd, bd_addr={}", device->address);
-    } else {
-      start[4] = GetOtherSideStreamStatus(device);
-      log::info(
-              "send Start cmd, volume=0x{:x}, audio type=0x{:x}, bd_addr={}, other "
-              "side streaming=0x{:x}",
-              start[3], start[2], device->address, start[4]);
-      device->command_acked = false;
-      /* This should not happen, as GAP is disconnected when service change is received.
-       * Just in case, log such occurrence, letting us know we may use the old handle.
-       */
-      if (device->service_changed_rcvd) {
-        log::error(
-                "Service change received, but stream is starting."
-                "Omit write using to Audio Control Point");
-        return;
-      }
-
-      log::info(
-              "[gatt] WriteCharacteristic conn_id={:#x} handle=AudioControlPoint({:#x}) "
-              "value=[{:#x}, {:#x}, {:#x}, {:#x}, {:#x}]",
-              device->conn_id, device->audio_control_point_handle, start[0], start[1], start[2],
-              start[3], start[4]);
-      BtaGattQueue::WriteCharacteristic(device->conn_id, device->audio_control_point_handle, start,
-                                        GATT_WRITE, HearingAidImpl::StartAudioCtrlCallbackStatic,
-                                        nullptr);
+      return;
     }
+
+    int8_t volume = current_volume == VOLUME_UNKNOWN ? VOLUME_MIN : current_volume;
+    int8_t otherstate = GetOtherSideStreamStatus(device);
+
+    device->WriteStartCommand(codec_in_use, AUDIOTYPE_UNKNOWN, volume, otherstate);
   }
 
   static void StartAudioCtrlCallbackStatic(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,
@@ -2300,6 +2274,34 @@ void HearingAid::DebugDump(int fd) {
   }
   HearingAidAudioSource::DebugDump(fd);
   dprintf(fd, "\n");
+}
+
+void HearingDevice::WriteStartCommand(uint8_t codec, uint8_t audiotype, int8_t volume,
+                                      int8_t otherstate) {
+  std::vector<uint8_t> start(
+          {CONTROL_POINT_OP_START, codec, audiotype, (uint8_t)volume, (uint8_t)otherstate});
+
+  log::info("bd_addr={}, volume={:#x}, otherstate={:#x}", address, start[3], start[4]);
+
+  command_acked = false;
+
+  // This should not happen, as GAP is disconnected when service change is received.
+  // Just in case, log such occurrence, letting us know we may use the old handle.
+  if (service_changed_rcvd) {
+    log::error(
+            "Service change received, but stream is starting."
+            "Omit write using to Audio Control Point");
+    return;
+  }
+
+  log::info(
+          "[gatt] WriteCharacteristic conn_id={:#x} handle=AudioControlPoint({:#x}) "
+          "value=[{:#x}, {:#x}, {:#x}, {:#x}, {:#x}]",
+          conn_id, audio_control_point_handle, start[0], start[1], start[2], start[3], start[4]);
+
+  BtaGattQueue::WriteCharacteristic(conn_id, audio_control_point_handle, std::move(start),
+                                    GATT_WRITE, HearingAidImpl::StartAudioCtrlCallbackStatic,
+                                    nullptr);
 }
 
 }  // namespace bluetooth::asha
