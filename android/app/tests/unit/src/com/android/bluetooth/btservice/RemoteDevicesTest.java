@@ -842,9 +842,7 @@ public class RemoteDevicesTest {
 
         // Then discovery result handler should be called
         mRemoteDevices.deviceFoundCallback(Util.getByteAddress(mDevice));
-        if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
-            mLooper.dispatchNext();
-        }
+        mLooper.dispatchNext();
         verify(mAdapterService.getDeviceDiscovery())
                 .discoveryResultHandler(argThat(device -> device.equals(mDevice)), any());
     }
@@ -856,9 +854,7 @@ public class RemoteDevicesTest {
 
         // Then discovery result handler should not be called
         mRemoteDevices.deviceFoundCallback(Util.getByteAddress(mDevice));
-        if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
-            mLooper.dispatchNext();
-        }
+        mLooper.dispatchNext();
         verify(mAdapterService.getDeviceDiscovery(), never()).discoveryResultHandler(any(), any());
     }
 
@@ -879,9 +875,7 @@ public class RemoteDevicesTest {
 
         // Then discovery result handler should not be called
         mRemoteDevices.deviceFoundCallback(Util.getByteAddress(mDevice));
-        if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
-            mLooper.dispatchNext();
-        }
+        mLooper.dispatchNext();
         verify(mAdapterService.getDeviceDiscovery(), never()).discoveryResultHandler(any(), any());
     }
 
@@ -901,9 +895,7 @@ public class RemoteDevicesTest {
 
         // Then discovery result handler should be called
         mRemoteDevices.deviceFoundCallback(Util.getByteAddress(mDevice));
-        if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
-            mLooper.dispatchNext();
-        }
+        mLooper.dispatchNext();
         verify(mAdapterService.getDeviceDiscovery())
                 .discoveryResultHandler(argThat(device -> device.equals(mDevice)), any());
     }
