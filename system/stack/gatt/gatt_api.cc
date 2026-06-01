@@ -196,7 +196,7 @@ tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int co
   }
 
   /* check for space */
-  if (num_handles > (0xFFFF - s_hdl + 1)) {
+  if (num_handles >= (0xFFFF - s_hdl + 1)) {
     log::error("no handles, s_hdl={} needed={}", s_hdl, num_handles);
     return GATT_INTERNAL_ERROR;
   }
