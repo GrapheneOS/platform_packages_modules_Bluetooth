@@ -6461,6 +6461,56 @@ TEST_F(UnicastTest, DoubleServiceSearchDone) {
   SyncOnMainLoop();
 }
 
+TEST_F(UnicastTest, DoubleServiceSearchComplete) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_size = 1;
+  int group_id = 1;
+  default_channel_cnt = 1;
+
+  // Should be called second time after service changed.
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address0, true)).Times(2);
+
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationStereo,
+                    codec_spec_conf::kLeAudioLocationStereo, group_size, group_id, 1 /* rank*/);
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  InjectServiceChangedEvent(test_address0, 1);
+  SyncOnMainLoop();
+
+  ON_CALL(mock_gatt_interface_, ServiceSearchRequest(_)).WillByDefault(Return());
+
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(_)).Times(1);
+  InjectServiceDiscoveryDone(test_address0);
+  SyncOnMainLoop();
+
+  InjectSearchCompleteEvent(1);
+  log::info("Simulate unexpected second Service Search Complete");
+  InjectSearchCompleteEvent(1);
+  SyncOnMainLoop();
+}
+
+TEST_F(UnicastTest, UnexpectedServiceSearchComplete) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_size = 1;
+  int group_id = 1;
+  default_channel_cnt = 1;
+
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationStereo,
+                    codec_spec_conf::kLeAudioLocationStereo, group_size, group_id, 1 /* rank*/);
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  Mock::VerifyAndClearExpectations(&mock_gatt_queue_);
+
+  EXPECT_CALL(mock_gatt_queue_, ReadCharacteristic(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_gatt_queue_, WriteDescriptor(_, _, _, _, _, _)).Times(0);
+  log::info("Simulate unexpected Service Search Complete");
+  InjectSearchCompleteEvent(1);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_gatt_queue_);
+}
+
 TEST_F(UnicastTest, AutonomousDisable_ContextTypesAreStillAvailable) {
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;

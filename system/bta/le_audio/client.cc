@@ -3163,6 +3163,7 @@ public:
     leAudioDevice->encrypted_ = false;
     leAudioDevice->acl_phy_update_done_ = false;
     leAudioDevice->service_changed_proc_ = false;
+    leAudioDevice->notify_connected_after_read_ = false;
 
     auto connection_state = leAudioDevice->GetConnectionState();
 
@@ -3315,12 +3316,14 @@ public:
       }
     }
 
-    if (leAudioDevice->known_service_handles_and_capa_ == false) {
+    if (leAudioDevice->known_service_handles_and_capa_ == false &&
+        leAudioDevice->notify_connected_after_read_ == false) {
       log::debug("Database already invalidated");
       return;
     }
 
     leAudioDevice->known_service_handles_and_capa_ = false;
+    leAudioDevice->notify_connected_after_read_ = false;
     BtaGattQueue::Clean(leAudioDevice->conn_id_);
     DeregisterNotifications(leAudioDevice);
 
@@ -3465,6 +3468,14 @@ public:
 
     if (!leAudioDevice->encrypted_) {
       log::warn("Device not yet bonded - waiting for encryption");
+      return;
+    }
+
+    if (leAudioDevice->known_service_handles_and_capa_ ||
+        leAudioDevice->notify_connected_after_read_) {
+      log::info("Services already known or discovered for {}, known: {}, read_scheduled: {}",
+                leAudioDevice->address_, leAudioDevice->known_service_handles_and_capa_,
+                leAudioDevice->notify_connected_after_read_);
       return;
     }
 
