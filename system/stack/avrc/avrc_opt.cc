@@ -110,11 +110,7 @@ static BT_HDR* avrc_vendor_msg(tAVRC_MSG_VENDOR* p_msg) {
  *****************************************************************************/
 AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
   BT_HDR* p_buf = avrc_vendor_msg(p_msg);
-  if (p_buf) {
-    return AVCT_MsgReq(handle, label, AVCT_CMD, p_buf);
-  } else {
-    return kAvctNoResources;
-  }
+  return p_buf ? AVCT_MsgReq(handle, label, AVCT_CMD, p_buf) : AvctResult::kNoResources;
 }
 
 /******************************************************************************
@@ -145,9 +141,5 @@ AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg
  *****************************************************************************/
 AvctResult AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
   BT_HDR* p_buf = avrc_vendor_msg(p_msg);
-  if (p_buf) {
-    return AVCT_MsgReq(handle, label, AVCT_RSP, p_buf);
-  } else {
-    return kAvctNoResources;
-  }
+  return p_buf ? AVCT_MsgReq(handle, label, AVCT_RSP, p_buf) : AvctResult::kNoResources;
 }

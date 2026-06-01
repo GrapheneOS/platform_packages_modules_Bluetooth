@@ -184,7 +184,7 @@ bool ConnectionHandler::DisconnectDevice(const RawAddress& bdaddr) {
   for (auto it = device_map_.begin(); it != device_map_.end(); it++) {
     if (bdaddr == it->second->GetAddress()) {
       uint8_t handle = it->first;
-      return avrc_->Close(handle) == AVRC_SUCCESS;
+      return avrc_->Close(handle) == AvctResult::kSuccess;
     }
   }
 
@@ -242,7 +242,7 @@ bool ConnectionHandler::SdpLookup(const RawAddress& bdaddr, SdpCallback cb, bool
   return avrc_->FindService(UUID_SERVCLASS_AV_REMOTE_CONTROL, bdaddr, &db_params,
                             base::Bind(&ConnectionHandler::SdpCb, weak_ptr_factory_.GetWeakPtr(),
                                        bdaddr, cb, disc_db, retry, incoming_connection)) ==
-         AVRC_SUCCESS;
+         AvctResult::kSuccess;
 }
 
 bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
@@ -267,9 +267,9 @@ bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
   }
 
   uint8_t handle = 0;
-  uint16_t status = avrc_->Open(&handle, &open_cb, bdaddr);
-  log::info("handle=0x{:x} status=0x{:x}", handle, status);
-  return status == AVRC_SUCCESS;
+  AvctResult status = avrc_->Open(&handle, &open_cb, bdaddr);
+  log::info("handle=0x{:x} status={}", handle, status);
+  return status == AvctResult::kSuccess;
 }
 
 void ConnectionHandler::InitiatorControlCb(uint8_t handle, tAVRC_EVENT event, AvctResult result,

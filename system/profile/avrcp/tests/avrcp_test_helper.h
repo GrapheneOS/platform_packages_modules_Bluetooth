@@ -75,18 +75,18 @@ public:
 class MockAvrcpInterface : public AvrcpInterface {
 public:
   MOCK_METHOD0(GetAvrcpVersion, uint16_t(void));
-  MOCK_METHOD8(AddRecord, uint16_t(uint16_t, const char*, const char*, uint16_t, uint32_t, bool,
-                                   uint16_t, uint16_t));
-  MOCK_METHOD1(RemoveRecord, uint16_t(uint32_t));
+  MOCK_METHOD8(AddRecord, AvctResult(uint16_t, const char*, const char*, uint16_t, uint32_t, bool,
+                                     uint16_t, uint16_t));
+  MOCK_METHOD1(RemoveRecord, AvctResult(uint32_t));
   MOCK_METHOD4(FindService,
-               uint16_t(uint16_t, const RawAddress&, tAVRC_SDP_DB_PARAMS*, tAVRC_FIND_CBACK));
-  MOCK_METHOD3(Open, uint16_t(uint8_t*, tAVRC_CONN_CB*, const RawAddress&));
-  MOCK_METHOD2(OpenBrowse, uint16_t(uint8_t, tAVCT_ROLE));
+               AvctResult(uint16_t, const RawAddress&, tAVRC_SDP_DB_PARAMS*, tAVRC_FIND_CBACK));
+  MOCK_METHOD3(Open, AvctResult(uint8_t*, tAVRC_CONN_CB*, const RawAddress&));
+  MOCK_METHOD2(OpenBrowse, AvctResult(uint8_t, tAVCT_ROLE));
   MOCK_METHOD1(GetPeerMtu, uint16_t(uint8_t));
   MOCK_METHOD1(GetBrowseMtu, uint16_t(uint8_t));
-  MOCK_METHOD1(Close, uint16_t(uint8_t));
-  MOCK_METHOD1(CloseBrowse, uint16_t(uint8_t));
-  MOCK_METHOD4(MsgReq, uint16_t(uint8_t, uint8_t, uint8_t, BT_HDR*));
+  MOCK_METHOD1(Close, AvctResult(uint8_t));
+  MOCK_METHOD1(CloseBrowse, AvctResult(uint8_t));
+  MOCK_METHOD4(MsgReq, AvctResult(uint8_t, uint8_t, uint8_t, BT_HDR*));
   MOCK_METHOD2(SaveControllerVersion, void(const RawAddress&, uint16_t));
   MOCK_METHOD0(ResetServiceUuid, void(void));
 };

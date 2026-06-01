@@ -100,25 +100,26 @@ public:
 
   uint16_t GetAvrcpVersion() { return AVRC_GetProfileVersion(); }
 
-  uint16_t AddRecord(uint16_t service_uuid, const char* p_service_name, const char* p_provider_name,
-                     uint16_t categories, uint32_t sdp_handle, bool browse_supported,
-                     uint16_t profile_version, uint16_t cover_art_psm) override {
+  AvctResult AddRecord(uint16_t service_uuid, const char* p_service_name,
+                       const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
+                       bool browse_supported, uint16_t profile_version,
+                       uint16_t cover_art_psm) override {
     return AVRC_AddRecord(service_uuid, p_service_name, p_provider_name, categories, sdp_handle,
                           browse_supported, profile_version, cover_art_psm);
   }
 
-  uint16_t RemoveRecord(uint32_t sdp_handle) { return AVRC_RemoveRecord(sdp_handle); }
+  AvctResult RemoveRecord(uint32_t sdp_handle) override { return AVRC_RemoveRecord(sdp_handle); }
 
-  uint16_t FindService(uint16_t service_uuid, const RawAddress& bd_addr, tAVRC_SDP_DB_PARAMS* p_db,
-                       tAVRC_FIND_CBACK p_cback) override {
+  AvctResult FindService(uint16_t service_uuid, const RawAddress& bd_addr,
+                         tAVRC_SDP_DB_PARAMS* p_db, tAVRC_FIND_CBACK p_cback) override {
     return AVRC_FindService(service_uuid, bd_addr, p_db, p_cback);
   }
 
-  uint16_t Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& bd_addr) override {
+  AvctResult Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& bd_addr) override {
     return AVRC_Open(p_handle, p_ccb, bd_addr);
   }
 
-  uint16_t OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) override {
+  AvctResult OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) override {
     return AVRC_OpenBrowse(handle, conn_role);
   }
 
@@ -126,11 +127,11 @@ public:
 
   uint16_t GetBrowseMtu(uint8_t handle) override { return AVCT_GetBrowseMtu(handle); }
 
-  uint16_t Close(uint8_t handle) override { return AVRC_Close(handle); }
+  AvctResult Close(uint8_t handle) override { return AVRC_Close(handle); }
 
-  uint16_t CloseBrowse(uint8_t handle) override { return AVRC_CloseBrowse(handle); }
+  AvctResult CloseBrowse(uint8_t handle) override { return AVRC_CloseBrowse(handle); }
 
-  uint16_t MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt) override {
+  AvctResult MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt) override {
     return AVRC_MsgReq(handle, label, ctype, p_pkt, true);
   }
 

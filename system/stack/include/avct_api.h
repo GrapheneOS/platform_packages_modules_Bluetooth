@@ -25,6 +25,7 @@
 #ifndef AVCT_API_H
 #define AVCT_API_H
 
+#include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
@@ -38,27 +39,35 @@
  ****************************************************************************/
 
 // API function return value result codes
-enum AvctResult : uint16_t {
-  kAvctSuccess = 0,      // Function successful
-  kAvctNoResources = 1,  // Not enough resources
-  kAvctBadHandle = 2,    // Bad handle
-  kAvctPidInUse = 3,     // PID already in use
-  kAvctNotOpen = 4,      // Connection not open
-  kAvctResultFail = 5,   // General purpose failure
-  kAvctMsgTooBig = 6,    // Message too big
-  kAvctBadParam = 0x11,  // Bad parameter
+enum class AvctResult : uint16_t {
+  kSuccess = 0,      // Function successful
+  kNoResources = 1,  // Not enough resources
+  kBadHandle = 2,    // Bad handle
+  kPidInUse = 3,     // PID already in use
+  kNotOpen = 4,      // Connection not open
+  kFail = 5,         // General purpose failure
+  kMsgTooBig = 6,    // Message too big
+  kBadParam = 0x11,  // Bad parameter
 };
 
 inline std::string avct_result_text(const AvctResult& result) {
   switch (result) {
-    CASE_RETURN_TEXT(kAvctSuccess);
-    CASE_RETURN_TEXT(kAvctNoResources);
-    CASE_RETURN_TEXT(kAvctBadHandle);
-    CASE_RETURN_TEXT(kAvctPidInUse);
-    CASE_RETURN_TEXT(kAvctNotOpen);
-    CASE_RETURN_TEXT(kAvctResultFail);
-    CASE_RETURN_TEXT(kAvctMsgTooBig);
-    CASE_RETURN_TEXT(kAvctBadParam);
+    case AvctResult::kSuccess:
+      return "SUCCESS";
+    case AvctResult::kNoResources:
+      return "NO_RESOURCES";
+    case AvctResult::kBadHandle:
+      return "BAD_HANDLE";
+    case AvctResult::kPidInUse:
+      return "PID_IN_USE";
+    case AvctResult::kNotOpen:
+      return "NOT_OPEN";
+    case AvctResult::kFail:
+      return "FAIL";
+    case AvctResult::kMsgTooBig:
+      return "MSG_TOO_BIG";
+    case AvctResult::kBadParam:
+      return "BAD_PARAM";
     default:
       break;
   }
@@ -203,7 +212,7 @@ void AVCT_Deregister(void);
  *                  device.
  *
  *
- * Returns          kAvctSuccess if successful, otherwise error.
+ * Returns          AvctResult::kSuccess if successful, otherwise error.
  *
  ******************************************************************************/
 AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr);
@@ -218,7 +227,7 @@ AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& 
  *                  will be closed.
  *
  *
- * Returns          kAvctSuccess if successful, otherwise error.
+ * Returns          AvctResult::kSuccess if successful, otherwise error.
  *
  ******************************************************************************/
 AvctResult AVCT_RemoveConn(uint8_t handle);
@@ -237,7 +246,7 @@ AvctResult AVCT_RemoveConn(uint8_t handle);
  *                  device.
  *
  *
- * Returns          kAvctSuccess if successful, otherwise error.
+ * Returns          AvctResult::kSuccess if successful, otherwise error.
  *
  ******************************************************************************/
 AvctResult AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role);
@@ -252,7 +261,7 @@ AvctResult AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role);
  *                  will be closed.
  *
  *
- * Returns          kAvctSuccess if successful, otherwise error.
+ * Returns          AvctResult::kSuccess if successful, otherwise error.
  *
  ******************************************************************************/
 AvctResult AVCT_RemoveBrowse(uint8_t handle);
@@ -301,7 +310,7 @@ uint16_t AVCT_GetPeerMtu(uint8_t handle);
  *                  AVCT_DATA_CTRL for control channel traffic;
  *                  AVCT_DATA_BROWSE for for browse channel traffic.
  *
- * Returns          kAvctSuccess if successful, otherwise error.
+ * Returns          AvctResult::kSuccess if successful, otherwise error.
  *
  ******************************************************************************/
 AvctResult AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg);

@@ -48,7 +48,7 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  uint16_t AddRecord(const AvrcpSdpRecord& add_sdp_record_request, uint16_t& request_id);
+  AvctResult AddRecord(const AvrcpSdpRecord& add_sdp_record_request, uint16_t& request_id);
 
   /**
    * Enables the cover art dynamically for the Target SDP records. It also sets
@@ -61,8 +61,8 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  uint16_t EnableCoverArt(const uint16_t service_uuid, uint16_t cover_art_psm,
-                          const uint16_t request_id);
+  AvctResult EnableCoverArt(const uint16_t service_uuid, uint16_t cover_art_psm,
+                            const uint16_t request_id);
 
   /**
    * Dynamically disable the cover art for Control SDP records. It also removes
@@ -73,7 +73,7 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  uint16_t DisableCoverArt(const uint16_t service_uuid, const uint16_t request_id);
+  AvctResult DisableCoverArt(const uint16_t service_uuid, const uint16_t request_id);
 
   /**
    * Removes the entire record for the corresponding service.
@@ -82,7 +82,7 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  uint16_t RemoveRecord(const uint16_t service_uuid, const uint16_t request_id);
+  AvctResult RemoveRecord(const uint16_t service_uuid, const uint16_t request_id);
 
   ~AvrcpSdpService() = default;
 

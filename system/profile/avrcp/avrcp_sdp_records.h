@@ -21,6 +21,8 @@
 #include <map>
 #include <string>
 
+#include "stack/include/avct_api.h"
+
 namespace bluetooth::avrcp {
 constexpr uint32_t RECORD_NOT_ASSIGNED = -1u;
 constexpr uint16_t UNASSIGNED_REQUEST_ID = -1;
@@ -102,8 +104,8 @@ public:
    * @param add_record_request record request that needs
    * @return the request id.
    */
-  virtual uint16_t AddRecord(const AvrcpSdpRecord& add_record_request, uint16_t& request_id,
-                             bool add_sys_uid = true);
+  virtual AvctResult AddRecord(const AvrcpSdpRecord& add_record_request, uint16_t& request_id,
+                               bool add_sys_uid = true);
 
   /**
    * Removes the SDP records. If there were multiple SDP record request, it would remove the
@@ -113,7 +115,7 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  uint16_t RemoveRecord(uint16_t request_id);
+  AvctResult RemoveRecord(uint16_t request_id);
 
   /**
    * Abstract method for child class to implement.
@@ -122,7 +124,7 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  virtual uint16_t EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) = 0;
+  virtual AvctResult EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) = 0;
 
   /**
    * Abstract method for child class to implement.
@@ -130,7 +132,7 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  virtual uint16_t DisableCoverArt(uint16_t request_id) = 0;
+  virtual AvctResult DisableCoverArt(uint16_t request_id) = 0;
 
 protected:
   /**
@@ -144,7 +146,7 @@ protected:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  virtual uint16_t UpdateRecord(uint16_t updated_categories);
+  virtual AvctResult UpdateRecord(uint16_t updated_categories);
 
   /**
    * Merges all the cached requests submitted to the service.
@@ -178,14 +180,14 @@ public:
    * @param request_id no-op
    * @return AVRC_FAIL as it's unsupported.
    */
-  uint16_t EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) override;
+  AvctResult EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) override;
 
   /**
    * Unsupported method for control SDP records.
    * @param request_id no-op
    * @return AVRC_FAIL as it's unsupported.
    */
-  uint16_t DisableCoverArt(uint16_t request_id) override;
+  AvctResult DisableCoverArt(uint16_t request_id) override;
 
 protected:
   /**
@@ -195,7 +197,7 @@ protected:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  uint16_t UpdateRecord(uint16_t updated_categories) override;
+  AvctResult UpdateRecord(uint16_t updated_categories) override;
 };
 
 /**
@@ -216,7 +218,7 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  uint16_t EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) override;
+  AvctResult EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) override;
 
   /**
    * Disables cover art support. It removes the existing SDP records, removes
@@ -226,6 +228,6 @@ public:
    * @return AVRC_SUCCESS if successful.
    *         AVRC_FAIL otherwise
    */
-  uint16_t DisableCoverArt(uint16_t request_id) override;
+  AvctResult DisableCoverArt(uint16_t request_id) override;
 };
 }  // namespace bluetooth::avrcp
