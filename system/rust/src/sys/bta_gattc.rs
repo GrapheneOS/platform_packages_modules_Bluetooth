@@ -21,6 +21,7 @@ use crate::core::gatt::database::{Characteristic, Database, Service};
 use crate::{Address, Uuid};
 pub use bluetooth_stack_sys::GattStatus;
 use bluetooth_stack_sys::*;
+use std::fmt::{Display, Formatter};
 use std::sync::Mutex;
 use tokio::sync::mpsc;
 
@@ -31,6 +32,12 @@ use tokio::sync::mpsc;
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ConnectionId(pub u16);
+
+impl Display for ConnectionId {
+    fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
 
 /// Generated BTA_GATTC callback events.
 #[derive(Debug)]
