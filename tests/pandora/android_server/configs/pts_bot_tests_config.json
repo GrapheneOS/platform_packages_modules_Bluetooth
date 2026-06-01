@@ -2659,6 +2659,7 @@
     {
       "system_properties": {
         "bluetooth.profile.hfp.hf.enabled": "false",
+        "persist.bluetooth.pts": "true",
         "bluetooth.profile.hfp.ag.enabled": "true"
       },
       "tests": [

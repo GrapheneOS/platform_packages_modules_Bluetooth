@@ -943,6 +943,12 @@ void bta_ag_post_sco_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
  ******************************************************************************/
 void bta_ag_post_sco_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
   switch (p_scb->post_sco) {
+    case BTA_AG_POST_SCO_RING:
+      log::warn("SCO failed to open for in-band ring, falling back to out-of-band");
+      bta_ag_send_ring(p_scb, data);
+      p_scb->post_sco = BTA_AG_POST_SCO_NONE;
+      break;
+
     case BTA_AG_POST_SCO_CLOSE_RFC:
       bta_ag_rfc_do_close(p_scb, data);
       p_scb->post_sco = BTA_AG_POST_SCO_NONE;
