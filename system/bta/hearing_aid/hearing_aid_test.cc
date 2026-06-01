@@ -558,15 +558,9 @@ TEST_F(HearingAidTest, load_from_storage) {
   EXPECT_CALL(gatt_interface, CancelOpen(_, test_address, _)).Times(AnyNumber());
   HearingAid::Disconnect(test_address);
 
-  ON_CALL(btif_storage_interface_, GetHearingAidProp(_, _, _, _, _, _))
-          .WillByDefault(Invoke([&](const RawAddress& /*address*/, uint8_t* capabilities,
-                                    uint64_t* hi_sync_id, uint16_t* render_delay,
-                                    uint16_t* preparation_delay, uint16_t* codecs) {
-            *capabilities = saved_dev.capabilities;
-            *hi_sync_id = saved_dev.hi_sync_id;
-            *render_delay = saved_dev.render_delay;
-            *preparation_delay = saved_dev.preparation_delay;
-            *codecs = saved_dev.codecs;
+  ON_CALL(btif_storage_interface_, GetHearingAidProp(_, _))
+          .WillByDefault(Invoke([&](const RawAddress& /*address*/, ReadOnlyProperties* properties) {
+            *properties = saved_dev.read_only_properties;
             return true;
           }));
 
@@ -793,21 +787,15 @@ TEST_F(HearingAidTest, reconnect_first_success_second_fail) {
   EXPECT_CALL(gatt_interface, CancelOpen(_, test_address2, _)).Times(AnyNumber());
   HearingAid::Disconnect(test_address2);
 
-  ON_CALL(btif_storage_interface_, GetHearingAidProp(_, _, _, _, _, _))
-          .WillByDefault(Invoke([&](const RawAddress& address, uint8_t* capabilities,
-                                    uint64_t* hi_sync_id, uint16_t* render_delay,
-                                    uint16_t* preparation_delay, uint16_t* codecs) {
+  ON_CALL(btif_storage_interface_, GetHearingAidProp(_, _))
+          .WillByDefault(Invoke([&](const RawAddress& address, ReadOnlyProperties* properties) {
             HearingDevice* restored_dev;
             if (address == test_address1) {
               restored_dev = &saved_dev1;
             } else {
               restored_dev = &saved_dev2;
             }
-            *capabilities = restored_dev->capabilities;
-            *hi_sync_id = restored_dev->hi_sync_id;
-            *render_delay = restored_dev->render_delay;
-            *preparation_delay = restored_dev->preparation_delay;
-            *codecs = restored_dev->codecs;
+            *properties = restored_dev->read_only_properties;
             return true;
           }));
 
@@ -884,21 +872,15 @@ TEST_F(HearingAidTest, reconnect_first_fail_second_success) {
   EXPECT_CALL(gatt_interface, CancelOpen(_, test_address2, _)).Times(AnyNumber());
   HearingAid::Disconnect(test_address2);
 
-  ON_CALL(btif_storage_interface_, GetHearingAidProp(_, _, _, _, _, _))
-          .WillByDefault(Invoke([&](const RawAddress& address, uint8_t* capabilities,
-                                    uint64_t* hi_sync_id, uint16_t* render_delay,
-                                    uint16_t* preparation_delay, uint16_t* codecs) {
+  ON_CALL(btif_storage_interface_, GetHearingAidProp(_, _))
+          .WillByDefault(Invoke([&](const RawAddress& address, ReadOnlyProperties* properties) {
             HearingDevice* restored_dev;
             if (address == test_address1) {
               restored_dev = &saved_dev1;
             } else {
               restored_dev = &saved_dev2;
             }
-            *capabilities = restored_dev->capabilities;
-            *hi_sync_id = restored_dev->hi_sync_id;
-            *render_delay = restored_dev->render_delay;
-            *preparation_delay = restored_dev->preparation_delay;
-            *codecs = restored_dev->codecs;
+            *properties = restored_dev->read_only_properties;
             return true;
           }));
 

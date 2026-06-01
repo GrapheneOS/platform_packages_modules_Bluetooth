@@ -423,14 +423,15 @@ void btif_storage_add_hearing_aid(const bluetooth::asha::HearingDevice& dev_info
             std::string bdstr = dev_info.address.ToString();
             log::verbose("saving hearing aid device: {}", dev_info.address);
             btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HEARING_AID_CAPABILITIES,
-                                dev_info.capabilities);
-            btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HEARING_AID_CODECS, dev_info.codecs);
+                                dev_info.read_only_properties.capabilities);
+            btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HEARING_AID_CODECS,
+                                dev_info.read_only_properties.supported_codecs);
             btif_config_set_uint64(bdstr, BTIF_STORAGE_KEY_HEARING_AID_SYNC_ID,
-                                   dev_info.hi_sync_id);
+                                   dev_info.read_only_properties.hi_sync_id);
             btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HEARING_AID_RENDER_DELAY,
-                                dev_info.render_delay);
+                                dev_info.read_only_properties.render_delay);
             btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HEARING_AID_PREPARATION_DELAY,
-                                dev_info.preparation_delay);
+                                dev_info.read_only_properties.preparation_delay);
             btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HEARING_AID_IS_ACCEPTLISTED, true);
           },
           dev_info));
@@ -494,9 +495,9 @@ void btif_storage_load_bonded_hearing_aids() {
     do_in_main_thread(BindOnce(
             &bluetooth::asha::HearingAid::AddFromStorage,
             bluetooth::asha::HearingDevice(
-                    bd_addr, capabilities, codecs, audio_control_point_handle, audio_status_handle,
-                    audio_status_ccc_handle, service_changed_ccc_handle, volume_handle,
-                    read_psm_handle, hi_sync_id, render_delay, preparation_delay),
+                    bd_addr, {capabilities, hi_sync_id, render_delay, preparation_delay, codecs},
+                    audio_control_point_handle, audio_status_handle, audio_status_ccc_handle,
+                    service_changed_ccc_handle, volume_handle, read_psm_handle),
             is_acceptlisted));
   }
 }
@@ -520,39 +521,38 @@ void btif_storage_set_hearing_aid_acceptlist(const RawAddress& address, bool add
 }
 
 /** Get the hearing aid device properties. */
-bool btif_storage_get_hearing_aid_prop(const RawAddress& address, uint8_t* capabilities,
-                                       uint64_t* hi_sync_id, uint16_t* render_delay,
-                                       uint16_t* preparation_delay, uint16_t* codecs) {
+bool btif_storage_get_hearing_aid_prop(const RawAddress& address,
+                                       bluetooth::asha::ReadOnlyProperties* properties) {
   std::string addrstr = address.ToString();
 
   int value;
   if (btif_config_get_int(addrstr, BTIF_STORAGE_KEY_HEARING_AID_CAPABILITIES, &value)) {
-    *capabilities = value;
+    properties->capabilities = value;
   } else {
     return false;
   }
 
   if (btif_config_get_int(addrstr, BTIF_STORAGE_KEY_HEARING_AID_CODECS, &value)) {
-    *codecs = value;
+    properties->supported_codecs = value;
   } else {
     return false;
   }
 
   if (btif_config_get_int(addrstr, BTIF_STORAGE_KEY_HEARING_AID_RENDER_DELAY, &value)) {
-    *render_delay = value;
+    properties->render_delay = value;
   } else {
     return false;
   }
 
   if (btif_config_get_int(addrstr, BTIF_STORAGE_KEY_HEARING_AID_PREPARATION_DELAY, &value)) {
-    *preparation_delay = value;
+    properties->preparation_delay = value;
   } else {
     return false;
   }
 
   uint64_t lvalue;
   if (btif_config_get_uint64(addrstr, BTIF_STORAGE_KEY_HEARING_AID_SYNC_ID, &lvalue)) {
-    *hi_sync_id = lvalue;
+    properties->hi_sync_id = lvalue;
   } else {
     return false;
   }

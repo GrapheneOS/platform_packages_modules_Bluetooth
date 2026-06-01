@@ -170,12 +170,10 @@ void btif_storage_add_leaudio_has_device(const RawAddress& address,
   test::mock::btif_profile_storage::btif_storage_add_leaudio_has_device(address, presets_bin,
                                                                         features, active_preset);
 }
-bool btif_storage_get_hearing_aid_prop(const RawAddress& address, uint8_t* capabilities,
-                                       uint64_t* hi_sync_id, uint16_t* render_delay,
-                                       uint16_t* preparation_delay, uint16_t* codecs) {
+bool btif_storage_get_hearing_aid_prop(const RawAddress& address,
+                                       bluetooth::asha::ReadOnlyProperties* properties) {
   inc_func_call_count(__func__);
-  return test::mock::btif_profile_storage::btif_storage_get_hearing_aid_prop(
-          address, capabilities, hi_sync_id, render_delay, preparation_delay, codecs);
+  return test::mock::btif_profile_storage::btif_storage_get_hearing_aid_prop(address, properties);
 }
 std::vector<std::pair<RawAddress, uint8_t>> btif_storage_get_le_hid_devices(void) {
   inc_func_call_count(__func__);

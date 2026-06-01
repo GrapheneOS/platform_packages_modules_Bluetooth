@@ -294,10 +294,13 @@ Octet16 btif_storage_get_gatt_cl_db_hash(const RawAddress& bd_addr);
 /** Remove last server database hash for remote client */
 void btif_storage_remove_gatt_cl_db_hash(const RawAddress& bd_addr);
 
+namespace bluetooth::asha {
+struct ReadOnlyProperties;
+}
+
 /** Get the hearing aid device properties. */
-bool btif_storage_get_hearing_aid_prop(const RawAddress& address, uint8_t* capabilities,
-                                       uint64_t* hi_sync_id, uint16_t* render_delay,
-                                       uint16_t* preparation_delay, uint16_t* codecs);
+bool btif_storage_get_hearing_aid_prop(const RawAddress& address,
+                                       bluetooth::asha::ReadOnlyProperties* properties);
 
 /** Store Le Audio device autoconnect flag */
 void btif_storage_set_leaudio_autoconnect(const RawAddress& addr, bool autoconnect);

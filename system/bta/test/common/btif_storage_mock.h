@@ -19,6 +19,7 @@
 #include <bluetooth/types/address.h>
 #include <gmock/gmock.h>
 
+#include "bta/include/bta_hearing_aid_api.h"
 #include "include/hardware/bluetooth.h"
 
 namespace bluetooth::asha {
@@ -53,9 +54,8 @@ public:
   virtual void RemoveLeaudioHas(const RawAddress& address) = 0;
   virtual bt_status_t GetRemoteDeviceProperty(RawAddress address, bt_property_t* property) = 0;
 
-  virtual bool GetHearingAidProp(const RawAddress& address, uint8_t* capabilities,
-                                 uint64_t* hi_sync_id, uint16_t* render_delay,
-                                 uint16_t* preparation_delay, uint16_t* codecs) = 0;
+  virtual bool GetHearingAidProp(const RawAddress& address,
+                                 bluetooth::asha::ReadOnlyProperties* properties) = 0;
   virtual void AddHearingAid(const asha::HearingDevice* dev_info) = 0;
 
   virtual bool GetVapServerData(const RawAddress& address, std::vector<uint8_t>& data) = 0;
@@ -66,6 +66,7 @@ public:
 
 class MockBtifStorageInterface : public BtifStorageInterface {
 public:
+  // clang-format off
   MOCK_METHOD((void), AddLeaudioAutoconnect, (RawAddress const& addr, bool autoconnect),
               (override));
   MOCK_METHOD((void), LeAudioUpdatePacs, (RawAddress const& addr), (override));
@@ -99,15 +100,15 @@ public:
   MOCK_METHOD((void), RemoveLeaudioHas, (const RawAddress& address), (override));
   MOCK_METHOD((bt_status_t), GetRemoteDeviceProperty,
               (RawAddress address, bt_property_t* property), (override));
-  MOCK_METHOD((bool), GetHearingAidProp,
-              (const RawAddress& address, uint8_t* capabilities, uint64_t* hi_sync_id,
-               uint16_t* render_delay, uint16_t* preparation_delay, uint16_t* codecs),
+  MOCK_METHOD(bool, GetHearingAidProp,
+              (const RawAddress& address, bluetooth::asha::ReadOnlyProperties* properties),
               (override));
   MOCK_METHOD((void), AddHearingAid, (const asha::HearingDevice* dev_info), (override));
   MOCK_METHOD((bool), GetVapServerData, (const RawAddress& address, std::vector<uint8_t>& data),
               (override));
   MOCK_METHOD((void), SetVapServerData, (const RawAddress& address, const std::vector<uint8_t>& data),
               (override));
+  // clang-format on
 };
 
 /**

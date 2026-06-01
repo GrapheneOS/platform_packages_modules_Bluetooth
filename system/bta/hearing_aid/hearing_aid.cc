@@ -195,7 +195,8 @@ public:
 
   HearingDevice* FindOtherConnectedDeviceFromSet(const HearingDevice& device) {
     auto iter = std::find_if(devices.begin(), devices.end(), [&device](const HearingDevice& other) {
-      return &device != &other && device.hi_sync_id == other.hi_sync_id &&
+      return &device != &other &&
+             device.read_only_properties.hi_sync_id == other.read_only_properties.hi_sync_id &&
              other.conn_id != INVALID_CONN_ID;
     });
 
@@ -476,7 +477,7 @@ public:
 
   void AddFromStorage(const HearingDevice& dev_info, bool is_acceptlisted) {
     log::info("bd_addr={} hi_sync_id=0x{:x} is_acceptlisted={}", dev_info.address,
-              dev_info.hi_sync_id, is_acceptlisted);
+              dev_info.read_only_properties.hi_sync_id, is_acceptlisted);
     if (is_acceptlisted) {
       if (com_android_bluetooth_flags_asha_retry_reconnect_when_in_set()) {
         HearingDevice device_to_add = dev_info;
@@ -494,7 +495,8 @@ public:
       BTA_GATTC_Open(app_id, dev_info.address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
     }
 
-    callbacks->OnDeviceAvailable(dev_info.capabilities, dev_info.hi_sync_id, dev_info.address);
+    callbacks->OnDeviceAvailable(dev_info.read_only_properties.capabilities,
+                                 dev_info.read_only_properties.hi_sync_id, dev_info.address);
   }
 
   int GetDeviceCount() { return hearingDevices.size(); }
@@ -547,7 +549,7 @@ public:
 
     BtaGattQueue::Clean(conn_id);
 
-    uint64_t hi_sync_id = hearingDevice->hi_sync_id;
+    uint64_t hi_sync_id = hearingDevice->read_only_properties.hi_sync_id;
 
     // If there a background connection to the other device of a pair, promote
     // it to a direct connection to scan more aggressively for it
@@ -557,16 +559,16 @@ public:
           // If other device is not connected yet, promote it to direct connect.
           // This connection may fail - in that case, device will be added back to
           // background connect
-          if (device.hi_sync_id == hi_sync_id && device.conn_id == INVALID_CONN_ID &&
-              device.conn_id != hearingDevice->conn_id) {
+          if (device.read_only_properties.hi_sync_id == hi_sync_id &&
+              device.conn_id == INVALID_CONN_ID && device.conn_id != hearingDevice->conn_id) {
             log::info("Connecting other device from set, bda={} using direct connect",
                       device.address);
             BTA_GATTC_Close(device.conn_id);
             BTA_GATTC_Open(app_id, device.address, BTM_BLE_DIRECT_CONNECTION);
           }
         } else {
-          if (device.hi_sync_id == hi_sync_id && device.conn_id == INVALID_CONN_ID &&
-              !device.connecting_actively) {
+          if (device.read_only_properties.hi_sync_id == hi_sync_id &&
+              device.conn_id == INVALID_CONN_ID && !device.connecting_actively) {
             log::info("Promoting device from the set from background to direct connection, bda={}",
                       device.address);
             device.connecting_actively = true;
@@ -848,10 +850,8 @@ public:
 
     for (const gatt::Characteristic& charac : service->characteristics) {
       if (charac.uuid == READ_ONLY_PROPERTIES_UUID) {
-        if (!btif_storage_get_hearing_aid_prop(
-                    hearingDevice->address, &hearingDevice->capabilities,
-                    &hearingDevice->hi_sync_id, &hearingDevice->render_delay,
-                    &hearingDevice->preparation_delay, &hearingDevice->codecs)) {
+        if (!btif_storage_get_hearing_aid_prop(hearingDevice->address,
+                                               &hearingDevice->read_only_properties)) {
           log::info("[gatt] ReadCharacteristic conn_id={:#x} handle=ReadOnlyProperties({:#x})",
                     conn_id, charac.value_handle);
           BtaGattQueue::ReadCharacteristic(conn_id, charac.value_handle,
@@ -960,16 +960,16 @@ public:
 
     uint8_t capabilities;
     STREAM_TO_UINT8(capabilities, p);
-    STREAM_TO_UINT64(hearingDevice->hi_sync_id, p);
+    STREAM_TO_UINT64(hearingDevice->read_only_properties.hi_sync_id, p);
     uint8_t feature_map;
     STREAM_TO_UINT8(feature_map, p);
-    STREAM_TO_UINT16(hearingDevice->render_delay, p);
-    STREAM_TO_UINT16(hearingDevice->preparation_delay, p);
+    STREAM_TO_UINT16(hearingDevice->read_only_properties.render_delay, p);
+    STREAM_TO_UINT16(hearingDevice->read_only_properties.preparation_delay, p);
     uint16_t codecs;
     STREAM_TO_UINT16(codecs, p);
 
-    hearingDevice->capabilities = capabilities;
-    hearingDevice->codecs = codecs;
+    hearingDevice->read_only_properties.capabilities = capabilities;
+    hearingDevice->read_only_properties.supported_codecs = codecs;
 
     bool side = capabilities & CAPABILITY_SIDE;
     bool binaural = capabilities & CAPABILITY_BINAURAL;
@@ -992,8 +992,10 @@ public:
             " CSIS_supported={} hi_sync_id=0x{:x} render_delay={}"
             " preparation_delay={} G722@16kHz_supported={} G722@24kHz_supported={}",
             hearingDevice->address, side ? "right" : "left", binaural, csis_capable,
-            hearingDevice->hi_sync_id, hearingDevice->render_delay,
-            hearingDevice->preparation_delay, g722_16khz_supported, g722_24khz_supported);
+            hearingDevice->read_only_properties.hi_sync_id,
+            hearingDevice->read_only_properties.render_delay,
+            hearingDevice->read_only_properties.preparation_delay, g722_16khz_supported,
+            g722_24khz_supported);
   }
 
   uint16_t CalcCompressedAudioPacketSize(uint16_t codec_type, int connection_interval) {
@@ -1020,14 +1022,15 @@ public:
     }
 
     // use the best codec available for this pair of devices.
-    uint16_t codecs = hearingDevice.codecs;
-    if (hearingDevice.hi_sync_id != 0) {
+    uint16_t codecs = hearingDevice.read_only_properties.supported_codecs;
+    if (hearingDevice.read_only_properties.hi_sync_id != 0) {
       for (const auto& device : hearingDevices.devices) {
-        if (device.hi_sync_id != hearingDevice.hi_sync_id) {
+        if (device.read_only_properties.hi_sync_id !=
+            hearingDevice.read_only_properties.hi_sync_id) {
           continue;
         }
 
-        codecs &= device.codecs;
+        codecs &= device.read_only_properties.supported_codecs;
       }
     }
 
@@ -1190,7 +1193,8 @@ public:
     hearingDevice->accepting_audio = true;
 
     StartSendingAudio(*hearingDevice);
-    callbacks->OnDeviceAvailable(hearingDevice->capabilities, hearingDevice->hi_sync_id, address);
+    callbacks->OnDeviceAvailable(hearingDevice->read_only_properties.capabilities,
+                                 hearingDevice->read_only_properties.hi_sync_id, address);
     callbacks->OnConnectionState(ConnectionState::CONNECTED, address);
   }
 
@@ -1211,8 +1215,8 @@ public:
       codec.data_interval_ms = default_data_interval_ms;
 
       uint16_t delay_report_ms = 0;
-      if (hearingDevice.render_delay != 0) {
-        delay_report_ms = hearingDevice.render_delay +
+      if (hearingDevice.read_only_properties.render_delay != 0) {
+        delay_report_ms = hearingDevice.read_only_properties.render_delay +
                           (ADD_RENDER_DELAY_INTERVALS * default_data_interval_ms);
       }
 
@@ -1288,7 +1292,8 @@ public:
   uint8_t GetOtherSideStreamStatus(HearingDevice* this_side_device) {
     for (auto& device : hearingDevices.devices) {
       if ((device.address == this_side_device->address) ||
-          (device.hi_sync_id != this_side_device->hi_sync_id)) {
+          (device.read_only_properties.hi_sync_id !=
+           this_side_device->read_only_properties.hi_sync_id)) {
         continue;
       }
       if (audio_running && (device.conn_id != INVALID_CONN_ID)) {
@@ -1765,11 +1770,12 @@ public:
   void Dump(int fd) {
     std::stringstream stream;
     for (const auto& device : hearingDevices.devices) {
-      bool side = device.capabilities & CAPABILITY_SIDE;
-      bool standalone = device.capabilities & CAPABILITY_BINAURAL;
+      bool side = device.read_only_properties.capabilities & CAPABILITY_SIDE;
+      bool standalone = device.read_only_properties.capabilities & CAPABILITY_BINAURAL;
       stream << "  " << device.address.ToString() << " " << (device.accepting_audio ? "" : "not ")
              << "connected" << "\n    " << (standalone ? "binaural" : "monaural") << " "
-             << (side ? "right" : "left") << " " << loghex(device.hi_sync_id) << std::endl;
+             << (side ? "right" : "left") << " " << loghex(device.read_only_properties.hi_sync_id)
+             << std::endl;
       stream << "    Trigger dropped counts                                 : "
              << device.audio_stats.trigger_drop_count
              << "\n    Packet dropped counts                                  : "
@@ -2043,7 +2049,8 @@ private:
                                        std::vector<uint8_t> payload) {
     for (auto& device : hearingDevices.devices) {
       if ((device.address == this_side_device->address) ||
-          (device.hi_sync_id != this_side_device->hi_sync_id)) {
+          (device.read_only_properties.hi_sync_id !=
+           this_side_device->read_only_properties.hi_sync_id)) {
         continue;
       }
       send_state_change(&device, payload);
