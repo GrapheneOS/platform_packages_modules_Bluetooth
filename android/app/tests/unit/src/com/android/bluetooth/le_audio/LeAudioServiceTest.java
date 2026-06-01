@@ -76,6 +76,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.AudioRecordingConfiguration;
@@ -4109,6 +4110,31 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                         BluetoothDevice.EXTRA_CLASS,
                         new BluetoothClass(BluetoothClass.Device.Major.UNCATEGORIZED)),
                 hasExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, 1234));
+    }
+
+    /**
+     * Tests that listeners are registered symmetrically in constructor and unregistered in
+     * cleanup().
+     */
+    @Test
+    public void testCleanup_unregistersListenersSuccessfully() {
+        // Verify listeners registered synchronously during construction in setUp()
+        verify(mAudioManager)
+                .addOnModeChangedListener(any(), any(AudioManager.OnModeChangedListener.class));
+        if (!Flags.admCentralizeActiveDeviceHandling()) {
+            verify(mAudioManager)
+                    .registerAudioDeviceCallback(any(AudioDeviceCallback.class), any());
+        }
+
+        // Call cleanup on mService created in setUp()
+        mService.cleanup();
+
+        // Verify listeners unregistered synchronously during cleanup
+        verify(mAudioManager)
+                .removeOnModeChangedListener(any(AudioManager.OnModeChangedListener.class));
+        if (!Flags.admCentralizeActiveDeviceHandling()) {
+            verify(mAudioManager).unregisterAudioDeviceCallback(any(AudioDeviceCallback.class));
+        }
     }
 
     @SafeVarargs
