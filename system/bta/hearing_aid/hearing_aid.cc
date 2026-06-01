@@ -1235,7 +1235,6 @@ public:
     audio_running = false;
     stop_audio_ticks();
 
-    std::vector<uint8_t> stop({CONTROL_POINT_OP_STOP});
     for (auto& device : hearingDevices.devices) {
       if (!device.accepting_audio) {
         continue;
@@ -1249,20 +1248,7 @@ public:
       device.playback_started = false;
       device.command_acked = false;
 
-      /* This should not happen, as GAP is disconnected when service change is received.
-       * Just in case, log such occurrence, letting us know we may use the old handle.
-       */
-      if (device.service_changed_rcvd) {
-        log::error("Service change during active stream. Omit write to Audio Control Point");
-        return;
-      }
-
-      log::info(
-              "[gatt] WriteCharacteristic conn_id={:#x} handle=AudioControlPoint({:#x}) "
-              "value=[{:#x}]",
-              device.conn_id, device.audio_control_point_handle, stop[0]);
-      BtaGattQueue::WriteCharacteristic(device.conn_id, device.audio_control_point_handle, stop,
-                                        GATT_WRITE, nullptr, nullptr);
+      device.WriteStopCommand();
     }
   }
 
@@ -2302,6 +2288,23 @@ void HearingDevice::WriteStartCommand(uint8_t codec, uint8_t audiotype, int8_t v
   BtaGattQueue::WriteCharacteristic(conn_id, audio_control_point_handle, std::move(start),
                                     GATT_WRITE, HearingAidImpl::StartAudioCtrlCallbackStatic,
                                     nullptr);
+}
+
+void HearingDevice::WriteStopCommand() {
+  std::vector<uint8_t> stop({CONTROL_POINT_OP_STOP});
+
+  // This should not happen, as GAP is disconnected when service change is received.
+  // Just in case, log such occurrence, letting us know we may use the old handle.
+  if (service_changed_rcvd) {
+    log::error("Service change during active stream. Omit write to Audio Control Point");
+    return;
+  }
+
+  log::info(
+          "[gatt] WriteCharacteristic conn_id={:#x} handle=AudioControlPoint({:#x}) value=[{:#x}]",
+          conn_id, audio_control_point_handle, stop[0]);
+  BtaGattQueue::WriteCharacteristic(conn_id, audio_control_point_handle, std::move(stop),
+                                    GATT_WRITE, nullptr, nullptr);
 }
 
 }  // namespace bluetooth::asha

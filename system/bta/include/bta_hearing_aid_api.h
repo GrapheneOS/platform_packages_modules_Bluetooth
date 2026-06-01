@@ -239,6 +239,7 @@ struct HearingDevice {
   // Audio Control Point operations.
 
   void WriteStartCommand(uint8_t codec, uint8_t audiotype, int8_t volume, int8_t otherstate);
+  void WriteStopCommand();
 };
 
 class HearingAid {
