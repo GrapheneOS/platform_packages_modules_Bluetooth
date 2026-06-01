@@ -26,8 +26,9 @@
 //! *   **Lifecycle Management**: Starting and stopping the audio data path based on HAL requests.
 //! *   **Data Routing**:
 //!     *   **Sink (Remote-to-Local)**: Receiving compressed audio packets from ISO streams,
-//!         decoding them (in Host mode), mixing multiple channels if necessary, and pushing
-//!         PCM data to the Audio HAL Sink.
+//!         decoding them (in Host mode), mixing multiple channels if necessary, and buffering
+//!         them into a jitter buffer. A dedicated sender task then periodically pulls PCM
+//!         frames from the buffer and pushes them to the Audio HAL Sink.
 //!     *   **Source (Local-to-Remote)**: Receiving PCM data from the Audio HAL Source,
 //!         encoding it (in Host mode), and distributing it to the appropriate ISO streams.
 //! *   **Mixing and De-interleaving**: Handling multi-channel audio by mapping ISO handles
@@ -36,11 +37,22 @@
 //!
 //! ## Execution Model
 //!
-//! The data path runs in a dedicated asynchronous task ([`run_data_path_task`]). This task
-//! uses an event-driven loop ([`tokio::select`]) to process:
-//! 1.  Incoming packets from the ISO transport.
-//! 2.  Outgoing PCM data triggers from the Audio HAL.
-//! 3.  Control commands and lifecycle events (Resume/Suspend/Stop).
+//! The data path primarily runs in a dedicated asynchronous task ([`run_data_path_task`]).
+//!
+//! Depending on the streaming mode, the execution model differs:
+//!
+//! *   **Sink Mode (Host Decoding)**:
+//!     *   The main event loop in [`run_data_path_task`] processes incoming ISO packets
+//!         from the transport, decodes them, and pushes the mixed PCM frames into a shared
+//!         Jitter Buffer.
+//!     *   A separate, dedicated asynchronous task (`sender_task`) is spawned. This task
+//!         ticks periodically at the stream's frame interval (e.g., 10ms) to pull PCM
+//!         frames from the Jitter Buffer and write them to the Audio HAL Sink. This decouples
+//!         the timing of radio reception from the Audio HAL consumption.
+//! *   **Source Mode (Host Encoding)**:
+//!     *   The main event loop directly handles PCM data triggers from the Audio HAL (Source)
+//!         received via callbacks. It encodes the PCM frames and immediately writes
+//!         the encoded packets to the ISO transport streams.
 //!
 //! ## Codec Locations
 //!
@@ -66,11 +78,16 @@
 
 use futures::future::BoxFuture;
 use futures::{StreamExt, stream};
-use log::{error, info};
+use log::{error, info, warn};
 use std::cmp;
-use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
+use tokio::time;
+use tokio::time::MissedTickBehavior;
 use zerocopy::{FromBytes, IntoBytes};
 
 use crate::le_audio::audio_hal_client::traits::{
@@ -87,6 +104,10 @@ use crate::utils::{Pool, Pooled};
 
 // Maximum number of sequence numbers to cache for mixing before dropping old ones.
 const MAX_MIXING_CACHE_SIZE: usize = 10;
+// Minimum number of frames to accumulate before starting playback.
+const MIN_FRAMES_TO_START: usize = 5;
+// Maximum number of frames to store in Jitter Buffer before dropping old ones.
+const MAX_JITTER_BUFFER_SIZE: usize = 10;
 
 /// Control commands for the data path task.
 #[derive(Debug)]
@@ -165,15 +186,17 @@ enum StreamMode {
     // Host decoding mode for Sink (Remote to Local).
     Sink {
         // HAL client to send decoded data.
-        client: Box<dyn SinkAudioHalClient>,
+        client: Option<Box<dyn SinkAudioHalClient>>,
         // Decoders mapping from connection handles.
         decoders: BTreeMap<IsoConnectionHandle, Box<dyn AudioDecoder>>,
         // Cache to mix incoming SDU sequence numbers.
         mixing_cache: BTreeMap<u16, BTreeMap<IsoConnectionHandle, Pooled<Vec<i16>>>>,
-        // Preallocated buffer for the final mixed PCM data sent to HAL.
-        mixed_pcm: Vec<i16>,
+        // Jitter buffer for active source, storing decoded frames.
+        jitter_buffer: Arc<Mutex<VecDeque<Pooled<Vec<i16>>>>>,
         // Pool for recycling PCM buffers.
         pcm_pool: Arc<Pool<Vec<i16>>>,
+        // Minimum number of frames to accumulate before starting playback.
+        min_frames_to_start: usize,
     },
     // Host encoding mode for Source (Local to Remote).
     Source {
@@ -187,7 +210,7 @@ enum StreamMode {
     // Offloaded mode for Sink.
     OffloadSink {
         // HAL client interface for offload control.
-        client: Box<dyn SinkAudioHalClient>,
+        client: Option<Box<dyn SinkAudioHalClient>>,
     },
     // Offloaded mode for Source.
     OffloadSource {
@@ -259,14 +282,15 @@ where
 
         let mode = if location == lea_types::CodecLocation::Host {
             StreamMode::Sink {
-                client: hal_client,
+                client: Some(hal_client),
                 decoders: BTreeMap::new(),
                 mixing_cache: BTreeMap::new(),
-                mixed_pcm: Vec::new(),
+                jitter_buffer: Arc::new(Mutex::new(VecDeque::new())),
                 pcm_pool: Pool::new(),
+                min_frames_to_start: MIN_FRAMES_TO_START,
             }
         } else {
-            StreamMode::OffloadSink { client: hal_client }
+            StreamMode::OffloadSink { client: Some(hal_client) }
         };
         Self {
             transport: IsoTransport { senders, receivers },
@@ -335,7 +359,7 @@ where
         let mut bits_per_sample = lea_types::BitsPerSample::Bits16;
 
         match &mut self.mode {
-            StreamMode::Sink { decoders, mixed_pcm, .. } => {
+            StreamMode::Sink { decoders, .. } => {
                 for &conn_handle in self.transport.receivers.keys() {
                     let mut decoder = match Decoder::new(codec_id) {
                         Ok(decoder) => decoder,
@@ -366,8 +390,6 @@ where
                     };
                     decoders.insert(conn_handle, Box::new(decoder));
                 }
-                let pcm_channels = pcm_config.num_channels;
-                *mixed_pcm = vec![0i16; samples_per_frame * pcm_channels as usize];
             }
             StreamMode::Source { encoders, scratch_buffers, .. } => {
                 scratch_buffers.clear();
@@ -430,7 +452,7 @@ where
 
         let pcm_channels = params.pcm_config.num_channels;
 
-        if let StreamMode::Sink { client, decoders, mixing_cache, mixed_pcm, pcm_pool } =
+        if let StreamMode::Sink { decoders, mixing_cache, jitter_buffer, pcm_pool, .. } =
             &mut self.mode
         {
             let num_iso_handles = decoders.len();
@@ -464,14 +486,35 @@ where
                 .flatten();
 
             if let Some(handle_to_samples_map) = handle_to_samples_map {
+                let frame_size = params.samples_per_frame * pcm_channels as usize;
+                let mut pooled_data =
+                    pcm_pool.pull().unwrap_or_else(|| Vec::with_capacity(frame_size));
+                if pooled_data.capacity() < frame_size {
+                    pooled_data = Vec::with_capacity(frame_size);
+                }
+                pooled_data.clear();
+                pooled_data.resize(frame_size, 0);
+
                 Self::map_incoming_pcm_into_buffer(
-                    mixed_pcm,
+                    &mut pooled_data,
                     handle_to_samples_map,
                     pcm_channels,
                     params.samples_per_frame,
                     &self.iso_conn_handle_to_location,
                 );
-                client.send_data_to_hal(mixed_pcm.as_bytes());
+
+                // Push to jitter buffer.
+                let mut buffer = jitter_buffer.lock().unwrap();
+                buffer.push_back(Pooled::new(pooled_data, pcm_pool.clone()));
+
+                // Limit queue size to prevent buffer bloat.
+                if buffer.len() > MAX_JITTER_BUFFER_SIZE {
+                    buffer.pop_front();
+                    warn!(
+                        "Jitter buffer overflow! Dropped oldest frame to prevent bloat. Active queue size: {}",
+                        buffer.len()
+                    );
+                }
             }
         }
     }
@@ -663,17 +706,31 @@ where
         if self.is_hal_started {
             match &mut self.mode {
                 StreamMode::Sink { client, mixing_cache, .. } => {
-                    client.stop();
+                    if let Some(hal_client) = client {
+                        hal_client.stop();
+                    }
                     mixing_cache.clear();
                 }
                 StreamMode::OffloadSink { client } => {
-                    client.stop();
+                    if let Some(hal_client) = client {
+                        hal_client.stop();
+                    }
                 }
                 StreamMode::Source { client, .. } | StreamMode::OffloadSource { client } => {
                     client.stop();
                 }
             }
             self.is_hal_started = false;
+        }
+    }
+}
+
+struct SenderTaskGuard(Option<JoinHandle<Box<dyn SinkAudioHalClient>>>);
+
+impl Drop for SenderTaskGuard {
+    fn drop(&mut self) {
+        if let Some(task) = self.0.take() {
+            task.abort();
         }
     }
 }
@@ -694,13 +751,15 @@ pub async fn run_data_path_task<T>(
     match &mut handler.mode {
         StreamMode::Sink { client, .. } | StreamMode::OffloadSink { client } => {
             if let Some(params) = &handler.params {
-                match client.start(params.codec_config.clone(), None, callbacks) {
-                    Ok(_) => {
-                        info!("HAL client started successfully");
-                        handler.is_hal_started = true;
-                    }
-                    Err(error) => {
-                        error!("Failed to start HAL client: {:?}", error);
+                if let Some(hal_client) = client.as_mut() {
+                    match hal_client.start(params.codec_config.clone(), None, callbacks) {
+                        Ok(_) => {
+                            info!("HAL client started successfully");
+                            handler.is_hal_started = true;
+                        }
+                        Err(error) => {
+                            error!("Failed to start HAL client: {:?}", error);
+                        }
                     }
                 }
             }
@@ -716,6 +775,82 @@ pub async fn run_data_path_task<T>(
                         error!("Failed to start HAL client: {:?}", error);
                     }
                 }
+            }
+        }
+    }
+
+    let mut sender_task = SenderTaskGuard(None);
+    let is_running = Arc::new(AtomicBool::new(true));
+    let is_running_clone = is_running.clone();
+
+    if handler.is_hal_started {
+        if let StreamMode::Sink { client, jitter_buffer, min_frames_to_start, .. } =
+            &mut handler.mode
+        {
+            if let Some(hal_client) = client.take() {
+                let jitter_buffer_clone = jitter_buffer.clone();
+                let min_frames = *min_frames_to_start;
+                let data_interval = handler
+                    .params
+                    .as_ref()
+                    .map(|params| params.codec_config.data_interval)
+                    .unwrap_or(Duration::from_millis(10));
+                let pcm_channels = handler
+                    .params
+                    .as_ref()
+                    .map(|params| params.pcm_config.num_channels)
+                    .unwrap_or(2) as usize;
+                let samples_per_frame =
+                    handler.params.as_ref().map(|params| params.samples_per_frame).unwrap_or(0);
+                let frame_size = samples_per_frame * pcm_channels;
+
+                sender_task.0 = Some(tokio::spawn(async move {
+                    let mut interval = time::interval(data_interval);
+                    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+                    info!("Sender task started with interval {:?}", data_interval);
+
+                    let silence = vec![0i16; frame_size];
+                    let silence_bytes = silence.as_bytes();
+
+                    let mut started = false;
+                    loop {
+                        interval.tick().await;
+                        if !is_running_clone.load(Ordering::Relaxed) {
+                            info!("Sender task stopping");
+                            break;
+                        }
+
+                        let frame = {
+                            let mut buffer = jitter_buffer_clone.lock().unwrap();
+
+                            if !started {
+                                if buffer.len() >= min_frames {
+                                    started = true;
+                                    info!(
+                                        "Jitter buffer accumulated {} frames, starting playback",
+                                        buffer.len()
+                                    );
+                                    buffer.pop_front()
+                                } else {
+                                    None
+                                }
+                            } else {
+                                buffer.pop_front()
+                            }
+                        };
+
+                        if let Some(frame) = frame {
+                            hal_client.send_data_to_hal(frame.as_bytes());
+                        } else {
+                            hal_client.send_data_to_hal(silence_bytes);
+                            if started {
+                                warn!("Sender task: queue is EMPTY, sending silence.");
+                            }
+                        }
+                    }
+                    info!("Sender task finished");
+                    hal_client
+                }));
             }
         }
     }
@@ -757,6 +892,16 @@ pub async fn run_data_path_task<T>(
                     handler.is_streaming = false;
                 }
             },
+        }
+    }
+
+    // Cleanup sender task
+    is_running.store(false, Ordering::Relaxed);
+    if let Some(task) = sender_task.0.take() {
+        if let Ok(hal_client) = task.await {
+            if let StreamMode::Sink { client, .. } = &mut handler.mode {
+                *client = Some(hal_client);
+            }
         }
     }
 
@@ -808,16 +953,11 @@ mod test {
     const TEST_ISO_CONN_HANDLE_13: IsoConnectionHandle = IsoConnectionHandle::from_masked(13);
 
     #[googletest::test]
-    #[tokio::test]
-    async fn sink_process_multi_channel_iso_to_mono_hal_mixes_channels() {
+    fn sink_process_multi_channel_iso_to_mono_hal_mixes_channels() {
         // Verify that multiple incoming ISO streams are mixed correctly when the HAL output
         // is mono.
         let mut mock_hal_client = MockSinkAudioHalClient::new();
-        let (hal_command_sender, mut hal_command_receiver) = mpsc::unbounded_channel();
-        mock_hal_client.expect_send_data_to_hal().returning(move |data| {
-            let _ = hal_command_sender.send(data.to_vec());
-            data.len()
-        });
+        mock_hal_client.expect_send_data_to_hal().returning(move |data| data.len());
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
             Box::new(mock_hal_client),
@@ -854,10 +994,6 @@ mod test {
             handler.transport.receivers.insert(handle, MockCis::new());
         }
 
-        if let StreamMode::Sink { mixed_pcm, .. } = &mut handler.mode {
-            *mixed_pcm = vec![0i16; TEST_SAMPLES_PER_FRAME];
-        }
-
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
             pcm_config: config.clone(),
@@ -870,24 +1006,25 @@ mod test {
         handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_10, 100, &[0x10]);
         handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_11, 100, &[0x20]);
 
-        let data = hal_command_receiver.recv().await.expect("HAL should receive mixed data");
-        let pcm_data = <[i16]>::ref_from_bytes(&data).expect("Data should be valid i16");
-
-        // (0x1010 + 0x2020) / 2 = 0x1818
-        expect_that!(pcm_data[0], eq(0x1818));
+        // Check jitter buffer content.
+        if let StreamMode::Sink { jitter_buffer, .. } = &handler.mode {
+            let buffer = jitter_buffer.lock().unwrap();
+            expect_that!(buffer.len(), eq(1));
+            let frame = buffer.front();
+            expect_that!(frame, some(anything()));
+            if let Some(f) = frame {
+                // (0x1010 + 0x2020) / 2 = 0x1818
+                expect_that!(f.first().copied(), eq(Some(0x1818)));
+            }
+        }
     }
 
     #[googletest::test]
-    #[tokio::test]
-    async fn sink_process_multi_channel_iso_to_multi_channel_hal_maps_correctly() {
+    fn sink_process_multi_channel_iso_to_multi_channel_hal_maps_correctly() {
         // Verify that multiple ISO streams are mapped to separate HAL channels in a stereo
         // configuration.
         let mut mock_hal_client = MockSinkAudioHalClient::new();
-        let (hal_command_sender, mut hal_command_receiver) = mpsc::unbounded_channel();
-        mock_hal_client.expect_send_data_to_hal().returning(move |data| {
-            let _ = hal_command_sender.send(data.to_vec());
-            data.len()
-        });
+        mock_hal_client.expect_send_data_to_hal().returning(move |data| data.len());
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
             Box::new(mock_hal_client),
@@ -923,10 +1060,6 @@ mod test {
             handler.transport.receivers.insert(handle, MockCis::new());
         }
 
-        if let StreamMode::Sink { mixed_pcm, .. } = &mut handler.mode {
-            *mixed_pcm = vec![0i16; TEST_SAMPLES_PER_FRAME * 2];
-        }
-
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
             pcm_config: config.clone(),
@@ -939,24 +1072,25 @@ mod test {
         handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_10, 100, &[0x10]);
         handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_11, 100, &[0x20]);
 
-        let data = hal_command_receiver.recv().await.expect("HAL should receive stereo data");
-        let pcm_data = <[i16]>::ref_from_bytes(&data).expect("Data should be valid i16");
-
-        expect_that!(pcm_data[0], eq(0x1010)); // L channel from first handle.
-        expect_that!(pcm_data[1], eq(0x2020)); // R channel from second handle.
+        // Check jitter buffer content.
+        if let StreamMode::Sink { jitter_buffer, .. } = &handler.mode {
+            let buffer = jitter_buffer.lock().unwrap();
+            expect_that!(buffer.len(), eq(1));
+            let frame = buffer.front();
+            expect_that!(frame, some(anything()));
+            if let Some(f) = frame {
+                expect_that!(f.first().copied(), eq(Some(0x1010))); // L channel from first handle.
+                expect_that!(f.get(1).copied(), eq(Some(0x2020))); // R channel from second handle.
+            }
+        }
     }
 
     #[googletest::test]
-    #[tokio::test]
-    async fn sink_process_mono_iso_to_stereo_hal_pads_with_zeros() {
+    fn sink_process_mono_iso_to_stereo_hal_pads_with_zeros() {
         // Verify that when only one ISO stream is present for a stereo HAL, the second channel is
         // padded with zeros.
         let mut mock_hal_client = MockSinkAudioHalClient::new();
-        let (hal_command_sender, mut hal_command_receiver) = mpsc::unbounded_channel();
-        mock_hal_client.expect_send_data_to_hal().returning(move |data| {
-            let _ = hal_command_sender.send(data.to_vec());
-            data.len()
-        });
+        mock_hal_client.expect_send_data_to_hal().returning(move |data| data.len());
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
             Box::new(mock_hal_client),
@@ -988,10 +1122,6 @@ mod test {
         }
         handler.transport.receivers.insert(handle, MockCis::new());
 
-        if let StreamMode::Sink { mixed_pcm, .. } = &mut handler.mode {
-            *mixed_pcm = vec![0i16; TEST_SAMPLES_PER_FRAME * 2];
-        }
-
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
             pcm_config: config.clone(),
@@ -1003,11 +1133,17 @@ mod test {
 
         handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_10, 100, &[0x10]);
 
-        let data = hal_command_receiver.recv().await.expect("HAL should receive padded data");
-        let pcm_data = <[i16]>::ref_from_bytes(&data).expect("Data should be valid i16");
-
-        expect_that!(pcm_data[0], eq(0x1010)); // L channel data.
-        expect_that!(pcm_data[1], eq(0)); // R channel padding.
+        // Check jitter buffer content.
+        if let StreamMode::Sink { jitter_buffer, .. } = &handler.mode {
+            let buffer = jitter_buffer.lock().unwrap();
+            expect_that!(buffer.len(), eq(1));
+            let frame = buffer.front();
+            expect_that!(frame, some(anything()));
+            if let Some(f) = frame {
+                expect_that!(f.first().copied(), eq(Some(0x1010))); // L channel data.
+                expect_that!(f.get(1).copied(), eq(Some(0))); // R channel padding.
+            }
+        }
     }
 
     #[googletest::test]
@@ -1166,8 +1302,7 @@ mod test {
     }
 
     #[googletest::test]
-    #[tokio::test]
-    async fn stop_streaming_does_not_call_hal_stop_if_not_started() {
+    fn stop_streaming_does_not_call_hal_stop_if_not_started() {
         let mut mock_hal_client = MockSinkAudioHalClient::new();
         mock_hal_client.expect_stop().times(0);
 
@@ -1183,8 +1318,7 @@ mod test {
     }
 
     #[googletest::test]
-    #[tokio::test]
-    async fn stop_streaming_calls_hal_stop_if_started() {
+    fn stop_streaming_calls_hal_stop_if_started() {
         let mut mock_hal_client = MockSinkAudioHalClient::new();
         mock_hal_client.expect_stop().times(1).returning(|| ());
 
@@ -1215,11 +1349,12 @@ mod test {
             HashMap::new(),
         );
         handler.mode = StreamMode::Sink {
-            client: Box::new(MockSinkAudioHalClient::new()),
+            client: Some(Box::new(MockSinkAudioHalClient::new())),
             decoders: BTreeMap::new(),
             mixing_cache: BTreeMap::new(),
-            mixed_pcm: Vec::new(),
+            jitter_buffer: Arc::new(Mutex::new(VecDeque::new())),
             pcm_pool: Pool::new(),
+            min_frames_to_start: MIN_FRAMES_TO_START,
         };
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -1274,7 +1409,8 @@ mod test {
             false,
             HashMap::new(),
         );
-        handler.mode = StreamMode::OffloadSink { client: Box::new(MockSinkAudioHalClient::new()) };
+        handler.mode =
+            StreamMode::OffloadSink { client: Some(Box::new(MockSinkAudioHalClient::new())) };
 
         let config = lea_types::LeAudioCodecConfiguration {
             num_channels: 2,
@@ -1289,16 +1425,11 @@ mod test {
     }
 
     #[googletest::test]
-    #[tokio::test]
-    async fn sink_process_multi_channel_iso_to_stereo_hal_blends_channels() {
+    fn sink_process_multi_channel_iso_to_stereo_hal_blends_channels() {
         // Verify that multiple incoming ISO streams mapped to the same location
         // are blended (averaged) together in the stereo HAL output.
         let mut mock_hal_client = MockSinkAudioHalClient::new();
-        let (hal_command_sender, mut hal_command_receiver) = mpsc::unbounded_channel();
-        mock_hal_client.expect_send_data_to_hal().returning(move |data| {
-            let _ = hal_command_sender.send(data.to_vec());
-            data.len()
-        });
+        mock_hal_client.expect_send_data_to_hal().returning(move |data| data.len());
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
             Box::new(mock_hal_client),
@@ -1353,10 +1484,6 @@ mod test {
             handler.transport.receivers.insert(handle, MockCis::new());
         }
 
-        if let StreamMode::Sink { mixed_pcm, .. } = &mut handler.mode {
-            *mixed_pcm = vec![0i16; TEST_SAMPLES_PER_FRAME * 2]; // Stereo.
-        }
-
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
             pcm_config: config.clone(),
@@ -1371,12 +1498,16 @@ mod test {
             handler.process_incoming_from_iso(handle, 100, &[0x10]);
         }
 
-        let data = hal_command_receiver.recv().await.expect("HAL should receive mixed data");
-        let pcm_data = <[i16]>::ref_from_bytes(&data).expect("Data should be valid i16");
-
-        // Left channels (10 and 11): (0x1010 + 0x2020) / 2 = 0x1818
-        // Right channels (12 and 13): (0x3030 + 0x4040) / 2 = 0x3838
-        expect_that!(pcm_data.first().copied(), some(eq(0x1818)));
-        expect_that!(pcm_data.get(1).copied(), some(eq(0x3838)));
+        // Check jitter buffer content.
+        if let StreamMode::Sink { jitter_buffer, .. } = &handler.mode {
+            let buffer = jitter_buffer.lock().unwrap();
+            expect_that!(buffer.len(), eq(1));
+            let frame = buffer.front();
+            expect_that!(frame, some(anything()));
+            if let Some(frame_data) = frame {
+                expect_that!(frame_data.first().copied(), eq(Some(0x1818)));
+                expect_that!(frame_data.get(1).copied(), eq(Some(0x3838)));
+            }
+        }
     }
 }
