@@ -42,7 +42,6 @@ import android.os.Process.SYSTEM_UID
 import android.os.UserHandle
 import android.os.UserManager
 import android.permission.PermissionManager
-import com.android.bluetooth.beta.flags.Flags as BetaFlags
 import com.android.bluetooth.flags.Flags
 import com.android.modules.utils.build.SdkLevel
 import com.android.server.bluetooth.ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS
@@ -245,10 +244,7 @@ internal class PermissionChecker(
 
     @RequiresPermission(LOCAL_MAC_ADDRESS)
     private fun enforceLocalMacAddress(apiName: String, callingUid: Int) {
-        if (
-            BetaFlags.systemServerSimpleMacPermissionEnforcement() &&
-                CompatChanges.isChangeEnabled(ENFORCE_LOCAL_MAC_ADDRESS, callingUid)
-        ) {
+        if (CompatChanges.isChangeEnabled(ENFORCE_LOCAL_MAC_ADDRESS, callingUid)) {
             context.enforceCallingOrSelfPermission(LOCAL_MAC_ADDRESS, null)
             return
         }

@@ -2,16 +2,6 @@ package: "com.android.bluetooth.beta.flags"
 container: "com.android.bt"
 
 flag {
-    name: "system_server_simple_mac_permission_enforcement"
-    namespace: "com_android_bt"
-    description: "Rely to simple request to enforce permission and throw exception when they are missing"
-    bug: "497068035"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "system_server_skip_role_permission_listener"
     namespace: "com_android_bt"
     description: "Since the permission are module protected and not role protected, we don't need to wait on the role being granted"

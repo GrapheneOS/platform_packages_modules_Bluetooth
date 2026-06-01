@@ -37,7 +37,6 @@ import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SmallTest
-import com.android.bluetooth.beta.flags.Flags as betaFlags
 import com.android.bluetooth.flags.Flags
 import com.android.server.bluetooth.BluetoothManagerServiceApi
 import com.android.server.bluetooth.ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS
@@ -188,18 +187,6 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @DisableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
-    // @DisableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS) // Doesn't work in robolectric
-    fun getAddressOld() {
-        PermissionCheckerTest.DisableCompatChanges(ENFORCE_LOCAL_MAC_ADDRESS, source.uid)
-        grantBluetoothConnect()
-        binder.getAddress(source)
-        grantLocalMacAddress()
-        binder.getAddress(source)
-    }
-
-    @Test
-    @EnableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
     // @DisableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS) // Doesn't work in robolectric
     fun getAddressOldSdk() {
         PermissionCheckerTest.DisableCompatChanges(ENFORCE_LOCAL_MAC_ADDRESS, source.uid)
@@ -210,7 +197,6 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
     // @EnableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS) // Doesn't work in robolectric
     fun getAddress() {
         PermissionCheckerTest.EnableCompatChanges(ENFORCE_LOCAL_MAC_ADDRESS, source.uid)
@@ -389,7 +375,6 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
                 Flags.FLAG_REJECT_ENABLE_FROM_UNKNOWN_REQUESTER,
                 android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER,
                 Flags.FLAG_SYSTEM_SERVER_NO_LONGER_PROVIDE_PROCESS_EXEMPTION,
-                betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT,
             )
     }
 }

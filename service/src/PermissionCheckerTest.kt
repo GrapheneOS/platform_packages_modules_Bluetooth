@@ -31,12 +31,10 @@ import android.os.Process
 import android.os.UserHandle
 import android.permission.PermissionManager
 import android.platform.test.annotations.DisableFlags
-import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.core.content.pm.PackageInfoBuilder
 import androidx.test.filters.SmallTest
-import com.android.bluetooth.beta.flags.Flags as betaFlags
 import com.android.bluetooth.flags.Flags
 import com.android.server.bluetooth.ChangeIds
 import com.android.server.bluetooth.PermissionChecker
@@ -199,22 +197,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @DisableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
-    fun `getAddressAllowed fails without LOCAL_MAC_ADDRESS`() {
-        grantBluetoothConnect(permissionManager)
-        denyBluetoothPrivileged()
-        val exception =
-            assertFailsWith<BluetoothPermissionException> {
-                permissionChecker.getAddressAllowed(source)
-            }
-        assert(
-            exception.message ==
-                "getAddress enforce android.permission.LOCAL_MAC_ADDRESS. But permission is missing"
-        )
-    }
-
-    @Test
-    @EnableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
     // @DisableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS) // Doesn't work in robolectric
     fun `getAddressAllowed fails without LOCAL_MAC_ADDRESS on older sdk`() {
         grantBluetoothConnect(permissionManager)
@@ -231,7 +213,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
     // @EnableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS) // Doesn't work in robolectric
     fun `getAddressAllowed throw without LOCAL_MAC_ADDRESS on new sdk`() {
         grantBluetoothConnect(permissionManager)
@@ -446,9 +427,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
         @JvmStatic
         @Parameters(name = "{0}")
         fun getParams() =
-            FlagsWrapper.progressionOf(
-                Flags.FLAG_SYSTEM_SERVER_NO_LONGER_PROVIDE_PROCESS_EXEMPTION,
-                betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT,
-            )
+            FlagsWrapper.progressionOf(Flags.FLAG_SYSTEM_SERVER_NO_LONGER_PROVIDE_PROCESS_EXEMPTION)
     }
 }
