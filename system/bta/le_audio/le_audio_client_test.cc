@@ -6434,6 +6434,33 @@ TEST_F(UnicastTest, HandleDeviceReconfiguredToSinkOnlyAseRemoved) {
   SyncOnMainLoop();
 }
 
+TEST_F(UnicastTest, DoubleServiceSearchDone) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_size = 1;
+  int group_id = 1;
+  default_channel_cnt = 1;
+
+  // Test ends before service changed is completed, therefore AddLeaudioAutoconnect
+  // is called only once.
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address0, true)).Times(1);
+
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationStereo,
+                    codec_spec_conf::kLeAudioLocationStereo, group_size, group_id, 1 /* rank*/);
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  InjectServiceChangedEvent(test_address0, 1);
+  SyncOnMainLoop();
+
+  ON_CALL(mock_gatt_interface_, ServiceSearchRequest(_)).WillByDefault(Return());
+
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(_)).Times(1);
+  InjectServiceDiscoveryDone(test_address0);
+  log::info("Simulate unexpected second Service Discovery Done");
+  InjectServiceDiscoveryDone(test_address0);
+  SyncOnMainLoop();
+}
+
 TEST_F(UnicastTest, AutonomousDisable_ContextTypesAreStillAvailable) {
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;

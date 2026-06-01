@@ -3162,6 +3162,7 @@ public:
     leAudioDevice->closing_stream_for_disconnection_ = false;
     leAudioDevice->encrypted_ = false;
     leAudioDevice->acl_phy_update_done_ = false;
+    leAudioDevice->service_changed_proc_ = false;
 
     auto connection_state = leAudioDevice->GetConnectionState();
 
@@ -3343,6 +3344,7 @@ public:
     log::info(" {}", address);
 
     if (leAudioDevice->conn_id_ != GATT_INVALID_CONN_ID) {
+      leAudioDevice->service_changed_proc_ = true;
       ClearDeviceInformationAndStartSearch(leAudioDevice, false /* search_request */);
       return;
     }
@@ -3419,14 +3421,15 @@ public:
       return;
     }
 
-    log::info("{}", address);
+    log::info("{}, service_changed_proc: {}", address, leAudioDevice->service_changed_proc_);
 
     if (!leAudioDevice->encrypted_) {
       log::debug("Wait for device to be encrypted");
       return;
     }
 
-    if (!leAudioDevice->known_service_handles_and_capa_) {
+    if (leAudioDevice->service_changed_proc_) {
+      leAudioDevice->service_changed_proc_ = false;
       BTA_GATTC_ServiceSearchRequest(leAudioDevice->conn_id_);
     }
   }
