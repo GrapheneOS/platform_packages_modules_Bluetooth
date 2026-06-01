@@ -186,21 +186,6 @@ impl PeriodicAdvertisingSyncCallbacks {
         );
         let reg_id = RegId::new(reg_id);
 
-        let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
-            Ok(h) => h,
-            Err(_) => {
-                error!(
-                    "on_periodic_advertising_sync_created: invalid sync handle {}",
-                    sync_handle_raw
-                );
-                self.sync_registry
-                    .lock()
-                    .unwrap()
-                    .fail_pending_create(reg_id, PeriodicAdvertisingSyncError::InvalidHandle);
-                return;
-            }
-        };
-
         let advertiser_addr_type = AddressType::try_from(advertiser_addr_type_raw)
             .unwrap_or(AddressType::PublicDeviceAddress);
 
@@ -211,6 +196,22 @@ impl PeriodicAdvertisingSyncCallbacks {
             advertiser_addr,
         });
 
+        let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
+            Ok(h) => h,
+            Err(_) => {
+                error!(
+                    "on_periodic_advertising_sync_created: invalid sync handle {}",
+                    sync_handle_raw
+                );
+                self.sync_registry.lock().unwrap().fail_pending_create(
+                    reg_id,
+                    advertiser,
+                    PeriodicAdvertisingSyncError::InvalidHandle,
+                );
+                return;
+            }
+        };
+
         let advertiser = match advertiser {
             Some(adv) => adv,
             None => {
@@ -218,10 +219,11 @@ impl PeriodicAdvertisingSyncCallbacks {
                     "on_periodic_advertising_sync_created: invalid advertising sid {}",
                     advertising_sid_raw
                 );
-                self.sync_registry
-                    .lock()
-                    .unwrap()
-                    .fail_pending_create(reg_id, PeriodicAdvertisingSyncError::InvalidHandle);
+                self.sync_registry.lock().unwrap().fail_pending_create(
+                    reg_id,
+                    None,
+                    PeriodicAdvertisingSyncError::InvalidHandle,
+                );
                 return;
             }
         };
@@ -248,12 +250,14 @@ impl PeriodicAdvertisingSyncCallbacks {
                             ),
                         };
 
-                        // Add to active syncs under this waiter's registration id.
-                        sync_registry.active_syncs.insert(reg_id, info.clone());
+                        // Add to active syncs under (reg_id, sync_handle).
+                        sync_registry.active_syncs.insert((reg_id, sync_handle), info.clone());
 
-                        // Satisfy all pending create_sync senders for this waiter's reg_id.
+                        // Satisfy all pending create_sync senders for this waiter's reg_id
+                        // and source.
+                        let create_sync_key = (reg_id, advertiser);
                         if let Some(senders_map) =
-                            sync_registry.pending_requests.create_sync.remove(&reg_id)
+                            sync_registry.pending_requests.create_sync.remove(&create_sync_key)
                         {
                             // Physical count increments by the number of actual
                             // satisfied future instances.
@@ -262,9 +266,11 @@ impl PeriodicAdvertisingSyncCallbacks {
                             *physical_count = physical_count.saturating_add(senders_map.len());
 
                             // Logical count increments by the number of satisfied
-                            // future instances for this reg_id.
-                            let logical_count =
-                                sync_registry.logical_ref_counts.entry(reg_id).or_insert(0);
+                            // future instances for this reg_id and handle.
+                            let logical_count = sync_registry
+                                .logical_ref_counts
+                                .entry((reg_id, sync_handle))
+                                .or_insert(0);
                             *logical_count = logical_count.saturating_add(senders_map.len());
 
                             for sender in senders_map.into_values() {
@@ -288,8 +294,9 @@ impl PeriodicAdvertisingSyncCallbacks {
             Err(err) => {
                 if let Some(reg_ids) = waiters {
                     for reg_id in reg_ids {
+                        let create_sync_key = (reg_id, advertiser);
                         if let Some(senders_map) =
-                            sync_registry.pending_requests.create_sync.remove(&reg_id)
+                            sync_registry.pending_requests.create_sync.remove(&create_sync_key)
                         {
                             for sender in senders_map.into_values() {
                                 let _ = sender.send(Err(err.clone()));
@@ -347,17 +354,17 @@ impl PeriodicAdvertisingSyncCallbacks {
         });
 
         // Cleanup all associated registration ids and the physical handle state.
-        let mut lost_reg_ids = Vec::new();
-        sync_registry.active_syncs.retain(|reg_id, info| {
-            if info.sync_handle == sync_handle {
-                lost_reg_ids.push(*reg_id);
+        let mut lost_keys = Vec::new();
+        sync_registry.active_syncs.retain(|&(reg_id, handle), _info| {
+            if handle == sync_handle {
+                lost_keys.push((reg_id, handle));
                 false
             } else {
                 true
             }
         });
-        for r_id in lost_reg_ids {
-            sync_registry.logical_ref_counts.remove(&r_id);
+        for key in lost_keys {
+            sync_registry.logical_ref_counts.remove(&key);
         }
         sync_registry.ref_counts.remove(&sync_handle);
         sync_registry.event_subscribers.remove(&sync_handle);
@@ -458,15 +465,14 @@ mod test {
 
         {
             let mut reg = sync_registry.lock().unwrap();
-            reg.pending_requests.create_sync.insert(TEST_REG_ID, senders_map);
-            reg.pending_requests.ongoing_hardware_syncs.insert(
-                PeriodicAdvertiser {
-                    advertising_sid,
-                    advertiser_addr: address,
-                    advertiser_addr_type: AddressType::RandomDeviceAddress,
-                },
-                vec![TEST_REG_ID],
-            );
+            let advertiser = PeriodicAdvertiser {
+                advertising_sid,
+                advertiser_addr: address,
+                advertiser_addr_type: AddressType::RandomDeviceAddress,
+            };
+            let create_sync_key = (TEST_REG_ID, advertiser);
+            reg.pending_requests.create_sync.insert(create_sync_key, senders_map);
+            reg.pending_requests.ongoing_hardware_syncs.insert(advertiser, vec![TEST_REG_ID]);
         }
 
         callbacks.on_periodic_advertising_sync_created(
@@ -497,7 +503,11 @@ mod test {
             })))
         );
         expect_that!(
-            sync_registry.lock().unwrap().active_syncs.contains_key(&TEST_REG_ID),
+            sync_registry
+                .lock()
+                .unwrap()
+                .active_syncs
+                .contains_key(&(TEST_REG_ID, TEST_SYNC_HANDLE)),
             is_true()
         );
     }
@@ -518,15 +528,14 @@ mod test {
 
         {
             let mut reg = sync_registry.lock().unwrap();
-            reg.pending_requests.create_sync.insert(TEST_REG_ID, senders_map);
-            reg.pending_requests.ongoing_hardware_syncs.insert(
-                PeriodicAdvertiser {
-                    advertising_sid,
-                    advertiser_addr: address,
-                    advertiser_addr_type: AddressType::PublicDeviceAddress,
-                },
-                vec![TEST_REG_ID],
-            );
+            let advertiser = PeriodicAdvertiser {
+                advertising_sid,
+                advertiser_addr: address,
+                advertiser_addr_type: AddressType::PublicDeviceAddress,
+            };
+            let create_sync_key = (TEST_REG_ID, advertiser);
+            reg.pending_requests.create_sync.insert(create_sync_key, senders_map);
+            reg.pending_requests.ongoing_hardware_syncs.insert(advertiser, vec![TEST_REG_ID]);
         }
 
         callbacks.on_periodic_advertising_sync_created(
@@ -599,8 +608,10 @@ mod test {
         let (subscriber_sender, mut subscriber_receiver) = mpsc::unbounded_channel();
         {
             let mut reg = sync_registry.lock().unwrap();
-            reg.active_syncs
-                .insert(TEST_REG_ID, create_test_info_with_id(TEST_SYNC_HANDLE, TEST_REG_ID));
+            reg.active_syncs.insert(
+                (TEST_REG_ID, TEST_SYNC_HANDLE),
+                create_test_info_with_id(TEST_SYNC_HANDLE, TEST_REG_ID),
+            );
             reg.event_subscribers.entry(TEST_SYNC_HANDLE).or_default().push(subscriber_sender);
             reg.ref_counts.insert(TEST_SYNC_HANDLE, 1);
         }
@@ -635,8 +646,10 @@ mod test {
         // Simulate a reg id mapped to a hardware handle in active_syncs.
         {
             let mut reg = sync_registry.lock().unwrap();
-            reg.active_syncs
-                .insert(TEST_REG_ID, create_test_info_with_id(TEST_SYNC_HANDLE, TEST_REG_ID));
+            reg.active_syncs.insert(
+                (TEST_REG_ID, TEST_SYNC_HANDLE),
+                create_test_info_with_id(TEST_SYNC_HANDLE, TEST_REG_ID),
+            );
         }
 
         // Trigger sync loss for the handle.
@@ -644,7 +657,7 @@ mod test {
 
         // Verify the ID mapping is removed from active_syncs.
         let reg = sync_registry.lock().unwrap();
-        expect_that!(reg.active_syncs.contains_key(&TEST_REG_ID), is_false());
+        expect_that!(reg.active_syncs.contains_key(&(TEST_REG_ID, TEST_SYNC_HANDLE)), is_false());
     }
 
     #[googletest::test]

@@ -49,9 +49,11 @@ use crate::le_audio::periodic_advertising_sync::traits::{
 // Pending requests for the manager to process.
 #[derive(Default)]
 pub(super) struct PendingRequests {
-    // Maps reg_id to map of sync_request_token -> sender.
-    pub create_sync:
-        HashMap<RegId, HashMap<u64, oneshot::Sender<Result<PeriodicAdvertisingSyncInfo>>>>,
+    // Maps (reg_id, advertiser) to map of sync_request_token -> sender.
+    pub create_sync: HashMap<
+        (RegId, PeriodicAdvertiser),
+        HashMap<u64, oneshot::Sender<Result<PeriodicAdvertisingSyncInfo>>>,
+    >,
     // Maps PeriodicAdvertiser to the list of reg_ids waiting for it.
     pub ongoing_hardware_syncs: HashMap<PeriodicAdvertiser, Vec<RegId>>,
     // Maps (peer Address, pa_source) to the sender for sync transfer operations.
@@ -63,12 +65,12 @@ pub(super) struct PendingRequests {
 pub(super) struct SyncRegistry {
     // Ongoing PA sync requests.
     pub pending_requests: PendingRequests,
-    // Currently established PA syncs by registration id.
-    pub active_syncs: HashMap<RegId, PeriodicAdvertisingSyncInfo>,
+    // Currently established PA syncs by registration id and handle.
+    pub active_syncs: HashMap<(RegId, SyncHandle), PeriodicAdvertisingSyncInfo>,
     // Reference counts for sync handles.
     pub ref_counts: HashMap<SyncHandle, usize>,
-    // Logical reference counts for registration ids.
-    pub logical_ref_counts: HashMap<RegId, usize>,
+    // Logical reference counts for registration ids and handles.
+    pub logical_ref_counts: HashMap<(RegId, SyncHandle), usize>,
     // Active event subscribers mapped by SyncHandle.
     pub event_subscribers:
         HashMap<SyncHandle, Vec<mpsc::UnboundedSender<PeriodicAdvertisingSyncEvent>>>,
@@ -86,11 +88,36 @@ impl SyncRegistry {
         }
     }
 
-    // Fails all pending create sync requests for a specific registration ID with an error.
-    pub fn fail_pending_create(&mut self, reg_id: RegId, error: PeriodicAdvertisingSyncError) {
-        if let Some(senders_map) = self.pending_requests.create_sync.remove(&reg_id) {
-            for sender in senders_map.into_values() {
-                let _ = sender.send(Err(error.clone()));
+    // Fails all pending create sync requests for a specific registration ID and optional advertiser
+    // with an error.
+    pub fn fail_pending_create(
+        &mut self,
+        reg_id: RegId,
+        advertiser: Option<PeriodicAdvertiser>,
+        error: PeriodicAdvertisingSyncError,
+    ) {
+        if let Some(adv) = advertiser {
+            let key = (reg_id, adv);
+            if let Some(senders_map) = self.pending_requests.create_sync.remove(&key) {
+                for sender in senders_map.into_values() {
+                    let _ = sender.send(Err(error.clone()));
+                }
+            }
+        } else {
+            let keys_to_remove: Vec<_> = self
+                .pending_requests
+                .create_sync
+                .keys()
+                .filter(|(id, _)| *id == reg_id)
+                .cloned()
+                .collect();
+
+            for key in keys_to_remove {
+                if let Some(senders_map) = self.pending_requests.create_sync.remove(&key) {
+                    for sender in senders_map.into_values() {
+                        let _ = sender.send(Err(error.clone()));
+                    }
+                }
             }
         }
     }
@@ -143,14 +170,15 @@ impl PeriodicAdvertisingSyncManagerImpl {
         info!("terminate_sync_internal: handle: {}, reg_id: {}", handle, reg_id);
         let mut sync_registry = self.sync_registry.lock().unwrap();
 
-        // 1. Decrement logical reference count for this reg_id.
+        // 1. Decrement logical reference count for this (reg_id, handle).
         let new_logical_count = {
-            let count = match sync_registry.logical_ref_counts.get_mut(&reg_id) {
+            let count = match sync_registry.logical_ref_counts.get_mut(&(reg_id, handle)) {
                 Some(c) => c,
                 None => {
                     info!(
-                        "terminate_sync_internal: reg_id {} not found in logical_ref_counts",
-                        reg_id
+                        "terminate_sync_internal: (reg_id {}, handle {}) not found in \
+                         logical_ref_counts",
+                        reg_id, handle
                     );
                     return Ok(());
                 }
@@ -161,12 +189,12 @@ impl PeriodicAdvertisingSyncManagerImpl {
 
         if new_logical_count == 0 {
             info!(
-                "terminate_sync_internal: logical count for reg_id {} \
+                "terminate_sync_internal: logical count for (reg_id {}, handle {}) \
                  reached 0, removing from active_syncs",
-                reg_id
+                reg_id, handle
             );
-            sync_registry.logical_ref_counts.remove(&reg_id);
-            sync_registry.active_syncs.remove(&reg_id);
+            sync_registry.logical_ref_counts.remove(&(reg_id, handle));
+            sync_registry.active_syncs.remove(&(reg_id, handle));
         }
 
         // 2. Decrement physical reference count for this handle.
@@ -211,10 +239,10 @@ impl PeriodicAdvertisingSyncManagerImpl {
     pub(super) fn force_terminate_sync(&self, handle: SyncHandle, reg_id: RegId) {
         info!("force_terminate_sync: handle: {}, reg_id: {}", handle, reg_id);
         let mut sync_registry = self.sync_registry.lock().unwrap();
-        sync_registry.active_syncs.remove(&reg_id);
+        sync_registry.active_syncs.remove(&(reg_id, handle));
         sync_registry.ref_counts.remove(&handle);
         sync_registry.event_subscribers.remove(&handle);
-        sync_registry.logical_ref_counts.remove(&reg_id);
+        sync_registry.logical_ref_counts.remove(&(reg_id, handle));
         self.shim.lock().unwrap().pin_mut().terminate_sync(handle.into());
     }
 
@@ -256,20 +284,23 @@ impl Drop for CreateSyncGuard {
         if let Some(manager) = self.manager.upgrade() {
             let mut registry = manager.sync_registry.lock().unwrap();
             let key = self.advertiser;
+            let create_sync_key = (self.reg_id, self.advertiser);
 
             // 1. Remove from pending_requests.
-            let mut reg_id_empty = false;
-            if let Some(senders_map) = registry.pending_requests.create_sync.get_mut(&self.reg_id) {
+            let mut reg_id_source_empty = false;
+            if let Some(senders_map) =
+                registry.pending_requests.create_sync.get_mut(&create_sync_key)
+            {
                 senders_map.remove(&self.sync_request_token);
                 if senders_map.is_empty() {
-                    registry.pending_requests.create_sync.remove(&self.reg_id);
-                    reg_id_empty = true;
+                    registry.pending_requests.create_sync.remove(&create_sync_key);
+                    reg_id_source_empty = true;
                 }
             }
 
-            // 2. If this reg_id has no more pending requests, remove it from
-            // ongoing_hardware_syncs.
-            if reg_id_empty {
+            // 2. If this reg_id has no more pending requests for this source,
+            // remove it from ongoing_hardware_syncs.
+            if reg_id_source_empty {
                 let mut should_cancel = false;
                 if let Some(waiters) =
                     registry.pending_requests.ongoing_hardware_syncs.get_mut(&key)
@@ -347,13 +378,13 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 // Increment physical reference count.
                 *sync_registry.ref_counts.entry(handle).or_insert(0) += 1;
 
-                // Increment logical reference count for THIS reg_id.
-                *sync_registry.logical_ref_counts.entry(reg_id).or_insert(0) += 1;
+                // Increment logical reference count for THIS reg_id and handle.
+                *sync_registry.logical_ref_counts.entry((reg_id, handle)).or_insert(0) += 1;
 
                 // Resolve registration ID mismatch.
                 let mut info_clone = info.clone();
                 info_clone.reg_id = reg_id;
-                sync_registry.active_syncs.insert(reg_id, info_clone.clone());
+                sync_registry.active_syncs.insert((reg_id, handle), info_clone.clone());
 
                 return ready(Ok(Arc::new(PeriodicAdvertisingSyncImpl {
                     manager: self.weak_self.upgrade().unwrap(),
@@ -365,11 +396,11 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             // Create a new pending request.
             let (sender, receiver) = oneshot::channel();
 
-            // Add this sender to the reg_id -> sync_request_token pending map.
+            // Add this sender to the (reg_id, advertiser) -> sync_request_token pending map.
             sync_registry
                 .pending_requests
                 .create_sync
-                .entry(reg_id)
+                .entry((reg_id, advertiser))
                 .or_default()
                 .insert(sync_request_token, sender);
 
@@ -759,12 +790,14 @@ mod test {
         let manager =
             Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
         let params = create_test_pa_sync_params();
+        let advertiser = params.advertiser;
 
         // This will timeout because we don't trigger the FFI callback.
         let wait_time = DEFAULT_TIMEOUT + params.sync_timeout + Duration::from_secs(1);
         let result = time::timeout(wait_time, manager.create_sync(TEST_REG_ID, params)).await;
 
         expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::Timeout))));
+        let create_sync_key = (TEST_REG_ID, advertiser);
         expect_that!(
             manager
                 .sync_registry
@@ -772,7 +805,7 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .create_sync
-                .contains_key(&TEST_REG_ID),
+                .contains_key(&create_sync_key),
             is_false()
         );
     }
@@ -788,9 +821,9 @@ mod test {
 
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
+            sync_registry.active_syncs.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
-            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 1);
+            sync_registry.logical_ref_counts.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), 1);
         }
 
         let params = create_test_pa_sync_params();
@@ -812,6 +845,7 @@ mod test {
         let manager =
             Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
         let params = create_test_pa_sync_params();
+        let advertiser = params.advertiser;
 
         // Start multiple concurrent sync requests.
         let mut handlers = Vec::new();
@@ -823,13 +857,14 @@ mod test {
 
         // Wait for all requests to register themselves in the pending queue.
         let registered = wait_for_condition(|| {
+            let key = (TEST_REG_ID, advertiser);
             manager
                 .sync_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .create_sync
-                .get(&TEST_REG_ID)
+                .get(&key)
                 .map_or(0, |v| v.len())
                 == 3
         })
@@ -878,9 +913,9 @@ mod test {
         // 1. Setup an active sync with 1 lease.
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
+            sync_registry.active_syncs.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
-            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 1);
+            sync_registry.logical_ref_counts.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), 1);
         }
 
         // 2. Drop the lease and wait for the background cleanup task to finish.
@@ -889,16 +924,17 @@ mod test {
         let cleared = wait_for_condition(|| {
             let reg = manager.sync_registry.lock().unwrap();
             !reg.ref_counts.contains_key(&TEST_SYNC_HANDLE_1)
-                && !reg.active_syncs.contains_key(&TEST_REG_ID)
+                && !reg.active_syncs.contains_key(&(TEST_REG_ID, TEST_SYNC_HANDLE_1))
         })
         .await;
         expect_that!(cleared, is_true());
 
         // 3. Now start sync again. It should be recognized as a fresh request (pending).
         let params = create_test_pa_sync_params();
-        let create_fut = manager.create_sync(TEST_REG_ID, params);
+        let create_fut = manager.create_sync(TEST_REG_ID, params.clone());
 
         // Verify it is registered in pending_requests immediately.
+        let create_sync_key = (TEST_REG_ID, params.advertiser);
         expect_that!(
             manager
                 .sync_registry
@@ -906,7 +942,7 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .create_sync
-                .contains_key(&TEST_REG_ID),
+                .contains_key(&create_sync_key),
             is_true()
         );
 
@@ -925,9 +961,9 @@ mod test {
 
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
+            sync_registry.active_syncs.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 0);
-            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 0);
+            sync_registry.logical_ref_counts.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), 0);
         }
 
         // Create two leases manually.
@@ -936,7 +972,7 @@ mod test {
         {
             let mut reg = manager.sync_registry.lock().unwrap();
             *reg.ref_counts.get_mut(&TEST_SYNC_HANDLE_1).unwrap() += 1;
-            *reg.logical_ref_counts.get_mut(&TEST_REG_ID).unwrap() += 1;
+            *reg.logical_ref_counts.get_mut(&(TEST_REG_ID, TEST_SYNC_HANDLE_1)).unwrap() += 1;
         }
 
         let _lease2 =
@@ -944,7 +980,7 @@ mod test {
         {
             let mut reg = manager.sync_registry.lock().unwrap();
             *reg.ref_counts.get_mut(&TEST_SYNC_HANDLE_1).unwrap() += 1;
-            *reg.logical_ref_counts.get_mut(&TEST_REG_ID).unwrap() += 1;
+            *reg.logical_ref_counts.get_mut(&(TEST_REG_ID, TEST_SYNC_HANDLE_1)).unwrap() += 1;
         }
 
         // Drop first lease and yield control.
@@ -975,9 +1011,9 @@ mod test {
 
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
+            sync_registry.active_syncs.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
-            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 1);
+            sync_registry.logical_ref_counts.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), 1);
         }
         let lease = PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() };
 
@@ -1008,9 +1044,9 @@ mod test {
 
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
+            sync_registry.active_syncs.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
-            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 1);
+            sync_registry.logical_ref_counts.insert((TEST_REG_ID, TEST_SYNC_HANDLE_1), 1);
         }
         let lease = PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() };
 
@@ -1168,7 +1204,11 @@ mod test {
 
         // Verify that the request is removed from pending_requests.
         let registry = manager.sync_registry.lock().unwrap();
-        expect_that!(registry.pending_requests.create_sync.contains_key(&TEST_REG_ID), is_false());
+        let create_sync_key = (TEST_REG_ID, params.advertiser);
+        expect_that!(
+            registry.pending_requests.create_sync.contains_key(&create_sync_key),
+            is_false()
+        );
         expect_that!(
             registry.pending_requests.ongoing_hardware_syncs.contains_key(&params.advertiser),
             is_false()
@@ -1241,9 +1281,15 @@ mod test {
         // called manager.force_terminate_sync.
         // This removes it from active_syncs, ref_counts, logical_ref_counts, and event_subscribers.
         let registry = manager.sync_registry.lock().unwrap();
-        expect_that!(registry.active_syncs.contains_key(&TEST_REG_ID), is_false());
+        expect_that!(
+            registry.active_syncs.contains_key(&(TEST_REG_ID, TEST_SYNC_HANDLE_1)),
+            is_false()
+        );
         expect_that!(registry.ref_counts.contains_key(&TEST_SYNC_HANDLE_1), is_false());
-        expect_that!(registry.logical_ref_counts.contains_key(&TEST_REG_ID), is_false());
+        expect_that!(
+            registry.logical_ref_counts.contains_key(&(TEST_REG_ID, TEST_SYNC_HANDLE_1)),
+            is_false()
+        );
     }
 
     #[googletest::test]
@@ -1265,8 +1311,10 @@ mod test {
         // Wait for both to be registered in pending_requests.
         let registered = wait_for_condition(|| {
             let reg = manager.sync_registry.lock().unwrap();
-            reg.pending_requests.create_sync.contains_key(&RegId::new(1))
-                && reg.pending_requests.create_sync.contains_key(&RegId::new(2))
+            let key1 = (RegId::new(1), params.advertiser);
+            let key2 = (RegId::new(2), params.advertiser);
+            reg.pending_requests.create_sync.contains_key(&key1)
+                && reg.pending_requests.create_sync.contains_key(&key2)
                 && reg.pending_requests.ongoing_hardware_syncs.get(&params.advertiser)
                     == Some(&vec![RegId::new(1), RegId::new(2)])
         })
@@ -1299,12 +1347,24 @@ mod test {
         // Verify registration state in manager.
         let reg = manager.sync_registry.lock().unwrap();
         // Both reg_ids should be active.
-        expect_that!(reg.active_syncs.contains_key(&RegId::new(1)), is_true());
-        expect_that!(reg.active_syncs.contains_key(&RegId::new(2)), is_true());
+        expect_that!(
+            reg.active_syncs.contains_key(&(RegId::new(1), TEST_SYNC_HANDLE_1)),
+            is_true()
+        );
+        expect_that!(
+            reg.active_syncs.contains_key(&(RegId::new(2), TEST_SYNC_HANDLE_1)),
+            is_true()
+        );
 
         // Check logical ref counts.
-        expect_that!(reg.logical_ref_counts.get(&RegId::new(1)), some(eq(&1)));
-        expect_that!(reg.logical_ref_counts.get(&RegId::new(2)), some(eq(&1)));
+        expect_that!(
+            reg.logical_ref_counts.get(&(RegId::new(1), TEST_SYNC_HANDLE_1)),
+            some(eq(&1))
+        );
+        expect_that!(
+            reg.logical_ref_counts.get(&(RegId::new(2), TEST_SYNC_HANDLE_1)),
+            some(eq(&1))
+        );
 
         // Physical ref count should be 2 (1 from each unique future lease).
         expect_that!(reg.ref_counts.get(&TEST_SYNC_HANDLE_1), some(eq(&2)));
@@ -1320,6 +1380,8 @@ mod test {
             Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
         let params = create_test_pa_sync_params();
 
+        let create_sync_key = (TEST_REG_ID, params.advertiser);
+
         // Start a create_sync request.
         let create_fut = manager.create_sync(TEST_REG_ID, params);
 
@@ -1331,7 +1393,7 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .create_sync
-                .contains_key(&TEST_REG_ID)
+                .contains_key(&create_sync_key)
         })
         .await;
         expect_that!(registered, is_true());
@@ -1406,5 +1468,139 @@ mod test {
             registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
             is_false()
         );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_single_reg_id_multiple_active_syncs() {
+        // Verify that a single client (RegId) can hold multiple active syncs to different sources.
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+
+        let params1 = create_test_pa_sync_params();
+        let mut params2 = params1.clone();
+        params2.advertiser.advertising_sid = AdvertisingSid::from_masked(2);
+        let address2 = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x07]);
+        params2.advertiser.advertiser_addr = address2;
+
+        let create_fut1 = manager.create_sync(TEST_REG_ID, params1.clone());
+        let create_fut2 = manager.create_sync(TEST_REG_ID, params2.clone());
+
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
+
+        callbacks.on_periodic_advertising_sync_created(
+            i32::from(TEST_REG_ID),
+            HciStatus::Success.into(),
+            TEST_SYNC_HANDLE_1.into(),
+            params1.advertiser.advertising_sid.into(),
+            AddressType::PublicDeviceAddress.into(),
+            params1.advertiser.advertiser_addr,
+            1,
+            100,
+        );
+
+        callbacks.on_periodic_advertising_sync_created(
+            i32::from(TEST_REG_ID),
+            HciStatus::Success.into(),
+            TEST_SYNC_HANDLE_2.into(),
+            params2.advertiser.advertising_sid.into(),
+            AddressType::PublicDeviceAddress.into(),
+            params2.advertiser.advertiser_addr,
+            1,
+            100,
+        );
+
+        let lease1 = create_fut1.await.expect("Lease 1 should succeed");
+        let lease2 = create_fut2.await.expect("Lease 2 should succeed");
+
+        expect_that!(lease1.handle(), eq(TEST_SYNC_HANDLE_1));
+        expect_that!(lease2.handle(), eq(TEST_SYNC_HANDLE_2));
+
+        let reg = manager.sync_registry.lock().unwrap();
+        expect_that!(reg.active_syncs.contains_key(&(TEST_REG_ID, TEST_SYNC_HANDLE_1)), is_true());
+        expect_that!(reg.active_syncs.contains_key(&(TEST_REG_ID, TEST_SYNC_HANDLE_2)), is_true());
+
+        expect_that!(reg.logical_ref_counts.get(&(TEST_REG_ID, TEST_SYNC_HANDLE_1)), some(eq(&1)));
+        expect_that!(reg.logical_ref_counts.get(&(TEST_REG_ID, TEST_SYNC_HANDLE_2)), some(eq(&1)));
+
+        expect_that!(reg.ref_counts.get(&TEST_SYNC_HANDLE_1), some(eq(&1)));
+        expect_that!(reg.ref_counts.get(&TEST_SYNC_HANDLE_2), some(eq(&1)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_shared_sync_independent_drop() {
+        // Verify that multiple clients sharing a physical sync can drop their leases independently.
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let params = create_test_pa_sync_params();
+        let address = params.advertiser.advertiser_addr;
+
+        let create_fut1 = manager.create_sync(RegId::new(1), params.clone());
+        let create_fut2 = manager.create_sync(RegId::new(2), params.clone());
+
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
+
+        callbacks.on_periodic_advertising_sync_created(
+            1,
+            HciStatus::Success.into(),
+            TEST_SYNC_HANDLE_1.into(),
+            TEST_ADVERTISING_SID.into(),
+            AddressType::PublicDeviceAddress.into(),
+            address,
+            1,
+            100,
+        );
+
+        let lease1 = create_fut1.await.expect("Lease 1 should succeed");
+        let lease2 = create_fut2.await.expect("Lease 2 should succeed");
+
+        drop(lease1);
+        task::yield_now().await;
+
+        {
+            let reg = manager.sync_registry.lock().unwrap();
+            expect_that!(
+                reg.active_syncs.contains_key(&(RegId::new(1), TEST_SYNC_HANDLE_1)),
+                is_false()
+            );
+            expect_that!(
+                reg.active_syncs.contains_key(&(RegId::new(2), TEST_SYNC_HANDLE_1)),
+                is_true()
+            );
+
+            expect_that!(
+                reg.logical_ref_counts.contains_key(&(RegId::new(1), TEST_SYNC_HANDLE_1)),
+                is_false()
+            );
+            expect_that!(
+                reg.logical_ref_counts.get(&(RegId::new(2), TEST_SYNC_HANDLE_1)),
+                some(eq(&1))
+            );
+
+            expect_that!(reg.ref_counts.get(&TEST_SYNC_HANDLE_1), some(eq(&1)));
+        }
+
+        drop(lease2);
+        task::yield_now().await;
+
+        {
+            let reg = manager.sync_registry.lock().unwrap();
+            expect_that!(
+                reg.active_syncs.contains_key(&(RegId::new(2), TEST_SYNC_HANDLE_1)),
+                is_false()
+            );
+            expect_that!(
+                reg.logical_ref_counts.contains_key(&(RegId::new(2), TEST_SYNC_HANDLE_1)),
+                is_false()
+            );
+            expect_that!(reg.ref_counts.contains_key(&TEST_SYNC_HANDLE_1), is_false());
+        }
     }
 }
