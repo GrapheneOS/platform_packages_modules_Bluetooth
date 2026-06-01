@@ -1008,11 +1008,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             return;
         }
 
-        if (com.android.bluetooth.beta.flags.Flags.lifecyclePreventProcessingPolicyBeforeReady()) {
-            if (mAdapterService.getState() != State.ON) {
-                Log.w(TAG, log + "Adapter is not ON, won't process init profile priorities");
-                return;
-            }
+        if (mAdapterService.getState() != State.ON) {
+            Log.w(TAG, log + "Adapter is not ON, won't process init profile priorities");
+            return;
         }
 
         int bondState = mAdapterService.getBondState(device);
