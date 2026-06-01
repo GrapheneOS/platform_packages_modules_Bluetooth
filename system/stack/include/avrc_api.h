@@ -44,22 +44,14 @@
  ****************************************************************************/
 
 /* API function return value result codes. */
-/* 0 Function successful */
 #define AVRC_SUCCESS kAvctSuccess
-/* 1 Not enough resources */
 #define AVRC_NO_RESOURCES kAvctNoResources
-/* 2 Bad handle */
 #define AVRC_BAD_HANDLE kAvctBadHandle
-/* 3 PID already in use */
 #define AVRC_PID_IN_USE kAvctPidInUse
-/* 4 Connection not open */
 #define AVRC_NOT_OPEN kAvctNotOpen
-/* 5 the message length exceed the MTU of the browsing channel */
-#define AVRC_MSG_TOO_BIG 5
-/* 0x10 generic failure */
-#define AVRC_FAIL 0x10
-/* 0x11 bad parameter   */
-#define AVRC_BAD_PARAM 0x11
+#define AVRC_MSG_TOO_BIG kAvctMsgTooBig
+#define AVRC_FAIL kAvctResultFail
+#define AVRC_BAD_PARAM kAvctBadParam
 
 /* Control role - same as AVCT_TARGET/AVCT_CONTROL/AVCT_PASSIVE */
 /* target  */
@@ -437,7 +429,7 @@ uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
  *                  the connection.
  *
  *****************************************************************************/
-uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr);
+AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr);
 
 /******************************************************************************
  *
@@ -457,7 +449,7 @@ uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& pe
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_Close(uint8_t handle);
+AvctResult AVRC_Close(uint8_t handle);
 
 /******************************************************************************
  *
@@ -473,7 +465,7 @@ uint16_t AVRC_Close(uint8_t handle);
  *                  the connection.
  *
  *****************************************************************************/
-uint16_t AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role);
+AvctResult AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role);
 
 /******************************************************************************
  *
@@ -487,7 +479,7 @@ uint16_t AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_CloseBrowse(uint8_t handle);
+AvctResult AVRC_CloseBrowse(uint8_t handle);
 
 /******************************************************************************
  *
@@ -508,8 +500,8 @@ uint16_t AVRC_CloseBrowse(uint8_t handle);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
-                     bool is_new_avrcp);
+AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
+                       bool is_new_avrcp);
 
 /******************************************************************************
  *
@@ -555,7 +547,7 @@ void AVRC_SaveControllerVersion(const RawAddress& bdaddr, uint16_t new_version);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
+AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
 
 /******************************************************************************
  *
@@ -583,7 +575,7 @@ uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
+AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
 
 /******************************************************************************
  *
@@ -608,7 +600,7 @@ uint16_t AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
+AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
 
 /******************************************************************************
  *
@@ -636,7 +628,7 @@ uint16_t AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
+AvctResult AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
 
 /*******************************************************************************
  *

@@ -366,7 +366,7 @@ static void avrc_prep_end_frag(uint8_t handle) {
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-static uint16_t avrc_send_continue_frag(uint8_t handle, uint8_t label) {
+static AvctResult avrc_send_continue_frag(uint8_t handle, uint8_t label) {
   tAVRC_FRAG_CB* p_fcb;
   BT_HDR *p_pkt_old, *p_pkt;
   uint8_t *p_old, *p_data;
@@ -1112,7 +1112,7 @@ uint16_t AVRC_GetProfileVersion() {
  *                  the connection.
  *
  *****************************************************************************/
-uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr) {
+AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr) {
   tAVCT_CC cc = {
           .p_ctrl_cback = avrc_ctrl_cback,         /* Control callback */
           .p_msg_cback = avrc_msg_cback,           /* Message callback */
@@ -1154,7 +1154,7 @@ uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& pe
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_Close(uint8_t handle) {
+AvctResult AVRC_Close(uint8_t handle) {
   log::verbose("handle:{}", handle);
   avrc_flush_cmd_q(handle);
   return AVCT_RemoveConn(handle);
@@ -1174,7 +1174,7 @@ uint16_t AVRC_Close(uint8_t handle) {
  *                  the connection.
  *
  *****************************************************************************/
-uint16_t AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) {
+AvctResult AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) {
   return AVCT_CreateBrowse(handle, conn_role);
 }
 
@@ -1190,7 +1190,7 @@ uint16_t AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) {
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); }
+AvctResult AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); }
 
 /******************************************************************************
  *
@@ -1212,8 +1212,8 @@ uint16_t AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); }
  *
  *****************************************************************************/
 /* legacy and new avrcp send the different packet format for VENDOR op */
-uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
-                     bool is_new_avrcp) {
+AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
+                       bool is_new_avrcp) {
   uint8_t* p_data;
   uint8_t cr = AVCT_CMD;
   bool chk_frag = true;
@@ -1395,7 +1395,7 @@ uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
+AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   BT_HDR* p_buf;
   AvctResult status = kAvctNoResources;
   if (!p_msg) {
@@ -1440,7 +1440,7 @@ uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
+AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   BT_HDR* p_buf;
   if (!p_msg) {
     return AVRC_BAD_PARAM;

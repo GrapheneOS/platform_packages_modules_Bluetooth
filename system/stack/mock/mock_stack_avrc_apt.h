@@ -26,6 +26,7 @@
 #include <functional>
 
 // Original included files, if any
+#include "stack/include/avct_api.h"
 #include "stack/include/avrc_defs.h"
 
 // Original usings
@@ -41,12 +42,12 @@ namespace stack_avrc_apt {
 // Params: uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg
 // Return: uint16_t
 struct AVRC_VendorCmd {
-  static uint16_t return_value;
-  std::function<uint16_t(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg)> body{
+  static AvctResult return_value;
+  std::function<AvctResult(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg)> body{
           [](uint8_t /* handle */, uint8_t /* label */, tAVRC_MSG_VENDOR* /* p_msg */) {
             return return_value;
           }};
-  uint16_t operator()(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
+  AvctResult operator()(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
     return body(handle, label, p_msg);
   }
 };
@@ -56,12 +57,12 @@ extern struct AVRC_VendorCmd AVRC_VendorCmd;
 // Params: uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg
 // Return: uint16_t
 struct AVRC_VendorRsp {
-  static uint16_t return_value;
-  std::function<uint16_t(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg)> body{
+  static AvctResult return_value;
+  std::function<AvctResult(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg)> body{
           [](uint8_t /* handle */, uint8_t /* label */, tAVRC_MSG_VENDOR* /* p_msg */) {
             return return_value;
           }};
-  uint16_t operator()(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
+  AvctResult operator()(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
     return body(handle, label, p_msg);
   }
 };

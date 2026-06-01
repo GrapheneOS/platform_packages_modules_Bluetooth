@@ -45,6 +45,8 @@ enum AvctResult : uint16_t {
   kAvctPidInUse = 3,     // PID already in use
   kAvctNotOpen = 4,      // Connection not open
   kAvctResultFail = 5,   // General purpose failure
+  kAvctMsgTooBig = 6,    // Message too big
+  kAvctBadParam = 0x11,  // Bad parameter
 };
 
 inline std::string avct_result_text(const AvctResult& result) {
@@ -55,6 +57,8 @@ inline std::string avct_result_text(const AvctResult& result) {
     CASE_RETURN_TEXT(kAvctPidInUse);
     CASE_RETURN_TEXT(kAvctNotOpen);
     CASE_RETURN_TEXT(kAvctResultFail);
+    CASE_RETURN_TEXT(kAvctMsgTooBig);
+    CASE_RETURN_TEXT(kAvctBadParam);
     default:
       break;
   }
