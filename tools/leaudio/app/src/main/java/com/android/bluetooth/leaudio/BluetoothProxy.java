@@ -90,6 +90,9 @@ public class BluetoothProxy {
 
     private final Map<Integer, UUID> mGroupLocks = new HashMap<>();
 
+    private static final ParcelUuid TMAP_UUID =
+            ParcelUuid.fromString("00001855-0000-1000-8000-00805f9b34fb");
+
     private int GROUP_NODE_ADDED = 1;
     private int GROUP_NODE_REMOVED = 2;
 
@@ -240,9 +243,19 @@ public class BluetoothProxy {
             new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> isBapTargetedAnnouncementMutable =
             new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> showAllBondedDevicesMutable =
+            new MutableLiveData<>(false);
 
     public LiveData<Boolean> getLeAudioAdvertisingState() {
         return isLeAudioAdvertisingMutable;
+    }
+
+    public LiveData<Boolean> getShowAllBondedDevicesState() {
+        return showAllBondedDevicesMutable;
+    }
+
+    public void setShowAllBondedDevices(boolean showAll) {
+        showAllBondedDevicesMutable.postValue(showAll);
     }
 
     public LiveData<Boolean> getBapGeneralAnnouncementState() {
@@ -1219,8 +1232,11 @@ public class BluetoothProxy {
                                                 BluetoothProfile.STATE_DISCONNECTING
                                             })
                                     .contains(dev);
+            boolean hasTmapUuid = uuidList.contains(TMAP_UUID);
             boolean isLikelyCentral =
-                    !hasLeAudioUuid && (dev.getBondState() == BluetoothDevice.BOND_BONDED);
+                    hasTmapUuid
+                            && !hasLeAudioUuid
+                            && (dev.getBondState() == BluetoothDevice.BOND_BONDED);
 
             if (hasLeAudioUuid || isKnownToLeAudioPeripheral || isLikelyCentral) {
                 if (hasLeAudioUuid) {
@@ -1352,6 +1368,41 @@ public class BluetoothProxy {
 
             if (valid_device) validDevices.add(state_wrapper);
         }
+
+        // Sort devices: Connected devices first, then alphabetically by device name.
+        validDevices.sort(
+                (d1, d2) -> {
+                    boolean c1 = false;
+                    if (bluetoothLeAudio != null && d1.leAudioData != null) {
+                        c1 =
+                                bluetoothLeAudio.getConnectionState(d1.device)
+                                        == BluetoothProfile.STATE_CONNECTED;
+                    }
+                    if (!c1 && mLeAudioPeripheral != null && d1.leAudioPeripheralData != null) {
+                        c1 =
+                                mLeAudioPeripheral.getConnectionState(d1.device)
+                                        == BluetoothProfile.STATE_CONNECTED;
+                    }
+
+                    boolean c2 = false;
+                    if (bluetoothLeAudio != null && d2.leAudioData != null) {
+                        c2 =
+                                bluetoothLeAudio.getConnectionState(d2.device)
+                                        == BluetoothProfile.STATE_CONNECTED;
+                    }
+                    if (!c2 && mLeAudioPeripheral != null && d2.leAudioPeripheralData != null) {
+                        c2 =
+                                mLeAudioPeripheral.getConnectionState(d2.device)
+                                        == BluetoothProfile.STATE_CONNECTED;
+                    }
+
+                    if (c1 != c2) {
+                        return c1 ? -1 : 1;
+                    }
+                    String name1 = d1.device.getName() != null ? d1.device.getName() : "";
+                    String name2 = d2.device.getName() != null ? d2.device.getName() : "";
+                    return name1.compareToIgnoreCase(name2);
+                });
 
         // Async update
         allLeAudioDevicesMutable.postValue(validDevices);

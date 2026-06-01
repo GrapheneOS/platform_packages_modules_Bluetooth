@@ -606,6 +606,12 @@ abstract class BaseRoleFragment : Fragment() {
         leAudioViewModel.allLeAudioDevicesLive.observe(viewLifecycleOwner) { bluetoothDevices ->
             recyclerViewAdapter.updateLeAudioDeviceList(bluetoothDevices)
         }
+        leAudioViewModel.showAllBondedDevicesLive.observe(viewLifecycleOwner) { showAll ->
+            recyclerViewAdapter.setShowAllBondedDevices(showAll)
+            leAudioViewModel.allLeAudioDevicesLive.value?.let {
+                recyclerViewAdapter.updateLeAudioDeviceList(it)
+            }
+        }
     }
 
     private fun getSystemProperty(name: String): String {

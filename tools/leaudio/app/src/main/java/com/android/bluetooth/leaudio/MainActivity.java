@@ -144,10 +144,16 @@ public class MainActivity extends AppCompatActivity {
         MenuItem advItem = menu.findItem(R.id.action_advertise);
         MenuItem bapGenItem = menu.findItem(R.id.action_advertise_general_announcement);
         MenuItem bapTgtItem = menu.findItem(R.id.action_advertise_targeted_announcement);
+        MenuItem showAllItem = menu.findItem(R.id.action_show_all_bonded_devices);
 
         boolean isBtEnabled =
                 leAudioViewModel.getBluetoothEnabledLive().getValue() != null
                         && leAudioViewModel.getBluetoothEnabledLive().getValue();
+
+        if (showAllItem != null) {
+            showAllItem.setChecked(
+                    Boolean.TRUE.equals(leAudioViewModel.getShowAllBondedDevicesLive().getValue()));
+        }
 
         if (advItem != null) {
             advItem.setEnabled(isBtEnabled);
@@ -201,6 +207,11 @@ public class MainActivity extends AppCompatActivity {
                                     Toast.LENGTH_SHORT)
                             .show();
                 }
+                return true;
+
+            case R.id.action_show_all_bonded_devices:
+                boolean showAll = !item.isChecked();
+                leAudioViewModel.setShowAllBondedDevices(showAll);
                 return true;
 
             case R.id.action_advertise:
@@ -332,6 +343,9 @@ public class MainActivity extends AppCompatActivity {
         leAudioViewModel
                 .getBapTargetedAnnouncementState()
                 .observe(this, state -> invalidateOptionsMenu());
+        leAudioViewModel
+                .getShowAllBondedDevicesLive()
+                .observe(this, state -> invalidateOptionsMenu());
     }
 
     private void cleanupLeAudioViewModel() {
@@ -339,5 +353,6 @@ public class MainActivity extends AppCompatActivity {
         leAudioViewModel.getLeAudioAdvertisingState().removeObservers(this);
         leAudioViewModel.getBapGeneralAnnouncementState().removeObservers(this);
         leAudioViewModel.getBapTargetedAnnouncementState().removeObservers(this);
+        leAudioViewModel.getShowAllBondedDevicesLive().removeObservers(this);
     }
 }
