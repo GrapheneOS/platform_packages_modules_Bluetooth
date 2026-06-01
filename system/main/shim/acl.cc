@@ -485,6 +485,9 @@ public:
   }
 
   void OnModeChange(hci::ErrorCode status, hci::Mode current_mode, uint16_t interval) override {
+    if (status == hci::ErrorCode::SUCCESS) {
+      mode_ = current_mode;
+    }
     TRY_POSTING_ON_MAIN(interface_.on_mode_change, ToLegacyHciErrorCode(status), handle_,
                         ToLegacyHciMode(current_mode), interval);
   }
@@ -640,10 +643,13 @@ public:
 
   void Flush() { connection_->Flush(); }
 
+  hci::Mode GetMode() const { return mode_; }
+
 private:
   OnDisconnect on_disconnect_;
   const shim::acl_classic_link_interface_t interface_;
   std::unique_ptr<hci::acl_manager::ClassicAclConnection> connection_;
+  hci::Mode mode_ = hci::Mode::ACTIVE;
 };
 
 class LeShimAclConnection : public ShimAclConnection,
@@ -811,6 +817,11 @@ struct shim::Acl::impl {
     log::info("Disconnect gd acl shim classic connections");
     std::vector<HciHandle> disconnect_handles;
     for (auto& connection : handle_to_classic_connection_map_) {
+      if (connection.second->GetMode() == hci::Mode::SNIFF) {
+        log::debug("Connection handle 0x{:04x} in SNIFF mode, exiting sniff first",
+                   connection.first);
+        connection.second->ExitSniffMode();
+      }
       disconnect_classic(connection.first, HCI_ERR_REMOTE_POWER_OFF, "Suspend disconnect");
       disconnect_handles.push_back(connection.first);
     }
