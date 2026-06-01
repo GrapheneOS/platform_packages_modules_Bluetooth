@@ -458,6 +458,12 @@ typedef struct {
   bool smp_over_br;
 } tBTM_LE_COMPLT;
 
+/* data type for tBTM_LE_ENCRYPT_REQ_CMPLT */
+typedef struct {
+  tSMP_STATUS reason;
+  uint8_t sec_level;
+} tBTM_LE_ENCRYPT_REQ_CMPLT;
+
 enum tBTM_BOND_TYPE : uint8_t {
   BOND_TYPE_UNKNOWN = 0,
   BOND_TYPE_PERSISTENT = 1,

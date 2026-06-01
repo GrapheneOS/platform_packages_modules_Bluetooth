@@ -958,27 +958,30 @@ void smp_reset_control_value(tSMP_CB* p_cb) {
 void smp_proc_pairing_cmpl(tSMP_CB* p_cb) {
   tSMP_CALLBACK* p_callback = p_cb->p_callback;
   const RawAddress pairing_bda = p_cb->pairing_bda;
+  bool is_encryption_request = com_android_bluetooth_flags_separate_smp_encryption_request() &&
+                               (p_cb->flags & SMP_PAIR_FLAGS_ENCRYPTION_REQUEST);
+  tSMP_EVT_DATA evt_data = {};
+  tSMP_SEC_LEVEL sec_level = (p_cb->status == SMP_SUCCESS) ? p_cb->sec_level : SMP_SEC_NONE;
 
-  tSMP_EVT_DATA evt_data = {
-          .cmplt =
-                  {
-                          .reason = p_cb->status,
-                          .sec_level =
-                                  (p_cb->status == SMP_SUCCESS) ? p_cb->sec_level : SMP_SEC_NONE,
-                          .is_pair_cancel = p_cb->is_pair_cancel,
-                          .smp_over_br = p_cb->smp_over_br,
-                  },
-  };
+  if (is_encryption_request) {
+    evt_data.encrypt_req_cmplt.reason = p_cb->status;
+    evt_data.encrypt_req_cmplt.sec_level = sec_level;
+  } else {
+    evt_data.cmplt.reason = p_cb->status;
+    evt_data.cmplt.sec_level = sec_level;
+    evt_data.cmplt.is_pair_cancel = p_cb->is_pair_cancel;
+    evt_data.cmplt.smp_over_br = p_cb->smp_over_br;
+  }
 
   if (p_cb->status == SMP_SUCCESS) {
     log::debug("Pairing process has completed successfully remote:{} sec_level:0x{:0x}",
-               p_cb->pairing_bda, evt_data.cmplt.sec_level);
+               p_cb->pairing_bda, static_cast<uint8_t>(sec_level));
     BTM_LogHistory(kBtmLogTag, pairing_bda, "Pairing success");
   } else {
     log::warn("Pairing process has failed to remote:{} smp_reason:{} sec_level:0x{:0x}",
-              p_cb->pairing_bda, smp_status_text(evt_data.cmplt.reason), evt_data.cmplt.sec_level);
+              p_cb->pairing_bda, smp_status_text(p_cb->status), static_cast<uint8_t>(sec_level));
     BTM_LogHistory(kBtmLogTag, pairing_bda, "Pairing failed",
-                   std::format("reason:{}", smp_status_text(evt_data.cmplt.reason)));
+                   std::format("reason:{}", smp_status_text(p_cb->status)));
   }
 
   // Log pairing complete event
@@ -1003,7 +1006,8 @@ void smp_proc_pairing_cmpl(tSMP_CB* p_cb) {
   smp_reset_control_value(p_cb);
 
   if (p_callback) {
-    (*p_callback)(SMP_COMPLT_EVT, pairing_bda, &evt_data);
+    tSMP_EVT event = is_encryption_request ? SMP_ENCRYPT_REQ_CMPLT_EVT : SMP_COMPLT_EVT;
+    (*p_callback)(event, pairing_bda, &evt_data);
   }
 }
 

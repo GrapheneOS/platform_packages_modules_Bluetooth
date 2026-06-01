@@ -363,3 +363,97 @@ TEST_F(StackBtmBleSecTest, btm_ble_io_capabilities_req_sc_only_flag_true_paired_
   // Verify that BTM_LE_AUTH_REQ_SC_ONLY is NOT set
   EXPECT_FALSE(smp_data.io_req.auth_req & BTM_LE_AUTH_REQ_SC_ONLY);
 }
+
+TEST_F(StackBtmBleSecTest, btm_ble_smp_encrypt_req_cmplt_evt) {
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+  p_device->role_central = false;  // Peripheral
+
+  tSMP_EVT_DATA smp_data;
+  smp_data.encrypt_req_cmplt.reason = SMP_CONN_TOUT;
+  smp_data.encrypt_req_cmplt.sec_level = SMP_SEC_NONE;
+
+  EXPECT_CALL(mock_le_callback_, Callback(_, _, _)).Times(0);
+
+  btm_proc_smp_cback(SMP_ENCRYPT_REQ_CMPLT_EVT, bd_addr, &smp_data);
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_smp_encrypt_req_cmplt_evt_success) {
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+  p_device->role_central = false;
+
+  tSMP_EVT_DATA smp_data;
+  smp_data.encrypt_req_cmplt.reason = SMP_SUCCESS;
+  smp_data.encrypt_req_cmplt.sec_level = SMP_SEC_AUTHENTICATED;
+
+  EXPECT_CALL(mock_le_callback_, Callback(_, _, _)).Times(0);
+
+  btm_proc_smp_cback(SMP_ENCRYPT_REQ_CMPLT_EVT, bd_addr, &smp_data);
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_smp_encrypt_req_cmplt_evt_already_enc) {
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+  p_device->sec_rec.sec_flags |= BTM_SEC_LE_ENCRYPTED;  // is_le_device_encrypted() true
+  p_device->role_central = false;
+
+  tSMP_EVT_DATA smp_data;
+  smp_data.encrypt_req_cmplt.reason = SMP_PAIR_AUTH_FAIL;
+  smp_data.encrypt_req_cmplt.sec_level = SMP_SEC_NONE;
+
+  EXPECT_CALL(mock_le_callback_, Callback(_, _, _)).Times(0);
+
+  btm_proc_smp_cback(SMP_ENCRYPT_REQ_CMPLT_EVT, bd_addr, &smp_data);
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_smp_encrypt_req_cmplt_evt_role_central) {
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+  p_device->role_central = true;  // Central
+
+  tSMP_EVT_DATA smp_data;
+  smp_data.encrypt_req_cmplt.reason = SMP_PAIR_AUTH_FAIL;
+  smp_data.encrypt_req_cmplt.sec_level = SMP_SEC_NONE;
+
+  EXPECT_CALL(mock_le_callback_, Callback(_, _, _)).Times(0);
+
+  btm_proc_smp_cback(SMP_ENCRYPT_REQ_CMPLT_EVT, bd_addr, &smp_data);
+}
+
+
+
+TEST_F(StackBtmBleSecTest, btm_ble_complt_evt_ignore_central_refresh_fail) {
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  BtmSecurity::Get().link_spec_.addrt.bda = RawAddress("66:55:44:33:22:11");
+  p_device->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN;
+  p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_PENC;
+  p_device->sec_rec.sec_flags |= BTM_SEC_LE_ENCRYPTED;  // is_le_device_encrypted()
+
+  tSMP_EVT_DATA smp_data;
+  smp_data.cmplt.reason = SMP_PAIR_AUTH_FAIL;
+  smp_data.cmplt.smp_over_br = false;
+
+  EXPECT_CALL(mock_le_callback_, Callback(_, _, _)).Times(0);
+
+  btm_proc_smp_cback(SMP_COMPLT_EVT, bd_addr, &smp_data);
+}
+
+

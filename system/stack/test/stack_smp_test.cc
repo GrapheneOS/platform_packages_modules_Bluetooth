@@ -613,3 +613,78 @@ TEST_F(SmpBrProcessPairingCommandTest, test_success_as_central) {
   EXPECT_TRUE(cb_.loc_auth_req & SMP_AUTH_BOND);
   EXPECT_EQ(p_device_->sec_rec.bredr_sc_enc_reason, BtmSecurityRecord::BrEdrScEncReason::OTHER);
 }
+
+class MockSmpCallback {
+public:
+  MOCK_METHOD(tBTM_STATUS, Callback,
+              (tSMP_EVT event, const RawAddress& bd_addr, tSMP_EVT_DATA* p_data));
+};
+
+static MockSmpCallback* p_mock_smp_callback = nullptr;
+
+static tBTM_STATUS StaticSmpCallback(tSMP_EVT event, const RawAddress& bd_addr,
+                                     tSMP_EVT_DATA* p_data) {
+  if (p_mock_smp_callback) {
+    return p_mock_smp_callback->Callback(event, bd_addr, p_data);
+  }
+  return tBTM_STATUS::BTM_SUCCESS;
+}
+
+class SmpProcPairingCmplTest : public testing::Test {
+protected:
+  tSMP_CB cb_;
+  MockSmpCallback mock_smp_callback_;
+
+  void SetUp() override {
+    cb_ = {};
+    cb_.pairing_bda = RawAddress("11:22:33:44:55:66");
+    p_mock_smp_callback = &mock_smp_callback_;
+    cb_.p_callback = StaticSmpCallback;
+    cb_.smp_rsp_timer_ent = alarm_new("smp_rsp_timer");
+    cb_.delayed_auth_timer_ent = alarm_new("delayed_auth_timer");
+  }
+
+  void TearDown() override {
+    test::mock::stack_acl::SetInstance(nullptr);
+    if (cb_.smp_rsp_timer_ent) {
+      alarm_free(cb_.smp_rsp_timer_ent);
+      cb_.smp_rsp_timer_ent = nullptr;
+    }
+    if (cb_.delayed_auth_timer_ent) {
+      alarm_free(cb_.delayed_auth_timer_ent);
+      cb_.delayed_auth_timer_ent = nullptr;
+    }
+    p_mock_smp_callback = nullptr;
+  }
+};
+
+TEST_F(SmpProcPairingCmplTest, test_encryption_request_peripheral_role_separate_smp_req_true) {
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  cb_.flags |= SMP_PAIR_FLAGS_ENCRYPTION_REQUEST;
+  cb_.status = SMP_SUCCESS;
+  cb_.sec_level = SMP_SEC_AUTHENTICATED;
+
+  EXPECT_CALL(mock_smp_callback_,
+              Callback(static_cast<tSMP_EVT>(SMP_ENCRYPT_REQ_CMPLT_EVT), cb_.pairing_bda, _))
+          .WillOnce(testing::Return(tBTM_STATUS::BTM_SUCCESS));
+  EXPECT_CALL(mock_smp_callback_, Callback(static_cast<tSMP_EVT>(SMP_COMPLT_EVT), _, _)).Times(0);
+
+  smp_proc_pairing_cmpl(&cb_);
+}
+
+TEST_F(SmpProcPairingCmplTest, test_regular_pairing_complete) {
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  cb_.flags = 0;
+  cb_.status = SMP_SUCCESS;
+  cb_.sec_level = SMP_SEC_AUTHENTICATED;
+
+  EXPECT_CALL(mock_smp_callback_,
+              Callback(static_cast<tSMP_EVT>(SMP_COMPLT_EVT), cb_.pairing_bda, _))
+          .WillOnce(testing::Return(tBTM_STATUS::BTM_SUCCESS));
+  EXPECT_CALL(mock_smp_callback_, Callback(static_cast<tSMP_EVT>(SMP_ENCRYPT_REQ_CMPLT_EVT), _, _))
+          .Times(0);
+
+  smp_proc_pairing_cmpl(&cb_);
+}

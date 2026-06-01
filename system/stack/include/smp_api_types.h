@@ -56,6 +56,7 @@ typedef enum : uint8_t {
   SMP_CONSENT_REQ_EVT,           /* Consent request event */
   SMP_LE_ADDR_ASSOC_EVT,         /* Identity address association event */
   SMP_SIRK_VERIFICATION_REQ_EVT, /* SIRK verification request event */
+  SMP_ENCRYPT_REQ_CMPLT_EVT,     /* Encryption request complete event */
 } tSMP_EVT;
 
 inline std::string smp_evt_to_text(const tSMP_EVT evt) {
@@ -77,6 +78,7 @@ inline std::string smp_evt_to_text(const tSMP_EVT evt) {
     CASE_RETURN_TEXT(SMP_CONSENT_REQ_EVT);
     CASE_RETURN_TEXT(SMP_LE_ADDR_ASSOC_EVT);
     CASE_RETURN_TEXT(SMP_SIRK_VERIFICATION_REQ_EVT);
+    CASE_RETURN_TEXT(SMP_ENCRYPT_REQ_CMPLT_EVT);
     default:
       return "UNKNOWN SMP EVENT";
   }
@@ -166,6 +168,11 @@ typedef struct {
 } tSMP_CMPL;
 
 typedef struct {
+  tSMP_STATUS reason;
+  tSMP_SEC_LEVEL sec_level;
+} tSMP_ENCRYPT_REQ_CMPLT;
+
+typedef struct {
   Octet32 x;
   Octet32 y;
 } tSMP_PUBLIC_KEY;
@@ -202,6 +209,7 @@ typedef struct {
     uint32_t passkey;
     tSMP_IO_REQ io_req; /* IO request */
     tSMP_CMPL cmplt;
+    tSMP_ENCRYPT_REQ_CMPLT encrypt_req_cmplt;
     tSMP_OOB_DATA_TYPE req_oob_type;
     tSMP_LOC_OOB_DATA loc_oob_data;
     tBLE_BD_ADDR id_addr_with_type;

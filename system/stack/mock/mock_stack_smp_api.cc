@@ -44,6 +44,10 @@ tSMP_STATUS SMP_Pair(const RawAddress& /* bd_addr */) {
   inc_func_call_count(__func__);
   return SMP_SUCCESS;
 }
+tSMP_STATUS SMP_EncryptRequest(const RawAddress& /* bd_addr */) {
+  inc_func_call_count(__func__);
+  return SMP_SUCCESS;
+}
 void SMP_ConfirmReply(const RawAddress& /* bd_addr */, uint8_t /* res */) {
   inc_func_call_count(__func__);
 }

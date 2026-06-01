@@ -909,7 +909,11 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
         }
       }
 
-      if (SMP_Pair(bd_addr) == SMP_STARTED) {
+      tSMP_STATUS status = com_android_bluetooth_flags_separate_smp_encryption_request() &&
+                                           link_role == HCI_ROLE_PERIPHERAL
+                                   ? SMP_EncryptRequest(bd_addr)
+                                   : SMP_Pair(bd_addr);
+      if (status == SMP_STARTED) {
         cmd = tBTM_STATUS::BTM_CMD_STARTED;
         p_device->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
       }
@@ -1529,6 +1533,29 @@ static void btm_ble_complete_evt(const RawAddress& bd_addr, BtmDevice* p_device,
   btm_sec_dev_rec_cback_event(p_device, res, true);
 }
 
+static void btm_ble_encrypt_req_cmplt_evt(BtmDevice* p_device,
+                                          const tBTM_LE_ENCRYPT_REQ_CMPLT& enc_req_cmplt) {
+  if (enc_req_cmplt.reason == SMP_SUCCESS) {
+    log::verbose("SMP encryption request for {} completed with sec_level=0x{:x}", p_device->bd_addr,
+                 enc_req_cmplt.sec_level);
+    return;
+  }
+
+  if (p_device->sec_rec.is_le_device_encrypted()) {
+    log::debug("LE link with {} is already encrypted", p_device->bd_addr);
+  } else if (enc_req_cmplt.reason == SMP_CONN_TOUT) {
+    log::warn("{} disconnected while waiting for encryption", p_device->bd_addr);
+  } else if (!p_device->role_central) {
+    log::warn("Peripheral encryption request failed for {} with reason {}", p_device->bd_addr,
+              smp_status_text(enc_req_cmplt.reason));
+    btm_sec_disconnect(p_device->ble_hci_handle, HCI_ERR_AUTH_FAILURE,
+                       smp_status_text(enc_req_cmplt.reason));
+  } else {
+    log::warn("Unexpected encryption request failure for {} with reason {}", p_device->bd_addr,
+              smp_status_text(enc_req_cmplt.reason));
+  }
+}
+
 static tBTM_STATUS btm_ble_sirk_verification_req(const RawAddress& bd_addr) {
   tBTM_STATUS res = BtmSecurity::Get().app_->sirk_verification_callback(bd_addr);
   if (res == tBTM_STATUS::BTM_CMD_STARTED) {
@@ -1596,6 +1623,11 @@ tBTM_STATUS btm_proc_smp_cback(tSMP_EVT event, const RawAddress& bd_addr, tSMP_E
 
     case SMP_COMPLT_EVT:
       btm_ble_complete_evt(bd_addr, p_device, reinterpret_cast<tBTM_LE_EVT_DATA*>(p_data));
+      break;
+
+    case SMP_ENCRYPT_REQ_CMPLT_EVT:
+      btm_ble_encrypt_req_cmplt_evt(p_device,
+                                    reinterpret_cast<tBTM_LE_EVT_DATA*>(p_data)->encrypt_req_cmplt);
       break;
 
     case SMP_LE_ADDR_ASSOC_EVT:
