@@ -300,19 +300,6 @@ public class BluetoothProxy {
                                                 if (toState == BluetoothProfile.STATE_CONNECTED) {
                                                     svc_data.isConnectedMutable.postValue(true);
 
-                                                    // Push local stream types to the connected
-                                                    // service
-                                                    if (mLeAudioPeripheral != null) {
-                                                        int localTypes =
-                                                                getLocalEnabledStreamTypes(device);
-                                                        // Hack to clear all types first, then set
-                                                        // the active ones
-                                                        mLeAudioPeripheral.setStreamTypesEnabled(
-                                                                device, 0xFFFF, false);
-                                                        mLeAudioPeripheral.setStreamTypesEnabled(
-                                                                device, localTypes, true);
-                                                    }
-
                                                     getPeripheralEnabledStreamTypes(device);
                                                     boolean wasAdvertising =
                                                             Boolean.TRUE.equals(
@@ -1274,7 +1261,7 @@ public class BluetoothProxy {
                     state_wrapper.leAudioPeripheralData.isConnectedMutable.postValue(isConnected);
 
                     int enabledStreams = getLocalEnabledStreamTypes(dev);
-                    if (isConnected) {
+                    if (mLeAudioPeripheral != null) {
                         enabledStreams = mLeAudioPeripheral.getEnabledStreamTypes(dev);
                         mLocalEnabledStreamTypes.put(dev.getAddress(), enabledStreams);
                     }
@@ -1484,9 +1471,7 @@ public class BluetoothProxy {
                 LeAudioDeviceStateWrapper valid_device = valid_device_opt.get();
                 if (valid_device.leAudioPeripheralData != null) {
                     int enabledStreams = getLocalEnabledStreamTypes(device);
-                    if (mLeAudioPeripheral != null
-                            && mLeAudioPeripheral.getConnectionState(device)
-                                    == BluetoothProfile.STATE_CONNECTED) {
+                    if (mLeAudioPeripheral != null) {
                         enabledStreams = mLeAudioPeripheral.getEnabledStreamTypes(device);
                         mLocalEnabledStreamTypes.put(device.getAddress(), enabledStreams);
                     }
