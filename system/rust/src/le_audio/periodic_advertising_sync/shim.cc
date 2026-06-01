@@ -71,7 +71,8 @@ void BleScannerInterfaceShim::TerminateSync(uint16_t handle) {
   ble_scanner_interface_->StopSync(handle);
 }
 
-void BleScannerInterfaceShim::CreateSyncCancel(uint8_t advertising_sid, Address advertiser_addr) {
+void BleScannerInterfaceShim::CreateSyncCancel(uint8_t advertising_sid, Address advertiser_addr,
+                                               uint8_t /*advertiser_addr_type*/) {
   if (!ble_scanner_interface_) {
     log::warn("ble_scanner_interface_ is null.");
     return;

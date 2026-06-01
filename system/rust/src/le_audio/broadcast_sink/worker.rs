@@ -317,7 +317,9 @@ mod test {
     use crate::le_audio::iso_manager::traits::{
         IsoConnectionHandle, MockBigSync, MockBis, MockIsoManager,
     };
-    use crate::le_audio::periodic_advertising_sync::traits::MockPeriodicAdvertisingSyncManager;
+    use crate::le_audio::periodic_advertising_sync::traits::{
+        MockPeriodicAdvertisingSyncManager, PeriodicAdvertiser,
+    };
 
     const TEST_TIMEOUT: Duration = Duration::from_millis(100);
     const CHANNEL_CAPACITY: usize = 1;
@@ -325,9 +327,11 @@ mod test {
 
     fn create_test_pa_sync_params() -> PeriodicAdvertisingCreateSyncParameters {
         PeriodicAdvertisingCreateSyncParameters {
-            advertising_sid: Default::default(),
-            advertiser_addr_type: crate::pdl::hci::AddressType::PublicDeviceAddress,
-            advertiser_addr: crate::Address::default(),
+            advertiser: PeriodicAdvertiser {
+                advertising_sid: Default::default(),
+                advertiser_addr_type: crate::pdl::hci::AddressType::PublicDeviceAddress,
+                advertiser_addr: crate::Address::default(),
+            },
             skip: 0,
             sync_timeout: Duration::from_secs(1),
         }

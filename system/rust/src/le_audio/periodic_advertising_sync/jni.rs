@@ -31,7 +31,7 @@ use crate::Address;
 use crate::jni::execute_with_jvm;
 use crate::le_audio::periodic_advertising_sync::manager::PeriodicAdvertisingSyncManagerImpl;
 use crate::le_audio::periodic_advertising_sync::traits::{
-    PaSource, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync,
+    PaSource, PeriodicAdvertiser, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync,
     PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncManager,
     RegId,
 };
@@ -141,21 +141,25 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
             return Ok(());
         };
 
+        let advertiser_addr_type = match advertiser_addr_type {
+            0 => AddressType::PublicDeviceAddress,
+            1 => AddressType::RandomDeviceAddress,
+            2 => AddressType::PublicIdentityAddress,
+            3 => AddressType::RandomIdentityAddress,
+            _ => {
+                env.throw((
+                    jni_str!("java/lang/IllegalArgumentException"),
+                    jni_str!("Invalid advertiser address type"),
+                ))?;
+                return Ok(());
+            }
+        };
+
         let params = PeriodicAdvertisingCreateSyncParameters {
-            advertising_sid,
-            advertiser_addr: address,
-            advertiser_addr_type: match advertiser_addr_type {
-                0 => AddressType::PublicDeviceAddress,
-                1 => AddressType::RandomDeviceAddress,
-                2 => AddressType::PublicIdentityAddress,
-                3 => AddressType::RandomIdentityAddress,
-                _ => {
-                    env.throw((
-                        jni_str!("java/lang/IllegalArgumentException"),
-                        jni_str!("Invalid advertiser address type"),
-                    ))?;
-                    return Ok(());
-                }
+            advertiser: PeriodicAdvertiser {
+                advertising_sid,
+                advertiser_addr_type,
+                advertiser_addr: address,
             },
             skip: skip as u16,
             sync_timeout: Duration::from_millis(timeout as u64),
@@ -211,6 +215,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
     _class: JClass<'local>,
     advertising_sid: jint,
     advertiser_addr: JString<'local>,
+    advertiser_addr_type: jint,
 ) {
     env.with_env(|env| -> Result<()> {
         let address_str: String = env.get_string(&advertiser_addr)?.into();
@@ -232,9 +237,27 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
             return Ok(());
         };
 
+        let advertiser_addr_type = match advertiser_addr_type {
+            0 => AddressType::PublicDeviceAddress,
+            1 => AddressType::RandomDeviceAddress,
+            2 => AddressType::PublicIdentityAddress,
+            3 => AddressType::RandomIdentityAddress,
+            _ => {
+                env.throw((
+                    jni_str!("java/lang/IllegalArgumentException"),
+                    jni_str!("Invalid advertiser address type"),
+                ))?;
+                return Ok(());
+            }
+        };
+
         let state_guard = STATE.lock().unwrap();
         if let Some(state) = state_guard.as_ref() {
-            let _ = state.manager.create_sync_cancel(advertising_sid, address);
+            let _ = state.manager.create_sync_cancel(PeriodicAdvertiser {
+                advertising_sid,
+                advertiser_addr_type,
+                advertiser_addr: address,
+            });
         }
         Ok(())
     })
@@ -409,7 +432,7 @@ async fn handle_sync_established(
     // 3. Notify Java that sync is started with establishment info.
     execute_with_jvm(&jvm, |env| {
         let j_callback = callback_obj.as_obj();
-        let j_addr = env.new_string(info.advertiser_addr.to_full_string())?;
+        let j_addr = env.new_string(info.advertiser.advertiser_addr.to_full_string())?;
         if let Err(error) = env.call_method(
             j_callback,
             jni_str!("onSyncStarted"),
@@ -417,8 +440,8 @@ async fn handle_sync_established(
             &[
                 JValue::Int(i32::from(reg_id)),
                 JValue::Int(u16::from(info.sync_handle) as i32),
-                JValue::Int(u8::from(info.advertising_sid) as i32),
-                JValue::Int(info.advertiser_addr_type as i32),
+                JValue::Int(u8::from(info.advertiser.advertising_sid) as i32),
+                JValue::Int(info.advertiser.advertiser_addr_type as i32),
                 JValue::Object(&j_addr.into()),
                 JValue::Int(info.advertiser_phy as i32),
                 JValue::Int(info.periodic_advertising_interval.as_millis() as i32),

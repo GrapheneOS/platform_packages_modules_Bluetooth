@@ -126,7 +126,7 @@ mod test {
     use tokio::task;
 
     use crate::Address;
-    use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
+    use crate::le_audio::periodic_advertising_sync::traits::{AdvertisingSid, PeriodicAdvertiser};
     use crate::pdl::hci::AddressType;
 
     const TEST_BROADCAST_ID: lea_types::BroadcastId = lea_types::BroadcastId::from_masked(123);
@@ -162,9 +162,11 @@ mod test {
         let mut handle = LeAudioBroadcastSinkHandle::new(sender);
 
         let params = PeriodicAdvertisingCreateSyncParameters {
-            advertising_sid: TEST_ADVERTISING_SID,
-            advertiser_addr: Address::default(),
-            advertiser_addr_type: AddressType::PublicDeviceAddress,
+            advertiser: PeriodicAdvertiser {
+                advertising_sid: TEST_ADVERTISING_SID,
+                advertiser_addr: Address::default(),
+                advertiser_addr_type: AddressType::PublicDeviceAddress,
+            },
             skip: 0,
             sync_timeout: TEST_SYNC_TIMEOUT,
         };
@@ -372,9 +374,11 @@ mod test {
         let mut handle = LeAudioBroadcastSinkHandle::new(sender);
 
         let params = PeriodicAdvertisingCreateSyncParameters {
-            advertising_sid: TEST_ADVERTISING_SID,
-            advertiser_addr: Address::default(),
-            advertiser_addr_type: AddressType::PublicDeviceAddress,
+            advertiser: PeriodicAdvertiser {
+                advertising_sid: TEST_ADVERTISING_SID,
+                advertiser_addr: Address::default(),
+                advertiser_addr_type: AddressType::PublicDeviceAddress,
+            },
             skip: 0,
             sync_timeout: TEST_SYNC_TIMEOUT,
         };

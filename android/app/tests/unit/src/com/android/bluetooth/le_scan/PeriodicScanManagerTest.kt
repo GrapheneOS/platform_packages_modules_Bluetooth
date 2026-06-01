@@ -177,7 +177,7 @@ class PeriodicScanManagerTest {
         periodicScanManager.stopSync(callback)
         if (Flags.leaudioBroadcastSinkFeature()) {
             verify(paSyncNativeInterface, never())
-                .createSyncCancel(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
+                .createSyncCancel(eq(sid), eq(REMOTE_DEVICE_ADDRESS), any())
         } else {
             verify(legacyNativeInterface, never()).cancelSync(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
         }
@@ -210,7 +210,12 @@ class PeriodicScanManagerTest {
 
         periodicScanManager.stopSync(callback)
         if (Flags.leaudioBroadcastSinkFeature()) {
-            verify(paSyncNativeInterface).createSyncCancel(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
+            verify(paSyncNativeInterface)
+                .createSyncCancel(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                )
         } else {
             verify(legacyNativeInterface).cancelSync(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
         }

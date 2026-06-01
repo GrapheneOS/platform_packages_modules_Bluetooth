@@ -26,8 +26,8 @@ use crate::le_audio::periodic_advertising_sync::manager::{
     PeriodicAdvertisingSyncManagerImpl, SyncRegistry,
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
-    AdvertisingSid, PaSource, PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent,
-    PeriodicAdvertisingSyncInfo, RegId, SyncHandle,
+    AdvertisingSid, PaSource, PeriodicAdvertiser, PeriodicAdvertisingSyncError,
+    PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncInfo, RegId, SyncHandle,
 };
 use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 
@@ -66,6 +66,7 @@ pub mod inner_ffi {
             self: Pin<&mut BleScannerInterfaceShim>,
             advertising_sid: u8,
             advertiser_addr: Address,
+            advertiser_addr_type: u8,
         );
 
         #[cxx_name = "SyncTransfer"]
@@ -184,8 +185,6 @@ impl PeriodicAdvertisingSyncCallbacks {
             advertiser_addr
         );
         let reg_id = RegId::new(reg_id);
-        let advertiser_addr_type = AddressType::try_from(advertiser_addr_type_raw)
-            .unwrap_or(AddressType::PublicDeviceAddress);
 
         let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
             Ok(h) => h,
@@ -201,9 +200,20 @@ impl PeriodicAdvertisingSyncCallbacks {
                 return;
             }
         };
-        let advertising_sid = match AdvertisingSid::try_from(advertising_sid_raw) {
-            Ok(sid) => sid,
-            Err(_) => {
+
+        let advertiser_addr_type = AddressType::try_from(advertiser_addr_type_raw)
+            .unwrap_or(AddressType::PublicDeviceAddress);
+
+        let advertising_sid = AdvertisingSid::try_from(advertising_sid_raw).ok();
+        let advertiser = advertising_sid.map(|sid| PeriodicAdvertiser {
+            advertising_sid: sid,
+            advertiser_addr_type,
+            advertiser_addr,
+        });
+
+        let advertiser = match advertiser {
+            Some(adv) => adv,
+            None => {
                 error!(
                     "on_periodic_advertising_sync_created: invalid advertising sid {}",
                     advertising_sid_raw
@@ -216,11 +226,10 @@ impl PeriodicAdvertisingSyncCallbacks {
             }
         };
 
-        let key = (advertising_sid, advertiser_addr);
         let mut sync_registry = self.sync_registry.lock().unwrap();
 
         // Retrieve all waiting reg_ids for this physical sync source.
-        let waiters = sync_registry.pending_requests.ongoing_hardware_syncs.remove(&key);
+        let waiters = sync_registry.pending_requests.ongoing_hardware_syncs.remove(&advertiser);
 
         let result = status.err_or(()).map_err(PeriodicAdvertisingSyncError::HciError);
 
@@ -231,9 +240,7 @@ impl PeriodicAdvertisingSyncCallbacks {
                         let info = PeriodicAdvertisingSyncInfo {
                             reg_id,
                             sync_handle,
-                            advertising_sid,
-                            advertiser_addr_type,
-                            advertiser_addr,
+                            advertiser,
                             advertiser_phy,
                             periodic_advertising_interval: Duration::from_micros(
                                 periodic_advertising_interval as u64
@@ -424,9 +431,11 @@ mod test {
         PeriodicAdvertisingSyncInfo {
             reg_id,
             sync_handle: handle,
-            advertising_sid: AdvertisingSid::from_masked(1),
-            advertiser_addr_type: AddressType::PublicDeviceAddress,
-            advertiser_addr: Address::default(),
+            advertiser: PeriodicAdvertiser {
+                advertising_sid: AdvertisingSid::from_masked(1),
+                advertiser_addr_type: AddressType::PublicDeviceAddress,
+                advertiser_addr: Address::default(),
+            },
             advertiser_phy: 1,
             periodic_advertising_interval: Duration::from_millis(100),
         }
@@ -450,9 +459,14 @@ mod test {
         {
             let mut reg = sync_registry.lock().unwrap();
             reg.pending_requests.create_sync.insert(TEST_REG_ID, senders_map);
-            reg.pending_requests
-                .ongoing_hardware_syncs
-                .insert((advertising_sid, address), vec![TEST_REG_ID]);
+            reg.pending_requests.ongoing_hardware_syncs.insert(
+                PeriodicAdvertiser {
+                    advertising_sid,
+                    advertiser_addr: address,
+                    advertiser_addr_type: AddressType::RandomDeviceAddress,
+                },
+                vec![TEST_REG_ID],
+            );
         }
 
         callbacks.on_periodic_advertising_sync_created(
@@ -471,9 +485,11 @@ mod test {
             ok(ok(matches_pattern!(&PeriodicAdvertisingSyncInfo {
                 reg_id: eq(TEST_REG_ID),
                 sync_handle: eq(TEST_SYNC_HANDLE),
-                advertising_sid: eq(advertising_sid),
-                advertiser_addr_type: eq(AddressType::RandomDeviceAddress),
-                advertiser_addr: eq(address),
+                advertiser: eq(PeriodicAdvertiser {
+                    advertising_sid,
+                    advertiser_addr_type: AddressType::RandomDeviceAddress,
+                    advertiser_addr: address,
+                }),
                 advertiser_phy: eq(3),
                 periodic_advertising_interval: eq(Duration::from_micros(
                     4 * HCI_PERIODIC_ADVERTISING_INTERVAL_UNIT_US,
@@ -503,9 +519,14 @@ mod test {
         {
             let mut reg = sync_registry.lock().unwrap();
             reg.pending_requests.create_sync.insert(TEST_REG_ID, senders_map);
-            reg.pending_requests
-                .ongoing_hardware_syncs
-                .insert((advertising_sid, address), vec![TEST_REG_ID]);
+            reg.pending_requests.ongoing_hardware_syncs.insert(
+                PeriodicAdvertiser {
+                    advertising_sid,
+                    advertiser_addr: address,
+                    advertiser_addr_type: AddressType::PublicDeviceAddress,
+                },
+                vec![TEST_REG_ID],
+            );
         }
 
         callbacks.on_periodic_advertising_sync_created(

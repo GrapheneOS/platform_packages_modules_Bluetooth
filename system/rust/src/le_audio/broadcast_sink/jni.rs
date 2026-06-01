@@ -33,7 +33,9 @@ use crate::le_audio::broadcast_sink::traits::{
 use crate::le_audio::broadcast_sink::worker::Worker;
 use crate::le_audio::iso_manager::manager::IsoManagerImpl;
 use crate::le_audio::periodic_advertising_sync::manager::PeriodicAdvertisingSyncManagerImpl;
-use crate::le_audio::periodic_advertising_sync::traits::PeriodicAdvertisingCreateSyncParameters;
+use crate::le_audio::periodic_advertising_sync::traits::{
+    PeriodicAdvertiser, PeriodicAdvertisingCreateSyncParameters,
+};
 use crate::le_audio::types as lea_types;
 use crate::pdl::hci::AddressType;
 use crate::runtime::TASK_EXECUTOR;
@@ -209,12 +211,24 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
             ))?;
             return Ok(());
         };
+        let advertiser_addr_type = match advertiser_addr_type {
+            0 => AddressType::PublicDeviceAddress,
+            1 => AddressType::RandomDeviceAddress,
+            2 => AddressType::PublicIdentityAddress,
+            3 => AddressType::RandomIdentityAddress,
+            _ => {
+                env.throw((
+                    jni_str!("java/lang/IllegalArgumentException"),
+                    jni_str!("Invalid advertiser address type"),
+                ))?;
+                return Ok(());
+            }
+        };
         let params = PeriodicAdvertisingCreateSyncParameters {
-            advertising_sid,
-            advertiser_addr: address,
-            advertiser_addr_type: match advertiser_addr_type {
-                1 => AddressType::RandomDeviceAddress,
-                _ => AddressType::PublicDeviceAddress,
+            advertiser: PeriodicAdvertiser {
+                advertising_sid,
+                advertiser_addr: address,
+                advertiser_addr_type,
             },
             skip: skip as u16,
             sync_timeout: Duration::from_millis(timeout as u64),

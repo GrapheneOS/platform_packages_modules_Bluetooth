@@ -38,7 +38,8 @@ class PeriodicAdvertisingSyncNativeInterface(
 
     fun terminateSync(regId: Int) = terminateSyncNative(regId)
 
-    fun createSyncCancel(sid: Int, address: String) = createSyncCancelNative(sid, address)
+    fun createSyncCancel(sid: Int, address: String, addressType: Int) =
+        createSyncCancelNative(sid, address, addressType)
 
     fun syncTransfer(device: BluetoothDevice, serviceData: Int, paSource: Int, regId: Int) =
         syncTransferNative(device.address, serviceData, paSource, regId)
@@ -61,7 +62,7 @@ class PeriodicAdvertisingSyncNativeInterface(
 
     private external fun terminateSyncNative(regId: Int)
 
-    private external fun createSyncCancelNative(sid: Int, address: String)
+    private external fun createSyncCancelNative(sid: Int, address: String, addressType: Int)
 
     private external fun syncTransferNative(
         address: String,

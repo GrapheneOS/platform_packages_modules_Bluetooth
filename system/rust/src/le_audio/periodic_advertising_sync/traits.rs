@@ -87,15 +87,22 @@ impl TryFrom<i32> for PaSource {
     }
 }
 
-/// Represents the parameters for starting PA sync.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PeriodicAdvertisingCreateSyncParameters {
+/// Represents a periodic advertiser source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PeriodicAdvertiser {
     /// The advertising SID.
     pub advertising_sid: AdvertisingSid,
     /// The address type of the broadcaster.
     pub advertiser_addr_type: AddressType,
     /// The address of the broadcaster.
     pub advertiser_addr: Address,
+}
+
+/// Represents the parameters for starting PA sync.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeriodicAdvertisingCreateSyncParameters {
+    /// The periodic advertiser source.
+    pub advertiser: PeriodicAdvertiser,
     /// The skip interval (number of PA events that can be skipped).
     pub skip: u16,
     /// The synchronization timeout.
@@ -111,12 +118,8 @@ pub struct PeriodicAdvertisingSyncInfo {
     pub reg_id: RegId,
     /// Identify the periodic advertising train.
     pub sync_handle: SyncHandle,
-    /// Advertising SID.
-    pub advertising_sid: AdvertisingSid,
-    /// Address type.
-    pub advertiser_addr_type: AddressType,
-    /// Address.
-    pub advertiser_addr: Address,
+    /// The periodic advertiser source.
+    pub advertiser: PeriodicAdvertiser,
     /// Phy.
     pub advertiser_phy: u8,
     /// Interval.
@@ -230,11 +233,7 @@ pub trait PeriodicAdvertisingSyncManager: Send + Sync + 'static {
 
     /// Cancels a pending sync establishment.
     /// Used when the synchronization is not yet established (no handle exists).
-    fn create_sync_cancel(
-        &self,
-        advertising_sid: AdvertisingSid,
-        advertiser_addr: Address,
-    ) -> Result<()>;
+    fn create_sync_cancel(&self, advertiser: PeriodicAdvertiser) -> Result<()>;
 
     /// Transfers an established synchronization to a remote device (PAST).
     /// This method waits for the transfer to complete on the ACL link.

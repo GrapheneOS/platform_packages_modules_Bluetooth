@@ -91,6 +91,7 @@ class PeriodicScanManager {
         val syncHandle: Int,
         val regId: Int,
         val advSid: Int,
+        val addressType: Int,
         val address: String,
         val skip: Int,
         val timeout: Int,
@@ -130,6 +131,7 @@ class PeriodicScanManager {
                             syncHandle,
                             regId,
                             sid,
+                            addressType,
                             address,
                             e.value.skip,
                             e.value.timeout,
@@ -238,7 +240,7 @@ class PeriodicScanManager {
         val addressType = device.addressType
         Log.d(TAG, "startSync for Device: $address addressType: $addressType sid: $sid")
         synchronized(syncs) {
-            val entry = findMatchingSync(sid, address)
+            val entry = findMatchingSync(sid, address, addressType)
             if (entry != null) {
                 // Found matching sync. Copy sync handle and regId
                 Log.d(TAG, "startSync(): Matching entry found")
@@ -247,6 +249,7 @@ class PeriodicScanManager {
                         entry.value.syncHandle,
                         entry.value.regId,
                         sid,
+                        entry.value.addressType,
                         address,
                         entry.value.skip,
                         entry.value.timeout,
@@ -279,6 +282,7 @@ class PeriodicScanManager {
                 INVALID_SYNC_HANDLE,
                 cbId,
                 sid,
+                addressType,
                 address,
                 skip,
                 timeout,
@@ -319,7 +323,7 @@ class PeriodicScanManager {
         if (syncHandle == INVALID_SYNC_HANDLE) {
             Log.i(TAG, "cancelSync(): Sync not established yet")
             if (Flags.leaudioBroadcastSinkFeature()) {
-                paSyncNativeInterface?.createSyncCancel(sync.advSid, sync.address)
+                paSyncNativeInterface?.createSyncCancel(sync.advSid, sync.address, sync.addressType)
             } else {
                 legacyNativeInterface?.cancelSync(sync.advSid, sync.address)
             }
@@ -410,9 +414,15 @@ class PeriodicScanManager {
         return syncs.entries.firstOrNull { it.value.regId == regId }
     }
 
-    private fun findMatchingSync(advSid: Int, address: String): Map.Entry<IBinder, SyncInfo>? {
+    private fun findMatchingSync(
+        advSid: Int,
+        address: String,
+        addressType: Int,
+    ): Map.Entry<IBinder, SyncInfo>? {
         return syncs.entries.firstOrNull {
-            it.value.advSid == advSid && it.value.address == address
+            it.value.advSid == advSid &&
+                it.value.address == address &&
+                it.value.addressType == addressType
         }
     }
 

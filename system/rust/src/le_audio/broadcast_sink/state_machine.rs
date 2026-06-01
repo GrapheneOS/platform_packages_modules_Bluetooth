@@ -529,9 +529,9 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 changed = true;
                 lea_types::BroadcastMetadata {
                     broadcast_id: self.context.broadcast_id,
-                    source_addr_type: info.advertiser_addr_type,
-                    source_addr: info.advertiser_addr,
-                    advertising_sid: info.advertising_sid,
+                    source_addr_type: info.advertiser.advertiser_addr_type,
+                    source_addr: info.advertiser.advertiser_addr,
+                    advertising_sid: info.advertiser.advertising_sid,
                     broadcast_code: None,
                     periodic_advertising_interval: info.periodic_advertising_interval,
                     broadcast_name: String::new(),
@@ -1146,7 +1146,7 @@ mod tests {
     use crate::le_audio::iso_manager::traits::{DataPathId, MockBigSync, MockBis, MockIsoManager};
     use crate::le_audio::periodic_advertising_sync::traits::{
         AdvertisingSid, MockPeriodicAdvertisingSync, MockPeriodicAdvertisingSyncManager,
-        PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncInfo, SyncHandle,
+        PeriodicAdvertiser, PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncInfo, SyncHandle,
     };
     use crate::pdl::hci::AddressType;
 
@@ -1211,9 +1211,11 @@ mod tests {
 
     fn create_test_pa_sync_params() -> PeriodicAdvertisingCreateSyncParameters {
         PeriodicAdvertisingCreateSyncParameters {
-            advertising_sid: Default::default(),
-            advertiser_addr_type: AddressType::PublicDeviceAddress,
-            advertiser_addr: Address::default(),
+            advertiser: PeriodicAdvertiser {
+                advertising_sid: Default::default(),
+                advertiser_addr_type: AddressType::PublicDeviceAddress,
+                advertiser_addr: Address::default(),
+            },
             skip: 0,
             sync_timeout: Duration::from_secs(1),
         }
@@ -1223,9 +1225,11 @@ mod tests {
         PeriodicAdvertisingSyncInfo {
             reg_id: RegId::new(42),
             sync_handle: TEST_PA_SYNC_HANDLE,
-            advertising_sid: TEST_ADV_SID,
-            advertiser_addr_type: AddressType::PublicDeviceAddress,
-            advertiser_addr: Address::default(),
+            advertiser: PeriodicAdvertiser {
+                advertising_sid: TEST_ADV_SID,
+                advertiser_addr_type: AddressType::PublicDeviceAddress,
+                advertiser_addr: Address::default(),
+            },
             advertiser_phy: 1,
             periodic_advertising_interval: Duration::from_millis(100),
         }
@@ -1871,9 +1875,9 @@ mod tests {
                 .times(1)
                 .withf(move |metadata| {
                     metadata.broadcast_id == TEST_BROADCAST_ID
-                        && metadata.source_addr == info_clone.advertiser_addr
-                        && metadata.source_addr_type == info_clone.advertiser_addr_type
-                        && metadata.advertising_sid == info_clone.advertising_sid
+                        && metadata.source_addr == info_clone.advertiser.advertiser_addr
+                        && metadata.source_addr_type == info_clone.advertiser.advertiser_addr_type
+                        && metadata.advertising_sid == info_clone.advertiser.advertising_sid
                         && metadata.periodic_advertising_interval
                             == info_clone.periodic_advertising_interval
                 })
