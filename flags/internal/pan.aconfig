@@ -1,9 +1,0 @@
-package: "com.android.bluetooth.beta.flags"
-container: "com.android.bt"
-
-flag {
-    name: "pan_persistent_tethering_option"
-    namespace: "com_android_bt"
-    description: "Store the persistent setting in the user data base to restore tethering when Bluetooth restart"
-    bug: "499012793"
-}
