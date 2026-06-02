@@ -25,10 +25,10 @@
 
 tAVRC_STS AVRC_Ctrl_ParsCommand(tAVRC_MSG* /* p_msg */, tAVRC_COMMAND* /* p_result */) {
   inc_func_call_count(__func__);
-  return 0;
+  return AVRC_STS_BAD_CMD;
 }
 tAVRC_STS AVRC_ParsCommand(tAVRC_MSG* /* p_msg */, tAVRC_COMMAND* /* p_result */,
                            uint8_t* /* p_buf */, uint16_t /* buf_len */) {
   inc_func_call_count(__func__);
-  return 0;
+  return AVRC_STS_BAD_CMD;
 }

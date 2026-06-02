@@ -84,8 +84,6 @@ struct btif_rc_supported_event_t {
   btif_rc_nfn_reg_status_t status;
 };
 
-#define BTIF_RC_STS_TIMEOUT 0xFE
-
 struct btif_rc_player_app_settings_t {
   bool query_started;
   uint8_t num_attrs;
@@ -206,7 +204,7 @@ struct btif_rc_interface {
                                                       btif_rc_device_cb_t* p_dev);
   void (*btif_rc_ctrl_upstreams_rsp_cmd)(uint8_t event, tAVRC_COMMAND* pavrc_cmd, uint8_t label,
                                          btif_rc_device_cb_t* p_dev);
-  void (*send_reject_response)(uint8_t rc_handle, uint8_t label, uint8_t pdu, uint8_t status,
+  void (*send_reject_response)(uint8_t rc_handle, uint8_t label, uint8_t pdu, tAVRC_STS status,
                                uint8_t opcode);
 
   /*************************************************************************

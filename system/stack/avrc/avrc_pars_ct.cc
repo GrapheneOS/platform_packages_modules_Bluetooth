@@ -165,7 +165,9 @@ static tAVRC_STS avrc_pars_browse_rsp(tAVRC_MSG_BROWSE* p_msg, tAVRC_RESPONSE* p
         goto browse_length_error;
       }
       /* read the status */
-      BE_STREAM_TO_UINT8(get_item_rsp->status, p);
+      uint8_t tmp_status;
+      BE_STREAM_TO_UINT8(tmp_status, p);
+      get_item_rsp->status = static_cast<tAVRC_STS>(tmp_status);
       if (get_item_rsp->status != AVRC_STS_NO_ERROR) {
         log::warn("returning error {}", get_item_rsp->status);
         return get_item_rsp->status;
@@ -335,8 +337,9 @@ static tAVRC_STS avrc_pars_browse_rsp(tAVRC_MSG_BROWSE* p_msg, tAVRC_RESPONSE* p
       }
       /* Copyback the PDU */
       change_path_rsp->pdu = pdu;
-      /* Read the status */
-      BE_STREAM_TO_UINT8(change_path_rsp->status, p);
+      uint8_t tmp_status;
+      BE_STREAM_TO_UINT8(tmp_status, p);
+      change_path_rsp->status = static_cast<tAVRC_STS>(tmp_status);
       /* Read the number of items in folder */
       BE_STREAM_TO_UINT32(change_path_rsp->num_items, p);
 
@@ -352,7 +355,9 @@ static tAVRC_STS avrc_pars_browse_rsp(tAVRC_MSG_BROWSE* p_msg, tAVRC_RESPONSE* p
       if (pkt_len < min_len) {
         goto browse_length_error;
       }
-      BE_STREAM_TO_UINT8(get_attr_rsp->status, p)
+      uint8_t tmp_status;
+      BE_STREAM_TO_UINT8(tmp_status, p);
+      get_attr_rsp->status = static_cast<tAVRC_STS>(tmp_status);
       BE_STREAM_TO_UINT8(get_attr_rsp->num_attrs, p);
       get_attr_rsp->p_attrs =
               (tAVRC_ATTR_ENTRY*)osi_calloc(get_attr_rsp->num_attrs * sizeof(tAVRC_ATTR_ENTRY));
@@ -387,8 +392,9 @@ static tAVRC_STS avrc_pars_browse_rsp(tAVRC_MSG_BROWSE* p_msg, tAVRC_RESPONSE* p
       if (pkt_len < min_len) {
         goto browse_length_error;
       }
-      BE_STREAM_TO_UINT8(set_br_pl_rsp->status, p);
-
+      uint8_t tmp_status;
+      BE_STREAM_TO_UINT8(tmp_status, p);
+      set_br_pl_rsp->status = static_cast<tAVRC_STS>(tmp_status);
       if (set_br_pl_rsp->status != AVRC_STS_NO_ERROR) {
         log::error("Stopping further parsing because player not browsable sts {}",
                    set_br_pl_rsp->status);
@@ -477,7 +483,7 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPON
     if (len < min_len) {
       goto length_error;
     }
-    p_result->rsp.status = *p;
+    p_result->rsp.status = static_cast<tAVRC_STS>(*p);
     return p_result->rsp.status;
   }
 
@@ -777,7 +783,9 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPON
         log::error("pdu: {} len {}", p_result->pdu, len);
         return AVRC_STS_BAD_CMD;
       }
-      BE_STREAM_TO_UINT8(p_result->rsp.status, p);
+      uint8_t tmp_status;
+      BE_STREAM_TO_UINT8(tmp_status, p);
+      p_result->rsp.status = static_cast<tAVRC_STS>(tmp_status);
       break;
 
     default:
