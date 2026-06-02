@@ -78,6 +78,7 @@ import android.bluetooth.BondStatus;
 import android.bluetooth.BufferConstraints;
 import android.bluetooth.EncryptionStatus;
 import android.bluetooth.GattOffloadCapabilities;
+import android.bluetooth.IAdapterSuspendCallbacks;
 import android.bluetooth.IBluetoothCallback;
 import android.bluetooth.IBluetoothConnectionCallback;
 import android.bluetooth.IBluetoothManager;
@@ -1113,7 +1114,7 @@ public class AdapterService extends Service {
 
         mBluetoothSocketManagerBinder = new BluetoothSocketManagerBinder(this);
 
-        if (Flags.adapterSuspendMgmt()) {
+        if (BluetoothUtils.isAdapterSuspendSupported()) {
             var disconnectAcl =
                     SystemProperties.getBoolean(
                             AdapterSuspend.BLUETOOTH_SUSPEND_DISCONNECT_ACL, false);
@@ -1126,18 +1127,16 @@ public class AdapterService extends Service {
             var pauseAdvertisement =
                     SystemProperties.getBoolean(
                             AdapterSuspend.BLUETOOTH_SUSPEND_PAUSE_ADVERTISEMENT, false);
-            if (disconnectAcl || scanModeNone || stopLeScan || pauseAdvertisement) {
-                mAdapterSuspend =
-                        Optional.of(
-                                new AdapterSuspend(
-                                        this,
-                                        mLooper,
-                                        getSystemService(DeviceStateManager.class),
-                                        disconnectAcl,
-                                        scanModeNone,
-                                        stopLeScan,
-                                        pauseAdvertisement));
-            }
+            mAdapterSuspend =
+                    Optional.of(
+                            new AdapterSuspend(
+                                    this,
+                                    mLooper,
+                                    getSystemService(DeviceStateManager.class),
+                                    disconnectAcl,
+                                    scanModeNone,
+                                    stopLeScan,
+                                    pauseAdvertisement));
         }
 
         invalidateBluetoothCaches();
@@ -4252,6 +4251,36 @@ public class AdapterService extends Service {
 
     void unregisterRemoteCallback(IBluetoothCallback callback) {
         mSystemServerCallbacks.unregister(callback);
+    }
+
+    public boolean isAdapterSuspendSupported() {
+        return mAdapterSuspend.isPresent();
+    }
+
+    /**
+     * Registers a callback for adapter suspend and resume notifications.
+     *
+     * @param callbacks the suspend callbacks binder object to register
+     * @return true if the callback was registered successfully, false otherwise
+     */
+    public boolean registerForAdapterSuspendCallbacks(IAdapterSuspendCallbacks callbacks) {
+        if (!isAdapterSuspendSupported()) {
+            return false;
+        }
+        return mAdapterSuspend.get().registerForAdapterSuspendCallbacks(callbacks);
+    }
+
+    /**
+     * Unregisters a previously registered callback for adapter suspend notifications.
+     *
+     * @param callbacks the suspend callbacks binder object to unregister
+     * @return true if the callback was unregistered successfully, false otherwise
+     */
+    public boolean unregisterForAdapterSuspendCallbacks(IAdapterSuspendCallbacks callbacks) {
+        if (!isAdapterSuspendSupported()) {
+            return false;
+        }
+        return mAdapterSuspend.get().unregisterForAdapterSuspendCallbacks(callbacks);
     }
 
     void bleOnToOn(boolean quietMode) {

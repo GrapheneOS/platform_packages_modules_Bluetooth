@@ -54,6 +54,7 @@ import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BondStatus;
 import android.bluetooth.EncryptionStatus;
 import android.bluetooth.GattOffloadCapabilities;
+import android.bluetooth.IAdapterSuspendCallbacks;
 import android.bluetooth.IBluetooth;
 import android.bluetooth.IBluetoothActivityEnergyInfoListener;
 import android.bluetooth.IBluetoothConnectionCallback;
@@ -2080,6 +2081,40 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         }
         BondStatus bondStatus = service.getBondStatus(device, transport);
         return bondStatus != null ? bondStatus.getParcel() : null;
+    }
+
+    @Override
+    public boolean isAdapterSuspendSupported(AttributionSource source) {
+        var service = getService();
+        if (service == null) {
+            return false;
+        }
+        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        return service.isAdapterSuspendSupported();
+    }
+
+    @Override
+    public void registerForAdapterSuspendCallbacks(
+            IAdapterSuspendCallbacks callbacks, AttributionSource source) {
+        requireNonNull(callbacks);
+        var service = getService();
+        if (service == null) {
+            return;
+        }
+        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.registerForAdapterSuspendCallbacks(callbacks);
+    }
+
+    @Override
+    public void unregisterForAdapterSuspendCallbacks(
+            IAdapterSuspendCallbacks callbacks, AttributionSource source) {
+        requireNonNull(callbacks);
+        var service = getService();
+        if (service == null) {
+            return;
+        }
+        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.unregisterForAdapterSuspendCallbacks(callbacks);
     }
 
     private static void logFetchUuidsMetric(BluetoothDevice device, int transport, int uid) {
