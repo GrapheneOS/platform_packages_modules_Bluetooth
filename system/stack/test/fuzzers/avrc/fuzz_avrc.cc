@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <com_android_bluetooth_flags.h>
+
 #include "osi/include/allocator.h"
 #include "stack/include/avrc_api.h"
 
@@ -186,5 +188,15 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   AVRC_ParsResponse(&msg, &result, scratch_buf, scratch_buf_len);
   free_avrc_response(result);
 
+  return 0;
+}
+
+extern "C" int LLVMFuzzerInitialize(int* /*argc*/, char*** /*argv*/) {
+  // Explicitly call a flag function here to ensure that bluetooth_flags_c_lib_for_test
+  // is linked and initialized before any static MessageLoopThread instances (such as
+  // main_thread and jni_thread). This guarantees that the flag provider outlives
+  // all MessageLoopThread instances during static deinitialization at fuzzer exit,
+  // preventing a null pointer dereference.
+  com_android_bluetooth_flags_reset_flags();
   return 0;
 }
