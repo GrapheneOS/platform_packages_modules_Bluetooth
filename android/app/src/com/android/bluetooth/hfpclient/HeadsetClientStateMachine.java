@@ -73,6 +73,7 @@ import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService;
 import com.android.bluetooth.call_audio.sink.Call;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
@@ -2469,7 +2470,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAdapterService.updateProfileConnectionAdapterProperties(
                 mDevice, BluetoothProfile.HEADSET_CLIENT, newState, prevState);
 
-        HfpClientConnectionService.onConnectionStateChanged(mDevice, newState, prevState);
+        BluetoothCallingConnectionService.onConnectionStateChanged(mDevice, newState, prevState);
     }
 
     void onAudioStateChanged(int newState) {
@@ -2517,13 +2518,13 @@ public class HeadsetClientStateMachine extends StateMachine {
         for (HfpClientCall call : mCalls.values()) {
             call.setAudioRoute(route);
             call.setFeature(Call.Feature.MUTE, muteCurrentlySupported);
-            HfpClientConnectionService.onCallChanged(mDevice, call);
+            BluetoothCallingConnectionService.onCallChanged(mDevice, call);
         }
 
         if (mConference != null) {
             mConference.setAudioRoute(route);
             mConference.setFeature(Call.Feature.MUTE, muteCurrentlySupported);
-            HfpClientConnectionService.onConferenceCallChanged(mDevice, mConference);
+            BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, mConference);
         }
     }
 
@@ -2548,7 +2549,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        HfpClientConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
     }
 
     private void onCallRemoved(HfpClientCall call) {
@@ -2562,7 +2563,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        HfpClientConnectionService.onCallRemoved(mDevice, call);
+        BluetoothCallingConnectionService.onCallRemoved(mDevice, call);
     }
 
     private void onCallChanged(HfpClientCall call) {
@@ -2576,22 +2577,22 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        HfpClientConnectionService.onCallChanged(mDevice, call);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
     }
 
     private void onConferenceAdded(HfpClientConferenceCall conference) {
         debug("onConferenceAdded(conference=" + conference + ")");
-        HfpClientConnectionService.onConferenceCallAdded(mDevice, conference);
+        BluetoothCallingConnectionService.onConferenceCallAdded(mDevice, conference);
     }
 
     private void onConferenceRemoved(HfpClientConferenceCall conference) {
         debug("onConferenceRemoved(conference=" + conference + ")");
-        HfpClientConnectionService.onConferenceCallRemoved(mDevice, conference);
+        BluetoothCallingConnectionService.onConferenceCallRemoved(mDevice, conference);
     }
 
     private void onConferenceChanged(HfpClientConferenceCall conference) {
         debug("onConferenceChanged(conference=" + conference + ")");
-        HfpClientConnectionService.onConferenceCallChanged(mDevice, conference);
+        BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, conference);
     }
 
     private void onInBandRingtoneStateChanged(int state) {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient;
+package com.android.bluetooth.call_audio.sink;
 
 import android.bluetooth.BluetoothDevice;
 import android.os.Bundle;
@@ -23,9 +23,6 @@ import android.telecom.Connection;
 import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccountHandle;
 import android.util.Log;
-
-import com.android.bluetooth.call_audio.sink.Call;
-import com.android.bluetooth.call_audio.sink.ConferenceCall;
 
 import java.util.List;
 import java.util.UUID;

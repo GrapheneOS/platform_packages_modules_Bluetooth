@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient;
+package com.android.bluetooth.call_audio.sink;
 
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
@@ -37,9 +37,7 @@ import android.telecom.TelecomManager;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.call_audio.sink.Call;
-import com.android.bluetooth.call_audio.sink.ConferenceCall;
-import com.android.bluetooth.call_audio.sink.DirectCall;
+import com.android.bluetooth.hfpclient.HeadsetClientService;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -52,8 +50,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
-public class HfpClientConnectionService extends ConnectionService {
-    private static final String TAG = HfpClientConnectionService.class.getSimpleName();
+public class BluetoothCallingConnectionService extends ConnectionService {
+    private static final String TAG = BluetoothCallingConnectionService.class.getSimpleName();
 
     public static final String URI_SCHEME = "bt_calling";
     private static final int TELECOM_CONNECTION_ASSOCIATION_SETTLE_TIME_MS = 150;
@@ -68,17 +66,17 @@ public class HfpClientConnectionService extends ConnectionService {
     // -------------------------------------------------------------------------------------------//
 
     private static final Object INSTANCE_LOCK = new Object();
-    private static HfpClientConnectionService sHfpClientConnectionService;
+    private static BluetoothCallingConnectionService sBluetoothCallingConnectionService;
 
-    private static void setInstance(HfpClientConnectionService instance) {
+    private static void setInstance(BluetoothCallingConnectionService instance) {
         synchronized (INSTANCE_LOCK) {
-            sHfpClientConnectionService = instance;
+            sBluetoothCallingConnectionService = instance;
         }
     }
 
-    private static HfpClientConnectionService getInstance() {
+    private static BluetoothCallingConnectionService getInstance() {
         synchronized (INSTANCE_LOCK) {
-            return sHfpClientConnectionService;
+            return sBluetoothCallingConnectionService;
         }
     }
 
@@ -161,7 +159,7 @@ public class HfpClientConnectionService extends ConnectionService {
     /** Send a device connection state changed event to this service */
     public static void onConnectionStateChanged(
             BluetoothDevice device, int newState, int oldState) {
-        HfpClientConnectionService service = getInstance();
+        BluetoothCallingConnectionService service = getInstance();
         if (service == null) {
             Log.w(
                     TAG,
@@ -190,7 +188,7 @@ public class HfpClientConnectionService extends ConnectionService {
 
     /** Send a device call added event to this service */
     public static void onCallAdded(BluetoothDevice device, DirectCall call) {
-        HfpClientConnectionService service = getInstance();
+        BluetoothCallingConnectionService service = getInstance();
         if (service == null) {
             Log.w(
                     TAG,
@@ -220,7 +218,7 @@ public class HfpClientConnectionService extends ConnectionService {
 
     /** Send a device call removed event to this service */
     public static void onCallRemoved(BluetoothDevice device, DirectCall call) {
-        HfpClientConnectionService service = getInstance();
+        BluetoothCallingConnectionService service = getInstance();
         if (service == null) {
             Log.w(
                     TAG,
@@ -250,7 +248,7 @@ public class HfpClientConnectionService extends ConnectionService {
 
     /** Send a device call state changed event to this service */
     public static void onCallChanged(BluetoothDevice device, DirectCall call) {
-        HfpClientConnectionService service = getInstance();
+        BluetoothCallingConnectionService service = getInstance();
         if (service == null) {
             Log.w(
                     TAG,
@@ -280,7 +278,7 @@ public class HfpClientConnectionService extends ConnectionService {
 
     /** Send a device conference call added event to this service */
     public static void onConferenceCallAdded(BluetoothDevice device, ConferenceCall call) {
-        HfpClientConnectionService service = getInstance();
+        BluetoothCallingConnectionService service = getInstance();
         if (service == null) {
             Log.w(
                     TAG,
@@ -305,7 +303,7 @@ public class HfpClientConnectionService extends ConnectionService {
 
     /** Send a device conference call removed event to this service */
     public static void onConferenceCallRemoved(BluetoothDevice device, ConferenceCall call) {
-        HfpClientConnectionService service = getInstance();
+        BluetoothCallingConnectionService service = getInstance();
         if (service == null) {
             Log.w(
                     TAG,
@@ -330,7 +328,7 @@ public class HfpClientConnectionService extends ConnectionService {
 
     /** Send a device conference call state changed event to this service */
     public static void onConferenceCallChanged(BluetoothDevice device, ConferenceCall call) {
-        HfpClientConnectionService service = getInstance();
+        BluetoothCallingConnectionService service = getInstance();
         if (service == null) {
             Log.w(
                     TAG,
@@ -534,10 +532,12 @@ public class HfpClientConnectionService extends ConnectionService {
     // -------------------------------------------------------------------------------------------//
 
     PhoneAccount createAccount(BluetoothDevice device) {
-        Uri addr = Uri.fromParts(HfpClientConnectionService.URI_SCHEME, device.getAddress(), null);
+        Uri addr =
+                Uri.fromParts(
+                        BluetoothCallingConnectionService.URI_SCHEME, device.getAddress(), null);
         PhoneAccountHandle handle =
                 new PhoneAccountHandle(
-                        new ComponentName(this, HfpClientConnectionService.class),
+                        new ComponentName(this, BluetoothCallingConnectionService.class),
                         device.getAddress());
 
         int capabilities =
@@ -545,7 +545,7 @@ public class HfpClientConnectionService extends ConnectionService {
                         | PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS;
 
         PhoneAccount account =
-                new PhoneAccount.Builder(handle, "HFP " + device.toString())
+                new PhoneAccount.Builder(handle, "bt_calling-" + device.toString())
                         .setAddress(addr)
                         .setSupportedUriSchemes(Arrays.asList(PhoneAccount.SCHEME_TEL))
                         .setCapabilities(capabilities)
@@ -621,13 +621,13 @@ public class HfpClientConnectionService extends ConnectionService {
     // UTILITIES AND DEBUG                                                                        //
     // -------------------------------------------------------------------------------------------//
 
-    /** Dump the state of the HfpClientConnectionService and internal objects */
+    /** Dump the state of the BluetoothCallingConnectionService and internal objects */
     public static void dump(StringBuilder sb) {
-        HfpClientConnectionService instance = getInstance();
-        sb.append("  HfpClientConnectionService:\n");
+        BluetoothCallingConnectionService instance = getInstance();
+        sb.append("  BluetoothCallingConnectionService:\n");
 
         if (instance == null) {
-            sb.append("    null");
+            sb.append("    null\n");
         } else {
             sb.append("    Devices:\n");
             for (BluetoothCallingDevice device : instance.getCallingDevices().values()) {

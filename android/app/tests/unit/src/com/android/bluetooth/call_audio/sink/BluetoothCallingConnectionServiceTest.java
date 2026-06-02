@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient;
+package com.android.bluetooth.call_audio.sink;
 
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
@@ -49,9 +49,9 @@ import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.call_audio.sink.Call;
-import com.android.bluetooth.call_audio.sink.ConferenceCall;
-import com.android.bluetooth.call_audio.sink.DirectCall;
+import com.android.bluetooth.hfpclient.HeadsetClientService;
+import com.android.bluetooth.hfpclient.HfpClientCall;
+import com.android.bluetooth.hfpclient.HfpClientConferenceCall;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
@@ -68,17 +68,17 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Test cases for {@link HfpClientConnectionService}. */
+/** Test cases for {@link BluetoothCallingConnectionService}. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
-public class HfpClientConnectionServiceTest {
+public class BluetoothCallingConnectionServiceTest {
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(AdapterService.class);
 
-    private static final String KEY_AUDIO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
+    private static final String KEY_AUDIO_STATE =
+            "com.android.bluetooth.call_audio.sink.AUDIO_ROUTE";
 
     @Mock private AdapterService mAdapterService;
     @Mock private HeadsetClientService mHeadsetClientService;
-    @Mock private HeadsetClientStateMachine mStateMachine;
     @Mock private TelecomManager mTelecomManager;
 
     private static final String TEST_NUMBER = "000-111-2222";
@@ -89,7 +89,7 @@ public class HfpClientConnectionServiceTest {
     private final BluetoothDevice mDevice = getRealDevice("01:23:45:67:89:AB");
     private final BluetoothDevice mDevice2 = getRealDevice("01:23:45:67:89:AC");
 
-    private HfpClientConnectionService mHfpClientConnectionService;
+    private BluetoothCallingConnectionService mConnectionService;
 
     @Before
     public void setUp() {
@@ -106,25 +106,21 @@ public class HfpClientConnectionServiceTest {
         // them from impacting the actual system. Note: Another way to do this would be to extend
         // the class under test with a constructor taking a mock context that we inject using
         // attachBaseContext, but until we need a full context this is simpler.
-        mHfpClientConnectionService = spy(new HfpClientConnectionService());
+        mConnectionService = spy(new BluetoothCallingConnectionService());
 
-        doReturn("com.android.bluetooth.hfpclient")
-                .when(mHfpClientConnectionService)
-                .getPackageName();
-        doReturn(mHfpClientConnectionService)
-                .when(mHfpClientConnectionService)
-                .getApplicationContext();
+        doReturn("com.android.bluetooth.call_audio.sink").when(mConnectionService).getPackageName();
+        doReturn(mConnectionService).when(mConnectionService).getApplicationContext();
 
-        mockGetSystemService(mHfpClientConnectionService, TelecomManager.class, mTelecomManager);
+        mockGetSystemService(mConnectionService, TelecomManager.class, mTelecomManager);
         doReturn(getPhoneAccount(mDevice)).when(mTelecomManager).getPhoneAccount(any());
 
-        mockGetBluetoothManager(mHfpClientConnectionService);
+        mockGetBluetoothManager(mConnectionService);
     }
 
     @After
     public void tearDown() {
-        mHfpClientConnectionService.onDestroy();
-        mHfpClientConnectionService = null;
+        mConnectionService.onDestroy();
+        mConnectionService = null;
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -135,8 +131,7 @@ public class HfpClientConnectionServiceTest {
     public void onCreate_withAlreadyConnectedDevice_callingDeviceIsCreated() {
         doReturn(List.of(mDevice)).when(mHeadsetClientService).getConnectedDevices();
         createService();
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
     }
@@ -146,11 +141,11 @@ public class HfpClientConnectionServiceTest {
         createService();
         setupDeviceConnection(mDevice);
 
-        assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNotNull();
+        assertThat(mConnectionService.getCallingDevice(mDevice)).isNotNull();
 
-        mHfpClientConnectionService.onDestroy();
+        mConnectionService.onDestroy();
 
-        assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
+        assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -161,14 +156,14 @@ public class HfpClientConnectionServiceTest {
     public void getConnectedDevices_whenServiceAvailable_returnsDevices() {
         List<BluetoothDevice> devices = List.of(mDevice);
         doReturn(devices).when(mHeadsetClientService).getConnectedDevices();
-        assertThat(mHfpClientConnectionService.getConnectedDevices()).isEqualTo(devices);
+        assertThat(mConnectionService.getConnectedDevices()).isEqualTo(devices);
         verify(mHeadsetClientService).getConnectedDevices();
     }
 
     @Test
     public void getConnectedDevices_whenServiceUnavailable_returnsEmptyList() {
         makeHeadsetClientServiceUnavailable();
-        assertThat(mHfpClientConnectionService.getConnectedDevices()).isEmpty();
+        assertThat(mConnectionService.getConnectedDevices()).isEmpty();
         verify(mHeadsetClientService, never()).getConnectedDevices();
     }
 
@@ -177,14 +172,14 @@ public class HfpClientConnectionServiceTest {
         HfpClientCall call = mock(HfpClientCall.class);
         List<HfpClientCall> calls = List.of(call);
         doReturn(calls).when(mHeadsetClientService).getCurrentCalls(mDevice);
-        assertThat(mHfpClientConnectionService.getCurrentCalls(mDevice)).isEqualTo(calls);
+        assertThat(mConnectionService.getCurrentCalls(mDevice)).isEqualTo(calls);
         verify(mHeadsetClientService).getCurrentCalls(mDevice);
     }
 
     @Test
     public void getCurrentCalls_whenServiceUnavailable_returnsEmptyList() {
         makeHeadsetClientServiceUnavailable();
-        assertThat(mHfpClientConnectionService.getCurrentCalls(mDevice)).isEmpty();
+        assertThat(mConnectionService.getCurrentCalls(mDevice)).isEmpty();
         verify(mHeadsetClientService, never()).getCurrentCalls(mDevice);
     }
 
@@ -193,14 +188,14 @@ public class HfpClientConnectionServiceTest {
         HfpClientConferenceCall call = mock(HfpClientConferenceCall.class);
         List<HfpClientConferenceCall> calls = List.of(call);
         doReturn(calls).when(mHeadsetClientService).getCurrentConferenceCalls(mDevice);
-        assertThat(mHfpClientConnectionService.getCurrentConferenceCalls(mDevice)).isEqualTo(calls);
+        assertThat(mConnectionService.getCurrentConferenceCalls(mDevice)).isEqualTo(calls);
         verify(mHeadsetClientService).getCurrentConferenceCalls(mDevice);
     }
 
     @Test
     public void getCurrentConferenceCalls_whenServiceUnavailable_returnsEmptyList() {
         makeHeadsetClientServiceUnavailable();
-        assertThat(mHfpClientConnectionService.getCurrentConferenceCalls(mDevice)).isEmpty();
+        assertThat(mConnectionService.getCurrentConferenceCalls(mDevice)).isEmpty();
         verify(mHeadsetClientService, never()).getCurrentConferenceCalls(mDevice);
     }
 
@@ -208,14 +203,14 @@ public class HfpClientConnectionServiceTest {
     public void dial_whenServiceAvailable_returnsCall() {
         HfpClientCall call = mock(HfpClientCall.class);
         doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
-        assertThat(mHfpClientConnectionService.dial(mDevice, TEST_NUMBER)).isEqualTo(call);
+        assertThat(mConnectionService.dial(mDevice, TEST_NUMBER)).isEqualTo(call);
         verify(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
     }
 
     @Test
     public void dial_whenServiceUnavailable_returnsNull() {
         makeHeadsetClientServiceUnavailable();
-        assertThat(mHfpClientConnectionService.dial(mDevice, TEST_NUMBER)).isNull();
+        assertThat(mConnectionService.dial(mDevice, TEST_NUMBER)).isNull();
         verify(mHeadsetClientService, never()).dial(mDevice, TEST_NUMBER);
     }
 
@@ -226,7 +221,7 @@ public class HfpClientConnectionServiceTest {
         doReturn(true)
                 .when(mHeadsetClientService)
                 .conference(mDevice, call1.getUuid(), call2.getUuid());
-        assertThat(mHfpClientConnectionService.conference(mDevice, call1, call2)).isTrue();
+        assertThat(mConnectionService.conference(mDevice, call1, call2)).isTrue();
         verify(mHeadsetClientService).conference(mDevice, call1.getUuid(), call2.getUuid());
     }
 
@@ -237,7 +232,7 @@ public class HfpClientConnectionServiceTest {
         doReturn(false)
                 .when(mHeadsetClientService)
                 .conference(mDevice, call1.getUuid(), call2.getUuid());
-        assertThat(mHfpClientConnectionService.conference(mDevice, call1, call2)).isFalse();
+        assertThat(mConnectionService.conference(mDevice, call1, call2)).isFalse();
         verify(mHeadsetClientService).conference(mDevice, call1.getUuid(), call2.getUuid());
     }
 
@@ -246,7 +241,7 @@ public class HfpClientConnectionServiceTest {
         makeHeadsetClientServiceUnavailable();
         DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
         DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
-        assertThat(mHfpClientConnectionService.conference(mDevice, call1, call2)).isFalse();
+        assertThat(mConnectionService.conference(mDevice, call1, call2)).isFalse();
         verify(mHeadsetClientService, never()).conference(any(), any(), any());
     }
 
@@ -265,9 +260,9 @@ public class HfpClientConnectionServiceTest {
     public void onConnectionStateChanged_deviceDisconnected_callingDeviceIsRemoved() {
         createService();
         setupDeviceConnection(mDevice);
-        HfpClientConnectionService.onConnectionStateChanged(
+        BluetoothCallingConnectionService.onConnectionStateChanged(
                 mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
-        assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
+        assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
     }
 
     // onCallAdded
@@ -277,9 +272,8 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         DirectCall call = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
@@ -291,16 +285,15 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         DirectCall call = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
         assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
 
         // Re-add the same call. The collection should continue having a single call
-        HfpClientConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
@@ -313,9 +306,8 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call1);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call1);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
@@ -323,7 +315,7 @@ public class HfpClientConnectionServiceTest {
 
         // Add the second call.
         DirectCall call2 = getDirectCall(mDevice, Call.State.INCOMING, TEST_NUMBER_2, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call2);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call2);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(2);
@@ -337,9 +329,8 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice2);
 
         DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call1);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call1);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
@@ -347,9 +338,8 @@ public class HfpClientConnectionServiceTest {
 
         // Add the second call.
         DirectCall call2 = getDirectCall(mDevice2, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice2, call2);
-        BluetoothCallingDevice callingDevice2 =
-                mHfpClientConnectionService.getCallingDevice(mDevice2);
+        BluetoothCallingConnectionService.onCallAdded(mDevice2, call2);
+        BluetoothCallingDevice callingDevice2 = mConnectionService.getCallingDevice(mDevice2);
         assertThat(callingDevice2).isNotNull();
         assertThat(callingDevice2.getDevice()).isEqualTo(mDevice2);
         assertThat(callingDevice2.getCalls().size()).isEqualTo(1);
@@ -359,10 +349,10 @@ public class HfpClientConnectionServiceTest {
     @Test
     public void onCallAdded_whenServiceNull_doesNotCrash() {
         createService();
-        mHfpClientConnectionService.onDestroy();
+        mConnectionService.onDestroy();
 
         DirectCall call = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
     }
 
     @Test
@@ -370,10 +360,9 @@ public class HfpClientConnectionServiceTest {
         createService();
         setupDeviceConnection(mDevice);
 
-        HfpClientConnectionService.onCallAdded(mDevice, null);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, null);
 
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getCalls()).isEmpty();
         verify(mTelecomManager, never()).addNewUnknownCall(any(), any());
@@ -387,9 +376,8 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         DirectCall call = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
@@ -397,7 +385,7 @@ public class HfpClientConnectionServiceTest {
 
         // Set state to terminated and remove call
         call.setState(Call.State.TERMINATED);
-        HfpClientConnectionService.onCallRemoved(mDevice, call);
+        BluetoothCallingConnectionService.onCallRemoved(mDevice, call);
         assertThat(callingDevice.getCalls().size()).isEqualTo(0);
         assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isFalse();
     }
@@ -408,9 +396,8 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call1);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call1);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
@@ -418,7 +405,7 @@ public class HfpClientConnectionServiceTest {
 
         // Remove different call, first remains
         DirectCall call2 = getDirectCall(mDevice, Call.State.TERMINATED, TEST_NUMBER_2, null, true);
-        HfpClientConnectionService.onCallRemoved(mDevice, call2);
+        BluetoothCallingConnectionService.onCallRemoved(mDevice, call2);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
@@ -431,8 +418,8 @@ public class HfpClientConnectionServiceTest {
 
         // Remove different call
         DirectCall call = getDirectCall(mDevice, Call.State.TERMINATED, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallRemoved(mDevice, call);
-        assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
+        BluetoothCallingConnectionService.onCallRemoved(mDevice, call);
+        assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
     }
 
     @Test
@@ -442,15 +429,14 @@ public class HfpClientConnectionServiceTest {
 
         // Add a call
         DirectCall call = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
         assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
 
         // Remove a null call, state should be unchanged
-        HfpClientConnectionService.onCallRemoved(mDevice, null);
+        BluetoothCallingConnectionService.onCallRemoved(mDevice, null);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
         assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
     }
@@ -462,9 +448,8 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         DirectCall call = getDirectCall(mDevice, Call.State.INCOMING, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
@@ -479,7 +464,7 @@ public class HfpClientConnectionServiceTest {
         // Update the call
         call.setState(Call.State.ACTIVE);
         call.setAudioRoute(Call.AudioRoute.LOCAL);
-        HfpClientConnectionService.onCallChanged(mDevice, call);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
         assertThat(connection.getCall().getState()).isEqualTo(Call.State.ACTIVE);
         assertThat(connection.getCall().getAudioRoute()).isEqualTo(Call.AudioRoute.LOCAL);
         assertThat(connection.getExtras()).isNotNull();
@@ -492,9 +477,8 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         DirectCall call1 = getDirectCall(mDevice, Call.State.INCOMING, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call1);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call1);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
@@ -505,7 +489,7 @@ public class HfpClientConnectionServiceTest {
 
         // Update a different call. The first call's state should be the same.
         DirectCall call2 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER_2, null, true);
-        HfpClientConnectionService.onCallChanged(mDevice, call2);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call2);
         assertThat(connection.getCall().getState()).isEqualTo(Call.State.INCOMING);
     }
 
@@ -515,9 +499,8 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         DirectCall call1 = getDirectCall(mDevice, Call.State.INCOMING, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call1);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call1);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
@@ -528,7 +511,7 @@ public class HfpClientConnectionServiceTest {
 
         // Update a different call from an unknown device. First call's state should stay the same
         DirectCall call2 = getDirectCall(mDevice2, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallChanged(mDevice2, call2);
+        BluetoothCallingConnectionService.onCallChanged(mDevice2, call2);
         assertThat(connection.getCall().getState()).isEqualTo(Call.State.INCOMING);
     }
 
@@ -539,9 +522,8 @@ public class HfpClientConnectionServiceTest {
 
         // Add a call
         DirectCall call = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
         assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
@@ -549,7 +531,7 @@ public class HfpClientConnectionServiceTest {
         assertThat(connection.getCall().getState()).isEqualTo(Call.State.ACTIVE);
 
         // Update  a null call, state should be unchanged
-        HfpClientConnectionService.onCallChanged(mDevice, null);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, null);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
         assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
         connection = callingDevice.getCalls().get(call.getUuid());
@@ -564,10 +546,10 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
-        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+        doReturn(mockCallingDevice).when(mConnectionService).getCallingDevice(mDevice);
 
         ConferenceCall conference = getConferenceCall(mDevice);
-        HfpClientConnectionService.onConferenceCallAdded(mDevice, conference);
+        BluetoothCallingConnectionService.onConferenceCallAdded(mDevice, conference);
 
         verify(mockCallingDevice).onConferenceCallAdded(conference);
     }
@@ -580,10 +562,10 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
-        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+        doReturn(mockCallingDevice).when(mConnectionService).getCallingDevice(mDevice);
 
         ConferenceCall conference = getConferenceCall(mDevice);
-        HfpClientConnectionService.onConferenceCallRemoved(mDevice, conference);
+        BluetoothCallingConnectionService.onConferenceCallRemoved(mDevice, conference);
 
         verify(mockCallingDevice).onConferenceCallRemoved(conference);
     }
@@ -596,10 +578,10 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
-        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+        doReturn(mockCallingDevice).when(mConnectionService).getCallingDevice(mDevice);
 
         ConferenceCall conference = getConferenceCall(mDevice);
-        HfpClientConnectionService.onConferenceCallChanged(mDevice, conference);
+        BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, conference);
 
         verify(mockCallingDevice).onConferenceCallChanged(conference);
     }
@@ -623,10 +605,10 @@ public class HfpClientConnectionServiceTest {
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
         doReturn(extras).when(connectionRequest).getExtras();
 
-        HfpClientConnectionService.onCallChanged(mDevice, call);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
 
         Connection connection =
-                mHfpClientConnectionService.onCreateIncomingConnection(
+                mConnectionService.onCreateIncomingConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -648,10 +630,10 @@ public class HfpClientConnectionServiceTest {
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
         doReturn(extras).when(connectionRequest).getExtras();
 
-        HfpClientConnectionService.onCallChanged(mDevice, call);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
 
         Connection connection =
-                mHfpClientConnectionService.onCreateIncomingConnection(
+                mConnectionService.onCreateIncomingConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -666,7 +648,7 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
-        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+        doReturn(mockCallingDevice).when(mConnectionService).getCallingDevice(mDevice);
         doReturn(null).when(mockCallingDevice).onCreateIncomingConnection(any());
 
         Bundle extras = new Bundle();
@@ -676,7 +658,7 @@ public class HfpClientConnectionServiceTest {
         doReturn(extras).when(connectionRequest).getExtras();
 
         Connection connection =
-                mHfpClientConnectionService.onCreateIncomingConnection(
+                mConnectionService.onCreateIncomingConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -691,15 +673,10 @@ public class HfpClientConnectionServiceTest {
         createService();
         setupDeviceConnection(mDevice);
 
-        HfpClientCall call =
-                new HfpClientCall(
-                        mDevice,
-                        /* id= */ 0,
-                        HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                        /* number= */ TEST_NUMBER,
-                        /* outgoing= */ true,
-                        /* inBandRing= */ true,
-                        /* stateMachine= */ mStateMachine);
+        HfpClientCall call = mock(HfpClientCall.class);
+        doReturn(UUID.randomUUID()).when(call).getUuid();
+        doReturn(Call.State.DIALING).when(call).getState();
+        doReturn(TEST_NUMBER).when(call).getUri();
         doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
 
         Bundle extras = new Bundle();
@@ -712,7 +689,7 @@ public class HfpClientConnectionServiceTest {
                 .getAddress();
 
         Connection connection =
-                mHfpClientConnectionService.onCreateOutgoingConnection(
+                mConnectionService.onCreateOutgoingConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -726,15 +703,10 @@ public class HfpClientConnectionServiceTest {
         createService();
         setupDeviceConnection(mDevice);
 
-        HfpClientCall call =
-                new HfpClientCall(
-                        mDevice,
-                        /* id= */ 0,
-                        HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                        /* number= */ TEST_NUMBER,
-                        /* outgoing= */ true,
-                        /* inBandRing= */ true,
-                        /* stateMachine= */ mStateMachine);
+        HfpClientCall call = mock(HfpClientCall.class);
+        doReturn(UUID.randomUUID()).when(call).getUuid();
+        doReturn(Call.State.ACTIVE).when(call).getState();
+        doReturn(TEST_NUMBER).when(call).getUri();
         doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
 
         Bundle extras = new Bundle();
@@ -747,7 +719,7 @@ public class HfpClientConnectionServiceTest {
                 .getAddress();
 
         Connection connection =
-                mHfpClientConnectionService.onCreateOutgoingConnection(
+                mConnectionService.onCreateOutgoingConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -762,7 +734,7 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
-        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+        doReturn(mockCallingDevice).when(mConnectionService).getCallingDevice(mDevice);
         doReturn(null).when(mockCallingDevice).onCreateOutgoingConnection(any());
 
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
@@ -771,7 +743,7 @@ public class HfpClientConnectionServiceTest {
                 .getAddress();
 
         Connection connection =
-                mHfpClientConnectionService.onCreateOutgoingConnection(
+                mConnectionService.onCreateOutgoingConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -797,10 +769,10 @@ public class HfpClientConnectionServiceTest {
                 .when(connectionRequest)
                 .getAddress();
 
-        HfpClientConnectionService.onCallChanged(mDevice, call);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
 
         Connection connection =
-                mHfpClientConnectionService.onCreateUnknownConnection(
+                mConnectionService.onCreateUnknownConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -825,10 +797,10 @@ public class HfpClientConnectionServiceTest {
                 .when(connectionRequest)
                 .getAddress();
 
-        HfpClientConnectionService.onCallChanged(mDevice, call);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
 
         Connection connection =
-                mHfpClientConnectionService.onCreateUnknownConnection(
+                mConnectionService.onCreateUnknownConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -843,7 +815,7 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
-        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+        doReturn(mockCallingDevice).when(mConnectionService).getCallingDevice(mDevice);
         doReturn(null).when(mockCallingDevice).onCreateUnknownConnection(any());
 
         Bundle extras = new Bundle();
@@ -853,7 +825,7 @@ public class HfpClientConnectionServiceTest {
         doReturn(extras).when(connectionRequest).getExtras();
 
         Connection connection =
-                mHfpClientConnectionService.onCreateUnknownConnection(
+                mConnectionService.onCreateUnknownConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
@@ -876,7 +848,7 @@ public class HfpClientConnectionServiceTest {
         doReturn(mDevice).when(connection2).getDevice();
 
         // Trigger the conference call. This should not crash, even without a calling device.
-        mHfpClientConnectionService.onConference(connection1, connection2);
+        mConnectionService.onConference(connection1, connection2);
 
         // No assertions needed, the test passes if no exception is thrown.
     }
@@ -888,14 +860,14 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice2);
 
         BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
-        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+        doReturn(mockCallingDevice).when(mConnectionService).getCallingDevice(mDevice);
 
         BluetoothConnection connection1 = mock(BluetoothConnection.class);
         BluetoothConnection connection2 = mock(BluetoothConnection.class);
         doReturn(mDevice).when(connection1).getDevice();
         doReturn(mDevice2).when(connection2).getDevice();
 
-        mHfpClientConnectionService.onConference(connection1, connection2);
+        mConnectionService.onConference(connection1, connection2);
 
         verify(mockCallingDevice, never()).onConference(any(), any());
     }
@@ -906,14 +878,14 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
-        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+        doReturn(mockCallingDevice).when(mConnectionService).getCallingDevice(mDevice);
 
         BluetoothConnection connection1 = mock(BluetoothConnection.class);
         BluetoothConnection connection2 = mock(BluetoothConnection.class);
         doReturn(mDevice).when(connection1).getDevice();
         doReturn(mDevice).when(connection2).getDevice();
 
-        mHfpClientConnectionService.onConference(connection1, connection2);
+        mConnectionService.onConference(connection1, connection2);
 
         verify(mockCallingDevice).onConference(connection1, connection2);
     }
@@ -926,22 +898,21 @@ public class HfpClientConnectionServiceTest {
 
         // Add device
         setupDeviceConnection(mDevice);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
 
         // Add call that's a member of a conference
         ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
-        HfpClientConnectionService.onConferenceCallAdded(mDevice, conferenceCall);
+        BluetoothCallingConnectionService.onConferenceCallAdded(mDevice, conferenceCall);
         DirectCall call = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
         conferenceCall.addCall(call);
-        HfpClientConnectionService.onCallChanged(mDevice, call);
-        HfpClientConnectionService.onConferenceCallChanged(mDevice, conferenceCall);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+        BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, conferenceCall);
 
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
         assertThat(callingDevice.getConference()).isNotNull();
-        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+        assertThat(mConnectionService.getAllConferences().size()).isEqualTo(0);
 
         // Get Connection for the call
         Bundle extras = new Bundle();
@@ -951,16 +922,16 @@ public class HfpClientConnectionServiceTest {
         doReturn(extras).when(connectionRequest).getExtras();
         BluetoothConnection connection =
                 ((BluetoothConnection)
-                        mHfpClientConnectionService.onCreateUnknownConnection(
+                        mConnectionService.onCreateUnknownConnection(
                                 getPhoneAccountHandle(mDevice), connectionRequest));
 
         // Because connection isn't added, there shouldn't be a conference, or a parent
         assertThat(connection.isAssociated()).isFalse();
         assertThat(connection.getConference()).isNull();
-        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+        assertThat(mConnectionService.getAllConferences().size()).isEqualTo(0);
 
         // Add it
-        mHfpClientConnectionService.onConnectionAdded(connection);
+        mConnectionService.onConnectionAdded(connection);
 
         // Advance time and dispatch messages
         mTestLooper.moveTimeForward(200);
@@ -969,7 +940,7 @@ public class HfpClientConnectionServiceTest {
         assertThat(connection.isAssociated()).isTrue();
 
         // There should be a conference now with our one call, awaiting addition from Telecom
-        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(1);
+        assertThat(mConnectionService.getAllConferences().size()).isEqualTo(1);
         assertThat(connection.getConference()).isNotNull();
     }
 
@@ -979,22 +950,21 @@ public class HfpClientConnectionServiceTest {
 
         // Add device
         setupDeviceConnection(mDevice);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
 
         // Add call that's a member of a conference
         ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
-        HfpClientConnectionService.onConferenceCallAdded(mDevice, conferenceCall);
+        BluetoothCallingConnectionService.onConferenceCallAdded(mDevice, conferenceCall);
         DirectCall call = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
-        HfpClientConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
         conferenceCall.addCall(call);
-        HfpClientConnectionService.onCallChanged(mDevice, call);
-        HfpClientConnectionService.onConferenceCallChanged(mDevice, conferenceCall);
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+        BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, conferenceCall);
 
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
         assertThat(callingDevice.getConference()).isNotNull();
-        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+        assertThat(mConnectionService.getAllConferences().size()).isEqualTo(0);
 
         // Get Connection for the call
         Bundle extras = new Bundle();
@@ -1004,22 +974,22 @@ public class HfpClientConnectionServiceTest {
         doReturn(extras).when(connectionRequest).getExtras();
         BluetoothConnection connection =
                 ((BluetoothConnection)
-                        mHfpClientConnectionService.onCreateUnknownConnection(
+                        mConnectionService.onCreateUnknownConnection(
                                 getPhoneAccountHandle(mDevice), connectionRequest));
 
         // Because connection isn't added, there shouldn't be a conference, or a parent
         assertThat(connection.isAssociated()).isFalse();
         assertThat(connection.getConference()).isNull();
-        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+        assertThat(mConnectionService.getAllConferences().size()).isEqualTo(0);
 
         // Disconnect the device
-        HfpClientConnectionService.onConnectionStateChanged(
+        BluetoothCallingConnectionService.onConnectionStateChanged(
                 mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
-        assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
-        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+        assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
+        assertThat(mConnectionService.getAllConferences().size()).isEqualTo(0);
 
         // Now add the connection
-        mHfpClientConnectionService.onConnectionAdded(connection);
+        mConnectionService.onConnectionAdded(connection);
 
         // Advance time and dispatch messages. The moveTimeForward is needed because the connection
         // added callback from Telecom doesn't actually match with when the connection is added and
@@ -1031,8 +1001,8 @@ public class HfpClientConnectionServiceTest {
 
         // It shouldn't have gotten added, there should be no device, connections or conference
         assertThat(connection.isAssociated()).isFalse();
-        assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
-        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+        assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
+        assertThat(mConnectionService.getAllConferences().size()).isEqualTo(0);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -1045,19 +1015,19 @@ public class HfpClientConnectionServiceTest {
         setupDeviceConnection(mDevice);
 
         StringBuilder sb = new StringBuilder();
-        HfpClientConnectionService.dump(sb);
+        BluetoothCallingConnectionService.dump(sb);
 
-        assertThat(sb.toString()).contains("HfpClientConnectionService:");
+        assertThat(sb.toString()).contains("BluetoothCallingConnectionService:");
         assertThat(sb.toString()).contains("Devices:");
     }
 
     @Test
     public void dump_whenServiceNull_outputsNull() {
         createService();
-        mHfpClientConnectionService.onDestroy();
+        mConnectionService.onDestroy();
 
         StringBuilder sb = new StringBuilder();
-        HfpClientConnectionService.dump(sb);
+        BluetoothCallingConnectionService.dump(sb);
 
         assertThat(sb.toString()).contains("null");
     }
@@ -1067,7 +1037,7 @@ public class HfpClientConnectionServiceTest {
     // ---------------------------------------------------------------------------------------------
 
     private void createService() {
-        mHfpClientConnectionService.onCreate();
+        mConnectionService.onCreate();
     }
 
     private void makeHeadsetClientServiceUnavailable() {
@@ -1076,14 +1046,16 @@ public class HfpClientConnectionServiceTest {
 
     private PhoneAccountHandle getPhoneAccountHandle(BluetoothDevice device) {
         return new PhoneAccountHandle(
-                new ComponentName(mHfpClientConnectionService, HfpClientConnectionService.class),
+                new ComponentName(mConnectionService, BluetoothCallingConnectionService.class),
                 device.getAddress());
     }
 
     private PhoneAccount getPhoneAccount(BluetoothDevice device) {
         PhoneAccountHandle handle = getPhoneAccountHandle(device);
-        Uri uri = Uri.fromParts(HfpClientConnectionService.URI_SCHEME, device.getAddress(), null);
-        return new PhoneAccount.Builder(handle, "HFP " + device.toString())
+        Uri uri =
+                Uri.fromParts(
+                        BluetoothCallingConnectionService.URI_SCHEME, device.getAddress(), null);
+        return new PhoneAccount.Builder(handle, "bt_calling-" + device.toString())
                 .setAddress(uri)
                 .setSupportedUriSchemes(Arrays.asList(PhoneAccount.SCHEME_TEL))
                 .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
@@ -1091,9 +1063,8 @@ public class HfpClientConnectionServiceTest {
     }
 
     private BluetoothCallingDevice setupDeviceConnection(BluetoothDevice device) {
-        mHfpClientConnectionService.onConnectionStateChanged(
-                device, STATE_CONNECTED, STATE_CONNECTING);
-        BluetoothCallingDevice callingDevice = mHfpClientConnectionService.getCallingDevice(device);
+        mConnectionService.onConnectionStateChanged(device, STATE_CONNECTED, STATE_CONNECTING);
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(device);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(device);
         return callingDevice;

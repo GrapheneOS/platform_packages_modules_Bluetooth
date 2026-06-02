@@ -61,7 +61,7 @@
             </intent-filter>
          </service>
         <service android:process="@string/process"
-             android:name="com.android.bluetooth.hfpclient.HfpClientConnectionService"
+             android:name="com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService"
              android:permission="android.permission.BIND_CONNECTION_SERVICE"
              android:enabled="true"
              android:exported="true">

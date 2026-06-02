@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient;
+package com.android.bluetooth.call_audio.sink;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
@@ -40,9 +40,6 @@ import android.telecom.TelecomManager;
 
 import androidx.test.filters.MediumTest;
 
-import com.android.bluetooth.call_audio.sink.Call;
-import com.android.bluetooth.call_audio.sink.ConferenceCall;
-import com.android.bluetooth.call_audio.sink.DirectCall;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -65,7 +62,7 @@ import java.util.UUID;
 public class BluetoothCallingDeviceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
-    @Mock private HfpClientConnectionService mConnServ;
+    @Mock private BluetoothCallingConnectionService mConnectionService;
     @Mock private TelecomManager mTelecomManager;
     @Mock private Context mApplicationContext;
 
@@ -81,14 +78,14 @@ public class BluetoothCallingDeviceTest {
 
     @Before
     public void setUp() {
-        // HfpClientConnectionService.createAccount is static and can't be mocked, so the
+        // BluetoothCallingConnectionService.createAccount is static and can't be mocked, so the
         // application context must be mocked to avoid NPE when creating a BluetoothCallingDevice
         // for testing.
-        doReturn(mApplicationContext).when(mConnServ).getApplicationContext();
-        doReturn(TEST_PACKAGE).when(mConnServ).getPackageName();
-        doCallRealMethod().when(mConnServ).createAccount(any());
+        doReturn(mApplicationContext).when(mConnectionService).getApplicationContext();
+        doReturn(TEST_PACKAGE).when(mConnectionService).getPackageName();
+        doCallRealMethod().when(mConnectionService).createAccount(any());
 
-        mockGetSystemService(mConnServ, TelecomManager.class, mTelecomManager);
+        mockGetSystemService(mConnectionService, TelecomManager.class, mTelecomManager);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -190,7 +187,7 @@ public class BluetoothCallingDeviceTest {
     @Test
     public void testOnCreateOutgoingConnection_dialSucceeds_returnsConnection() {
         DirectCall call = createCall(0, Call.State.DIALING, TEST_NUMBER, null);
-        doReturn(call).when(mConnServ).dial(mDevice, TEST_NUMBER);
+        doReturn(call).when(mConnectionService).dial(mDevice, TEST_NUMBER);
         initialize(Collections.emptyList(), Collections.emptyList());
 
         BluetoothConnection connection =
@@ -203,7 +200,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCreateOutgoingConnection_dialFails_returnsNull() {
-        doReturn(null).when(mConnServ).dial(mDevice, TEST_NUMBER);
+        doReturn(null).when(mConnectionService).dial(mDevice, TEST_NUMBER);
         initialize(Collections.emptyList(), Collections.emptyList());
 
         BluetoothConnection connection =
@@ -254,7 +251,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection2);
 
         mBluetoothCallingDevice.onConference(connection1, connection2);
-        verify(mConnServ).conference(mDevice, call1, call2);
+        verify(mConnectionService).conference(mDevice, call1, call2);
 
         ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
         mBluetoothCallingDevice.onConferenceCallAdded(conferenceCall);
@@ -285,7 +282,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection2);
 
         mBluetoothCallingDevice.onConference(connection1, connection2);
-        verify(mConnServ).conference(mDevice, call1, call2);
+        verify(mConnectionService).conference(mDevice, call1, call2);
 
         ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
         mBluetoothCallingDevice.onConferenceCallAdded(conferenceCall);
@@ -309,7 +306,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection3);
 
         mBluetoothCallingDevice.onConference(connection2, connection3);
-        verify(mConnServ).conference(mDevice, call2, call3);
+        verify(mConnectionService).conference(mDevice, call2, call3);
 
         conferenceCall.addCall(call3);
         mBluetoothCallingDevice.onCallChanged(call3);
@@ -415,7 +412,7 @@ public class BluetoothCallingDeviceTest {
 
         // Verify that our internal state *knowns* about the conference, but that it never got
         // propagated to Telecom. We should await an onConferenceCallAdded before doing so.
-        verify(mConnServ, never()).addConference(any());
+        verify(mConnectionService, never()).addConference(any());
         assertThat(mBluetoothCallingDevice.getConference()).isNull();
         assertThat(connection.getCall().getParent()).isEqualTo(conference);
         assertThat(connection.getConference()).isNull();
@@ -518,7 +515,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onCreateUnknownConnection(call1.getUuid());
         mBluetoothCallingDevice.onCreateUnknownConnection(call2.getUuid());
 
-        verify(mConnServ, never()).addConference(any());
+        verify(mConnectionService, never()).addConference(any());
         verifyCallsAndConferences(List.of(call1, call2), conference);
     }
 
@@ -572,10 +569,10 @@ public class BluetoothCallingDeviceTest {
     // ---------------------------------------------------------------------------------------------
 
     private void initialize(List<DirectCall> calls, List<ConferenceCall> conferences) {
-        doReturn(calls).when(mConnServ).getCurrentCalls(mDevice);
-        doReturn(conferences).when(mConnServ).getCurrentConferenceCalls(mDevice);
+        doReturn(calls).when(mConnectionService).getCurrentCalls(mDevice);
+        doReturn(conferences).when(mConnectionService).getCurrentConferenceCalls(mDevice);
 
-        mBluetoothCallingDevice = new BluetoothCallingDevice(mDevice, mConnServ);
+        mBluetoothCallingDevice = new BluetoothCallingDevice(mDevice, mConnectionService);
 
         // verify device state
         assertThat(mBluetoothCallingDevice.getDevice()).isEqualTo(mDevice);
@@ -643,7 +640,7 @@ public class BluetoothCallingDeviceTest {
 
         // Regardless of the conference state, we should not add the conference until after the
         // children are associated with Telecom, particularly due to lifecycle issues.
-        verify(mConnServ, never()).addConference(any());
+        verify(mConnectionService, never()).addConference(any());
     }
 
     private DirectCall createCall(
