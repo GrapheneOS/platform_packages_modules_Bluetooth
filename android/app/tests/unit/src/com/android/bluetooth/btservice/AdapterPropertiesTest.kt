@@ -40,8 +40,10 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito.doCallRealMethod
 import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import platform.test.runner.parameterized.Parameters
 
@@ -109,6 +111,35 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
         adapterProperties.onBondStateChanged(device1, BluetoothDevice.BOND_BONDED)
         adapterProperties.onBondStateChanged(device2, BluetoothDevice.BOND_BONDED)
         assertThat(adapterProperties.getBondedDevices()).containsExactly(device2)
+    }
+
+    @Test
+    fun testSetDiscoverableTimeout_differentValue_callsNative() {
+        val timeout = 120
+        doReturn(true)
+            .whenever(nativeInterface)
+            .setAdapterProperty(
+                eq(AbstractionLayer.BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT),
+                any(),
+            )
+
+        assertThat(adapterProperties.setDiscoverableTimeout(timeout)).isTrue()
+        verify(nativeInterface)
+            .setAdapterProperty(
+                eq(AbstractionLayer.BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT),
+                eq(Util.intToByteArray(timeout)),
+            )
+    }
+
+    @Test
+    fun testSetDiscoverableTimeout_sameValue_doesNotCallNative() {
+        assertThat(adapterProperties.setDiscoverableTimeout(adapterProperties.discoverableTimeout))
+            .isTrue()
+        verify(nativeInterface, never())
+            .setAdapterProperty(
+                eq(AbstractionLayer.BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT),
+                any(),
+            )
     }
 
     companion object {
