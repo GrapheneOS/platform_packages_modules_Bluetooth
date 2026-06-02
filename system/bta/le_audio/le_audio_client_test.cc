@@ -14343,8 +14343,8 @@ TEST_F(UnicastTestCsis, ResetToDefaultReconnectionMode) {
 TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReady) {
   group_id_1_size_ = 2;
   group_id_1_ = 2;
-  auto conn_id_1 = 1;
-  auto conn_id_2 = 2;
+  uint16_t conn_id_1 = 1;
+  uint16_t conn_id_2 = 2;
 
   // First earbud
   const RawAddress test_address0 = GetTestAddress(0);
@@ -14387,6 +14387,7 @@ TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReady) {
   // device1 should now be in DISCONNECTED state.
   ASSERT_EQ(device1->connection_state_, DeviceConnectState::DISCONNECTED);
   ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTED);
+  ASSERT_FALSE(group->IsAnyDeviceGettingReady());
 
   ON_CALL(mock_gatt_interface_, Open(_, device2->address_, _)).WillByDefault(Return());
 
@@ -14394,6 +14395,7 @@ TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReady) {
   SyncOnMainLoop();
   ASSERT_EQ(device1->connection_state_, DeviceConnectState::DISCONNECTED);
   ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+  ASSERT_FALSE(group->IsAnyDeviceGettingReady());
 
   // We want device1 to quickly reconnect, but stay in GETTING_READY state.
   // To do that, we can mock BTM_IsEncrypted to return false for test_address0.
@@ -14406,6 +14408,7 @@ TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReady) {
 
   ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
   ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+  ASSERT_TRUE(group->IsAnyDeviceGettingReady());
 
   // Now, execute the delayed tasks (the scheduled checkGroupConnectionStateAfterMemberDisconnect)
   execute_delayed_tasks();
@@ -14413,13 +14416,14 @@ TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReady) {
 
   ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
   ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+  ASSERT_TRUE(group->IsAnyDeviceGettingReady());
 }
 
 TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReadyV2) {
   group_id_1_size_ = 2;
   group_id_1_ = 2;
-  auto conn_id_1 = 1;
-  auto conn_id_2 = 2;
+  uint16_t conn_id_1 = 1;
+  uint16_t conn_id_2 = 2;
 
   // First earbud
   const RawAddress test_address0 = GetTestAddress(0);
@@ -14461,6 +14465,7 @@ TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReadyV2) {
 
   ASSERT_EQ(device1->connection_state_, DeviceConnectState::DISCONNECTED);
   ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTED);
+  ASSERT_FALSE(group->IsAnyDeviceGettingReady());
 
   // We want device1 to quickly reconnect, but stay in GETTING_READY state.
   // To do that, we can mock BTM_IsEncrypted to return false for test_address0.
@@ -14473,6 +14478,7 @@ TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReadyV2) {
 
   ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
   ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTED);
+  ASSERT_TRUE(group->IsAnyDeviceGettingReady());
 
   log::debug("Disconnect device 2 {}", device2->address_);
   InjectDisconnectedEvent(device2->conn_id_, GATT_CONN_TERMINATED_POWER_OFF);
@@ -14480,6 +14486,7 @@ TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReadyV2) {
 
   ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
   ASSERT_EQ(device2->connection_state_, DeviceConnectState::DISCONNECTED);
+  ASSERT_TRUE(group->IsAnyDeviceGettingReady());
 
   ON_CALL(mock_gatt_interface_, Open(_, _, _)).WillByDefault(Return());
   // Now, execute the delayed tasks (the scheduled checkGroupConnectionStateAfterMemberDisconnect)
@@ -14488,6 +14495,7 @@ TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReadyV2) {
 
   ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
   ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+  ASSERT_TRUE(group->IsAnyDeviceGettingReady());
 }
 
 TEST_F(UnicastTestCsis, DisconnectAclBeforeGettingReadResponses) {
