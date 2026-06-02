@@ -36,16 +36,21 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
+import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.call_audio.sink.Call;
 import com.android.bluetooth.call_audio.sink.ConferenceCall;
 import com.android.bluetooth.call_audio.sink.DirectCall;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 public class HfpClientConnectionService extends ConnectionService {
     private static final String TAG = HfpClientConnectionService.class.getSimpleName();
@@ -55,9 +60,6 @@ public class HfpClientConnectionService extends ConnectionService {
 
     private TelecomManager mTelecomManager;
     private Handler mHandler = new Handler();
-
-    private final HeadsetClientServiceInterface mServiceInterface =
-            new HeadsetClientServiceInterface();
 
     private final Map<BluetoothDevice, BluetoothCallingDevice> mDevices = new HashMap<>();
 
@@ -90,11 +92,9 @@ public class HfpClientConnectionService extends ConnectionService {
         mTelecomManager = getSystemService(TelecomManager.class);
         if (mTelecomManager != null) mTelecomManager.clearPhoneAccounts();
 
-        List<BluetoothDevice> devices = mServiceInterface.getConnectedDevices();
-        if (devices != null) {
-            for (BluetoothDevice device : devices) {
-                createCallingDevice(device);
-            }
+        List<BluetoothDevice> devices = getConnectedDevices();
+        for (BluetoothDevice device : devices) {
+            createCallingDevice(device);
         }
 
         setInstance(this);
@@ -109,6 +109,49 @@ public class HfpClientConnectionService extends ConnectionService {
         disconnectAll();
 
         setInstance(null);
+    }
+
+    // -------------------------------------------------------------------------------------------//
+    // Calling Functions                                                                          //
+    // -------------------------------------------------------------------------------------------//
+
+    private static <T> T withHeadsetClient(
+            Function<HeadsetClientService, T> action, T defaultValue) {
+        var headsetClient =
+                Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
+                        .flatMap(AdapterService::getHeadsetClientService)
+                        .orElse(null);
+        if (headsetClient == null) {
+            Log.w(TAG, "HeadsetClientService is not available");
+            return defaultValue;
+        }
+        return action.apply(headsetClient);
+    }
+
+    List<BluetoothDevice> getConnectedDevices() {
+        return withHeadsetClient(hC -> hC.getConnectedDevices(), Collections.emptyList());
+    }
+
+    List<DirectCall> getCurrentCalls(BluetoothDevice device) {
+        return withHeadsetClient(
+                hC -> Collections.unmodifiableList(hC.getCurrentCalls(device)),
+                Collections.emptyList());
+    }
+
+    List<ConferenceCall> getCurrentConferenceCalls(BluetoothDevice device) {
+        return withHeadsetClient(
+                hC -> Collections.unmodifiableList(hC.getCurrentConferenceCalls(device)),
+                Collections.emptyList());
+    }
+
+    DirectCall dial(BluetoothDevice device, String number) {
+        return withHeadsetClient(hC -> hC.dial(device, number), null);
+    }
+
+    boolean conference(BluetoothDevice device, Call call1, Call call2) {
+        var uuid1 = call1 != null ? call1.getUuid() : null;
+        var uuid2 = call2 != null ? call2.getUuid() : null;
+        return withHeadsetClient(hC -> hC.conference(device, uuid1, uuid2), false);
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -547,8 +590,7 @@ public class HfpClientConnectionService extends ConnectionService {
 
         Log.d(TAG, "createCallingDevice(device=" + device + ")");
 
-        BluetoothCallingDevice callingDevice =
-                new BluetoothCallingDevice(device, this, mServiceInterface);
+        BluetoothCallingDevice callingDevice = new BluetoothCallingDevice(device, this);
         mDevices.put(device, callingDevice);
         return callingDevice;
     }

@@ -154,6 +154,103 @@ public class HfpClientConnectionServiceTest {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // Calling Functions
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void getConnectedDevices_whenServiceAvailable_returnsDevices() {
+        List<BluetoothDevice> devices = List.of(mDevice);
+        doReturn(devices).when(mHeadsetClientService).getConnectedDevices();
+        assertThat(mHfpClientConnectionService.getConnectedDevices()).isEqualTo(devices);
+        verify(mHeadsetClientService).getConnectedDevices();
+    }
+
+    @Test
+    public void getConnectedDevices_whenServiceUnavailable_returnsEmptyList() {
+        makeHeadsetClientServiceUnavailable();
+        assertThat(mHfpClientConnectionService.getConnectedDevices()).isEmpty();
+        verify(mHeadsetClientService, never()).getConnectedDevices();
+    }
+
+    @Test
+    public void getCurrentCalls_whenServiceAvailable_returnsCalls() {
+        HfpClientCall call = mock(HfpClientCall.class);
+        List<HfpClientCall> calls = List.of(call);
+        doReturn(calls).when(mHeadsetClientService).getCurrentCalls(mDevice);
+        assertThat(mHfpClientConnectionService.getCurrentCalls(mDevice)).isEqualTo(calls);
+        verify(mHeadsetClientService).getCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void getCurrentCalls_whenServiceUnavailable_returnsEmptyList() {
+        makeHeadsetClientServiceUnavailable();
+        assertThat(mHfpClientConnectionService.getCurrentCalls(mDevice)).isEmpty();
+        verify(mHeadsetClientService, never()).getCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void getCurrentConferenceCalls_whenServiceAvailable_returnsCalls() {
+        HfpClientConferenceCall call = mock(HfpClientConferenceCall.class);
+        List<HfpClientConferenceCall> calls = List.of(call);
+        doReturn(calls).when(mHeadsetClientService).getCurrentConferenceCalls(mDevice);
+        assertThat(mHfpClientConnectionService.getCurrentConferenceCalls(mDevice)).isEqualTo(calls);
+        verify(mHeadsetClientService).getCurrentConferenceCalls(mDevice);
+    }
+
+    @Test
+    public void getCurrentConferenceCalls_whenServiceUnavailable_returnsEmptyList() {
+        makeHeadsetClientServiceUnavailable();
+        assertThat(mHfpClientConnectionService.getCurrentConferenceCalls(mDevice)).isEmpty();
+        verify(mHeadsetClientService, never()).getCurrentConferenceCalls(mDevice);
+    }
+
+    @Test
+    public void dial_whenServiceAvailable_returnsCall() {
+        HfpClientCall call = mock(HfpClientCall.class);
+        doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
+        assertThat(mHfpClientConnectionService.dial(mDevice, TEST_NUMBER)).isEqualTo(call);
+        verify(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
+    }
+
+    @Test
+    public void dial_whenServiceUnavailable_returnsNull() {
+        makeHeadsetClientServiceUnavailable();
+        assertThat(mHfpClientConnectionService.dial(mDevice, TEST_NUMBER)).isNull();
+        verify(mHeadsetClientService, never()).dial(mDevice, TEST_NUMBER);
+    }
+
+    @Test
+    public void conference_whenServiceAvailableAndConferenceSucceeds_returnsTrue() {
+        DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
+        DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
+        doReturn(true)
+                .when(mHeadsetClientService)
+                .conference(mDevice, call1.getUuid(), call2.getUuid());
+        assertThat(mHfpClientConnectionService.conference(mDevice, call1, call2)).isTrue();
+        verify(mHeadsetClientService).conference(mDevice, call1.getUuid(), call2.getUuid());
+    }
+
+    @Test
+    public void conference_whenServiceAvailableAndConferenceFails_returnsFalse() {
+        DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
+        DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
+        doReturn(false)
+                .when(mHeadsetClientService)
+                .conference(mDevice, call1.getUuid(), call2.getUuid());
+        assertThat(mHfpClientConnectionService.conference(mDevice, call1, call2)).isFalse();
+        verify(mHeadsetClientService).conference(mDevice, call1.getUuid(), call2.getUuid());
+    }
+
+    @Test
+    public void conference_whenServiceUnavailable_returnsFalse() {
+        makeHeadsetClientServiceUnavailable();
+        DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
+        DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
+        assertThat(mHfpClientConnectionService.conference(mDevice, call1, call2)).isFalse();
+        verify(mHeadsetClientService, never()).conference(any(), any(), any());
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // Events From Bluetooth
     // ---------------------------------------------------------------------------------------------
 
@@ -971,6 +1068,10 @@ public class HfpClientConnectionServiceTest {
 
     private void createService() {
         mHfpClientConnectionService.onCreate();
+    }
+
+    private void makeHeadsetClientServiceUnavailable() {
+        doReturn(Optional.empty()).when(mAdapterService).getHeadsetClientService();
     }
 
     private PhoneAccountHandle getPhoneAccountHandle(BluetoothDevice device) {

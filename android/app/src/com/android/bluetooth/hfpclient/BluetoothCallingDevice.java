@@ -63,15 +63,10 @@ class BluetoothCallingDevice {
 
     private final TelecomManager mTelecomManager;
     private final HfpClientConnectionService mConnServ;
-    private final HeadsetClientServiceInterface mServiceInterface;
 
-    BluetoothCallingDevice(
-            BluetoothDevice device,
-            HfpClientConnectionService connServ,
-            HeadsetClientServiceInterface serviceInterface) {
+    BluetoothCallingDevice(BluetoothDevice device, HfpClientConnectionService connServ) {
         mDevice = device;
         mConnServ = connServ;
-        mServiceInterface = serviceInterface;
         mPhoneAccount = mConnServ.createAccount(device);
         mPhoneAccountHandle = mPhoneAccount.getAccountHandle();
         mTelecomManager = mConnServ.getSystemService(TelecomManager.class);
@@ -81,8 +76,8 @@ class BluetoothCallingDevice {
         mTelecomManager.enablePhoneAccount(mPhoneAccountHandle, true);
         mTelecomManager.setUserSelectedOutgoingPhoneAccount(mPhoneAccountHandle);
 
-        List<DirectCall> calls = mServiceInterface.getCurrentCalls(mDevice);
-        List<ConferenceCall> conferences = mServiceInterface.getCurrentConferenceCalls(mDevice);
+        List<DirectCall> calls = mConnServ.getCurrentCalls(mDevice);
+        List<ConferenceCall> conferences = mConnServ.getCurrentConferenceCalls(mDevice);
         debug("Got calls " + calls);
         debug("Got conferences " + conferences);
 
@@ -145,7 +140,7 @@ class BluetoothCallingDevice {
      */
     synchronized BluetoothConnection onCreateOutgoingConnection(Uri address) {
         debug("Creating outgoing connection for address=" + address);
-        DirectCall call = mServiceInterface.dial(mDevice, address.getSchemeSpecificPart());
+        DirectCall call = mConnServ.dial(mDevice, address.getSchemeSpecificPart());
         if (call == null) {
             error("Failed to create the call, dial failed.");
             return null;
@@ -177,7 +172,7 @@ class BluetoothCallingDevice {
         debug("onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
         Call call1 = conn1.getCall();
         Call call2 = conn2.getCall();
-        mServiceInterface.conference(mDevice, call1, call2);
+        mConnServ.conference(mDevice, call1, call2);
     }
 
     /*
