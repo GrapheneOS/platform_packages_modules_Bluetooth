@@ -498,10 +498,6 @@ std::ostream& operator<<(std::ostream& os, const BluetoothAudioCtrlAck& ack) {
 }  // namespace aidl
 }  // namespace bluetooth::audio
 
-namespace bluetooth::le_audio::broadcaster {
-std::ostream& operator<<(std::ostream& os, const BroadcastConfiguration&) { return os; }
-}  // namespace bluetooth::le_audio::broadcaster
-
 namespace {
 
 bluetooth::common::MessageLoopThread message_loop_thread(
