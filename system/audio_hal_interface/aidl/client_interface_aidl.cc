@@ -72,7 +72,10 @@ BluetoothAudioClientInterface::BluetoothAudioClientInterface(
           ::ndk::ScopedAIBinder_DeathRecipient(AIBinder_DeathRecipient_new(binderDiedCallbackAidl));
 }
 
-bool BluetoothAudioClientInterface::IsValid() const { return provider_ != nullptr; }
+bool BluetoothAudioClientInterface::IsValid() const {
+  std::lock_guard<std::mutex> guard(internal_mutex_);
+  return provider_ != nullptr;
+}
 
 bool BluetoothAudioClientInterface::is_aidl_available() {
   return AServiceManager_isDeclared(kDefaultAudioProviderFactoryInterface.c_str());
@@ -138,6 +141,7 @@ void BluetoothAudioClientInterface::FetchAudioProvider() {
     log::error("aidl is not supported on this platform.");
     return;
   }
+  std::lock_guard<std::mutex> guard(internal_mutex_);
   if (provider_ != nullptr) {
     log::warn("refetch");
   }
@@ -518,15 +522,15 @@ void BluetoothAudioClientInterface::FlushAudioData() {
 }
 
 size_t BluetoothAudioSinkClientInterface::ReadAudioData(uint8_t* p_buf, uint32_t len) {
-  if (!IsValid()) {
-    log::error("BluetoothAudioHal is not valid");
-    return 0;
-  }
   if (p_buf == nullptr || len == 0) {
     return 0;
   }
 
   std::lock_guard<std::mutex> guard(internal_mutex_);
+  if (provider_ == nullptr) {
+    log::error("BluetoothAudioHal is not valid");
+    return 0;
+  }
 
   size_t total_read = 0;
   int timeout_ms = kDefaultDataReadTimeoutMs;
@@ -592,15 +596,15 @@ void BluetoothAudioClientInterface::RenewAudioProviderAndSession() {
 }
 
 size_t BluetoothAudioSourceClientInterface::WriteAudioData(const uint8_t* p_buf, uint32_t len) {
-  if (!IsValid()) {
-    log::error("BluetoothAudioHal is not valid");
-    return 0;
-  }
   if (p_buf == nullptr || len == 0) {
     return 0;
   }
 
   std::lock_guard<std::mutex> guard(internal_mutex_);
+  if (provider_ == nullptr) {
+    log::error("BluetoothAudioHal is not valid");
+    return 0;
+  }
 
   size_t total_written = 0;
   int timeout_ms = kDefaultDataWriteTimeoutMs;

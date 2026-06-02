@@ -57,7 +57,10 @@ BluetoothAudioClientInterface::~BluetoothAudioClientInterface() {
   }
 }
 
-bool BluetoothAudioClientInterface::IsValid() const { return provider_ != nullptr; }
+bool BluetoothAudioClientInterface::IsValid() const {
+  std::lock_guard<std::mutex> guard(internal_mutex_);
+  return provider_ != nullptr;
+}
 
 bool BluetoothAudioClientInterface::is_aidl_available() {
   return AServiceManager_isDeclared(kDefaultAudioProviderFactoryInterface.c_str());
@@ -164,6 +167,7 @@ void BluetoothAudioClientInterface::FetchAudioProvider() {
     log::error("aidl is not supported on this platform.");
     return;
   }
+  std::lock_guard<std::mutex> guard(internal_mutex_);
   if (provider_ != nullptr) {
     log::warn("refetch");
   }
@@ -510,16 +514,15 @@ size_t BluetoothAudioClientInterface::ReadAudioDataExact(uint8_t* buf, size_t le
 }
 
 size_t BluetoothAudioClientInterface::ReadAudioData(uint8_t* p_buf, size_t len) {
-  if (!IsValid()) {
-    log::error("BluetoothAudioHal is not valid");
-    return 0;
-  }
-
   if (p_buf == nullptr || len == 0) {
     return 0;
   }
 
   std::lock_guard<std::mutex> guard(internal_mutex_);
+  if (provider_ == nullptr) {
+    log::error("BluetoothAudioHal is not valid");
+    return 0;
+  }
 
   for (int n = 0; n < 10; n++) {
     if (n > 0) {
