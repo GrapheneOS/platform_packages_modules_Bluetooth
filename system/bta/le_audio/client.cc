@@ -3036,8 +3036,8 @@ public:
       return;
     }
 
-    if (!group->IsAnyDeviceConnected()) {
-      log::info("Group {} is not connected", group_id);
+    if (!group->IsAnyDeviceConnected() && !group->IsAnyDeviceGettingReady()) {
+      log::info("No device ACL connected from group {}.", group_id);
       /* Make sure all devices are in the default BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS */
       group->ApplyReconnectionMode(app_id_);
       return;
@@ -3231,12 +3231,12 @@ public:
       return;
     }
 
-    /* In other disconnect resons we act based on the autoconnect_flag_ */
+    /* In other disconnect reasons we act based on the autoconnect_flag_ */
     if (leAudioDevice->autoconnect_flag_) {
-      if (group->IsAnyDeviceConnected()) {
-        /* If all set is disconnecting, let's give it some time.
-         * If not all get disconnected, and there will be group member
-         * connected we want to put disconnected devices to allow list
+      if (group->IsAnyDeviceConnected() || group->IsAnyDeviceGettingReady()) {
+        /* If any device in the set is still connected or getting ready, let's
+         * give it some time before stack decides to put device into accept list
+         * or start TA reconnection mode for the device.
          */
         scheduleGroupConnectedCheck(leAudioDevice->group_id_);
       } else {
