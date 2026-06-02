@@ -75,8 +75,8 @@ public:
 class McpClientTest : public ::testing::Test {
 public:
   void SetUp() override {
-    com::android::bluetooth::flags::provider_->reset_flags();
-    com::android::bluetooth::flags::provider_->leaudio_peripheral_mcp_link_abstraction_layer(true);
+    com_android_bluetooth_flags_reset_flags();
+    set_com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer(true);
 
     reset_mock_function_count_map();
     mock_callbacks_ = std::make_unique<NiceMock<MockMcpClientCallbacks>>();

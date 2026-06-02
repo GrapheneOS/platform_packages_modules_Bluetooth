@@ -340,7 +340,7 @@ public:
     if (device->service_found) {
       log::debug("Service already discovered, re-registering notifications for {}", device->addr);
       RegisterForNotifications(device);
-      if (com::android::bluetooth::flags::leaudio_peripheral_mcp_link_abstraction_layer()) {
+      if (com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
         ReadInitialState(device);
       }
     } else {
@@ -421,7 +421,7 @@ public:
       return;
     }
 
-    if (!com::android::bluetooth::flags::leaudio_peripheral_mcp_link_abstraction_layer()) {
+    if (!com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
       device->service_found = true;
     }
 
@@ -484,7 +484,7 @@ public:
 
     callbacks_->OnDiscovered(device->addr);
 
-    if (com::android::bluetooth::flags::leaudio_peripheral_mcp_link_abstraction_layer()) {
+    if (com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
       device->service_found = true;
 
       /* Initial state would be read after encryption complete */
