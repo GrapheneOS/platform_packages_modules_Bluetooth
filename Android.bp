@@ -115,6 +115,7 @@ cc_defaults {
 bluetooth_tidy_checks = [
     "-*",
     "misc-*",
+    "modernize-avoid-bind",
 
     // Memory Safety & Bug Prevention
     "bugprone-dangling-handle",
