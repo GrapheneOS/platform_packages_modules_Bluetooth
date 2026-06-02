@@ -18,6 +18,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <chrono>
+
 #include "fuzz/helpers.h"
 #include "hal/fuzz/fuzz_hci_hal.h"
 #include "hci/fuzz/hci_layer_fuzz_client.h"
@@ -75,6 +77,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   fuzzClient.reset();
   hciLayer.reset();
   fuzzHal.reset();
+
+  thread_->GetReactor()->WaitForIdle(std::chrono::milliseconds(100));
+
 
   fake_timerfd_reset();
   return 0;

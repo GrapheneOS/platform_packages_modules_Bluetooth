@@ -18,6 +18,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <chrono>
+
 #include "fuzz/helpers.h"
 #include "hci/acl_manager/acl_manager_classic_impl.h"
 #include "hci/acl_manager/acl_manager_le_impl.h"
@@ -122,6 +124,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     client_handler_.Clear();
     client_handler_.WaitUntilStopped(bluetooth::kHandlerStopTimeout);
   }
+
+  thread_->GetReactor()->WaitForIdle(std::chrono::milliseconds(100));
 
   fake_timerfd_reset();
   return 0;
