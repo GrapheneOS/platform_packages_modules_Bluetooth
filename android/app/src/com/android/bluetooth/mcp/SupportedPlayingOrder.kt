@@ -15,18 +15,18 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.mcp;
+package com.android.bluetooth.mcp
 
 /** Supported playing order definition */
-public final class SupportedPlayingOrder {
-    public static final int SINGLE_ONCE = 0x0001;
-    public static final int SINGLE_REPEAT = 0x0002;
-    public static final int IN_ORDER_ONCE = 0x0004;
-    public static final int IN_ORDER_REPEAT = 0x0008;
-    public static final int OLDEST_ONCE = 0x0010;
-    public static final int OLDEST_REPEAT = 0x0020;
-    public static final int NEWEST_ONCE = 0x0040;
-    public static final int NEWEST_REPEAT = 0x0080;
-    public static final int SHUFFLE_ONCE = 0x0100;
-    public static final int SHUFFLE_REPEAT = 0x0200;
+object SupportedPlayingOrder {
+    const val SINGLE_ONCE = 0x0001
+    const val SINGLE_REPEAT = 0x0002
+    const val IN_ORDER_ONCE = 0x0004
+    const val IN_ORDER_REPEAT = 0x0008
+    const val OLDEST_ONCE = 0x0010
+    const val OLDEST_REPEAT = 0x0020
+    const val NEWEST_ONCE = 0x0040
+    const val NEWEST_REPEAT = 0x0080
+    const val SHUFFLE_ONCE = 0x0100
+    const val SHUFFLE_REPEAT = 0x0200
 }
