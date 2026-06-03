@@ -32,19 +32,16 @@
 
 package com.android.bluetooth.opp;
 
-import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevicePicker;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSocket;
 import android.bluetooth.BluetoothUtils;
 import android.bluetooth.State;
-import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.database.CharArrayBuffer;
 import android.database.ContentObserver;
 import android.database.Cursor;
@@ -201,13 +198,7 @@ public class BluetoothOppService extends ProfileService
     BluetoothOppService(AdapterService adapterService, BluetoothOppPreference oppPreference) {
         super(BluetoothProfile.OPP, adapterService);
 
-        if (Flags.oppRemoveInternalReceiver()) {
-            getAdapterService().registerBluetoothStateCallback(getMainExecutor(), this);
-        } else {
-            IntentFilter filter = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
-            filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-            registerReceiver(mBluetoothReceiver, filter);
-        }
+        getAdapterService().registerBluetoothStateCallback(getMainExecutor(), this);
 
         oppPreference.dump();
 
@@ -438,11 +429,7 @@ public class BluetoothOppService extends ProfileService
                 getContentResolver().unregisterContentObserver(mObserver);
                 mObserver = null;
             }
-            if (Flags.oppRemoveInternalReceiver()) {
-                getAdapterService().unregisterBluetoothStateCallback(this);
-            } else {
-                unregisterReceiver(mBluetoothReceiver);
-            }
+            getAdapterService().unregisterBluetoothStateCallback(this);
         } catch (IllegalArgumentException e) {
             Log.w(TAG, "unregisterReceivers " + e.toString());
         }
@@ -500,58 +487,8 @@ public class BluetoothOppService extends ProfileService
                         + transport.toString());
     }
 
-    private final BroadcastReceiver mBluetoothReceiver =
-            new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    if (Flags.oppRemoveInternalReceiver()) {
-                        throw new IllegalStateException("oppRemoveInternalReceiver is enabled");
-                    }
-                    String action = intent.getAction();
-
-                    if (action.equals(BluetoothAdapter.ACTION_STATE_CHANGED)) {
-                        switch (intent.getIntExtra(
-                                BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
-                            case State.ON -> {
-                                Log.v(TAG, "Bluetooth state changed: STATE_ON");
-                                startListener();
-                                // If this is within a sending process, continue the handle
-                                // logic to display device picker dialog.
-                                synchronized (this) {
-                                    if (BluetoothOppManager.getInstance(context).mSendingFlag) {
-                                        // reset the flags
-                                        BluetoothOppManager.getInstance(context).mSendingFlag =
-                                                false;
-
-                                        Intent in1 =
-                                                new Intent(BluetoothDevicePicker.ACTION_LAUNCH);
-                                        in1.putExtra(BluetoothDevicePicker.EXTRA_NEED_AUTH, false);
-                                        in1.putExtra(
-                                                BluetoothDevicePicker.EXTRA_FILTER_TYPE,
-                                                BluetoothDevicePicker.FILTER_TYPE_TRANSFER);
-                                        in1.putExtra(
-                                                BluetoothDevicePicker.EXTRA_LAUNCH_PACKAGE,
-                                                getPackageName());
-                                        in1.putExtra(
-                                                BluetoothDevicePicker.EXTRA_LAUNCH_CLASS,
-                                                BluetoothOppReceiver.class.getName());
-
-                                        in1.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                        context.startActivity(in1);
-                                    }
-                                }
-                            }
-                            default -> {} // Nothing to do
-                        }
-                    }
-                }
-            };
-
     @Override
     public void onBluetoothStateChange(int prevState, int newState) {
-        if (!Flags.oppRemoveInternalReceiver()) {
-            throw new IllegalStateException("oppRemoveInternalReceiver is not enabled");
-        }
         if (newState != State.ON) {
             return;
         }
