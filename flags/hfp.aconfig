@@ -90,16 +90,6 @@ flag {
 }
 
 flag {
-    name: "hfp_avoid_deadlock"
-    namespace: "bluetooth"
-    description: "do the task outside synchronized to avoid deadlock with Audio Fwk"
-    bug: "462377292"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "hfp_get_codec_api"
     namespace: "bluetooth"
     is_exported: true
