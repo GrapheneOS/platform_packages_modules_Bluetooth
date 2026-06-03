@@ -2800,11 +2800,10 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
     /**
      * Test that HidHostService authorization is managed correctly when the LE Audio connection
-     * policy changes and the headtracker_connection_policy flag is enabled.
+     * policy changes.
      */
     @Test
-    @EnableFlags(Flags.FLAG_HEADTRACKER_CONNECTION_POLICY)
-    public void testHidHostAuthorizationWithConnectionPolicy_flagEnabled() {
+    public void testHidHostAuthorizationWithConnectionPolicy() {
         mService.handleBluetoothEnabled();
         doReturn(CONNECTION_POLICY_UNKNOWN)
                 .when(mAdapterService)
@@ -2827,32 +2826,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         // Setting policy to allowed on a device that has a group re-authorizes HidHostService
         assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_ALLOWED)).isTrue();
         verify(mHidHostService, times(2)).setAndroidHeadTrackerEnabled(mSingleDevice, true);
-    }
-
-    /**
-     * Test that HidHostService authorization is not changed when the LE Audio connection policy
-     * changes and the headtracker_connection_policy flag is disabled.
-     */
-    @Test
-    @DisableFlags(Flags.FLAG_HEADTRACKER_CONNECTION_POLICY)
-    public void testHidHostAuthorizationWithConnectionPolicy_flagDisabled() {
-        mService.handleBluetoothEnabled();
-        doReturn(CONNECTION_POLICY_UNKNOWN)
-                .when(mAdapterService)
-                .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
-
-        // Connects the test device
-        connectTestDevice(mSingleDevice, TEST_GROUP_ID);
-
-        // Ensure that setting policy to forbidden does not touch HidHostService
-        assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_FORBIDDEN))
-                .isTrue();
-
-        // Setting policy to allowed on a device that has a group does not touch HidHostService
-        assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_ALLOWED)).isTrue();
-
-        // Verify HidHostService is never called for authorization changes
-        verify(mHidHostService, never()).setAndroidHeadTrackerEnabled(any(), anyBoolean());
     }
 
     @Test
