@@ -71,13 +71,11 @@ import android.os.UserHandle;
 import android.os.UserManager;
 import android.os.test.TestLooper;
 import android.permission.PermissionManager;
-import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.sysprop.BluetoothProperties;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.TimeProvider;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.server.bluetooth.airplane.AirplaneModeListener;
@@ -1398,7 +1396,6 @@ public class BluetoothManagerServiceTest {
     }
 
     @Test // replaced by BluetoothSupervisorTest.onUserStopping_currentUser_stopsService
-    @EnableFlags(Flags.FLAG_SWITCH_WHEN_CURRENT_USER_STOP)
     public void supervisor__userStop_whenCurrent_emulateSwitch() throws Exception {
         mLooper = new TestLooper(() -> 0L);
         mManagerService =
@@ -1427,7 +1424,6 @@ public class BluetoothManagerServiceTest {
     }
 
     @Test // replaced by BluetoothSupervisorTest.onUserStopping_otherUser_ignored
-    @EnableFlags(Flags.FLAG_SWITCH_WHEN_CURRENT_USER_STOP)
     public void supervisor__userStop_whenNotCurrent_nothingHappen() throws Exception {
         mLooper = new TestLooper(() -> 0L);
         mManagerService =
@@ -1453,7 +1449,6 @@ public class BluetoothManagerServiceTest {
     }
 
     @Test // replaced by BluetoothSupervisorTest.onUserStopping_onForegroundUser_isNotSupported
-    @EnableFlags(Flags.FLAG_SWITCH_WHEN_CURRENT_USER_STOP)
     public void supervisor__foregroundUserStop_whenCurrent_isUnsupported() throws Exception {
         mLooper = new TestLooper(() -> 0L);
         mManagerService =

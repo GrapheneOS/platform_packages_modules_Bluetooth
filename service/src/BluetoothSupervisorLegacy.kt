@@ -23,7 +23,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.UserHandle
 import androidx.annotation.VisibleForTesting
-import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.util.TimeProvider
 import com.android.server.bluetooth.airplane.initialize as initializeAirplaneMode
 import com.android.server.bluetooth.satellite.initialize as initializeSatelliteMode
@@ -102,11 +101,9 @@ class BluetoothSupervisorLegacy(
     override suspend fun onUserSwitching(userHandle: UserHandle) {
         enforceCorrectThread()
         check(initialized) { "Initialize did not happen" }
-        if (Flags.switchWhenCurrentUserStop()) {
-            if (userHandle == currentUser) {
-                Log.d(TAG, "onUserSwitching($userHandle): Nothing to do.")
-                return
-            }
+        if (userHandle == currentUser) {
+            Log.d(TAG, "onUserSwitching($userHandle): Nothing to do.")
+            return
         }
         currentUser = userHandle
         bms.onUserSwitching(userHandle)

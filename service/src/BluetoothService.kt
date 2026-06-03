@@ -136,10 +136,6 @@ class BluetoothService(context: Context) : SystemService(context) {
     }
 
     override fun onUserStopping(user: TargetUser) {
-        if (!Flags.switchWhenCurrentUserStop()) {
-            Log.v(TAG, "onUserStopping($user): Not implemented. Flag Disabled")
-            return
-        }
         Log.v(TAG, "onUserStopping($user)")
         launchOnServerThread { supervisor.onUserStopping(user.userHandle) }
     }
