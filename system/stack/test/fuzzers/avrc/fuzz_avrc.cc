@@ -158,22 +158,22 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
    */
   msg.hdr.ctype = data[0] % 4;
 
-  /* AVRC_Ctrl_ParsResponse handles opcode with AVRC_OP_VENDOR and
-   * AVRC_OP_BROWSE.
-   * We keep AVRC_OP_PASS_THRU to test unhandled opcodes. */
+  /* AVRC_Ctrl_ParsResponse handles opcode with tAVRC_OP::VENDOR and
+   * tAVRC_OP::BROWSE.
+   * We keep tAVRC_OP::PASS_THRU to test unhandled opcodes. */
   switch (data[1] % 3) {
     case 0:
-      msg.hdr.opcode = AVRC_OP_PASS_THRU;
+      msg.hdr.opcode = tAVRC_OP::PASS_THRU;
       msg.pass_thru.p_data = (uint8_t*)&data[2];
       msg.pass_thru.len = size - 2;
       break;
     case 1:
-      msg.hdr.opcode = AVRC_OP_VENDOR;
+      msg.hdr.opcode = tAVRC_OP::VENDOR;
       msg.vendor.p_vendor_data = (uint8_t*)&data[2];
       msg.vendor.vendor_len = size - 2;
       break;
     case 2:
-      msg.hdr.opcode = AVRC_OP_BROWSE;
+      msg.hdr.opcode = tAVRC_OP::BROWSE;
       msg.browse.p_browse_data = (uint8_t*)&data[2];
       msg.browse.browse_len = size - 2;
       break;

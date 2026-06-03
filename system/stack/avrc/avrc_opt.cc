@@ -74,7 +74,7 @@ static BT_HDR* avrc_vendor_msg(tAVRC_MSG_VENDOR* p_msg) {
   p_data = (uint8_t*)(p_cmd + 1) + p_cmd->offset;
   *p_data++ = (p_msg->hdr.ctype & AVRC_CTYPE_MASK);
   *p_data++ = (p_msg->hdr.subunit_type << AVRC_SUBTYPE_SHIFT) | p_msg->hdr.subunit_id;
-  *p_data++ = AVRC_OP_VENDOR;
+  *p_data++ = static_cast<uint8_t>(tAVRC_OP::VENDOR);
   AVRC_CO_ID_TO_BE_STREAM(p_data, p_msg->company_id);
   if (p_msg->vendor_len && p_msg->p_vendor_data) {
     memcpy(p_data, p_msg->p_vendor_data, p_msg->vendor_len);

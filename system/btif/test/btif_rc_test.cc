@@ -439,7 +439,7 @@ TEST_F(BtifRcTest, handle_track_change_notification_response) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_TRACK_CHANGE,
           .param = param,
   };
@@ -460,7 +460,7 @@ TEST_F(BtifRcTest, handle_app_attr_response) {
   tAVRC_LIST_APP_ATTR_RSP app_attr_rsp = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .num_attr = 2,
           .attrs = {AVRC_PLAYER_SETTING_LOW_MENU_EXT, AVRC_PLAYER_SETTING_HIGH_MENU_EXT}};
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_app_attr_response(&meta_msg,
@@ -482,7 +482,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_play_status_changed) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_PLAY_STATUS_CHANGE,
           .param = param,
   };
@@ -504,7 +504,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_evt_track_change) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_TRACK_CHANGE,
           .param = param,
   };
@@ -526,7 +526,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_evt_app_setting_changed) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_APP_SETTING_CHANGE,
           .param = param,
   };
@@ -549,7 +549,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_evt_now_playing) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_NOW_PLAYING_CHANGE,
           .param = param,
   };
@@ -572,7 +572,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_evt_aval_players_change
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_AVAL_PLAYERS_CHANGE,
           .param = param,
   };
@@ -596,7 +596,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_evt_addrs_player_change
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_ADDR_PLAYER_CHANGE,
           .param = param,
   };
@@ -620,7 +620,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_evt_play_pos_change) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_PLAY_POS_CHANGED,
           .param = param,
   };
@@ -642,7 +642,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_evt_uids_change) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_UIDS_CHANGE,
           .param = param,
   };
@@ -668,7 +668,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_default) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_INVALID,
           .param = param,
   };
@@ -695,7 +695,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_changed_play_status_cha
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_PLAY_STATUS_CHANGE,
           .param = param,
   };
@@ -720,7 +720,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_changed_evt_app_setting
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_APP_SETTING_CHANGE,
           .param = param,
   };
@@ -749,7 +749,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_changed_default) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .event_id = AVRC_EVT_INVALID,
           .param = param,
   };
@@ -1140,7 +1140,7 @@ TEST_F(BtifTrackChangeCBTest, handle_get_metadata_attr_response) {
   tAVRC_GET_ATTRS_RSP rsp = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .num_attrs = 0,
           .p_attrs = nullptr,
   };
@@ -1501,7 +1501,7 @@ TEST_F(BtifRcHandlerTest, meta_msg_vendor_rsp_get_caps) {
                           .hdr =
                                   {
                                           .ctype = rsp_payload.get_caps.pdu,
-                                          .opcode = AVRC_OP_VENDOR,
+                                          .opcode = tAVRC_OP::VENDOR,
                                   },
                           .p_vendor_data = (uint8_t*)&rsp_payload,
                   },
@@ -1540,7 +1540,7 @@ TEST_F(BtifRcHandlerTest, meta_msg_vendor_rsp_get_caps_op_browse) {
                           .hdr =
                                   {
                                           .ctype = AVRC_CMD,
-                                          .opcode = AVRC_OP_BROWSE,
+                                          .opcode = tAVRC_OP::BROWSE,
                                   },
                           .p_vendor_data = (uint8_t*)&rsp_payload,
                   },
@@ -1579,7 +1579,7 @@ TEST_F(BtifRcHandlerTest, meta_msg_vendor_rsp_get_caps_op_browse_rsp) {
                           .hdr =
                                   {
                                           .ctype = AVRC_RSP,
-                                          .opcode = AVRC_OP_BROWSE,
+                                          .opcode = tAVRC_OP::BROWSE,
                                   },
                           .p_vendor_data = (uint8_t*)&rsp_payload,
                   },
@@ -1790,7 +1790,7 @@ TEST_F(BtifRcHandlerTest, transaction_timeout_handler_browse) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 2,
-          .opcode = AVRC_OP_BROWSE,
+          .opcode = tAVRC_OP::BROWSE,
           .command = {.browse = {.pdu_id = AVRC_PDU_GET_FOLDER_ITEMS}},
   };
 
@@ -1813,7 +1813,7 @@ TEST_F(BtifRcHandlerTest, transaction_timeout_handler_passthru) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 1,
-          .opcode = AVRC_OP_PASS_THRU,
+          .opcode = tAVRC_OP::PASS_THRU,
           .command = {.passthru = {.rc_id = 1, .key_state = 1, .custom_id = 1}},
   };
 
@@ -1836,7 +1836,7 @@ TEST_F(BtifRcHandlerTest, transaction_timeout_handler_unknown_opcode) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 3,
-          .opcode = AVRC_OP_BROWSE,  // Unknown opcode
+          .opcode = tAVRC_OP::BROWSE,  // Unknown opcode
   };
 
   // Add a transaction. It should NOT be released.
@@ -1861,7 +1861,7 @@ TEST_F(BtifRcHandlerTest, browse_cmd_timeout_handler_change_path) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 1,
-          .opcode = AVRC_OP_BROWSE,
+          .opcode = tAVRC_OP::BROWSE,
           .command = {.browse = {.pdu_id = AVRC_PDU_CHANGE_PATH}},
   };
 
@@ -1880,7 +1880,7 @@ TEST_F(BtifRcHandlerTest, browse_cmd_timeout_handler_set_browsed_player) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 1,
-          .opcode = AVRC_OP_BROWSE,
+          .opcode = tAVRC_OP::BROWSE,
           .command = {.browse = {.pdu_id = AVRC_PDU_SET_BROWSED_PLAYER}},
   };
 
@@ -1897,7 +1897,7 @@ TEST_F(BtifRcHandlerTest, browse_cmd_timeout_handler_get_item_attributes) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 1,
-          .opcode = AVRC_OP_BROWSE,
+          .opcode = tAVRC_OP::BROWSE,
           .command = {.browse = {.pdu_id = AVRC_PDU_GET_ITEM_ATTRIBUTES}},
   };
 
@@ -1918,7 +1918,7 @@ TEST_F(BtifRcHandlerTest, TimeoutPduGetItemAttributes) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 1,
-          .opcode = AVRC_OP_BROWSE,
+          .opcode = tAVRC_OP::BROWSE,
           .command = {.browse = {.pdu_id = AVRC_PDU_GET_ITEM_ATTRIBUTES}},
   };
 
@@ -1938,7 +1938,7 @@ TEST_F(BtifRcHandlerTest, TimeoutOpVendor) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 4,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .command = {.vendor = {.pdu_id = AVRC_PDU_GET_CAPABILITIES,
                                  .event_id = AVRC_EVT_INVALID}},
   };
@@ -2234,7 +2234,7 @@ TEST_F(BtifRcHandlerTest, btif_rc_transaction_timer_timeout_passthru) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 1,
-          .opcode = AVRC_OP_PASS_THRU,
+          .opcode = tAVRC_OP::PASS_THRU,
           .command = {.passthru = {.rc_id = 1, .key_state = 1, .custom_id = 1}},
   };
 
@@ -2309,7 +2309,7 @@ TEST_F(BtifRcTest, btif_rc_get_connected_peer_handle_not_found) {
 
 TEST_F(BtifRcWithCallbacksTest, send_reject_response_test) {
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->send_reject_response(
-          kRcHandle, 1, AVRC_PDU_REGISTER_NOTIFICATION, AVRC_STS_BAD_PARAM, AVRC_OP_VENDOR);
+          kRcHandle, 1, AVRC_PDU_REGISTER_NOTIFICATION, AVRC_STS_BAD_PARAM, tAVRC_OP::VENDOR);
 }
 
 TEST_F(BtifRcHandlerTest, btif_rc_ctrl_upstreams_rsp_cmd_test) {
@@ -2392,7 +2392,7 @@ TEST_F(BtifRcTest, btif_debug_rc_dump_test) {
   transaction->context = {
           .bd_addr = kDeviceAddress,
           .label = 5,
-          .opcode = AVRC_OP_VENDOR,
+          .opcode = tAVRC_OP::VENDOR,
           .command = {.vendor = {.pdu_id = AVRC_PDU_GET_PLAY_STATUS}},
   };
 

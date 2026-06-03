@@ -285,10 +285,10 @@ static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, tAVRC_OP 
   uint8_t* p_data_src = nullptr;
   uint16_t data_len = 0;
 
-  if (opcode == AVRC_OP_VENDOR && p_msg->vendor.p_vendor_data != nullptr) {
+  if (opcode == tAVRC_OP::VENDOR && p_msg->vendor.p_vendor_data != nullptr) {
     p_data_src = p_msg->vendor.p_vendor_data;
     data_len = (uint16_t)p_msg->vendor.vendor_len;
-  } else if (opcode == AVRC_OP_PASS_THRU && p_msg->pass_thru.p_data != nullptr) {
+  } else if (opcode == tAVRC_OP::PASS_THRU && p_msg->pass_thru.p_data != nullptr) {
     p_data_src = p_msg->pass_thru.p_data;
     data_len = (uint16_t)p_msg->pass_thru.len;
   }
@@ -307,9 +307,9 @@ static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, tAVRC_OP 
     memcpy(p_data_dst, p_data_src, data_len);
 
     // Update bta message buffer to point to payload data
-    if (opcode == AVRC_OP_VENDOR) {
+    if (opcode == tAVRC_OP::VENDOR) {
       p_buf->msg.vendor.p_vendor_data = p_data_dst;
-    } else if (opcode == AVRC_OP_PASS_THRU) {
+    } else if (opcode == tAVRC_OP::PASS_THRU) {
       p_buf->msg.pass_thru.p_data = p_data_dst;
     }
   }
@@ -329,7 +329,7 @@ static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, tAVRC_OP 
 static void bta_av_rc_msg_browse_cback(uint8_t handle, uint8_t label, tAVRC_OP opcode,
                                        tAVRC_MSG* p_msg) {
   log::debug("Browse message callback handle:{} opcode={}", handle, opcode);
-  log::assert_that(opcode == AVRC_OP_BROWSE, "Assertion failed: opcode == AVRC_OP_BROWSE");
+  log::assert_that(opcode == tAVRC_OP::BROWSE, "Assertion failed: opcode == tAVRC_OP::BROWSE");
 
   tBTA_AV_RC_MSG* p_buf = (tBTA_AV_RC_MSG*)osi_malloc(sizeof(tBTA_AV_RC_MSG));
 
@@ -835,7 +835,7 @@ void bta_av_rc_free_rsp(tBTA_AV_CB* /* p_cb */, tBTA_AV_DATA* p_data) {
  *
  ******************************************************************************/
 void bta_av_rc_free_browse_msg(tBTA_AV_CB* /* p_cb */, tBTA_AV_DATA* p_data) {
-  if (p_data->rc_msg.opcode == AVRC_OP_BROWSE) {
+  if (p_data->rc_msg.opcode == tAVRC_OP::BROWSE) {
     osi_free_and_reset((void**)&p_data->rc_msg.msg.browse.p_browse_pkt);
   }
 }
@@ -1038,7 +1038,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
 
   log::debug("opcode={}, ctype={:x}", p_data->rc_msg.opcode, p_data->rc_msg.msg.hdr.ctype);
 
-  if (p_data->rc_msg.opcode == AVRC_OP_PASS_THRU) {
+  if (p_data->rc_msg.opcode == tAVRC_OP::PASS_THRU) {
     /* if this is a pass thru command */
     if ((p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_CTRL) ||
         (p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_SPEC_INQ) ||
@@ -1109,7 +1109,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
       p_data->rc_msg.msg.hdr.ctype = AVRC_RSP_REJ;
       AVRC_PassThruRsp(p_data->rc_msg.handle, p_data->rc_msg.label, &p_data->rc_msg.msg.pass_thru);
     }
-  } else if (p_data->rc_msg.opcode == AVRC_OP_VENDOR) {
+  } else if (p_data->rc_msg.opcode == tAVRC_OP::VENDOR) {
     /* else if this is a vendor specific command or response */
     /* set up for callback */
     tBTA_AV_VENDOR vendor = {
@@ -1173,7 +1173,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
       }
       AVRC_VendorRsp(p_data->rc_msg.handle, p_data->rc_msg.label, &p_data->rc_msg.msg.vendor);
     }
-  } else if (p_data->rc_msg.opcode == AVRC_OP_BROWSE) {
+  } else if (p_data->rc_msg.opcode == tAVRC_OP::BROWSE) {
     /* set up for callback */
     av.meta_msg = {
             .rc_handle = p_data->rc_msg.handle,
@@ -1208,7 +1208,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   log::verbose("Send the callback with the event state");
   (*p_cb->p_cback)(evt, &av);
 
-  if (p_data->rc_msg.opcode == AVRC_OP_BROWSE && p_data->rc_msg.msg.browse.p_browse_pkt != NULL) {
+  if (p_data->rc_msg.opcode == tAVRC_OP::BROWSE && p_data->rc_msg.msg.browse.p_browse_pkt != NULL) {
     log::verbose("Browse message event received so free the message buffer");
     bta_av_rc_free_browse_msg(p_cb, p_data);
   }

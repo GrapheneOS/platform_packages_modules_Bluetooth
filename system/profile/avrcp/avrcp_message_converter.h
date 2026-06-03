@@ -73,11 +73,11 @@ public:
     std::vector<uint8_t> data;
 
     switch (m->hdr.opcode) {
-      case AVRC_OP_VENDOR: {
+      case tAVRC_OP::VENDOR: {
         tAVRC_MSG_VENDOR* msg = (tAVRC_MSG_VENDOR*)m;
         data.push_back(m->hdr.ctype);
         data.push_back((m->hdr.subunit_type << 3) | m->hdr.subunit_id);
-        data.push_back(m->hdr.opcode);
+        data.push_back(static_cast<uint8_t>(m->hdr.opcode));
         for (int i = 2; i >= 0; i--) {
           data.push_back((uint8_t)((msg->company_id >> i * 8) & 0xff));
         }
@@ -85,15 +85,15 @@ public:
           data.push_back(msg->p_vendor_data[i]);
         }
       } break;
-      case AVRC_OP_PASS_THRU: {
+      case tAVRC_OP::PASS_THRU: {
         tAVRC_MSG_PASS_THRU* msg = (tAVRC_MSG_PASS_THRU*)m;
         data.push_back(m->hdr.ctype);
         data.push_back((m->hdr.subunit_type << 3) | m->hdr.subunit_id);
-        data.push_back(m->hdr.opcode);
+        data.push_back(static_cast<uint8_t>(m->hdr.opcode));
         data.push_back((msg->state << 7) | msg->op_id);
         data.push_back(0x00);
       } break;
-      case AVRC_OP_BROWSE: {
+      case tAVRC_OP::BROWSE: {
         tAVRC_MSG_BROWSE* msg = (tAVRC_MSG_BROWSE*)m;
         // The first 3 bytes are header bytes that aren't actually in AVRCP
         // packets

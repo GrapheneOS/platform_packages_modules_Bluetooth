@@ -1048,14 +1048,14 @@ void BtifAvEvent::DeepCopy(tBTA_AV_EVT event, const void* p_data, size_t data_le
         tAVRC_MSG* p_msg_src = av_src->meta_msg.p_msg;
         tAVRC_MSG* p_msg_dest = av_dest->meta_msg.p_msg;
 
-        if ((p_msg_src->hdr.opcode == AVRC_OP_VENDOR) &&
+        if ((p_msg_src->hdr.opcode == tAVRC_OP::VENDOR) &&
             (p_msg_src->vendor.p_vendor_data && p_msg_src->vendor.vendor_len)) {
           p_msg_dest->vendor.p_vendor_data =
                   reinterpret_cast<uint8_t*>(osi_calloc(p_msg_src->vendor.vendor_len));
           memcpy(p_msg_dest->vendor.p_vendor_data, p_msg_src->vendor.p_vendor_data,
                  p_msg_src->vendor.vendor_len);
         }
-        if ((p_msg_src->hdr.opcode == AVRC_OP_BROWSE) && p_msg_src->browse.p_browse_data &&
+        if ((p_msg_src->hdr.opcode == tAVRC_OP::BROWSE) && p_msg_src->browse.p_browse_data &&
             p_msg_src->browse.browse_len) {
           p_msg_dest->browse.p_browse_data =
                   reinterpret_cast<uint8_t*>(osi_calloc(p_msg_src->browse.browse_len));
@@ -1078,10 +1078,10 @@ void BtifAvEvent::DeepFree() {
       av->meta_msg.p_data = nullptr;
 
       if (av->meta_msg.p_msg) {
-        if (av->meta_msg.p_msg->hdr.opcode == AVRC_OP_VENDOR) {
+        if (av->meta_msg.p_msg->hdr.opcode == tAVRC_OP::VENDOR) {
           osi_free(av->meta_msg.p_msg->vendor.p_vendor_data);
         }
-        if (av->meta_msg.p_msg->hdr.opcode == AVRC_OP_BROWSE) {
+        if (av->meta_msg.p_msg->hdr.opcode == tAVRC_OP::BROWSE) {
           osi_free(av->meta_msg.p_msg->browse.p_browse_data);
         }
         osi_free(av->meta_msg.p_msg);

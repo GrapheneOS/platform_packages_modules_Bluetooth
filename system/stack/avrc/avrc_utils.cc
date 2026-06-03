@@ -192,17 +192,14 @@ tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS_THRU* p_msg, uint16_t* p_vendor_uni
   return status;
 }
 
-/*******************************************************************************
+/**
+ * Determines the AVRCP opcode associated with a given PDU.
  *
- * Function         avrc_opcode_from_pdu
- *
- * Description      This function returns the opcode of the given pdu
- *
- * Returns          AVRC_OP_VENDOR, AVRC_OP_PASS_THRU or AVRC_OP_BROWSE
- *
- ******************************************************************************/
+ * @param pdu The PDU ID to map to an opcode.
+ * @return The corresponding tAVRC_OP (VENDOR, PASS_THRU, or BROWSE).
+ */
 tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu) {
-  tAVRC_OP opcode = AVRC_OP_VENDOR;
+  tAVRC_OP opcode = tAVRC_OP::VENDOR;
 
   switch (pdu) {
     case AVRC_PDU_SET_BROWSED_PLAYER:
@@ -212,16 +209,16 @@ tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu) {
     case AVRC_PDU_SEARCH:
     case AVRC_PDU_GENERAL_REJECT:
     case AVRC_PDU_GET_TOTAL_NUM_OF_ITEMS:
-      opcode = AVRC_OP_BROWSE;
+      opcode = tAVRC_OP::BROWSE;
       break;
 
     case AVRC_PDU_NEXT_GROUP:
-    case AVRC_PDU_PREV_GROUP: /* pass thru */
-      opcode = AVRC_OP_PASS_THRU;
+    case AVRC_PDU_PREV_GROUP:
+      opcode = tAVRC_OP::PASS_THRU;
       break;
 
-    default: /* vendor */
-      opcode = AVRC_OP_VENDOR;
+    default:
+      opcode = tAVRC_OP::VENDOR;
       break;
   }
 

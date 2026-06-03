@@ -722,7 +722,7 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
         log::verbose("company_id:0x{:x} len:{} handle:{}", p_data->meta_msg.company_id,
                      p_data->meta_msg.len, p_data->meta_msg.rc_handle);
         switch (p_data->meta_msg.p_msg->hdr.opcode) {
-          case AVRC_OP_VENDOR:
+          case tAVRC_OP::VENDOR:
             if ((p_data->meta_msg.code >= AVRC_RSP_NOT_IMPL) &&
                 (p_data->meta_msg.code <= AVRC_RSP_INTERIM)) {
               /* Its a response */
@@ -733,7 +733,7 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
             }
             break;
 
-          case AVRC_OP_BROWSE:
+          case tAVRC_OP::BROWSE:
             if (p_data->meta_msg.p_msg->hdr.ctype == AVRC_CMD) {
               handle_avk_rc_metamsg_cmd(&(p_data->meta_msg));
             } else if (p_data->meta_msg.p_msg->hdr.ctype == AVRC_RSP) {
@@ -988,7 +988,7 @@ static BtStatus build_and_send_vendor_cmd(tAVRC_COMMAND* avrc_cmd, tBTA_AV_CODE 
   rc_transaction_t* p_transaction = nullptr;
   rc_transaction_context_t context = {.bd_addr = p_dev->bd_addr,
                                       .label = MAX_LABEL,
-                                      .opcode = AVRC_OP_VENDOR,
+                                      .opcode = tAVRC_OP::VENDOR,
                                       .command = {.vendor = {avrc_cmd->pdu, AVRC_EVT_INVALID}}};
 
   // Set the event ID in the context if this is a notification registration
@@ -1038,7 +1038,7 @@ static BtStatus build_and_send_browsing_cmd(tAVRC_COMMAND* avrc_cmd, btif_rc_dev
   rc_transaction_t* p_transaction = nullptr;
   rc_transaction_context_t context = {.bd_addr = p_dev->bd_addr,
                                       .label = MAX_LABEL,
-                                      .opcode = AVRC_OP_BROWSE,
+                                      .opcode = tAVRC_OP::BROWSE,
                                       .command = {.browse = {avrc_cmd->pdu}}};
 
   BtStatus tran_status = get_transaction(p_dev, context, &p_transaction);
@@ -2247,8 +2247,8 @@ static void handle_avk_rc_metamsg_rsp(tBTA_AV_META_MSG* pmeta_msg) {
     return;
   }
   status = AVRC_Ctrl_ParsResponse(pmeta_msg->p_msg, &avrc_response, scratch_buf, &buf_len);
-  if ((AVRC_OP_VENDOR == pmeta_msg->p_msg->hdr.opcode) && (pmeta_msg->code >= AVRC_RSP_NOT_IMPL) &&
-      (pmeta_msg->code <= AVRC_RSP_INTERIM)) {
+  if ((tAVRC_OP::VENDOR == pmeta_msg->p_msg->hdr.opcode) &&
+      (pmeta_msg->code >= AVRC_RSP_NOT_IMPL) && (pmeta_msg->code <= AVRC_RSP_INTERIM)) {
     log::verbose("parse status {} pdu = {} rsp_status = {}", status, avrc_response.pdu,
                  pmeta_msg->p_msg->vendor.hdr.ctype);
 
@@ -2302,8 +2302,8 @@ static void handle_avk_rc_metamsg_rsp(tBTA_AV_META_MSG* pmeta_msg) {
         handle_set_addressed_player_response(pmeta_msg, &avrc_response.rsp);
         break;
     }
-  } else if (AVRC_OP_BROWSE == pmeta_msg->p_msg->hdr.opcode) {
-    log::verbose("AVRC_OP_BROWSE pdu {}", avrc_response.pdu);
+  } else if (tAVRC_OP::BROWSE == pmeta_msg->p_msg->hdr.opcode) {
+    log::verbose("tAVRC_OP::BROWSE pdu {}", avrc_response.pdu);
     /* check what kind of command it is for browsing */
     switch (avrc_response.pdu) {
       case AVRC_PDU_GET_FOLDER_ITEMS:
@@ -2344,7 +2344,7 @@ static void handle_avk_rc_metamsg_cmd(tBTA_AV_META_MSG* pmeta_msg) {
 
   log::verbose("opcode: {} rsp_code: {}", pmeta_msg->p_msg->hdr.opcode, pmeta_msg->code);
   tAVRC_STS status = AVRC_Ctrl_ParsCommand(pmeta_msg->p_msg, &avrc_cmd);
-  if ((AVRC_OP_VENDOR == pmeta_msg->p_msg->hdr.opcode) && (pmeta_msg->code <= AVRC_CMD_GEN_INQ)) {
+  if ((tAVRC_OP::VENDOR == pmeta_msg->p_msg->hdr.opcode) && (pmeta_msg->code <= AVRC_CMD_GEN_INQ)) {
     log::verbose("Received vendor command.code {}, PDU {} label {}", pmeta_msg->code, avrc_cmd.pdu,
                  pmeta_msg->label);
 
@@ -2456,7 +2456,7 @@ static BtStatus getcapabilities_cmd(uint8_t cap_id, btif_rc_device_cb_t* p_dev) 
   CHECK_RC_CONNECTED(p_dev);
 
   tAVRC_COMMAND avrc_cmd = {0};
-  avrc_cmd.get_caps.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.get_caps.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.get_caps.capability_id = cap_id;
   avrc_cmd.get_caps.pdu = AVRC_PDU_GET_CAPABILITIES;
   avrc_cmd.get_caps.status = AVRC_STS_NO_ERROR;
@@ -2478,7 +2478,7 @@ static BtStatus list_player_app_setting_attrib_cmd(btif_rc_device_cb_t* p_dev) {
   CHECK_RC_CONNECTED(p_dev);
 
   tAVRC_COMMAND avrc_cmd = {0};
-  avrc_cmd.list_app_attr.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.list_app_attr.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.list_app_attr.pdu = AVRC_PDU_LIST_PLAYER_APP_ATTR;
   avrc_cmd.list_app_attr.status = AVRC_STS_NO_ERROR;
 
@@ -2500,7 +2500,7 @@ static BtStatus list_player_app_setting_value_cmd(uint8_t attrib_id, btif_rc_dev
 
   tAVRC_COMMAND avrc_cmd = {0};
   avrc_cmd.list_app_values.attr_id = attrib_id;
-  avrc_cmd.list_app_values.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.list_app_values.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.list_app_values.pdu = AVRC_PDU_LIST_PLAYER_APP_VALUES;
   avrc_cmd.list_app_values.status = AVRC_STS_NO_ERROR;
 
@@ -2522,7 +2522,7 @@ static BtStatus get_player_app_setting_cmd(uint8_t num_attrib, uint8_t* attrib_i
   CHECK_RC_CONNECTED(p_dev);
 
   tAVRC_COMMAND avrc_cmd = {0};
-  avrc_cmd.get_cur_app_val.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.get_cur_app_val.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.get_cur_app_val.status = AVRC_STS_NO_ERROR;
   avrc_cmd.get_cur_app_val.num_attr = num_attrib;
   avrc_cmd.get_cur_app_val.pdu = AVRC_PDU_GET_CUR_PLAYER_APP_VALUE;
@@ -2801,7 +2801,7 @@ static BtStatus change_player_app_setting(const RawAddress& bd_addr, uint8_t num
   CHECK_RC_CONNECTED(p_dev);
 
   tAVRC_COMMAND avrc_cmd = {0};
-  avrc_cmd.set_app_val.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.set_app_val.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.set_app_val.status = AVRC_STS_NO_ERROR;
   avrc_cmd.set_app_val.num_val = num_attrib;
   avrc_cmd.set_app_val.pdu = AVRC_PDU_SET_PLAYER_APP_VALUE;
@@ -2841,7 +2841,7 @@ static BtStatus play_item_cmd(const RawAddress& bd_addr, uint8_t scope, uint8_t*
 
   tAVRC_COMMAND avrc_cmd = {0};
   avrc_cmd.pdu = AVRC_PDU_PLAY_ITEM;
-  avrc_cmd.play_item.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.play_item.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.play_item.status = AVRC_STS_NO_ERROR;
   avrc_cmd.play_item.scope = scope;
   memcpy(avrc_cmd.play_item.uid, uid, AVRC_UID_SIZE);
@@ -2866,7 +2866,7 @@ static BtStatus get_player_app_setting_attr_text_cmd(uint8_t* attrs, uint8_t num
 
   tAVRC_COMMAND avrc_cmd = {0};
   avrc_cmd.pdu = AVRC_PDU_GET_PLAYER_APP_ATTR_TEXT;
-  avrc_cmd.get_app_attr_txt.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.get_app_attr_txt.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.get_app_attr_txt.num_attr = num_attrs;
 
   for (int count = 0; count < num_attrs; count++) {
@@ -2892,7 +2892,7 @@ static BtStatus get_player_app_setting_value_text_cmd(uint8_t* vals, uint8_t num
 
   tAVRC_COMMAND avrc_cmd = {0};
   avrc_cmd.pdu = AVRC_PDU_GET_PLAYER_APP_VALUE_TEXT;
-  avrc_cmd.get_app_val_txt.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.get_app_val_txt.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.get_app_val_txt.num_val = num_vals;
 
   for (int count = 0; count < num_vals; count++) {
@@ -2917,7 +2917,7 @@ static BtStatus register_notification_cmd(tAVRC_EVT event_id, uint32_t event_val
   CHECK_RC_CONNECTED(p_dev);
 
   tAVRC_COMMAND avrc_cmd = {0};
-  avrc_cmd.reg_notif.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.reg_notif.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.reg_notif.status = AVRC_STS_NO_ERROR;
   avrc_cmd.reg_notif.event_id = event_id;
   avrc_cmd.reg_notif.pdu = AVRC_PDU_REGISTER_NOTIFICATION;
@@ -2966,7 +2966,7 @@ static BtStatus get_element_attribute_cmd(uint8_t num_attribute, const uint32_t*
   log::verbose("num_attribute: {} attribute_id: {}", num_attribute, p_attr_ids[0]);
   CHECK_RC_CONNECTED(p_dev);
   tAVRC_COMMAND avrc_cmd = {0};
-  avrc_cmd.get_elem_attrs.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.get_elem_attrs.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.get_elem_attrs.status = AVRC_STS_NO_ERROR;
   avrc_cmd.get_elem_attrs.num_attr = num_attribute;
   avrc_cmd.get_elem_attrs.pdu = AVRC_PDU_GET_ELEMENT_ATTR;
@@ -2991,7 +2991,7 @@ static BtStatus get_play_status_cmd(btif_rc_device_cb_t* p_dev) {
   CHECK_RC_CONNECTED(p_dev);
 
   tAVRC_COMMAND avrc_cmd = {0};
-  avrc_cmd.get_play_status.opcode = AVRC_OP_VENDOR;
+  avrc_cmd.get_play_status.opcode = tAVRC_OP::VENDOR;
   avrc_cmd.get_play_status.pdu = AVRC_PDU_GET_PLAY_STATUS;
   avrc_cmd.get_play_status.status = AVRC_STS_NO_ERROR;
 
@@ -3017,7 +3017,7 @@ static BtStatus set_volume_rsp(const RawAddress& bd_addr, bool accept, uint8_t a
 
   log::verbose("abs_vol: {}", abs_vol);
 
-  avrc_rsp.volume.opcode = AVRC_OP_VENDOR;
+  avrc_rsp.volume.opcode = tAVRC_OP::VENDOR;
   avrc_rsp.volume.pdu = AVRC_PDU_SET_ABSOLUTE_VOLUME;
   if (accept) {
     avrc_rsp.volume.status = AVRC_STS_NO_ERROR;
@@ -3067,7 +3067,7 @@ static BtStatus volume_change_notification_rsp(const RawAddress& bd_addr,
 
   CHECK_RC_CONNECTED(p_dev);
 
-  avrc_rsp.reg_notif.opcode = AVRC_OP_VENDOR;
+  avrc_rsp.reg_notif.opcode = tAVRC_OP::VENDOR;
   avrc_rsp.reg_notif.pdu = AVRC_PDU_REGISTER_NOTIFICATION;
   if (rsp_type != BTRC_NOTIFICATION_TYPE_NOT_IMPLEMENTED) {
     // BTRC_NOTIFICATION_TYPE_INTERIM and BTRC_NOTIFICATION_TYPE_CHANGED
@@ -3131,7 +3131,7 @@ static BtStatus send_groupnavigation_cmd(const RawAddress& bd_addr, uint8_t key_
     rc_transaction_context_t context = {
             .bd_addr = p_dev->bd_addr,
             .label = MAX_LABEL,
-            .opcode = AVRC_OP_PASS_THRU,
+            .opcode = tAVRC_OP::PASS_THRU,
             .command = {.passthru = {AVRC_ID_VENDOR, key_state, key_code}}};
     BtStatus tran_status = get_transaction(p_dev, context, &p_transaction);
     if (tran_status && (nullptr != p_transaction)) {
@@ -3181,7 +3181,7 @@ static BtStatus send_passthrough_cmd(const RawAddress& bd_addr, uint8_t key_code
     rc_transaction_context_t context = {
             .bd_addr = p_dev->bd_addr,
             .label = MAX_LABEL,
-            .opcode = AVRC_OP_PASS_THRU,
+            .opcode = tAVRC_OP::PASS_THRU,
             .command = {.passthru = {AVRC_ID_VENDOR, key_state, key_code}}};
     BtStatus tran_status = get_transaction(p_dev, context, &p_transaction);
     if (tran_status && nullptr != p_transaction) {
@@ -3260,7 +3260,7 @@ static void initialize_transaction(btif_rc_device_cb_t* p_dev, uint8_t lbl) {
                     {
                             .bd_addr = RawAddress::kEmpty,
                             .label = MAX_LABEL,
-                            .opcode = AVRC_OP_INVALID,
+                            .opcode = tAVRC_OP::INVALID,
                             .command = {},
                     },
             .timer = nullptr,
@@ -3419,21 +3419,23 @@ static std::string dump_transaction(const rc_transaction_t* const transaction) {
 
   rc_transaction_context_t context = transaction->context;
   ss << " context=(";
-  uint8_t opcode_id = context.opcode;
+  tAVRC_OP opcode_id = context.opcode;
   ss << "opcode=" << dump_rc_opcode(opcode_id);
   switch (opcode_id) {
-    case AVRC_OP_VENDOR:
+    case tAVRC_OP::VENDOR:
       ss << " pdu_id=" << dump_rc_pdu(context.command.vendor.pdu_id);
       if (context.command.vendor.pdu_id == AVRC_PDU_REGISTER_NOTIFICATION) {
         ss << " event_id=" << dump_rc_notification_event_id(context.command.vendor.event_id);
       }
       break;
-    case AVRC_OP_BROWSE:
+    case tAVRC_OP::BROWSE:
       ss << " pdu_id=" << dump_rc_pdu(context.command.browse.pdu_id);
       break;
-    case AVRC_OP_PASS_THRU:
+    case tAVRC_OP::PASS_THRU:
       ss << " rc_id=" << static_cast<int>(context.command.passthru.rc_id);
       ss << " key_state=" << static_cast<int>(context.command.passthru.key_state);
+      break;
+    default:
       break;
   }
   ss << ")";
@@ -3629,13 +3631,13 @@ static void btif_rc_transaction_timeout_handler(uint16_t /* event */, char* data
 
   uint8_t label = p_context->label;
   switch (p_context->opcode) {
-    case AVRC_OP_VENDOR:
+    case tAVRC_OP::VENDOR:
       vendor_cmd_timeout_handler(p_dev, label, &(p_context->command.vendor));
       break;
-    case AVRC_OP_BROWSE:
+    case tAVRC_OP::BROWSE:
       browse_cmd_timeout_handler(p_dev, label, &(p_context->command.browse));
       break;
-    case AVRC_OP_PASS_THRU:
+    case tAVRC_OP::PASS_THRU:
       passthru_cmd_timeout_handler(p_dev, label, &(p_context->command.passthru));
       break;
     default:
