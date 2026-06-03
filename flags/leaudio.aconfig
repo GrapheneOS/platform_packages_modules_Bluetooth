@@ -282,16 +282,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_broadcast_always_clear_notified_flags"
-    namespace: "bluetooth"
-    description: "Clear notified flags on each start searching for sources"
-    bug: "484860097"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_always_use_peer_metadata_on_reconnect"
     namespace: "bluetooth"
     description: "Always use peer metadata on reconnect"

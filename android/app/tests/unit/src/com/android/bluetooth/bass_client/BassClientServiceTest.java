@@ -4676,7 +4676,6 @@ public class BassClientServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_CLEAR_NOTIFIED_FLAGS)
     public void testStartSearchingForSources_ClearNotifiedFlags_WhenAlreadySearching()
             throws RemoteException {
         prepareConnectedDeviceGroup();
