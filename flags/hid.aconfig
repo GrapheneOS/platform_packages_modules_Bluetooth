@@ -61,16 +61,6 @@ flag {
     }
 }
 flag {
-    name: "hid_default_preferred_transport"
-    namespace: "bluetooth"
-    description: "Link default HID preferred transport to LE Audio system property"
-    bug: "467386258"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "ignore_duplicate_hid_connect_request"
     namespace: "bluetooth"
     description: "Ignore duplicate HID connection requests"

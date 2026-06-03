@@ -677,8 +677,7 @@ public class HidHostService extends ConnectableProfile {
 
         // Set default preferred transport to LE if the device supports both HID and Headtracker and
         // LE Audio is enabled for the device.
-        if (Flags.hidDefaultPreferredTransport()
-                && inputDevice.mSelectedTransport == TRANSPORT_AUTO) {
+        if (inputDevice.mSelectedTransport == TRANSPORT_AUTO) {
             final ParcelUuid[] uuids = getAdapterService().getRemoteUuids(device);
             boolean hidSupported = Util.arrayContains(uuids, BluetoothUuid.HID);
             boolean headtrackerSupported =
