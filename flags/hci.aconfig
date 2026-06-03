@@ -16,6 +16,9 @@ flag {
     namespace: "bluetooth"
     description: "LE Read All Supported Features command support"
     bug: "517929277"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
 
 flag {
