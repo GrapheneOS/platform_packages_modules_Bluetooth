@@ -32,16 +32,6 @@ flag {
 }
 
 flag {
-    name: "call_end_codec_negotiation"
-    namespace: "bluetooth"
-    description: "Close SCO when end call during codec negotiation"
-    bug: "461739981"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "deprecate_connect_audio"
     namespace: "bluetooth"
     is_exported: true
