@@ -73,7 +73,6 @@ import android.os.UserManager;
 import android.provider.Settings;
 import android.sysprop.BluetoothProperties;
 
-import com.android.bluetooth.beta.flags.Flags;
 import com.android.bluetooth.util.Text;
 import com.android.bluetooth.util.TimeProvider;
 import com.android.internal.annotations.VisibleForTesting;
@@ -1447,10 +1446,6 @@ public class BluetoothManagerService {
     }
 
     private void bindToAdapterService() {
-        if (!Flags.systemServerSkipRolePermissionListener()) {
-            old_handleEnable();
-            return;
-        }
         requireNonNull(mUser, "There is no user to start for");
 
         if (mAdapter != null) {
@@ -1474,68 +1469,6 @@ public class BluetoothManagerService {
         mLastBindingTime = Instant.now();
         if (!mContext.bindServiceAsUser(intent, mConnection, bindFlags, mUser)) {
             Log.e(TAG, "bindToAdapterService: Fail to bind intent=" + intent);
-            mContext.unbindService(mConnection);
-            addCrashLog();
-            mActiveLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false);
-            bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
-            return;
-        }
-
-        // Leave more time to bind to Bluetooth if the boot is not completed
-        var delay = mIsBootCompleted ? TIMEOUT_BIND : TIMEOUT_BIND.multipliedBy(20);
-        sendMessageDelayed(MESSAGE_TIMEOUT_BIND, delay);
-    }
-
-    private void old_handleEnable() {
-        if (Flags.systemServerSkipRolePermissionListener()) {
-            throw new IllegalStateException("Invalid when flag is enabled");
-        }
-        if (mAdapter != null) {
-            Log.w(TAG, "handleEnable: Adapter already created");
-            return;
-        } else if (isBinding()) {
-            Log.w(TAG, "handleEnable: Binding in progress");
-            return;
-        }
-
-        bluetoothStateChangeHandler(State.OFF, State.BLE_TURNING_ON);
-        mLastBindingTime = Instant.now(); // Lie to prevent crash in dump
-        RolePermissionListener.registerForUser(
-                mLooper, mUserContext, mUser, this::old_onRoleGranted);
-    }
-
-    private Unit old_onRoleGranted() {
-        if (Flags.systemServerSkipRolePermissionListener()) {
-            throw new IllegalStateException("Invalid when flag is enabled");
-        }
-        if (!(mEnableExternal || mBleAppManager.isBleAppPresent())) {
-            Log.w(TAG, "onRoleGranted: external=" + mEnableExternal + " ble=" + mBleAppManager);
-            bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
-        } else if (mAdapter != null) {
-            Log.w(TAG, "onRoleGranted: Adapter already created");
-        } else if (isBinding()) {
-            Log.w(TAG, "onRoleGranted: Binding in progress");
-        } else {
-            old_bindToAdapter();
-        }
-        return Unit.INSTANCE;
-    }
-
-    private void old_bindToAdapter() {
-        if (Flags.systemServerSkipRolePermissionListener()) {
-            throw new IllegalStateException("Invalid when flag is enabled");
-        }
-        requireNonNull(mUser, "There is no user to start for");
-        int flags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
-        Intent intent = new Intent(IAdapter.class.getName());
-        intent.putExtra(EXTRA_LOCAL_NAME, mName);
-        intent.putExtra(EXTRA_LOCAL_HCI_INSTANCE_NAME, mHciInstanceName);
-        intent.setComponent(mBluetoothComponent.getComponentName());
-
-        Log.d(TAG, "Start binding to the Bluetooth service with intent=" + intent);
-        mLastBindingTime = Instant.now();
-        if (!mContext.bindServiceAsUser(intent, mConnection, flags, mUser)) {
-            Log.e(TAG, "Fail to bind intent=" + intent);
             mContext.unbindService(mConnection);
             addCrashLog();
             mActiveLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false);

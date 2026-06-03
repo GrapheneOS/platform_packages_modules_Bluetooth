@@ -114,9 +114,7 @@ public class BluetoothManagerServiceTest {
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
-        return FlagsWrapper.progressionOf(
-                com.android.bluetooth.beta.flags.Flags
-                        .FLAG_SYSTEM_SERVER_SKIP_ROLE_PERMISSION_LISTENER);
+        return FlagsWrapper.progressionOf();
     }
 
     private static final UserHandle DEFAULT_USER = UserHandle.of(42);
@@ -221,12 +219,6 @@ public class BluetoothManagerServiceTest {
                         })
                 .when(mBinder)
                 .linkToDeath(any(), anyInt());
-
-        if (!com.android.bluetooth.beta.flags.Flags.systemServerSkipRolePermissionListener()) {
-            // Delete when the flag is rolled out
-            doReturn(List.of("Foo")).when(mRoleManager).getRoleHolders(any());
-            doReturn(mRoleManager).when(mContext).getSystemService(RoleManager.class);
-        }
 
         doReturn(BluetoothManagerServiceTest.class.getSimpleName()).when(mContext).getPackageName();
         doReturn(mContext).when(mContext).createContextAsUser(any(), anyInt());
