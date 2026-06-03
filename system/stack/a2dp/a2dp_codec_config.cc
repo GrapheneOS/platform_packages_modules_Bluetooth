@@ -1546,14 +1546,14 @@ btav_a2dp_codec_index_t A2DP_SinkCodecIndex(const uint8_t* p_codec_info) {
   return BTAV_A2DP_CODEC_INDEX_MAX;
 }
 
-const char* A2DP_CodecIndexStr(btav_a2dp_codec_index_t codec_index) {
+std::string A2DP_CodecIndexStr(btav_a2dp_codec_index_t codec_index) {
   if ((codec_index >= BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MIN &&
        codec_index < BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MAX) ||
       (codec_index >= BTAV_A2DP_CODEC_INDEX_SINK_EXT_MIN &&
        codec_index < BTAV_A2DP_CODEC_INDEX_SINK_EXT_MAX)) {
     auto codec_index_str = bluetooth::audio::a2dp::provider::codec_index_str(codec_index);
     if (codec_index_str.has_value()) {
-      return codec_index_str.value();
+      return std::string(codec_index_str.value());
     }
   }
 
