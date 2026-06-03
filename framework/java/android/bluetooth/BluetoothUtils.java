@@ -338,8 +338,8 @@ public final class BluetoothUtils {
      * Execute the callback without UID / PID information
      *
      * @deprecated Must use {@link #executeFromBinder(Executor, Runnable)} as per API guidelines
-     * @hide
      */
+    @Hide
     @Deprecated
     public static void executeFromBinder(@NonNull Runnable callback) {
         final long identity = Binder.clearCallingIdentity();
