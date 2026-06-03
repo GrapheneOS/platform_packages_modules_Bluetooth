@@ -471,14 +471,21 @@ cc_test {
         "libgmock",
     ],
     sanitize: {
-        address: true,
         misc_undefined: ["bounds"],
     },
     target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
         android: {
             static_libs: [
                 "libPlatformProperties",
             ],
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
         },
     },
 }
@@ -533,9 +540,20 @@ cc_test {
         "libgmock",
         "libosi",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -580,9 +598,20 @@ cc_test {
         "libgmock",
         "libosi",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -648,9 +677,20 @@ cc_test {
         "libosi",
         "server_configurable_flags",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1230,16 +1270,21 @@ cc_test {
             static_libs: [
                 "libPlatformProperties",
             ],
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
         },
         host: {
             static_libs: [
                 "libbinder_ndk",
             ],
+            sanitize: {
+                address: true,
+            },
         },
     },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1302,9 +1347,20 @@ cc_test {
         "liblc3",
         "libosi",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1453,9 +1509,20 @@ cc_test {
         "libosi_stub",
         "server_configurable_flags",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1517,9 +1584,20 @@ cc_test {
         "libgmock",
         "server_configurable_flags",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1583,9 +1661,20 @@ cc_test {
         "libosi_fake",
     ],
     header_libs: ["libbluetooth_headers"],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1653,9 +1742,20 @@ cc_test {
         "libgmock",
         "libosi_fake",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1714,9 +1814,20 @@ cc_test {
         "libgmock",
         "libosi_fake",
     ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
@@ -1763,9 +1874,20 @@ cc_test {
         "libbluetooth_headers",
     ],
 
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+        android: {
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+    },
     sanitize: {
         scs: true,
-        address: true,
         all_undefined: true,
         integer_overflow: true,
         diag: {
