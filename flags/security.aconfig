@@ -42,16 +42,6 @@ flag {
 }
 
 flag {
-    name: "prevent_jw_auto_accept"
-    namespace: "bluetooth"
-    description: "LE Just Works pairing must not be auto-approved even if the local IO capabilities are limited"
-    bug: "459944706"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "local_pin_key_type"
     namespace: "bluetooth"
     description: "Android Bluetooth must not set local pin key type to fixed for BR/EDR legacy pairing"
