@@ -1,12 +1,2 @@
 package: "com.android.bluetooth.flags"
 container: "com.android.bt"
-
-flag {
-    name: "broadcast_uuids_from_main_looper"
-    namespace: "bluetooth"
-    description: "Broadcast service discovery results from main looper"
-    bug: "462533972"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}

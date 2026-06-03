@@ -998,7 +998,6 @@ public class RemoteDevicesTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void testTriggerUuidNotification() {
         // Make sure that the device is in the remote devices list
         mRemoteDevices.addDeviceProperties(Util.getByteAddress(mDevice), mDevice.getAddressType());
@@ -1020,7 +1019,6 @@ public class RemoteDevicesTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void devicePropertyChangedCallback_withUuids_doesNotCallUuidsUpdatedTwice() {
         final int serviceDiscoveryTimeoutMs = RemoteDevices.SERVICE_DISCOVERY_TIMEOUT_MS;
 
@@ -1050,7 +1048,6 @@ public class RemoteDevicesTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void devicePropertyChangedCallback_withoutUuids_callsUuidsUpdatedOnTimeout() {
         final int serviceDiscoveryTimeoutMs = RemoteDevices.SERVICE_DISCOVERY_TIMEOUT_MS;
 

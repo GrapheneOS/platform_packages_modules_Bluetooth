@@ -1059,7 +1059,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateOn_broadcastsIntent() {
         doEnable(false); // State will be STATE_ON
 
@@ -1074,7 +1073,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateOn_fails_broadcastsIntent() {
         doEnable(false); // State will be STATE_ON
 
@@ -1089,7 +1087,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateBleOn_doesNotBroadcastIntent() {
         offToBleOn(); // State will be STATE_BLE_ON
 
@@ -1102,7 +1099,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateBleTurningOn_doesNotBroadcastIntent() {
         mAdapter.offToBleOn();
         syncHandler(0); // `init` need to be run first
@@ -1122,7 +1118,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateTurningOn_doesNotBroadcastIntent() {
         offToBleOn(); // State will be STATE_BLE_ON
 
@@ -1140,7 +1135,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateOff_dropsUpdate() {
         ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
         mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
@@ -1151,7 +1145,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateTurningOff_dropsUpdate() {
         doEnable(false); // State will be STATE_ON
 
@@ -1169,7 +1162,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateBleTurningOff_dropsUpdate() {
         offToBleOn(); // State will be STATE_BLE_ON
 

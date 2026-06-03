@@ -3213,18 +3213,11 @@ public class AdapterService extends Service {
         }
     }
 
-    // TODO (b/462533972): Make it private once flag broadcast_uuids_from_main_looper is shipped.
-    public void serviceDiscoveryNotificationToBondStateMachine(BluetoothDevice device) {
+    private void serviceDiscoveryNotificationToBondStateMachine(BluetoothDevice device) {
         if (Flags.pairingDecoupled()) {
             return;
         }
-        if (Flags.broadcastUuidsFromMainLooper()) {
-            mBondStateMachine.dispatchMessage(BondStateMachine.MESSAGE_UUID_UPDATE, device);
-        } else {
-            Message msg =
-                    mBondStateMachine.obtainMessage(BondStateMachine.MESSAGE_UUID_UPDATE, device);
-            mBondStateMachine.sendMessage(msg);
-        }
+        mBondStateMachine.dispatchMessage(BondStateMachine.MESSAGE_UUID_UPDATE, device);
     }
 
     /**
