@@ -401,7 +401,7 @@ void smp_send_enc_info(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
 
   if ((p_cb->peer_auth_req & SMP_AUTH_BOND) && (p_cb->loc_auth_req & SMP_AUTH_BOND)) {
     get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_LENC, le_key,
-                                                         true);
+                                                     true);
   }
   smp_key_distribution(p_cb, NULL);
 }
@@ -419,7 +419,7 @@ void smp_send_id_info(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
 
   if ((p_cb->peer_auth_req & SMP_AUTH_BOND) && (p_cb->loc_auth_req & SMP_AUTH_BOND)) {
     get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_LID,
-                                                         tBTM_LE_KEY_VALUE{}, true);
+                                                     tBTM_LE_KEY_VALUE{}, true);
   }
 
   smp_key_distribution_by_transport(p_cb, NULL);
@@ -441,7 +441,7 @@ void smp_send_csrk_info(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
                     },
     };
     get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_LCSRK, key,
-                                                         true);
+                                                     true);
   }
 
   smp_key_distribution_by_transport(p_cb, NULL);
@@ -570,6 +570,18 @@ void smp_proc_pair_cmd(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
      */
     if (get_security_client_interface().BTM_IsBonded(p_cb->pairing_bda, BT_TRANSPORT_LE) &&
         !get_security_client_interface().BTM_IsEncrypted(p_cb->pairing_bda, BT_TRANSPORT_LE)) {
+      if (com_android_bluetooth_flags_separate_smp_encryption_request() &&
+          p_cb->flags & SMP_PAIR_FLAGS_ENCRYPTION_REQUEST) {
+        // Stack was trying to encrypt when peer device started pairing. We need to conclude the
+        // encryption request before handling remote bond loss scenario.
+        p_cb->flags &= ~SMP_PAIR_FLAGS_ENCRYPTION_REQUEST;
+        if (p_cb->p_callback) {
+          tSMP_EVT_DATA evt_data = {
+                  .encrypt_req_cmplt = {.reason = SMP_ENC_FAIL, .sec_level = SMP_SEC_NONE}};
+          (p_cb->p_callback)(SMP_ENCRYPT_REQ_CMPLT_EVT, p_cb->pairing_bda, &evt_data);
+        }
+      }
+
       get_security_client_interface().BTM_SecReportBondLoss(p_cb->pairing_bda, BT_TRANSPORT_LE);
       if (!is_autonomous_repairing_supported() || !p_device->bond_loss_reason.has_value()) {
         // continue with pairing if it's a bond loss scenario.
