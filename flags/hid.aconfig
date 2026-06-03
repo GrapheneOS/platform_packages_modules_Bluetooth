@@ -2,15 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "hid_always_unbond_on_virtual_unplug"
-    namespace: "bluetooth"
-    description: "Don't do additional checks of whether CoD is HID device when unbonding from VUP"
-    bug: "460703858"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-flag {
     name: "ignore_duplicate_hid_connect_request"
     namespace: "bluetooth"
     description: "Ignore duplicate HID connection requests"
@@ -19,7 +10,6 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
-
 
 flag {
     name: "hogp_host_mtu_exchange"
