@@ -53,22 +53,19 @@ private val SYSTEM_CALLER_ERROR_MSG =
     """
         .trimIndent()
 
-private fun AttributionSource.getCallerIdentity(): String =
-    if (!Flags.rejectEnableFromUnknownRequester()) {
-        requireNotNull(packageName) { "packageName is null in $this" }
-    } else {
-        val pkg = requireNotNull(packageName) { "packageName is null in $this" }
-        val tag = attributionTag
+private fun AttributionSource.getCallerIdentity(): String {
+    val pkg = requireNotNull(packageName) { "packageName is null in $this" }
+    val tag = attributionTag
 
-        if (
-            "android" == pkg &&
-                android.bluetooth.platform.flags.Flags.strictConfigurationInSystemServer()
-        ) {
-            "$pkg/" + requireNotNull(tag) { SYSTEM_CALLER_ERROR_MSG }
-        } else {
-            tag?.let { "$pkg/$it" } ?: pkg
-        }
+    return if (
+        "android" == pkg &&
+            android.bluetooth.platform.flags.Flags.strictConfigurationInSystemServer()
+    ) {
+        "$pkg/" + requireNotNull(tag) { SYSTEM_CALLER_ERROR_MSG }
+    } else {
+        tag?.let { "$pkg/$it" } ?: pkg
     }
+}
 
 class ServerBinder(
     looper: Looper,

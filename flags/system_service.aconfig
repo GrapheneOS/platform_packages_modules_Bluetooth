@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "reject_enable_from_unknown_requester"
-    namespace: "bluetooth"
-    description: "Sometimes, the requester of enable/enableBle is unknown, making investigation impossible. Let's reject them to trace and properly identify the caller"
-    bug: "453047643"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "system_server_migrate_bms_to_kotlin"
     namespace: "bluetooth"
     description: "The entire Bluetooth System Server is now in Kotlin, except BluetoothManagerService. Let's finish it"

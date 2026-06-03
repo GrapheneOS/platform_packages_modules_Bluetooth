@@ -25,8 +25,6 @@ import android.bluetooth.IBluetoothManager.BT_SNOOP_LOG_MODE_FULL
 import android.bluetooth.IBluetoothManagerCallback
 import android.content.AttributionSource
 import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Process
@@ -245,10 +243,7 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
         assertFailsWith<IllegalArgumentException> { binder.enable(nullPkgSource) }
     }
 
-    @EnableFlags(
-        Flags.FLAG_REJECT_ENABLE_FROM_UNKNOWN_REQUESTER,
-        android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER,
-    )
+    @EnableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test
     fun enable_strictConfig() {
         shadowOf(context.packageManager).setPackagesForUid(Process.SYSTEM_UID, "android")
@@ -273,27 +268,6 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
         verify(api).enable(any(), eq("android/tag"))
     }
 
-    @DisableFlags(Flags.FLAG_REJECT_ENABLE_FROM_UNKNOWN_REQUESTER)
-    @Test
-    fun enable_rejectUnknownRequesterDisabled() {
-        grantBluetoothConnect()
-        val packageName = "some.pkg"
-        val uid = 12345
-        shadowOf(context.packageManager).setPackagesForUid(uid, packageName)
-        shadowOf(context.packageManager)
-            .installPackage(
-                PackageInfo().apply {
-                    this.packageName = packageName
-                    this.applicationInfo = ApplicationInfo().apply { this.uid = uid }
-                }
-            )
-
-        val source = AttributionSource.Builder(uid).setPackageName(packageName).build()
-
-        binder.enable(source)
-        verify(api).enable(any(), eq(packageName))
-    }
-
     @Test
     fun autoOn() {
         assertFailsWith<SecurityException> { binder.isAutoOnSupported() }
@@ -307,17 +281,6 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
         binder.setAutoOnEnabled(true)
     }
 
-    @DisableFlags(Flags.FLAG_REJECT_ENABLE_FROM_UNKNOWN_REQUESTER)
-    @Test
-    fun enable_rejectUnknownRequesterDisabled_nullPackage() {
-        // Use SYSTEM_UID to bypass PermissionChecker's null package check
-        val nullPkgSource =
-            AttributionSource.Builder(Process.SYSTEM_UID).setPackageName(null).build()
-
-        assertFailsWith<IllegalArgumentException> { binder.enable(nullPkgSource) }
-    }
-
-    @EnableFlags(Flags.FLAG_REJECT_ENABLE_FROM_UNKNOWN_REQUESTER)
     @DisableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test
     fun enable_strictConfigDisabled_androidPackage() {
@@ -372,8 +335,7 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
         @Parameters(name = "{0}")
         fun getParams() =
             FlagsWrapper.progressionOf(
-                Flags.FLAG_REJECT_ENABLE_FROM_UNKNOWN_REQUESTER,
-                android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER,
+                android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER
             )
     }
 }
