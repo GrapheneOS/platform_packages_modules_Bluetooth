@@ -75,10 +75,6 @@ public:
   }
 
   void waitForInitialization() {
-    if (!com_android_bluetooth_flags_threading_remove_management_thread()) {
-      init_promise_.get_future().wait();
-      return;
-    }
     std::chrono::milliseconds start_timeout;
     uint32_t hw_timeout_multiplier = os::GetSystemPropertyUint32("ro.hw_timeout_multiplier", 1);
     if (android::sysprop::bluetooth::Hardware::degraded_performance_mode() ||

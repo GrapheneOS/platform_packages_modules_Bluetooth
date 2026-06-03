@@ -120,9 +120,6 @@ private:
   os::Thread* stack_thread_ = nullptr;
   os::Handler* stack_handler_ = nullptr;
 
-  os::Thread* management_thread_ = nullptr;
-  os::Handler* management_handler_ = nullptr;
-
   void handle_start_up();
   void handle_start_up_old(std::promise<void> promise);
   void handle_shut_down();

@@ -22,16 +22,6 @@ flag {
 }
 
 flag {
-    name: "threading_remove_management_thread"
-    namespace: "bluetooth"
-    description: "Remove management_thread"
-    bug: "475658554"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "clean_up_posting_on_main_thread"
     namespace: "bluetooth"
     description: "Clean up posting to main thread when already on main thread."
