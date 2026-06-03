@@ -260,6 +260,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     bis_objects,
                     true,
                     iso_conn_handle_to_location,
+                    lea_types::AudioSourceId::Broadcast(broadcast_id),
                 );
 
                 if handler.setup_codecs(

@@ -26,9 +26,10 @@
 //! *   **Lifecycle Management**: Starting and stopping the audio data path based on HAL requests.
 //! *   **Data Routing**:
 //!     *   **Sink (Remote-to-Local)**: Receiving compressed audio packets from ISO streams,
-//!         decoding them (in Host mode), mixing multiple channels if necessary, and buffering
-//!         them into a jitter buffer. A dedicated sender task then periodically pulls PCM
-//!         frames from the buffer and pushes them to the Audio HAL Sink.
+//!         decoding them (in Host mode), mixing multiple channels for each source if necessary,
+//!         and buffering them into source-specific jitter buffers. A dedicated sender task then
+//!         periodically pulls PCM frames from active buffers, mixes different sources together,
+//!         and pushes the final mixed stream to the Audio HAL Sink.
 //!     *   **Source (Local-to-Remote)**: Receiving PCM data from the Audio HAL Source,
 //!         encoding it (in Host mode), and distributing it to the appropriate ISO streams.
 //! *   **Mixing and De-interleaving**: Handling multi-channel audio by mapping ISO handles
@@ -43,12 +44,13 @@
 //!
 //! *   **Sink Mode (Host Decoding)**:
 //!     *   The main event loop in [`run_data_path_task`] processes incoming ISO packets
-//!         from the transport, decodes them, and pushes the mixed PCM frames into a shared
-//!         Jitter Buffer.
+//!         from the transport, decodes them, and pushes the mixed PCM frames into source-specific
+//!         Jitter Buffers (keyed by [`AudioSourceId`]).
 //!     *   A separate, dedicated asynchronous task (`sender_task`) is spawned. This task
 //!         ticks periodically at the stream's frame interval (e.g., 10ms) to pull PCM
-//!         frames from the Jitter Buffer and write them to the Audio HAL Sink. This decouples
-//!         the timing of radio reception from the Audio HAL consumption.
+//!         frames from all active source Jitter Buffers, mixes the sources together, and
+//!         writes the final PCM data to the Audio HAL Sink. This decouples the timing of
+//!         radio reception from the Audio HAL consumption and supports concurrent audio sources.
 //! *   **Source Mode (Host Encoding)**:
 //!     *   The main event loop directly handles PCM data triggers from the Audio HAL (Source)
 //!         received via callbacks. It encodes the PCM frames and immediately writes
@@ -80,7 +82,7 @@ use futures::future::BoxFuture;
 use futures::{StreamExt, stream};
 use log::{error, info, warn};
 use std::cmp;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -189,10 +191,13 @@ enum StreamMode {
         client: Option<Box<dyn SinkAudioHalClient>>,
         // Decoders mapping from connection handles.
         decoders: BTreeMap<IsoConnectionHandle, Box<dyn AudioDecoder>>,
-        // Cache to mix incoming SDU sequence numbers.
-        mixing_cache: BTreeMap<u16, BTreeMap<IsoConnectionHandle, Pooled<Vec<i16>>>>,
-        // Jitter buffer for active source, storing decoded frames.
-        jitter_buffer: Arc<Mutex<VecDeque<Pooled<Vec<i16>>>>>,
+        // Cache to mix incoming SDU sequence numbers, per source.
+        mixing_cache: HashMap<
+            lea_types::AudioSourceId,
+            BTreeMap<u16, BTreeMap<IsoConnectionHandle, Pooled<Vec<i16>>>>,
+        >,
+        // Jitter buffers for each source, storing decoded frames.
+        jitter_buffers: Arc<Mutex<HashMap<lea_types::AudioSourceId, VecDeque<Pooled<Vec<i16>>>>>>,
         // Pool for recycling PCM buffers.
         pcm_pool: Arc<Pool<Vec<i16>>>,
         // Minimum number of frames to accumulate before starting playback.
@@ -259,6 +264,8 @@ where
     is_hal_started: bool,
     /// Mapping from ISO handle to Audio Location.
     iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
+    /// Mapping from ISO handle to Audio Source ID.
+    iso_conn_handle_to_source_id: HashMap<IsoConnectionHandle, lea_types::AudioSourceId>,
 }
 
 impl<T> StreamHandler<T>
@@ -272,6 +279,7 @@ where
         receivers: BTreeMap<IsoConnectionHandle, T>,
         is_broadcast: bool,
         iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
+        source_id: lea_types::AudioSourceId,
     ) -> Self {
         let codec_manager = CodecManager::new();
         let location = if is_broadcast {
@@ -284,14 +292,18 @@ where
             StreamMode::Sink {
                 client: Some(hal_client),
                 decoders: BTreeMap::new(),
-                mixing_cache: BTreeMap::new(),
-                jitter_buffer: Arc::new(Mutex::new(VecDeque::new())),
+                mixing_cache: HashMap::new(),
+                jitter_buffers: Arc::new(Mutex::new(HashMap::new())),
                 pcm_pool: Pool::new(),
                 min_frames_to_start: MIN_FRAMES_TO_START,
             }
         } else {
             StreamMode::OffloadSink { client: Some(hal_client) }
         };
+        let mut iso_conn_handle_to_source_id = HashMap::new();
+        for handle in receivers.keys() {
+            iso_conn_handle_to_source_id.insert(*handle, source_id);
+        }
         Self {
             transport: IsoTransport { senders, receivers },
             params: None,
@@ -299,6 +311,7 @@ where
             is_streaming: false,
             is_hal_started: false,
             iso_conn_handle_to_location,
+            iso_conn_handle_to_source_id,
         }
     }
 
@@ -324,6 +337,7 @@ where
             is_streaming: false,
             is_hal_started: false,
             iso_conn_handle_to_location: HashMap::new(),
+            iso_conn_handle_to_source_id: HashMap::new(),
         }
     }
 
@@ -452,16 +466,26 @@ where
 
         let pcm_channels = params.pcm_config.num_channels;
 
-        if let StreamMode::Sink { decoders, mixing_cache, jitter_buffer, pcm_pool, .. } =
+        let Some(source_id) = self.iso_conn_handle_to_source_id.get(&conn_handle).cloned() else {
+            error!("process_incoming_from_iso: Unknown connection handle: {:?}", conn_handle);
+            return;
+        };
+        // TODO: b/518575318 - Pre-calculate this count outside the hot path
+        // as it is relatively static.
+        let num_handles_for_source =
+            self.iso_conn_handle_to_source_id.values().filter(|&&id| id == source_id).count();
+
+        if let StreamMode::Sink { decoders, mixing_cache, jitter_buffers, pcm_pool, .. } =
             &mut self.mode
         {
-            let num_iso_handles = decoders.len();
             let handle_to_samples_map = decoders
                 .get_mut(&conn_handle)
                 .and_then(|decoder| {
                     // TODO: b/483518040 - Support blocks_per_sdu > 1 by decoding multiple frames.
                     decoder.decode(data).ok().map(|samples| {
-                        let entry = mixing_cache.entry(seq_nb).or_insert_with(BTreeMap::new);
+                        let source_cache =
+                            mixing_cache.entry(source_id).or_insert_with(BTreeMap::new);
+                        let entry = source_cache.entry(seq_nb).or_insert_with(BTreeMap::new);
 
                         let mut pooled_data =
                             pcm_pool.pull().unwrap_or_else(|| Vec::with_capacity(samples.len()));
@@ -473,11 +497,11 @@ where
 
                         entry.insert(conn_handle, Pooled::new(pooled_data, pcm_pool.clone()));
 
-                        if entry.len() >= num_iso_handles {
-                            mixing_cache.remove(&seq_nb)
+                        if entry.len() >= num_handles_for_source {
+                            source_cache.remove(&seq_nb)
                         } else {
-                            if mixing_cache.len() > MAX_MIXING_CACHE_SIZE {
-                                mixing_cache.pop_first();
+                            if source_cache.len() > MAX_MIXING_CACHE_SIZE {
+                                source_cache.pop_first();
                             }
                             None
                         }
@@ -487,16 +511,16 @@ where
 
             if let Some(handle_to_samples_map) = handle_to_samples_map {
                 let frame_size = params.samples_per_frame * pcm_channels as usize;
-                let mut pooled_data =
+                let mut pooled_frame =
                     pcm_pool.pull().unwrap_or_else(|| Vec::with_capacity(frame_size));
-                if pooled_data.capacity() < frame_size {
-                    pooled_data = Vec::with_capacity(frame_size);
+                if pooled_frame.capacity() < frame_size {
+                    pooled_frame = Vec::with_capacity(frame_size);
                 }
-                pooled_data.clear();
-                pooled_data.resize(frame_size, 0);
+                pooled_frame.clear();
+                pooled_frame.resize(frame_size, 0);
 
                 Self::map_incoming_pcm_into_buffer(
-                    &mut pooled_data,
+                    &mut pooled_frame,
                     handle_to_samples_map,
                     pcm_channels,
                     params.samples_per_frame,
@@ -504,15 +528,18 @@ where
                 );
 
                 // Push to jitter buffer.
-                let mut buffer = jitter_buffer.lock().unwrap();
-                buffer.push_back(Pooled::new(pooled_data, pcm_pool.clone()));
+                let mut buffers = jitter_buffers.lock().unwrap();
+                let queue = buffers.entry(source_id).or_default();
+                queue.push_back(Pooled::new(pooled_frame, pcm_pool.clone()));
 
                 // Limit queue size to prevent buffer bloat.
-                if buffer.len() > MAX_JITTER_BUFFER_SIZE {
-                    buffer.pop_front();
+                if queue.len() > MAX_JITTER_BUFFER_SIZE {
+                    queue.pop_front();
                     warn!(
-                        "Jitter buffer overflow! Dropped oldest frame to prevent bloat. Active queue size: {}",
-                        buffer.len()
+                        "Jitter buffer overflow for source {:?}! \
+                         Dropped oldest frame to prevent bloat. Active queue size: {}",
+                        source_id,
+                        queue.len()
                     );
                 }
             }
@@ -778,18 +805,18 @@ pub async fn run_data_path_task<T>(
             }
         }
     }
-
     let mut sender_task = SenderTaskGuard(None);
     let is_running = Arc::new(AtomicBool::new(true));
     let is_running_clone = is_running.clone();
 
     if handler.is_hal_started {
-        if let StreamMode::Sink { client, jitter_buffer, min_frames_to_start, .. } =
+        if let StreamMode::Sink { client, jitter_buffers, min_frames_to_start, .. } =
             &mut handler.mode
         {
             if let Some(hal_client) = client.take() {
-                let jitter_buffer_clone = jitter_buffer.clone();
+                let jitter_buffers_clone = jitter_buffers.clone();
                 let min_frames = *min_frames_to_start;
+                let mut mixed_pcm_buffer = Vec::new();
                 let data_interval = handler
                     .params
                     .as_ref()
@@ -804,15 +831,16 @@ pub async fn run_data_path_task<T>(
                     handler.params.as_ref().map(|params| params.samples_per_frame).unwrap_or(0);
                 let frame_size = samples_per_frame * pcm_channels;
 
+                mixed_pcm_buffer.resize(frame_size, 0);
+
+                let mut mixed_frame = vec![0i32; frame_size];
                 sender_task.0 = Some(tokio::spawn(async move {
                     let mut interval = time::interval(data_interval);
                     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
                     info!("Sender task started with interval {:?}", data_interval);
 
                     let silence = vec![0i16; frame_size];
-                    let silence_bytes = silence.as_bytes();
-
-                    let mut started = false;
+                    let mut started_sources = HashSet::with_capacity(8);
                     loop {
                         interval.tick().await;
                         if !is_running_clone.load(Ordering::Relaxed) {
@@ -820,31 +848,61 @@ pub async fn run_data_path_task<T>(
                             break;
                         }
 
-                        let frame = {
-                            let mut buffer = jitter_buffer_clone.lock().unwrap();
+                        let mut buffers_guard = jitter_buffers_clone.lock().unwrap();
+                        let buffers: &mut HashMap<
+                            lea_types::AudioSourceId,
+                            VecDeque<Pooled<Vec<i16>>>,
+                        > = &mut buffers_guard;
+                        mixed_frame.fill(0);
+                        let mut active_sources = 0;
 
-                            if !started {
-                                if buffer.len() >= min_frames {
-                                    started = true;
+                        for (source_id, queue) in buffers.iter_mut() {
+                            // Check if we have enough frames to start for this source.
+                            if !started_sources.contains(source_id) {
+                                if queue.len() >= min_frames {
+                                    started_sources.insert(*source_id);
                                     info!(
-                                        "Jitter buffer accumulated {} frames, starting playback",
-                                        buffer.len()
+                                        "Source {:?} buffered {} frames, starting playback",
+                                        source_id,
+                                        queue.len()
                                     );
-                                    buffer.pop_front()
                                 } else {
-                                    None
+                                    // Not enough frames yet for this source.
+                                    continue;
                                 }
-                            } else {
-                                buffer.pop_front()
                             }
-                        };
 
-                        if let Some(frame) = frame {
-                            hal_client.send_data_to_hal(frame.as_bytes());
+                            // Pop one frame.
+                            if let Some(frame) = queue.pop_front() {
+                                active_sources += 1;
+                                for (sample_index, &sample) in frame.iter().enumerate() {
+                                    if let Some(mixed_sample) = mixed_frame.get_mut(sample_index) {
+                                        *mixed_sample += sample as i32;
+                                    }
+                                }
+                            } else if started_sources.contains(source_id) {
+                                // Source is in started_sources but its queue is empty (underflow)
+                                warn!("Sender task: source {:?} underflowed!", source_id);
+                            }
+                        }
+
+                        // If we have active sources, send the mixed frame.
+                        if active_sources > 0 {
+                            for (sample_index, &sample) in mixed_frame.iter().enumerate() {
+                                if let Some(out_sample) = mixed_pcm_buffer.get_mut(sample_index) {
+                                    // TODO: b/518575748 - Avoid volume pumping.
+                                    // Use started_sources.len() instead of active_sources.
+                                    *out_sample = (sample / active_sources) as i16;
+                                }
+                            }
+                            hal_client.send_data_to_hal(mixed_pcm_buffer.as_bytes());
                         } else {
-                            hal_client.send_data_to_hal(silence_bytes);
-                            if started {
-                                warn!("Sender task: queue is EMPTY, sending silence.");
+                            // No active sources ready, send silence.
+                            hal_client.send_data_to_hal(silence.as_bytes());
+                            if !started_sources.is_empty() {
+                                warn!(
+                                    "Sender task: all active sources underflowed, sending silence."
+                                );
                             }
                         }
                     }
@@ -959,12 +1017,19 @@ mod test {
         let mut mock_hal_client = MockSinkAudioHalClient::new();
         mock_hal_client.expect_send_data_to_hal().returning(move |data| data.len());
 
+        let handles = [TEST_ISO_CONN_HANDLE_10, TEST_ISO_CONN_HANDLE_11];
+        let mut receivers = BTreeMap::new();
+        for &handle in &handles {
+            receivers.insert(handle, MockCis::new());
+        }
+
         let mut handler = StreamHandler::<MockCis>::new_sink(
             Box::new(mock_hal_client),
             BTreeMap::new(),
-            BTreeMap::new(),
+            receivers,
             false,
             HashMap::new(),
+            lea_types::AudioSourceId::default(),
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -975,7 +1040,6 @@ mod test {
         };
 
         // Setup two ISO handles with different decoded content.
-        let handles = [TEST_ISO_CONN_HANDLE_10, TEST_ISO_CONN_HANDLE_11];
         let samples = [0x1010i16, 0x2020i16];
         for (i, &handle) in handles.iter().enumerate() {
             let mut mock_decoder = MockAudioDecoder::new();
@@ -991,7 +1055,6 @@ mod test {
             if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
                 decoders.insert(handle, Box::new(mock_decoder));
             }
-            handler.transport.receivers.insert(handle, MockCis::new());
         }
 
         handler.params = Some(AudioParams {
@@ -1007,14 +1070,18 @@ mod test {
         handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_11, 100, &[0x20]);
 
         // Check jitter buffer content.
-        if let StreamMode::Sink { jitter_buffer, .. } = &handler.mode {
-            let buffer = jitter_buffer.lock().unwrap();
-            expect_that!(buffer.len(), eq(1));
-            let frame = buffer.front();
-            expect_that!(frame, some(anything()));
-            if let Some(f) = frame {
-                // (0x1010 + 0x2020) / 2 = 0x1818
-                expect_that!(f.first().copied(), eq(Some(0x1818)));
+        if let StreamMode::Sink { jitter_buffers, .. } = &handler.mode {
+            let buffers = jitter_buffers.lock().unwrap();
+            let buffer = buffers.get(&lea_types::AudioSourceId::default());
+            expect_that!(buffer, some(anything()));
+            if let Some(b) = buffer {
+                expect_that!(b.len(), eq(1));
+                let frame = b.front();
+                expect_that!(frame, some(anything()));
+                if let Some(f) = frame {
+                    // (0x1010 + 0x2020) / 2 = 0x1818
+                    expect_that!(f.first().copied(), eq(Some(0x1818)));
+                }
             }
         }
     }
@@ -1026,12 +1093,19 @@ mod test {
         let mut mock_hal_client = MockSinkAudioHalClient::new();
         mock_hal_client.expect_send_data_to_hal().returning(move |data| data.len());
 
+        let handles = [TEST_ISO_CONN_HANDLE_10, TEST_ISO_CONN_HANDLE_11];
+        let mut receivers = BTreeMap::new();
+        for &handle in &handles {
+            receivers.insert(handle, MockCis::new());
+        }
+
         let mut handler = StreamHandler::<MockCis>::new_sink(
             Box::new(mock_hal_client),
             BTreeMap::new(),
-            BTreeMap::new(),
+            receivers,
             false,
             HashMap::new(),
+            lea_types::AudioSourceId::default(),
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -1041,7 +1115,6 @@ mod test {
             data_interval: TEST_DATA_INTERVAL,
         };
 
-        let handles = [TEST_ISO_CONN_HANDLE_10, TEST_ISO_CONN_HANDLE_11];
         let samples = [0x1010i16, 0x2020i16];
         for (i, &handle) in handles.iter().enumerate() {
             let mut mock_decoder = MockAudioDecoder::new();
@@ -1057,7 +1130,6 @@ mod test {
             if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
                 decoders.insert(handle, Box::new(mock_decoder));
             }
-            handler.transport.receivers.insert(handle, MockCis::new());
         }
 
         handler.params = Some(AudioParams {
@@ -1073,14 +1145,20 @@ mod test {
         handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_11, 100, &[0x20]);
 
         // Check jitter buffer content.
-        if let StreamMode::Sink { jitter_buffer, .. } = &handler.mode {
-            let buffer = jitter_buffer.lock().unwrap();
-            expect_that!(buffer.len(), eq(1));
-            let frame = buffer.front();
-            expect_that!(frame, some(anything()));
-            if let Some(f) = frame {
-                expect_that!(f.first().copied(), eq(Some(0x1010))); // L channel from first handle.
-                expect_that!(f.get(1).copied(), eq(Some(0x2020))); // R channel from second handle.
+        if let StreamMode::Sink { jitter_buffers, .. } = &handler.mode {
+            let buffers = jitter_buffers.lock().unwrap();
+            let buffer = buffers.get(&lea_types::AudioSourceId::default());
+            expect_that!(buffer, some(anything()));
+            if let Some(b) = buffer {
+                expect_that!(b.len(), eq(1));
+                let frame = b.front();
+                expect_that!(frame, some(anything()));
+                if let Some(f) = frame {
+                    // L channel from first handle.
+                    expect_that!(f.first().copied(), eq(Some(0x1010)));
+                    // R channel from second handle.
+                    expect_that!(f.get(1).copied(), eq(Some(0x2020)));
+                }
             }
         }
     }
@@ -1092,12 +1170,17 @@ mod test {
         let mut mock_hal_client = MockSinkAudioHalClient::new();
         mock_hal_client.expect_send_data_to_hal().returning(move |data| data.len());
 
+        let handle = TEST_ISO_CONN_HANDLE_10;
+        let mut receivers = BTreeMap::new();
+        receivers.insert(handle, MockCis::new());
+
         let mut handler = StreamHandler::<MockCis>::new_sink(
             Box::new(mock_hal_client),
             BTreeMap::new(),
-            BTreeMap::new(),
+            receivers,
             false,
             HashMap::new(),
+            lea_types::AudioSourceId::default(),
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -1107,7 +1190,6 @@ mod test {
             data_interval: TEST_DATA_INTERVAL,
         };
 
-        let handle = TEST_ISO_CONN_HANDLE_10;
         let mut mock_decoder = MockAudioDecoder::new();
         mock_decoder
             .expect_get_num_samples_per_channel()
@@ -1120,7 +1202,6 @@ mod test {
         if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
             decoders.insert(handle, Box::new(mock_decoder));
         }
-        handler.transport.receivers.insert(handle, MockCis::new());
 
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
@@ -1134,14 +1215,18 @@ mod test {
         handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_10, 100, &[0x10]);
 
         // Check jitter buffer content.
-        if let StreamMode::Sink { jitter_buffer, .. } = &handler.mode {
-            let buffer = jitter_buffer.lock().unwrap();
-            expect_that!(buffer.len(), eq(1));
-            let frame = buffer.front();
-            expect_that!(frame, some(anything()));
-            if let Some(f) = frame {
-                expect_that!(f.first().copied(), eq(Some(0x1010))); // L channel data.
-                expect_that!(f.get(1).copied(), eq(Some(0))); // R channel padding.
+        if let StreamMode::Sink { jitter_buffers, .. } = &handler.mode {
+            let buffers = jitter_buffers.lock().unwrap();
+            let buffer = buffers.get(&lea_types::AudioSourceId::default());
+            expect_that!(buffer, some(anything()));
+            if let Some(b) = buffer {
+                expect_that!(b.len(), eq(1));
+                let frame = b.front();
+                expect_that!(frame, some(anything()));
+                if let Some(f) = frame {
+                    expect_that!(f.first().copied(), eq(Some(0x1010))); // L channel data.
+                    expect_that!(f.get(1).copied(), eq(Some(0))); // R channel padding.
+                }
             }
         }
     }
@@ -1312,6 +1397,7 @@ mod test {
             BTreeMap::new(),
             false,
             HashMap::new(),
+            lea_types::AudioSourceId::default(),
         );
 
         handler.stop_streaming();
@@ -1328,6 +1414,7 @@ mod test {
             BTreeMap::new(),
             false,
             HashMap::new(),
+            lea_types::AudioSourceId::default(),
         );
 
         handler.is_hal_started = true;
@@ -1347,12 +1434,13 @@ mod test {
             BTreeMap::new(),
             false,
             HashMap::new(),
+            lea_types::AudioSourceId::default(),
         );
         handler.mode = StreamMode::Sink {
             client: Some(Box::new(MockSinkAudioHalClient::new())),
             decoders: BTreeMap::new(),
-            mixing_cache: BTreeMap::new(),
-            jitter_buffer: Arc::new(Mutex::new(VecDeque::new())),
+            mixing_cache: HashMap::new(),
+            jitter_buffers: Arc::new(Mutex::new(HashMap::new())),
             pcm_pool: Pool::new(),
             min_frames_to_start: MIN_FRAMES_TO_START,
         };
@@ -1408,6 +1496,7 @@ mod test {
             BTreeMap::new(),
             false,
             HashMap::new(),
+            lea_types::AudioSourceId::default(),
         );
         handler.mode =
             StreamMode::OffloadSink { client: Some(Box::new(MockSinkAudioHalClient::new())) };
@@ -1431,12 +1520,25 @@ mod test {
         let mut mock_hal_client = MockSinkAudioHalClient::new();
         mock_hal_client.expect_send_data_to_hal().returning(move |data| data.len());
 
+        // Setup 4 ISO handles: 2 Left, 2 Right.
+        let handles = [
+            TEST_ISO_CONN_HANDLE_10,
+            TEST_ISO_CONN_HANDLE_11,
+            TEST_ISO_CONN_HANDLE_12,
+            TEST_ISO_CONN_HANDLE_13,
+        ];
+        let mut receivers = BTreeMap::new();
+        for &handle in &handles {
+            receivers.insert(handle, MockCis::new());
+        }
+
         let mut handler = StreamHandler::<MockCis>::new_sink(
             Box::new(mock_hal_client),
             BTreeMap::new(),
-            BTreeMap::new(),
+            receivers,
             false,
             HashMap::new(),
+            lea_types::AudioSourceId::default(),
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -1446,13 +1548,6 @@ mod test {
             data_interval: TEST_DATA_INTERVAL,
         };
 
-        // Setup 4 ISO handles: 2 Left, 2 Right.
-        let handles = [
-            TEST_ISO_CONN_HANDLE_10,
-            TEST_ISO_CONN_HANDLE_11,
-            TEST_ISO_CONN_HANDLE_12,
-            TEST_ISO_CONN_HANDLE_13,
-        ];
         let samples = [0x1010i16, 0x2020i16, 0x3030i16, 0x4040i16];
 
         // Set locations: 10, 11 are Left; 12, 13 are Right.
@@ -1481,7 +1576,6 @@ mod test {
             if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
                 decoders.insert(handle, Box::new(mock_decoder));
             }
-            handler.transport.receivers.insert(handle, MockCis::new());
         }
 
         handler.params = Some(AudioParams {
@@ -1499,14 +1593,19 @@ mod test {
         }
 
         // Check jitter buffer content.
-        if let StreamMode::Sink { jitter_buffer, .. } = &handler.mode {
-            let buffer = jitter_buffer.lock().unwrap();
-            expect_that!(buffer.len(), eq(1));
-            let frame = buffer.front();
-            expect_that!(frame, some(anything()));
-            if let Some(frame_data) = frame {
-                expect_that!(frame_data.first().copied(), eq(Some(0x1818)));
-                expect_that!(frame_data.get(1).copied(), eq(Some(0x3838)));
+        if let StreamMode::Sink { jitter_buffers, .. } = &handler.mode {
+            let buffers = jitter_buffers.lock().unwrap();
+            let source_id = lea_types::AudioSourceId::default();
+            let buffer = buffers.get(&source_id);
+            expect_that!(buffer, some(anything()));
+            if let Some(buffer_queue) = buffer {
+                expect_that!(buffer_queue.len(), eq(1));
+                let frame = buffer_queue.front();
+                expect_that!(frame, some(anything()));
+                if let Some(frame_data) = frame {
+                    expect_that!(frame_data.first().copied(), eq(Some(0x1818)));
+                    expect_that!(frame_data.get(1).copied(), eq(Some(0x3838)));
+                }
             }
         }
     }

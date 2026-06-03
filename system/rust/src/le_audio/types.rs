@@ -26,7 +26,8 @@ use std::{fmt, io, result};
 use thiserror::Error;
 
 use crate::le_audio::iso_manager::traits::{
-    CodecId, ConfigureDataPathParameters, DataPathDirection, DataPathId, SetupIsoDataPathParameters,
+    CigId, CodecId, ConfigureDataPathParameters, DataPathDirection, DataPathId,
+    SetupIsoDataPathParameters,
 };
 use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
 use crate::pdl::hci::AddressType;
@@ -1752,6 +1753,21 @@ impl fmt::Display for PublicBroadcastAnnouncement {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[repr(transparent)]
 pub struct BroadcastId(u32);
+
+/// Identifier for an audio source in StreamHandler.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum AudioSourceId {
+    /// Broadcast audio source identified by BroadcastId.
+    Broadcast(BroadcastId),
+    /// Unicast audio source identified by CigId.
+    Cig(CigId),
+}
+
+impl Default for AudioSourceId {
+    fn default() -> Self {
+        AudioSourceId::Broadcast(BroadcastId::default())
+    }
+}
 
 /// The length of a Bluetooth broadcast code in bytes.
 pub const BROADCAST_CODE_LENGTH: usize = 16;
