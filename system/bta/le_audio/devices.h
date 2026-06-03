@@ -123,7 +123,6 @@ public:
   std::vector<struct types::ase> ases_;
   struct types::hdl_pair ctp_hdls_;
   uint16_t tmap_role_hdl_;
-  std::string model_name_;
   bool allowlist_flag_;
   bool acl_asymmetric_;
   bool acl_phy_update_done_;
@@ -152,7 +151,6 @@ public:
         group_id_(group_id),
         cis_failed_to_be_established_retry_cnt_(0),
         audio_directions_(0),
-        model_name_(""),
         allowlist_flag_(false),
         acl_asymmetric_(false),
         acl_phy_update_done_(false),
@@ -268,10 +266,6 @@ public:
   bool IsMetadataChanged(const types::BidirectionalPair<types::AudioContexts>& context_types,
                          const types::BidirectionalPair<std::vector<uint8_t>>& ccid_lists);
 
-  // TODO: will remove when Flags.leaudioAllowlistRefactor() publish
-  void GetDeviceModelName(void);
-  // TODO: will remove when Flags.leaudioAllowlistRefactor() publish
-  void UpdateDeviceAllowlistFlag(void);
   DsaModes GetDsaModes(void);
   bool DsaReducedSduSizeSupported();
   types::DataPathState GetDsaDataPathState(void);
@@ -305,7 +299,6 @@ private:
   } dsa_;
 
   static constexpr int linkQualityCheckInterval = 4000;
-  static constexpr char kLeAudioDeviceAllowListProp[] = "persist.bluetooth.leaudio.allow_list";
 
   void DumpPacsDebugState(std::stringstream& stream, types::PublishedAudioCapabilities pacs);
   void ParseHeadtrackingCodec(const struct types::acs_ac_record& pac);

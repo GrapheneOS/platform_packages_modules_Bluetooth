@@ -3011,10 +3011,6 @@ public:
 
     lockConnParamsForStreaming(leAudioDevice);
 
-    if (!com_android_bluetooth_flags_leaudio_allowlist_refactor()) {
-      /* Check if the device is in allow list and update the flag */
-      leAudioDevice->UpdateDeviceAllowlistFlag();
-    }
     if (get_security_client_interface().BTM_SecIsLeSecurityPending(address)) {
       /* if security collision happened, wait for encryption done p_enc_cmpl_cb */
       return;

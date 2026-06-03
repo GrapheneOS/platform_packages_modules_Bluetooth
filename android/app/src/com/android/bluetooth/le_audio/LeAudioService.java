@@ -4929,9 +4929,7 @@ public class LeAudioService extends ConnectableProfile {
             setDefaultBroadcastToUnicastFallbackGroup();
         }
 
-        if (Flags.leaudioAllowlistRefactor()) {
-            setAllowlistFlag(device, getAdapterService().isLeAudioAllowed(device));
-        }
+        setAllowlistFlag(device, getAdapterService().isLeAudioAllowed(device));
     }
 
     /** Process a change for disconnection of a device. */
