@@ -195,7 +195,7 @@ enum StreamMode {
     // Host decoding mode for Sink (Remote to Local).
     Sink {
         // HAL client to send decoded data.
-        client: Option<Box<dyn SinkAudioHalClient>>,
+        client: Option<Arc<dyn SinkAudioHalClient>>,
         // Decoders mapping from connection handles.
         decoders: BTreeMap<IsoConnectionHandle, Box<dyn AudioDecoder>>,
         // Cache to mix incoming SDU sequence numbers, per source.
@@ -213,7 +213,7 @@ enum StreamMode {
     // Host encoding mode for Source (Local to Remote).
     Source {
         // HAL client to receive data to be encoded.
-        client: Box<dyn SourceAudioHalClient>,
+        client: Arc<dyn SourceAudioHalClient>,
         // Encoders mapping from connection handles.
         encoders: BTreeMap<IsoConnectionHandle, Box<dyn AudioEncoder>>,
         // Preallocated scratch buffers for PCM data de-interleaving.
@@ -222,12 +222,12 @@ enum StreamMode {
     // Offloaded mode for Sink.
     OffloadSink {
         // HAL client interface for offload control.
-        client: Option<Box<dyn SinkAudioHalClient>>,
+        client: Option<Arc<dyn SinkAudioHalClient>>,
     },
     // Offloaded mode for Source.
     OffloadSource {
         // HAL client interface for offload control.
-        client: Box<dyn SourceAudioHalClient>,
+        client: Arc<dyn SourceAudioHalClient>,
     },
 }
 
@@ -281,7 +281,7 @@ where
 {
     /// Creates a new `StreamHandler` configured as a Sink.
     pub fn new_sink(
-        hal_client: Box<dyn SinkAudioHalClient>,
+        hal_client: Arc<dyn SinkAudioHalClient>,
         senders: BTreeMap<IsoConnectionHandle, T>,
         receivers: BTreeMap<IsoConnectionHandle, T>,
         is_broadcast: bool,
@@ -324,7 +324,7 @@ where
 
     /// Creates a new `StreamHandler` configured as a Source.
     pub fn new_source(
-        hal_client: Box<dyn SourceAudioHalClient>,
+        hal_client: Arc<dyn SourceAudioHalClient>,
         senders: BTreeMap<IsoConnectionHandle, T>,
         receivers: BTreeMap<IsoConnectionHandle, T>,
     ) -> Self {
@@ -766,7 +766,7 @@ where
     }
 }
 
-struct SenderTaskGuard(Option<JoinHandle<Box<dyn SinkAudioHalClient>>>);
+struct SenderTaskGuard(Option<JoinHandle<()>>);
 
 impl Drop for SenderTaskGuard {
     fn drop(&mut self) {
@@ -845,7 +845,7 @@ pub async fn run_data_path_task<T>(
         if let StreamMode::Sink { client, jitter_buffers, min_frames_to_start, .. } =
             &mut handler.mode
         {
-            if let Some(hal_client) = client.take() {
+            if let Some(hal_client) = client.as_ref().cloned() {
                 let jitter_buffers_clone = jitter_buffers.clone();
                 let min_frames = *min_frames_to_start;
                 let mut mixed_pcm_buffer = Vec::new();
@@ -947,7 +947,6 @@ pub async fn run_data_path_task<T>(
                         }
                     }
                     info!("Sender task finished");
-                    hal_client
                 }));
             }
         }
@@ -1084,17 +1083,13 @@ pub async fn run_data_path_task<T>(
         }
     }
 
-    // Cleanup sender task
-    is_running.store(false, Ordering::Relaxed);
-    if let Some(task) = sender_task.0.take() {
-        if let Ok(hal_client) = task.await {
-            if let StreamMode::Sink { client, .. } = &mut handler.mode {
-                *client = Some(hal_client);
-            }
-        }
-    }
-
+    // Stop the HAL client first to unblock any pending FFI writes in the sender thread.
     handler.stop_streaming();
+    is_running.store(false, Ordering::Relaxed);
+
+    if let Some(task) = sender_task.0.take() {
+        let _ = task.await;
+    }
     info!("run_data_path_task: task finished, handler will be dropped now");
 }
 
@@ -1157,7 +1152,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
             false,
@@ -1233,7 +1228,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
             false,
@@ -1308,7 +1303,7 @@ mod test {
         receivers.insert(handle, MockCis::new());
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
             false,
@@ -1383,7 +1378,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_source(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             senders,
             BTreeMap::new(),
         );
@@ -1456,7 +1451,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_source(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             senders,
             BTreeMap::new(),
         );
@@ -1525,7 +1520,7 @@ mod test {
         mock_hal_client.expect_stop().times(0);
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1542,7 +1537,7 @@ mod test {
         mock_hal_client.expect_stop().times(1).returning(|| ());
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1562,7 +1557,7 @@ mod test {
         // and the transport list of receivers is empty.
         let mock_hal_client = MockSinkAudioHalClient::new();
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1570,7 +1565,7 @@ mod test {
             lea_types::AudioSourceId::default(),
         );
         handler.mode = StreamMode::Sink {
-            client: Some(Box::new(MockSinkAudioHalClient::new())),
+            client: Some(Arc::new(MockSinkAudioHalClient::new())),
             decoders: BTreeMap::new(),
             mixing_cache: HashMap::new(),
             jitter_buffers: Arc::new(Mutex::new(HashMap::new())),
@@ -1596,12 +1591,12 @@ mod test {
         // and the transport list of senders is empty.
         let mock_hal_client = MockSourceAudioHalClient::new();
         let mut handler = StreamHandler::<MockCis>::new_source(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
         );
         handler.mode = StreamMode::Source {
-            client: Box::new(MockSourceAudioHalClient::new()),
+            client: Arc::new(MockSourceAudioHalClient::new()),
             encoders: BTreeMap::new(),
             scratch_buffers: BTreeMap::new(),
         };
@@ -1624,7 +1619,7 @@ mod test {
         // even if the transport list of receivers is empty.
         let mock_hal_client = MockSinkAudioHalClient::new();
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1632,7 +1627,7 @@ mod test {
             lea_types::AudioSourceId::default(),
         );
         handler.mode =
-            StreamMode::OffloadSink { client: Some(Box::new(MockSinkAudioHalClient::new())) };
+            StreamMode::OffloadSink { client: Some(Arc::new(MockSinkAudioHalClient::new())) };
 
         let config = lea_types::LeAudioCodecConfiguration {
             num_channels: 2,
@@ -1666,7 +1661,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
             false,
@@ -1764,7 +1759,7 @@ mod test {
         });
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1839,7 +1834,7 @@ mod test {
         });
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,

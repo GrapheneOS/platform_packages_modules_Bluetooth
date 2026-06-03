@@ -316,7 +316,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     }
                 }
 
-                let hal_client = Box::new(SinkAudioHalClientImpl::new_broadcast());
+                let hal_client = Arc::new(SinkAudioHalClientImpl::new_broadcast());
                 let (control_sender, control_receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
                 let (new_streams_sender, new_streams_receiver) =
                     mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
