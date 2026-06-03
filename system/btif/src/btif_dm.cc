@@ -4005,6 +4005,10 @@ void btif_dm_proc_loc_oob(tBT_TRANSPORT transport, bool is_valid, const Octet16&
   if (transport == BT_TRANSPORT_LE) {
     // Now that we have the data, lets start advertising and get the address.
     start_oob_advertiser(transport, is_valid, c, r);
+    if (com_android_bluetooth_flags_add_oob_pairing_variant()) {
+      // TODO (b/477754633): Set the pairing variant and algorithm from SMP instead of here.
+      pairing_cb.pairing_type = {.algorithm = PairingAlgorithm::SC, .variant = PairingVariant::OOB};
+    }
   } else {
     GetInterfaceToProfiles()->events->invoke_oob_data_request_cb(
             transport, is_valid, c, r,
@@ -4082,7 +4086,7 @@ bool btif_dm_get_smp_config(tBTE_APPL_CFG* p_cfg) {
 }
 
 bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r,
-                          PairingAlgorithm /*pairing_algorithm*/) {
+                          PairingAlgorithm pairing_algorithm) {
   const char* path_a = "/data/misc/bluedroid/LOCAL/a.key";
   const char* path_b = "/data/misc/bluedroid/LOCAL/b.key";
   const char* path = NULL;
@@ -4109,6 +4113,13 @@ bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r,
   (void)fread(p_r->data(), 1, kOctet16Length, fp);
   fclose(fp);
 
+  if (com_android_bluetooth_flags_add_oob_pairing_variant()) {
+    // Checking the pairing_alorithm just to be sure that this is only applied to SSP and SC
+    pairing_cb.pairing_type = {
+            .algorithm = (pairing_algorithm == PairingAlgorithm::SC ? PairingAlgorithm::SC
+                                                                    : PairingAlgorithm::SSP),
+            .variant = PairingVariant::OOB};
+  }
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_BR_EDR, BT_BOND_STATE_BONDING);
   return true;
 }
@@ -4608,6 +4619,10 @@ static void btif_dm_ble_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
   btif_update_remote_properties(req_oob_type->bd_addr, req_oob_type->bd_name,
                                 req_oob_type->dev_class, BT_DEVICE_TYPE_BLE);
 
+  if (com_android_bluetooth_flags_add_oob_pairing_variant()) {
+    pairing_cb.pairing_type = {.algorithm = PairingAlgorithm::LE_LEGACY,
+                               .variant = PairingVariant::OOB};
+  }
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING);
   pairing_cb.is_ssp = false;
   pairing_cb.is_le_only = true;
@@ -4655,6 +4670,10 @@ static void btif_dm_ble_sc_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
       }
       oob_data_to_use = oob_cb.p192_data;
       break;
+  }
+
+  if (com_android_bluetooth_flags_add_oob_pairing_variant()) {
+    pairing_cb.pairing_type = {.algorithm = PairingAlgorithm::SC, .variant = PairingVariant::OOB};
   }
 
   /* Remote name update */

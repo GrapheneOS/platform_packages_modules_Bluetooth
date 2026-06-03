@@ -27,6 +27,7 @@
 
 #include "bta/include/bta_api_data_types.h"
 #include "bta/include/bta_dm_api.h"
+#include "btif/include/btif_api.h"
 #include "btif/include/btif_config.h"
 #include "btif/include/btif_storage.h"
 #include "btif/include/mock_core_callbacks.h"
@@ -380,4 +381,55 @@ TEST_F(BtifDmWithStackTest, test_ppcp_storage) {
   EXPECT_EQ(r_conn_interval_max, conn_interval_max);
   EXPECT_EQ(r_peripheral_latency, peripheral_latency);
   EXPECT_EQ(r_supervision_timeout, supervision_timeout);
+}
+
+TEST_F_WITH_FLAGS(BtifDmWithStackTest, ble_oob_req_evt_oob_variant,
+                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT, add_oob_pairing_variant))) {
+  bt_oob_data_t p192_data{};
+  p192_data.sm_tk[0] = 1;  // Not empty
+  bt_oob_data_t p256_data{};
+
+  btif_dm_create_bond_out_of_band(kRawAddress, BT_TRANSPORT_LE, p192_data, p256_data);
+
+  static PairingType latest_pairing_type;
+  latest_pairing_type = PairingType{.algorithm = PairingAlgorithm::NONE,
+                                    .variant = PairingVariant::PASSKEY_CONFIRMATION};
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t, PairingType pairing_type, int,
+             PairingInitiator) { latest_pairing_type = pairing_type; };
+
+  tBTA_DM_SEC oob_req_evt{};
+  oob_req_evt.rmt_oob.bd_addr = kRawAddress;
+  oob_req_evt.rmt_oob.pairing_algorithm = PairingAlgorithm::LE_LEGACY;
+
+  btif_dm_sec_evt(BTA_DM_BLE_OOB_REQ_EVT, &oob_req_evt);
+
+  ASSERT_EQ(latest_pairing_type.algorithm, PairingAlgorithm::LE_LEGACY);
+  ASSERT_EQ(latest_pairing_type.variant, PairingVariant::OOB);
+}
+
+TEST_F_WITH_FLAGS(BtifDmWithStackTest, ble_sc_oob_req_evt_oob_variant,
+                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT, add_oob_pairing_variant))) {
+  bt_oob_data_t p256_data{};
+  p256_data.c[0] = 1;  // Not empty
+  p256_data.r[0] = 1;  // Not empty
+  bt_oob_data_t p192_data{};
+
+  btif_dm_create_bond_out_of_band(kRawAddress, BT_TRANSPORT_LE, p192_data, p256_data);
+
+  static PairingType latest_pairing_type;
+  latest_pairing_type = PairingType{.algorithm = PairingAlgorithm::NONE,
+                                    .variant = PairingVariant::PASSKEY_CONFIRMATION};
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t, PairingType pairing_type, int,
+             PairingInitiator) { latest_pairing_type = pairing_type; };
+
+  tBTA_DM_SEC oob_req_evt{};
+  oob_req_evt.rmt_oob.bd_addr = kRawAddress;
+  oob_req_evt.rmt_oob.pairing_algorithm = PairingAlgorithm::SC;
+
+  btif_dm_sec_evt(BTA_DM_BLE_SC_OOB_REQ_EVT, &oob_req_evt);
+
+  ASSERT_EQ(latest_pairing_type.algorithm, PairingAlgorithm::SC);
+  ASSERT_EQ(latest_pairing_type.variant, PairingVariant::OOB);
 }

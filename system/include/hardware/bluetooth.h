@@ -575,7 +575,8 @@ enum class PairingVariant : uint8_t {
   PASSKEY_ENTRY,
   CONSENT,
   PASSKEY_NOTIFICATION,
-  PARTICIPATION  // Incoming LE pairing request
+  PARTICIPATION,  // Incoming LE pairing request
+  OOB,
 };
 
 static inline std::string pairing_variant_text(const PairingVariant& variant) {
@@ -585,6 +586,7 @@ static inline std::string pairing_variant_text(const PairingVariant& variant) {
     CASE_RETURN_STRING(PairingVariant::CONSENT);
     CASE_RETURN_STRING(PairingVariant::PASSKEY_NOTIFICATION);
     CASE_RETURN_STRING(PairingVariant::PARTICIPATION);
+    CASE_RETURN_STRING(PairingVariant::OOB);
     default:
       RETURN_UNKNOWN_TYPE_STRING(PairingVariant, variant);
   }
