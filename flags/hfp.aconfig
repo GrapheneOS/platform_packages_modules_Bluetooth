@@ -1,15 +1,6 @@
 package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
-flag {
-    name: "sco_state_machine_cleanup"
-    namespace: "bluetooth"
-    description: "Cleanup SCO SM if headset disconnected during opening."
-    bug: "391090332"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
 
 flag {
     name: "enable_battery_level_update_only_through_hf_indicator"
