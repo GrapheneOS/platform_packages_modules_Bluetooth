@@ -78,8 +78,8 @@
 
 #![allow(dead_code)]
 
+use futures::StreamExt;
 use futures::future::BoxFuture;
-use futures::{StreamExt, stream};
 use log::{error, info, warn};
 use std::cmp;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -90,6 +90,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time;
 use tokio::time::MissedTickBehavior;
+use tokio_stream::StreamMap;
 use zerocopy::{FromBytes, IntoBytes};
 
 use crate::le_audio::audio_hal_client::traits::{
@@ -120,6 +121,8 @@ pub enum DataPathControl {
     ResumeRequest(oneshot::Sender<Result<()>>),
     /// Request to acknowledge a streaming suspend.
     SuspendRequest,
+    /// Request to remove streams dynamically.
+    RemoveStreams(Vec<IsoConnectionHandle>),
 }
 
 // Unified event source for the data path task loop.
@@ -762,10 +765,23 @@ impl Drop for SenderTaskGuard {
     }
 }
 
+/// Payload for dynamically adding new streams to the data path task.
+pub struct DynamicStreamPayload<T> {
+    /// The map of ISO connection handles to their corresponding data streams.
+    pub streams: BTreeMap<IsoConnectionHandle, T>,
+    /// The codec identifier used by these streams.
+    pub codec_id: CodecId,
+    /// The mapping from connection handles to their respective audio locations.
+    pub locations: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
+    /// The audio source identifier associated with this stream payload.
+    pub source_id: lea_types::AudioSourceId,
+}
+
 /// Runs a dedicated async task for the audio data path.
 pub async fn run_data_path_task<T>(
     mut handler: StreamHandler<T>,
     mut control_receiver: mpsc::Receiver<DataPathControl>,
+    mut new_streams_receiver: mpsc::Receiver<DynamicStreamPayload<T>>,
 ) where
     T: IsoDataStream + 'static,
 {
@@ -853,6 +869,11 @@ pub async fn run_data_path_task<T>(
                             lea_types::AudioSourceId,
                             VecDeque<Pooled<Vec<i16>>>,
                         > = &mut buffers_guard;
+
+                        // Clean up started_sources that are no longer active
+                        // in the Jitter Buffers map.
+                        started_sources.retain(|source_id| buffers.contains_key(source_id));
+
                         mixed_frame.fill(0);
                         let mut active_sources = 0;
 
@@ -913,11 +934,11 @@ pub async fn run_data_path_task<T>(
         }
     }
 
-    // Prepare ISO receivers.
-    let streams = handler.transport.receivers.iter_mut().map(|(&handle, receiver)| {
-        Box::pin(StreamExt::map(receiver.read(), move |packet| (handle, packet)))
-    });
-    let mut iso_data_packets = stream::select_all(streams);
+    // Prepare ISO receivers using StreamMap to support dynamic addition.
+    let mut iso_data_packets = StreamMap::new();
+    for (&handle, receiver) in handler.transport.receivers.iter_mut() {
+        iso_data_packets.insert(handle, Box::pin(receiver.read()));
+    }
 
     loop {
         let event = tokio::select! {
@@ -930,6 +951,47 @@ pub async fn run_data_path_task<T>(
                 }
             }
             Some(hal_event) = event_receiver.recv() => hal_event,
+            Some(payload) = new_streams_receiver.recv() => {
+                for (handle, receiver) in payload.streams {
+                    let mut decoder_instance = None;
+                    if let StreamMode::Sink { .. } = &handler.mode {
+                        if let Some(params) = &handler.params {
+                            let mut decoder = match Decoder::new(payload.codec_id) {
+                                Ok(d) => d,
+                                Err(error) => {
+                                    error!("Failed to create decoder: {:?}", error);
+                                    continue;
+                                }
+                            };
+                            if let Err(error) = decoder.init(
+                                &params.codec_config,
+                                &params.pcm_config,
+                            ) {
+                                error!("Failed to init decoder: {:?}", error);
+                                continue;
+                            }
+                            decoder_instance = Some(decoder);
+                        }
+                    }
+
+                    // Success state: insert into all maps safely
+                    if let Some(location) = payload.locations.get(&handle) {
+                        handler.iso_conn_handle_to_location.insert(handle, *location);
+                    }
+                    handler.iso_conn_handle_to_source_id.insert(
+                        handle,
+                        payload.source_id,
+                    );
+                    iso_data_packets.insert(handle, Box::pin(receiver.read()));
+
+                    if let Some(decoder) = decoder_instance {
+                        if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
+                            decoders.insert(handle, Box::new(decoder));
+                        }
+                    }
+                }
+                continue;
+            }
             else => break,
         };
 
@@ -948,6 +1010,41 @@ pub async fn run_data_path_task<T>(
                 }
                 DataPathControl::SuspendRequest => {
                     handler.is_streaming = false;
+                }
+                DataPathControl::RemoveStreams(handles) => {
+                    let mut source_ids_to_clear = HashSet::new();
+                    for handle in &handles {
+                        if let Some(id) = handler.iso_conn_handle_to_source_id.get(handle) {
+                            source_ids_to_clear.insert(*id);
+                        }
+                        iso_data_packets.remove(handle);
+                        handler.iso_conn_handle_to_source_id.remove(handle);
+                        handler.iso_conn_handle_to_location.remove(handle);
+                    }
+
+                    match &mut handler.mode {
+                        StreamMode::Sink { decoders, jitter_buffers, .. } => {
+                            let mut buffers = jitter_buffers.lock().unwrap();
+                            for id in source_ids_to_clear {
+                                buffers.remove(&id);
+                            }
+                            for handle in &handles {
+                                decoders.remove(handle);
+                            }
+                        }
+                        StreamMode::Source { encoders, scratch_buffers, .. } => {
+                            for handle in &handles {
+                                encoders.remove(handle);
+                                scratch_buffers.remove(handle);
+                            }
+                        }
+                        _ => {}
+                    }
+
+                    if iso_data_packets.is_empty() {
+                        info!("RemoveStreams: all streams removed, exiting");
+                        break;
+                    }
                 }
             },
         }
@@ -973,12 +1070,13 @@ mod test {
 
     use googletest::prelude::*;
     use std::time::Duration;
+    use tokio_stream::wrappers::ReceiverStream;
 
     use crate::le_audio::audio_hal_client::traits::{
         MockSinkAudioHalClient, MockSourceAudioHalClient,
     };
     use crate::le_audio::codec::traits::{MockAudioDecoder, MockAudioEncoder};
-    use crate::le_audio::iso_manager::traits::MockCis;
+    use crate::le_audio::iso_manager::traits::{IsoDataPacket, MockCis};
 
     // These flag stubs are required to satisfy the linker during rust_test execution.
     // In production, these are provided by the bluetooth_flags_c_lib. In the
@@ -1009,6 +1107,7 @@ mod test {
     const TEST_ISO_CONN_HANDLE_11: IsoConnectionHandle = IsoConnectionHandle::from_masked(11);
     const TEST_ISO_CONN_HANDLE_12: IsoConnectionHandle = IsoConnectionHandle::from_masked(12);
     const TEST_ISO_CONN_HANDLE_13: IsoConnectionHandle = IsoConnectionHandle::from_masked(13);
+    const TEST_BUFFER_SIZE: usize = 10;
 
     #[googletest::test]
     fn sink_process_multi_channel_iso_to_mono_hal_mixes_channels() {
@@ -1608,5 +1707,86 @@ mod test {
                 }
             }
         }
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn run_data_path_task_dynamic_stream_addition_and_removal() {
+        // Verify that the data path task loop can dynamically support the
+        // addition of new audio streams, process their incoming packets, and
+        // support the subsequent dynamic removal of the streams via control
+        // commands, exiting the task loop cleanly.
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        mock_hal_client.expect_stop().times(1).returning(|| ());
+        mock_hal_client.expect_start().times(1).returning(|_, _, _| Ok(()));
+
+        let (hal_sent_notifier, hal_sent_waiter) = oneshot::channel();
+        let hal_sent_notifier = Arc::new(Mutex::new(Some(hal_sent_notifier)));
+        mock_hal_client.expect_send_data_to_hal().returning(move |data: &[u8]| {
+            if let Some(notifier) = hal_sent_notifier.lock().unwrap().take() {
+                let _ = notifier.send(());
+            }
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+            HashMap::new(),
+            lea_types::AudioSourceId::default(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config.clone(),
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_hal_started = true;
+
+        let (control_sender, control_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        let (new_streams_sender, new_streams_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+
+        let task_handle = tokio::spawn(async move {
+            run_data_path_task(handler, control_receiver, new_streams_receiver).await;
+        });
+
+        let (packet_sender, packet_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        let mut mock_cis = MockCis::new();
+        let handle = TEST_ISO_CONN_HANDLE_10;
+        mock_cis.expect_conn_handle().return_const(handle);
+        mock_cis.expect_read().return_once(move || ReceiverStream::new(packet_receiver));
+
+        let mut streams = BTreeMap::new();
+        streams.insert(handle, mock_cis);
+
+        let payload = DynamicStreamPayload {
+            streams,
+            codec_id: lea_types::LE_AUDIO_CODEC_ID_LC3,
+            locations: HashMap::new(),
+            source_id: lea_types::AudioSourceId::default(),
+        };
+
+        new_streams_sender.send(payload).await.unwrap();
+
+        let packet = IsoDataPacket { time_stamp: None, seq_nb: 1, data: vec![0x01, 0x02] };
+        packet_sender.send(packet).await.unwrap();
+
+        // Wait deterministically for the packet to be processed and sent to the HAL.
+        hal_sent_waiter.await.unwrap();
+
+        control_sender.send(DataPathControl::RemoveStreams(vec![handle])).await.unwrap();
+
+        let result = time::timeout(Duration::from_secs(1), task_handle).await;
+        expect_that!(result, ok(anything()));
     }
 }

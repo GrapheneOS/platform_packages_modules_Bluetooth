@@ -270,7 +270,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     &pcm_config,
                     octets_per_frame,
                 ) {
-                    let task = tokio::spawn(run_data_path_task(handler, control_receiver));
+                    let (_, new_streams_receiver) = mpsc::channel(1);
+                    let task = tokio::spawn(run_data_path_task(
+                        handler,
+                        control_receiver,
+                        new_streams_receiver,
+                    ));
                     self.streams.tasks.insert(broadcast_id, task);
                     self.streams.controls.insert(broadcast_id, control_sender);
                 } else {
