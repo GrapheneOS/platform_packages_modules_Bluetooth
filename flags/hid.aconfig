@@ -1,16 +1,6 @@
 package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 flag {
-    name: "hidd_handle_set_protocol_before_interrupt_connected"
-    namespace: "bluetooth"
-    description: "Handle incoming SET_PROTOCOL command even when the host hasn't established the interrupt channel"
-    bug: "442379143"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "hidd_bump_version_to_111"
     namespace: "bluetooth"
     description: "Set HID Device version to v1.1.1 on SDP record"
