@@ -36,13 +36,10 @@ import android.content.pm.PackageManager.SIGNATURE_MATCH
 import android.os.Binder
 import android.os.Process
 import android.os.Process.NFC_UID
-import android.os.Process.ROOT_UID
-import android.os.Process.SHELL_UID
 import android.os.Process.SYSTEM_UID
 import android.os.UserHandle
 import android.os.UserManager
 import android.permission.PermissionManager
-import com.android.bluetooth.flags.Flags
 import com.android.modules.utils.build.SdkLevel
 import com.android.server.bluetooth.ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS
 import com.android.server.bluetooth.ChangeIds.RESTRICT_ENABLE_DISABLE
@@ -125,13 +122,6 @@ internal class PermissionChecker(
         enforceBluetoothRestriction()
 
         val callingAppId = UserHandle.getAppId(source.uid)
-        if (!Flags.systemServerNoLongerProvideProcessExemption()) {
-            if (arrayOf(SYSTEM_UID, NFC_UID, SHELL_UID, ROOT_UID).contains(callingAppId)) {
-                // special uid can always toggle
-                // TODO: b/280890575 - remove process bypass
-                return
-            }
-        }
 
         val packageName =
             requireNotNull(source.packageName) { "Unknown package caller. Identify yourself" }
@@ -175,12 +165,10 @@ internal class PermissionChecker(
 
     private fun enforceCallerIsForegroundUser(uid: Int) {
         val callingAppId = UserHandle.getAppId(uid)
-        if (Flags.systemServerNoLongerProvideProcessExemption()) {
-            if (callingAppId == SYSTEM_UID) {
-                // TODO: Remove this hack
-                // Allows testing to be performed on HSUM (Headless System User Mode) devices.
-                return
-            }
+        if (callingAppId == SYSTEM_UID) {
+            // TODO: Remove this hack
+            // Allows testing to be performed on HSUM (Headless System User Mode) devices.
+            return
         }
         if (callingAppId == systemUiUid) {
             // TODO: Remove this hack

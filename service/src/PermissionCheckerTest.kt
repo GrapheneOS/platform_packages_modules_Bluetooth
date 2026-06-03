@@ -30,12 +30,10 @@ import android.content.pm.ApplicationInfo
 import android.os.Process
 import android.os.UserHandle
 import android.permission.PermissionManager
-import android.platform.test.annotations.DisableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.core.content.pm.PackageInfoBuilder
 import androidx.test.filters.SmallTest
-import com.android.bluetooth.flags.Flags
 import com.android.server.bluetooth.ChangeIds
 import com.android.server.bluetooth.PermissionChecker
 import com.android.server.bluetooth.PermissionChecker.BluetoothPermissionException
@@ -116,23 +114,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
                 permissionChecker.enableAllowed(source, true)
             }
         assert(exception.message == "Bluetooth is not allowed")
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_SYSTEM_SERVER_NO_LONGER_PROVIDE_PROCESS_EXEMPTION)
-    fun `enableAllowed for special UIDs succeeds without permission`() {
-        val specialUids =
-            mapOf(
-                Process.SYSTEM_UID to "android",
-                Process.NFC_UID to "com.android.nfc",
-                Process.SHELL_UID to "com.android.shell",
-                Process.ROOT_UID to "root",
-            )
-        for ((uid, pkg) in specialUids) {
-            ShadowBinder.setCallingUid(uid)
-            val specialSource = AttributionSource.Builder(uid).setPackageName(pkg).build()
-            permissionChecker.enableAllowed(specialSource, true) // no throw
-        }
     }
 
     @Test
@@ -424,9 +405,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
         fun EnableCompatChanges(id: Long, uid: Int) =
             set_isChangeEnabled_viaReflection(id, uid, true)
 
-        @JvmStatic
-        @Parameters(name = "{0}")
-        fun getParams() =
-            FlagsWrapper.progressionOf(Flags.FLAG_SYSTEM_SERVER_NO_LONGER_PROVIDE_PROCESS_EXEMPTION)
+        @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
     }
 }

@@ -19,16 +19,6 @@ flag {
 }
 
 flag {
-    name: "system_server_no_longer_provide_process_exemption"
-    namespace: "bluetooth"
-    description: "Calling in process must have appropriate permissions."
-    bug: "483470879"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "concurrent_user_instances"
     namespace: "bluetooth"
     description: "Allow concurrent stack instances given multiple published hci instances"

@@ -374,7 +374,6 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
             FlagsWrapper.progressionOf(
                 Flags.FLAG_REJECT_ENABLE_FROM_UNKNOWN_REQUESTER,
                 android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER,
-                Flags.FLAG_SYSTEM_SERVER_NO_LONGER_PROVIDE_PROCESS_EXEMPTION,
             )
     }
 }
