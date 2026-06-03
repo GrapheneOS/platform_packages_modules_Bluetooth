@@ -742,47 +742,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     }
 
     @Test
-    fun clientAncsAccessPermissionRejected() {
-        if (Flags.checkMapclientConnectionPolicyForAncs()) {
-            return
-        }
-
-        val db = arrayListOf<GattDbElement>()
-
-        val app = mock<ContextApp<IBluetoothGattCallback>>()
-        val callback = mock<IBluetoothGattCallback>()
-
-        doReturn(app).whenever(clientMap).getByConnId(CLIENT_CONN_ID)
-        doReturn(callback).whenever(app).callback
-
-        val ancsService =
-            GattDbElement.createPrimaryService(
-                UUID.fromString("7905F431-B5CE-4E99-A40F-4B1E122D00D0")
-            )
-        ancsService.id = 1
-
-        db.add(ancsService)
-
-        doReturn(BluetoothDevice.ACCESS_REJECTED)
-            .whenever(adapterService)
-            .getMessageAccessPermission(any<BluetoothDevice>())
-
-        service.onGetGattDbFromNative(CLIENT_CONN_ID, db)
-        // ANCS should be restricted
-        assertThat(service.getRestrictedHandles()[CLIENT_CONN_ID]).contains(ancsService.id)
-
-        service.onDisconnectedFromNative(
-            CLIENT_IF,
-            CLIENT_CONN_ID,
-            BluetoothDevice.TRANSPORT_LE,
-            BluetoothGatt.GATT_SUCCESS,
-            device,
-        )
-        assertThat(service.getRestrictedHandles()).doesNotContainKey(CLIENT_CONN_ID)
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_CHECK_MAPCLIENT_CONNECTION_POLICY_FOR_ANCS)
     fun clientAncsAccessPermissionRejectedV2() {
         val db = arrayListOf<GattDbElement>()
 

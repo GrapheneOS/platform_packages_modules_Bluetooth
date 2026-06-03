@@ -1175,18 +1175,13 @@ public class GattService extends ProfileService {
     }
 
     private boolean shouldBlockMessaging(BluetoothDevice device) {
-        if (Flags.checkMapclientConnectionPolicyForAncs()) {
-            return getAdapterService()
-                    .getMapClientService()
-                    .map(
-                            mapClientService ->
-                                    mapClientService.getConnectionPolicy(device)
-                                            != CONNECTION_POLICY_ALLOWED)
-                    .orElse(false);
-        } else {
-            return getAdapterService().getMessageAccessPermission(device)
-                    != BluetoothDevice.ACCESS_ALLOWED;
-        }
+        return getAdapterService()
+                .getMapClientService()
+                .map(
+                        mapClientService ->
+                                mapClientService.getConnectionPolicy(device)
+                                        != CONNECTION_POLICY_ALLOWED)
+                .orElse(false);
     }
 
     private boolean isRestrictedSrvcUuid(final UUID uuid, BluetoothDevice device) {
