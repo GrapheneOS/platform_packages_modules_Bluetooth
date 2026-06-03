@@ -16,6 +16,7 @@
 
 #include "hci/hci_layer.h"
 
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gtest/gtest.h>
 
@@ -25,7 +26,7 @@
 
 #include "hal/hci_hal_fake.h"
 #include "hci/hci_packets.h"
-#include "os/thread.h"
+#include "os/fake_timer/fake_timerfd.h"
 #include "packet/bit_inserter.h"
 #include "packet/raw_builder.h"
 
@@ -1450,6 +1451,46 @@ TEST_F(HciTest, log_le_connection_command_status_LeCreateConnection) {
   auto status_view = CommandStatusView::Create(*event);
   ASSERT_TRUE(status_view.IsValid());
   ASSERT_EQ(status, status_view.GetStatus());
+}
+
+class HciLayerDegradedPerformanceFixture : public HciTest {
+protected:
+  void SetUp() override {
+    com_android_bluetooth_flags_reset_flags();
+    set_com_android_bluetooth_flags_improve_hci_event_response_handling(true);
+
+    bluetooth::os::SetSystemProperty("bluetooth.hardware.degraded_performance_mode.enabled",
+                                     "true");
+    bluetooth::os::SetSystemProperty("bluetooth.hci.timeout_milliseconds", "5000");
+
+    HciTest::SetUp();
+  }
+
+  void TearDown() override {
+    HciTest::TearDown();
+    set_com_android_bluetooth_flags_improve_hci_event_response_handling(false);
+  }
+};
+
+TEST_F(HciLayerDegradedPerformanceFixture, hciRetryAfterTimeout) {
+  // Send any simple command to trigger the timeout alarm
+  upper->SendHciCommandExpectingComplete(ResetBuilder::Create());
+
+  // Wait for the sent command to be handled by the HAL
+  auto cmd = hal->GetSentCommand();
+  ASSERT_TRUE(cmd.has_value());
+
+  // Since the method getHciTimeoutMs is static, max_retries can be 2
+  // or any other value than 5 in presubmits, even if we set through the system property.
+  client_handler_->Post(common::BindOnce(bluetooth::os::fake_timer::fake_timerfd_advance, 1000));
+  client_handler_->Synchronize(std::chrono::milliseconds(100));
+  // Now send the event response before the 2nd loop fires the crash!
+  hal->callbacks->hciEventReceived(
+          GetPacketBytes(ResetCompleteBuilder::Create(1 /* num_packets */, ErrorCode::SUCCESS)));
+
+  // Retrieve the completed event to verify the command completed correctly after rearming
+  auto event = upper->GetReceivedEvent();
+  ASSERT_TRUE(event.has_value());
 }
 
 }  // namespace

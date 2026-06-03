@@ -16,6 +16,8 @@
 
 #include "hci/hci_layer.h"
 
+#include <cstdint>
+
 #ifdef TARGET_FLOSS
 #include <signal.h>
 #endif
@@ -68,6 +70,7 @@ static bool life_cycle_stopped = true;
 // Signal to indicate the controller needs to be reset.
 const int SIG_RESET_CTRL = SIGUSR1;
 #endif
+static const std::chrono::milliseconds kIntervalMs = std::chrono::milliseconds(1000);
 
 static std::chrono::milliseconds getHciTimeoutMs() {
   static auto sHciTimeoutMs = std::chrono::milliseconds(bluetooth::os::GetSystemPropertyUint32(
@@ -154,6 +157,16 @@ struct HciLayer::impl {
       : hal_(hal), storage_(storage), module_(module), router_(handler, acl_queue_.GetUpEnd()) {
     handler_ = handler;
     hci_timeout_alarm_ = new Alarm(&handler->thread());
+    interval_ms_ = getHciTimeoutMs();
+    if (com_android_bluetooth_flags_improve_hci_event_response_handling() &&
+        android::sysprop::bluetooth::Hardware::degraded_performance_mode()) {
+      uint32_t total_timeout_ms = getHciTimeoutMs().count();
+      // Retry after every 1 second until total_timeout_ms is reached.
+      // This helps system to wakeup from suspend state after 1 second,
+      // rather than being in suspend for full timeout of 5 seconds.
+      interval_ms_ = kIntervalMs;
+      max_retries_ = (total_timeout_ms + interval_ms_.count() - 1) / interval_ms_.count();
+    }
   }
 
   ~impl() {
@@ -298,7 +311,14 @@ struct HciLayer::impl {
     }
   }
 
-  void on_hci_timeout(OpCode op_code) {
+  void on_hci_timeout(OpCode op_code, uint8_t current_iteration) {
+    if (current_iteration < max_retries_) {
+      // Keep rescheduling till max retries (getHciTimeoutMs()) is reached.
+      hci_timeout_alarm_->Schedule(BindOnce(&impl::on_hci_timeout, common::Unretained(this),
+                                            op_code, current_iteration + 1),
+                                   interval_ms_);
+      return;
+    }
 #ifdef TARGET_FLOSS
     std::unique_lock<std::recursive_mutex> lock(life_cycle_guard);
     if (life_cycle_stopped) {
@@ -383,9 +403,9 @@ struct HciLayer::impl {
     waiting_command_ = op_code;
     command_credits_ = 0;  // Only allow one outstanding command
     if (hci_timeout_alarm_ != nullptr) {
-      hci_timeout_alarm_->Schedule(
-              BindOnce(&impl::on_hci_timeout, common::Unretained(this), op_code),
-              getHciTimeoutMs());
+      hci_timeout_alarm_->Schedule(BindOnce(&impl::on_hci_timeout, common::Unretained(this),
+                                            op_code, 1 /* first_iteration */),
+                                   interval_ms_);
     } else {
       log::warn("{} sent without an hci-timeout timer", OpCodeText(op_code));
     }
@@ -626,6 +646,8 @@ struct HciLayer::impl {
   uint8_t command_credits_{1};  // Send reset first
   Alarm* hci_timeout_alarm_{nullptr};
   Alarm* hci_abort_alarm_{nullptr};
+  std::chrono::milliseconds interval_ms_{};
+  uint8_t max_retries_{1};
 
   // Acl packets
   BidiQueue<AclView, AclBuilder> acl_queue_{3 /* TODO: Set queue depth */};

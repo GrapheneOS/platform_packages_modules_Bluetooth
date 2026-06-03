@@ -17,3 +17,13 @@ flag {
     description: "LE Read All Supported Features command support"
     bug: "517929277"
 }
+
+flag {
+    name: "improve_hci_event_response_handling"
+    namespace: "bluetooth"
+    description: "Break full timeout into 1 second alarms and keep retrying till timeout"
+    bug: "506955725"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
