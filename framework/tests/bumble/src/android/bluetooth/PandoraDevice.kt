@@ -30,7 +30,6 @@ import org.junit.rules.ExternalResource
 import pandora.BumbleConfigGrpc
 import pandora.DckGrpc
 import pandora.GATTGrpc
-import pandora.HFPGrpc
 import pandora.HIDGrpc
 import pandora.HostGrpc
 import pandora.HostProto
@@ -194,12 +193,6 @@ class PandoraDevice(
 
     /** Get Pandora OPP blocking service */
     fun oppBlocking() = OppGrpc.newBlockingStub(channel)
-
-    /** Get Pandora HFP service */
-    fun hf() = HFPGrpc.newStub(channel)
-
-    /** Get Pandora HFP blocking service */
-    fun hfBlocking() = HFPGrpc.newBlockingStub(channel)
 
     companion object {
         /**
