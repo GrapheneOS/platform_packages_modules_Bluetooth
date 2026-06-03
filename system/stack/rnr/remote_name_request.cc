@@ -64,12 +64,6 @@ static void btm_inq_rmt_name_failed_cancelled(void) {
 void btm_inq_remote_name_timer_timeout(void* /* data */) { btm_inq_rmt_name_failed_cancelled(); }
 
 static uint16_t get_cached_clock_offset(const RawAddress& remote_bda) {
-  if (!com_android_bluetooth_flags_use_cached_clock_offset()) {
-    int clock_offset_in_cfg = 0;
-    return btif_get_device_clockoffset(remote_bda, &clock_offset_in_cfg)
-                   ? static_cast<uint16_t>(clock_offset_in_cfg)
-                   : 0;
-  }
   return BTM_GetCachedClockOffset(remote_bda);
 }
 

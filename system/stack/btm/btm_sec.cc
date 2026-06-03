@@ -4200,8 +4200,7 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
     if (locally_initiated) {
       bluetooth::shim::ACL_RemoteNameRequest(
               bda, HCI_PAGE_SCAN_REP_MODE_R1, HCI_MANDATARY_PAGE_SCAN_MODE,
-              com_android_bluetooth_flags_use_cached_clock_offset() ? BTM_GetCachedClockOffset(bda)
-                                                                    : 0);
+              BTM_GetCachedClockOffset(bda));
     }
 
     log::verbose("rmt_io_caps:{}, sec_flags:x{:x}, dev_class[1]:x{:02x}",
@@ -4584,9 +4583,7 @@ void btm_sec_pin_code_request(const RawAddress& bda) {
       /* try to get name at first */
       bluetooth::shim::ACL_RemoteNameRequest(p_device->bd_addr, HCI_PAGE_SCAN_REP_MODE_R1,
                                              HCI_MANDATARY_PAGE_SCAN_MODE,
-                                             com_android_bluetooth_flags_use_cached_clock_offset()
-                                                     ? BTM_GetCachedClockOffset(p_device->bd_addr)
-                                                     : 0);
+                                             BTM_GetCachedClockOffset(p_device->bd_addr));
     }
   }
 
@@ -4609,9 +4606,7 @@ void btm_sec_update_clock_offset(uint16_t handle, uint16_t clock_offset) {
   }
   p_device->clock_offset = clock_offset | BTM_CLOCK_OFFSET_VALID;
 
-  if (com_android_bluetooth_flags_use_cached_clock_offset()) {
-    btif_set_device_clockoffset(p_device->bd_addr, clock_offset);
-  }
+  btif_set_device_clockoffset(p_device->bd_addr, clock_offset);
 
   tBTM_INQ_INFO* p_inq_info = BTM_InqDbRead(p_device->bd_addr);
   if (p_inq_info == nullptr) {
@@ -4791,9 +4786,7 @@ static bool btm_sec_start_get_name(BtmDevice* p_device) {
    * security get name case */
   bluetooth::shim::ACL_RemoteNameRequest(p_device->bd_addr, HCI_PAGE_SCAN_REP_MODE_R1,
                                          HCI_MANDATARY_PAGE_SCAN_MODE,
-                                         com_android_bluetooth_flags_use_cached_clock_offset()
-                                                 ? BTM_GetCachedClockOffset(p_device->bd_addr)
-                                                 : 0);
+                                         BTM_GetCachedClockOffset(p_device->bd_addr));
   return true;
 }
 

@@ -287,7 +287,7 @@ public:
     PageScanRepetitionMode page_scan_repetition_mode = PageScanRepetitionMode::R1;
     uint16_t clock_offset = 0;
     ClockOffsetValid clock_offset_valid = ClockOffsetValid::INVALID;
-    if (com_android_bluetooth_flags_use_cached_clock_offset() && clk_offset != 0) {
+    if (clk_offset != 0) {
       clock_offset = clk_offset & 0x7FFF;
       clock_offset_valid = ClockOffsetValid::VALID;
     }
