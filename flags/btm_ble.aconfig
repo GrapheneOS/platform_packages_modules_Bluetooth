@@ -17,3 +17,10 @@ flag {
     description: "Move connection management callbacks from GATT to connection manager"
     bug: "483449240"
 }
+
+flag {
+    name: "disconnect_on_le_read_remote_features_failure"
+    namespace: "bluetooth"
+    description: "Handle the failure on LE read remote features"
+    bug: "519473081"
+}
