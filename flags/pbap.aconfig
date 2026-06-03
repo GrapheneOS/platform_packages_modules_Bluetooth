@@ -10,16 +10,6 @@ flag {
 }
 
 flag {
-    name: "pbap_cleanup_use_handler"
-    namespace: "bluetooth"
-    description: "Use handler to prevent NPE from multi threading"
-    bug: "396306579"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "increase_contact_image_resolution"
     namespace: "bluetooth"
     description: "Makes PBAP server provide higher resolution contact images to PBAP clients"

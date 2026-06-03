@@ -56,7 +56,6 @@ import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.InteropUtil;
-import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.obex.IObexConnectionHandler;
 import com.android.bluetooth.obex.ObexServerSockets;
 import com.android.bluetooth.profile.ConnectableProfile;
@@ -695,7 +694,7 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
                             + socket);
             return false;
         }
-        if (Flags.pbapCleanupUseHandler() && !mContactsLoaded) {
+        if (!mContactsLoaded) {
             mSessionStatusHandler.sendEmptyMessage(LOAD_CONTACTS);
         }
 
@@ -776,11 +775,7 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
     public synchronized void onAcceptFailed() {
         Log.w(TAG, "PBAP server socket accept thread failed. Restarting the server socket");
 
-        if (Flags.pbapCleanupUseHandler()) {
-            mSessionStatusHandler.sendEmptyMessage(HANDLE_ACCEPT_FAILED);
-        } else {
-            handleAcceptFailed();
-        }
+        mSessionStatusHandler.sendEmptyMessage(HANDLE_ACCEPT_FAILED);
     }
 
     private void handleAcceptFailed() {
