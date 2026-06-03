@@ -826,8 +826,6 @@ class RfcommTest {
      * - read() should return -1 on socket disconnection (reaching EOF)
      */
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.make_socket_read_behavior_consistent")
-    // @EnableFlags("com.android.bluetooth.flags.make_socket_read_behavior_consistent")
     fun clientReadDataAfterRfcommConnectionDisconnected_afterChange() {
         assumeTrue(CompatChanges.isChangeEnabled(MAKE_SOCKET_READ_BEHAVIOR_CONSISTENT))
         assumeTrue(Build.VERSION.SDK_INT >= 37)
