@@ -211,7 +211,7 @@ bool leConnectionCancelConnect(AppId app_id, const RawAddress& bd_addr, bool is_
   }
 
   // Notify connecting clients of unconditional disconnect
-  if (com_android_bluetooth_flags_notify_unconditional_disconnect_le() && app_id == 0 && !p_tcb) {
+  if (app_id == 0 && !p_tcb) {
     gatt_cleanup_upon_disc(bd_addr, GATT_CONN_TERMINATE_LOCAL_HOST, BT_TRANSPORT_LE);
   }
   if (!connection_manager::remove_unconditional(bd_addr)) {

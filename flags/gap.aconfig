@@ -63,17 +63,6 @@ flag {
 }
 
 flag {
-    name: "notify_unconditional_disconnect_le"
-    namespace: "bluetooth"
-    description: "Notify connecting clients of an unconditional disconnect to prevent a stuck connecting state"
-    bug: "458272298"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-
-flag {
     name: "track_ad_type_flag_change"
     namespace: "bluetooth"
     description: "Track ad type flag value change in advertising reports during discovery"
