@@ -274,7 +274,7 @@ TEST_F(A2dpEncodingAidlUtilsTest, StackCodecInfo) {
   btav_a2dp_codec_info_t stack_codec_info = {
           .codec_id = ::bluetooth::a2dp::CodecId::SBC,
           .name = "SBC",
-          .media_codec_capabilites =
+          .media_codec_capabilities =
                   {0x06,  // Length of service category: 6
                    0x00,  // Media Type: Audio
                    0x00,  // Media codec audio type: SBC
@@ -322,12 +322,12 @@ TEST_F(A2dpEncodingAidlUtilsTest, StackCodecInfo) {
   ASSERT_EQ(stack_codec_info_result.codec_id, stack_codec_info.codec_id);
   ASSERT_EQ(stack_codec_info_result.name, stack_codec_info.name);
   bluetooth::log::info("stack_codec_info: \n{}",
-                       codecInfoToString(stack_codec_info.media_codec_capabilites));
+                       codecInfoToString(stack_codec_info.media_codec_capabilities));
   bluetooth::log::info("stack_codec_info_result: \n{}",
-                       codecInfoToString(stack_codec_info_result.media_codec_capabilites));
-  ASSERT_EQ(memcmp(stack_codec_info_result.media_codec_capabilites,
-                   stack_codec_info.media_codec_capabilites,
-                   sizeof(stack_codec_info_result.media_codec_capabilites)),
+                       codecInfoToString(stack_codec_info_result.media_codec_capabilities));
+  ASSERT_EQ(memcmp(stack_codec_info_result.media_codec_capabilities,
+                   stack_codec_info.media_codec_capabilities,
+                   sizeof(stack_codec_info_result.media_codec_capabilities)),
             0);
   ASSERT_EQ(stack_codec_info_result.codec_capabilities, stack_codec_info.codec_capabilities);
   ASSERT_EQ(stack_codec_info_result.lossless, stack_codec_info.lossless);

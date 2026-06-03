@@ -243,7 +243,7 @@ std::optional<btav_a2dp_codec_info_t> convertCodecInfo(const CodecInfo& codec_in
   provider_codec_info.name = codec_info.name;
 
   if (!convertCodecCapabilities(codec_info.id, transport.capabilities,
-                                provider_codec_info.media_codec_capabilites)) {
+                                provider_codec_info.media_codec_capabilities)) {
     log::error("convertCodecCapabilities failed for new codec: {}, id: {}",
                provider_codec_info.name,
                ::bluetooth::a2dp::CodecIdToString(provider_codec_info.codec_id));

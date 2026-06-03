@@ -269,10 +269,10 @@ std::string btav_a2dp_codec_info_t::ToString() const {
                  name, bluetooth::a2dp::CodecIdToString(codec_id), codec_capabilities.ToString(),
                  lossless);
 
-  std::format_to(out, "  media_codec_capabilites: [\n    ");
+  std::format_to(out, "  media_codec_capabilities: [\n    ");
 
   for (size_t i = 0; i < AVDT_CODEC_SIZE; ++i) {
-    std::format_to(out, "0x{:02x}", static_cast<unsigned int>(media_codec_capabilites[i]));
+    std::format_to(out, "0x{:02x}", static_cast<unsigned int>(media_codec_capabilities[i]));
     if (i < AVDT_CODEC_SIZE - 1) {
       std::format_to(out, ", ");
       if ((i + 1) % 8 == 0) {
