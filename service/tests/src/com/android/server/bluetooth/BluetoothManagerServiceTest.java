@@ -285,13 +285,13 @@ public class BluetoothManagerServiceTest {
         verifyNoMoreInteractions(ignoreStubs(mContext));
     }
 
-    /**
-     * Dispatch all the message on the Looper and check that the what is expected
-     *
-     * @param what list of message that are expected to be run by the handler
-     */
+    // Dispatch the next message on the Looper and validate its what
     private void syncHandler(int what) {
-        Message msg = mLooper.nextMessage();
+        syncHandler(mLooper.nextMessage(), what);
+    }
+
+    // Dispatch the message on the Looper and validate its what
+    private void syncHandler(Message msg, int what) {
         assertWithMessage("Expecting [" + what + "] instead of null Msg").that(msg).isNotNull();
         if (msg.what != what) {
             List<Message> msgList = new ArrayList<>();
@@ -404,10 +404,8 @@ public class BluetoothManagerServiceTest {
         mManagerService.enableBle("enable_beforeBootCompleted_extendedBindTimeout", mBleBinder);
         verifyBleStateIntentSent(State.OFF, State.BLE_TURNING_ON);
 
-        mLooper.moveTimeForward(TIMEOUT_BIND.multipliedBy(20).toMillis() - 1);
-        assertThat(mLooper.nextMessage()).isNull();
-        mLooper.moveTimeForward(1);
-        syncHandler(MESSAGE_TIMEOUT_BIND);
+        var bind_delay = TIMEOUT_BIND.multipliedBy(20);
+        syncHandler(getMessageAfter(bind_delay), MESSAGE_TIMEOUT_BIND);
 
         mInOrder.verify(mContext).unbindService(any());
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.OFF);
@@ -424,8 +422,7 @@ public class BluetoothManagerServiceTest {
         mManagerService.enableBle("enable_afterBootCompleted_bindTimeout", mBleBinder);
         verifyBleStateIntentSent(State.OFF, State.BLE_TURNING_ON);
 
-        mLooper.moveTimeForward(TIMEOUT_BIND.toMillis());
-        syncHandler(MESSAGE_TIMEOUT_BIND);
+        syncHandler(getMessageAfter(TIMEOUT_BIND), MESSAGE_TIMEOUT_BIND);
 
         mInOrder.verify(mContext).unbindService(any());
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.OFF);
@@ -444,10 +441,7 @@ public class BluetoothManagerServiceTest {
         mLooper.moveTimeForward(TIMEOUT_BIND.multipliedBy(20).toMillis() - 1);
         assertThat(mLooper.nextMessage()).isNull();
         mManagerService.onBootCompleted();
-        mLooper.moveTimeForward(TIMEOUT_BIND.toMillis() - 1);
-        assertThat(mLooper.nextMessage()).isNull();
-        mLooper.moveTimeForward(1);
-        syncHandler(MESSAGE_TIMEOUT_BIND);
+        syncHandler(getMessageAfter(TIMEOUT_BIND), MESSAGE_TIMEOUT_BIND);
 
         mInOrder.verify(mContext).unbindService(any());
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.OFF);
@@ -455,12 +449,7 @@ public class BluetoothManagerServiceTest {
         // Calculate the expected delay for the first retry after a timeout.
         // It should be SERVICE_RESTART_DELAY * 1 (retry) * 10 (for timeout).
         Duration expectedDelay = SERVICE_RESTART_DELAY.multipliedBy(10);
-
-        // Check that the restart message is scheduled with the correct delay.
-        mLooper.moveTimeForward(expectedDelay.toMillis() - 1);
-        assertThat(mLooper.nextMessage()).isNull();
-        mLooper.moveTimeForward(1);
-        syncHandler(MESSAGE_RESTART_BLUETOOTH_SERVICE);
+        syncHandler(getMessageAfter(expectedDelay), MESSAGE_RESTART_BLUETOOTH_SERVICE);
 
         // Let the restart proceed to ensure no other issues.
         transition_offToBleOn();
@@ -1284,8 +1273,7 @@ public class BluetoothManagerServiceTest {
         btCallback.onBluetoothStateChange(State.BLE_TURNING_OFF, State.OFF);
         transition_bleTurningOffToOff();
 
-        mLooper.moveTimeForward(SERVICE_RESTART_DELAY.toMillis());
-        syncHandler(MESSAGE_RESTART_BLUETOOTH_SERVICE);
+        syncHandler(getMessageAfter(SERVICE_RESTART_DELAY), MESSAGE_RESTART_BLUETOOTH_SERVICE);
 
         transition_offToOn(); // reaching OFF when mEnable is true
         assertThat(mManagerService.getState()).isEqualTo(State.ON);
@@ -1320,8 +1308,7 @@ public class BluetoothManagerServiceTest {
         btCallback.onBluetoothStateChange(State.BLE_TURNING_OFF, State.OFF);
         transition_bleTurningOffToOff();
 
-        mLooper.moveTimeForward(SERVICE_RESTART_DELAY.toMillis());
-        syncHandler(MESSAGE_RESTART_BLUETOOTH_SERVICE);
+        syncHandler(getMessageAfter(SERVICE_RESTART_DELAY), MESSAGE_RESTART_BLUETOOTH_SERVICE);
 
         transition_offToOn(); // reaching OFF when mEnable is true
         assertThat(mManagerService.getState()).isEqualTo(State.ON);
@@ -1395,10 +1382,7 @@ public class BluetoothManagerServiceTest {
                 break;
             }
 
-            mLooper.moveTimeForward(delay.toMillis() - 1);
-            assertThat(mLooper.nextMessage()).isNull();
-            mLooper.moveTimeForward(1);
-            syncHandler(MESSAGE_RESTART_BLUETOOTH_SERVICE);
+            syncHandler(getMessageAfter(delay), MESSAGE_RESTART_BLUETOOTH_SERVICE);
         }
 
         endTest();
