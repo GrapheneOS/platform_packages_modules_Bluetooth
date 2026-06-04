@@ -85,7 +85,7 @@ class ActivityHistoryTest {
 
     @Test
     fun dump_overflowQueue_indicateFirstEntries() {
-        for (i in 1..ActivityHistory.MAX_ENTRIES_STORED * 2) {
+        for (i in 1..ActivityHistory.MAX_TOGGLES_STORED * 2) {
             activeLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false)
         }
         val stringWriter = StringWriter()
@@ -97,7 +97,7 @@ class ActivityHistoryTest {
                 "Bluetooth Activity History:\n" +
                     ".*\n" + // Header
                     ".*\n" + // Separator
-                    "(.*\n){${ActivityHistory.MAX_ENTRIES_STORED}}"
+                    "(.*\n){${ActivityHistory.MAX_TOGGLES_STORED}}"
             )
     }
 
@@ -121,8 +121,10 @@ class ActivityHistoryTest {
             )
     }
 
+    // Split into two batches because the history limit (MAX_TOGGLES_STORED) is 10,
+    // and we want to verify all 14 reason codes without discarding the oldest ones.
     @Test
-    fun dump_allReason_stringIsKnown() {
+    fun dump_reasonsBatch1_stringIsKnown() {
         activeLogs.add(ENABLE_DISABLE_REASON_AIRPLANE_MODE, false)
         activeLogs.add(ENABLE_DISABLE_REASON_APPLICATION_DIED, false)
         activeLogs.add(ENABLE_DISABLE_REASON_APPLICATION_REQUEST, false)
@@ -130,6 +132,27 @@ class ActivityHistoryTest {
         activeLogs.add(ENABLE_DISABLE_REASON_CRASH, false)
         activeLogs.add(ENABLE_DISABLE_REASON_DISALLOWED, false)
         activeLogs.add(ENABLE_DISABLE_REASON_FACTORY_RESET, false)
+        val stringWriter = StringWriter()
+        val writer = PrintWriter(stringWriter)
+
+        activeLogs.dump(writer)
+        assertThat(stringWriter.toString())
+            .matches(
+                "Bluetooth Activity History:\n" +
+                    ".*\n" + // Header
+                    ".*\n" + // Separator
+                    ".*AIRPLANE_MODE.*\n" +
+                    ".*APPLICATION_DIED.*\n" +
+                    ".*APPLICATION_REQUEST.*\n" +
+                    ".*AUTO_ON.*\n" +
+                    ".*CRASH.*\n" +
+                    ".*DISALLOWED.*\n" +
+                    ".*FACTORY_RESET.*\n"
+            )
+    }
+
+    @Test
+    fun dump_reasonsBatch2_stringIsKnown() {
         activeLogs.add(ENABLE_DISABLE_REASON_RESTARTED, false)
         activeLogs.add(ENABLE_DISABLE_REASON_RESTORE_USER_SETTING, false)
         activeLogs.add(ENABLE_DISABLE_REASON_SATELLITE_MODE, false)
@@ -146,13 +169,6 @@ class ActivityHistoryTest {
                 "Bluetooth Activity History:\n" +
                     ".*\n" + // Header
                     ".*\n" + // Separator
-                    ".*AIRPLANE_MODE.*\n" +
-                    ".*APPLICATION_DIED.*\n" +
-                    ".*APPLICATION_REQUEST.*\n" +
-                    ".*AUTO_ON.*\n" +
-                    ".*CRASH.*\n" +
-                    ".*DISALLOWED.*\n" +
-                    ".*FACTORY_RESET.*\n" +
                     ".*RESTARTED.*\n" +
                     ".*RESTORE_USER_SETTING.*\n" +
                     ".*SATELLITE MODE.*\n" +
@@ -183,5 +199,45 @@ class ActivityHistoryTest {
                     "\\s+\\+\\s*\\d+ms\\s+BLE_TURNING_ON\\s*\n" +
                     "\\s+\\+\\s*\\d+ms\\s+BLE_ON\\s*\n.*"
             )
+    }
+
+    @Test
+    fun historyLimit_onlyCountsToggleLogs() {
+        for (i in 1..ActivityHistory.MAX_TOGGLES_STORED) {
+            activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
+        }
+        activeLogs.logStateChange(State.BLE_TURNING_ON)
+        activeLogs.logStateChange(State.BLE_ON)
+
+        var stringWriter = StringWriter()
+        var writer = PrintWriter(stringWriter)
+        activeLogs.dump(writer)
+        var output = stringWriter.toString()
+        // Header (1) + Separator (1) + 10 toggles + 2 states = 14 rows/lines of table.
+        // Plus "Bluetooth Activity History:\n" (1 line) -> 15 lines.
+        assertThat(output.lines().filter { it.isNotBlank() }.size).isEqualTo(15)
+
+        // Add 11th toggle, should remove 1st toggle.
+        activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, false)
+
+        stringWriter = StringWriter()
+        writer = PrintWriter(stringWriter)
+        activeLogs.dump(writer)
+        output = stringWriter.toString()
+        assertThat(output.lines().filter { it.isNotBlank() }.size).isEqualTo(15)
+
+        // Add more toggles to push out the states
+        for (i in 1..10) {
+            activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
+        }
+        // States should be gone now because the toggles they were associated with (T2-T10) are
+        // gone, and T11 is also gone.
+        stringWriter = StringWriter()
+        writer = PrintWriter(stringWriter)
+        activeLogs.dump(writer)
+        output = stringWriter.toString()
+        // 10 toggles only now.
+        // Header (1) + Separator (1) + 10 toggles = 12 rows + 1 header line = 13 lines.
+        assertThat(output.lines().filter { it.isNotBlank() }.size).isEqualTo(13)
     }
 }

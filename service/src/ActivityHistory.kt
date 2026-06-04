@@ -48,17 +48,22 @@ private const val TAG = "ActivityHistory"
 private const val DEFAULT_PACKAGE = "BluetoothSystemServer"
 
 class ActivityHistory {
-    private val logs = ArrayDeque<LogEntry>(MAX_ENTRIES_STORED)
+    private val logs = ArrayDeque<LogEntry>(MAX_TOGGLES_STORED)
 
     @JvmOverloads
     fun add(reason: Int, enable: Boolean, name: String = DEFAULT_PACKAGE, isBle: Boolean = false) {
         val lastToggle = logs.lastOrNull { it is ToggleLog } as? ToggleLog
-        if (logs.size == MAX_ENTRIES_STORED) {
-            logs.removeFirst()
-        }
         val log = ToggleLog(Reason(reason), name, enable, isBle)
         Log.d(TAG, "$log")
         logs.addLast(log)
+
+        if (logs.count { it is ToggleLog } > MAX_TOGGLES_STORED) {
+            // Remove first Log (a ToggleLog), and all its associated StateLog
+            logs.removeFirst()
+            while (logs.first() is StateLog) {
+                logs.removeFirst()
+            }
+        }
         val state =
             if (enable) BLUETOOTH_ENABLED_STATE_CHANGED__STATE__ENABLED
             else BLUETOOTH_ENABLED_STATE_CHANGED__STATE__DISABLED
@@ -162,6 +167,7 @@ class ActivityHistory {
                                         Duration.between(lastToggle, item.timestamp).toMillis()
                                     "      +${"%5d".format(delta)}ms"
                                 } else {
+                                    // This never happens: StateLog are following a ToggleLog
                                     Log.timeToStringWithZone(item.timestamp)
                                 }
                             }
@@ -255,16 +261,13 @@ class ActivityHistory {
             emptyByteArray,
         )
 
-        if (logs.size == MAX_ENTRIES_STORED) {
-            logs.removeFirst()
-        }
         val log = StateLog(s)
         Log.d(TAG, "$log")
         logs.addLast(log)
     }
 
     companion object {
-        @VisibleForTesting internal const val MAX_ENTRIES_STORED = 20
+        @VisibleForTesting internal const val MAX_TOGGLES_STORED = 10
     }
 }
 
