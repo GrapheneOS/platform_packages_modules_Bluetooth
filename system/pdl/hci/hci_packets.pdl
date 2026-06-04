@@ -3974,6 +3974,7 @@ enum PhyType : 8 {
   LE_1M = 0x01,
   LE_2M = 0x02,
   LE_CODED = 0x03,
+  LE_HDT = 0x05,
 }
 
 packet LeReadPhyComplete : CommandComplete (command_op_code = LE_READ_PHY) {
@@ -3988,10 +3989,10 @@ packet LeSetDefaultPhy : LeConnectionManagementCommand (op_code = LE_SET_DEFAULT
   all_phys_no_transmit_preference : 1,
   all_phys_no_receive_preference : 1,
   _reserved_ : 6,
-  tx_phys_bitmask : 3,
-  _reserved_ : 5,
-  rx_phys_bitmask : 3,
-  _reserved_ : 5,
+  tx_phys_bitmask : 5,
+  _reserved_ : 3,
+  rx_phys_bitmask : 5,
+  _reserved_ : 3,
 }
 
 packet LeSetDefaultPhyComplete : CommandComplete (command_op_code = LE_SET_DEFAULT_PHY) {
@@ -4002,6 +4003,12 @@ enum PhyOptions : 16 {
   NO_PREFERENCE = 0x00,
   S_2 = 0x01,
   S_8 = 0x02,
+  HDT_2 = 0x04,
+  HDT_3 = 0x08,
+  HDT_4 = 0x10,
+  HDT_6 = 0x20,
+  HDT_7_5 = 0x40,
+  HDT_64_BIT_MIC = 0x80,
 }
 
 packet LeSetPhy : LeConnectionManagementCommand (op_code = LE_SET_PHY) {
@@ -4010,10 +4017,10 @@ packet LeSetPhy : LeConnectionManagementCommand (op_code = LE_SET_PHY) {
   all_phys_no_transmit_preference : 1,
   all_phys_no_receive_preference : 1,
   _reserved_ : 6,
-  tx_phys_bitmask : 3,
-  _reserved_ : 5,
-  rx_phys_bitmask : 3,
-  _reserved_ : 5,
+  tx_phys_bitmask : 5,
+  _reserved_ : 3,
+  rx_phys_bitmask : 5,
+  _reserved_ : 3,
   phy_options : PhyOptions,
 }
 
