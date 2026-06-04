@@ -1279,6 +1279,8 @@ public final class BondStateMachine extends StateMachine {
                     BluetoothDevice.PAIRING_VARIANT_PASSKEY;
             case AbstractionLayer.BT_PAIRING_VARIANT_PASSKEY_NOTIFICATION ->
                     BluetoothDevice.PAIRING_VARIANT_DISPLAY_PASSKEY;
+            case AbstractionLayer.BT_PAIRING_VARIANT_OOB ->
+                    BluetoothDevice.PAIRING_VARIANT_OOB_CONSENT;
             default -> null;
         };
     }

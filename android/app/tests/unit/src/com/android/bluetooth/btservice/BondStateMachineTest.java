@@ -1100,6 +1100,13 @@ public class BondStateMachineTest {
                                 AbstractionLayer.BT_PAIRING_VARIANT_PASSKEY_NOTIFICATION))
                 .isEqualTo(BluetoothDevice.PAIRING_VARIANT_DISPLAY_PASSKEY);
 
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_LE,
+                                BluetoothDevice.PAIRING_ALGORITHM_SC,
+                                AbstractionLayer.BT_PAIRING_VARIANT_OOB))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_OOB_CONSENT);
+
         // Verifies fallback to CONSENT for invalid non-legacy pairing variants
         assertThat(
                         BondStateMachine.getPairingVariant(
