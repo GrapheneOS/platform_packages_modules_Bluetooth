@@ -67,28 +67,19 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
         BluetoothComponent(context)
     }
 
-    @EnableFlags(
-        Flags.FLAG_VALIDATE_BLUETOOTH_NAME_IN_PLATFORM_CONFIG,
-        android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER,
-    )
+    @EnableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test(expected = IllegalStateException::class)
     fun `when system config is invalid - throw exception`() {
         setup("my.pkg.name")
     }
 
-    @EnableFlags(
-        Flags.FLAG_VALIDATE_BLUETOOTH_NAME_IN_PLATFORM_CONFIG,
-        android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER,
-    )
+    @EnableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test
     fun `when system config is missing - can create`() {
         setup("")
     }
 
-    @EnableFlags(
-        Flags.FLAG_VALIDATE_BLUETOOTH_NAME_IN_PLATFORM_CONFIG,
-        android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER,
-    )
+    @EnableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test
     fun `when system config is invalid but safe mode is on - can create`() {
         setup("my.pkg.name", true)
@@ -153,8 +144,7 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
         @Parameters(name = "{0}")
         fun getParams() =
             FlagsWrapper.progressionOf(
-                android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER,
-                Flags.FLAG_VALIDATE_BLUETOOTH_NAME_IN_PLATFORM_CONFIG,
+                android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER
             )
     }
 }

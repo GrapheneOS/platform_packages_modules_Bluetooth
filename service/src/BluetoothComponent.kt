@@ -47,9 +47,7 @@ class BluetoothComponent(context: Context) {
         componentName = ComponentName(serviceInfo.packageName, serviceInfo.name)
 
         if (android.bluetooth.platform.flags.Flags.strictConfigurationInSystemServer()) {
-            if (Flags.validateBluetoothNameInPlatformConfig()) {
-                validateDeviceConfiguration(context)
-            }
+            validateDeviceConfiguration(context)
         }
         Log.i(TAG, "Successfully found Bluetooth component: $componentName")
     }
