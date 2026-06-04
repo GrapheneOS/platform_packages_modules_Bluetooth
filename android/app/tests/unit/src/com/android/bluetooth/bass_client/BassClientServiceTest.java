@@ -7768,35 +7768,6 @@ public class BassClientServiceTest {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_LEAUDIO_BROADCAST_TREAT_EMPTY_RS_EXPLICITLY)
-    public void broadcastMonitoringOnResume_stopSourceReceivers() {
-        prepareSynchronizedPairAndStopSearching();
-
-        // Handover to unicast
-        mBassClientService.cacheSuspendingSources(TEST_BROADCAST_ID);
-        injectRemoteSourceStateChanged(
-                mBroadcastMetadata1, /* isPaSynced */ false, /* isBisSynced */ false);
-        checkNoTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_BIG_MONITOR_TIMEOUT);
-        checkNoTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
-
-        // injectSourceRemoval
-        injectRemoteSourceStateRemoval(mStateMachines.get(mCurrentDevice), TEST_SOURCE_ID);
-        injectRemoteSourceStateRemoval(mStateMachines.get(mCurrentDevice1), TEST_SOURCE_ID + 1);
-
-        // Resume set BIG_MONITORING
-        mBassClientService.resumeReceiversSourceSynchronization();
-        verifyBackgroundSearchStarted();
-        verifyRegisterSyncCalled(mSourceDevice);
-
-        // Check if monitoring is stopped when timer fires with broadcast suspended by remove
-        checkAndDispatchTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_BIG_MONITOR_TIMEOUT);
-        // Background searching and sync should be stopped
-        assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
-        verifyUnregisterSyncCalled();
-        checkNoResumeSynchronizationByBig();
-    }
-
-    @Test
     @EnableFlags({
         Flags.FLAG_LEAUDIO_BROADCAST_STOP_BIG_MONITORING_BASED_ON_BIS_SYNC,
         Flags.FLAG_LEAUDIO_BROADCAST_CHECK_SYNC_ADVANCEMENT_ON_REMOTE_RESUME
@@ -9434,7 +9405,6 @@ public class BassClientServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_TREAT_EMPTY_RS_EXPLICITLY)
     public void sourcesRemovedAutonomously() {
         prepareSynchronizedPair();
 
@@ -9457,7 +9427,6 @@ public class BassClientServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_TREAT_EMPTY_RS_EXPLICITLY)
     public void sourceRemovedWhilePausedByHost() {
         prepareSynchronizedPair();
 

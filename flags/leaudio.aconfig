@@ -252,16 +252,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_broadcast_treat_empty_rs_explicitly"
-    namespace: "bluetooth"
-    description: "Treat remote source removal as a final state for broadcast assistant"
-    bug: "460351363"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_extend_audio_active_state"
     namespace: "bluetooth"
     description: "Add Audio Active State to BASE and parser for metadata"
