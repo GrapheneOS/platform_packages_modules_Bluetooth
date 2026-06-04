@@ -138,8 +138,7 @@ constructor(
 
     @VisibleForTesting var batchScanParams: BatchScanParams? = null
 
-    // TODO(b/397863857) Rename to `curUsedTrackableAdvertisements` on flag cleanup
-    private var curUsedTrackableAdvertisementsScanThread = 0
+    internal var usedTrackableAdvertisementCount = 0
 
     private var screenOn = adapterService.displayListener.isScreenOn()
     private var profilesConnected = 0
@@ -424,8 +423,6 @@ constructor(
     }
 
     fun batchScanResultDelivered() = batchScanThrottler.resetBackoff()
-
-    fun getCurrentUsedTrackingAdvertisement() = curUsedTrackableAdvertisementsScanThread
 
     fun fetchAppForegroundState(client: ScanClient) {
         val packageManager = adapterService.packageManager
@@ -1509,20 +1506,19 @@ constructor(
         allocate: Boolean,
     ): Boolean {
         val maxTotalTrackableAdvertisements = adapterService.totalNumOfTrackableAdvertisements
-        val availableEntries =
-            maxTotalTrackableAdvertisements - curUsedTrackableAdvertisementsScanThread
+        val availableEntries = maxTotalTrackableAdvertisements - usedTrackableAdvertisementCount
         return if (allocate) {
             if (availableEntries >= numOfTrackableAdvertisement) {
-                curUsedTrackableAdvertisementsScanThread += numOfTrackableAdvertisement
+                usedTrackableAdvertisementCount += numOfTrackableAdvertisement
                 true
             } else {
                 false
             }
         } else {
-            if (numOfTrackableAdvertisement > curUsedTrackableAdvertisementsScanThread) {
+            if (numOfTrackableAdvertisement > usedTrackableAdvertisementCount) {
                 false
             } else {
-                curUsedTrackableAdvertisementsScanThread -= numOfTrackableAdvertisement
+                usedTrackableAdvertisementCount -= numOfTrackableAdvertisement
                 true
             }
         }

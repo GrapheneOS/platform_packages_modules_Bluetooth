@@ -1180,7 +1180,7 @@ constructor(
 
     fun numHwTrackFiltersAvailable(): Int = enforceThread {
         return (adapterService.totalNumOfTrackableAdvertisements -
-            scanManager.getCurrentUsedTrackingAdvertisement())
+            scanManager.usedTrackableAdvertisementCount)
     }
 
     private fun dispatchStartScan(app: ScannerApp.Registered) {
