@@ -35,3 +35,14 @@ flag {
     description: "Add CS role selection, bi-directional control, and EMA filter APIs for 26Q4"
     bug: "517446485"
 }
+
+flag {
+    name: "channel_sounding_aci_selection_with_max_path"
+    namespace: "bluetooth"
+    description: "Consider maximum supported path when selecting ACI index for Channel Sounding"
+    bug: "520130231"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
