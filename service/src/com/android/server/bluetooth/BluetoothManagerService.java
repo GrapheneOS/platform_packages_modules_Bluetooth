@@ -319,7 +319,7 @@ public class BluetoothManagerService {
         BluetoothProperties.factory_reset(true);
 
         mBleAppManager.clearBleApps();
-        mHistory.add(ENABLE_DISABLE_REASON_FACTORY_RESET, false);
+        mHistory.toggle(ENABLE_DISABLE_REASON_FACTORY_RESET, false);
         if (mState.oneOf(State.BLE_ON)) {
             bleOnToOff();
         } else {
@@ -422,16 +422,16 @@ public class BluetoothManagerService {
 
         if (currentState == State.ON) {
             mEnable = false;
-            mHistory.add(reason, false);
+            mHistory.toggle(reason, false);
             onToBleOn();
         } else if (currentState == State.BLE_ON) {
             mEnable = false;
             mEnableExternal = false;
-            mHistory.add(reason, false);
+            mHistory.toggle(reason, false);
             bleOnToOff();
         } else if (currentState == State.BLE_TURNING_ON) {
             mEnable = false;
-            mHistory.add(reason, false);
+            mHistory.toggle(reason, false);
             bleTurningOnToOff();
         }
         mHandler.removeMessages(MESSAGE_RESTART_BLUETOOTH_SERVICE);
@@ -621,7 +621,7 @@ public class BluetoothManagerService {
 
             mEnable = false;
             mEnableExternal = false;
-            mHistory.add(ENABLE_DISABLE_REASON_DISALLOWED, false);
+            mHistory.toggle(ENABLE_DISABLE_REASON_DISALLOWED, false);
 
             if (mState.oneOf(State.BLE_ON)) {
                 bleOnToOff();
@@ -792,7 +792,7 @@ public class BluetoothManagerService {
             return Unit.INSTANCE;
         }
         mEnable = false;
-        mHistory.add(reason, false, packageName, true);
+        mHistory.toggle(reason, false, packageName, true);
         bleOnToOff();
         return Unit.INSTANCE;
     }
@@ -1249,7 +1249,7 @@ public class BluetoothManagerService {
                     if (prevState == State.TURNING_ON && newState == State.TURNING_OFF) {
                         Log.e(TAG, "Unexpected transition from TURNING_ON to TURNING_OFF");
                         addCrashLog();
-                        mHistory.add(ENABLE_DISABLE_REASON_CRASH, false);
+                        mHistory.toggle(ENABLE_DISABLE_REASON_CRASH, false);
                     }
                     if (newState == State.ON || (newState == State.BLE_ON && !mEnable)) {
                         // bluetooth is working, reset the counter
@@ -1268,7 +1268,7 @@ public class BluetoothManagerService {
                     }
 
                     addCrashLog();
-                    mHistory.add(ENABLE_DISABLE_REASON_CRASH, false);
+                    mHistory.toggle(ENABLE_DISABLE_REASON_CRASH, false);
 
                     sendBluetoothServiceDownCallback();
 
@@ -1292,7 +1292,7 @@ public class BluetoothManagerService {
                     Log.e(TAG, "TIMEOUT_BIND: Impossible to bind to Bluetooth service");
                     mContext.unbindService(mConnection);
                     addCrashLog();
-                    mHistory.add(ENABLE_DISABLE_REASON_CRASH, false);
+                    mHistory.toggle(ENABLE_DISABLE_REASON_CRASH, false);
                     if (mEnable) {
                         prepareRestartMessage(true);
                     }
@@ -1356,9 +1356,9 @@ public class BluetoothManagerService {
     private void handleRestartMessage() {
         // Enable without persisting the setting as it doesn't change when Bluetooth restarts
         if (!mEnable && mBleAppManager.isBleAppPresent()) {
-            mHistory.add(ENABLE_DISABLE_REASON_RESTARTED, true, mBleAppManager.toString(), true);
+            mHistory.toggle(ENABLE_DISABLE_REASON_RESTARTED, true, mBleAppManager.toString(), true);
         } else if (mEnable) {
-            mHistory.add(ENABLE_DISABLE_REASON_RESTARTED, true);
+            mHistory.toggle(ENABLE_DISABLE_REASON_RESTARTED, true);
         } else {
             Log.e(TAG, "handleRestartMessage but should be off. Discarding");
             return;
@@ -1374,7 +1374,7 @@ public class BluetoothManagerService {
         mEnable = false;
         mEnableExternal = false;
 
-        mHistory.add(ENABLE_DISABLE_REASON_USER_SWITCH, false);
+        mHistory.toggle(ENABLE_DISABLE_REASON_USER_SWITCH, false);
 
         switch (mState.get()) {
             case State.ON -> onToBleOn();
@@ -1471,7 +1471,7 @@ public class BluetoothManagerService {
             Log.e(TAG, "bindToAdapterService: Fail to bind intent=" + intent);
             mContext.unbindService(mConnection);
             addCrashLog();
-            mHistory.add(ENABLE_DISABLE_REASON_START_ERROR, false);
+            mHistory.toggle(ENABLE_DISABLE_REASON_START_ERROR, false);
             bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
             return;
         }
@@ -1599,7 +1599,7 @@ public class BluetoothManagerService {
         }
 
         mState.set(newState);
-        mHistory.logStateChange(newState);
+        mHistory.stateChange(newState);
 
         broadcastIntentStateChange(ACTION_BLE_STATE_CHANGED, prevState, newState);
 
@@ -1707,7 +1707,7 @@ public class BluetoothManagerService {
     }
 
     private void sendDisableMsg(int reason, String packageName) {
-        mHistory.add(reason, false, packageName, false);
+        mHistory.toggle(reason, false, packageName, false);
         mHandler.removeMessages(MESSAGE_RESTART_BLUETOOTH_SERVICE);
 
         mEnable = false;
@@ -1738,7 +1738,7 @@ public class BluetoothManagerService {
     }
 
     private void sendEnableMsg(int reason, String packageName, boolean isBle) {
-        mHistory.add(reason, true, packageName, isBle);
+        mHistory.toggle(reason, true, packageName, isBle);
         String logHeader = "sendEnableMsg(" + isBle + "): ";
         if (mShutdownInProgress) {
             Log.d(TAG, logHeader + "Skip due to shutdown process");

@@ -47,12 +47,12 @@ import org.robolectric.RobolectricTestRunner
 class ActivityHistoryTest {
     @get:Rule val testName = TestName()
 
-    private lateinit var activeLogs: ActivityHistory
+    private lateinit var history: ActivityHistory
 
     @Before
     fun setUp() {
         Log.i("ActivityHistoryTest", "\t--> setup of ${testName.methodName}")
-        activeLogs = ActivityHistory()
+        history = ActivityHistory()
     }
 
     @Test
@@ -60,7 +60,7 @@ class ActivityHistoryTest {
         val stringWriter = StringWriter()
         val writer = PrintWriter(stringWriter)
 
-        activeLogs.dump(writer)
+        history.dump(writer)
         assertThat(stringWriter.toString()).isEqualTo("Bluetooth never enabled!\n")
     }
 
@@ -68,12 +68,12 @@ class ActivityHistoryTest {
     fun dump_whenActiveLog_indicateAll() {
         val numberOfLogEntry = 3
         for (i in 1..numberOfLogEntry) {
-            activeLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false)
+            history.toggle(ENABLE_DISABLE_REASON_START_ERROR, false)
         }
         val stringWriter = StringWriter()
         val writer = PrintWriter(stringWriter)
 
-        activeLogs.dump(writer)
+        history.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
                 "Bluetooth Activity History:\n" +
@@ -86,12 +86,12 @@ class ActivityHistoryTest {
     @Test
     fun dump_overflowQueue_indicateFirstEntries() {
         for (i in 1..ActivityHistory.MAX_TOGGLES_STORED * 2) {
-            activeLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false)
+            history.toggle(ENABLE_DISABLE_REASON_START_ERROR, false)
         }
         val stringWriter = StringWriter()
         val writer = PrintWriter(stringWriter)
 
-        activeLogs.dump(writer)
+        history.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
                 "Bluetooth Activity History:\n" +
@@ -103,13 +103,13 @@ class ActivityHistoryTest {
 
     @Test
     fun dump_differentState_logsVariation() {
-        activeLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_START_ERROR, true, "Foo", true)
-        activeLogs.add(ENABLE_DISABLE_REASON_START_ERROR, true)
+        history.toggle(ENABLE_DISABLE_REASON_START_ERROR, false)
+        history.toggle(ENABLE_DISABLE_REASON_START_ERROR, true, "Foo", true)
+        history.toggle(ENABLE_DISABLE_REASON_START_ERROR, true)
         val stringWriter = StringWriter()
         val writer = PrintWriter(stringWriter)
 
-        activeLogs.dump(writer)
+        history.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
                 "Bluetooth Activity History:\n" +
@@ -125,17 +125,17 @@ class ActivityHistoryTest {
     // and we want to verify all 14 reason codes without discarding the oldest ones.
     @Test
     fun dump_reasonsBatch1_stringIsKnown() {
-        activeLogs.add(ENABLE_DISABLE_REASON_AIRPLANE_MODE, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_APPLICATION_DIED, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_APPLICATION_REQUEST, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_AUTO_ON, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_CRASH, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_DISALLOWED, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_FACTORY_RESET, false)
+        history.toggle(ENABLE_DISABLE_REASON_AIRPLANE_MODE, false)
+        history.toggle(ENABLE_DISABLE_REASON_APPLICATION_DIED, false)
+        history.toggle(ENABLE_DISABLE_REASON_APPLICATION_REQUEST, false)
+        history.toggle(ENABLE_DISABLE_REASON_AUTO_ON, false)
+        history.toggle(ENABLE_DISABLE_REASON_CRASH, false)
+        history.toggle(ENABLE_DISABLE_REASON_DISALLOWED, false)
+        history.toggle(ENABLE_DISABLE_REASON_FACTORY_RESET, false)
         val stringWriter = StringWriter()
         val writer = PrintWriter(stringWriter)
 
-        activeLogs.dump(writer)
+        history.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
                 "Bluetooth Activity History:\n" +
@@ -153,17 +153,17 @@ class ActivityHistoryTest {
 
     @Test
     fun dump_reasonsBatch2_stringIsKnown() {
-        activeLogs.add(ENABLE_DISABLE_REASON_RESTARTED, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_RESTORE_USER_SETTING, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_SATELLITE_MODE, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, false)
-        activeLogs.add(ENABLE_DISABLE_REASON_USER_SWITCH, false)
-        activeLogs.add(42, false)
+        history.toggle(ENABLE_DISABLE_REASON_RESTARTED, false)
+        history.toggle(ENABLE_DISABLE_REASON_RESTORE_USER_SETTING, false)
+        history.toggle(ENABLE_DISABLE_REASON_SATELLITE_MODE, false)
+        history.toggle(ENABLE_DISABLE_REASON_START_ERROR, false)
+        history.toggle(ENABLE_DISABLE_REASON_SYSTEM_BOOT, false)
+        history.toggle(ENABLE_DISABLE_REASON_USER_SWITCH, false)
+        history.toggle(42, false)
         val stringWriter = StringWriter()
         val writer = PrintWriter(stringWriter)
 
-        activeLogs.dump(writer)
+        history.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
                 "Bluetooth Activity History:\n" +
@@ -181,14 +181,14 @@ class ActivityHistoryTest {
 
     @Test
     fun dump_withStateTransitions_showsRelativeTimestamps() {
-        activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
-        activeLogs.logStateChange(State.BLE_TURNING_ON)
-        activeLogs.logStateChange(State.BLE_ON)
+        history.toggle(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
+        history.stateChange(State.BLE_TURNING_ON)
+        history.stateChange(State.BLE_ON)
 
         val stringWriter = StringWriter()
         val writer = PrintWriter(stringWriter)
 
-        activeLogs.dump(writer)
+        history.dump(writer)
         val output = stringWriter.toString()
         assertThat(output).contains("Enable")
         assertThat(output).contains("BLE_TURNING_ON")
@@ -204,37 +204,37 @@ class ActivityHistoryTest {
     @Test
     fun historyLimit_onlyCountsToggleLogs() {
         for (i in 1..ActivityHistory.MAX_TOGGLES_STORED) {
-            activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
+            history.toggle(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
         }
-        activeLogs.logStateChange(State.BLE_TURNING_ON)
-        activeLogs.logStateChange(State.BLE_ON)
+        history.stateChange(State.BLE_TURNING_ON)
+        history.stateChange(State.BLE_ON)
 
         var stringWriter = StringWriter()
         var writer = PrintWriter(stringWriter)
-        activeLogs.dump(writer)
+        history.dump(writer)
         var output = stringWriter.toString()
         // Header (1) + Separator (1) + 10 toggles + 2 states = 14 rows/lines of table.
         // Plus "Bluetooth Activity History:\n" (1 line) -> 15 lines.
         assertThat(output.lines().filter { it.isNotBlank() }.size).isEqualTo(15)
 
         // Add 11th toggle, should remove 1st toggle.
-        activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, false)
+        history.toggle(ENABLE_DISABLE_REASON_SYSTEM_BOOT, false)
 
         stringWriter = StringWriter()
         writer = PrintWriter(stringWriter)
-        activeLogs.dump(writer)
+        history.dump(writer)
         output = stringWriter.toString()
         assertThat(output.lines().filter { it.isNotBlank() }.size).isEqualTo(15)
 
         // Add more toggles to push out the states
         for (i in 1..10) {
-            activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
+            history.toggle(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
         }
         // States should be gone now because the toggles they were associated with (T2-T10) are
         // gone, and T11 is also gone.
         stringWriter = StringWriter()
         writer = PrintWriter(stringWriter)
-        activeLogs.dump(writer)
+        history.dump(writer)
         output = stringWriter.toString()
         // 10 toggles only now.
         // Header (1) + Separator (1) + 10 toggles = 12 rows + 1 header line = 13 lines.
