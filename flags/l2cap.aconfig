@@ -12,16 +12,6 @@ flag {
 }
 
 flag {
-    name: "reset_l2cap_idle_timeout_when_reusing_l2cap_context"
-    namespace: "bluetooth"
-    description: "Reset L2CAP idle timeout when reusing L2CAP context."
-    bug: "466943800"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "le_acl_idle_timeout_fix"
     namespace: "bluetooth"
     description: "Mark LE ACL links as active when GATT timeout is set or Central role is confirmed to ensure correct idle management."
