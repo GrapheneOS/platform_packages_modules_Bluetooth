@@ -227,19 +227,17 @@ uint16_t BTM_GetCachedClockOffset(const RawAddress& bd_addr) {
  * Returns true if removed successfully, false if not found.
  */
 bool btm_sec_delete_device(const RawAddress& bd_addr) {
-  if (com_android_bluetooth_flags_btm_disconnect_on_remove()) {
-    // BTA may not know about the connection if BTM is still reading remote features and version.
-    // If so, just disconnect the link here.
-    uint16_t handle = BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_LE);
-    if (handle != HCI_INVALID_HANDLE) {
-      log::warn("Disconnecting unreported LE connection {}", bd_addr);
-      acl_disconnect_after_role_switch(handle, HCI_SUCCESS, "btm_sec_delete_device");
-    }
-    handle = BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_BR_EDR);
-    if (handle != HCI_INVALID_HANDLE) {
-      log::warn("Disconnecting unreported BR/EDR connection {}", bd_addr);
-      acl_disconnect_after_role_switch(handle, HCI_SUCCESS, "btm_sec_delete_device");
-    }
+  // BTA may not know about the connection if BTM is still reading remote features and version.
+  // If so, just disconnect the link here.
+  uint16_t handle = BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_LE);
+  if (handle != HCI_INVALID_HANDLE) {
+    log::warn("Disconnecting unreported LE connection {}", bd_addr);
+    acl_disconnect_after_role_switch(handle, HCI_SUCCESS, "btm_sec_delete_device");
+  }
+  handle = BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_BR_EDR);
+  if (handle != HCI_INVALID_HANDLE) {
+    log::warn("Disconnecting unreported BR/EDR connection {}", bd_addr);
+    acl_disconnect_after_role_switch(handle, HCI_SUCCESS, "btm_sec_delete_device");
   }
 
   BtmDevice* p_device = btm_get_dev(bd_addr);
@@ -260,14 +258,6 @@ bool btm_sec_delete_device(const RawAddress& bd_addr) {
   /* Invalidate bonded status */
   p_device->sec_rec.sec_flags &= ~BTM_SEC_LINK_KEY_KNOWN;
   p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_LINK_KEY_KNOWN;
-
-  if (!com_android_bluetooth_flags_btm_disconnect_on_remove()) {
-    if (get_btm_client_interface().peer.BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE) ||
-        get_btm_client_interface().peer.BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_BR_EDR)) {
-      log::warn("FAILED: Cannot Delete when connection to {} is active", bd_addr);
-      return false;
-    }
-  }
 
   log::info("Remove device {} from filter accept list before delete record", bd_addr);
   connection_manager::remove_unconditional(bd_addr);
