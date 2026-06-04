@@ -29,6 +29,7 @@ import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_SATELLITE_MOD
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_START_ERROR
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_SYSTEM_BOOT
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_USER_SWITCH
+import android.bluetooth.State
 import android.os.Binder
 import androidx.annotation.VisibleForTesting
 import com.android.bluetooth.BluetoothStatsLog
@@ -40,32 +41,34 @@ import com.android.bluetooth.util.Column
 import com.android.bluetooth.util.indent
 import com.android.bluetooth.util.toTable
 import java.io.PrintWriter
+import java.time.Duration
+import java.time.Instant
 
 private const val TAG = "ActivityHistory"
 private const val DEFAULT_PACKAGE = "BluetoothSystemServer"
 
 class ActivityHistory {
-    private val activeLogs = ArrayDeque<ActiveLog>(MAX_ENTRIES_STORED)
+    private val logs = ArrayDeque<LogEntry>(MAX_ENTRIES_STORED)
 
     @JvmOverloads
     fun add(reason: Int, enable: Boolean, name: String = DEFAULT_PACKAGE, isBle: Boolean = false) {
-        val last = activeLogs.lastOrNull()
-        if (activeLogs.size == MAX_ENTRIES_STORED) {
-            activeLogs.removeFirst()
+        val lastToggle = logs.lastOrNull { it is ToggleLog } as? ToggleLog
+        if (logs.size == MAX_ENTRIES_STORED) {
+            logs.removeFirst()
         }
-        val log = ActiveLog(Reason(reason), name, enable, isBle)
+        val log = ToggleLog(Reason(reason), name, enable, isBle)
         Log.d(TAG, "$log")
-        activeLogs.addLast(log)
+        logs.addLast(log)
         val state =
             if (enable) BLUETOOTH_ENABLED_STATE_CHANGED__STATE__ENABLED
             else BLUETOOTH_ENABLED_STATE_CHANGED__STATE__DISABLED
         val lastState: Int
         val timeSinceLastChanged: Long
-        if (last != null) {
+        if (lastToggle != null) {
             lastState =
-                if (last.enable) BLUETOOTH_ENABLED_STATE_CHANGED__STATE__ENABLED
+                if (lastToggle.enable) BLUETOOTH_ENABLED_STATE_CHANGED__STATE__ENABLED
                 else BLUETOOTH_ENABLED_STATE_CHANGED__STATE__DISABLED
-            timeSinceLastChanged = System.currentTimeMillis() - last.timestamp
+            timeSinceLastChanged = Duration.between(lastToggle.timestamp, Instant.now()).toMillis()
         } else {
             lastState = BLUETOOTH_ENABLED_STATE_CHANGED__STATE__UNKNOWN
             timeSinceLastChanged = 0
@@ -136,19 +139,46 @@ class ActivityHistory {
     }
 
     fun dump(writer: PrintWriter) {
-        if (activeLogs.isEmpty()) {
+        if (logs.isEmpty()) {
             writer.println("Bluetooth never enabled!")
             return
         }
 
-        writer.println("Enable log:")
+        writer.println("Bluetooth Activity History:")
+        var lastToggleTimestamp: Instant? = null
         writer.println(
-            activeLogs
+            logs
                 .toTable(
-                    Column("TIMESTAMP", width = 18) { Log.timeToStringWithZone(it.timestamp) },
-                    Column("ACTION", width = 10) { it.action },
-                    Column("REASON", width = 20) { it.reason },
-                    Column("PACKAGE") { it.packageName },
+                    Column("TIMESTAMP", width = 18) { item ->
+                        when (item) {
+                            is ToggleLog -> {
+                                lastToggleTimestamp = item.timestamp
+                                Log.timeToStringWithZone(item.timestamp)
+                            }
+                            is StateLog -> {
+                                val lastToggle = lastToggleTimestamp
+                                if (lastToggle != null) {
+                                    val delta =
+                                        Duration.between(lastToggle, item.timestamp).toMillis()
+                                    "      +${"%5d".format(delta)}ms"
+                                } else {
+                                    Log.timeToStringWithZone(item.timestamp)
+                                }
+                            }
+                        }
+                    },
+                    Column("ACTION/STATE", width = 16) { item ->
+                        when (item) {
+                            is ToggleLog -> item.action
+                            is StateLog -> State.`$`.toString(item.state)
+                        }
+                    },
+                    Column("DETAILS") { item ->
+                        when (item) {
+                            is ToggleLog -> item.details
+                            is StateLog -> ""
+                        }
+                    },
                 )
                 .indent("  ")
         )
@@ -224,6 +254,13 @@ class ActivityHistory {
             0,
             emptyByteArray,
         )
+
+        if (logs.size == MAX_ENTRIES_STORED) {
+            logs.removeFirst()
+        }
+        val log = StateLog(s)
+        Log.d(TAG, "$log")
+        logs.addLast(log)
     }
 
     companion object {
@@ -232,19 +269,32 @@ class ActivityHistory {
 }
 
 @VisibleForTesting
-internal class ActiveLog(
+internal sealed class LogEntry {
+    val timestamp = Instant.now()
+}
+
+@VisibleForTesting
+internal class ToggleLog(
     internal val reason: Reason,
     internal val packageName: String,
     internal val enable: Boolean,
     private val isBle: Boolean,
-) {
-    val timestamp = System.currentTimeMillis()
+) : LogEntry() {
     val action: String
         get() = (if (enable) "Enable" else "Disable") + (if (isBle) "Ble" else "")
 
+    val details: String
+        get() = "$reason ($packageName)"
+
     override fun toString() =
         Log.timeToStringWithZone(timestamp) +
-            " \tPackage [$packageName] requested to [$action]. \tReason is $reason"
+            " Package [$packageName] requested to [$action]. Reason is $reason"
+}
+
+@VisibleForTesting
+internal class StateLog(internal val state: Int) : LogEntry() {
+    override fun toString() =
+        Log.timeToStringWithZone(timestamp) + " State transition: -> ${State.`$`.toString(state)}"
 }
 
 @JvmInline

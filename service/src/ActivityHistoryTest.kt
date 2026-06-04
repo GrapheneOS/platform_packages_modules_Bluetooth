@@ -29,6 +29,7 @@ import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_SATELLITE_MOD
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_START_ERROR
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_SYSTEM_BOOT
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_USER_SWITCH
+import android.bluetooth.State
 import com.android.server.bluetooth.ActivityHistory
 import com.android.server.bluetooth.Log
 import com.google.common.truth.Truth.assertThat
@@ -75,7 +76,7 @@ class ActivityHistoryTest {
         activeLogs.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
-                "Enable log:\n" +
+                "Bluetooth Activity History:\n" +
                     ".*\n" + // Header
                     ".*\n" + // Separator
                     "(.*\n){$numberOfLogEntry}"
@@ -93,7 +94,7 @@ class ActivityHistoryTest {
         activeLogs.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
-                "Enable log:\n" +
+                "Bluetooth Activity History:\n" +
                     ".*\n" + // Header
                     ".*\n" + // Separator
                     "(.*\n){${ActivityHistory.MAX_ENTRIES_STORED}}"
@@ -111,7 +112,7 @@ class ActivityHistoryTest {
         activeLogs.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
-                "Enable log:\n" +
+                "Bluetooth Activity History:\n" +
                     ".*\n" + // Header
                     ".*\n" + // Separator
                     ".*Disable.*\n" +
@@ -142,7 +143,7 @@ class ActivityHistoryTest {
         activeLogs.dump(writer)
         assertThat(stringWriter.toString())
             .matches(
-                "Enable log:\n" +
+                "Bluetooth Activity History:\n" +
                     ".*\n" + // Header
                     ".*\n" + // Separator
                     ".*AIRPLANE_MODE.*\n" +
@@ -159,6 +160,28 @@ class ActivityHistoryTest {
                     ".*SYSTEM_BOOT.*\n" +
                     ".*USER_SWITCH.*\n" +
                     ".*UNKNOWN\\[\\d+\\].*\n"
+            )
+    }
+
+    @Test
+    fun dump_withStateTransitions_showsRelativeTimestamps() {
+        activeLogs.add(ENABLE_DISABLE_REASON_SYSTEM_BOOT, true)
+        activeLogs.logStateChange(State.BLE_TURNING_ON)
+        activeLogs.logStateChange(State.BLE_ON)
+
+        val stringWriter = StringWriter()
+        val writer = PrintWriter(stringWriter)
+
+        activeLogs.dump(writer)
+        val output = stringWriter.toString()
+        assertThat(output).contains("Enable")
+        assertThat(output).contains("BLE_TURNING_ON")
+        assertThat(output).contains("BLE_ON")
+        assertThat(output)
+            .matches(
+                "(?s).*Enable.*SYSTEM_BOOT \\(BluetoothSystemServer\\)\n" +
+                    "\\s+\\+\\s*\\d+ms\\s+BLE_TURNING_ON\\s*\n" +
+                    "\\s+\\+\\s*\\d+ms\\s+BLE_ON\\s*\n.*"
             )
     }
 }
