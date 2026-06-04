@@ -2195,6 +2195,131 @@ TEST_F(DistanceMeasurementManagerTest, audio_streaming_dynamic_recreation) {
   EXPECT_TRUE(procedure_enable_command.IsValid());
 }
 
+void start_measurement_with_capabilities(CsModule& cs_requester,
+                                         const StartMeasurementParameters& params,
+                                         uint8_t local_antennas, uint8_t local_max_paths,
+                                         uint8_t remote_antennas, uint8_t remote_max_paths) {
+  // 1. Inject Local Capabilities Complete
+  CsReadCapabilitiesCompleteEvent local_caps{};
+  local_caps.num_antennas_supported = local_antennas;
+  local_caps.max_antenna_paths_supported = local_max_paths;
+  cs_requester.test_hci_layer_->IncomingEvent(
+          CsModule::GetLocalSupportedCapabilitiesCompleteEvent(local_caps));
+  cs_requester.local_capabilities_complete_done_ = true;
+
+  // 2. Open Session
+  EXPECT_CALL(*cs_requester.mock_ranging_hal_, OpenSession(_, _, _, _, _))
+          .WillOnce([&cs_requester](uint16_t connection_handle, uint16_t /*att_handle*/,
+                                    const std::vector<hal::VendorSpecificCharacteristic>&
+                                            vendor_specific_data,
+                                    uint8_t /* sight_type */, uint8_t /* location_type */) {
+            cs_requester.mock_ranging_hal_->GetRangingHalCallback()->OnOpened(connection_handle,
+                                                                              vendor_specific_data);
+          });
+  cs_requester.StartMeasurement(params);
+  cs_requester.dm_manager_->HandleRasClientConnectedEvent(
+          params.responder_addr, params.connection_handle,
+          /*att_handle=*/0,
+          /*vendor_specific_data=*/std::vector<hal::VendorSpecificCharacteristic>(),
+          /*conn_interval=*/kConnInterval);
+
+  // 3. Read Remote Capabilities
+  cs_requester.test_hci_layer_->GetCommand(OpCode::LE_CS_READ_REMOTE_SUPPORTED_CAPABILITIES);
+  CsReadCapabilitiesCompleteEvent remote_caps{};
+  remote_caps.num_antennas_supported = remote_antennas;
+  remote_caps.max_antenna_paths_supported = remote_max_paths;
+  cs_requester.test_hci_layer_->IncomingEvent(
+          LeCsReadRemoteSupportedCapabilitiesStatusBuilder::Create(
+                  /*status=*/ErrorCode::SUCCESS,
+                  /*num_hci_command_packets=*/0xFF));
+  cs_requester.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetRemoteSupportedCapabilitiesCompleteEvent(params.connection_handle,
+                                                                remote_caps));
+  cs_requester.remote_capabilities_complete_done_ = true;
+  cs_requester.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_DEFAULT_SETTINGS);
+  cs_requester.test_hci_layer_->IncomingEvent(LeCsSetDefaultSettingsCompleteBuilder::Create(
+          /*num_hci_command_packets=*/static_cast<uint8_t>(0xEE), ErrorCode::SUCCESS,
+          params.connection_handle));
+
+  // 4. Create Config
+  CsConfigCompleteEvent cs_config_complete_event{};
+  cs_config_complete_event.main_mode_type = params.main_mode_type;
+  cs_config_complete_event.rtt_type = params.rtt_type;
+  cs_requester.test_hci_layer_->GetCommand(OpCode::LE_CS_CREATE_CONFIG);
+  cs_requester.test_hci_layer_->IncomingEvent(LeCsCreateConfigStatusBuilder::Create(
+          /*status=*/ErrorCode::SUCCESS,
+          /*num_hci_command_packets=*/0xFF));
+  cs_requester.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetConfigCompleteEvent(params.connection_handle, cs_config_complete_event));
+
+  // 5. Security Enable
+  cs_requester.dm_manager_->HandleConnIntervalUpdated(params.responder_addr,
+                                                      params.connection_handle, kConnInterval);
+  cs_requester.test_hci_layer_->GetCommand(OpCode::LE_CS_SECURITY_ENABLE);
+  cs_requester.test_hci_layer_->IncomingEvent(LeCsSecurityEnableStatusBuilder::Create(
+          /*status=*/ErrorCode::SUCCESS,
+          /*num_hci_command_packets=*/0xFF));
+  cs_requester.test_hci_layer_->IncomingLeMetaEvent(
+          LeCsSecurityEnableCompleteBuilder::Create(ErrorCode::SUCCESS, params.connection_handle));
+}
+
+TEST_F(DistanceMeasurementManagerTest,
+       aci_selection_with_max_path_flag_disabled_uses_legacy_table) {
+  set_com_android_bluetooth_flags_channel_sounding_aci_selection_with_max_path(false);
+  StartMeasurementParameters params{};
+
+  // Test Case: Local=2, Remote=2, LocalMaxPaths=2, RemoteMaxPaths=2
+  start_measurement_with_capabilities(cs_requester_, params, 2, 2, 2, 2);
+
+  CommandView command_view =
+          cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_PROCEDURE_PARAMETERS);
+  LeCsSetProcedureParametersView params_view = LeCsSetProcedureParametersView::Create(
+          DistanceMeasurementCommandView::Create(command_view));
+  cs_requester_.sync_client_handler();
+
+  EXPECT_TRUE(params_view.IsValid());
+  // Legacy logic ignores max paths and returns mapping table [2-1][2-1] = 7
+  EXPECT_EQ(params_view.GetToneAntennaConfigSelection(), 7);
+}
+
+TEST_F(DistanceMeasurementManagerTest,
+       aci_selection_with_max_path_flag_enabled_symmetrical_antennas) {
+  set_com_android_bluetooth_flags_channel_sounding_aci_selection_with_max_path(true);
+  StartMeasurementParameters params{};
+
+  // Test Case 1: Local=2, Remote=2, LocalMaxPaths=2, RemoteMaxPaths=2
+  start_measurement_with_capabilities(cs_requester_, params, 2, 2, 2, 2);
+
+  CommandView command_view =
+          cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_PROCEDURE_PARAMETERS);
+  LeCsSetProcedureParametersView params_view = LeCsSetProcedureParametersView::Create(
+          DistanceMeasurementCommandView::Create(command_view));
+  cs_requester_.sync_client_handler();
+
+  EXPECT_TRUE(params_view.IsValid());
+  // New logic considers max paths = 2 and selects index 1 (candidate {1, 2, 2, 1})
+  EXPECT_EQ(params_view.GetToneAntennaConfigSelection(), 1);
+}
+
+TEST_F(DistanceMeasurementManagerTest,
+       aci_selection_with_max_path_flag_enabled_asymmetrical_antennas) {
+  set_com_android_bluetooth_flags_channel_sounding_aci_selection_with_max_path(true);
+  StartMeasurementParameters params{};
+
+  // Test Case 2: Local=1, Remote=4, LocalMaxPaths=2, RemoteMaxPaths=4
+  start_measurement_with_capabilities(cs_requester_, params, 1, 2, 4, 4);
+
+  CommandView command_view =
+          cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_PROCEDURE_PARAMETERS);
+  LeCsSetProcedureParametersView params_view = LeCsSetProcedureParametersView::Create(
+          DistanceMeasurementCommandView::Create(command_view));
+  cs_requester_.sync_client_handler();
+
+  EXPECT_TRUE(params_view.IsValid());
+  // New logic considers max paths = 2 and selects index 4 (candidate {4, 2, 1, 2})
+  EXPECT_EQ(params_view.GetToneAntennaConfigSelection(), 4);
+}
+
 TEST_F(DistanceMeasurementManagerTest, invalid_remote_cs_capabilities) {
   cs_requester_.ReceivedReadLocalCapabilitiesComplete();
   StartMeasurementParameters params;
