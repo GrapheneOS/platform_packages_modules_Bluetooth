@@ -79,6 +79,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bluetooth.util.TimeProvider;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.server.bluetooth.airplane.AirplaneModeListener;
+import com.android.server.bluetooth.satellite.SatelliteModeListener;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
@@ -108,7 +109,10 @@ public class BluetoothManagerServiceTest {
     @Rule
     public final StaticMockitoRule mMockitoRule =
             new StaticMockitoRule(
-                    BluetoothProperties.class, ActivityManager.class, AirplaneModeListener.class);
+                    BluetoothProperties.class,
+                    ActivityManager.class,
+                    AirplaneModeListener.class,
+                    SatelliteModeListener.class);
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
@@ -1500,6 +1504,67 @@ public class BluetoothManagerServiceTest {
         assertThat(mManagerService.getState()).isEqualTo(State.OFF);
 
         endTest();
+    }
+
+    @Test
+    public void enableNoAutoConnect_startsBluetoothQuietly() throws Exception {
+        assertThat(
+                        mManagerService.enableNoAutoConnect(
+                                "enableNoAutoConnect_startsBluetoothQuietly"))
+                .isTrue();
+
+        acceptBluetoothBinding();
+        IBluetoothCallback btCallback = captureBluetoothCallback();
+        btCallback.setAdapterServiceBinder(mBinder);
+        syncHandler(0); // To post setAdapterServiceBinder
+        mInOrder.verify(mManagerCallback).onBluetoothServiceUp(mBinder);
+
+        btCallback.onBluetoothStateChange(State.BLE_TURNING_ON, State.BLE_ON);
+        syncHandler(MESSAGE_BLUETOOTH_STATE_CHANGE);
+        verifyBleStateIntentSent(State.BLE_TURNING_ON, State.BLE_ON);
+
+        // Verify bleOnToOn is called with quietEnable = true
+        mInOrder.verify(mAdapterBinder).bleOnToOn(true);
+        verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
+        verifyStateIntentSent(State.OFF, State.TURNING_ON);
+
+        btCallback.onBluetoothStateChange(State.TURNING_ON, State.ON);
+        syncHandler(MESSAGE_BLUETOOTH_STATE_CHANGE);
+        verifyBleStateIntentSent(State.TURNING_ON, State.ON);
+        verifyStateIntentSent(State.TURNING_ON, State.ON);
+
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
+
+        endTest();
+    }
+
+    @Test
+    public void isAutoOnSupported_whenNotConfigured_returnsFalse() {
+        assertThat(mManagerService.isAutoOnSupported()).isFalse();
+    }
+
+    @Test
+    public void enableBle_whenAirplaneModeIsOn_returnsFalse() {
+        ExtendedMockito.doReturn(true).when(() -> AirplaneModeListener.isOn());
+        assertThat(mManagerService.enableBle("test", mBleBinder)).isFalse();
+    }
+
+    @Test
+    public void enable_whenSatelliteModeIsOn_returnsFalse() {
+        ExtendedMockito.doReturn(true).when(() -> SatelliteModeListener.isOn());
+        assertThat(mManagerService.enable(0, "test")).isFalse();
+    }
+
+    @Test
+    public void enableBle_whenSatelliteModeIsOn_returnsFalse() {
+        ExtendedMockito.doReturn(true).when(() -> SatelliteModeListener.isOn());
+        assertThat(mManagerService.enableBle("test", mBleBinder)).isFalse();
+    }
+
+    @Test
+    public void enableNoAutoConnect_whenSatelliteModeIsOn_returnsFalse() {
+        ExtendedMockito.doReturn(true).when(() -> SatelliteModeListener.isOn());
+        assertThat(mManagerService.enableNoAutoConnect("test")).isFalse();
     }
 
     @SafeVarargs
