@@ -108,6 +108,7 @@ static bool register_subevent_code(bluetooth::hci::SubeventCode subevent_code) {
     case bluetooth::hci::SubeventCode::CIS_ESTABLISHED_V3:
     case bluetooth::hci::SubeventCode::CIS_UPDATE:
     case bluetooth::hci::SubeventCode::UPDATE_CIG_PERIPHERAL_REQUEST:
+    case bluetooth::hci::SubeventCode::CREATE_BIG_COMPLETE_V2:
       return true;
     default:
       return false;

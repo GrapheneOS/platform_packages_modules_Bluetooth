@@ -1305,6 +1305,8 @@ TEST_F(ControllerTest, AllOpCodeMappings) {
   expected_support[OpCode::LE_SET_HDT_DEFAULT_PARAMETERS] = true;
   expected_support[OpCode::LE_START_ENCRYPTION_V2] = true;
   expected_support[OpCode::REFRESH_ENCRYPTION_KEY_V2] = true;
+  expected_support[OpCode::LE_SET_CIG_PARAMETERS_V2] = true;
+  expected_support[OpCode::LE_CREATE_BIG_V2] = true;
 
   // The is_supported() method has logic for vendor-specific OpCodes.
   // We need to test these separately.

@@ -44,7 +44,8 @@ public:
 
   // TODO(b/519140077): Reserved bits, check value of final spec from SIG
   // Bit 57: HCI_LE_Data_Length_Change [v2]
-  static constexpr uint64_t kLeHDTEventMask = 0x0200000000000000;
+  // Bit 62: HCI_LE_Create_BIG_Complete [v2]
+  static constexpr uint64_t kLeHDTEventMask = 0x4200000000000000;
 
   Controller() = default;
   virtual ~Controller() = default;

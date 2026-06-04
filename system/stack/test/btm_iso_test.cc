@@ -1601,6 +1601,76 @@ TEST_F(IsoManagerTest, EstablishCisValid) {
   IsoManager::GetInstance()->EstablishCis(params);
 }
 
+TEST_F(IsoManagerTest, EstablishCisV3Valid) {
+  IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
+                                       kDefaultCigParams);
+
+  // 1. Override mock CreateCis to not fire any callback automatically
+  EXPECT_CALL(hcic_interface_, CreateCis(_, _, _))
+          .WillOnce([](uint8_t /* num_cis */, const EXT_CIS_CREATE_CFG* /* cis_cfg */,
+                       base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {});
+  // 2. Listen for CisEvents
+  EXPECT_CALL(*cig_callbacks_,
+              OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisEstablishCmpl, _))
+          .Times(kDefaultCigParams.cis_cfgs.size())
+          .WillRepeatedly([this](uint8_t /* type */, void* data) {
+            bluetooth::hci::iso_manager::cis_establish_cmpl_evt* evt =
+                    static_cast<bluetooth::hci::iso_manager::cis_establish_cmpl_evt*>(data);
+
+            ASSERT_EQ(evt->status, HCI_SUCCESS);
+            ASSERT_TRUE(std::find(volatile_test_cig_create_cmpl_evt_.conn_handles.begin(),
+                                  volatile_test_cig_create_cmpl_evt_.conn_handles.end(),
+                                  evt->cis_conn_hdl) !=
+                        volatile_test_cig_create_cmpl_evt_.conn_handles.end());
+            ASSERT_EQ(evt->mic_length, 8);
+            ASSERT_EQ(evt->config_id, 1);
+            ASSERT_EQ(evt->framing, 0);
+          });
+
+  // 3. Start CIS establishment
+  bluetooth::hci::iso_manager::cis_establish_params params;
+  for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
+    params.conn_pairs.push_back({handle, 1});
+  }
+  IsoManager::GetInstance()->EstablishCis(params);
+
+  // 4. Inject V3 events (size 50) for each connection handle
+  for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
+    std::vector<uint8_t> buf(50);
+    uint8_t* p = buf.data();
+    UINT8_TO_STREAM(p, HCI_SUCCESS);  // status
+    UINT16_TO_STREAM(p, handle);      // cis_conn_hdl
+    UINT24_TO_STREAM(p, 0xEA);        // cig_sync_delay
+    UINT24_TO_STREAM(p, 0xEB);        // cis_sync_delay
+    UINT24_TO_STREAM(p, 0x0000EC);    // transport_latency_c_to_p
+    UINT24_TO_STREAM(p, 0x0000ED);    // transport_latency_p_to_c
+    UINT8_TO_STREAM(p, 0x01);         // phy_c_to_p
+    UINT8_TO_STREAM(p, 0x02);         // phy_p_to_c
+    UINT8_TO_STREAM(p, 0x01);         // nse
+    UINT8_TO_STREAM(p, 0x02);         // bn_c_to_p
+    UINT8_TO_STREAM(p, 0x03);         // bn_p_to_c
+    UINT8_TO_STREAM(p, 0x04);         // ft_c_to_p
+    UINT8_TO_STREAM(p, 0x05);         // ft_p_to_c
+    UINT16_TO_STREAM(p, 0x00FA);      // max_pdu_c_to_p
+    UINT16_TO_STREAM(p, 0x00FB);      // max_pdu_p_to_c
+    UINT16_TO_STREAM(p, 0x0C60);      // iso_interval
+    UINT24_TO_STREAM(p, 0x000100);    // sub_itv
+    UINT16_TO_STREAM(p, 0x00FD);      // max_sdu_c_to_p
+    UINT16_TO_STREAM(p, 0x00FE);      // max_sdu_p_to_c
+    UINT24_TO_STREAM(p, 0x000200);    // sdu_itv_c_to_p
+    UINT24_TO_STREAM(p, 0x000300);    // sdu_itv_p_to_c
+    UINT8_TO_STREAM(p, 0);            // framing
+    UINT16_TO_STREAM(p, 0x0001);      // rates_c_to_p
+    UINT16_TO_STREAM(p, 0x0002);      // rates_p_to_c
+    UINT8_TO_STREAM(p, 1);            // config_id
+    UINT8_TO_STREAM(p, 2);            // tl_group_id
+    UINT8_TO_STREAM(p, 1);            // encryption_enabled
+    UINT8_TO_STREAM(p, 8);            // mic_length
+
+    IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CIS_EST_EVT_V3, buf.data(), buf.size());
+  }
+}
+
 TEST_F(IsoManagerTest, EstablishCisLateArrivingCallback) {
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
@@ -2084,6 +2154,62 @@ TEST_F(IsoManagerTest, CreateBigValid) {
 
   IsoManager::GetInstance()->CreateBig(client_handle_, 0x01, kDefaultBigParams);
   ASSERT_EQ(evt.status, HCI_SUCCESS);
+}
+
+TEST_F(IsoManagerTest, CreateBigCompleteV2Valid) {
+  uint8_t big_handle = 1;
+  bluetooth::hci::iso_manager::big_create_cmpl_evt evt;
+  evt.status = 0x01;
+
+  // 1. Expect OnBigSourceEvent to be called
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSourceEvent(bluetooth::hci::iso_manager::BigSourceEvent::kCreateCmpl, _))
+          .WillOnce([&evt](bluetooth::hci::iso_manager::BigSourceEvent /* type */, void* data) {
+            evt = *static_cast<bluetooth::hci::iso_manager::big_create_cmpl_evt*>(data);
+            return 0;
+          });
+
+  // 2. Expect CreateBig mock to do nothing or just capture the callbacks
+  EXPECT_CALL(hcic_interface_, CreateBig(big_handle, _))
+          .WillOnce([](uint8_t /* big_handle */,
+                       bluetooth::hci::iso_manager::big_create_params /* big_params */) {});
+
+  // 3. Request BIG creation
+  IsoManager::GetInstance()->CreateBig(client_handle_, big_handle, kDefaultBigParams);
+
+  // 4. Formulate V2 completion packet (hci_packets.pdl structure / btm_iso_impl.h parsing)
+  std::vector<uint8_t> buf(22 + kDefaultBigParams.num_bis * sizeof(uint16_t));
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);            // status
+  UINT8_TO_STREAM(p, big_handle);             // big_handle
+  UINT24_TO_STREAM(p, 0x0080de);              // big_sync_delay
+  UINT24_TO_STREAM(p, 0x00cefe);              // transport_latency_big
+  UINT8_TO_STREAM(p, kDefaultBigParams.phy);  // phy
+  UINT8_TO_STREAM(p, 4);                      // nse
+  UINT8_TO_STREAM(p, 1);                      // bn
+  UINT8_TO_STREAM(p, 0);                      // pto
+  UINT8_TO_STREAM(p, 4);                      // irc
+  UINT16_TO_STREAM(p, 108);                   // max_pdu (corresponds to max_payload in V2)
+  UINT16_TO_STREAM(p, 6);                     // iso_interval
+  UINT16_TO_STREAM(p, 0x10);                  // rates (HDT7.5 (bit4) of the LE HDT PHY)
+  UINT8_TO_STREAM(p, 1);                      // encryption_enabled
+  UINT8_TO_STREAM(p, 2);                      // mic_length
+
+  UINT8_TO_STREAM(p, kDefaultBigParams.num_bis);  // num_bis
+  for (size_t i = 0; i < kDefaultBigParams.num_bis; ++i) {
+    UINT16_TO_STREAM(p, 0x0EFE + i);  // BIS conn handle
+  }
+
+  // 5. Inject HCI event V2
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CREATE_BIG_CPL_EVT_V2, buf.data(), buf.size());
+
+  // 6. Check values are parsed correctly and stored
+  ASSERT_EQ(evt.status, HCI_SUCCESS);
+  ASSERT_EQ(evt.big_handle, big_handle);
+  ASSERT_EQ(evt.rates, 0x10);
+  ASSERT_EQ(evt.encryption_enabled, 1);
+  ASSERT_EQ(evt.mic_length, 2);
+  ASSERT_EQ(evt.conn_handles.size(), kDefaultBigParams.num_bis);
 }
 
 TEST_F(IsoManagerTest, TerminateBigAfterDeregisterSafeCleanup) {

@@ -32,6 +32,7 @@ constexpr hci::SubeventCode LeIsoEvents[] = {
         hci::SubeventCode::CIS_ESTABLISHED_V3,
         hci::SubeventCode::CIS_UPDATE,
         hci::SubeventCode::UPDATE_CIG_PERIPHERAL_REQUEST,
+        hci::SubeventCode::CREATE_BIG_COMPLETE_V2,
 };
 
 typedef CommandInterface<LeIsoCommandBuilder> LeIsoInterface;

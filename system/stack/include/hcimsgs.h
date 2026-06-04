@@ -298,6 +298,12 @@ struct EXT_CIS_CFG {
   uint8_t phy_p_to_c;
   uint8_t rtn_c_to_p;
   uint8_t rtn_p_to_c;
+  uint8_t coded_rates_c_to_p;
+  uint8_t coded_rates_p_to_c;
+  uint16_t hdt_rates_c_to_p;
+  uint16_t hdt_rates_p_to_c;
+  uint8_t hdt_mic_length;
+  uint8_t hdt_packet_format;
 };
 
 void btsnd_hcic_ble_set_cig_params(uint8_t cig_id, uint32_t sdu_interval_c_to_p,

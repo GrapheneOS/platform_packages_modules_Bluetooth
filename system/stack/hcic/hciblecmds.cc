@@ -116,6 +116,7 @@ inline base::OnceCallback<void(bluetooth::hci::CommandCompleteView)> make_cmd_co
 #define HCIC_PARAM_SIZE_CREATE_CIS_BASE_LEN 1
 #define HCIC_PARAM_SIZE_CREATE_CIS_PER_CIS_LEN 4
 #define HCIC_PARAM_SIZE_BLE_SETUP_ISO_DATA_PATH_BASE_LEN 13
+#define HCIC_PARAM_SIZE_BLE_CREATE_BIG 31
 
 #define HCIC_PARAM_SIZE_SET_BIG_CHANNEL_MAP_CLASSIFICATION_VSC_BASE 4
 
@@ -480,12 +481,11 @@ void btsnd_hcic_ble_create_big(uint8_t big_handle, uint8_t adv_handle, uint8_t n
   BT_HDR* p = (BT_HDR*)osi_malloc(HCI_CMD_BUF_SIZE);
   uint8_t* pp = (uint8_t*)(p + 1);
 
-  const int param_len = 31;
-  p->len = HCIC_PREAMBLE_SIZE + param_len;
+  p->len = HCIC_PREAMBLE_SIZE + HCIC_PARAM_SIZE_BLE_CREATE_BIG;
   p->offset = 0;
 
   UINT16_TO_STREAM(pp, HCI_LE_CREATE_BIG);
-  UINT8_TO_STREAM(pp, param_len);
+  UINT8_TO_STREAM(pp, HCIC_PARAM_SIZE_BLE_CREATE_BIG);
 
   UINT8_TO_STREAM(pp, big_handle);
   UINT8_TO_STREAM(pp, adv_handle);

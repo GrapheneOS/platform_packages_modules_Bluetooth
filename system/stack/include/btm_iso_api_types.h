@@ -142,6 +142,18 @@ struct cis_establish_cmpl_evt {
   uint16_t max_pdu_c_to_p;
   uint16_t max_pdu_p_to_c;
   uint16_t iso_interval;
+  uint32_t sub_itv;
+  uint16_t max_sdu_c_to_p;
+  uint16_t max_sdu_p_to_c;
+  uint32_t sdu_itv_c_to_p;
+  uint32_t sdu_itv_p_to_c;
+  uint8_t framing;
+  uint16_t rates_c_to_p;
+  uint16_t rates_p_to_c;
+  uint16_t config_id;
+  uint16_t tl_group_id;
+  uint16_t encryption_enabled;
+  uint16_t mic_length;
 };
 
 struct cis_request_evt {
@@ -174,6 +186,10 @@ struct big_create_params {
   uint8_t framing;
   uint8_t enc;
   std::array<uint8_t, 16> enc_code;
+  uint8_t coded_rates;
+  uint16_t hdt_rates;
+  uint8_t hdt_mic_length;
+  uint8_t hdt_packet_format;
 };
 
 struct big_create_cmpl_evt {
@@ -188,6 +204,9 @@ struct big_create_cmpl_evt {
   uint8_t irc;
   uint16_t max_pdu;
   uint16_t iso_interval;
+  uint16_t rates;
+  uint8_t encryption_enabled;
+  uint8_t mic_length;
   std::vector<uint16_t> conn_handles;
 };
 

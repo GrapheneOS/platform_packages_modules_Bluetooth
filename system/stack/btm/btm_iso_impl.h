@@ -39,6 +39,8 @@
 #include "btm_iso_api_types.h"
 #include "common/time_util.h"
 #include "hci/controller.h"
+#include "hci/event_checkers.h"
+#include "hci/hci_interface.h"
 #include "internal_include/stack_config.h"
 #include "main/shim/entry.h"
 #include "main/shim/hci_layer.h"
@@ -49,6 +51,7 @@
 #include "stack/include/hci_error_code.h"
 #include "stack/include/hcidefs.h"
 #include "stack/include/hcimsgs.h"
+#include "stack/include/main_thread.h"
 
 namespace bluetooth {
 namespace hci {
@@ -446,12 +449,46 @@ struct iso_impl {
       cig_id_to_group_map_[cig_id] = std::move(group);
     }
 
-    btsnd_hcic_ble_set_cig_params(
-            cig_id, cig_params.sdu_interval_c_to_p, cig_params.sdu_interval_p_to_c, cig_params.sca,
-            cig_params.packing, cig_params.framing, cig_params.max_trans_lat_c_to_p,
-            cig_params.max_trans_lat_p_to_c, cig_params.cis_cfgs.size(), cig_params.cis_cfgs.data(),
-            base::BindOnce(&iso_impl::on_set_cig_params, weak_factory_.GetWeakPtr(), cig_id,
-                           cig_params.sdu_interval_c_to_p));
+    if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+        bluetooth::shim::GetController()->IsSupported(
+                bluetooth::hci::OpCode::LE_SET_CIG_PARAMETERS_V2)) {
+      std::vector<CisParametersConfigV2> cis_params_v2 = {};
+      for (auto const& cis_cfg : cig_params.cis_cfgs) {
+        CisParametersConfigV2 config;
+        config.cis_id_ = cis_cfg.cis_id;
+        config.max_sdu_c_to_p_ = cis_cfg.max_sdu_size_c_to_p;
+        config.max_sdu_p_to_c_ = cis_cfg.max_sdu_size_p_to_c;
+        config.phy_c_to_p_ = cis_cfg.phy_c_to_p;
+        config.phy_p_to_c_ = cis_cfg.phy_p_to_c;
+        config.rtn_c_to_p_ = cis_cfg.rtn_c_to_p;
+        config.rtn_p_to_c_ = cis_cfg.rtn_p_to_c;
+        config.coded_rates_c_to_p_ = cis_cfg.coded_rates_c_to_p;
+        config.coded_rates_p_to_c_ = cis_cfg.coded_rates_p_to_c;
+        config.hdt_rates_c_to_p_ = cis_cfg.hdt_rates_c_to_p;
+        config.hdt_rates_p_to_c_ = cis_cfg.hdt_rates_p_to_c;
+        config.hdt_mic_length_ = cis_cfg.hdt_mic_length;
+        config.hdt_packet_format_ = cis_cfg.hdt_packet_format;
+        cis_params_v2.push_back(config);
+      }
+
+      bluetooth::shim::GetHciLayer()->EnqueueCommand(
+              bluetooth::hci::LeSetCigParametersV2Builder::Create(
+                      cig_id, cig_params.sdu_interval_c_to_p, cig_params.sdu_interval_p_to_c,
+                      static_cast<ClockAccuracy>(cig_params.sca),
+                      static_cast<Packing>(cig_params.packing),
+                      static_cast<Framing>(cig_params.framing), cig_params.max_trans_lat_c_to_p,
+                      cig_params.max_trans_lat_p_to_c, cis_params_v2),
+              get_main_thread()->BindOnce(bluetooth::hci::check_complete<
+                                          bluetooth::hci::LeSetCigParametersV2CompleteView>));
+    } else {
+      btsnd_hcic_ble_set_cig_params(
+              cig_id, cig_params.sdu_interval_c_to_p, cig_params.sdu_interval_p_to_c,
+              cig_params.sca, cig_params.packing, cig_params.framing,
+              cig_params.max_trans_lat_c_to_p, cig_params.max_trans_lat_p_to_c,
+              cig_params.cis_cfgs.size(), cig_params.cis_cfgs.data(),
+              base::BindOnce(&iso_impl::on_set_cig_params, weak_factory_.GetWeakPtr(), cig_id,
+                             cig_params.sdu_interval_c_to_p));
+    }
 
     BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "CIG Create",
                    std::format("cig_id:0x{:02x}, size: {}", cig_id, cig_params.cis_cfgs.size()));
@@ -460,12 +497,46 @@ struct iso_impl {
   void reconfigure_cig(uint8_t cig_id, struct cig_create_params cig_params) {
     log::assert_that(IsCigKnown(cig_id), "No such cig: {}", cig_id);
 
-    btsnd_hcic_ble_set_cig_params(
-            cig_id, cig_params.sdu_interval_c_to_p, cig_params.sdu_interval_p_to_c, cig_params.sca,
-            cig_params.packing, cig_params.framing, cig_params.max_trans_lat_c_to_p,
-            cig_params.max_trans_lat_p_to_c, cig_params.cis_cfgs.size(), cig_params.cis_cfgs.data(),
-            base::BindOnce(&iso_impl::on_set_cig_params, weak_factory_.GetWeakPtr(), cig_id,
-                           cig_params.sdu_interval_c_to_p));
+    if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+        bluetooth::shim::GetController()->IsSupported(
+                bluetooth::hci::OpCode::LE_SET_CIG_PARAMETERS_V2)) {
+      std::vector<CisParametersConfigV2> cis_params_v2 = {};
+      for (auto const& cis_cfg : cig_params.cis_cfgs) {
+        CisParametersConfigV2 config;
+        config.cis_id_ = cis_cfg.cis_id;
+        config.max_sdu_c_to_p_ = cis_cfg.max_sdu_size_c_to_p;
+        config.max_sdu_p_to_c_ = cis_cfg.max_sdu_size_p_to_c;
+        config.phy_c_to_p_ = cis_cfg.phy_c_to_p;
+        config.phy_p_to_c_ = cis_cfg.phy_p_to_c;
+        config.rtn_c_to_p_ = cis_cfg.rtn_c_to_p;
+        config.rtn_p_to_c_ = cis_cfg.rtn_p_to_c;
+        config.coded_rates_c_to_p_ = cis_cfg.coded_rates_c_to_p;
+        config.coded_rates_p_to_c_ = cis_cfg.coded_rates_p_to_c;
+        config.hdt_rates_c_to_p_ = cis_cfg.hdt_rates_c_to_p;
+        config.hdt_rates_p_to_c_ = cis_cfg.hdt_rates_p_to_c;
+        config.hdt_mic_length_ = cis_cfg.hdt_mic_length;
+        config.hdt_packet_format_ = cis_cfg.hdt_packet_format;
+        cis_params_v2.push_back(config);
+      }
+
+      bluetooth::shim::GetHciLayer()->EnqueueCommand(
+              bluetooth::hci::LeSetCigParametersV2Builder::Create(
+                      cig_id, cig_params.sdu_interval_c_to_p, cig_params.sdu_interval_p_to_c,
+                      static_cast<ClockAccuracy>(cig_params.sca),
+                      static_cast<Packing>(cig_params.packing),
+                      static_cast<Framing>(cig_params.framing), cig_params.max_trans_lat_c_to_p,
+                      cig_params.max_trans_lat_p_to_c, cis_params_v2),
+              get_main_thread()->BindOnce(bluetooth::hci::check_complete<
+                                          bluetooth::hci::LeSetCigParametersV2CompleteView>));
+    } else {
+      btsnd_hcic_ble_set_cig_params(
+              cig_id, cig_params.sdu_interval_c_to_p, cig_params.sdu_interval_p_to_c,
+              cig_params.sca, cig_params.packing, cig_params.framing,
+              cig_params.max_trans_lat_c_to_p, cig_params.max_trans_lat_p_to_c,
+              cig_params.cis_cfgs.size(), cig_params.cis_cfgs.data(),
+              base::BindOnce(&iso_impl::on_set_cig_params, weak_factory_.GetWeakPtr(), cig_id,
+                             cig_params.sdu_interval_c_to_p));
+    }
   }
 
   void on_remove_cig(uint8_t cig_id, uint8_t* stream, uint16_t len) {
@@ -1391,6 +1462,130 @@ struct iso_impl {
     }
   }
 
+  void process_cis_est_pkt_v3(uint8_t len, uint8_t* data) {
+    cis_establish_cmpl_evt evt{};
+
+    log::assert_that(len == 50, "Invalid packet length: {}", len);
+    STREAM_TO_UINT8(evt.status, data);
+    STREAM_TO_UINT16(evt.cis_conn_hdl, data);
+
+    auto stream_ptr = GetStream(evt.cis_conn_hdl);
+    if (stream_ptr == nullptr) {
+      log::error("Event status: {} ignored. No such cis: {} is being created or accepted",
+                 hci_error_code_text((tHCI_STATUS)(evt.status)), evt.cis_conn_hdl);
+
+      if (evt.status == tHCI_STATUS::HCI_SUCCESS) {
+        log::warn("Rejecting a stray connection request for CIS connection {}", evt.cis_conn_hdl);
+        bluetooth::legacy::hci::GetInterface().Disconnect(
+                evt.cis_conn_hdl, tHCI_REASON::HCI_ERR_CANCELLED_BY_LOCAL_HOST);
+      }
+      return;
+    }
+
+    auto* client_cbs = get_client_callbacks_from_stream(stream_ptr);
+    if (client_cbs == nullptr) {
+      log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
+      client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(evt.cis_conn_hdl);
+    }
+
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::error("Cannot find client callbacks for stream {}", evt.cis_conn_hdl);
+        if (evt.status == HCI_SUCCESS) {
+          log::warn("Disconnecting orphaned CIS connection {}", evt.cis_conn_hdl);
+          bluetooth::legacy::hci::GetInterface().Disconnect(
+                  evt.cis_conn_hdl, tHCI_REASON::HCI_ERR_CONN_CAUSE_LOCAL_HOST);
+        }
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       evt.cis_conn_hdl);
+    }
+
+    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+
+    BTM_LogHistory(
+            kBtmLogTag, cis_hdl_to_addr[evt.cis_conn_hdl], "CIS established event",
+            std::format("cis_handle:0x{:04x} status:{} flags:{:#x}", evt.cis_conn_hdl,
+                        hci_error_code_text((tHCI_STATUS)(evt.status)), stream_ptr->state_flags));
+
+    STREAM_TO_UINT24(evt.cig_sync_delay, data);
+    STREAM_TO_UINT24(evt.cis_sync_delay, data);
+    STREAM_TO_UINT24(evt.trans_lat_c_to_p, data);
+    STREAM_TO_UINT24(evt.trans_lat_p_to_c, data);
+    STREAM_TO_UINT8(evt.phy_c_to_p, data);
+    STREAM_TO_UINT8(evt.phy_p_to_c, data);
+    STREAM_TO_UINT8(evt.nse, data);
+    STREAM_TO_UINT8(evt.bn_c_to_p, data);
+    STREAM_TO_UINT8(evt.bn_p_to_c, data);
+    STREAM_TO_UINT8(evt.ft_c_to_p, data);
+    STREAM_TO_UINT8(evt.ft_p_to_c, data);
+    STREAM_TO_UINT16(evt.max_pdu_c_to_p, data);
+    STREAM_TO_UINT16(evt.max_pdu_p_to_c, data);
+    STREAM_TO_UINT16(evt.iso_interval, data);
+    STREAM_TO_UINT24(evt.sub_itv, data);
+    STREAM_TO_UINT16(evt.max_sdu_c_to_p, data);
+    STREAM_TO_UINT16(evt.max_sdu_p_to_c, data);
+    STREAM_TO_UINT24(evt.sdu_itv_c_to_p, data);
+    STREAM_TO_UINT24(evt.sdu_itv_p_to_c, data);
+    STREAM_TO_UINT8(evt.framing, data);
+    STREAM_TO_UINT16(evt.rates_c_to_p, data);
+    STREAM_TO_UINT16(evt.rates_p_to_c, data);
+    STREAM_TO_UINT8(evt.config_id, data);
+    STREAM_TO_UINT8(evt.tl_group_id, data);
+    STREAM_TO_UINT8(evt.encryption_enabled, data);
+    STREAM_TO_UINT8(evt.mic_length, data);
+
+    stream_ptr->state_flags &= ~kStateFlagIsConnecting;
+
+    if (evt.status == HCI_SUCCESS) {
+      stream_ptr->state_flags |= kStateFlagIsConnected;
+    } else {
+      if (evt.status == HCI_ERR_CANCELLED_BY_LOCAL_HOST) {
+        /* kStateFlagIsCancelled is cleared in disconnection complete event
+         * which shall also arrive during CIS cancel procedure. If flag is
+         * cleared it means that Disconnect Complete Event arrived before this
+         * CIS established event. This is also fine. In such case clear address
+         * to handle mapping (which is used only for logs) and send
+         * Disconnect Complete event. Otherwise, wait with clearing it
+         * until Disconnect Complete event arrives
+         */
+
+        if (!(stream_ptr->state_flags & kStateFlagIsCancelled)) {
+          log::info(
+                  "Flag kStateFlagIsCancelled already cleared, means Disconnect Complete arrived "
+                  "before this event.");
+          cis_hdl_to_addr.erase(evt.cis_conn_hdl);
+          if (com_android_bluetooth_flags_btm_iso_improve_canceling_iso()) {
+            log::info("cis: {:#x} cancelation completed, send disconnect complete event",
+                      evt.cis_conn_hdl);
+            send_disconnect_complete_event(client_cbs, stream_ptr->group_id, evt.cis_conn_hdl,
+                                           HCI_ERR_CONN_CAUSE_LOCAL_HOST);
+            return;
+          }
+        } else if (com_android_bluetooth_flags_btm_iso_improve_canceling_iso()) {
+          log::info(
+                  "Skip sending Established event for canceled cis: {:#x} flags: {:#x}, wait for "
+                  "disconnect complete event",
+                  evt.cis_conn_hdl, stream_ptr->state_flags);
+          return;
+        }
+      } else {
+        cis_hdl_to_addr.erase(evt.cis_conn_hdl);
+      }
+    }
+
+    if (com_android_bluetooth_flags_btm_iso_improve_canceling_iso() &&
+        (stream_ptr->state_flags & kStateFlagIsCancelled)) {
+      handle_race_on_canceling_cis(stream_ptr, evt.cis_conn_hdl);
+      return;
+    }
+    evt.cig_id = stream_ptr->group_id;
+
+    client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
+  }
+
   void disconnection_complete(uint16_t handle, uint8_t reason) {
     /* Check if this is an ISO handle */
     auto stream_ptr = GetStream(handle);
@@ -1587,6 +1782,75 @@ struct iso_impl {
     notify_iso_traffic_active(true);
   }
 
+  void process_create_big_cmpl_pkt_v2(uint8_t len, uint8_t* data) {
+    struct big_create_cmpl_evt evt;
+
+    log::assert_that(len >= 22, "Invalid packet length: {}", len);
+
+    STREAM_TO_UINT8(evt.status, data);
+    STREAM_TO_UINT8(evt.big_handle, data);
+    STREAM_TO_UINT24(evt.big_sync_delay, data);
+    STREAM_TO_UINT24(evt.transport_latency_big, data);
+    STREAM_TO_UINT8(evt.phy, data);
+    STREAM_TO_UINT8(evt.nse, data);
+    STREAM_TO_UINT8(evt.bn, data);
+    STREAM_TO_UINT8(evt.pto, data);
+    STREAM_TO_UINT8(evt.irc, data);
+    STREAM_TO_UINT16(evt.max_pdu, data);
+    STREAM_TO_UINT16(evt.iso_interval, data);
+    STREAM_TO_UINT16(evt.rates, data);
+    STREAM_TO_UINT8(evt.encryption_enabled, data);
+    STREAM_TO_UINT8(evt.mic_length, data);
+
+    uint8_t num_bis;
+    STREAM_TO_UINT8(num_bis, data);
+
+    log::assert_that(num_bis != 0, "Bis count is 0");
+    log::assert_that(len == (22 + num_bis * sizeof(uint16_t)),
+                     "Invalid packet length: {}. Number of bis: {}", len, num_bis);
+    auto group_it = source_big_handle_to_group_map_.find(evt.big_handle);
+    log::assert_that(group_it != source_big_handle_to_group_map_.end(),
+                     "Cannot find group for big_handle: {}", evt.big_handle);
+
+    size_t stream_sz_before_big_create = conn_hdl_to_iso_stream_map_.size();
+
+    for (auto i = 0; i < num_bis; ++i) {
+      uint16_t conn_handle;
+      STREAM_TO_UINT16(conn_handle, data);
+      evt.conn_handles.push_back(conn_handle);
+      group_it->second->stream_conn_handles.push_back(conn_handle);
+      log::info("received BIS conn_hdl {}", conn_handle);
+
+      if (evt.status == HCI_SUCCESS) {
+        auto stream_ptr = std::make_unique<iso_stream>();
+        stream_ptr->conn_handle = conn_handle;
+        stream_ptr->group_id = evt.big_handle;
+        stream_ptr->sdu_interval = last_big_create_req_sdu_interval_;
+        stream_ptr->sync_info = {.tx_seq_nb = 0, .rx_seq_nb = 0};
+        stream_ptr->used_credits = 0;
+        stream_ptr->state_flags = kStateFlagIsBroadcastSource;
+
+        log::verbose("BIG_HANDLE {}, bis_handle: {:#x}, flags: {:#x}, status {}", evt.big_handle,
+                     conn_handle, stream_ptr->state_flags,
+                     hci_status_code_text((tHCI_STATUS)(evt.status)));
+
+        conn_hdl_to_iso_stream_map_[conn_handle] = std::move(stream_ptr);
+      }
+    }
+    auto* client_cbs = get_client_callbacks_from_big(evt.big_handle, true);
+    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
+                     evt.big_handle);
+    log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
+    client_cbs->big_callbacks->OnBigSourceEvent(BigSourceEvent::kCreateCmpl, &evt);
+
+    if (stream_sz_before_big_create) {
+      return;
+    }
+
+    // Only set active for the first stream setup.
+    notify_iso_traffic_active(true);
+  }
+
   void process_terminate_big_cmpl_pkt(uint8_t len, uint8_t* data) {
     big_terminate_cmpl_evt evt{};
 
@@ -1650,11 +1914,28 @@ struct iso_impl {
     }
 
     last_big_create_req_sdu_interval_ = big_params.sdu_interval;
-    btsnd_hcic_ble_create_big(big_handle, big_params.adv_handle, big_params.num_bis,
-                              big_params.sdu_interval, big_params.max_sdu_size,
-                              big_params.max_transport_latency, big_params.rtn, big_params.phy,
-                              big_params.packing, big_params.framing, big_params.enc,
-                              big_params.enc_code);
+    if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+        bluetooth::shim::GetController()->IsSupported(bluetooth::hci::OpCode::LE_CREATE_BIG_V2)) {
+      bluetooth::shim::GetHciLayer()->EnqueueCommand(
+              bluetooth::hci::LeCreateBigV2Builder::Create(
+                      big_handle, big_params.adv_handle, big_params.num_bis,
+                      big_params.sdu_interval, big_params.max_sdu_size,
+                      big_params.max_transport_latency, big_params.rtn,
+                      static_cast<SecondaryPhyType>(big_params.phy),
+                      static_cast<Packing>(big_params.packing),
+                      static_cast<Enable>(big_params.framing), static_cast<Enable>(big_params.enc),
+                      big_params.enc_code, big_params.coded_rates, big_params.hdt_rates,
+                      big_params.hdt_mic_length, big_params.hdt_packet_format),
+              get_main_thread()->BindOnce(
+                      bluetooth::hci::check_status<bluetooth::hci::LeCreateBigV2StatusView>));
+
+    } else {
+      btsnd_hcic_ble_create_big(big_handle, big_params.adv_handle, big_params.num_bis,
+                                big_params.sdu_interval, big_params.max_sdu_size,
+                                big_params.max_transport_latency, big_params.rtn, big_params.phy,
+                                big_params.packing, big_params.framing, big_params.enc,
+                                big_params.enc_code);
+    }
   }
 
   void terminate_big(uint8_t big_handle, uint8_t reason) {
@@ -1901,8 +2182,14 @@ struct iso_impl {
       case HCI_BLE_CIS_EST_EVT:
         process_cis_est_pkt(packet_len, packet);
         break;
+      case HCI_BLE_CIS_EST_EVT_V3:
+        process_cis_est_pkt_v3(packet_len, packet);
+        break;
       case HCI_BLE_CREATE_BIG_CPL_EVT:
         process_create_big_cmpl_pkt(packet_len, packet);
+        break;
+      case HCI_BLE_CREATE_BIG_CPL_EVT_V2:
+        process_create_big_cmpl_pkt_v2(packet_len, packet);
         break;
       case HCI_BLE_TERM_BIG_CPL_EVT:
         process_terminate_big_cmpl_pkt(packet_len, packet);
