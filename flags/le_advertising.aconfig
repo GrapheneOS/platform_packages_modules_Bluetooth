@@ -20,16 +20,6 @@ flag {
 }
 
 flag {
-    name: "allow_more_tx_power"
-    namespace: "bluetooth"
-    description: "Allow more TX power for LE operations"
-    bug: "478945356"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "encrypted_advertising_data_fr"
     namespace: "bluetooth"
     description: "Encrypted Advertising Data Process"
