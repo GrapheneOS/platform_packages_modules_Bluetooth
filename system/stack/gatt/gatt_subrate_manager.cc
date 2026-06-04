@@ -402,6 +402,7 @@ bool gatt_handle_subrate_cback_status(const RawAddress& bd_addr, uint16_t subrat
         } else {
             if (gatt_cb.subrate_info[bd_addr].retry_count < GATT_SUBRATE_MAX_RETRY) {
                 gatt_cb.subrate_info[bd_addr].retry_count++;
+                int delay_factor = 6 * (1 << gatt_cb.subrate_info[bd_addr].retry_count);
 
                 do_in_main_thread_delayed(
                     base::BindOnce(
@@ -418,7 +419,7 @@ bool gatt_handle_subrate_cback_status(const RawAddress& bd_addr, uint16_t subrat
                             gatt_cb.subrate_info[bd_addr].pending_config.cont_num,
                             gatt_cb.subrate_info[bd_addr].pending_config.timeout),
                     std::chrono::milliseconds(
-                        gatt_cb.subrate_info[bd_addr].pending_config.conn_interval));
+                        delay_factor * gatt_cb.subrate_info[bd_addr].pending_config.conn_interval));
 
                 return false;
             } else {
