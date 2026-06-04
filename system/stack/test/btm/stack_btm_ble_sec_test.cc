@@ -21,6 +21,7 @@
 #include <gtest/gtest.h>
 
 #include "btm_status.h"
+#include "hci/controller_mock.h"
 #include "stack/btm/btm_ble_sec.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_security.h"
@@ -28,7 +29,9 @@
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/main_thread.h"
 #include "stack/include/smp_api_types.h"
+#include "stack/mock/mock_stack_hcic_hciblecmds.h"
 #include "stack/test/btm/btm_test_fixtures.h"
+#include "test/mock/mock_main_shim_entry.h"
 
 using namespace bluetooth;
 using ::testing::_;
@@ -456,4 +459,124 @@ TEST_F(StackBtmBleSecTest, btm_ble_complt_evt_ignore_central_refresh_fail) {
   btm_proc_smp_cback(SMP_COMPLT_EVT, bd_addr, &smp_data);
 }
 
+TEST_F(StackBtmBleSecTest, btm_send_start_encryption_command_helper_v2) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
 
+  // Initialize mock controller
+  bluetooth::hci::testing::mock_controller_ =
+          std::make_unique<::testing::NiceMock<bluetooth::hci::testing::MockController>>();
+  ON_CALL(*bluetooth::hci::testing::mock_controller_,
+          IsSupported(bluetooth::hci::OpCode::LE_START_ENCRYPTION_V2))
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, IsLeHdtSupported())
+          .WillByDefault(Return(true));
+
+  // Mock HciInterface EnqueueCommand for V2
+  bluetooth::hci::testing::mock_hci_layer_ =
+          std::make_unique<::testing::NiceMock<bluetooth::hci::testing::MockHciLayer>>();
+  EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
+              EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
+                             ::testing::An<bluetooth::common::ContextualOnceCallback<void(
+                                     bluetooth::hci::CommandStatusView)>>()))
+          .Times(1);
+
+  bool start_enc_v1_called = false;
+  test::mock::stack_hcic_hciblecmds::btsnd_hcic_ble_start_enc.body =
+          [&start_enc_v1_called](uint16_t, Octet8, uint16_t, const Octet16&) {
+            start_enc_v1_called = true;
+          };
+
+  Octet8 dummy_rand = {0};
+  Octet16 dummy_ltk = {0};
+  btm_send_start_encryption_command_helper(0x1234, dummy_rand, 0, dummy_ltk);
+
+  EXPECT_FALSE(start_enc_v1_called);
+
+  // Cleanup
+  bluetooth::hci::testing::mock_controller_.reset();
+  bluetooth::hci::testing::mock_hci_layer_.reset();
+  test::mock::stack_hcic_hciblecmds::btsnd_hcic_ble_start_enc.body = {};
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
+TEST_F(StackBtmBleSecTest, btm_send_start_encryption_command_helper_v1_fallback) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+
+  // Initialize mock controller
+  bluetooth::hci::testing::mock_controller_ =
+          std::make_unique<::testing::NiceMock<bluetooth::hci::testing::MockController>>();
+  ON_CALL(*bluetooth::hci::testing::mock_controller_,
+          IsSupported(bluetooth::hci::OpCode::LE_START_ENCRYPTION_V2))
+          .WillByDefault(Return(false));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, IsLeHdtSupported())
+          .WillByDefault(Return(false));
+
+  // Mock HciInterface EnqueueCommand should not be called for V2
+  bluetooth::hci::testing::mock_hci_layer_ =
+          std::make_unique<::testing::NiceMock<bluetooth::hci::testing::MockHciLayer>>();
+  EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
+              EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
+                             ::testing::An<bluetooth::common::ContextualOnceCallback<void(
+                                     bluetooth::hci::CommandStatusView)>>()))
+          .Times(0);
+
+  bool start_enc_v1_called = false;
+  test::mock::stack_hcic_hciblecmds::btsnd_hcic_ble_start_enc.body =
+          [&start_enc_v1_called](uint16_t handle, [[maybe_unused]] Octet8 rand,
+                                 [[maybe_unused]] uint16_t ediv,
+                                 [[maybe_unused]] const Octet16& ltk) {
+            start_enc_v1_called = true;
+            EXPECT_EQ(handle, 0x1234);
+          };
+
+  Octet8 dummy_rand = {0};
+  Octet16 dummy_ltk = {0};
+  btm_send_start_encryption_command_helper(0x1234, dummy_rand, 0, dummy_ltk);
+
+  EXPECT_TRUE(start_enc_v1_called);
+
+  // Cleanup
+  bluetooth::hci::testing::mock_controller_.reset();
+  bluetooth::hci::testing::mock_hci_layer_.reset();
+  test::mock::stack_hcic_hciblecmds::btsnd_hcic_ble_start_enc.body = {};
+}
+
+TEST_F(StackBtmBleSecTest, btm_send_start_encryption_command_helper_v1_flag_disabled) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+
+  // Initialize mock controller
+  bluetooth::hci::testing::mock_controller_ =
+          std::make_unique<::testing::NiceMock<bluetooth::hci::testing::MockController>>();
+  ON_CALL(*bluetooth::hci::testing::mock_controller_,
+          IsSupported(bluetooth::hci::OpCode::LE_START_ENCRYPTION_V2))
+          .WillByDefault(Return(true));
+
+  // Mock HciInterface EnqueueCommand should not be called for V2
+  bluetooth::hci::testing::mock_hci_layer_ =
+          std::make_unique<::testing::NiceMock<bluetooth::hci::testing::MockHciLayer>>();
+  EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
+              EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
+                             ::testing::An<bluetooth::common::ContextualOnceCallback<void(
+                                     bluetooth::hci::CommandStatusView)>>()))
+          .Times(0);
+
+  bool start_enc_v1_called = false;
+  test::mock::stack_hcic_hciblecmds::btsnd_hcic_ble_start_enc.body =
+          [&start_enc_v1_called](uint16_t handle, [[maybe_unused]] Octet8 rand,
+                                 [[maybe_unused]] uint16_t ediv,
+                                 [[maybe_unused]] const Octet16& ltk) {
+            start_enc_v1_called = true;
+            EXPECT_EQ(handle, 0x1234);
+          };
+
+  Octet8 dummy_rand = {0};
+  Octet16 dummy_ltk = {0};
+  btm_send_start_encryption_command_helper(0x1234, dummy_rand, 0, dummy_ltk);
+
+  EXPECT_TRUE(start_enc_v1_called);
+
+  // Cleanup
+  bluetooth::hci::testing::mock_controller_.reset();
+  bluetooth::hci::testing::mock_hci_layer_.reset();
+  test::mock::stack_hcic_hciblecmds::btsnd_hcic_ble_start_enc.body = {};
+}

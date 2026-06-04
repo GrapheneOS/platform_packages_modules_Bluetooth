@@ -1303,6 +1303,8 @@ TEST_F(ControllerTest, AllOpCodeMappings) {
   expected_support[OpCode::LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2] = true;
   expected_support[OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2] = true;
   expected_support[OpCode::LE_SET_HDT_DEFAULT_PARAMETERS] = true;
+  expected_support[OpCode::LE_START_ENCRYPTION_V2] = true;
+  expected_support[OpCode::REFRESH_ENCRYPTION_KEY_V2] = true;
 
   // The is_supported() method has logic for vendor-specific OpCodes.
   // We need to test these separately.

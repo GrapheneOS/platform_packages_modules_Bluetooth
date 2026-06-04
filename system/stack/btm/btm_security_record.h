@@ -63,8 +63,8 @@ typedef struct {
 
   Octet8 rand;                  /* random vector for LTK generation */
   uint16_t ediv;                /* LTK diversifier of this peripheral device */
-  uint16_t div;                 /* local DIV to generate local LTK=d1(ER, DIV, 0) and
-                                   CSRK=d1(ER, DIV, 1) */
+  uint16_t div;                 /* local DIV to generate local LTK = d1(ER, DIV, 0) and
+                                   CSRK = d1(ER, DIV, 1) */
   uint8_t sec_level;            /* local pairing security level */
   uint8_t key_size;             /* key size of the LTK delivered to peer device */
   uint8_t srk_sec_level;        /* security property of peer SRK for this device */
@@ -193,6 +193,10 @@ struct BtmSecurityRecord {
   // LE Link Key Info
   tBTM_SEC_BLE_KEYS ble_keys;
   PairingAlgorithm ble_pairing_algorithm; /* The pairing algorithm used for LE pairing */
+  // LE Hdt Info
+  uint8_t mic_length;           /* The length of the MIC being used when encryption is enabled */
+  uint8_t key_sched_enabled;    /* Whether Encryption Key Schedule based encryption is used */
+  uint8_t key_sched_debug_flag; /* Whether debug key pair is used with Key Schedule procedure */
 
 public:
   bool is_device_authenticated() const { return sec_flags & BTM_SEC_AUTHENTICATED; }

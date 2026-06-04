@@ -29,6 +29,10 @@ class Controller {
 public:
   static constexpr uint64_t kDefaultEventMask = 0x3dbfffffffffffff;
   static constexpr uint64_t kDefaultEventMaskPage2 = 0x2000000;
+  // TODO(b/519140077): Reserved bits, check value of final spec from SIG
+  // Bit 60: HCI_Encryption_Key_Refresh_Complete [v2]
+  // Bit 61: HCI_Encryption_Change [v3]
+  static constexpr uint64_t kHdtEventMaskPage2 = 0x3000000000000000;
   static constexpr uint64_t kDefaultLeEventMask = 0x000000077f02fe7f;
   static constexpr uint64_t kLeCSEventMask = 0x0007f80000000000;
   // TODO(b/513494906): Update temporary assigned numbers

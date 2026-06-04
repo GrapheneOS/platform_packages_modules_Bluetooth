@@ -79,6 +79,8 @@ bool register_event_code(bluetooth::hci::EventCode event_code) {
     case bluetooth::hci::EventCode::USER_CONFIRMATION_REQUEST:
     case bluetooth::hci::EventCode::USER_PASSKEY_REQUEST:
     case bluetooth::hci::EventCode::ENCRYPTION_CHANGE_V2:
+    case bluetooth::hci::EventCode::ENCRYPTION_CHANGE_V3:
+    case bluetooth::hci::EventCode::ENCRYPTION_KEY_REFRESH_COMPLETE_V2:
       return true;
     default:
       return false;

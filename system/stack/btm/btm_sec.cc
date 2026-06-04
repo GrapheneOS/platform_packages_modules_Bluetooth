@@ -3220,9 +3220,12 @@ static bool btm_sec_perform_ctkd(BtmDevice* p_device) {
  *
  ******************************************************************************/
 void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_enable,
-                            uint8_t key_size, bool from_key_refresh = false) {
-  if (status == HCI_ERR_LMP_ERR_TRANS_COLLISION || status == HCI_ERR_DIFF_TRANSACTION_COLLISION) {
-    // Only peripheral receives the collision error, central initiated procedure should go through
+                            uint8_t key_size, bool from_key_refresh = false, uint8_t mic_length = 0,
+                            uint8_t key_sched_enabled = 0, uint8_t key_sched_debug_flag = 0) {
+  // For transaction collision we need to wait and repeat.  There is no need
+  // for random timeout because only peripheral should receive the result
+  if ((status == HCI_ERR_LMP_ERR_TRANS_COLLISION) ||
+      (status == HCI_ERR_DIFF_TRANSACTION_COLLISION)) {
     log::error("Encryption collision failed status:{}", hci_error_code_text(status));
     btm_sec_auth_collision(handle);
     return;
@@ -3252,10 +3255,11 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
 
   log::debug(
           "Security Manager encryption change request hci_status:{} request:{} "
-          "state: le_link:{} classic_link:{} sec_flags:0x{:x} key_size:{}",
+          "state: le_link:{} classic_link:{} sec_flags:0x{:x} key_size:{} "
+          "mic_length:{} key_sched_enabled:{} key_sched_debug_flag:{}",
           hci_status_code_text(status), (encr_enable) ? "encrypt" : "unencrypt",
           p_device->sec_rec.le_link, p_device->sec_rec.classic_link, p_device->sec_rec.sec_flags,
-          key_size);
+          key_size, mic_length, key_sched_enabled, key_sched_debug_flag);
 
   if (status == HCI_SUCCESS) {
     if (encr_enable) {
@@ -3271,6 +3275,9 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
         if (p_device->sec_rec.is_le_link_key_authenticated()) {
           p_device->sec_rec.set_le_device_authenticated();
         }
+        p_device->sec_rec.mic_length = mic_length & 0x03;
+        p_device->sec_rec.key_sched_enabled = key_sched_enabled & 0x03;
+        p_device->sec_rec.key_sched_debug_flag = key_sched_debug_flag & 0x01;
       } else {
         log::error(
                 "Received encryption change for unknown device handle:0x{:04x} "
@@ -3496,7 +3503,8 @@ static void read_encryption_key_size_complete_after_encryption_change(uint8_t en
  *
  ******************************************************************************/
 void btm_sec_encryption_change_evt(uint16_t handle, tHCI_STATUS status, uint8_t encr_enable,
-                                   uint8_t key_size) {
+                                   uint8_t key_size, uint8_t mic_length, uint8_t key_sched_enabled,
+                                   uint8_t key_sched_debug_flag) {
   if (status == HCI_SUCCESS && encr_enable != 0 && !BTM_IsBleConnection(handle)) {
     // Key size is negotiated every time for BR/EDR encryption, so we need it for reporting
     // encryption change event further
@@ -3541,7 +3549,8 @@ void btm_sec_encryption_change_evt(uint16_t handle, tHCI_STATUS status, uint8_t 
   }
 
   btm_acl_encrypt_change(handle, static_cast<tHCI_STATUS>(status), encr_enable);
-  btm_sec_encrypt_change(handle, static_cast<tHCI_STATUS>(status), encr_enable, 0);
+  btm_sec_encrypt_change(handle, static_cast<tHCI_STATUS>(status), encr_enable, 0, false,
+                         mic_length, key_sched_enabled, key_sched_debug_flag);
 }
 /*******************************************************************************
  *
@@ -4077,13 +4086,16 @@ static void read_encryption_key_size_complete_after_key_refresh(uint8_t encr_ena
   btm_sec_encrypt_change(handle, static_cast<tHCI_STATUS>(status), encr_enable, key_size);
 }
 
-void btm_sec_encryption_key_refresh_complete(uint16_t handle, tHCI_STATUS status) {
+void btm_sec_encryption_key_refresh_complete(uint16_t handle, tHCI_STATUS status,
+                                             uint8_t mic_length, uint8_t key_sched_enabled,
+                                             uint8_t key_sched_debug_flag) {
   if (status != HCI_SUCCESS || BTM_IsBleConnection(handle) ||
       // Skip encryption key size check when using set_min_encryption_key_size
       bluetooth::shim::GetController()->IsSupported(
               bluetooth::hci::OpCode::SET_MIN_ENCRYPTION_KEY_SIZE)) {
     btm_sec_encrypt_change(handle, static_cast<tHCI_STATUS>(status),
-                           (status == HCI_SUCCESS) ? 1 : 0, 0, true);
+                           (status == HCI_SUCCESS) ? 1 : 0, 0, true, mic_length, key_sched_enabled,
+                           key_sched_debug_flag);
   } else {
     btsnd_hcic_read_encryption_key_size(
             handle,

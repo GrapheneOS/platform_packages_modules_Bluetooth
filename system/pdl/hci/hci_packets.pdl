@@ -480,6 +480,8 @@ enum OpCode : 16 {
   //TODO(b/519140077): Temporary opcode, check opcode of final spec from SIG
   LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 0xFBDD,
   LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 0xFBDE,
+  REFRESH_ENCRYPTION_KEY_V2 = 0xFBE5,
+  LE_START_ENCRYPTION_V2 = 0xFBE6,
   LE_READ_MAXIMUM_DATA_LENGTH_V2 = 0xFBE7,
   LE_SET_DATA_LENGTH_V2 = 0xFBF4,
   LE_SET_HDT_DEFAULT_PARAMETERS = 0xFBF7,
@@ -833,6 +835,8 @@ enum OpCodeIndex : 16 {
   //TODO(b/519140077): Temporary bits, check bits of final spec from SIG
   LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 590,
   LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 591,
+  LE_START_ENCRYPTION_V2 = 600,
+  REFRESH_ENCRYPTION_KEY_V2 = 601,
   LE_READ_MAXIMUM_DATA_LENGTH_V2 = 617,
   LE_SET_DATA_LENGTH_V2 = 622,
   LE_SET_HDT_DEFAULT_PARAMETERS = 637,
@@ -929,6 +933,10 @@ enum EventCode : 8 {
   NUMBER_OF_COMPLETED_DATA_BLOCKS = 0x48,
   AUTHENTICATED_PAYLOAD_TIMEOUT_EXPIRED = 0x57,
   ENCRYPTION_CHANGE_V2 = 0x59,
+  //TODO(b/519140077): Temporary event code, check event code of final spec from SIG
+  ENCRYPTION_CHANGE_V3 = 0xFC,
+  ENCRYPTION_KEY_REFRESH_COMPLETE_V2 = 0xFB,
+
   DEVELOPMENT = 0xFE,
   VENDOR_SPECIFIC = 0xFF,
 }
@@ -2619,6 +2627,16 @@ packet RefreshEncryptionKey : SecurityCommand (op_code = REFRESH_ENCRYPTION_KEY)
 packet RefreshEncryptionKeyStatus : CommandStatus (command_op_code = REFRESH_ENCRYPTION_KEY) {
 }
 
+packet RefreshEncryptionKeyV2 : SecurityCommand (op_code = REFRESH_ENCRYPTION_KEY_V2) {
+  connection_handle : 12,
+  _reserved_ : 4,
+  hdt_mic_length: 2,
+  _reserved_ : 6,
+}
+
+packet RefreshEncryptionKeyV2Status : CommandStatus (command_op_code = REFRESH_ENCRYPTION_KEY_V2) {
+}
+
 packet ReadSimplePairingMode : SecurityCommand (op_code = READ_SIMPLE_PAIRING_MODE) {
 }
 
@@ -3685,6 +3703,20 @@ packet LeStartEncryption : LeSecurityCommand (op_code = LE_START_ENCRYPTION) {
 }
 
 packet LeStartEncryptionStatus : CommandStatus (command_op_code = LE_START_ENCRYPTION) {
+}
+
+packet LeStartEncryptionV2 : LeSecurityCommand (op_code = LE_START_ENCRYPTION_V2) {
+  connection_handle: 16,
+  rand: 8[8],
+  ediv: 16,
+  ltk: 8[16],
+  hdt_mic_length: 2,
+  _reserved_ : 6,
+  encryption_type: 1,
+  _reserved_ : 7,
+}
+
+packet LeStartEncryptionV2Status : CommandStatus (command_op_code = LE_START_ENCRYPTION_V2) {
 }
 
 packet LeLongTermKeyRequestReply : LeSecurityCommand (op_code = LE_LONG_TERM_KEY_REQUEST_REPLY) {
@@ -6426,6 +6458,18 @@ packet EncryptionKeyRefreshComplete : Event (event_code = ENCRYPTION_KEY_REFRESH
   _reserved_ : 4,
 }
 
+packet EncryptionKeyRefreshCompleteV2 : Event (event_code = ENCRYPTION_KEY_REFRESH_COMPLETE_V2) {
+  status : ErrorCode,
+  connection_handle : 12,
+  _reserved_ : 4,
+  mic_length: 2,
+  _reserved_: 6,
+  key_sched_enabled: 2,
+  _reserved_: 6,
+  key_sched_debug_flag: 1,
+  _reserved_: 7,
+}
+
 packet IoCapabilityRequest : Event (event_code = IO_CAPABILITY_REQUEST) {
   bd_addr : Address,
 }
@@ -6526,6 +6570,20 @@ packet EncryptionChangeV2 : Event (event_code = ENCRYPTION_CHANGE_V2) {
   _reserved_ : 4,
   encryption_enabled : EncryptionEnabled,
   key_size : 8,
+}
+
+packet EncryptionChangeV3 : Event (event_code = ENCRYPTION_CHANGE_V3) {
+  status : ErrorCode,
+  connection_handle : 12,
+  _reserved_ : 4,
+  encryption_enabled : EncryptionEnabled,
+  key_size : 8,
+  mic_length: 2,
+  _reserved_: 6,
+  key_sched_enabled: 2,
+  _reserved_: 6,
+  key_sched_debug_flag: 1,
+  _reserved_: 7,
 }
 
 // LE Events

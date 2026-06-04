@@ -157,6 +157,15 @@ TEST_F(StackBtmSecWithInitFreeTest, btm_sec_encrypt_change) {
   btm_sec_encrypt_change(ble_handle, HCI_SUCCESS, 0x01, 0x10);
   ASSERT_EQ(BTM_SEC_IN_USE | BTM_SEC_LE_ENCRYPTED, p_device->sec_rec.sec_flags);
 
+  // With le device encryption V3 enable (checking parameter storage and masking of dirty upper
+  // bits)
+  btm_sec_encrypt_change(ble_handle, HCI_SUCCESS, 0x01, 0x10, false, static_cast<uint8_t>(2 | 0xFC),
+                         static_cast<uint8_t>(1 | 0xFC), static_cast<uint8_t>(1 | 0xFE));
+  ASSERT_EQ(BTM_SEC_IN_USE | BTM_SEC_LE_ENCRYPTED, p_device->sec_rec.sec_flags);
+  ASSERT_EQ(2, p_device->sec_rec.mic_length);
+  ASSERT_EQ(1, p_device->sec_rec.key_sched_enabled);
+  ASSERT_EQ(1, p_device->sec_rec.key_sched_debug_flag);
+
   // With le device encryption disable
   btm_sec_encrypt_change(ble_handle, HCI_SUCCESS, 0x00, 0x10);
   ASSERT_EQ(BTM_SEC_IN_USE, p_device->sec_rec.sec_flags);

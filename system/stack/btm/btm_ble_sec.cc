@@ -34,6 +34,10 @@
 #include "btm_security_record.h"
 #include "crypto_toolbox/crypto_toolbox.h"
 #include "device/include/interop.h"
+#include "hci/controller.h"
+#include "hci/event_checkers.h"
+#include "hci/hci_interface.h"
+#include "main/shim/entry.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_dev.h"
@@ -56,6 +60,7 @@
 #include "stack/include/gatt_api.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_security_interface.h"
+#include "stack/include/main_thread.h"
 #include "stack/include/smp_api.h"
 #include "stack/include/smp_api_types.h"
 #include "stack/l2cap/l2c_int.h"
@@ -71,6 +76,9 @@ using namespace bluetooth;
 namespace {
 constexpr char kBtmLogTag[] = "SEC";
 }
+
+constexpr uint16_t kDefaultHdtMicLength = 2;
+constexpr uint16_t kDefaultEncryptionType = 0;
 
 static constexpr char kPropertyCtkdDisableCsrkDistribution[] =
         "bluetooth.core.smp.le.ctkd.quirk_disable_csrk_distribution";
@@ -955,6 +963,31 @@ void btm_ble_ltk_request(uint16_t handle, Octet8 rand, uint16_t ediv) {
   btm_ble_ltk_request_reply(p_device->bd_addr, false, Octet16{0});
 }
 
+/*******************************************************************************
+ *
+ * Function         btm_send_start_encryption_command_helper
+ *
+ * Description      This function helps to send LE_START_ENCRYPTION command and decide v1 or v2
+ * should be used.
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void btm_send_start_encryption_command_helper(uint16_t handle, Octet8 rand, uint16_t ediv,
+                                              Octet16 ltk) {
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      bluetooth::shim::GetController()->IsSupported(
+              bluetooth::hci::OpCode::LE_START_ENCRYPTION_V2)) {
+    bluetooth::shim::GetHciLayer()->EnqueueCommand(
+            bluetooth::hci::LeStartEncryptionV2Builder::Create(
+                    handle, rand, ediv, ltk, kDefaultHdtMicLength, kDefaultEncryptionType),
+            get_main_thread()->BindOnce(
+                    bluetooth::hci::check_status<bluetooth::hci::LeStartEncryptionV2StatusView>));
+  } else {
+    btsnd_hcic_ble_start_enc(handle, rand, ediv, ltk);
+  }
+}
+
 /** This function is called to start LE encryption.
  * Returns tBTM_STATUS::BTM_SUCCESS if encryption was started successfully
  */
@@ -984,10 +1017,11 @@ tBTM_STATUS btm_ble_start_encrypt(const RawAddress& bda, bool use_stk, Octet16* 
   BtmSecurity::Get().enc_handle_ = p_device->ble_hci_handle;
 
   if (use_stk) {
-    btsnd_hcic_ble_start_enc(p_device->ble_hci_handle, dummy_rand, 0, *p_stk);
+    btm_send_start_encryption_command_helper(p_device->ble_hci_handle, dummy_rand, 0, *p_stk);
   } else if (p_device->sec_rec.ble_keys.key_type & BTM_LE_KEY_PENC) {
-    btsnd_hcic_ble_start_enc(p_device->ble_hci_handle, p_device->sec_rec.ble_keys.rand,
-                             p_device->sec_rec.ble_keys.ediv, p_device->sec_rec.ble_keys.pltk);
+    btm_send_start_encryption_command_helper(
+            p_device->ble_hci_handle, p_device->sec_rec.ble_keys.rand,
+            p_device->sec_rec.ble_keys.ediv, p_device->sec_rec.ble_keys.pltk);
   } else {
     log::error("No key available to encrypt the link");
     return tBTM_STATUS::BTM_ERR_KEY_MISSING;

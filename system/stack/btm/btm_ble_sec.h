@@ -34,6 +34,8 @@ void btm_ble_ltk_request_reply(const RawAddress& bda, bool use_stk, const Octet1
 tBTM_STATUS btm_proc_smp_cback(tSMP_EVT event, const RawAddress& bd_addr, tSMP_EVT_DATA* p_data);
 tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT sec_act,
                                    uint8_t link_role);
+void btm_send_start_encryption_command_helper(uint16_t handle, Octet8 rand, uint16_t ediv,
+                                              Octet16 ltk);
 tBTM_STATUS btm_ble_start_encrypt(const RawAddress& bda, bool use_stk, Octet16* p_stk);
 void btm_ble_link_encrypted(const RawAddress& bd_addr, uint8_t encr_enable);
 

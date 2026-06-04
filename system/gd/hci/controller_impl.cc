@@ -62,7 +62,7 @@ struct ControllerImpl::impl {
     set_event_mask(kDefaultEventMask);
 
     if (!com_android_bluetooth_flags_check_set_event_mask_p2_support_before_writing()) {
-      set_event_mask_page_2(kDefaultEventMaskPage2);
+      set_event_mask_page_2(get_event_mask_page_2());
     }
 
     write_le_host_support(Enable::ENABLED, Enable::DISABLED);
@@ -423,7 +423,7 @@ struct ControllerImpl::impl {
 
     if (com_android_bluetooth_flags_check_set_event_mask_p2_support_before_writing()) {
       if (is_supported(OpCode::SET_EVENT_MASK_PAGE_2)) {
-        set_event_mask_page_2(kDefaultEventMaskPage2);
+        set_event_mask_page_2(get_event_mask_page_2());
       }
     }
   }
@@ -916,6 +916,14 @@ struct ControllerImpl::impl {
                          handler_->BindOnce(check_complete<SetEventMaskCompleteView>));
   }
 
+  uint64_t get_event_mask_page_2() const {
+    uint64_t event_mask_page_2 = kDefaultEventMaskPage2;
+    if (module_.IsLeHdtSupported()) {
+      event_mask_page_2 |= kHdtEventMaskPage2;
+    }
+    return event_mask_page_2;
+  }
+
   void set_event_mask_page_2(uint64_t event_mask_page_2) {
     std::unique_ptr<SetEventMaskPage2Builder> packet =
             SetEventMaskPage2Builder::Create(event_mask_page_2);
@@ -1329,6 +1337,8 @@ struct ControllerImpl::impl {
       OP_CODE_MAPPING(LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2)
       OP_CODE_MAPPING(LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2)
       OP_CODE_MAPPING(LE_SET_HDT_DEFAULT_PARAMETERS)
+      OP_CODE_MAPPING(LE_START_ENCRYPTION_V2)
+      OP_CODE_MAPPING(REFRESH_ENCRYPTION_KEY_V2)
 
       // deprecated
       case OpCode::ADD_SCO_CONNECTION:
