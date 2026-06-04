@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,124 +14,74 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.avrcp;
+package com.android.bluetooth.avrcp
 
-import android.bluetooth.BluetoothAvrcp;
-import android.view.KeyEvent;
+import android.bluetooth.BluetoothAvrcp
+import android.view.KeyEvent
 
-public class AvrcpPassthrough {
+object AvrcpPassthrough {
 
-    private AvrcpPassthrough() {}
-
-    public static int toKeyCode(int operation) {
-        switch (operation) {
-            case BluetoothAvrcp.PASSTHROUGH_ID_UP:
-                return KeyEvent.KEYCODE_DPAD_UP;
-            case BluetoothAvrcp.PASSTHROUGH_ID_DOWN:
-                return KeyEvent.KEYCODE_DPAD_DOWN;
-            case BluetoothAvrcp.PASSTHROUGH_ID_LEFT:
-                return KeyEvent.KEYCODE_DPAD_LEFT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_RIGHT:
-                return KeyEvent.KEYCODE_DPAD_RIGHT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_RIGHT_UP:
-                return KeyEvent.KEYCODE_DPAD_UP_RIGHT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_RIGHT_DOWN:
-                return KeyEvent.KEYCODE_DPAD_DOWN_RIGHT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_LEFT_UP:
-                return KeyEvent.KEYCODE_DPAD_UP_LEFT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_LEFT_DOWN:
-                return KeyEvent.KEYCODE_DPAD_DOWN_LEFT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_0:
-                return KeyEvent.KEYCODE_NUMPAD_0;
-            case BluetoothAvrcp.PASSTHROUGH_ID_1:
-                return KeyEvent.KEYCODE_NUMPAD_1;
-            case BluetoothAvrcp.PASSTHROUGH_ID_2:
-                return KeyEvent.KEYCODE_NUMPAD_2;
-            case BluetoothAvrcp.PASSTHROUGH_ID_3:
-                return KeyEvent.KEYCODE_NUMPAD_3;
-            case BluetoothAvrcp.PASSTHROUGH_ID_4:
-                return KeyEvent.KEYCODE_NUMPAD_4;
-            case BluetoothAvrcp.PASSTHROUGH_ID_5:
-                return KeyEvent.KEYCODE_NUMPAD_5;
-            case BluetoothAvrcp.PASSTHROUGH_ID_6:
-                return KeyEvent.KEYCODE_NUMPAD_6;
-            case BluetoothAvrcp.PASSTHROUGH_ID_7:
-                return KeyEvent.KEYCODE_NUMPAD_7;
-            case BluetoothAvrcp.PASSTHROUGH_ID_8:
-                return KeyEvent.KEYCODE_NUMPAD_8;
-            case BluetoothAvrcp.PASSTHROUGH_ID_9:
-                return KeyEvent.KEYCODE_NUMPAD_9;
-            case BluetoothAvrcp.PASSTHROUGH_ID_DOT:
-                return KeyEvent.KEYCODE_NUMPAD_DOT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_ENTER:
-                return KeyEvent.KEYCODE_NUMPAD_ENTER;
-            case BluetoothAvrcp.PASSTHROUGH_ID_CLEAR:
-                return KeyEvent.KEYCODE_CLEAR;
-            case BluetoothAvrcp.PASSTHROUGH_ID_CHAN_UP:
-                return KeyEvent.KEYCODE_CHANNEL_UP;
-            case BluetoothAvrcp.PASSTHROUGH_ID_CHAN_DOWN:
-                return KeyEvent.KEYCODE_CHANNEL_DOWN;
-            case BluetoothAvrcp.PASSTHROUGH_ID_PREV_CHAN:
-                return KeyEvent.KEYCODE_LAST_CHANNEL;
-            case BluetoothAvrcp.PASSTHROUGH_ID_INPUT_SEL:
-                return KeyEvent.KEYCODE_TV_INPUT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_DISP_INFO:
-                return KeyEvent.KEYCODE_INFO;
-            case BluetoothAvrcp.PASSTHROUGH_ID_HELP:
-                return KeyEvent.KEYCODE_HELP;
-            case BluetoothAvrcp.PASSTHROUGH_ID_PAGE_UP:
-                return KeyEvent.KEYCODE_PAGE_UP;
-            case BluetoothAvrcp.PASSTHROUGH_ID_PAGE_DOWN:
-                return KeyEvent.KEYCODE_PAGE_DOWN;
-            case BluetoothAvrcp.PASSTHROUGH_ID_POWER:
-                return KeyEvent.KEYCODE_POWER;
-            case BluetoothAvrcp.PASSTHROUGH_ID_VOL_UP:
-                return KeyEvent.KEYCODE_VOLUME_UP;
-            case BluetoothAvrcp.PASSTHROUGH_ID_VOL_DOWN:
-                return KeyEvent.KEYCODE_VOLUME_DOWN;
-            case BluetoothAvrcp.PASSTHROUGH_ID_MUTE:
-                return KeyEvent.KEYCODE_MUTE;
-            case BluetoothAvrcp.PASSTHROUGH_ID_PLAY:
-                return KeyEvent.KEYCODE_MEDIA_PLAY;
-            case BluetoothAvrcp.PASSTHROUGH_ID_STOP:
-                return KeyEvent.KEYCODE_MEDIA_STOP;
-            case BluetoothAvrcp.PASSTHROUGH_ID_PAUSE:
-                return KeyEvent.KEYCODE_MEDIA_PAUSE;
-            case BluetoothAvrcp.PASSTHROUGH_ID_RECORD:
-                return KeyEvent.KEYCODE_MEDIA_RECORD;
-            case BluetoothAvrcp.PASSTHROUGH_ID_REWIND:
-                return KeyEvent.KEYCODE_MEDIA_REWIND;
-            case BluetoothAvrcp.PASSTHROUGH_ID_FAST_FOR:
-                return KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
-            case BluetoothAvrcp.PASSTHROUGH_ID_EJECT:
-                return KeyEvent.KEYCODE_MEDIA_EJECT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_FORWARD:
-                return KeyEvent.KEYCODE_MEDIA_NEXT;
-            case BluetoothAvrcp.PASSTHROUGH_ID_BACKWARD:
-                return KeyEvent.KEYCODE_MEDIA_PREVIOUS;
-            case BluetoothAvrcp.PASSTHROUGH_ID_F1:
-                return KeyEvent.KEYCODE_F1;
-            case BluetoothAvrcp.PASSTHROUGH_ID_F2:
-                return KeyEvent.KEYCODE_F2;
-            case BluetoothAvrcp.PASSTHROUGH_ID_F3:
-                return KeyEvent.KEYCODE_F3;
-            case BluetoothAvrcp.PASSTHROUGH_ID_F4:
-                return KeyEvent.KEYCODE_F4;
-            case BluetoothAvrcp.PASSTHROUGH_ID_F5:
-                return KeyEvent.KEYCODE_F5;
-            case BluetoothAvrcp.PASSTHROUGH_ID_SELECT:
-            case BluetoothAvrcp.PASSTHROUGH_ID_ROOT_MENU:
-            case BluetoothAvrcp.PASSTHROUGH_ID_SETUP_MENU:
-            case BluetoothAvrcp.PASSTHROUGH_ID_CONT_MENU:
-            case BluetoothAvrcp.PASSTHROUGH_ID_FAV_MENU:
-            case BluetoothAvrcp.PASSTHROUGH_ID_EXIT:
-            case BluetoothAvrcp.PASSTHROUGH_ID_SOUND_SEL:
-            case BluetoothAvrcp.PASSTHROUGH_ID_ANGLE:
-            case BluetoothAvrcp.PASSTHROUGH_ID_SUBPICT:
-            case BluetoothAvrcp.PASSTHROUGH_ID_VENDOR:
+    @JvmStatic
+    fun toKeyCode(operation: Int) =
+        when (operation) {
+            BluetoothAvrcp.PASSTHROUGH_ID_UP -> KeyEvent.KEYCODE_DPAD_UP
+            BluetoothAvrcp.PASSTHROUGH_ID_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+            BluetoothAvrcp.PASSTHROUGH_ID_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
+            BluetoothAvrcp.PASSTHROUGH_ID_RIGHT -> KeyEvent.KEYCODE_DPAD_RIGHT
+            BluetoothAvrcp.PASSTHROUGH_ID_RIGHT_UP -> KeyEvent.KEYCODE_DPAD_UP_RIGHT
+            BluetoothAvrcp.PASSTHROUGH_ID_RIGHT_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN_RIGHT
+            BluetoothAvrcp.PASSTHROUGH_ID_LEFT_UP -> KeyEvent.KEYCODE_DPAD_UP_LEFT
+            BluetoothAvrcp.PASSTHROUGH_ID_LEFT_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN_LEFT
+            BluetoothAvrcp.PASSTHROUGH_ID_0 -> KeyEvent.KEYCODE_NUMPAD_0
+            BluetoothAvrcp.PASSTHROUGH_ID_1 -> KeyEvent.KEYCODE_NUMPAD_1
+            BluetoothAvrcp.PASSTHROUGH_ID_2 -> KeyEvent.KEYCODE_NUMPAD_2
+            BluetoothAvrcp.PASSTHROUGH_ID_3 -> KeyEvent.KEYCODE_NUMPAD_3
+            BluetoothAvrcp.PASSTHROUGH_ID_4 -> KeyEvent.KEYCODE_NUMPAD_4
+            BluetoothAvrcp.PASSTHROUGH_ID_5 -> KeyEvent.KEYCODE_NUMPAD_5
+            BluetoothAvrcp.PASSTHROUGH_ID_6 -> KeyEvent.KEYCODE_NUMPAD_6
+            BluetoothAvrcp.PASSTHROUGH_ID_7 -> KeyEvent.KEYCODE_NUMPAD_7
+            BluetoothAvrcp.PASSTHROUGH_ID_8 -> KeyEvent.KEYCODE_NUMPAD_8
+            BluetoothAvrcp.PASSTHROUGH_ID_9 -> KeyEvent.KEYCODE_NUMPAD_9
+            BluetoothAvrcp.PASSTHROUGH_ID_DOT -> KeyEvent.KEYCODE_NUMPAD_DOT
+            BluetoothAvrcp.PASSTHROUGH_ID_ENTER -> KeyEvent.KEYCODE_NUMPAD_ENTER
+            BluetoothAvrcp.PASSTHROUGH_ID_CLEAR -> KeyEvent.KEYCODE_CLEAR
+            BluetoothAvrcp.PASSTHROUGH_ID_CHAN_UP -> KeyEvent.KEYCODE_CHANNEL_UP
+            BluetoothAvrcp.PASSTHROUGH_ID_CHAN_DOWN -> KeyEvent.KEYCODE_CHANNEL_DOWN
+            BluetoothAvrcp.PASSTHROUGH_ID_PREV_CHAN -> KeyEvent.KEYCODE_LAST_CHANNEL
+            BluetoothAvrcp.PASSTHROUGH_ID_INPUT_SEL -> KeyEvent.KEYCODE_TV_INPUT
+            BluetoothAvrcp.PASSTHROUGH_ID_DISP_INFO -> KeyEvent.KEYCODE_INFO
+            BluetoothAvrcp.PASSTHROUGH_ID_HELP -> KeyEvent.KEYCODE_HELP
+            BluetoothAvrcp.PASSTHROUGH_ID_PAGE_UP -> KeyEvent.KEYCODE_PAGE_UP
+            BluetoothAvrcp.PASSTHROUGH_ID_PAGE_DOWN -> KeyEvent.KEYCODE_PAGE_DOWN
+            BluetoothAvrcp.PASSTHROUGH_ID_POWER -> KeyEvent.KEYCODE_POWER
+            BluetoothAvrcp.PASSTHROUGH_ID_VOL_UP -> KeyEvent.KEYCODE_VOLUME_UP
+            BluetoothAvrcp.PASSTHROUGH_ID_VOL_DOWN -> KeyEvent.KEYCODE_VOLUME_DOWN
+            BluetoothAvrcp.PASSTHROUGH_ID_MUTE -> KeyEvent.KEYCODE_MUTE
+            BluetoothAvrcp.PASSTHROUGH_ID_PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+            BluetoothAvrcp.PASSTHROUGH_ID_STOP -> KeyEvent.KEYCODE_MEDIA_STOP
+            BluetoothAvrcp.PASSTHROUGH_ID_PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            BluetoothAvrcp.PASSTHROUGH_ID_RECORD -> KeyEvent.KEYCODE_MEDIA_RECORD
+            BluetoothAvrcp.PASSTHROUGH_ID_REWIND -> KeyEvent.KEYCODE_MEDIA_REWIND
+            BluetoothAvrcp.PASSTHROUGH_ID_FAST_FOR -> KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+            BluetoothAvrcp.PASSTHROUGH_ID_EJECT -> KeyEvent.KEYCODE_MEDIA_EJECT
+            BluetoothAvrcp.PASSTHROUGH_ID_FORWARD -> KeyEvent.KEYCODE_MEDIA_NEXT
+            BluetoothAvrcp.PASSTHROUGH_ID_BACKWARD -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            BluetoothAvrcp.PASSTHROUGH_ID_F1 -> KeyEvent.KEYCODE_F1
+            BluetoothAvrcp.PASSTHROUGH_ID_F2 -> KeyEvent.KEYCODE_F2
+            BluetoothAvrcp.PASSTHROUGH_ID_F3 -> KeyEvent.KEYCODE_F3
+            BluetoothAvrcp.PASSTHROUGH_ID_F4 -> KeyEvent.KEYCODE_F4
+            BluetoothAvrcp.PASSTHROUGH_ID_F5 -> KeyEvent.KEYCODE_F5
             // Fallthrough for all unknown key mappings
-            default:
-                return KeyEvent.KEYCODE_UNKNOWN;
+            BluetoothAvrcp.PASSTHROUGH_ID_SELECT,
+            BluetoothAvrcp.PASSTHROUGH_ID_ROOT_MENU,
+            BluetoothAvrcp.PASSTHROUGH_ID_SETUP_MENU,
+            BluetoothAvrcp.PASSTHROUGH_ID_CONT_MENU,
+            BluetoothAvrcp.PASSTHROUGH_ID_FAV_MENU,
+            BluetoothAvrcp.PASSTHROUGH_ID_EXIT,
+            BluetoothAvrcp.PASSTHROUGH_ID_SOUND_SEL,
+            BluetoothAvrcp.PASSTHROUGH_ID_ANGLE,
+            BluetoothAvrcp.PASSTHROUGH_ID_SUBPICT,
+            BluetoothAvrcp.PASSTHROUGH_ID_VENDOR -> KeyEvent.KEYCODE_UNKNOWN
+            else -> KeyEvent.KEYCODE_UNKNOWN
         }
-    }
 }
