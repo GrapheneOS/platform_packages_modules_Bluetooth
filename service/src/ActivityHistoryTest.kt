@@ -29,7 +29,7 @@ import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_SATELLITE_MOD
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_START_ERROR
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_SYSTEM_BOOT
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_USER_SWITCH
-import com.android.server.bluetooth.ActiveLogs
+import com.android.server.bluetooth.ActivityHistory
 import com.android.server.bluetooth.Log
 import com.google.common.truth.Truth.assertThat
 import java.io.PrintWriter
@@ -43,15 +43,15 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class ActiveLogTest {
+class ActivityHistoryTest {
     @get:Rule val testName = TestName()
 
-    private lateinit var activeLogs: ActiveLogs
+    private lateinit var activeLogs: ActivityHistory
 
     @Before
     fun setUp() {
-        Log.i("ActiveLogTest", "\t--> setup of ${testName.methodName}")
-        activeLogs = ActiveLogs()
+        Log.i("ActivityHistoryTest", "\t--> setup of ${testName.methodName}")
+        activeLogs = ActivityHistory()
     }
 
     @Test
@@ -84,7 +84,7 @@ class ActiveLogTest {
 
     @Test
     fun dump_overflowQueue_indicateFirstEntries() {
-        for (i in 1..ActiveLogs.MAX_ENTRIES_STORED * 2) {
+        for (i in 1..ActivityHistory.MAX_ENTRIES_STORED * 2) {
             activeLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false)
         }
         val stringWriter = StringWriter()
@@ -96,7 +96,7 @@ class ActiveLogTest {
                 "Enable log:\n" +
                     ".*\n" + // Header
                     ".*\n" + // Separator
-                    "(.*\n){${ActiveLogs.MAX_ENTRIES_STORED}}"
+                    "(.*\n){${ActivityHistory.MAX_ENTRIES_STORED}}"
             )
     }
 

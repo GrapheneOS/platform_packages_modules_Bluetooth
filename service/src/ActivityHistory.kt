@@ -41,10 +41,10 @@ import com.android.bluetooth.util.indent
 import com.android.bluetooth.util.toTable
 import java.io.PrintWriter
 
-private const val TAG = "ActiveLogs"
+private const val TAG = "ActivityHistory"
 private const val DEFAULT_PACKAGE = "BluetoothSystemServer"
 
-class ActiveLogs {
+class ActivityHistory {
     private val activeLogs = ArrayDeque<ActiveLog>(MAX_ENTRIES_STORED)
 
     @JvmOverloads
