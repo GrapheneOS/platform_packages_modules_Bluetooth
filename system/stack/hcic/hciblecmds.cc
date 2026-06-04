@@ -102,6 +102,7 @@ inline base::OnceCallback<void(bluetooth::hci::CommandCompleteView)> make_cmd_co
 #define HCIC_PARAM_SIZE_BLE_ENH_TX_TEST 4
 
 #define HCIC_PARAM_SIZE_BLE_SET_DATA_LENGTH 6
+#define HCIC_PARAM_SIZE_BLE_SET_DATA_LENGTH_V2 7
 #define HCIC_PARAM_SIZE_BLE_WRITE_EXTENDED_SCAN_PARAM 11
 
 #define HCIC_PARAM_SIZE_BLE_RC_PARAM_REQ_REPLY 14

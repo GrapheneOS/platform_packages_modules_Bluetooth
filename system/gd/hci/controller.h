@@ -38,6 +38,10 @@ public:
   // Bit 59: LE CIS Established [v3] event
   static constexpr uint64_t kLeIPUEventMask = 0x0D00000000000000;
 
+  // TODO(b/519140077): Reserved bits, check value of final spec from SIG
+  // Bit 57: HCI_LE_Data_Length_Change [v2]
+  static constexpr uint64_t kLeHDTEventMask = 0x0200000000000000;
+
   Controller() = default;
   virtual ~Controller() = default;
 
@@ -194,6 +198,8 @@ public:
 
   virtual uint16_t GetLeSuggestedDefaultDataLength() const = 0;
 
+  virtual uint16_t GetLeSuggestedDefaultDataLengthV2() const = 0;
+
   virtual uint8_t GetLeNumberOfSupportedAdvertisingSets() const = 0;
 
   virtual uint8_t GetLePeriodicAdvertiserListSize() const = 0;
@@ -240,6 +246,23 @@ public:
   virtual bool IsSupported(OpCode op_code) const = 0;
 
   virtual bool IsRpaGenerationSupported(void) const = 0;
+
+  virtual bool IsLeHdtSupported(void) const = 0;
+
+  virtual LeMaximumDataLengthV2 GetLeMaximumDataLengthV2(uint8_t phy_selected) const = 0;
+
+  /* New Phy Parameters defined in the HCI_LE_Read_Maximum_Data_Length [v2] */
+  static constexpr uint8_t kPhySelectSize = 6;
+  static constexpr uint8_t kNoPhySelected = 0;
+  static constexpr uint8_t k1MPhy = 1;
+  static constexpr uint8_t k2MPhy = 2;
+  static constexpr uint8_t kCodedPhy = 3;
+  static constexpr uint8_t kPhyValueNotUsed = 4;
+  static constexpr uint8_t kHdtPhy = 5;
+
+  /* New Phy Parameters defined in the HCI_LE_Read_Suggested_Default_Data_Length [v2] */
+  static constexpr uint8_t kReadGFSKPhy = 0;
+  static constexpr uint8_t kReadHdtPhy = 1;
 };
 
 }  // namespace hci

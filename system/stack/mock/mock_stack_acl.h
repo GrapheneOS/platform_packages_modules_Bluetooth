@@ -51,6 +51,7 @@ public:
               (const RawAddress& remote_bda, tBT_TRANSPORT transport), (const));
   MOCK_METHOD(bool, acl_peer_supports_ble_2m_phy, (uint16_t hci_handle), (const));
   MOCK_METHOD(bool, acl_peer_supports_ble_coded_phy, (uint16_t hci_handle), (const));
+  MOCK_METHOD(bool, acl_peer_supports_ble_hdt_phy, (uint16_t hci_handle), (const));
   MOCK_METHOD(bool, acl_peer_supports_ble_connection_parameters_request,
               (const RawAddress& remote_bda), (const));
   MOCK_METHOD(void, acl_ble_connection_parameters_request,

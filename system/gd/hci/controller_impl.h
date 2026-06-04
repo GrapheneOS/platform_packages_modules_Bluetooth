@@ -184,9 +184,13 @@ public:
 
   virtual LeMaximumDataLength GetLeMaximumDataLength() const override;
 
+  virtual LeMaximumDataLengthV2 GetLeMaximumDataLengthV2(uint8_t phy_selected) const override;
+
   virtual uint16_t GetLeMaximumAdvertisingDataLength() const override;
 
   virtual uint16_t GetLeSuggestedDefaultDataLength() const override;
+
+  virtual uint16_t GetLeSuggestedDefaultDataLengthV2() const override;
 
   virtual uint8_t GetLeNumberOfSupportedAdvertisingSets() const override;
 
@@ -217,6 +221,7 @@ public:
   static uint64_t MaskLeEventMask(HciVersion version, uint64_t mask);
 
   virtual bool IsRpaGenerationSupported(void) const override;
+  virtual bool IsLeHdtSupported(void) const override;
 
 private:
   virtual uint64_t GetLocalFeatures(uint8_t page_number) const;

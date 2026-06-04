@@ -1499,12 +1499,22 @@ bool bta_dm_check_if_only_hd_connected(const RawAddress& peer_addr) {
 
 /** This function set the maximum transmission packet size */
 void bta_dm_ble_set_data_length(const RawAddress& bd_addr) {
-  uint16_t max_len =
-          bluetooth::shim::GetController()->GetLeMaximumDataLength().supported_max_tx_octets_;
+  uint16_t max_tx_octets = 0;
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      bluetooth::shim::GetController()->IsSupported(
+              bluetooth::hci::OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2)) {
+    max_tx_octets = bluetooth::shim::GetController()
+                            ->GetLeMaximumDataLengthV2(bluetooth::hci::Controller::kNoPhySelected)
+                            .supported_max_tx_octets_;
+  } else {
+    max_tx_octets =
+            bluetooth::shim::GetController()->GetLeMaximumDataLength().supported_max_tx_octets_;
+  }
 
-  if (get_btm_client_interface().ble.BTM_SetBleDataLength(
-              bd_addr, max_len, /* is_privileged_client */ false) != tBTM_STATUS::BTM_SUCCESS) {
-    log::info("Unable to set ble data length:{}", max_len);
+  if (get_btm_client_interface().ble.BTM_SetBleDataLength(bd_addr, max_tx_octets,
+                                                          /* is_privileged_client */ false) !=
+      tBTM_STATUS::BTM_SUCCESS) {
+    log::info("Unable to set ble data length:{}", max_tx_octets);
   }
 }
 

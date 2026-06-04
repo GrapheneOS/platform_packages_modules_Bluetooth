@@ -708,9 +708,9 @@ public:
                         latency, supervision_timeout);
   }
   void OnDataLengthChange(uint16_t max_tx_octets, uint16_t max_tx_time, uint16_t max_rx_octets,
-                          uint16_t max_rx_time) {
+                          uint16_t max_rx_time, uint8_t phys) {
     TRY_POSTING_ON_MAIN(interface_.on_data_length_change, handle_, max_tx_octets, max_tx_time,
-                        max_rx_octets, max_rx_time);
+                        max_rx_octets, max_rx_time, phys);
   }
   void OnLeSubrateChange(hci::ErrorCode hci_status, uint16_t subrate_factor,
                          uint16_t peripheral_latency, uint16_t continuation_number,

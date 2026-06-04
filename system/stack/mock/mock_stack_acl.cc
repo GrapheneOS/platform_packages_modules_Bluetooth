@@ -85,6 +85,12 @@ bool acl_peer_supports_ble_coded_phy(uint16_t hci_handle) {
   }
   return false;
 }
+bool acl_peer_supports_ble_hdt_phy(uint16_t hci_handle) {
+  if (mock_stack_acl_instance) {
+    return mock_stack_acl_instance->acl_peer_supports_ble_hdt_phy(hci_handle);
+  }
+  return false;
+}
 bool acl_peer_supports_ble_connection_parameters_request(const RawAddress& remote_bda) {
   if (mock_stack_acl_instance) {
     return mock_stack_acl_instance->acl_peer_supports_ble_connection_parameters_request(remote_bda);

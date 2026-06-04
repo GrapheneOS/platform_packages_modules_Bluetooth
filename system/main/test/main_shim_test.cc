@@ -94,6 +94,23 @@ constexpr double kTicksInMs = 20479.375;
 constexpr double kTicksInSec = 20.479375;
 constexpr uint16_t kTicks = 32767;
 
+struct DataLengthChangeParam {
+  uint16_t handle;
+  uint16_t max_tx_octets;
+  uint16_t max_tx_time;
+  uint16_t max_rx_octets;
+  uint16_t max_rx_time;
+  uint8_t phys;
+};
+
+static std::promise<DataLengthChangeParam> mock_on_data_length_change_promise;
+static void mock_on_data_length_change(uint16_t handle, uint16_t max_tx_octets,
+                                       uint16_t max_tx_time, uint16_t max_rx_octets,
+                                       uint16_t max_rx_time, uint8_t phys) {
+  mock_on_data_length_change_promise.set_value(DataLengthChangeParam{
+          handle, max_tx_octets, max_tx_time, max_rx_octets, max_rx_time, phys});
+}
+
 std::map<std::string, std::promise<uint16_t>> mock_function_handle_promise_map;
 
 // Utility to provide a file descriptor for /dev/null when possible, but
@@ -983,4 +1000,50 @@ TEST_F(MainShimTest, callback_routed_to_native_initiator_even_if_handle_owned_by
   ble->TransferSetInfo(remote_addr, 0x0, adv_handle, 1, kScannerClientIdLeAudio);
 
   run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, LeShimAclConnection_on_data_length_change) {
+  acl_interface.link.le.on_data_length_change = mock_on_data_length_change;
+  auto acl = MakeAcl();
+
+  hci::AddressWithType local_address(hci::Address{{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}},
+                                     hci::AddressType::RANDOM_DEVICE_ADDRESS);
+  hci::AddressWithType remote_address(hci::Address{{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}},
+                                      hci::AddressType::RANDOM_DEVICE_ADDRESS);
+
+  uint16_t handle = 0x1234;
+  auto connection = std::make_unique<MockLeAclConnection>(
+          handle, hci::acl_manager::DataAsPeripheral{local_address, std::nullopt, true},
+          remote_address);
+  // initialize all other fields in LeAclConnection to default values
+  connection->in_filter_accept_list_ = false;
+  connection->interval_ = 20;
+  connection->latency_ = 0;
+  connection->supervision_timeout_ = 200;
+
+  auto raw_connection = connection.get();
+  acl->OnLeConnectSuccess(remote_address, std::move(connection));
+  ASSERT_EQ(nullptr, connection);
+  ASSERT_NE(nullptr, raw_connection->callbacks_);
+
+  mock_on_data_length_change_promise = std::promise<DataLengthChangeParam>();
+  auto future = mock_on_data_length_change_promise.get_future();
+
+  raw_connection->callbacks_->OnDataLengthChange(251, 2120, 251, 2120, 1);
+
+  DataLengthChangeParam result = future.get();
+  ASSERT_EQ(0x1234, result.handle);
+  ASSERT_EQ(251, result.max_tx_octets);
+  ASSERT_EQ(2120, result.max_tx_time);
+  ASSERT_EQ(251, result.max_rx_octets);
+  ASSERT_EQ(2120, result.max_rx_time);
+  ASSERT_EQ(1, result.phys);
+
+  acl_interface.link.le.on_data_length_change = nullptr;
+
+  // Clean up by simulating disconnection
+  mock_connection_le_on_disconnected_promise = std::promise<uint16_t>();
+  raw_connection->callbacks_->OnDisconnection(hci::ErrorCode::SUCCESS);
+
+  acl.reset();
 }

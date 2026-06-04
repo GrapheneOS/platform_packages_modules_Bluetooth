@@ -29,6 +29,7 @@ namespace acl_manager {
 
 class MockLeConnectionManagementCallbacks : public LeConnectionManagementCallbacks {
 public:
+  // clang-format off
   MOCK_METHOD(void, OnConnectionUpdate,
               (hci::ErrorCode hci_status, uint16_t connection_interval, uint16_t connection_latency,
                uint16_t supervision_timeout),
@@ -38,7 +39,8 @@ public:
                uint16_t supervision_timeout),
               (override));
   MOCK_METHOD(void, OnDataLengthChange,
-              (uint16_t tx_octets, uint16_t tx_time, uint16_t rx_octets, uint16_t rx_time),
+              (uint16_t tx_octets, uint16_t tx_time, uint16_t rx_octets, uint16_t rx_time,
+               uint8_t phys),
               (override));
   MOCK_METHOD(void, OnDisconnection, (ErrorCode reason), (override));
   MOCK_METHOD(void, OnReadRemoteVersionInformationComplete,
@@ -53,6 +55,7 @@ public:
               (hci::ErrorCode hci_status, uint16_t subrate_factor, uint16_t peripheral_latency,
                uint16_t continuation_number, uint16_t supervision_timeout),
               (override));
+  // clang-format on
 };
 
 }  // namespace acl_manager

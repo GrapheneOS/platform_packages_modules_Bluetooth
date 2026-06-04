@@ -30,7 +30,7 @@ public:
   virtual void OnParameterUpdateRequest(uint16_t interval_min, uint16_t interval_max,
                                         uint16_t latency, uint16_t supervision_timeout) = 0;
   virtual void OnDataLengthChange(uint16_t tx_octets, uint16_t tx_time, uint16_t rx_octets,
-                                  uint16_t rx_time) = 0;
+                                  uint16_t rx_time, uint8_t phys) = 0;
   virtual void OnDisconnection(hci::ErrorCode reason) = 0;
   virtual void OnReadRemoteVersionInformationComplete(hci::ErrorCode hci_status,
                                                       uint8_t lmp_version,

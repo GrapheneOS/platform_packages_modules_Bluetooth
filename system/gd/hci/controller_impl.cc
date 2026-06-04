@@ -37,6 +37,10 @@ namespace hci {
 constexpr int kMinEncryptionKeySize = 7;
 constexpr int kMaxEncryptionKeySize = 16;
 
+static bool sysprop_ble_high_data_throughput_phy_enabled() {
+  return android::sysprop::bluetooth::Ble::high_data_throughput_phy().value_or(false);
+}
+
 using os::Handler;
 
 struct ControllerImpl::impl {
@@ -91,6 +95,9 @@ struct ControllerImpl::impl {
     if (module_.SupportsBleChannelSounding()) {
       le_event_mask |= kLeCSEventMask;
     }
+    if (module_.IsLeHdtSupported()) {
+      le_event_mask |= kLeHDTEventMask;
+    }
 
     hci_->EnqueueCommand(
             ReadBufferSizeBuilder::Create(),
@@ -137,14 +144,26 @@ struct ControllerImpl::impl {
       le_resolving_list_size_ = 0;
     }
 
-    if (is_supported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH) &&
+    if (com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+        is_supported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2) &&
         module_.SupportsBleDataPacketLengthExtension()) {
+      // Wait for all phy read
+      std::promise<void> phy_promise;
+      auto phy_future = phy_promise.get_future();
+      hci_->EnqueueCommand(
+              LeReadMaximumDataLengthV2Builder::Create(kNoPhySelected),
+              handler_->BindOnceOn(this,
+                                   &ControllerImpl::impl::le_read_maximum_data_length_handler_v2,
+                                   kNoPhySelected, std::move(phy_promise)));
+      phy_future.wait();
+    } else if (is_supported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH) &&
+               module_.SupportsBleDataPacketLengthExtension()) {
       hci_->EnqueueCommand(
               LeReadMaximumDataLengthBuilder::Create(),
               handler_->BindOnceOn(this,
                                    &ControllerImpl::impl::le_read_maximum_data_length_handler));
     } else {
-      log::info("LE_READ_MAXIMUM_DATA_LENGTH not supported, defaulting to 0");
+      log::info("Both LE_READ_MAX_DATA_LENGTH V1 and V2 not supported, defaulting to 0");
       le_maximum_data_length_.supported_max_rx_octets_ = 0;
       le_maximum_data_length_.supported_max_rx_time_ = 0;
       le_maximum_data_length_.supported_max_tx_octets_ = 0;
@@ -160,14 +179,30 @@ struct ControllerImpl::impl {
                                    &ControllerImpl::impl::
                                            write_secure_connections_host_support_complete_handler));
     }
-    if (is_supported(OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH) &&
+
+    if (com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+        is_supported(OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2) &&
         module_.SupportsBleDataPacketLengthExtension()) {
+      uint8_t phy = kReadGFSKPhy;
+      if (module_.IsLeHdtSupported()) {
+        phy = kReadHdtPhy;
+      }
+      hci_->EnqueueCommand(
+              LeReadSuggestedDefaultDataLengthV2Builder::Create(phy),
+              handler_->BindOnceOn(
+                      this,
+                      &ControllerImpl::impl::le_read_suggested_default_data_length_handler_v2));
+    } else if (is_supported(OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH) &&
+               module_.SupportsBleDataPacketLengthExtension()) {
       hci_->EnqueueCommand(
               LeReadSuggestedDefaultDataLengthBuilder::Create(),
               handler_->BindOnceOn(
                       this, &ControllerImpl::impl::le_read_suggested_default_data_length_handler));
     } else {
-      log::info("LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH not supported, defaulting to 27 (0x1B)");
+      log::info(
+              "Both LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH V1 and V2 not supported, "
+              "defaulting to 27 (0x1B)");
+      le_suggested_default_data_length_v2_ = 27;
       le_suggested_default_data_length_ = 27;
     }
 
@@ -585,12 +620,49 @@ struct ControllerImpl::impl {
     le_maximum_data_length_ = complete_view.GetLeMaximumDataLength();
   }
 
+  void le_read_maximum_data_length_handler_v2(uint8_t phy_selected, std::promise<void> promise,
+                                              CommandCompleteView view) {
+    auto complete_view = LeReadMaximumDataLengthV2CompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
+    ErrorCode status = complete_view.GetStatus();
+    log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
+    le_maximum_data_length_v2_[phy_selected] = complete_view.GetLeMaximumDataLengthV2();
+    // Query all phys
+    phy_selected++;
+    if (phy_selected < kPhySelectSize) {
+      if (phy_selected == kPhyValueNotUsed) {
+        if (module_.IsLeHdtSupported()) {
+          // phy_selected = kHdtPhy
+          phy_selected++;
+        } else {
+          promise.set_value();
+          return;
+        }
+      }
+      hci_->EnqueueCommand(
+              LeReadMaximumDataLengthV2Builder::Create(phy_selected),
+              handler_->BindOnceOn(this,
+                                   &ControllerImpl::impl::le_read_maximum_data_length_handler_v2,
+                                   phy_selected, std::move(promise)));
+    } else {
+      promise.set_value();
+    }
+  }
+
   void le_read_suggested_default_data_length_handler(CommandCompleteView view) {
     auto complete_view = LeReadSuggestedDefaultDataLengthCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_suggested_default_data_length_ = complete_view.GetTxOctets();
+  }
+
+  void le_read_suggested_default_data_length_handler_v2(CommandCompleteView view) {
+    auto complete_view = LeReadSuggestedDefaultDataLengthV2CompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
+    ErrorCode status = complete_view.GetStatus();
+    log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
+    le_suggested_default_data_length_v2_ = complete_view.GetTxOctets();
   }
 
   void le_read_maximum_advertising_data_length_handler(CommandCompleteView view) {
@@ -1232,6 +1304,10 @@ struct ControllerImpl::impl {
       OP_CODE_MAPPING(LE_CREATE_CIS_V2)
       OP_CODE_MAPPING(LE_SET_DEFAULT_CIS_UPDATE_PARAMETERS)
       OP_CODE_MAPPING(LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY)
+      OP_CODE_MAPPING(LE_SET_DATA_LENGTH_V2)
+      OP_CODE_MAPPING(LE_READ_MAXIMUM_DATA_LENGTH_V2)
+      OP_CODE_MAPPING(LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2)
+      OP_CODE_MAPPING(LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2)
 
       // deprecated
       case OpCode::ADD_SCO_CONNECTION:
@@ -1325,8 +1401,11 @@ struct ControllerImpl::impl {
   uint8_t le_accept_list_size_{};
   uint8_t le_resolving_list_size_{};
   LeMaximumDataLength le_maximum_data_length_{};
+  std::vector<LeMaximumDataLengthV2> le_maximum_data_length_v2_ =
+          std::vector<LeMaximumDataLengthV2>(kPhySelectSize);
   uint16_t le_maximum_advertising_data_length_{};
   uint16_t le_suggested_default_data_length_{};
+  uint16_t le_suggested_default_data_length_v2_{};
   uint8_t le_number_supported_advertising_sets_{};
   uint8_t le_periodic_advertiser_list_size_{};
   VendorCapabilities vendor_capabilities_{};
@@ -1559,12 +1638,20 @@ LeMaximumDataLength ControllerImpl::GetLeMaximumDataLength() const {
   return impl_->le_maximum_data_length_;
 }
 
+LeMaximumDataLengthV2 ControllerImpl::GetLeMaximumDataLengthV2(uint8_t phy_selected) const {
+  return impl_->le_maximum_data_length_v2_[phy_selected];
+}
+
 uint16_t ControllerImpl::GetLeMaximumAdvertisingDataLength() const {
   return impl_->le_maximum_advertising_data_length_;
 }
 
 uint16_t ControllerImpl::GetLeSuggestedDefaultDataLength() const {
   return impl_->le_suggested_default_data_length_;
+}
+
+uint16_t ControllerImpl::GetLeSuggestedDefaultDataLengthV2() const {
+  return impl_->le_suggested_default_data_length_v2_;
 }
 
 uint8_t ControllerImpl::GetLeNumberOfSupportedAdvertisingSets() const {
@@ -1620,6 +1707,14 @@ bool ControllerImpl::IsRpaGenerationSupported(void) const {
           IsSupported(OpCode::LE_SET_RESOLVABLE_PRIVATE_ADDRESS_TIMEOUT_V2);
 
   return rpa_supported;
+}
+
+bool ControllerImpl::IsLeHdtSupported(void) const {
+  const bool hdt_supported = com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+                             sysprop_ble_high_data_throughput_phy_enabled() &&
+                             SupportsBleHighDataThroughputPhy();
+
+  return hdt_supported;
 }
 
 ControllerImpl::ControllerImpl(Handler* handler, hci::HciInterface* hci_interface) {
@@ -1686,12 +1781,14 @@ void ControllerImpl::impl::dump(OutputT&& out) const {
                  "    le_resolving_list_size: {}\n"
                  "    le_maximum_advertising_data_length: {}\n"
                  "    le_suggested_default_data_length: {}\n"
+                 "    le_suggested_default_data_length_v2: {}\n"
                  "    le_number_supported_advertising_sets: {}\n"
                  "    le_periodic_advertiser_list_size: {}\n"
                  "    le_supported_states: 0x{:016x}\n",
                  le_accept_list_size_, le_resolving_list_size_, le_maximum_advertising_data_length_,
-                 le_suggested_default_data_length_, le_number_supported_advertising_sets_,
-                 le_periodic_advertiser_list_size_, le_supported_states_);
+                 le_suggested_default_data_length_, le_suggested_default_data_length_v2_,
+                 le_number_supported_advertising_sets_, le_periodic_advertiser_list_size_,
+                 le_supported_states_);
 
   std::format_to(out,
                  "    local_supported_features:\n"

@@ -148,14 +148,17 @@ public:
   MOCK_METHOD(uint8_t, GetLeFilterAcceptListSize, (), (const));
   MOCK_METHOD(uint8_t, GetLeResolvingListSize, (), (const));
   MOCK_METHOD(LeMaximumDataLength, GetLeMaximumDataLength, (), (const));
+  MOCK_METHOD(LeMaximumDataLengthV2, GetLeMaximumDataLengthV2, (uint8_t phy_selected), (const));
   MOCK_METHOD(uint16_t, GetLeMaximumAdvertisingDataLength, (), (const));
   MOCK_METHOD(uint16_t, GetLeSuggestedDefaultDataLength, (), (const));
+  MOCK_METHOD(uint16_t, GetLeSuggestedDefaultDataLengthV2, (), (const));
   MOCK_METHOD(uint8_t, GetLeNumberOfSupportedAdvertisingSets, (), (const));
   MOCK_METHOD(uint8_t, GetLePeriodicAdvertiserListSize, (), (const));
   MOCK_METHOD(std::vector<uint8_t>, GetLocalSupportedBrEdrCodecIds, (), (const));
   MOCK_METHOD(VendorCapabilities, GetVendorCapabilities, (), (const));
   MOCK_METHOD(bool, IsSupported, (OpCode op_code), (const));
   MOCK_METHOD(bool, IsRpaGenerationSupported, (), (const));
+  MOCK_METHOD(bool, IsLeHdtSupported, (), (const));
 
   MOCK_METHOD(uint32_t, GetDabSupportedCodecs, (), (const));
   MOCK_METHOD((const std::array<DynamicAudioBufferCodecCapability, 32>&), GetDabCodecCapabilities,

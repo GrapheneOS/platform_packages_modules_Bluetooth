@@ -1839,6 +1839,18 @@ bool acl_peer_supports_ble_coded_phy(uint16_t hci_handle) {
   return HCI_LE_CODED_PHY_SUPPORTED(*p_acl->peer_le_features);
 }
 
+bool acl_peer_supports_ble_hdt_phy(uint16_t hci_handle) {
+  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(hci_handle);
+  if (p_acl == nullptr) {
+    return false;
+  }
+  if (!p_acl->peer_le_features) {
+    log::warn("Checking remote features but remote feature read is incomplete");
+    return false;
+  }
+  return HCI_LE_HDT_PHY_SUPPORTED(*p_acl->peer_le_features);
+}
+
 void acl_set_disconnect_reason(tHCI_STATUS acl_disc_reason) {
   btm_cb.acl_cb_.set_disconnect_reason(acl_disc_reason);
 }

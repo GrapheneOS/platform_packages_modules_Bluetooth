@@ -477,6 +477,12 @@ enum OpCode : 16 {
   LE_SET_CIG_PARAMETERS_TEST_V2 = 0xFBFA,
   LE_SET_CIG_PARAMETERS_V2 = 0xFBFB,
 
+  //TODO(b/519140077): Temporary opcode, check opcode of final spec from SIG
+  LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 0xFBDD,
+  LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 0xFBDE,
+  LE_READ_MAXIMUM_DATA_LENGTH_V2 = 0xFBE7,
+  LE_SET_DATA_LENGTH_V2 = 0xFBF4,
+
   // VENDOR_SPECIFIC
   // MSFT_OPCODE_xxxx below is needed for the tests.
   MSFT_OPCODE_INTEL = 0xFC1E,
@@ -823,6 +829,12 @@ enum OpCodeIndex : 16 {
   LE_SET_DEFAULT_SUBRATE = 460,
   LE_SUBRATE_REQUEST = 461,
   LE_SET_RESOLVABLE_PRIVATE_ADDRESS_TIMEOUT_V2 = 482,
+  //TODO(b/519140077): Temporary bits, check bits of final spec from SIG
+  LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 590,
+  LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 591,
+  LE_READ_MAXIMUM_DATA_LENGTH_V2 = 617,
+  LE_SET_DATA_LENGTH_V2 = 622,
+
   // TODO(b/513494906): Update temporary assigned numbers
   LE_SET_DEFAULT_CIS_UPDATE_PARAMETERS = 604,
   LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY = 607,
@@ -975,6 +987,9 @@ enum SubeventCode : 8 {
   UPDATE_CIG_PERIPHERAL_REQUEST = 0xF2,
   CIS_UPDATE = 0xF7,
   CIS_ESTABLISHED_V3 = 0xFA,
+
+  //TODO(b/519140077): Temporary subevent code, check value of final spec from SIG
+  DATA_LENGTH_CHANGE_V2 = 0xF8,
 }
 
 enum DevelopmentSubeventCode : 8 {
@@ -3768,11 +3783,26 @@ packet LeRemoteConnectionParameterRequestNegativeReplyComplete : CommandComplete
 packet LeSetDataLength : LeConnectionManagementCommand (op_code = LE_SET_DATA_LENGTH) {
   connection_handle : 12,
   _reserved_ : 4,
-  tx_octets : 16, // payload octets per single PDU 0x1B to 0x00FB
+  tx_octets : 16, // payload octets per single PDU 0x1B to 0xFB
   tx_time : 16, // microseconds used to transmit a single PDU 0x0148 to 0x4290
 }
 
 packet LeSetDataLengthComplete : CommandComplete (command_op_code = LE_SET_DATA_LENGTH) {
+  status : ErrorCode,
+  connection_handle : 12,
+  _reserved_ : 4,
+}
+
+packet LeSetDataLengthV2 : Command (op_code = LE_SET_DATA_LENGTH_V2) {
+  connection_handle : 12,
+  _reserved_ : 4,
+  tx_octets : 16, // payload octets per single PDU 0x1B to 0x1FEF
+  tx_time : 16, // microseconds used to transmit a single PDU 0x0148 to 0x4290
+  phys : 1,  // indicate the PHYs the parameters apply to, 0x00 to 0x01
+  _reserved_ : 7,
+}
+
+packet LeSetDataLengthV2Complete : CommandComplete (command_op_code = LE_SET_DATA_LENGTH_V2) {
   status : ErrorCode,
   connection_handle : 12,
   _reserved_ : 4,
@@ -3784,6 +3814,17 @@ packet LeReadSuggestedDefaultDataLength : LeConnectionManagementCommand (op_code
 packet LeReadSuggestedDefaultDataLengthComplete : CommandComplete (command_op_code = LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH) {
   status : ErrorCode,
   tx_octets : 16, // payload octets per single PDU 0x1B to 0x00FB
+  tx_time : 16, // microseconds used to transmit a single PDU 0x0148 to 0x4290
+}
+
+packet LeReadSuggestedDefaultDataLengthV2 : LeConnectionManagementCommand (op_code = LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2) {
+    phys : 1,  // indicate the PHYs the parameters apply to, 0x00 to 0x01
+  _reserved_ : 7,
+}
+
+packet LeReadSuggestedDefaultDataLengthV2Complete : CommandComplete (command_op_code = LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2) {
+  status : ErrorCode,
+  tx_octets : 16, // payload octets per single PDU 0x1B to 0x1FEF
   tx_time : 16, // microseconds used to transmit a single PDU 0x0148 to 0x4290
 }
 
@@ -3902,6 +3943,26 @@ struct LeMaximumDataLength {
 packet LeReadMaximumDataLengthComplete : CommandComplete (command_op_code = LE_READ_MAXIMUM_DATA_LENGTH) {
   status : ErrorCode,
   le_maximum_data_length : LeMaximumDataLength,
+}
+
+packet LeReadMaximumDataLengthV2 : Command (op_code = LE_READ_MAXIMUM_DATA_LENGTH_V2) {
+  phy: 5,
+  _reserved_: 3,
+}
+
+struct LeMaximumDataLengthV2 {
+  supported_max_tx_octets : 16,
+  supported_max_tx_time: 16,
+  supported_max_rx_octets : 16,
+  supported_max_rx_time: 16,
+  supported_max_tx_payload_window_size: 8,
+  supported_max_rx_payload_window_size: 8,
+  supported_max_rx_octets_per_packet: 16,
+}
+
+packet LeReadMaximumDataLengthV2Complete : CommandComplete (command_op_code = LE_READ_MAXIMUM_DATA_LENGTH_V2) {
+  status : ErrorCode,
+  le_maximum_data_length_v2 : LeMaximumDataLengthV2,
 }
 
 packet LeReadPhy : LeConnectionManagementCommand (op_code = LE_READ_PHY) {
@@ -6534,6 +6595,17 @@ packet LeDataLengthChange : LeMetaEvent (subevent_code = DATA_LENGTH_CHANGE) {
   max_tx_time : 16, // 0x0148 - 0x4290
   max_rx_octets : 16, // 0x001B - 0x00FB
   max_rx_time : 16, // 0x0148 - 0x4290
+}
+
+packet LeDataLengthChangeV2 : LeMetaEvent (subevent_code = DATA_LENGTH_CHANGE_V2) {
+  connection_handle : 12,
+  _reserved_ : 4,
+  max_tx_octets : 16, // 0x001B - 0x1FEF
+  max_tx_time : 16, // 0x0148 - 0x4290
+  max_rx_octets : 16, // 0x001B - 0x1FEF
+  max_rx_time : 16, // 0x0148 - 0x4290
+  phys : 1,
+  _reserved_ : 7,
 }
 
 packet ReadLocalP256PublicKeyComplete : LeMetaEvent (subevent_code = READ_LOCAL_P256_PUBLIC_KEY_COMPLETE) {

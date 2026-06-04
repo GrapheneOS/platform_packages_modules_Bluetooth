@@ -460,3 +460,43 @@ TEST_F(BtaWithContextTest, sniff_offload_feature__test_sysprop) {
   bta_dm_cb.pm_timer[0].srvc_id[0] = kUnusedTimer;
   bta_dm_disable_pm();
 }
+
+TEST_F(BtaDmTest, bta_dm_ble_set_data_length_v2_supported) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, IsLeHdtSupported())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_,
+          IsSupported(bluetooth::hci::OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2))
+          .WillByDefault(Return(true));
+
+  bluetooth::hci::LeMaximumDataLengthV2 max_data_length_v2;
+  max_data_length_v2.supported_max_tx_octets_ = 100;
+  ON_CALL(*bluetooth::hci::testing::mock_controller_,
+          GetLeMaximumDataLengthV2(bluetooth::hci::Controller::kNoPhySelected))
+          .WillByDefault(Return(max_data_length_v2));
+
+  EXPECT_CALL(mock_btm_client_interface_, BTM_SetBleDataLength(kRawAddress, 100, _))
+          .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
+
+  bta_dm_ble_set_data_length(kRawAddress);
+
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
+TEST_F(BtaDmTest, bta_dm_ble_set_data_length_v1_fallback) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, IsLeHdtSupported())
+          .WillByDefault(Return(false));
+
+  bluetooth::hci::LeMaximumDataLength max_data_length;
+  max_data_length.supported_max_tx_octets_ = 50;
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, GetLeMaximumDataLength())
+          .WillByDefault(Return(max_data_length));
+
+  EXPECT_CALL(mock_btm_client_interface_, BTM_SetBleDataLength(kRawAddress, 50, _))
+          .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
+
+  bta_dm_ble_set_data_length(kRawAddress);
+}

@@ -1173,8 +1173,15 @@ void l2cble_update_data_length(tL2C_LCB* p_lcb) {
     }
   }
 
-  if (tx_mtu > BTM_BLE_DATA_SIZE_MAX) {
-    tx_mtu = BTM_BLE_DATA_SIZE_MAX;
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      acl_peer_supports_ble_hdt_phy(p_lcb->Handle())) {
+    if (tx_mtu > BTM_HDT_DATA_SIZE_MAX) {
+      tx_mtu = BTM_HDT_DATA_SIZE_MAX;
+    }
+  } else {
+    if (tx_mtu > BTM_BLE_DATA_SIZE_MAX) {
+      tx_mtu = BTM_BLE_DATA_SIZE_MAX;
+    }
   }
 
   /* update TX data length if changed */
@@ -1196,8 +1203,12 @@ void l2cble_update_data_length(tL2C_LCB* p_lcb) {
  * Returns          void
  *
  ******************************************************************************/
-static bool is_legal_tx_data_len(const uint16_t& tx_data_len) {
-  return tx_data_len >= 0x001B && tx_data_len <= 0x00FB;
+static bool is_legal_tx_data_len(uint16_t handle, const uint16_t& tx_data_len) {
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      acl_peer_supports_ble_hdt_phy(handle)) {
+    return tx_data_len >= BTM_HDT_DATA_SIZE_MIN && tx_data_len <= BTM_HDT_DATA_SIZE_MAX;
+  }
+  return tx_data_len >= BTM_BLE_DATA_SIZE_MIN && tx_data_len <= BTM_BLE_DATA_SIZE_MAX;
 }
 
 void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_len,
@@ -1208,7 +1219,7 @@ void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_l
     return;
   }
 
-  if (is_legal_tx_data_len(tx_data_len)) {
+  if (is_legal_tx_data_len(handle, tx_data_len)) {
     if (p_lcb->tx_data_len != tx_data_len) {
       log::verbose("Received data length change event for device:{} tx_data_len:{} => {}",
                    p_lcb->remote_bd_addr, p_lcb->tx_data_len, tx_data_len);

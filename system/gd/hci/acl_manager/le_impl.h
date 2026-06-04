@@ -74,6 +74,7 @@ constexpr uint16_t kScanWindowSlow = 0x00C0;            /* 120 ms = 192 *0.625 *
 constexpr uint16_t kScanIntervalSystemSuspend = 0x0400; /* 640 ms = 1024 * 0.625 */
 constexpr uint16_t kScanWindowSystemSuspend = 0x0012;   /* 11.25ms = 18 * 0.625 */
 constexpr uint32_t kCreateConnectionTimeoutMs = 30 * 1000;
+constexpr uint8_t kDefaultPhys = 0x00; /* All GFSK PHYs */
 constexpr uint8_t PHY_LE_NO_PACKET = 0x00;
 constexpr uint8_t PHY_LE_1M = 0x01;
 constexpr uint8_t PHY_LE_2M = 0x02;
@@ -208,6 +209,9 @@ struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
         break;
       case SubeventCode::DATA_LENGTH_CHANGE:
         on_data_length_change(event_packet);
+        break;
+      case SubeventCode::DATA_LENGTH_CHANGE_V2:
+        on_data_length_change_v2(event_packet);
         break;
       case SubeventCode::REMOTE_CONNECTION_PARAMETER_REQUEST:
         on_remote_connection_parameter_request(event_packet);
@@ -717,7 +721,22 @@ public:
     connections.execute(handle, [=](LeConnectionManagementCallbacks* callbacks) {
       callbacks->OnDataLengthChange(
               data_length_view.GetMaxTxOctets(), data_length_view.GetMaxTxTime(),
-              data_length_view.GetMaxRxOctets(), data_length_view.GetMaxRxTime());
+              data_length_view.GetMaxRxOctets(), data_length_view.GetMaxRxTime(), kDefaultPhys);
+    });
+  }
+
+  void on_data_length_change_v2(LeMetaEventView view) {
+    auto data_length_v2_view = LeDataLengthChangeV2View::Create(view);
+    if (!data_length_v2_view.IsValid()) {
+      log::error("Invalid packet");
+      return;
+    }
+    auto handle = data_length_v2_view.GetConnectionHandle();
+    connections.execute(handle, [=](LeConnectionManagementCallbacks* callbacks) {
+      callbacks->OnDataLengthChange(
+              data_length_v2_view.GetMaxTxOctets(), data_length_v2_view.GetMaxTxTime(),
+              data_length_v2_view.GetMaxRxOctets(), data_length_v2_view.GetMaxRxTime(),
+              data_length_v2_view.GetPhys());
     });
   }
 

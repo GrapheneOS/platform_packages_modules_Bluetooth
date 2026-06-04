@@ -237,6 +237,22 @@ public:
         event_builder = LeReadMaximumDataLengthCompleteBuilder::Create(
                 num_packets, ErrorCode::SUCCESS, le_maximum_data_length);
       } break;
+      case (OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2): {
+        LeMaximumDataLengthV2 le_maximum_data_length_v2;
+        le_maximum_data_length_v2.supported_max_tx_octets_ = 0x1FEF;
+        le_maximum_data_length_v2.supported_max_tx_time_ = 0x4290;
+        le_maximum_data_length_v2.supported_max_rx_octets_ = 0x1FEF;
+        le_maximum_data_length_v2.supported_max_rx_time_ = 0x4290;
+        le_maximum_data_length_v2.supported_max_tx_payload_window_size_ = 0x02;
+        le_maximum_data_length_v2.supported_max_rx_payload_window_size_ = 0x02;
+        le_maximum_data_length_v2.supported_max_rx_octets_per_packet_ = 0x1FEF;
+        event_builder = LeReadMaximumDataLengthV2CompleteBuilder::Create(
+                num_packets, ErrorCode::SUCCESS, le_maximum_data_length_v2);
+      } break;
+      case (OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2): {
+        event_builder = LeReadSuggestedDefaultDataLengthV2CompleteBuilder::Create(
+                num_packets, ErrorCode::SUCCESS, 0x1FEF, 0x4290);
+      } break;
       case (OpCode::LE_READ_MAXIMUM_ADVERTISING_DATA_LENGTH): {
         event_builder = LeReadMaximumAdvertisingDataLengthCompleteBuilder::Create(
                 num_packets, ErrorCode::SUCCESS, 0x0672);
@@ -894,6 +910,35 @@ TEST_F(ControllerTest, GetLePeriodicAdvertiserListSize) {
 TEST_F(ControllerTest, GetLeSuggestedDefaultDataLength) {
   ASSERT_EQ(controller_->GetLeSuggestedDefaultDataLength(), 0);
 }
+
+TEST_F(ControllerTest, GetLeSuggestedDefaultAndMaxDataLengthV2) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+  bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "true");
+
+  // Set LE features to include Bit 56 (High Data Throughput PHY)
+  uint64_t le_features = kDefaultLeFeatures;
+  le_features |= (1ULL << 56);
+  test_hci_layer_->le_features_to_return = le_features;
+
+  // Re-initialize the controller to query and parse V2 parameters during startup
+  controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
+  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+
+  // Verify that V2 Suggested Default is populated
+  ASSERT_EQ(controller_->GetLeSuggestedDefaultDataLengthV2(), 0x1FEF);
+
+  // Verify HDT maximum data length values for specific PHY configurations
+  auto hdt_max_data = controller_->GetLeMaximumDataLengthV2(Controller::kHdtPhy);
+  ASSERT_EQ(0x1FEF, hdt_max_data.supported_max_tx_octets_);
+  ASSERT_EQ(0x4290, hdt_max_data.supported_max_tx_time_);
+  ASSERT_EQ(0x1FEF, hdt_max_data.supported_max_rx_octets_);
+  ASSERT_EQ(0x4290, hdt_max_data.supported_max_rx_time_);
+
+  // Cleanup
+  bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "false");
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
 TEST_F(ControllerTest, GetLeFilterAcceptListSize) {
   ASSERT_EQ(controller_->GetLeFilterAcceptListSize(), 0);
 }
@@ -1248,6 +1293,12 @@ TEST_F(ControllerTest, AllOpCodeMappings) {
   expected_support[OpCode::MSFT_OPCODE_MEDIATEK] = false;
   expected_support[OpCode::MSFT_OPCODE_QUALCOMM] = false;
 
+  // HDT-related opcodes
+  expected_support[OpCode::LE_SET_DATA_LENGTH_V2] = true;
+  expected_support[OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2] = true;
+  expected_support[OpCode::LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2] = true;
+  expected_support[OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2] = true;
+
   // The is_supported() method has logic for vendor-specific OpCodes.
   // We need to test these separately.
 
@@ -1398,6 +1449,49 @@ TEST_F(ControllerTest, IpuSupported_FlagDisabled) {
   EXPECT_EQ(test_hci_layer_->le_event_mask & Controller::kLeIPUEventMask, 0ULL);
   EXPECT_EQ(test_hci_layer_->le_read_cis_update_capabilities_count, 0);
   EXPECT_EQ(controller_->GetCisUpdateCapabilities(), 0);
+}
+
+TEST_F(ControllerTest, HdtSupported) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+  bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "true");
+
+  uint64_t le_features = kDefaultLeFeatures;
+  le_features |= (1ULL << 56);
+  test_hci_layer_->le_features_to_return = le_features;
+
+  controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
+  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+
+  ASSERT_TRUE(controller_->IsLeHdtSupported());
+
+  bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "false");
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
+TEST_F(ControllerTest, DataLengthV2Support) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+  bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "true");
+
+  uint64_t le_features = kDefaultLeFeatures;
+  le_features |= (1ULL << 56);
+  test_hci_layer_->le_features_to_return = le_features;
+
+  controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
+  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+
+  auto max_data_len_v2 = controller_->GetLeMaximumDataLengthV2(Controller::kHdtPhy);
+  ASSERT_EQ(max_data_len_v2.supported_max_tx_octets_, 0x1FEF);
+  ASSERT_EQ(max_data_len_v2.supported_max_tx_time_, 0x4290);
+  ASSERT_EQ(max_data_len_v2.supported_max_rx_octets_, 0x1FEF);
+  ASSERT_EQ(max_data_len_v2.supported_max_rx_time_, 0x4290);
+  ASSERT_EQ(max_data_len_v2.supported_max_tx_payload_window_size_, 0x02);
+  ASSERT_EQ(max_data_len_v2.supported_max_rx_payload_window_size_, 0x02);
+  ASSERT_EQ(max_data_len_v2.supported_max_rx_octets_per_packet_, 0x1FEF);
+
+  ASSERT_EQ(controller_->GetLeSuggestedDefaultDataLengthV2(), 0x1FEF);
+
+  bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "false");
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
 }
 }  // namespace hci
 }  // namespace bluetooth
