@@ -27,20 +27,6 @@ import org.junit.runner.RunWith
 @RunWith(BluetoothTestRunner::class)
 class MsftAdvMonitorMergedFilterListTest {
 
-    companion object {
-        private val SERVICE_DATA_UUID =
-            ParcelUuid.fromString("01234567-890A-BCDE-F123-4567890ABCDE")
-        private val SERVICE_DATA = byteArrayOf(0x01, 0x02, 0x03)
-        private val ANOTHER_SERVICE_DATA_UUID =
-            ParcelUuid.fromString("12345678-90AB-CDEF-1234-567890ABCDEF")
-        private val SERVICE_UUID = ParcelUuid.fromString("AAAA5555-890A-BCDE-F123-4567890ABCDE")
-        private val ANOTHER_SERVICE_UUID =
-            ParcelUuid.fromString("BBBB6666-90AB-CDEF-1234-567890ABCDEF")
-
-        private const val DEVICE_ADDRESS = "00:11:22:33:44:55"
-        private const val ANOTHER_DEVICE_ADDRESS = "AA:BB:CC:DD:EE:FF"
-    }
-
     @Test
     fun testAddAndRemovePattern() {
         val filterList = MsftAdvMonitorMergedFilterList()
@@ -127,5 +113,19 @@ class MsftAdvMonitorMergedFilterListTest {
         // Only removing the last filter index should result in successful removal
         assertThat(filterList.remove(addedFilterIndex)).isFalse()
         assertThat(filterList.remove(addedFilterIndex)).isTrue()
+    }
+
+    companion object {
+        private val SERVICE_DATA_UUID =
+            ParcelUuid.fromString("01234567-890A-BCDE-F123-4567890ABCDE")
+        private val SERVICE_DATA = byteArrayOf(0x01, 0x02, 0x03)
+        private val ANOTHER_SERVICE_DATA_UUID =
+            ParcelUuid.fromString("12345678-90AB-CDEF-1234-567890ABCDEF")
+        private val SERVICE_UUID = ParcelUuid.fromString("AAAA5555-890A-BCDE-F123-4567890ABCDE")
+        private val ANOTHER_SERVICE_UUID =
+            ParcelUuid.fromString("BBBB6666-90AB-CDEF-1234-567890ABCDEF")
+
+        private const val DEVICE_ADDRESS = "00:11:22:33:44:55"
+        private const val ANOTHER_DEVICE_ADDRESS = "AA:BB:CC:DD:EE:FF"
     }
 }

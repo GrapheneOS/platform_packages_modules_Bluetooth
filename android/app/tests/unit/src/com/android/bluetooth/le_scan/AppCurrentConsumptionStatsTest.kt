@@ -22,7 +22,6 @@ import com.android.tests.bluetooth.FakeTimeProvider
 import com.google.common.truth.Truth.assertThat
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.ExperimentalTime
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -31,14 +30,9 @@ import org.junit.runner.RunWith
 @RunWith(BluetoothTestRunner::class)
 class AppCurrentConsumptionStatsTest {
 
-    private lateinit var timeProvider: FakeTimeProvider
-    private lateinit var stats: AppCurrentConsumptionStats
+    private val timeProvider = FakeTimeProvider()
 
-    @Before
-    fun setUp() {
-        timeProvider = FakeTimeProvider()
-        stats = AppCurrentConsumptionStats(timeProvider)
-    }
+    private val stats = AppCurrentConsumptionStats(timeProvider)
 
     @Test
     fun addScanResults_screenOn_isIgnoredForSeverity() {

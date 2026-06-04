@@ -24,25 +24,21 @@ import com.android.bluetooth.le_scan.BatchScanThrottler.Companion.SCREEN_OFF_MIN
 import com.android.bluetooth.le_scan.BatchScanUtil.DEFAULT_REPORT_DELAY_FLOOR_MS
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.FakeTimeProvider
-import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import com.google.testing.junit.testparameterinjector.TestParameter
 import java.time.Duration
+import java.util.UUID
 import kotlin.math.max
 import kotlin.time.ExperimentalTime
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 
 /** Test cases for [BatchScanThrottler]. */
 @OptIn(ExperimentalTime::class)
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class BatchScanThrottlerTest {
-    @get:Rule val mockitoRule = MockitoRule()
 
     private val timeProvider = FakeTimeProvider()
 
@@ -159,28 +155,34 @@ class BatchScanThrottlerTest {
     private fun getBackoffIntervals(baseInterval: Long) =
         BatchScanThrottler.BACKOFF_MULTIPLIERS.map { it * baseInterval }
 
+    private fun advanceTime(amountToAdvanceMillis: Int) =
+        timeProvider.advanceTime(Duration.ofMillis(amountToAdvanceMillis.toLong()))
+
     private fun createBatchScanClient(isFiltered: Boolean) =
         ScanClient(
-            mock<ScannerApp.Registered> {
-                doReturn(
+            ScannerApp.Registered(
+                SCANNER_ID_1,
+                ScannerApp.Pending(
+                    mock<ScannerApp.Type>(),
+                    appScanStats = mock<AppScanStats>(),
+                    uuid = UUID.randomUUID(),
+                    userHandle = mock<UserHandle>(),
+                    attributionTag = APP_TAG,
+                    settings =
                         ScanSettings.Builder()
                             .setScanMode(ScanSettings.SCAN_MODE_BALANCED)
                             .setReportDelay(DEFAULT_REPORT_DELAY_FLOOR_MS)
-                            .build()
-                    )
-                    .whenever(it)
-                    .settings
-                doReturn(
+                            .build(),
+                    filters =
                         if (isFiltered)
                             listOf(ScanFilter.Builder().setDeviceName("TestName").build())
-                        else emptyList()
-                    )
-                    .whenever(it)
-                    .filters
-                doReturn(mock<UserHandle>()).whenever(it).userHandle
-            }
+                        else emptyList(),
+                ),
+            )
         )
 
-    private fun advanceTime(amountToAdvanceMillis: Int) =
-        timeProvider.advanceTime(Duration.ofMillis(amountToAdvanceMillis.toLong()))
+    companion object {
+        private const val APP_TAG = "what-a-tag"
+        private val SCANNER_ID_1 = ScannerId(1)
+    }
 }
