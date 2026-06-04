@@ -3437,11 +3437,11 @@ class ScanManagerTest {
         scanManager.startScan(client)
     }
 
-    private fun stopScan(client: ScanClient) = executeOnScanThread {
+    private fun stopScan(client: ScanClient) = executeSync {
         scanManager.stopScan(client.scannerId)
     }
 
-    private fun setScreenOn(isScreenOn: Boolean) = executeOnScanThread {
+    private fun setScreenOn(isScreenOn: Boolean) = executeSync {
         AppScanStats.setScreenState(isScreenOn)
         scanRadioStats.setScreenState(isScreenOn)
         if (isScreenOn) {
@@ -3460,7 +3460,7 @@ class ScanManagerTest {
         }
     }
 
-    private fun setLocationOn(isLocationOn: Boolean) = executeOnScanThread {
+    private fun setLocationOn(isLocationOn: Boolean) = executeSync {
         if (isLocationOn) scanManager.resumeScans() else scanManager.suspendScans()
     }
 
@@ -3469,18 +3469,18 @@ class ScanManagerTest {
             if (isForeground) ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
             else ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE + 1
         val uidImportance = ScanManager.UidImportance(uid, importance)
-        executeOnScanThread { scanManager.onImportanceChange(uidImportance) }
+        executeSync { scanManager.onImportanceChange(uidImportance) }
     }
 
     private fun setAppImportance(importance: Int, uid: Int) {
         val uidImportance = ScanManager.UidImportance(uid, importance)
-        executeOnScanThread { scanManager.onImportanceChange(uidImportance) }
+        executeSync { scanManager.onImportanceChange(uidImportance) }
     }
 
     private fun setAppBackgroundAndAdvanceTime(uid: Int) {
         val importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE + 1
         val uidImportance = ScanManager.UidImportance(uid, importance)
-        executeOnScanThread { scanManager.onImportanceChange(uidImportance) }
+        executeSync { scanManager.onImportanceChange(uidImportance) }
         // Advance time to trigger delayed background throttling
         if (scanManager.scanThrottler.isScanAllowanceThrottlingEnabled()) {
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
@@ -3488,11 +3488,11 @@ class ScanManagerTest {
         }
     }
 
-    private fun setConnectingState(isConnecting: Boolean) = executeOnScanThread {
+    private fun setConnectingState(isConnecting: Boolean) = executeSync {
         if (isConnecting) scanManager.connectingState() else scanManager.clearConnectingState()
     }
 
-    private fun executeOnScanThread(r: Runnable) {
+    private fun executeSync(r: Runnable) {
         scanManager.handler.post(r)
         assertThat(looper.dispatchAll()).isEqualTo(1)
     }
