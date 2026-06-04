@@ -418,7 +418,6 @@ protected:
 
     cb_ = {};
     cb_.smp_rsp_timer_ent = alarm_new("smp_rsp_timer");
-    cb_.delayed_auth_timer_ent = alarm_new("delayed_auth_timer");
     cb_.rcvd_cmd_len = SmpBrProcessPairingCommandTest::SMP_PAIRING_REQ_SIZE;
     cb_.pairing_bda = pairing_bda_;
     cb_.role = HCI_ROLE_CENTRAL;
@@ -432,10 +431,6 @@ protected:
     if (cb_.smp_rsp_timer_ent) {
       alarm_free(cb_.smp_rsp_timer_ent);
       cb_.smp_rsp_timer_ent = nullptr;
-    }
-    if (cb_.delayed_auth_timer_ent) {
-      alarm_free(cb_.delayed_auth_timer_ent);
-      cb_.delayed_auth_timer_ent = nullptr;
     }
     delete p_device_;
     p_device_ = nullptr;
@@ -641,7 +636,6 @@ protected:
     p_mock_smp_callback = &mock_smp_callback_;
     cb_.p_callback = StaticSmpCallback;
     cb_.smp_rsp_timer_ent = alarm_new("smp_rsp_timer");
-    cb_.delayed_auth_timer_ent = alarm_new("delayed_auth_timer");
   }
 
   void TearDown() override {
@@ -649,10 +643,6 @@ protected:
     if (cb_.smp_rsp_timer_ent) {
       alarm_free(cb_.smp_rsp_timer_ent);
       cb_.smp_rsp_timer_ent = nullptr;
-    }
-    if (cb_.delayed_auth_timer_ent) {
-      alarm_free(cb_.delayed_auth_timer_ent);
-      cb_.delayed_auth_timer_ent = nullptr;
     }
     p_mock_smp_callback = nullptr;
   }

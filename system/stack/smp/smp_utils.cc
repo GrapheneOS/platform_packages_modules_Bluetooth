@@ -426,30 +426,6 @@ void smp_rsp_timeout(void* /* data */) {
 
 /*******************************************************************************
  *
- * Function         smp_delayed_auth_complete_timeout
- *
- * Description      Called when no pairing failed command received within
- *                  timeout period.
- *
- * Returns          void
- *
- ******************************************************************************/
-/* TODO(b/436319185): Remove when the flag conclude_le_pairing_immediately is shipped */
-void smp_delayed_auth_complete_timeout(void* /* data */) {
-  /*
-   * Waited for potential pair failure. Send SMP_AUTH_CMPL_EVT if
-   * the state is still in bond pending.
-   */
-  if (smp_get_state() == SMP_STATE_BOND_PENDING) {
-    log::verbose("sending delayed auth complete.");
-    tSMP_INT_DATA smp_int_data;
-    smp_int_data.status = SMP_SUCCESS;
-    smp_sm_event(&smp_cb, SMP_AUTH_CMPL_EVT, &smp_int_data);
-  }
-}
-
-/*******************************************************************************
- *
  * Function         smp_build_pairing_req_cmd
  *
  * Description      Build pairing request command.
@@ -837,7 +813,6 @@ void tSMP_CB::init(uint8_t security_mode) {
 
   init_security_mode = security_mode;
   smp_cb.smp_rsp_timer_ent = alarm_new("smp.smp_rsp_timer_ent");
-  smp_cb.delayed_auth_timer_ent = alarm_new("smp.delayed_auth_timer_ent");
 
   log::verbose("init_security_mode:{}", init_security_mode);
 
@@ -866,12 +841,10 @@ void tSMP_CB::reset() {
   tSMP_CALLBACK* p_callback = this->p_callback;
   uint8_t init_security_mode = this->init_security_mode;
   alarm_t* smp_rsp_timer_ent = this->smp_rsp_timer_ent;
-  alarm_t* delayed_auth_timer_ent = this->delayed_auth_timer_ent;
 
   log::verbose("resetting SMP_CB");
 
   alarm_cancel(this->smp_rsp_timer_ent);
-  alarm_cancel(this->delayed_auth_timer_ent);
 
   *this = {};
   this->init_security_mode = init_security_mode;
@@ -879,7 +852,6 @@ void tSMP_CB::reset() {
   this->p_callback = p_callback;
   this->init_security_mode = init_security_mode;
   this->smp_rsp_timer_ent = smp_rsp_timer_ent;
-  this->delayed_auth_timer_ent = delayed_auth_timer_ent;
 
   /* Initialize failure case for certification */
   smp_cb.cert_failure =

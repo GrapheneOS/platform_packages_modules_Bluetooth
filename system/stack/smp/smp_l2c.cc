@@ -268,24 +268,6 @@ static void smp_br_connect_callback(uint16_t /* channel */, const RawAddress& bd
     }
   }
 
-  /* Check if we already finished SMP pairing over LE, and are waiting to
-   * check if other side returns some errors. Connection/disconnection on
-   * Classic transport shouldn't impact that.
-   */
-  const BtmDevice* p_device = btm_find_dev(p_cb->pairing_bda);
-  if ((smp_get_state() == SMP_STATE_BOND_PENDING || smp_get_state() == SMP_STATE_IDLE) &&
-      (p_device && p_device->sec_rec.is_link_key_known()) &&
-      alarm_is_scheduled(p_cb->delayed_auth_timer_ent)) {
-    /* If we were to not return here, we would reset SMP control block, and
-     * delayed_auth_timer_ent would never be executed. Even though we stored all
-     * keys, stack would consider device as not bonded. It would reappear after
-     * stack restart, when we re-read record from storage. Service discovery
-     * would stay broken.
-     */
-    log::info("Classic event after CTKD on LE transport");
-    return;
-  }
-
   if (connected) {
     log::debug("connect_initialized: {}, smp_over_br: {}", p_cb->connect_initialized,
                p_cb->smp_over_br);

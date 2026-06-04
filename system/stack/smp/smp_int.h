@@ -81,9 +81,6 @@ inline const std::string smp_association_model_text(const tSMP_ASSO_MODEL model)
 
 #define SMP_WAIT_FOR_RSP_TIMEOUT_MS (30 * 1000)
 
-/* TODO(b/436319185): Remove when the flag conclude_le_pairing_immediately is shipped */
-#define SMP_DELAYED_AUTH_TIMEOUT_MS 500
-
 /* SMP command code */
 typedef enum : uint8_t {
   SMP_OPCODE_PAIRING_REQ = 0x01,
@@ -373,7 +370,6 @@ public:
   uint16_t total_tx_unacked;
   bool wait_for_authorization_complete;
   tSMP_STATUS cert_failure; /*failure case for certification */
-  alarm_t* delayed_auth_timer_ent;
   tBLE_BD_ADDR pairing_ble_bd_addr;
 
   struct {
@@ -480,7 +476,6 @@ void smp_proc_pairing_cmpl(tSMP_CB* p_cb);
 void smp_convert_string_to_tk(Octet16* tk, uint32_t passkey);
 void smp_mask_enc_key(uint8_t loc_enc_size, Octet16* p_data);
 void smp_rsp_timeout(void* data);
-void smp_delayed_auth_complete_timeout(void* data);
 bool smp_command_has_invalid_length(tSMP_CB* p_cb);
 bool smp_command_has_invalid_parameters(tSMP_CB* p_cb);
 void smp_reject_unexpected_pairing_command(const RawAddress& bd_addr);
