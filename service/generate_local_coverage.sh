@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -e
+shopt -s globstar
 if [ -z "${ANDROID_BUILD_TOP}" ]
 then
     printf "ANDROID_BUILD_TOP is not set. Please source the android env:\n\tsource build/envsetup.sh\n"
@@ -16,11 +17,11 @@ fi
 m ServiceBluetoothRoboTests
 
 # Ensure we have jacocoagent.jar from Maven Central (to avoid classloader conflicts with non-relocated ASM in AOSP build)
-JACOCO_AGENT_MAVEN_PATH="${ANDROID_BUILD_TOP}/out/host/linux-x86/framework/jacocoagent-maven.jar"
+JACOCO_AGENT_MAVEN_PATH="${ANDROID_BUILD_TOP}/out/host/linux-x86/framework/jacocoagent-maven-0.8.14.jar"
 if [ ! -f "${JACOCO_AGENT_MAVEN_PATH}" ]
 then
     printf "Downloading jacocoagent from Maven Central...\n"
-    curl -Lo "${JACOCO_AGENT_MAVEN_PATH}" https://repo1.maven.org/maven2/org/jacoco/org.jacoco.agent/0.8.4/org.jacoco.agent-0.8.4-runtime.jar
+    curl -Lo "${JACOCO_AGENT_MAVEN_PATH}" https://repo1.maven.org/maven2/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar
 fi
 
 # Setup tmp folder
@@ -31,7 +32,8 @@ mkdir -p ${COVERAGE_TMP_FOLDER}/com/android/server/
 # Run test + collect coverage
 script -q -c 'atest ServiceBluetoothRoboTests -- \
   --jacocoagent-path '"${JACOCO_AGENT_MAVEN_PATH}"' \
-  --coverage --coverage-toolchain JACOCO' \
+  --coverage --coverage-toolchain JACOCO \
+  --test-arg com.android.tradefed.testtype.IsolatedHostTest:java-flags:-Dorg.robolectric.packagesToNotAcquire=org.jacoco' \
   "${COVERAGE_TMP_FOLDER}/atest_log"
 # This no longer work, keeping it as a comment for futur reference
 # --jacocoagent-path gs://tradefed_test_resources/teams/code_coverage/jacocoagent.jar
@@ -57,7 +59,7 @@ rm -rf ${COVERAGE_TMP_FOLDER}/ServiceBluetoothRobo_unzip/com/android/server/blue
 
 # Generate report:
 # You may want to run "m jacoco-cli" if above command failed
-java -jar "${ANDROID_BUILD_TOP}"/out/host/linux-x86/framework/jacoco-cli.jar report "${COVERAGE_COLLECTED}"/log/invocation_*/inv_*/ServiceBluetoothRoboTests/coverage_*.ec --classfiles ${COVERAGE_TMP_FOLDER}/ServiceBluetoothRobo_unzip --html ${COVERAGE_TMP_FOLDER}/coverage --name coverage.html --sourcefiles ${COVERAGE_TMP_FOLDER}
+java -jar "${ANDROID_BUILD_TOP}"/out/host/linux-x86/framework/jacoco-cli.jar report "${COVERAGE_COLLECTED}"/log/**/*.ec --classfiles ${COVERAGE_TMP_FOLDER}/ServiceBluetoothRobo_unzip --html ${COVERAGE_TMP_FOLDER}/coverage --name coverage.html --sourcefiles ${COVERAGE_TMP_FOLDER}
 
 # Start python server and expose URL
 printf "Url to connect to the coverage \033[32m http://%s:8000 \033[0m\n" "$(hostname)"
