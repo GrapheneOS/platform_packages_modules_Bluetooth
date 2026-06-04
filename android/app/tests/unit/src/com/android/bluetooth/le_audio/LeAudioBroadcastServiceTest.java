@@ -2104,7 +2104,6 @@ public class LeAudioBroadcastServiceTest {
      * Test that handleRecordingModeChange does not re-execute logic if the state hasn't changed.
      */
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FIX_STREAM_CONFIRM_DATAPATH_RACE)
     public void testHandleRecordingModeChange_deduplication() throws RemoteException {
         int groupId = 1;
         int broadcastId = 243;
@@ -2138,7 +2137,6 @@ public class LeAudioBroadcastServiceTest {
 
     /** Test that handleAudioModeChange does not re-execute logic if the mode hasn't changed. */
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FIX_STREAM_CONFIRM_DATAPATH_RACE)
     public void testHandleAudioModeChange_deduplication() throws RemoteException {
         int groupId = 1;
         int broadcastId = 243;
