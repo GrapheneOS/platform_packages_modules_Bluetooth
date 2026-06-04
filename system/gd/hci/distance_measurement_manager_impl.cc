@@ -83,6 +83,7 @@ static constexpr uint8_t kMinConfigId = 0;
 static constexpr uint8_t kMaxConfigId = 3;
 static constexpr uint16_t kDefaultIntervalMs = 1000;  // 1s
 static constexpr uint8_t kMaxRetryCounterForReadRemoteCapability = 0x03;
+static constexpr uint8_t kMaxRetryCounterForReadRemoteTransmitPowerLevel = 0x03;
 static constexpr uint8_t kMaxRetryCounterForCreateConfig = 0x03;
 static constexpr uint8_t kMaxRetryCounterForSetProcedureParameter = 0x0a;
 static constexpr uint8_t kMaxRetryCounterForCsEnable = 0x03;
@@ -177,6 +178,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     uint8_t remote_tx_power;
     bool started;
     std::unique_ptr<os::RepeatingAlarm> repeating_alarm;
+    std::unique_ptr<os::Alarm> retry_alarm;
+    uint8_t retry_counter = 0;
   };
 
   // TODO: use state machine to manage the tracker.
@@ -435,6 +438,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
           rssi_trackers[address].started = false;
           rssi_trackers[address].repeating_alarm =
                   std::make_unique<os::RepeatingAlarm>(&handler_->thread());
+          rssi_trackers[address].retry_alarm = std::make_unique<os::Alarm>(&handler_->thread());
           hci_layer_->EnqueueCommand(
                   LeReadRemoteTransmitPowerLevelBuilder::Create(connection_handle, 0x01),
                   handler_->BindOnceOn(this, &impl::on_read_remote_transmit_power_level_status,
@@ -596,6 +600,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                           check_complete<LeSetTransmitPowerReportingEnableCompleteView>));
           it->second.repeating_alarm->Cancel();
           it->second.repeating_alarm.reset();
+          it->second.retry_alarm->Cancel();
+          it->second.retry_alarm.reset();
           rssi_trackers.erase(address);
         }
       } break;
@@ -823,6 +829,16 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
 
     hci_layer_->EnqueueCommand(ReadRssiBuilder::Create(connection_handle),
                                handler_->BindOnceOn(this, &impl::on_read_rssi_complete, address));
+  }
+
+  void send_read_remote_transmit_power_level(Address address, uint16_t connection_handle) {
+    if (rssi_trackers.find(address) == rssi_trackers.end()) {
+      log::warn("RSSI tracker for {} is gone, drop retry LeReadRemoteTransmitPowerLevel", address);
+      return;
+    }
+    hci_layer_->EnqueueCommand(
+            LeReadRemoteTransmitPowerLevelBuilder::Create(connection_handle, 0x01),
+            handler_->BindOnceOn(this, &impl::on_read_remote_transmit_power_level_status, address));
   }
 
   void handle_event(LeMetaEventView event) {
@@ -2947,6 +2963,11 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   }
 
   void on_read_remote_transmit_power_level_status(Address address, CommandStatusView view) {
+    auto it = rssi_trackers.find(address);
+    if (it == rssi_trackers.end()) {
+      log::warn("Can't find rssi tracker for {}", address);
+      return;
+    }
     auto status_view = LeReadRemoteTransmitPowerLevelStatusView::Create(view);
     if (!status_view.IsValid()) {
       log::warn("Invalid LeReadRemoteTransmitPowerLevelStatus event");
@@ -2956,9 +2977,20 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     } else if (status_view.GetStatus() != ErrorCode::SUCCESS) {
       std::string error_code = ErrorCodeText(status_view.GetStatus());
       log::warn("Received LeReadRemoteTransmitPowerLevelStatus with error code {}", error_code);
-      distance_measurement_callbacks_->OnDistanceMeasurementStopped(address, REASON_INTERNAL_ERROR,
-                                                                    METHOD_RSSI);
-      rssi_trackers.erase(address);
+      if (it->second.retry_counter < kMaxRetryCounterForReadRemoteTransmitPowerLevel) {
+        it->second.retry_counter++;
+        log::info(
+                "Scheduling retry for LeReadRemoteTransmitPowerLevel after {} ms, retry counter {}",
+                kCommandRetryIntervalMs, it->second.retry_counter);
+        it->second.retry_alarm->Schedule(
+                common::Bind(&impl::send_read_remote_transmit_power_level, common::Unretained(this),
+                             address, it->second.handle),
+                std::chrono::milliseconds(kCommandRetryIntervalMs));
+      } else {
+        distance_measurement_callbacks_->OnDistanceMeasurementStopped(
+                address, REASON_INTERNAL_ERROR, METHOD_RSSI);
+        rssi_trackers.erase(address);
+      }
     }
   }
 
