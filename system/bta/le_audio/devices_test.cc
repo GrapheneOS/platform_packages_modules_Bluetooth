@@ -248,6 +248,50 @@ TEST_F(LeAudioDevicesTest, test_get_device_model_name_failed) {
   ASSERT_EQ("Test", device->model_name_);
 }
 
+TEST_F(LeAudioDevicesTest, test_get_phy_bitmask) {
+  // Enable the flag
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+
+  RawAddress test_address_0 = GetTestAddress(0);
+  devices_->Add(test_address_0, DeviceConnectState::CONNECTING_BY_USER);
+  std::shared_ptr<LeAudioDevice> device = devices_->GetByAddress(test_address_0);
+  ASSERT_NE(nullptr, device);
+
+  bluetooth::hci::testing::mock_controller_ =
+          std::make_unique<NiceMock<bluetooth::hci::testing::MockController>>();
+
+  // 1. HDT supported by both controller and peer
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, IsLeHdtSupported())
+          .WillByDefault(Return(true));
+  ON_CALL(mock_btm_client_interface, BTM_IsPhyHDTSupported(test_address_0, BT_TRANSPORT_LE))
+          .WillByDefault(Return(true));
+  ON_CALL(mock_btm_client_interface, BTM_IsPhy2mSupported(test_address_0, BT_TRANSPORT_LE))
+          .WillByDefault(Return(true));
+
+  uint8_t mask = device->GetPhyBitmask();
+  EXPECT_TRUE(mask & bluetooth::hci::kIsoCigPhyHdt);
+  EXPECT_TRUE(mask & bluetooth::hci::kIsoCigPhy2M);
+
+  // 2. HDT not supported by peer
+  ON_CALL(mock_btm_client_interface, BTM_IsPhyHDTSupported(test_address_0, BT_TRANSPORT_LE))
+          .WillByDefault(Return(false));
+  mask = device->GetPhyBitmask();
+  EXPECT_FALSE(mask & bluetooth::hci::kIsoCigPhyHdt);
+  EXPECT_TRUE(mask & bluetooth::hci::kIsoCigPhy2M);
+
+  // 3. HDT not supported by controller
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, IsLeHdtSupported())
+          .WillByDefault(Return(false));
+  ON_CALL(mock_btm_client_interface, BTM_IsPhyHDTSupported(test_address_0, BT_TRANSPORT_LE))
+          .WillByDefault(Return(true));
+  mask = device->GetPhyBitmask();
+  EXPECT_FALSE(mask & bluetooth::hci::kIsoCigPhyHdt);
+  EXPECT_TRUE(mask & bluetooth::hci::kIsoCigPhy2M);
+
+  bluetooth::hci::testing::mock_controller_.reset();
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
 /* TODO: Add FindByCisConnHdl test cases (ASE) */
 
 }  // namespace

@@ -1033,6 +1033,31 @@ bool BTM_IsPhy2mSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport)
 
 /*******************************************************************************
  *
+ * Function         BTM_IsPhyHDTSupported
+ *
+ * Description      This function is called to check PHY HDT support
+ *                  from peer device
+ * Returns          True when PHY HDT supported false otherwise
+ *
+ ******************************************************************************/
+bool BTM_IsPhyHDTSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
+  tACL_CONN* p;
+  log::verbose("BTM_IsPhyHDTSupported");
+  p = internal_.btm_bda_to_acl(remote_bda, transport);
+  if (p == (tACL_CONN*)NULL) {
+    log::verbose("BTM_IsPhyHDTSupported: no connection");
+    return false;
+  }
+
+  if (!p->peer_le_features) {
+    log::warn("Checking remote features but remote feature read is incomplete");
+    return false;
+  }
+  return HCI_LE_HDT_PHY_SUPPORTED(*p->peer_le_features);
+}
+
+/*******************************************************************************
+ *
  * Function         BTM_RequestPeerSCA
  *
  * Description      This function is called to request sleep clock accuracy

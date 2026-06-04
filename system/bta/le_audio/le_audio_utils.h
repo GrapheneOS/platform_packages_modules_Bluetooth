@@ -23,6 +23,7 @@
 #endif
 
 #include <bluetooth/types/string_helpers.h>
+#include <com_android_bluetooth_flags.h>
 #include <hardware/bt_le_audio.h>
 
 #include <bitset>
@@ -32,7 +33,9 @@
 #include "audio_hal_client/audio_hal_client.h"
 #include "bta_groups.h"
 #include "common/time_util.h"
+#include "hci/controller.h"
 #include "le_audio_types.h"
+#include "main/shim/entry.h"
 
 namespace bluetooth::le_audio {
 namespace utils {
@@ -45,6 +48,8 @@ inline uint8_t GetPreferredPhyFromTargetPhy(uint8_t target_phy) {
       return bluetooth::hci::kIsoCigPhy2M;
     case types::kTargetPhyCoded:
       return bluetooth::hci::kIsoCigPhyC;
+    case types::kTargetPhyHdt:
+      return bluetooth::hci::kIsoCigPhyHdt;
     case types::kTargetPhyUndefined:
       [[fallthrough]];  // bluetooth::hci::kIsoCigPhy2M
     default:
@@ -59,6 +64,9 @@ inline uint8_t GetTargetPhyFromPreferredPhy(uint8_t preferred_phy) {
     return types::kTargetPhy1M;
   } else if (preferred_phy & bluetooth::hci::kIsoCigPhyC) {
     return types::kTargetPhyCoded;
+  } else if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+             (preferred_phy & bluetooth::hci::kIsoCigPhyHdt)) {
+    return types::kTargetPhyHdt;
   } else {
     return types::kTargetPhyUndefined;
   }

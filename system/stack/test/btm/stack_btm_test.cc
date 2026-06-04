@@ -276,33 +276,39 @@ TEST_F(StackBtmWithQueuesTest, LeFeaturesIncomplete) {
 
   // Verify that all feature checks return false when peer_le_features_valid is false
   EXPECT_FALSE(BTM_IsPhy2mSupported(bda, BT_TRANSPORT_LE));
+  EXPECT_FALSE(BTM_IsPhyHDTSupported(bda, BT_TRANSPORT_LE));
   EXPECT_FALSE(acl_peer_supports_ble_connection_parameters_request(bda));
   EXPECT_FALSE(acl_peer_supports_ble_connection_subrating(bda));
   EXPECT_FALSE(acl_peer_supports_ble_connection_subrating_host(bda));
   EXPECT_FALSE(acl_peer_supports_ble_packet_extension(handle));
   EXPECT_FALSE(acl_peer_supports_ble_2m_phy(handle));
+  EXPECT_FALSE(acl_peer_supports_ble_hdt_phy(handle));
 
   // Set features to all 0s and verify they still return false
   uint8_t features[8] = {0};
   acl_set_peer_le_features_from_handle(handle, features);
 
   EXPECT_FALSE(BTM_IsPhy2mSupported(bda, BT_TRANSPORT_LE));
+  EXPECT_FALSE(BTM_IsPhyHDTSupported(bda, BT_TRANSPORT_LE));
   EXPECT_FALSE(acl_peer_supports_ble_connection_parameters_request(bda));
   EXPECT_FALSE(acl_peer_supports_ble_connection_subrating(bda));
   EXPECT_FALSE(acl_peer_supports_ble_connection_subrating_host(bda));
   EXPECT_FALSE(acl_peer_supports_ble_packet_extension(handle));
   EXPECT_FALSE(acl_peer_supports_ble_2m_phy(handle));
+  EXPECT_FALSE(acl_peer_supports_ble_hdt_phy(handle));
 
   // Set features to all 1s and verify they return true
   memset(features, 0xff, sizeof(features));
   acl_set_peer_le_features_from_handle(handle, features);
 
   EXPECT_TRUE(BTM_IsPhy2mSupported(bda, BT_TRANSPORT_LE));
+  EXPECT_TRUE(BTM_IsPhyHDTSupported(bda, BT_TRANSPORT_LE));
   EXPECT_TRUE(acl_peer_supports_ble_connection_parameters_request(bda));
   EXPECT_TRUE(acl_peer_supports_ble_connection_subrating(bda));
   EXPECT_TRUE(acl_peer_supports_ble_connection_subrating_host(bda));
   EXPECT_TRUE(acl_peer_supports_ble_packet_extension(handle));
   EXPECT_TRUE(acl_peer_supports_ble_2m_phy(handle));
+  EXPECT_TRUE(acl_peer_supports_ble_hdt_phy(handle));
 
   get_btm_client_interface().lifecycle.btm_free();
 }

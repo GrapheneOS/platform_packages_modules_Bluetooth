@@ -998,6 +998,11 @@ uint8_t LeAudioDeviceGroup::GetPhyBitmask(uint8_t direction) const {
     phy_bitfield |= bluetooth::hci::kIsoCigPhy2M;
   }
 
+  if (controller && controller->IsLeHdtSupported()) {
+    log::info("LeAudioDeviceGroup::GetPhyBitmask: add HDT to local supp bitfield");
+    phy_bitfield |= bluetooth::hci::kIsoCigPhyHdt;
+  }
+
   if (!leAudioDevice) {
     log::error("No active leaudio device for direction?: {}", direction);
     return phy_bitfield;
@@ -1012,6 +1017,8 @@ uint8_t LeAudioDeviceGroup::GetPhyBitmask(uint8_t direction) const {
     do {
       if (direction == ase->direction) {
         phy_bitfield &= leAudioDevice->GetPhyBitmask();
+        log::verbose("ASE server preferred Phy 0x{:02x} ",
+                     static_cast<int>(ase->qos_preferences.preferred_phy));
 
         // A value of 0x00 denotes no preference
         if (ase->qos_preferences.preferred_phy &&

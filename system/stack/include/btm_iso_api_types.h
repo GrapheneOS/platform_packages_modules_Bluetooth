@@ -40,6 +40,7 @@ constexpr uint8_t kIsoCigFramingFramed = 0x01;
 constexpr uint8_t kIsoCigPhy1M = 0x01;
 constexpr uint8_t kIsoCigPhy2M = 0x02;
 constexpr uint8_t kIsoCigPhyC = 0x04;
+constexpr uint8_t kIsoCigPhyHdt = 0x10;
 
 namespace iso_manager {
 

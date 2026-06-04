@@ -2710,6 +2710,60 @@ TEST_F(StateMachineTest, testConfigureQosSingle) {
   ASSERT_FALSE(group->HasValidatedQosConfig(context_type));
 }
 
+TEST_F(StateMachineTest, testConfigureQosHDT) {
+  // Enable the flag
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+
+  /* Device is banded headphones with 2x snk + 1x src ase
+   * (1x bidirectional + 1xunidirectional CIS)
+   */
+  additional_snk_ases = 1;
+  additional_src_ases = 1;
+  const auto context_type = kContextTypeMedia;
+  const int leaudio_group_id = 3;
+
+  // Prepare fake connected device group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  // Mock controller and peer HDT support
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, IsLeHdtSupported())
+          .WillByDefault(Return(true));
+  ON_CALL(btm_interface, BTM_IsPhyHDTSupported(leAudioDevice->address_, BT_TRANSPORT_LE))
+          .WillByDefault(Return(true));
+
+  PrepareConfigureCodecHandler(group, 2);
+  PrepareConfigureQosHandler(group, 2);
+
+  // Start the configuration and stream Media content
+  EXPECT_CALL(gatt_queue,
+              WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                  GATT_WRITE_NO_RSP, _, _))
+          .Times(3);
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+
+  InjectInitialIdleNotification(group);
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  // Check if group has transitioned to a proper state
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+
+  // Verify HDT parameters are filled in CIS configs of CIG creation params
+  ASSERT_EQ(last_cig_params_.cis_cfgs.size(), 2u);
+  EXPECT_EQ(last_cig_params_.cis_cfgs[0].coded_rates_c_to_p, 0x03);
+  EXPECT_EQ(last_cig_params_.cis_cfgs[0].coded_rates_p_to_c, 0x03);
+  EXPECT_EQ(last_cig_params_.cis_cfgs[0].hdt_rates_c_to_p, 0x001F);
+  EXPECT_EQ(last_cig_params_.cis_cfgs[0].hdt_rates_p_to_c, 0x001F);
+  EXPECT_EQ(last_cig_params_.cis_cfgs[0].hdt_mic_length, 0x02);
+  EXPECT_EQ(last_cig_params_.cis_cfgs[0].hdt_packet_format, 0x00);
+
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
 TEST_F(StateMachineTest, testConfigureQosSingleRecoverCig) {
   /* Device is banded headphones with 2x snk + 1x src ase
    * (1x bidirectional + 1xunidirectional CIS)

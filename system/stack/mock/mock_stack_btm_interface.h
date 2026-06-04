@@ -44,6 +44,7 @@ public:
   MOCK_METHOD(void, BTM_RequestPeerSCA, (const RawAddress& remote_bda, tBT_TRANSPORT transport));
   MOCK_METHOD(uint8_t, BTM_GetPeerSCA, (const RawAddress& remote_bda, tBT_TRANSPORT transport));
   MOCK_METHOD(bool, BTM_IsPhy2mSupported, (const RawAddress& remote_bda, tBT_TRANSPORT transport));
+  MOCK_METHOD(bool, BTM_IsPhyHDTSupported, (const RawAddress& remote_bda, tBT_TRANSPORT transport));
   MOCK_METHOD(uint16_t, BTM_GetHCIConnHandle,
               (const RawAddress& bd_addr, tBT_TRANSPORT transport));
   MOCK_METHOD(bool, BTM_IsAclConnectionUpAndHandleValid,

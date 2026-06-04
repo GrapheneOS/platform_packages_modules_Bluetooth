@@ -118,6 +118,11 @@ struct btm_client_interface_t btm_client_interface = {
                           return btm_client_interface_mock->BTM_IsPhy2mSupported(remote_bda,
                                                                                  transport);
                         },
+                .BTM_IsPhyHDTSupported =
+                        [](const RawAddress& remote_bda, tBT_TRANSPORT transport) {
+                          return btm_client_interface_mock->BTM_IsPhyHDTSupported(remote_bda,
+                                                                                  transport);
+                        },
                 .BTM_GetHCIConnHandle =
                         [](const RawAddress& bd_addr, tBT_TRANSPORT transport) {
                           return btm_client_interface_mock->BTM_GetHCIConnHandle(bd_addr,

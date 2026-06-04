@@ -21,6 +21,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/bt_transport.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -338,8 +339,17 @@ void leConnectionSetPhy(const RawAddress& bd_addr, uint8_t tx_phys, uint8_t rx_p
 
   uint16_t handle = get_btm_client_interface().peer.BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_LE);
 
+  if (((tx_phys & PHY_LE_HDT) || (rx_phys & PHY_LE_HDT)) &&
+      !bluetooth::shim::GetController()->IsLeHdtSupported()) {
+    log::error("HDT PHY requested but HDT is not supported/enabled");
+    gatt_notify_phy_updated(static_cast<tHCI_STATUS>(GATT_REQ_NOT_SUPPORTED), handle, tx_phys,
+                            rx_phys);
+    return;
+  }
+
   // checking if local controller supports it!
-  if (!bluetooth::shim::GetController()->SupportsBle2mPhy() &&
+  if (!bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      !bluetooth::shim::GetController()->SupportsBle2mPhy() &&
       !bluetooth::shim::GetController()->SupportsBleCodedPhy()) {
     log::info("Local controller unable to support setting of le phy parameters");
     gatt_notify_phy_updated(static_cast<tHCI_STATUS>(GATT_REQ_NOT_SUPPORTED), handle, tx_phys,
@@ -347,7 +357,8 @@ void leConnectionSetPhy(const RawAddress& bd_addr, uint8_t tx_phys, uint8_t rx_p
     return;
   }
 
-  if (!acl_peer_supports_ble_2m_phy(handle) && !acl_peer_supports_ble_coded_phy(handle)) {
+  if (!acl_peer_supports_ble_hdt_phy(handle) && !acl_peer_supports_ble_2m_phy(handle) &&
+      !acl_peer_supports_ble_coded_phy(handle)) {
     log::info("Remote device unable to support setting of le phy parameter");
     gatt_notify_phy_updated(static_cast<tHCI_STATUS>(GATT_REQ_NOT_SUPPORTED), handle, tx_phys,
                             rx_phys);
@@ -390,8 +401,9 @@ void leConnectionReadPhy(
   }
 
   // The connection PHY is always LE_1M when the controller supports
-  // neither LE_2M nor LE_CODED PHYs.
-  if (!bluetooth::shim::GetController()->SupportsBle2mPhy() &&
+  // neither LE_HDT, LE_2M nor LE_CODED PHYs.
+  if (!bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      !bluetooth::shim::GetController()->SupportsBle2mPhy() &&
       !bluetooth::shim::GetController()->SupportsBleCodedPhy()) {
     std::move(cb).Run(1, 1, HCI_SUCCESS);
     return;

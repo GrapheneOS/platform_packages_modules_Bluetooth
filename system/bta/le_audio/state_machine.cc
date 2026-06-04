@@ -43,12 +43,14 @@
 #include "device_groups.h"
 #include "devices.h"
 #include "hardware/bt_le_audio.h"
+#include "hci/controller.h"
 #include "hci/hci_packets.h"
 #include "internal_include/bt_trace.h"
 #include "le_audio_health_status.h"
 #include "le_audio_log_history.h"
 #include "le_audio_types.h"
 #include "le_audio_utils.h"
+#include "main/shim/entry.h"
 #include "osi/include/alarm.h"
 #include "osi/include/osi.h"
 #include "stack/include/btm_client_interface.h"
@@ -154,6 +156,26 @@ using namespace bluetooth;
 
 constexpr int kNumberOfCisRetries = 2;
 
+// Constants for Coded rates
+constexpr uint8_t kCodedRateS8 = (1 << 0);  // LE Coded rate S=8
+constexpr uint8_t kCodedRateS2 = (1 << 1);  // LE Coded rate S=2
+
+// Constants for HDT rates
+constexpr uint16_t kHdtRate2 = (1 << 0);    // HDT rate 2
+constexpr uint16_t kHdtRate3 = (1 << 1);    // HDT rate 3
+constexpr uint16_t kHdtRate4 = (1 << 2);    // HDT rate 4
+constexpr uint16_t kHdtRate6 = (1 << 3);    // HDT rate 6
+constexpr uint16_t kHdtRate7_5 = (1 << 4);  // HDT rate 7.5
+
+// Constants for HDT MIC Length
+// constexpr uint8_t kHdtMicLength64Bits = 0x01;
+constexpr uint8_t kHdtMicLength128Bits = 0x02;
+
+// Constants for HDT Packet Format
+constexpr uint8_t kHdtPacketFormatAnySupported = 0x00;
+// constexpr uint8_t kHdtPacketFormat0 = 0x01;
+// constexpr uint8_t kHdtPacketFormat1 = 0x02;
+
 template <typename T>
 static std::vector<T> BuildCisConfigs(LeAudioDeviceGroup* group,
                                       const bluetooth::le_audio::types::CigQosConfig& qos_config) {
@@ -164,6 +186,24 @@ static std::vector<T> BuildCisConfigs(LeAudioDeviceGroup* group,
 
     cis_cfg.phy_c_to_p = qos_config.phy_c_to_p;
     cis_cfg.phy_p_to_c = qos_config.phy_p_to_c;
+
+    auto device = group->GetFirstActiveDevice();
+    if ((group->GetConfigurationContextType() == LeAudioContextType::MEDIA ||
+         group->GetConfigurationContextType() == LeAudioContextType::GAME) &&
+        device && (device->GetPhyBitmask() & bluetooth::hci::kIsoCigPhyHdt) &&
+        bluetooth::shim::GetController()->IsLeHdtSupported() &&
+        get_btm_client_interface().peer.BTM_IsPhyHDTSupported(device->address_, BT_TRANSPORT_LE)) {
+      log::info("Fill HDT parameters in CIS");
+      // TODO (b/462769091): Place holder values. These params should come from AIDL interface
+      cis_cfg.coded_rates_c_to_p = (kCodedRateS8 | kCodedRateS2);  // 0x03
+      cis_cfg.coded_rates_p_to_c = (kCodedRateS8 | kCodedRateS2);  // 0x03
+      cis_cfg.hdt_rates_c_to_p =
+              (kHdtRate2 | kHdtRate3 | kHdtRate4 | kHdtRate6 | kHdtRate7_5);  // 0x001F
+      cis_cfg.hdt_rates_p_to_c =
+              (kHdtRate2 | kHdtRate3 | kHdtRate4 | kHdtRate6 | kHdtRate7_5);  // 0x001F
+      cis_cfg.hdt_mic_length = kHdtMicLength128Bits;                          // 0x02
+      cis_cfg.hdt_packet_format = kHdtPacketFormatAnySupported;               // 0x00
+    }
 
     if (cis.type == bluetooth::le_audio::types::CisType::CIS_TYPE_BIDIRECTIONAL) {
       cis_cfg.max_sdu_size_c_to_p = qos_config.max_sdu_size_c_to_p;

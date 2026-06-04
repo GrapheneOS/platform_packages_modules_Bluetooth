@@ -3826,6 +3826,73 @@ TEST_F(UnicastTest, ConnectAndSetupPhy) {
   Mock::VerifyAndClearExpectations(&mock_btm_interface_);
 }
 
+TEST_F(UnicastTest, ConnectAndSetupPhyHDT_Supported) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  uint16_t conn_id = 1;
+  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* source sample freq 16khz */ true, /*add_csis*/
+                                true,                                /*add_cas*/
+                                true,                                /*add_pacs*/
+                                default_ase_cnt /*add_ascs*/);
+
+  // Enable the flag
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+
+  // Mock support for HDT
+  ON_CALL(*hci::testing::mock_controller_, IsLeHdtSupported()).WillByDefault(Return(true));
+  ON_CALL(mock_btm_client_interface_, BTM_IsPhyHDTSupported(test_address0, BT_TRANSPORT_LE))
+          .WillByDefault(Return(true));
+
+  EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_HDT, PHY_LE_HDT, 0)).Times(1);
+  ConnectLeAudio(test_address0, false);
+  Mock::VerifyAndClearExpectations(&mock_btm_interface_);
+
+  EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_HDT, PHY_LE_HDT, 0)).Times(1);
+  InjectPhyChangedEvent(conn_id, 0, 0, GATT_REQ_NOT_SUPPORTED);
+  SyncOnMainLoop();
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
+  InjectEncryptionChangedEvent(test_address0);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_btm_interface_);
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
+TEST_F(UnicastTest, ConnectAndSetupPhyHDT_NotSupported) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  uint16_t conn_id = 1;
+  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* source sample freq 16khz */ true, /*add_csis*/
+                                true,                                /*add_cas*/
+                                true,                                /*add_pacs*/
+                                default_ase_cnt /*add_ascs*/);
+
+  // Enable the flag
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+
+  // Controller supports HDT, but peer does not
+  ON_CALL(*hci::testing::mock_controller_, IsLeHdtSupported()).WillByDefault(Return(true));
+  ON_CALL(mock_btm_client_interface_, BTM_IsPhyHDTSupported(test_address0, BT_TRANSPORT_LE))
+          .WillByDefault(Return(false));
+
+  EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_2M, PHY_LE_2M, 0)).Times(1);
+  ConnectLeAudio(test_address0, false);
+  Mock::VerifyAndClearExpectations(&mock_btm_interface_);
+
+  EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_2M, PHY_LE_2M, 0)).Times(1);
+  InjectPhyChangedEvent(conn_id, 0, 0, GATT_REQ_NOT_SUPPORTED);
+  SyncOnMainLoop();
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
+  InjectEncryptionChangedEvent(test_address0);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_btm_interface_);
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
+
 TEST_F(UnicastTest, ConnectOneEarbudEmpty) {
   const RawAddress test_address0 = GetTestAddress(0);
   SetSampleDatabaseEmpty(1, test_address0);

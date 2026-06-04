@@ -2820,7 +2820,11 @@ public:
     BTA_GATTC_CancelOpen(app_id_, address, false);
     BTA_GATTC_Open(app_id_, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
 
-    if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
+    if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+        get_btm_client_interface().peer.BTM_IsPhyHDTSupported(address, transport)) {
+      log::info("{} set preferred PHY to HDT", address);
+      stack::leConnectionSetPhy(address, PHY_LE_HDT, PHY_LE_HDT, 0);
+    } else if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
       log::info("{} set preferred PHY to 2M", address);
       stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
     }
@@ -2991,10 +2995,15 @@ public:
      * when remote feature read was not that quick, lets try to change phy here
      * one more time
      */
-    if (!leAudioDevice->acl_phy_update_done_ &&
-        bluetooth::shim::GetController()->SupportsBle2mPhy()) {
-      log::info("{} set preferred PHY to 2M", leAudioDevice->address_);
-      stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
+    if (!leAudioDevice->acl_phy_update_done_) {
+      if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+          get_btm_client_interface().peer.BTM_IsPhyHDTSupported(address, BT_TRANSPORT_LE)) {
+        log::info("{} set preferred PHY to HDT", address);
+        stack::leConnectionSetPhy(address, PHY_LE_HDT, PHY_LE_HDT, 0);
+      } else if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
+        log::info("{} set preferred PHY to 2M", address);
+        stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
+      }
     }
 
     changeMtuIfPossible(leAudioDevice);
