@@ -37,6 +37,10 @@ namespace hci {
 constexpr int kMinEncryptionKeySize = 7;
 constexpr int kMaxEncryptionKeySize = 16;
 
+constexpr uint8_t kDefaultPreferredMicLength = 0x01;
+constexpr uint8_t kDefaultPreferredPacketFormat = 0x00;
+constexpr uint16_t kDefaultPreferredAclRates = 0x00;
+
 static bool sysprop_ble_high_data_throughput_phy_enabled() {
   return android::sysprop::bluetooth::Ble::high_data_throughput_phy().value_or(false);
 }
@@ -168,6 +172,15 @@ struct ControllerImpl::impl {
       le_maximum_data_length_.supported_max_rx_time_ = 0;
       le_maximum_data_length_.supported_max_tx_octets_ = 0;
       le_maximum_data_length_.supported_max_tx_time_ = 0;
+    }
+
+    if (module_.IsLeHdtSupported() && is_supported(OpCode::LE_SET_HDT_DEFAULT_PARAMETERS)) {
+      hci_->EnqueueCommand(
+              LeSetHdtDefaultParametersBuilder::Create(kDefaultPreferredMicLength,
+                                                       kDefaultPreferredPacketFormat,
+                                                       kDefaultPreferredAclRates),
+              handler_->BindOnceOn(this,
+                                   &ControllerImpl::impl::le_set_hdt_default_parameters_handler));
     }
 
     // SSP is managed by security layer once enabled
@@ -687,6 +700,13 @@ struct ControllerImpl::impl {
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_periodic_advertiser_list_size_ = complete_view.GetPeriodicAdvertiserListSize();
+  }
+
+  void le_set_hdt_default_parameters_handler(CommandCompleteView view) {
+    auto complete_view = LeSetHdtDefaultParametersCompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
+    ErrorCode status = complete_view.GetStatus();
+    log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
   }
 
   void le_get_vendor_capabilities_handler(std::promise<void> vendor_promise,
@@ -1308,6 +1328,7 @@ struct ControllerImpl::impl {
       OP_CODE_MAPPING(LE_READ_MAXIMUM_DATA_LENGTH_V2)
       OP_CODE_MAPPING(LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2)
       OP_CODE_MAPPING(LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2)
+      OP_CODE_MAPPING(LE_SET_HDT_DEFAULT_PARAMETERS)
 
       // deprecated
       case OpCode::ADD_SCO_CONNECTION:

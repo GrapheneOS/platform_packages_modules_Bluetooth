@@ -482,6 +482,7 @@ enum OpCode : 16 {
   LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 0xFBDE,
   LE_READ_MAXIMUM_DATA_LENGTH_V2 = 0xFBE7,
   LE_SET_DATA_LENGTH_V2 = 0xFBF4,
+  LE_SET_HDT_DEFAULT_PARAMETERS = 0xFBF7,
 
   // VENDOR_SPECIFIC
   // MSFT_OPCODE_xxxx below is needed for the tests.
@@ -834,6 +835,7 @@ enum OpCodeIndex : 16 {
   LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2 = 591,
   LE_READ_MAXIMUM_DATA_LENGTH_V2 = 617,
   LE_SET_DATA_LENGTH_V2 = 622,
+  LE_SET_HDT_DEFAULT_PARAMETERS = 637,
 
   // TODO(b/513494906): Update temporary assigned numbers
   LE_SET_DEFAULT_CIS_UPDATE_PARAMETERS = 604,
@@ -4030,6 +4032,19 @@ packet LeSetPhyStatus : CommandStatus (command_op_code = LE_SET_PHY) {
 enum ModulationIndex : 8 {
   STANDARD = 0x00,
   STABLE = 0x01,
+}
+
+packet LeSetHdtDefaultParameters : Command (op_code = LE_SET_HDT_DEFAULT_PARAMETERS) {
+  preferred_mic_length : 2,
+  _reserved_ : 6,
+  preferred_packet_format : 2,
+  _reserved_ : 6,
+  preferred_acl_rates: 5,
+  _reserved_ : 11,
+}
+
+packet LeSetHdtDefaultParametersComplete : CommandComplete (command_op_code = LE_SET_HDT_DEFAULT_PARAMETERS) {
+  status : ErrorCode,
 }
 
 packet LeEnhancedReceiverTest : Command (op_code = LE_RECEIVER_TEST_V2) {

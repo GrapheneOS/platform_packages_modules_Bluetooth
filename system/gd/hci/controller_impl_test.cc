@@ -253,6 +253,10 @@ public:
         event_builder = LeReadSuggestedDefaultDataLengthV2CompleteBuilder::Create(
                 num_packets, ErrorCode::SUCCESS, 0x1FEF, 0x4290);
       } break;
+      case (OpCode::LE_SET_HDT_DEFAULT_PARAMETERS): {
+        event_builder =
+                LeSetHdtDefaultParametersCompleteBuilder::Create(num_packets, ErrorCode::SUCCESS);
+      } break;
       case (OpCode::LE_READ_MAXIMUM_ADVERTISING_DATA_LENGTH): {
         event_builder = LeReadMaximumAdvertisingDataLengthCompleteBuilder::Create(
                 num_packets, ErrorCode::SUCCESS, 0x0672);
@@ -1298,6 +1302,7 @@ TEST_F(ControllerTest, AllOpCodeMappings) {
   expected_support[OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2] = true;
   expected_support[OpCode::LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2] = true;
   expected_support[OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2] = true;
+  expected_support[OpCode::LE_SET_HDT_DEFAULT_PARAMETERS] = true;
 
   // The is_supported() method has logic for vendor-specific OpCodes.
   // We need to test these separately.
@@ -1489,6 +1494,20 @@ TEST_F(ControllerTest, DataLengthV2Support) {
   ASSERT_EQ(max_data_len_v2.supported_max_rx_octets_per_packet_, 0x1FEF);
 
   ASSERT_EQ(controller_->GetLeSuggestedDefaultDataLengthV2(), 0x1FEF);
+
+  bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "false");
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
+TEST_F(ControllerTest, LeSetHdtDefaultParametersCommandTest) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+  bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "true");
+  uint64_t le_features = kDefaultLeFeatures;
+  le_features |= (1ULL << 56);
+  test_hci_layer_->le_features_to_return = le_features;
+  controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
+  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  ASSERT_TRUE(controller_->IsLeHdtSupported());
 
   bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "false");
   set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
