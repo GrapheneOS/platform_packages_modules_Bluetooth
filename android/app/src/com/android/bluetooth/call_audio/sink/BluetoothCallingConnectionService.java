@@ -628,11 +628,27 @@ public class BluetoothCallingConnectionService extends ConnectionService {
 
         if (instance == null) {
             sb.append("    null\n");
-        } else {
-            sb.append("    Devices:\n");
-            for (BluetoothCallingDevice device : instance.getCallingDevices().values()) {
-                sb.append("      ").append(device.toString()).append("\n");
+            return;
+        }
+
+        sb.append("    Devices (size=").append(instance.getCallingDevices().size()).append("):\n");
+        for (BluetoothCallingDevice device : instance.getCallingDevices().values()) {
+            sb.append("      ").append(device.getDevice()).append("\n");
+            sb.append("        Account: ").append(device.getAccount()).append("\n");
+
+            Map<UUID, BluetoothConnection> calls = device.getCalls();
+            sb.append("        Calls (size=").append(calls.size()).append("):");
+            for (BluetoothConnection connection : calls.values()) {
+                sb.append("\n          ").append(connection.dump());
             }
+            sb.append("\n");
+
+            BluetoothConference conference = device.getConference();
+            sb.append("        Conferences:");
+            if (conference != null) {
+                sb.append("\n          ").append(conference.dump());
+            }
+            sb.append("\n");
         }
     }
 }

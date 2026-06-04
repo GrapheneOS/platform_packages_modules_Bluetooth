@@ -109,6 +109,11 @@ class BluetoothCallingDevice {
         return mDevice;
     }
 
+    /** Get the phone account associated with this device */
+    PhoneAccount getAccount() {
+        return mPhoneAccount;
+    }
+
     /** Get the current list of calls associated with this device */
     Map<UUID, BluetoothConnection> getCalls() {
         return mConnections;
@@ -306,8 +311,6 @@ class BluetoothCallingDevice {
             return;
         }
 
-        debug("notifyTelecomOfConnection(connection=" + connection + ")");
-
         // Depending on where this call originated, make it an incoming call or outgoing
         // (represented as unknown call in telecom since there is no supported/recommended way to
         // add an existing outgoing call to Telecom. Telecom essentially expects all outgoing calls
@@ -321,13 +324,21 @@ class BluetoothCallingDevice {
                 || call.getState() == Call.State.ACTIVE
                 || call.getState() == Call.State.HELD) {
             b.putParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, uuid);
+            debug("notifyTelecomOfConnection(connection=" + connection + "): Add unknown call");
             mTelecomManager.addNewUnknownCall(mPhoneAccountHandle, b);
         } else if (call.getState() == Call.State.INCOMING
                 || call.getState() == Call.State.WAITING) {
             b.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, uuid);
             boolean supportsInBandRing = call.supportsFeature(Call.Feature.IN_BAND_RING);
             b.putBoolean(TelecomManager.EXTRA_CALL_HAS_IN_BAND_RINGTONE, supportsInBandRing);
+            debug("notifyTelecomOfConnection(connection=" + connection + "): Add incoming call");
             mTelecomManager.addNewIncomingCall(mPhoneAccountHandle, b);
+        } else {
+            warn(
+                    "notifyTelecomOfConnection(connection="
+                            + connection
+                            + "): Cannot add call with state="
+                            + call.getState());
         }
     }
 
