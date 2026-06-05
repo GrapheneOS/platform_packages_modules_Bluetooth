@@ -35,8 +35,6 @@
 #include "main/shim/le_scanning_manager.h"
 #include "os/wakelock_manager.h"
 
-using ::bluetooth::os::Handler;
-using ::bluetooth::os::Thread;
 using ::bluetooth::os::WakelockManager;
 
 namespace bluetooth {
