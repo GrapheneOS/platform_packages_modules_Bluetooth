@@ -1579,7 +1579,7 @@ static void btm_ble_encrypt_req_cmplt_evt(BtmDevice* p_device,
     log::debug("LE link with {} is already encrypted", p_device->bd_addr);
   } else if (enc_req_cmplt.reason == SMP_CONN_TOUT) {
     log::warn("{} disconnected while waiting for encryption", p_device->bd_addr);
-  } else if (!p_device->role_central) {
+  } else if (!p_device->role_central && !p_device->bond_loss_reason.has_value()) {
     log::warn("Peripheral encryption request failed for {} with reason {}", p_device->bd_addr,
               smp_status_text(enc_req_cmplt.reason));
     btm_sec_disconnect(p_device->ble_hci_handle, HCI_ERR_AUTH_FAILURE,

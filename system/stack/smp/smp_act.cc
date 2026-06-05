@@ -567,6 +567,8 @@ void smp_proc_pair_cmd(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
      */
     if (get_security_client_interface().BTM_IsBonded(p_cb->pairing_bda, BT_TRANSPORT_LE) &&
         !get_security_client_interface().BTM_IsEncrypted(p_cb->pairing_bda, BT_TRANSPORT_LE)) {
+      get_security_client_interface().BTM_SecReportBondLoss(p_cb->pairing_bda, BT_TRANSPORT_LE);
+
       if (com_android_bluetooth_flags_separate_smp_encryption_request() &&
           p_cb->flags & SMP_PAIR_FLAGS_ENCRYPTION_REQUEST) {
         // Stack was trying to encrypt when peer device started pairing. We need to conclude the
@@ -579,7 +581,6 @@ void smp_proc_pair_cmd(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
         }
       }
 
-      get_security_client_interface().BTM_SecReportBondLoss(p_cb->pairing_bda, BT_TRANSPORT_LE);
       if (!is_autonomous_repairing_supported() || !p_device->bond_loss_reason.has_value()) {
         // continue with pairing if it's a bond loss scenario.
         return;
