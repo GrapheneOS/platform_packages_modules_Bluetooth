@@ -625,3 +625,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "add_hearing_aid_class_of_device"
+    namespace: "bluetooth"
+    description: "Add AUDIO_VIDEO_HEARING_AID API Class of Device Type"
+    bug: "519418613"
+}
