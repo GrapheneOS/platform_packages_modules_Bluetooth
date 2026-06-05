@@ -31,8 +31,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
     private external fun gattClientGetDeviceTypeNative(address: String): Int
 
     private external fun gattClientRegisterAppNative(
-        appUuidMsb: Long,
-        appUuidLsb: Long,
+        uuid: UUID,
         name: String?,
         eattSupport: Boolean,
     )
@@ -54,25 +53,15 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
 
     private external fun gattClientRefreshNative(clientIf: Int, address: String)
 
-    private external fun gattClientSearchServiceNative(
-        connId: Int,
-        searchAll: Boolean,
-        serviceUuidMsb: Long,
-        serviceUuidLsb: Long,
-    )
+    private external fun gattClientSearchServiceNative(connId: Int, searchAll: Boolean, uuid: UUID)
 
-    private external fun gattClientDiscoverServiceByUuidNative(
-        connId: Int,
-        serviceUuidMsb: Long,
-        serviceUuidLsb: Long,
-    )
+    private external fun gattClientDiscoverServiceByUuidNative(connId: Int, uuid: UUID)
 
     private external fun gattClientReadCharacteristicNative(connId: Int, handle: Int, authReq: Int)
 
     private external fun gattClientReadUsingCharacteristicUuidNative(
         connId: Int,
-        uuidMsb: Long,
-        uuidLsb: Long,
+        uuid: UUID,
         sHandle: Int,
         eHandle: Int,
         authReq: Int,
@@ -107,8 +96,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
     private external fun gattClientConfigureMTUNative(connId: Int, mtu: Int)
 
     private external fun gattServerRegisterAppNative(
-        appUuidMsb: Long,
-        appUuidLsb: Long,
+        uuid: UUID,
         name: String?,
         eattSupport: Boolean,
     )
@@ -205,12 +193,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
 
     /** Register the given client It will invoke [GattNativeCallback.onClientRegistered]. */
     fun gattClientRegisterApp(uuid: UUID, name: String?, eattSupport: Boolean) =
-        gattClientRegisterAppNative(
-            uuid.mostSignificantBits,
-            uuid.leastSignificantBits,
-            name,
-            eattSupport,
-        )
+        gattClientRegisterAppNative(uuid, name, eattSupport)
 
     /** Unregister the client */
     fun gattClientUnregisterApp(clientIf: Int) = gattClientUnregisterAppNative(clientIf)
@@ -251,20 +234,11 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
 
     /** Discover GATT services */
     fun gattClientSearchService(connId: Int, searchAll: Boolean, uuid: UUID) =
-        gattClientSearchServiceNative(
-            connId,
-            searchAll,
-            uuid.mostSignificantBits,
-            uuid.leastSignificantBits,
-        )
+        gattClientSearchServiceNative(connId, searchAll, uuid)
 
     /** Discover the GATT service by the given UUID */
     fun gattClientDiscoverServiceByUuid(connId: Int, uuid: UUID) =
-        gattClientDiscoverServiceByUuidNative(
-            connId,
-            uuid.mostSignificantBits,
-            uuid.leastSignificantBits,
-        )
+        gattClientDiscoverServiceByUuidNative(connId, uuid)
 
     /** Read a characteristic by the given handle */
     fun gattClientReadCharacteristic(connId: Int, handle: Int, authReq: Int) =
@@ -277,15 +251,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         sHandle: Int,
         eHandle: Int,
         authReq: Int,
-    ) =
-        gattClientReadUsingCharacteristicUuidNative(
-            connId,
-            uuid.mostSignificantBits,
-            uuid.leastSignificantBits,
-            sHandle,
-            eHandle,
-            authReq,
-        )
+    ) = gattClientReadUsingCharacteristicUuidNative(connId, uuid, sHandle, eHandle, authReq)
 
     /** Read a descriptor by the given handle */
     fun gattClientReadDescriptor(connId: Int, handle: Int, authReq: Int) =
@@ -321,12 +287,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
 
     /** Register GATT server */
     fun gattServerRegisterApp(uuid: UUID, name: String?, eattSupport: Boolean) =
-        gattServerRegisterAppNative(
-            uuid.mostSignificantBits,
-            uuid.leastSignificantBits,
-            name,
-            eattSupport,
-        )
+        gattServerRegisterAppNative(uuid, name, eattSupport)
 
     /** Unregister GATT server */
     fun gattServerUnregisterApp(serverIf: Int) = gattServerUnregisterAppNative(serverIf)

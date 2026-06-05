@@ -195,7 +195,7 @@ public class CsipSetCoordinatorServiceTest {
         UUID uuid = new UUID(uuidMsb, uuidLsb);
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 0x02, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 0x02, uuid);
         mService.bondStateChanged(
                 mDevice1, BluetoothDevice.BOND_BONDED, BluetoothDevice.TRANSPORT_LE);
         // First intent - ACTION_CSIS_DEVICE_AVAILABLE with device1
@@ -229,7 +229,7 @@ public class CsipSetCoordinatorServiceTest {
         mService.bondStateChanged(
                 mDevice3, BluetoothDevice.BOND_BONDED, BluetoothDevice.TRANSPORT_LE);
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice3), group_id, group_size, 0x02, uuidMsb, uuidLsb);
+                getByteAddress(mDevice3), group_id, group_size, 0x02, uuid);
         // Third intent - ACTION_CSIS_DEVICE_AVAILABLE with device3
         verifyOrderedIntentSent(
                 hasAction(ACTION_CSIS_DEVICE_AVAILABLE),
@@ -253,7 +253,7 @@ public class CsipSetCoordinatorServiceTest {
         long uuidMsb = 0x01;
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 1, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 1, new UUID(uuidMsb, uuidLsb));
         assertThat(mService.isGroupLocked(group_id)).isFalse();
 
         UUID lock_uuid = mService.lockGroup(group_id, mCsipSetCoordinatorLockCallback);
@@ -287,7 +287,7 @@ public class CsipSetCoordinatorServiceTest {
         long uuidMsb = 0x01;
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 1, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 1, new UUID(uuidMsb, uuidLsb));
         assertThat(mService.isGroupLocked(group_id)).isFalse();
 
         UUID lock_uuid = mService.lockGroup(group_id, mCsipSetCoordinatorLockCallback);
@@ -344,7 +344,7 @@ public class CsipSetCoordinatorServiceTest {
         UUID uuid = new UUID(uuidMsb, uuidLsb);
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 0x02, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 0x02, uuid);
 
         verifyOrderedIntentSent(
                 hasAction(ACTION_CSIS_DEVICE_AVAILABLE),
@@ -355,7 +355,7 @@ public class CsipSetCoordinatorServiceTest {
 
         // Another device with the highest rank
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice2), group_id, group_size, 0x01, uuidMsb, uuidLsb);
+                getByteAddress(mDevice2), group_id, group_size, 0x01, uuid);
         verifyOrderedIntentSent(
                 hasAction(ACTION_CSIS_DEVICE_AVAILABLE),
                 hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice2),
@@ -365,7 +365,7 @@ public class CsipSetCoordinatorServiceTest {
 
         // Yet another device with the lowest rank
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice3), group_id, group_size, 0x03, uuidMsb, uuidLsb);
+                getByteAddress(mDevice3), group_id, group_size, 0x03, uuid);
         verifyOrderedIntentSent(
                 hasAction(ACTION_CSIS_DEVICE_AVAILABLE),
                 hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice3),
@@ -387,7 +387,7 @@ public class CsipSetCoordinatorServiceTest {
         long uuidMsb = BluetoothUuid.CAP.getUuid().getMostSignificantBits();
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 0x02, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 0x02, new UUID(uuidMsb, uuidLsb));
 
         mNativeCallback.onConnectionStateChanged(getByteAddress(mDevice1), STATE_CONNECTED);
 
@@ -411,7 +411,7 @@ public class CsipSetCoordinatorServiceTest {
         long uuidMsb = BluetoothUuid.CAP.getUuid().getMostSignificantBits();
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 0x02, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 0x02, new UUID(uuidMsb, uuidLsb));
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
 
         mNativeCallback.onConnectionStateChanged(getByteAddress(mDevice1), STATE_CONNECTED);
@@ -457,7 +457,7 @@ public class CsipSetCoordinatorServiceTest {
         verifyConnectionStateIntent(mDevice1, STATE_CONNECTING, STATE_DISCONNECTED);
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 0x01, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 0x01, new UUID(uuidMsb, uuidLsb));
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
 
         mNativeCallback.onConnectionStateChanged(getByteAddress(mDevice1), STATE_CONNECTED);
@@ -488,7 +488,7 @@ public class CsipSetCoordinatorServiceTest {
         verifyConnectionStateIntent(mDevice2, STATE_CONNECTING, STATE_DISCONNECTED);
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice2), group_id, group_size, 0x02, uuidMsb, uuidLsb);
+                getByteAddress(mDevice2), group_id, group_size, 0x02, new UUID(uuidMsb, uuidLsb));
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
         mNativeCallback.onConnectionStateChanged(getByteAddress(mDevice2), STATE_CONNECTED);
         mService.connectionStateChanged(mDevice2, STATE_CONNECTING, STATE_CONNECTED);
@@ -537,7 +537,11 @@ public class CsipSetCoordinatorServiceTest {
 
         // Device 1 supports UUID 1
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 0x01, uuidMsb_1, uuidLsb_1);
+                getByteAddress(mDevice1),
+                group_id,
+                group_size,
+                0x01,
+                new UUID(uuidMsb_1, uuidLsb_1));
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
 
         /* Remote device has 2 advertising instances for the second set member */
@@ -566,12 +570,20 @@ public class CsipSetCoordinatorServiceTest {
 
         // Device 2 is part of two groups.
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice2), group_id, group_size, 0x02, uuidMsb_1, uuidLsb_1);
+                getByteAddress(mDevice2),
+                group_id,
+                group_size,
+                0x02,
+                new UUID(uuidMsb_1, uuidLsb_1));
         mLooper.dispatchAll();
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice2), group_id_2, group_size, 0x01, uuidMsb_2, uuidLsb_2);
+                getByteAddress(mDevice2),
+                group_id_2,
+                group_size,
+                0x01,
+                new UUID(uuidMsb_2, uuidLsb_2));
         mLooper.dispatchAll();
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
 
@@ -598,7 +610,11 @@ public class CsipSetCoordinatorServiceTest {
         verifyConnectionStateIntent(mDevice3, STATE_CONNECTING, STATE_DISCONNECTED);
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice3), group_id_2, group_size, 0x02, uuidMsb_2, uuidLsb_2);
+                getByteAddress(mDevice3),
+                group_id_2,
+                group_size,
+                0x02,
+                new UUID(uuidMsb_2, uuidLsb_2));
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
 
         mNativeCallback.onConnectionStateChanged(getByteAddress(mDevice3), STATE_CONNECTED);
@@ -643,7 +659,7 @@ public class CsipSetCoordinatorServiceTest {
         verifyConnectionStateIntent(mDevice1, STATE_CONNECTING, STATE_DISCONNECTED);
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 0x01, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 0x01, new UUID(uuidMsb, uuidLsb));
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
 
         mNativeCallback.onConnectionStateChanged(getByteAddress(mDevice1), STATE_CONNECTED);
@@ -661,7 +677,7 @@ public class CsipSetCoordinatorServiceTest {
         verifyConnectionStateIntent(mDevice2, STATE_CONNECTING, STATE_DISCONNECTED);
 
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice2), group_id, group_size, 0x02, uuidMsb, uuidLsb);
+                getByteAddress(mDevice2), group_id, group_size, 0x02, new UUID(uuidMsb, uuidLsb));
         verifyOrderedIntentSent(hasAction(ACTION_CSIS_DEVICE_AVAILABLE));
         mNativeCallback.onConnectionStateChanged(getByteAddress(mDevice2), STATE_CONNECTED);
         mService.connectionStateChanged(mDevice2, STATE_CONNECTING, STATE_CONNECTED);
@@ -714,12 +730,12 @@ public class CsipSetCoordinatorServiceTest {
 
         // Make first set device available and connected
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice1), group_id, group_size, 0x02, uuidMsb, uuidLsb);
+                getByteAddress(mDevice1), group_id, group_size, 0x02, new UUID(uuidMsb, uuidLsb));
         mService.connectionStateChanged(mDevice1, STATE_CONNECTING, STATE_CONNECTED);
 
         // Another device with the highest rank
         mNativeCallback.onDeviceAvailable(
-                getByteAddress(mDevice2), group_id, group_size, 0x01, uuidMsb, uuidLsb);
+                getByteAddress(mDevice2), group_id, group_size, 0x01, new UUID(uuidMsb, uuidLsb));
 
         // When LEA is FORBIDDEN, verify we don't disable CSIP until all set devices are available
         verify(mAdapterService, never())

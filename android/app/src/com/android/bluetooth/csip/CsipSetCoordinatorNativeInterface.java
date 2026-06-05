@@ -87,9 +87,7 @@ public class CsipSetCoordinatorNativeInterface {
 
     /** Device availability */
     @VisibleForTesting
-    public void onDeviceAvailable(
-            byte[] address, int groupId, int groupSize, int rank, long uuidMsb, long uuidLsb) {
-        UUID uuid = new UUID(uuidMsb, uuidLsb);
+    public void onDeviceAvailable(byte[] address, int groupId, int groupSize, int rank, UUID uuid) {
         CsipSetCoordinatorStackEvent event =
                 new CsipSetCoordinatorStackEvent(
                         CsipSetCoordinatorStackEvent.EVENT_TYPE_DEVICE_AVAILABLE);

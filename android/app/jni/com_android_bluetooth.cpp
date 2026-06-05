@@ -98,4 +98,47 @@ std::vector<RawAddress> addressListFromJByteArray(JNIEnv* env, jbyteArray flatte
   return addresses;
 }
 
+static jclass class_UUID;
+static jmethodID method_UUID_init;
+static jmethodID method_UUID_getMostSignificantBits;
+static jmethodID method_UUID_getLeastSignificantBits;
+
+int register_com_android_bluetooth(JNIEnv* env) {
+  jclass local_class_UUID = env->FindClass("java/util/UUID");
+  if (local_class_UUID == nullptr) {
+    log::error("Could not find class java/util/UUID");
+    return JNI_ERR;
+  }
+  class_UUID = (jclass)env->NewGlobalRef(local_class_UUID);
+  env->DeleteLocalRef(local_class_UUID);
+
+  method_UUID_init = env->GetMethodID(class_UUID, "<init>", "(JJ)V");
+  method_UUID_getMostSignificantBits =
+          env->GetMethodID(class_UUID, "getMostSignificantBits", "()J");
+  method_UUID_getLeastSignificantBits =
+          env->GetMethodID(class_UUID, "getLeastSignificantBits", "()J");
+
+  if (method_UUID_init == nullptr || method_UUID_getMostSignificantBits == nullptr ||
+      method_UUID_getLeastSignificantBits == nullptr) {
+    log::error("Could not find methods on java/util/UUID");
+    return JNI_ERR;
+  }
+
+  return 0;
+}
+
+bluetooth::Uuid uuidFromJUuid(JNIEnv* env, jobject uuid_obj) {
+  if (uuid_obj == nullptr) {
+    return bluetooth::Uuid::kEmpty;
+  }
+  jlong msb = env->CallLongMethod(uuid_obj, method_UUID_getMostSignificantBits);
+  jlong lsb = env->CallLongMethod(uuid_obj, method_UUID_getLeastSignificantBits);
+  return bluetooth::Uuid(msb, lsb);
+}
+
+ScopedLocalRef<jobject> uuidToJUuid(const CallbackEnv& env, const bluetooth::Uuid& uuid) {
+  jobject uuid_obj = env->NewObject(class_UUID, method_UUID_init, uuid.msb(), uuid.lsb());
+  return ScopedLocalRef<jobject>(env.get(), uuid_obj);
+}
+
 }  // namespace android
