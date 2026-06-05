@@ -21,6 +21,7 @@ import static android.bluetooth.BluetoothDevice.Transport;
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -39,37 +40,25 @@ import com.android.bluetooth.flags.Flags;
  */
 @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
 public final class BluetoothGattConnectionSettings {
-    /**
-     * Setting this to true, would enable the automatic connection to remote device when It is
-     * available, false would trigger direction LE connection to remote device
-     */
-    private final boolean mAutoConnectEnabled;
-
-    /** Determine if this GATT client connection is opportunistic or not */
-    private final boolean mOpportunisticEnabled;
-
-    /** Negotiate MTU at the beginning of the connection, using Android's default MTU value */
-    private final boolean mAutomaticMtuEnabled;
-
-    /** Transport to be used for GATT connection. */
-    private final @Transport int mTransport;
+    /** Internal representation of the BluetoothGattConnectionSettings parameters. */
+    private final InnerParcel mParcel;
 
     /** Returns true if auto connection enabled or false otherwise. */
     @RequiresNoPermission
     public boolean isAutoConnectEnabled() {
-        return mAutoConnectEnabled;
+        return !mParcel.isDirectConnection();
     }
 
     /** Returns if the GATT connection is opportunistic or not. */
     @RequiresNoPermission
     public boolean isOpportunisticEnabled() {
-        return mOpportunisticEnabled;
+        return mParcel.isOpportunistic();
     }
 
     /** Returns the transport to be used for GATT connection. */
     @RequiresNoPermission
     public @Transport int getTransport() {
-        return mTransport;
+        return mParcel.getTransport();
     }
 
     /**
@@ -77,7 +66,7 @@ public final class BluetoothGattConnectionSettings {
      */
     @RequiresNoPermission
     public boolean isAutomaticMtuEnabled() {
-        return mAutomaticMtuEnabled;
+        return mParcel.isAutoMtuEnabled();
     }
 
     /**
@@ -87,35 +76,48 @@ public final class BluetoothGattConnectionSettings {
     @Override
     public String toString() {
         StringBuilder builder = new StringBuilder("BluetoothGattConnectionSettings{");
-        builder.append(", mIsAutoConnectEnabled=")
-                .append(mAutoConnectEnabled)
-                .append(", mIsOpportunisticEnabled=")
-                .append(mOpportunisticEnabled)
-                .append(", mTransport=")
-                .append(mTransport)
-                .append(", mAutomaticMtuEnabled=")
-                .append(mAutomaticMtuEnabled)
+        builder.append(", IsAutoConnectEnabled=")
+                .append(isAutoConnectEnabled())
+                .append(", IsOpportunisticEnabled=")
+                .append(isOpportunisticEnabled())
+                .append(", Transport=")
+                .append(getTransport())
+                .append(", AutomaticMtuEnabled=")
+                .append(isAutomaticMtuEnabled())
                 .append("}");
         return builder.toString();
     }
 
-    private BluetoothGattConnectionSettings(
-            boolean isAutoConnectEnabled,
-            boolean isOpportunisticEnabled,
-            @Transport int transport,
-            boolean automaticMtuEnabled) {
-        mAutoConnectEnabled = isAutoConnectEnabled;
-        mOpportunisticEnabled = isOpportunisticEnabled;
-        mTransport = transport;
-        mAutomaticMtuEnabled = automaticMtuEnabled;
+    private BluetoothGattConnectionSettings(InnerParcel parcel) {
+        mParcel = parcel;
+    }
+
+    /**
+     * Get the underlying parcel for this settings.
+     *
+     * @return The parcel for this settings.
+     */
+    @Hide
+    @RequiresNoPermission
+    public InnerParcel getParcel() {
+        return mParcel;
+    }
+
+    /**
+     * @return the {@link BluetoothGattConnectionSettings} associated with this parcel
+     */
+    @Hide
+    @RequiresNoPermission
+    public static @Nullable BluetoothGattConnectionSettings fromParcel(InnerParcel parcel) {
+        if (parcel == null) {
+            return null;
+        }
+        return new BluetoothGattConnectionSettings(parcel);
     }
 
     /** Builder for {@link BluetoothGattConnectionSettings}. */
     public static final class Builder {
-        private boolean mAutoConnectEnabled = false;
-        private boolean mOpportunisticEnabled = false;
-        private @Transport int mTransport = BluetoothDevice.TRANSPORT_LE;
-        private boolean mAutomaticMtuEnabled = true;
+        private final InnerParcel mParcel = new InnerParcel();
 
         /** Creates a new Builder for {@link BluetoothGattConnectionSettings}. */
         public Builder() {}
@@ -130,7 +132,7 @@ public final class BluetoothGattConnectionSettings {
         @NonNull
         @RequiresNoPermission
         public Builder setAutoConnectEnabled(boolean autoConnectEnabled) {
-            mAutoConnectEnabled = autoConnectEnabled;
+            mParcel.mIsDirectConnection = !autoConnectEnabled;
             return this;
         }
 
@@ -145,7 +147,7 @@ public final class BluetoothGattConnectionSettings {
         @NonNull
         @RequiresNoPermission
         public Builder setOpportunisticEnabled(boolean opportunisticEnabled) {
-            mOpportunisticEnabled = opportunisticEnabled;
+            mParcel.mOpportunistic = opportunisticEnabled;
             return this;
         }
 
@@ -158,7 +160,7 @@ public final class BluetoothGattConnectionSettings {
         @NonNull
         @RequiresNoPermission
         public Builder setTransport(@Transport int transport) {
-            mTransport = transport;
+            mParcel.mTransport = transport;
             return this;
         }
 
@@ -176,7 +178,7 @@ public final class BluetoothGattConnectionSettings {
         @NonNull
         @RequiresNoPermission
         public Builder setAutomaticMtuEnabled(boolean automaticMtuEnabled) {
-            mAutomaticMtuEnabled = automaticMtuEnabled;
+            mParcel.mAutoMtuEnabled = automaticMtuEnabled;
             return this;
         }
 
@@ -190,17 +192,18 @@ public final class BluetoothGattConnectionSettings {
         @NonNull
         @RequiresNoPermission
         public BluetoothGattConnectionSettings build() {
-            return new BluetoothGattConnectionSettings(
-                    mAutoConnectEnabled, mOpportunisticEnabled, mTransport, mAutomaticMtuEnabled);
+            return new BluetoothGattConnectionSettings(mParcel);
         }
     }
 
     @Hide
     public static final class InnerParcel implements Parcelable {
-        private final boolean mIsDirectConnection;
-        private final int mTransport;
-        private final boolean mOpportunistic;
-        private final boolean mAutoMtuEnabled;
+        boolean mIsDirectConnection = true;
+        int mTransport = BluetoothDevice.TRANSPORT_LE;
+        boolean mOpportunistic = false;
+        boolean mAutoMtuEnabled = true;
+
+        InnerParcel() {}
 
         public InnerParcel(@NonNull Parcel in) {
             this(in.readBoolean(), in.readInt(), in.readBoolean(), in.readBoolean());
