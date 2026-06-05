@@ -441,6 +441,7 @@ private:
     IsoManager::GetInstance()->TerminateBig(GetAdvertisingSid(), 0x13);
   }
 
+public:
   void OnSetupIsoDataPath(uint8_t status, uint16_t conn_hdl) override {
     log::assert_that(active_config_ != std::nullopt,
                      "assert failed: active_config_ != std::nullopt");
@@ -508,6 +509,7 @@ private:
     }
   }
 
+private:
   static void PrepareDataPath(hci_data_direction_t data_path_dir, uint8_t data_path_id,
                               const std::vector<uint8_t>& data_path_config) {
     bluetooth::le_audio::CodecManager::GetInstance()->ConfigureDataPath(data_path_dir, data_path_id,
@@ -557,6 +559,7 @@ private:
             conn_handle, bluetooth::hci::iso_manager::kRemoveIsoDataPathDirectionInput);
   }
 
+public:
   void HandleHciEvent(uint16_t event, void* data) override {
     switch (event) {
       case HCI_BLE_CREATE_BIG_CPL_EVT: {

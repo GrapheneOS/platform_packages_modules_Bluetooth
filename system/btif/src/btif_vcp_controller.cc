@@ -51,6 +51,7 @@ static std::atomic_bool initialized = false;
 
 class VolumeControllerInterfaceImpl : public VolumeControllerInterface,
                                       public VolumeControllerCallbacks {
+public:
   ~VolumeControllerInterfaceImpl() override = default;
 
   void Init(VolumeControllerCallbacks* callbacks) override {

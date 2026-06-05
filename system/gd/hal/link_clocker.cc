@@ -25,6 +25,7 @@
 namespace bluetooth::hal {
 
 static class : public ReadClockHandler {
+public:
   void OnEvent(uint32_t, uint32_t) override {}
 } g_empty_handler;
 

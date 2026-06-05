@@ -44,6 +44,7 @@ std::unique_ptr<LeAudioBroadcasterInterface> leAudioBroadcasterInstance;
 
 class LeAudioBroadcasterInterfaceImpl : public LeAudioBroadcasterInterface,
                                         public LeAudioBroadcasterCallbacks {
+public:
   ~LeAudioBroadcasterInterfaceImpl() override = default;
 
   void Initialize(LeAudioBroadcasterCallbacks* callbacks) override {

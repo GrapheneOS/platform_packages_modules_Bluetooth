@@ -54,7 +54,6 @@ protected:
   std::weak_ptr<A2dpTransport> transport_instance_;
   const std::shared_ptr<IBluetoothAudioProvider> provider_;
 
-private:
   ndk::SpAIBinder createBinder() override;
 };
 

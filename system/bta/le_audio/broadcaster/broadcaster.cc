@@ -1050,6 +1050,7 @@ private:
   }
 
   static class BroadcastStateMachineCallbacks : public IBroadcastStateMachineCallbacks {
+  public:
     void OnStateMachineCreateStatus(uint32_t broadcast_id, bool initialized) override {
       auto pending_broadcast = std::find_if(
               instance->pending_broadcasts_.begin(), instance->pending_broadcasts_.end(),
@@ -1158,6 +1159,7 @@ private:
   } state_machine_callbacks_;
 
   static class BroadcastAdvertisingCallbacks : public ::AdvertisingCallbacks {
+  public:
     void OnAdvertisingSetStarted(int reg_id, uint8_t advertiser_id, int8_t tx_power,
                                  uint8_t status) {
       if (!instance) {

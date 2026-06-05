@@ -50,6 +50,7 @@ std::unique_ptr<HasClientInterface> has_client_instance;
 
 class HearingAaccessClientServiceInterfaceImpl : public HasClientInterface,
                                                  public HasClientCallbacks {
+public:
   ~HearingAaccessClientServiceInterfaceImpl() override = default;
 
   void Init(HasClientCallbacks* callbacks) override {

@@ -75,6 +75,7 @@ constexpr uint16_t kScannableMask = 1 << 1;
 constexpr uint16_t kScanResponseMask = 1 << 3;
 
 class DefaultScanningCallback : public ::ScanningCallbacks {
+public:
   void OnScannerRegistered(const bluetooth::Uuid /* app_uuid */, uint8_t /* scanner_id */,
                            uint8_t /* status */) override {
     LogUnused();

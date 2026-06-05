@@ -59,10 +59,10 @@ protected:
   const std::shared_ptr<IBluetoothAudioProvider> provider_;
   PresentationPosition::TimeSpec timespec_convert_to_hal(const timespec& ts);
 
+  ndk::SpAIBinder createBinder() override;
+
 private:
   ndk::ScopedAStatus switchCodec(bool isLowLatency);
-
-  ndk::SpAIBinder createBinder() override;
 };
 
 }  // namespace aidl

@@ -43,6 +43,7 @@ std::unique_ptr<McpClientInterface> mcp_client_instance;
 class McpClientInterfaceImpl : public McpClientInterface, public McpClientCallbacks {
   ~McpClientInterfaceImpl() override = default;
 
+public:
   void Init(McpClientCallbacks* callbacks) override {
     this->callbacks_ = callbacks;
     do_in_main_thread(BindOnce(

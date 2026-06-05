@@ -387,6 +387,10 @@ public:
     log::info("Shutdown and disconnect ACL connection handle:0x{:04x}", handle_);
   }
 
+  virtual void RegisterCallbacks() = 0;
+
+  virtual void ReadRemoteControllerInformation() = 0;
+
 protected:
   const uint16_t handle_{kInvalidHciHandle};
   os::Handler* handler_;
@@ -415,8 +419,6 @@ protected:
     }
   }
 
-  virtual void ReadRemoteControllerInformation() = 0;
-
 private:
   SendDataUpwards send_data_upwards_;
   hci::acl_manager::AclConnection::QueueUpEnd* queue_up_end_;
@@ -436,8 +438,6 @@ private:
     queue_up_end_->RegisterEnqueue(
             handler_, base::Bind(&ShimAclConnection::handle_enqueue, base::Unretained(this)));
   }
-
-  virtual void RegisterCallbacks() = 0;
 };
 
 class ClassicShimAclConnection : public ShimAclConnection,
