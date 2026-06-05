@@ -54,7 +54,6 @@ def unique_tidy_errors(stdout):
 
 def run(fix: bool, modules: List[str]):
     environ = os.environ
-    environ["ALLOW_LOCAL_TIDY_TRUE"] = "true"
     args = ["-k"]
 
     if not environ.get("ANDROID_BUILD_TOP"):
