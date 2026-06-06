@@ -46,11 +46,11 @@ import android.os.UserManager;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ConnectableProfile;
+import com.android.bluetooth.profile.ConnectableProfile;
+import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.modules.utils.HandlerExecutor;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -59,11 +59,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Provides Bluetooth Pan Device profile, as a service in the Bluetooth application. */
-public class PanService extends ConnectableProfile {
+public class PanService extends ConnectableProfile
+        implements AdapterService.BluetoothStateCallback {
     private static final String TAG = PanService.class.getSimpleName();
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static PanService sPanService;
 
     private static final int BLUETOOTH_MAX_PAN_CONNECTIONS = 5;
 
@@ -76,6 +74,7 @@ public class PanService extends ConnectableProfile {
             new ConcurrentHashMap<>();
 
     private final Map<String, IBluetoothPanCallback> mBluetoothTetheringCallbacks = new HashMap<>();
+    private final PanNativeCallback mNativeCallback;
     private final PanNativeInterface mNativeInterface;
     private final TetheringManager mTetheringManager;
     private final UserManager mUserManager;
@@ -84,7 +83,7 @@ public class PanService extends ConnectableProfile {
 
     private String mPanIfName;
     @VisibleForTesting boolean mIsTethering = false;
-    private boolean mTetherOn = false;
+    private boolean mTetherOn;
     private BluetoothTetheringNetworkFactory mNetworkFactory;
 
     final TetheringManager.TetheringEventCallback mTetheringCallback =
@@ -96,7 +95,7 @@ public class PanService extends ConnectableProfile {
                         Log.e(TAG, "Error setting up tether interface: " + error);
                         for (BluetoothDevice device : mPanDevices.keySet()) {
                             mNativeInterface.disconnect(
-                                    Utils.getByteBrEdrAddress(mAdapterService, device));
+                                    getAdapterService().getByteBrEdrAddress(device));
                         }
                         mPanDevices.clear();
                         mIsTethering = false;
@@ -104,16 +103,27 @@ public class PanService extends ConnectableProfile {
                 }
             };
 
-    public PanService(AdapterService adapterService) {
-        this(adapterService, null, Looper.getMainLooper());
+    public PanService(
+            AdapterService adapterService,
+            BluetoothStorageManager storage,
+            UserManager userManager) {
+        this(adapterService, storage, userManager, Looper.getMainLooper(), null);
     }
 
     @VisibleForTesting
-    PanService(AdapterService adapterService, PanNativeInterface nativeInterface, Looper looper) {
-        super(BluetoothProfile.PAN, requireNonNull(adapterService));
+    PanService(
+            AdapterService adapterService,
+            BluetoothStorageManager storage,
+            UserManager userManager,
+            Looper looper,
+            PanNativeInterface nativeInterface) {
+        super(BluetoothProfile.PAN, adapterService, storage);
+
+        mUserManager = userManager;
+        mNativeCallback = new PanNativeCallback(adapterService, this);
         mNativeInterface =
-                requireNonNullElseGet(nativeInterface, () -> new PanNativeInterface(this));
-        mUserManager = requireNonNull(obtainSystemService(UserManager.class));
+                requireNonNullElseGet(
+                        nativeInterface, () -> new PanNativeInterface(mNativeCallback));
         mTetheringManager = requireNonNull(obtainSystemService(TetheringManager.class));
         mHandler = new PanServiceHandler(looper);
 
@@ -126,12 +136,12 @@ public class PanService extends ConnectableProfile {
             maxPanDevice = BLUETOOTH_MAX_PAN_CONNECTIONS;
         }
         mMaxPanDevices = maxPanDevice;
+        mTetherOn = storage.isTetheringOn();
 
         mNativeInterface.init();
 
-        mTetheringManager.registerTetheringEventCallback(
-                new HandlerExecutor(new Handler(Looper.getMainLooper())), mTetheringCallback);
-        setPanService(this);
+        mTetheringManager.registerTetheringEventCallback(mHandler::post, mTetheringCallback);
+        adapterService.registerBluetoothStateCallback(mHandler::post, this);
     }
 
     public static boolean isEnabled() {
@@ -140,27 +150,8 @@ public class PanService extends ConnectableProfile {
     }
 
     @Override
-    public IProfileServiceBinder initBinder() {
+    protected IProfileServiceBinder initBinder() {
         return new PanServiceBinder(this);
-    }
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized PanService getPanService() {
-        if (sPanService == null) {
-            Log.w(TAG, "getPanService(): service is null");
-            return null;
-        }
-        if (!sPanService.isAvailable()) {
-            Log.w(TAG, "getPanService(): service is not available ");
-            return null;
-        }
-        return sPanService;
-    }
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static synchronized void setPanService(PanService instance) {
-        Log.d(TAG, "setPanService(): set to: " + instance);
-        sPanService = instance;
     }
 
     @Override
@@ -173,10 +164,9 @@ public class PanService extends ConnectableProfile {
         } catch (IllegalStateException e) {
             Log.e(TAG, "cleanup(): failed to unregister tethering event callback");
         }
+        getAdapterService().unregisterBluetoothStateCallback(this);
         mNativeInterface.cleanup();
         mHandler.removeCallbacksAndMessages(null);
-
-        setPanService(null);
 
         int[] desiredStates = {STATE_CONNECTING, STATE_CONNECTED, STATE_DISCONNECTING};
         List<BluetoothDevice> devList = getDevicesMatchingConnectionStates(desiredStates);
@@ -196,6 +186,26 @@ public class PanService extends ConnectableProfile {
         mHandler.removeCallbacksAndMessages(null);
     }
 
+    @Override
+    public void onBluetoothStateChange(int prevState, int newState) {
+        if (newState != android.bluetooth.BluetoothAdapter.STATE_ON) {
+            return;
+        }
+        if (!mTetherOn) {
+            return;
+        }
+        Log.i(TAG, "Restoring Bluetooth tethering");
+        mTetheringManager.startTethering(
+                TetheringManager.TETHERING_BLUETOOTH,
+                mHandler::post,
+                new TetheringManager.StartTetheringCallback() {
+                    @Override
+                    public void onTetheringFailed(int error) {
+                        Log.e(TAG, "Failed to restore Bluetooth tethering: " + error);
+                    }
+                });
+    }
+
     private class PanServiceHandler extends Handler {
         PanServiceHandler(Looper looper) {
             super(looper);
@@ -207,7 +217,7 @@ public class PanService extends ConnectableProfile {
                 case MESSAGE_CONNECT -> {
                     BluetoothDevice connectDevice = (BluetoothDevice) msg.obj;
                     if (!mNativeInterface.connect(
-                            Utils.getByteBrEdrAddress(mAdapterService, connectDevice))) {
+                            getAdapterService().getByteBrEdrAddress(connectDevice))) {
                         handlePanDeviceStateChange(
                                 connectDevice,
                                 null,
@@ -225,7 +235,7 @@ public class PanService extends ConnectableProfile {
                 case MESSAGE_DISCONNECT -> {
                     BluetoothDevice disconnectDevice = (BluetoothDevice) msg.obj;
                     if (!mNativeInterface.disconnect(
-                            Utils.getByteBrEdrAddress(mAdapterService, disconnectDevice))) {
+                            getAdapterService().getByteBrEdrAddress(disconnectDevice))) {
                         handlePanDeviceStateChange(
                                 disconnectDevice,
                                 mPanIfName,
@@ -242,7 +252,7 @@ public class PanService extends ConnectableProfile {
                 }
                 case MESSAGE_CONNECT_STATE_CHANGED -> {
                     ConnectState cs = (ConnectState) msg.obj;
-                    final BluetoothDevice device = mAdapterService.getDeviceFromByte(cs.addr);
+                    final BluetoothDevice device = getAdapterService().getDeviceFromByte(cs.addr);
                     // TBD get iface from the msg
                     Log.d(TAG, "MESSAGE_CONNECT_STATE_CHANGED: " + device + " state: " + cs.state);
                     // It could be null if the connection up is coming when the
@@ -294,7 +304,6 @@ public class PanService extends ConnectableProfile {
     }
 
     public boolean isTetheringOn() {
-        // TODO(BT) have a variable marking the on/off state
         return mTetherOn;
     }
 
@@ -302,8 +311,7 @@ public class PanService extends ConnectableProfile {
             IBluetoothPanCallback callback, int id, int callerUid, boolean value) {
         Log.d(TAG, "setBluetoothTethering: " + value + ", mTetherOn: " + mTetherOn);
 
-        UserManager um = obtainSystemService(UserManager.class);
-        if (um.hasUserRestriction(UserManager.DISALLOW_CONFIG_TETHERING) && value) {
+        if (mUserManager.hasUserRestriction(UserManager.DISALLOW_CONFIG_TETHERING) && value) {
             throw new SecurityException("DISALLOW_CONFIG_TETHERING is enabled for this user.");
         }
         final String key = id + "/" + callerUid;
@@ -328,6 +336,7 @@ public class PanService extends ConnectableProfile {
         if (mTetherOn != value) {
             // drop any existing panu or pan-nap connection when changing the tethering state
             mTetherOn = value;
+            getStorage().setTetheringOn(value);
             List<BluetoothDevice> devList = getConnectedDevices();
             for (BluetoothDevice dev : devList) {
                 disconnect(dev);
@@ -336,7 +345,7 @@ public class PanService extends ConnectableProfile {
             intent.putExtra(
                     BluetoothPan.EXTRA_TETHERING_STATE,
                     mTetherOn ? BluetoothPan.TETHERING_STATE_ON : BluetoothPan.TETHERING_STATE_OFF);
-            sendBroadcast(intent, null, Utils.getTempBroadcastBundle());
+            sendBroadcast(intent, null, Util.getTempBroadcastBundle());
         }
     }
 
@@ -358,9 +367,7 @@ public class PanService extends ConnectableProfile {
     public boolean setConnectionPolicy(BluetoothDevice device, int connectionPolicy) {
         Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
 
-        if (!mAdapterService.setProfileConnectionPolicy(device, mProfileId, connectionPolicy)) {
-            return false;
-        }
+        getAdapterService().setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
         if (connectionPolicy == CONNECTION_POLICY_ALLOWED) {
             connect(device);
         } else if (connectionPolicy == CONNECTION_POLICY_FORBIDDEN) {
@@ -484,7 +491,7 @@ public class PanService extends ConnectableProfile {
                             "handlePanDeviceStateChange BT tethering is off/Local role"
                                     + " is PANU drop the connection");
                     mPanDevices.remove(device);
-                    mNativeInterface.disconnect(Utils.getByteBrEdrAddress(mAdapterService, device));
+                    mNativeInterface.disconnect(getAdapterService().getByteBrEdrAddress(device));
                     return;
                 }
                 Log.d(TAG, "handlePanDeviceStateChange LOCAL_NAP_ROLE:REMOTE_PANU_ROLE");
@@ -537,8 +544,8 @@ public class PanService extends ConnectableProfile {
             }
         }
 
-        mAdapterService.updateProfileConnectionAdapterProperties(
-                device, mProfileId, state, prevState);
+        getAdapterService()
+                .updateProfileConnectionAdapterProperties(device, getProfileId(), state, prevState);
 
         /* Notifying the connection state change of the profile before sending the intent for
         connection state change, as it was causing a race condition, with the UI not being

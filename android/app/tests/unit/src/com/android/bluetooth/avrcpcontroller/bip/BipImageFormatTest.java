@@ -18,7 +18,7 @@ package com.android.bluetooth.avrcpcontroller;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.testing.EqualsTester;
 
@@ -26,7 +26,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link BipImageFormat}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BipImageFormatTest {
     @Test
     public void testParseNative_requiredOnly() {
@@ -268,28 +268,8 @@ public class BipImageFormatTest {
     }
 
     @Test(expected = ParseException.class)
-    public void testParseNative_noEncoding() {
-        BipImageFormat.parseNative(null, "1024*960", "1048576");
-    }
-
-    @Test(expected = ParseException.class)
-    public void testParseNative_emptyEncoding() {
-        BipImageFormat.parseNative("", "1024*960", "1048576");
-    }
-
-    @Test(expected = ParseException.class)
-    public void testParseNative_badEncoding() {
-        BipImageFormat.parseNative("JIF", "1024*960", "1048576");
-    }
-
-    @Test(expected = ParseException.class)
     public void testParseNative_noPixel() {
         BipImageFormat.parseNative("JPEG", null, "1048576");
-    }
-
-    @Test(expected = ParseException.class)
-    public void testParseNative_emptyPixel() {
-        BipImageFormat.parseNative("JPEG", "", "1048576");
     }
 
     @Test(expected = ParseException.class)

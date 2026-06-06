@@ -18,15 +18,15 @@
 #include <gtest/gtest.h>
 
 #include "bta/include/bta_ras_api.h"
+#include "bta/mock/bta_gatt_api_mock.h"
 #include "bta/ras/ras_types.h"
-#include "bta/test/common/bta_gatt_api_mock.h"
 #include "bta_gatt_queue_mock.h"
 #include "btm_api_mock.h"
-#include "fake_osi.h"
 #include "include/hardware/bluetooth.h"
 #include "internal_include/stack_config.h"
 #include "log/include/bluetooth/log.h"
-#include "stack/btm/security_device_record.h"
+#include "osi/stub/stub_osi.h"
+#include "stack/btm/btm_device_record.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/main_thread.h"
 #include "test/mock/mock_main_shim_entry.h"
@@ -53,9 +53,9 @@ extern struct fake_osi_alarm_set_on_mloop fake_osi_alarm_set_on_mloop_;
 
 static const uint16_t kVendorSpecificCharacteristic16Bit1 = 0x5566;
 static const uint16_t kVendorSpecificCharacteristic16Bit2 = 0x5567;
-static const bluetooth::Uuid kVendorSpecificCharacteristic1 =
+static constexpr bluetooth::Uuid kVendorSpecificCharacteristic1 =
         bluetooth::Uuid::From16Bit(kVendorSpecificCharacteristic16Bit1);
-static const bluetooth::Uuid kVendorSpecificCharacteristic2 =
+static constexpr bluetooth::Uuid kVendorSpecificCharacteristic2 =
         bluetooth::Uuid::From16Bit(kVendorSpecificCharacteristic16Bit2);
 
 static uint16_t GetCharacteristicHandle(const bluetooth::Uuid& uuid) {
@@ -168,14 +168,13 @@ protected:
   }
 
   void DisconnectGatt() {
-    tBTA_GATTC p_data5;
-    tBTA_GATTC_CLOSE close_data;
-    close_data.remote_bda = test_address_;
-    close_data.conn_id = test_conn_id_;
-    close_data.status = GATT_SUCCESS;
-    close_data.reason = GATT_CONN_TIMEOUT;
-    p_data5.close = close_data;
-    captured_gatt_callback_(BTA_GATTC_CLOSE_EVT, &p_data5);
+    captured_gatt_callback_->p_close_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_,
+                                        BT_TRANSPORT_LE, GATT_CONN_TIMEOUT);
+  }
+
+  void SimulateNotification(uint16_t handle, const std::vector<uint8_t>& value) {
+    captured_gatt_callback_->p_notif_cb(test_conn_id_, test_address_, handle, value.size(),
+                                        value.data(), true, 0);
   }
 
   void InitRangingService() {
@@ -279,7 +278,7 @@ protected:
   }
   RawAddress test_address_;
   uint16_t test_conn_id_ = 0x0001;
-  tBTA_GATTC_CBACK* captured_gatt_callback_ = nullptr;
+  const tBTA_GATTC_CBACK* captured_gatt_callback_ = nullptr;
   NiceMock<bluetooth::manager::MockBtmInterface> btm_interface_;
   gatt::MockBtaGattInterface mock_gatt_interface_;
   MockRasClientCallbacks mock_ras_client_callbacks_;
@@ -290,49 +289,33 @@ class RasClientTest : public RasClientTestNoInit {
   void SetUp() override {
     RasClientTestNoInit::SetUp();
     // AppRegister should be triggered when Initialize
-    EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-            .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+    EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+            .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
+
     GetRasClient()->Initialize();
     ASSERT_NE(captured_gatt_callback_, nullptr);
     GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
 
     // Open should be triggered when connect
-    EXPECT_CALL(mock_gatt_interface_, Open(_, test_address_, BTM_BLE_DIRECT_CONNECTION, _))
-            .Times(1);
+    EXPECT_CALL(mock_gatt_interface_, Open(_, test_address_, BTM_BLE_OPPORTUNISTIC)).Times(1);
     GetRasClient()->Connect(test_address_);
 
-    // ServiceSearchRequest should be trigger after BTA_GATTC_OPEN_EVT
-    EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_, _)).Times(1);
-    tBTA_GATTC p_data;
-    tBTA_GATTC_OPEN open_event_data;
-    open_event_data.remote_bda = test_address_;
-    open_event_data.conn_id = test_conn_id_;
-    open_event_data.status = GATT_SUCCESS;
-    open_event_data.transport = BT_TRANSPORT_LE;
-    p_data.open = open_event_data;
-    captured_gatt_callback_(BTA_GATTC_OPEN_EVT, &p_data);
+    // ServiceSearchRequest should be trigger after p_open_cb
+    EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
+    captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_,
+                                       BT_TRANSPORT_LE, 240);
 
-    // GetServices should after BTA_GATTC_SEARCH_CMPL_EVT
+    // GetServices should after p_search_cmpl_cb
     EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
             .WillOnce(Return(&services_to_return_));
 
-    // ConfigureMTU should after be trigger BTA_GATTC_OPEN_EVT
+    // ConfigureMTU should after be trigger p_open_cb
     EXPECT_CALL(mock_gatt_interface_, ConfigureMTU(test_conn_id_, _)).Times(1);
-    tBTA_GATTC p_data2;
-    tBTA_GATTC_SEARCH_CMPL search_cmpl_event_data;
-    search_cmpl_event_data.conn_id = test_conn_id_;
-    p_data2.search_cmpl = search_cmpl_event_data;
-    captured_gatt_callback_(BTA_GATTC_SEARCH_CMPL_EVT, &p_data2);
+    captured_gatt_callback_->p_search_cmpl_cb(test_conn_id_, GATT_SUCCESS);
 
-    // OnMtuChangedFromClient should be triggered after receiving BTA_GATTC_CFG_MTU_EVT
+    // OnMtuChangedFromClient should be triggered after receiving p_cfg_mtu_cb
     EXPECT_CALL(mock_ras_client_callbacks_, OnMtuChangedFromClient(test_address_, 517)).Times(1);
-    tBTA_GATTC p_data3;
-    tBTA_GATTC_CFG_MTU config_mtu_data;
-    config_mtu_data.conn_id = test_conn_id_;
-    config_mtu_data.status = GATT_SUCCESS;
-    config_mtu_data.mtu = 517;
-    p_data3.cfg_mtu = config_mtu_data;
-    captured_gatt_callback_(BTA_GATTC_CFG_MTU_EVT, &p_data3);
+    captured_gatt_callback_->p_cfg_mtu_cb(test_conn_id_, GATT_SUCCESS, 517);
 
     // OnWriteVendorSpecificReplyComplete should be triggered after all vendor specific reply sent
     EXPECT_CALL(mock_ras_client_callbacks_, OnWriteVendorSpecificReplyComplete(test_address_, true))
@@ -341,7 +324,7 @@ class RasClientTest : public RasClientTestNoInit {
   }
 
   void TearDown() override {
-    // OnDisconnected should be triggered after receiving BTA_GATTC_CLOSE_EVT
+    // OnDisconnected should be triggered after receiving p_close_cb
     EXPECT_CALL(mock_ras_client_callbacks_,
                 OnDisconnected(test_address_, RasDisconnectReason::GATT_DISCONNECT))
             .Times(1);
@@ -350,86 +333,55 @@ class RasClientTest : public RasClientTestNoInit {
   }
 
 protected:
-  void SimulateNotification(uint16_t handle, const std::vector<uint8_t>& value) {
-    tBTA_GATTC p_data;
-    tBTA_GATTC_NOTIFY notify_data;
-    notify_data.conn_id = test_conn_id_;
-    notify_data.handle = handle;
-    notify_data.len = value.size();
-    std::copy(value.begin(), value.end(), notify_data.value);
-    p_data.notify = notify_data;
-    captured_gatt_callback_(BTA_GATTC_NOTIF_EVT, &p_data);
-  }
 };
 
 TEST_F(RasClientTestNoInit, InitializationSuccessful) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
   GetRasClient()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
 }
 
 TEST_F(RasClientTestNoInit, ConnectDisconnect) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
   GetRasClient()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
   GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
 
   // Open should be triggered when connect
-  EXPECT_CALL(mock_gatt_interface_, Open(_, test_address_, BTM_BLE_DIRECT_CONNECTION, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, Open(_, test_address_, BTM_BLE_OPPORTUNISTIC)).Times(1);
   GetRasClient()->Connect(test_address_);
 
-  // ServiceSearchRequest should be trigger after BTA_GATTC_OPEN_EVT
-  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_, _)).Times(1);
-  tBTA_GATTC p_data;
-  tBTA_GATTC_OPEN open_event_data;
-  open_event_data.remote_bda = test_address_;
-  open_event_data.conn_id = test_conn_id_;
-  open_event_data.status = GATT_SUCCESS;
-  open_event_data.transport = BT_TRANSPORT_LE;
-  p_data.open = open_event_data;
-  captured_gatt_callback_(BTA_GATTC_OPEN_EVT, &p_data);
+  // ServiceSearchRequest should be trigger after p_open_cb
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
+  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_, BT_TRANSPORT_LE,
+                                     240);
 
-  // GetServices should after BTA_GATTC_SEARCH_CMPL_EVT
+  // GetServices should after p_search_cmpl_cb
   EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
           .WillOnce(Return(&services_to_return_));
 
-  // ConfigureMTU should after be trigger BTA_GATTC_OPEN_EVT
+  // ConfigureMTU should after be trigger p_open_cb
   EXPECT_CALL(mock_gatt_interface_, ConfigureMTU(test_conn_id_, _)).Times(1);
-  tBTA_GATTC p_data2;
-  tBTA_GATTC_SEARCH_CMPL search_cmpl_event_data;
-  search_cmpl_event_data.conn_id = test_conn_id_;
-  p_data2.search_cmpl = search_cmpl_event_data;
-  captured_gatt_callback_(BTA_GATTC_SEARCH_CMPL_EVT, &p_data2);
+  captured_gatt_callback_->p_search_cmpl_cb(test_conn_id_, GATT_SUCCESS);
 
-  // OnMtuChangedFromClient should be triggered after receiving BTA_GATTC_CFG_MTU_EVT
+  // OnMtuChangedFromClient should be triggered after receiving p_cfg_mtu_cb
   EXPECT_CALL(mock_ras_client_callbacks_, OnMtuChangedFromClient(test_address_, 517)).Times(1);
-  tBTA_GATTC p_data3;
-  tBTA_GATTC_CFG_MTU config_mtu_data;
-  config_mtu_data.conn_id = test_conn_id_;
-  config_mtu_data.status = GATT_SUCCESS;
-  config_mtu_data.mtu = 517;
-  p_data3.cfg_mtu = config_mtu_data;
-  captured_gatt_callback_(BTA_GATTC_CFG_MTU_EVT, &p_data3);
+  captured_gatt_callback_->p_cfg_mtu_cb(test_conn_id_, GATT_SUCCESS, 517);
 
   // OnWriteVendorSpecificReplyComplete should be triggered after all vendor specific reply sent
   EXPECT_CALL(mock_ras_client_callbacks_, OnWriteVendorSpecificReplyComplete(test_address_, true))
           .Times(1);
   GetRasClient()->SendVendorSpecificReply(test_address_, vendor_specific_characteristics_);
 
-  // OnConnIntervalUpdated should be triggered after receiving BTA_GATTC_CONN_UPDATE_EVT
+  // OnConnIntervalUpdated should be triggered after receiving p_conn_update_cb
   EXPECT_CALL(mock_ras_client_callbacks_, OnConnIntervalUpdated(test_address_, 0x1111)).Times(1);
-  tBTA_GATTC p_data4;
-  tBTA_GATTC_CONN_UPDATE conn_update_data;
-  conn_update_data.conn_id = test_conn_id_;
-  conn_update_data.interval = 0x1111;
-  p_data4.conn_update = conn_update_data;
-  captured_gatt_callback_(BTA_GATTC_CONN_UPDATE_EVT, &p_data4);
+  captured_gatt_callback_->p_conn_update_cb(0, test_conn_id_, 0x1111, 0, 0, GATT_SUCCESS);
 
-  // OnDisconnected should be triggered after receiving BTA_GATTC_CLOSE_EVT
+  // OnDisconnected should be triggered after receiving p_close_cb
   EXPECT_CALL(mock_ras_client_callbacks_,
               OnDisconnected(test_address_, RasDisconnectReason::GATT_DISCONNECT))
           .Times(1);
@@ -439,40 +391,30 @@ TEST_F(RasClientTestNoInit, ConnectDisconnect) {
 
 TEST_F(RasClientTestNoInit, SetFirstSegmentTimeoutInLowPowerMode) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
   GetRasClient()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
   GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
 
   // Open should be triggered when connect
-  EXPECT_CALL(mock_gatt_interface_, Open(_, test_address_, BTM_BLE_DIRECT_CONNECTION, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, Open(_, test_address_, BTM_BLE_OPPORTUNISTIC)).Times(1);
   GetRasClient()->Connect(test_address_);
 
-  // ServiceSearchRequest should be trigger after BTA_GATTC_OPEN_EVT
-  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_, _)).Times(1);
-  tBTA_GATTC p_data;
-  tBTA_GATTC_OPEN open_event_data;
-  open_event_data.remote_bda = test_address_;
-  open_event_data.conn_id = test_conn_id_;
-  open_event_data.status = GATT_SUCCESS;
-  open_event_data.transport = BT_TRANSPORT_LE;
-  p_data.open = open_event_data;
-  captured_gatt_callback_(BTA_GATTC_OPEN_EVT, &p_data);
+  // ServiceSearchRequest should be trigger after p_open_cb
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
+  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_, BT_TRANSPORT_LE,
+                                     240);
 
-  // GetServices should after BTA_GATTC_SEARCH_CMPL_EVT
+  // GetServices should after p_search_cmpl_cb
   EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
           .WillOnce(Return(&services_to_return_));
 
-  tBTM_SEC_DEV_REC btm_sec_dev_rec;
-  btm_sec_dev_rec.conn_params.peripheral_latency = 2;
-  EXPECT_CALL(btm_interface_, FindDevice(_)).WillOnce(Return(&btm_sec_dev_rec));
+  BtmDevice btm_device;
+  btm_device.ppcp.peripheral_latency = 2;
+  EXPECT_CALL(btm_interface_, FindDevice(_)).WillOnce(Return(&btm_device));
 
-  tBTA_GATTC p_data2;
-  tBTA_GATTC_SEARCH_CMPL search_cmpl_event_data;
-  search_cmpl_event_data.conn_id = test_conn_id_;
-  p_data2.search_cmpl = search_cmpl_event_data;
-  captured_gatt_callback_(BTA_GATTC_SEARCH_CMPL_EVT, &p_data2);
+  captured_gatt_callback_->p_search_cmpl_cb(test_conn_id_, GATT_SUCCESS);
 
   EXPECT_EQ(fake_osi_alarm_set_on_mloop_.interval_ms, (uint64_t)10000);
 
@@ -483,20 +425,55 @@ TEST_F(RasClientTestNoInit, SetFirstSegmentTimeoutInLowPowerMode) {
   DisconnectGatt();
 }
 
+TEST_F(RasClientTestNoInit, OnGattNotification_BeforeServiceDiscovery) {
+  // AppRegister should be triggered when Initialize
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
+  GetRasClient()->Initialize();
+  ASSERT_NE(captured_gatt_callback_, nullptr);
+  GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
+
+  // Open should be triggered when connect
+  EXPECT_CALL(mock_gatt_interface_, Open(_, test_address_, BTM_BLE_OPPORTUNISTIC)).Times(1);
+  GetRasClient()->Connect(test_address_);
+
+  // EXPECT the ServiceSearchRequest to be called *immediately* by the p_open_cb handler.
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
+
+  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_, BT_TRANSPORT_LE,
+                                     240);
+
+  // 2. Simulate the p_notif_cb (the crash-causing event)
+  // This notification arrives BEFORE service discovery is complete.
+  // We expect OnRemoteData to NOT be called, and the client should not crash.
+  EXPECT_CALL(mock_ras_client_callbacks_, OnRemoteData(test_address_, _)).Times(0);
+
+  std::vector<uint8_t> data = {0x01, 0x02};
+  SimulateNotification(GetCharacteristicHandle(kRasRealTimeRangingDataCharacteristic), data);
+
+  // 3. Now, simulate the (delayed) service discovery completion
+  // This will assign tracker->service_
+  EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
+          .WillOnce(Return(&services_to_return_));
+  EXPECT_CALL(mock_gatt_interface_, ConfigureMTU(test_conn_id_, _)).Times(1);
+
+  captured_gatt_callback_->p_search_cmpl_cb(test_conn_id_, GATT_SUCCESS);
+
+  // 4. Clean up the connection
+  EXPECT_CALL(mock_ras_client_callbacks_,
+              OnDisconnected(test_address_, RasDisconnectReason::GATT_DISCONNECT))
+          .Times(1);
+  DisconnectGatt();
+}
+
 TEST_F(RasClientTest, OnConnIntervalUpdatedInvalid) {
   EXPECT_CALL(mock_ras_client_callbacks_, OnConnIntervalUpdated(test_address_, 0x1111))
           .Times(AtMost(1));
   // conn interval was not updated
-  tBTA_GATTC p_data;
-  tBTA_GATTC_CONN_UPDATE conn_update_data;
-  conn_update_data.conn_id = test_conn_id_;
-  conn_update_data.interval = 0x1111;
-  p_data.conn_update = conn_update_data;
-  captured_gatt_callback_(BTA_GATTC_CONN_UPDATE_EVT, &p_data);
-  captured_gatt_callback_(BTA_GATTC_CONN_UPDATE_EVT, &p_data);
+  captured_gatt_callback_->p_conn_update_cb(0, test_conn_id_, 0x1111, 0, 0, GATT_SUCCESS);
+  captured_gatt_callback_->p_conn_update_cb(0, test_conn_id_, 0x1111, 0, 0, GATT_SUCCESS);
   // no ongoing measurement, skip
-  p_data.conn_update.conn_id = test_conn_id_ + 1;
-  captured_gatt_callback_(BTA_GATTC_CONN_UPDATE_EVT, &p_data);
+  captured_gatt_callback_->p_conn_update_cb(0, test_conn_id_ + 1, 0x1111, 0, 0, GATT_SUCCESS);
 }
 
 TEST_F(RasClientTest, OnGattNotification_RealTimeRangingData) {

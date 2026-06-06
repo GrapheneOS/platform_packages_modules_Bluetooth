@@ -17,25 +17,24 @@
 #include <fuzzer/FuzzedDataProvider.h>
 
 #include <cstdint>
-#include <functional>
-#include <vector>
 
 #include "common/message_loop_thread.h"
 #include "hci/controller_mock.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/smp_api.h"
+#include "stack/mock/mock_stack_acl.h"
+#include "stack/mock/mock_stack_btm_dev.h"
+#include "stack/mock/mock_stack_l2cap_ble.h"
+#include "stack/mock/mock_stack_l2cap_interface.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
 #include "stack/smp/smp_int.h"
-#include "test/fake/fake_osi.h"
 #include "test/mock/mock_btif_config.h"
 #include "test/mock/mock_main_shim_entry.h"
-#include "test/mock/mock_stack_acl.h"
-#include "test/mock/mock_stack_btm_dev.h"
-#include "test/mock/mock_stack_l2cap_api.h"
-#include "test/mock/mock_stack_l2cap_ble.h"
-#include "test/mock/mock_stack_l2cap_interface.h"
 
+using ::testing::_;
 using ::testing::NiceMock;
 using ::testing::Unused;
 
@@ -47,8 +46,8 @@ namespace {
 
 #define SDP_DB_SIZE 0x10000
 
-constexpr RawAddress kDummyAddr({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
-constexpr RawAddress kDummyRemoteAddr({0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC});
+constexpr RawAddress kDummyAddr("11:22:33:44:55:66");
+constexpr RawAddress kDummyRemoteAddr("77:88:99:AA:BB:CC");
 
 // Set up default callback structure
 tL2CAP_FIXED_CHNL_REG fixed_chnl_reg = {
@@ -61,28 +60,32 @@ tL2CAP_FIXED_CHNL_REG fixed_chnl_br_reg = {
         .pL2CA_FixedData_Cb = [](uint16_t, const RawAddress&, BT_HDR*) {},
 };
 
-tBTM_SEC_DEV_REC dev_rec;
+BtmDevice btm_device;
 bool is_peripheral;
 
 class FakeBtStack {
   NiceMock<bluetooth::testing::stack::l2cap::Mock> mock_l2cap_interface;
+  NiceMock<MockSecurityClientInterface> mock_security_client_interface;
+  Octet16 default_octet16{};
 
 public:
   FakeBtStack() {
-    test::mock::stack_acl::BTM_ReadConnectionAddr.body =
-            [](const RawAddress& remote_bda, RawAddress& local_conn_addr,
-               tBLE_ADDR_TYPE* p_addr_type, bool ota_address) {
+    test::mock::stack_acl::SetInstance(&mock_stack_acl_);
+    ON_CALL(mock_stack_acl_, BTM_ReadConnectionAddr(_, _, _, _))
+            .WillByDefault([](const RawAddress& remote_bda, RawAddress& local_conn_addr,
+                              tBLE_ADDR_TYPE* p_addr_type, bool ota_address) {
               local_conn_addr = kDummyAddr;
               *p_addr_type = BLE_ADDR_PUBLIC;
-            };
-    test::mock::stack_acl::BTM_ReadRemoteConnectionAddr.body =
-            [](const RawAddress& pseudo_addr, RawAddress& conn_addr, tBLE_ADDR_TYPE* p_addr_type,
-               bool ota_address) {
+            });
+    ON_CALL(mock_stack_acl_, BTM_ReadRemoteConnectionAddr(_, _, _, _))
+            .WillByDefault([](const RawAddress& pseudo_addr, RawAddress& conn_addr,
+                              tBLE_ADDR_TYPE* p_addr_type, bool ota_address) {
               conn_addr = kDummyRemoteAddr;
               *p_addr_type = BLE_ADDR_PUBLIC;
               return true;
-            };
-    test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return &dev_rec; };
+            });
+    test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return &btm_device; };
+    test::mock::stack_btm_dev::btm_get_dev.body = [](const RawAddress&) { return &btm_device; };
 
     test::mock::stack_l2cap_ble::L2CA_GetBleConnRole.body = [](const RawAddress&) {
       return is_peripheral ? HCI_ROLE_PERIPHERAL : HCI_ROLE_CENTRAL;
@@ -112,6 +115,14 @@ public:
             });
     bluetooth::testing::stack::l2cap::set_interface(&mock_l2cap_interface);
 
+    ON_CALL(mock_security_client_interface, BTM_GetDeviceEncRoot)
+            .WillByDefault(testing::ReturnRef(default_octet16));
+    ON_CALL(mock_security_client_interface, BTM_GetDeviceIDRoot)
+            .WillByDefault(testing::ReturnRef(default_octet16));
+    ON_CALL(mock_security_client_interface, BTM_GetDeviceDHK)
+            .WillByDefault(testing::ReturnRef(default_octet16));
+    set_security_client_interface(mock_security_client_interface);
+
     bluetooth::hci::testing::mock_controller_ =
             std::make_unique<bluetooth::hci::testing::MockController>();
     ON_CALL(*bluetooth::hci::testing::mock_controller_, LeRand)
@@ -121,23 +132,32 @@ public:
     main_thread_ptr->StartUp();
   }
 
+  test::mock::stack_acl::MockStackAcl mock_stack_acl_;
+
   ~FakeBtStack() {
     // Shut down before deallocations to clear out any work to avoid use after frees.
     main_thread_ptr->ShutDown();
 
+    alarm_free(smp_cb.smp_rsp_timer_ent);
+    smp_cb.smp_rsp_timer_ent = nullptr;
+
     delete main_thread_ptr;
     main_thread_ptr = nullptr;
 
-    test::mock::stack_acl::BTM_ReadConnectionAddr = {};
-    test::mock::stack_acl::BTM_ReadRemoteConnectionAddr = {};
+    alarm_free(smp_cb.smp_rsp_timer_ent);
+    smp_cb.smp_rsp_timer_ent = nullptr;
+
+    test::mock::stack_acl::SetInstance(nullptr);
 
     test::mock::stack_btm_dev::btm_find_dev = {};
+    test::mock::stack_btm_dev::btm_get_dev = {};
 
     test::mock::stack_l2cap_ble::L2CA_GetBleConnRole = {};
 
     bluetooth::testing::stack::l2cap::reset_interface();
 
     bluetooth::hci::testing::mock_controller_.reset();
+    reset_mock_security_client_interface();
   }
 };
 
@@ -234,10 +254,6 @@ void Fuzz(const uint8_t* data, size_t size) {
 
   // Simulating disconnecting event
   chnl_reg->pL2CA_FixedConn_Cb(cid, kDummyAddr, false, 0, transport);
-
-  // Final cleanups to avoid memory leak
-  alarm_free(smp_cb.smp_rsp_timer_ent);
-  alarm_free(smp_cb.delayed_auth_timer_ent);
 }
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* Data, size_t Size) {

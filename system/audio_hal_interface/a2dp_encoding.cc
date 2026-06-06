@@ -33,11 +33,13 @@ std::string ahal_codec_configuration::ToString() const {
 
   std::format_to(out,
                  "ahal_codec_configuration: {{\n"
+                 "  codec_id: {{ {} }}\n"
                  "  codec_config: {{ {} }}\n"
                  "  peer_mtu: {}\n"
                  "  preferred_encoding_interval_us: {}\n"
                  "  codec_bitrate: {}\n",
-                 codec_config.ToString(), peer_mtu, preferred_encoding_interval_us, codec_bitrate);
+                 ::bluetooth::a2dp::CodecIdToString(codec_id), codec_config.ToString(), peer_mtu,
+                 preferred_encoding_interval_us, codec_bitrate);
 
   std::format_to(out, "  codec_specific_information_elements: [\n    ");
 
@@ -91,6 +93,15 @@ bool init(bluetooth::common::MessageLoopThread* message_loop,
     return hidl::a2dp::init(message_loop, stream_callbacks, offload_enabled);
   }
   return aidl::a2dp::init(message_loop, stream_callbacks, offload_enabled);
+}
+
+// Initialize BluetoothAudio HAL for decoding session
+bool init_decoder(bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks,
+                  bool offload_enabled) {
+  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
+    return aidl::a2dp::init_decoder(stream_callbacks, offload_enabled);
+  }
+  return false;
 }
 
 // Clean up BluetoothAudio HAL
@@ -154,6 +165,14 @@ size_t read(uint8_t* p_buf, uint32_t len) {
   return aidl::a2dp::read(p_buf, len);
 }
 
+// Clear the audio FMQ.
+void flush_source() {
+  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
+    return hidl::a2dp::flush_source();
+  }
+  return aidl::a2dp::flush_source();
+}
+
 // Update A2DP delay report to BluetoothAudio HAL
 void set_remote_delay(uint16_t delay_report) {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
@@ -168,15 +187,6 @@ void set_audio_low_latency_mode_allowed(bool allowed) {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
     aidl::a2dp::set_low_latency_mode_allowed(allowed);
   }
-}
-
-// Check if OPUS codec is supported
-bool is_opus_supported() {
-  // OPUS codec was added after HIDL HAL was frozen
-  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
-    return true;
-  }
-  return false;
 }
 
 namespace provider {
@@ -229,10 +239,11 @@ bool codec_info(btav_a2dp_codec_index_t codec_index, bluetooth::a2dp::CodecId* c
 std::optional<a2dp_configuration> get_a2dp_configuration(
         RawAddress peer_address, std::vector<a2dp_remote_capabilities> const& remote_seps,
         btav_a2dp_codec_config_t const& user_preferences,
-        ::bluetooth::a2dp::CodecId user_preferred_codec_id) {
+        std::optional<::bluetooth::a2dp::CodecId> user_preferred_codec_id, bool is_source) {
   return (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL)
-                 ? aidl::a2dp::provider::get_a2dp_configuration(
-                           peer_address, remote_seps, user_preferences, user_preferred_codec_id)
+                 ? aidl::a2dp::provider::get_a2dp_configuration(peer_address, remote_seps,
+                                                                user_preferences,
+                                                                user_preferred_codec_id, is_source)
                  : std::nullopt;
 }
 
@@ -259,6 +270,13 @@ std::optional<btav_a2dp_hal_provider_info_t> get_provider_info() {
   return (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL)
                  ? aidl::a2dp::get_provider_info()
                  : std::nullopt;
+}
+
+btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates() {
+  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
+    return aidl::a2dp::get_supported_pcm_sample_rates();
+  }
+  return hidl::a2dp::get_supported_pcm_sample_rates();
 }
 
 }  // namespace a2dp

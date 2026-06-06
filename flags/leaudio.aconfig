@@ -2,94 +2,141 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "leaudio_broadcast_monitor_source_sync_status"
-    is_exported: true
+    name: "leaudio_csis_handle_misconfigured_sets"
     namespace: "bluetooth"
-    description: "New APIs to improve broadcast source sync"
-    bug: "307406671"
-}
-
-flag {
-    name: "leaudio_broadcast_volume_control_for_connected_devices"
-    is_exported: true
-    namespace: "bluetooth"
-    description: "Allow volume control for connected devices"
-    bug: "307408418"
-}
-
-flag {
-    name: "metadata_api_inactive_audio_device_upon_connection"
-    is_exported: true
-    namespace: "bluetooth"
-    description: "API to set device as inactive audio device upon connection"
-    bug: "322387487"
-}
-
-flag {
-    name: "leaudio_multiple_vocs_instances_api"
-    is_exported: true
-    namespace: "bluetooth"
-    description: "Support multiple audio outputs for volume offset"
-    bug: "323156655"
-}
-
-flag {
-    name: "leaudio_mono_location_errata_api"
-    is_exported: true
-    namespace: "bluetooth"
-    description: "Add mono location as per Bluetooth Assigned Numbers to API"
-    bug: "372840605"
-}
-
-flag {
-    name: "leaudio_dynamic_direction_opening"
-    namespace: "bluetooth"
-    description: "Enable direction only when needed"
-    bug: "412540131"
+    description: "Disconnect CSIS from devices which has invalid SIRK"
+    bug: "478807871"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "le_ase_read_multiple_variable"
+    name: "leaudio_fix_update_available_context_type"
     namespace: "bluetooth"
-    description: "Use GATT read multiple variable length characteristic values"
-    bug: "352085435"
+    description: "Fix update available context type to java"
+    bug: "500312116"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "leaudio_set_codec_config_preference"
+    name: "leaudio_game_handling_fixes"
     namespace: "bluetooth"
-    description: "New apis to set codec config preference"
-    bug: "353909820"
+    description: "Various issues around Game"
+    bug: "506983888"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
 
 flag {
-    name: "metadata_api_microphone_for_call_enabled"
-    is_exported: true
+    name: "leaudio_handle_invalid_remote_behavior_on_ase_notifications"
     namespace: "bluetooth"
-    description: "API to get and set microphone for call enable status"
-    bug: "372395197"
+    description: "Improve handling invalid remote behavior on ASE notifications"
+    bug: "500740510"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
 
 flag {
-    name: "leaudio_broadcast_api_get_local_metadata"
-    is_exported: true
+    name: "leaudio_improve_state_machine_invalid_status"
     namespace: "bluetooth"
-    description: "API to get broadcast assistant local metadata"
-    bug: "375423982"
+    description: "Improve handling state machine internal invalid status"
+    bug: "447120781"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
 
 flag {
-    name: "leaudio_broadcast_api_manage_primary_group"
+    name: "leaudio_support_confirm_suspend"
+    namespace: "bluetooth"
+    description: "Add support for confirm suspend"
+    bug: "446634001"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_fix_resume_while_reconfiguration"
+    namespace: "bluetooth"
+    description: "Fix resume session during reconfiguration"
+    bug: "499227178"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_fix_qos_reconfiguration"
+    namespace: "bluetooth"
+    description: "Fix reconfiguration when one device is in QoS Configured state"
+    bug: "487260881"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_fix_reporting_csis_members"
+    namespace: "bluetooth"
+    description: "Fix reporting available set members to Application"
+    bug: "480026651"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_fix_clear_cises_in_the_cig"
+    namespace: "bluetooth"
+    description: "Improve operations around CIG, especially on the occasion of the controller issue."
+    bug: "465088801"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_fix_stop_stream_race"
+    namespace: "bluetooth"
+    description: "Fix race when resume is called just after stream release"
+    bug: "455775663"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_codec_id_support"
     is_exported: true
     namespace: "bluetooth"
-    description: "API to manage broadcast primary group"
-    bug: "375422410"
+    description: "Allow application to get any codec id along with vendor specific codecs information"
+    bug: "463280176"
+}
+
+flag {
+    name: "leaudio_software_bt_request_lock_fix"
+    namespace: "bluetooth"
+    description: "Fix minor locking issue"
+    bug: "446619006"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "csis_quirk_for_single_device_with_sirk_all_zeros"
+    namespace: "bluetooth"
+    description: "Allow LeAudio device with invalid CSIS when set size is 1 and sirk is ALL zeros"
+    bug: "447588233"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
 
 flag {
@@ -97,6 +144,26 @@ flag {
     namespace: "bluetooth"
     description: "Change how LE Audio profiles are configured and enabled"
     bug: "379178585"
+}
+
+flag {
+    name: "leaudio_game_detector"
+    namespace: "bluetooth"
+    description: "LeAudio starts detects game applications."
+    bug: "454841160"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_fix_allocation_in_codec_config"
+    namespace: "bluetooth"
+    description: "Fix not setting allocation LTV in CodecConfig for mono allocation"
+    bug: "454311602"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
 
 flag {
@@ -110,163 +177,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_add_opus_codec_type"
-    is_exported: true
-    namespace: "bluetooth"
-    description: "Add OPUS codec type"
-    bug: "380029892"
-}
-
-flag {
-    name: "leaudio_disable_broadcast_for_hap_device"
-    namespace: "bluetooth"
-    description: "Disable broadcast feature for HAP device"
-    bug: "391702876"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "do_not_hardcode_tmap_role_mask"
-    namespace: "bluetooth"
-    description: "When initializing TMAP role mask in LeAudioService, make it a function of enabled services"
-    bug: "399410612"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_use_aggressive_params"
-    namespace: "bluetooth"
-    description: "use aggressive parameters for LE Audio device"
-    bug: "400607635"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_broadcast_remove_sink_metadata_on_switch_to_local"
-    namespace: "bluetooth"
-    description: "Allow to remove sink metadata while switching to local broadcast"
-    bug: "404752913"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_broadcast_allow_monitoring_on_resume"
-    namespace: "bluetooth"
-    description: "Allow broadcast monitoring on resume from suspend"
-    bug: "404797794"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_fix_stop_reconfiguration_timeout"
-    namespace: "bluetooth"
-    description: "Fix for stop the reconfiguration timeout"
-    bug: "406570963"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_use_context_type_manager"
-    namespace: "bluetooth"
-    description: "Use brand new context type manager supporting bidirectional GAME use cases"
-    bug: "406589272"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-
-flag {
-    name: "dsa_use_codec_extensibility"
-    namespace: "bluetooth"
-    description: "Use the codec extensibility API for passing DSA parameters"
-    bug: "406747076"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_bis_sync_control"
-    namespace: "bluetooth"
-    description: "Allow to control BIS sync state from BASS service level"
-    bug: "407928525"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "le_audio_update_config_preference_to_hal"
-    namespace: "bluetooth"
-    description: "Send user set config preference to BT Audio HAL"
-    bug: "413225593"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_add_opus_hi_res_codec_type"
-    namespace: "bluetooth"
-    description: "Add OPUS codec type to LE Audio"
-    bug: "410516242"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_add_opus_hi_res_codec_type_api"
-    is_exported: true
-    namespace: "bluetooth"
-    description: "Add OPUS codec type to LE Audio API"
-    bug: "419699224"
-}
-
-flag {
-    name: "leaudio_dynamic_data_path_change"
-    namespace: "bluetooth"
-    description: "Change the data path dynamically"
-    bug: "414773442"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_do_not_set_autoconnecting_on_connected_device"
-    namespace: "bluetooth"
-    description: "When `autoConnect` triggers, do not set CONNECTING_AUTOCONNECT for device that is already in CONNECTED state."
-    bug: "407958032"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "dsa_configure_first_cis"
-    namespace: "bluetooth"
-    description: "Configure only the first CIS for DSA"
-    bug: "417561299"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_source_channel_map_classification"
     namespace: "bluetooth"
     description: "Uses channel classification from buds who synced with the phone's broadcast stream to determine the BIG channel map"
@@ -274,75 +184,451 @@ flag {
 }
 
 flag {
-    name: "leaudio_check_ecosystem_base_interval_support"
-    namespace: "bluetooth"
-    description: "Before sending Set Ecosystem Base Interval command, check that the controller actually supports it"
-    bug: "422626923"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_broadcast_fix_autonomous_source_adding"
-    namespace: "bluetooth"
-    description: "Improve handling of broadcast autonomous source adding"
-    bug: "422399972"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_connection_subrating"
-    namespace: "bluetooth"
-    description: "Support LE audio connection subrating to speed up the reconfiguration process"
-    bug: "423028406"
-}
-
-flag {
     name: "leaudio_peripheral_feature"
+    is_exported: true
     namespace: "bluetooth"
     description: "LE Audio peripheral feature"
     bug: "428719427"
 }
 
 flag {
-    name: "leaudio_broadcast_simplify_set_bcast_code"
+    name: "leaudio_peripheral_mcp_link_abstraction_layer"
     namespace: "bluetooth"
-    description: "Simplify the use of SET_BCAST_CODE"
-    bug: "434681485"
+    description: "Integration of MCP with MediaAudioServer abstraction layer"
+    bug: "483613067"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "leaudio_use_game_sonification_as_regular_sonification"
+    name: "leaudio_peripheral_vcp_link_abstraction_layer"
     namespace: "bluetooth"
-    description: "GAME sonifications will not impact on the main use case i.e. will not force context type change."
-    bug: "436171822"
+    description: "Integration of VCP renderer with abstraction layer"
+    bug: "485435442"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "leaudio_broadcast_config_data_path_before_set_iso_data_path"
+    name: "leaudio_peripheral_mcp_ccd_configuration"
     namespace: "bluetooth"
-    description: "Configure data path before setting ISO data path"
-    bug: "438088172"
+    description: "Discover and configure CCCD descriptors for Media Control Profile"
+    bug: "517812937"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "start_leaudio_subrate_for_active_set_only"
+    name: "leaudio_peripheral_otp_features"
     namespace: "bluetooth"
-    description: "Only start LE audio subrate for the active le audio set"
-    bug: "437449260"
+    description: "LE Audio peripheral OTP features"
+    bug: "514549507"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
+}
+
+flag {
+    name: "leaudio_improve_switching_le_audio_devices"
+    namespace: "bluetooth"
+    description: "Decreasing time when switching between leAudio devices"
+    bug: "438399588"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_always_use_group_size_to_check_audio_config"
+    namespace: "bluetooth"
+    description: "When checking support for audio configuration, take into account all the devices"
+    bug: "441436893"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_treat_empty_rs_explicitly"
+    namespace: "bluetooth"
+    description: "Treat remote source removal as a final state for broadcast assistant"
+    bug: "460351363"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_extend_audio_active_state"
+    namespace: "bluetooth"
+    description: "Add Audio Active State to BASE and parser for metadata"
+    bug: "463606623"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_always_use_background_scanner"
+    namespace: "bluetooth"
+    description: "Always use the scanner when trying to sync to a broadcaster"
+    bug: "467625545"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_stop_big_monitoring_based_on_bis_sync"
+    namespace: "bluetooth"
+    description: "Disable BIG monitoring when no BIS are selected to be synced to."
+    bug: "441243548"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_check_sync_advancement_on_remote_resume"
+    namespace: "bluetooth"
+    description: "Check broadcast sync advancement when detecting a remote resume"
+    bug: "467968060"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_always_clear_notified_flags"
+    namespace: "bluetooth"
+    description: "Clear notified flags on each start searching for sources"
+    bug: "484860097"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_always_use_peer_metadata_on_reconnect"
+    namespace: "bluetooth"
+    description: "Always use peer metadata on reconnect"
+    bug: "500622265"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_auto_switch_announcement"
+    namespace: "bluetooth"
+    description: "Automatic switching to broadcast audio upon announcement detection"
+    bug: "486932415"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_always_update_channel_selection"
+    namespace: "bluetooth"
+    description: "Always update channel selection from RS no matter its state"
+    bug: "500963968"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_sink_feature"
+    is_exported: true
+    namespace: "bluetooth"
+    description: "LE Audio Broadcast Sink Feature"
+    bug: "452247122"
+}
+
+flag {
+    name: "core_ipu_support"
+    namespace: "bluetooth"
+    description: "Update CIG/CIS parameter without destroying the group"
+    bug: "450606834"
+}
+
+flag {
+    name: "lea_asrc_rotate_burst_buffer"
+    namespace: "bluetooth"
+    description: "Use burst buffer with pool rotation"
+    bug: "453508454"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_sw_config_quality_logic"
+    namespace: "bluetooth"
+    description: "Improve broadcast config selection by using quality-based logic instead of context type"
+    bug: "450213446"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_bass_read_characteristics_after_encryption"
+    namespace: "bluetooth"
+    description: "Read Bass characteristics after encryption is established"
+    bug: "459915166"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_improve_configuration_caching"
+    namespace: "bluetooth"
+    description: "Improve configuration caching"
+    bug: "488302272"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_over_hdt_phy_api"
+    is_exported: true
+    namespace: "bluetooth"
+    description: "Configure LE Audio over HDT PHY API"
+    bug: "455581672"
+}
+
+flag {
+    name: "leaudio_cancel_open_with_direct_flag_when_connecting"
+    namespace: "bluetooth"
+    description: "Close gatt channel while it is connecting"
+    bug: "459264847"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "le_audio_use_highest_sample_rate_for_mic"
+    namespace: "bluetooth"
+    description: "Use highest sample rate available for mic in LE audio"
+    bug: "464457342"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_fix_stream_confirm_datapath_race"
+    namespace: "bluetooth"
+    description: "Fix race condition where incomplete data path blocks stream establishment confirmation"
+    bug: "462672161"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_hdt_control_path_improvements"
+    namespace: "bluetooth"
+    description: "Improve HDT control path for LE audio"
+    bug: "475014941"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_centralize_tmap"
+    namespace: "bluetooth"
+    description: "Make TMAP GATT service centralized for central and peripheral Bluetooth services"
+    bug: "477546285"
+}
+
+flag {
+    name: "leaudio_allowlist_refactor"
+    namespace: "bluetooth"
+    description: "Refactor LE Audio allowlist to increase device capacity"
+    bug: "477447231"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_source_channel_map_classification_improvement"
+    namespace: "bluetooth"
+    description: "Improve broadcast channel classification"
+    bug: "487242521"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_auracast_credential_extension"
+    namespace: "bluetooth"
+    description: "Extending Auracast credential sharing"
+    bug: "490092067"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "soft_leaudio_health_disable"
+    namespace: "bluetooth"
+    description: "Softly disable LE Audio upon health recommendation instead of setting policy to forbidden in storage"
+    bug: "494395176"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_peripheral_api_impl_improvement"
+    namespace: "bluetooth"
+    description: "LE Audio Peripheral API implementation improvements and fixes"
+    bug: "497685408"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_make_audio_manager_asynchronous_calls"
+    namespace: "bluetooth"
+    description: "Avoid multithread deadlocks due to group locking mechanism"
+    bug: "503237824"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_vap_multi_device_arbitration"
+    namespace: "bluetooth"
+    description: "Fix multi-device arbitration for VAP profile"
+    bug: "506585431"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_auracast_signal_resilience"
+    namespace: "bluetooth"
+    description: "Pause and resume Auracast when signal is lost and recovered"
+    bug: "504659952"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_auracast_entrypoints_feature"
+    namespace: "bluetooth"
+    description: "LE audio Auracast entrypoints feature"
+    bug: "507049968"
+}
+
+flag {
+    name: "leaudio_use_nonzero_sdu_interval"
+    namespace: "bluetooth"
+    description: "Send a non-reserved sdu_interval value for HCI_LE_Set_CIG_Parameters command"
+    bug: "508055931"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_vap_persistent_storage"
+    namespace: "bluetooth"
+    description: "Persistent storage for VAP profile"
+    bug: "508992511"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_health_status_allow_recommendations_change"
+    namespace: "bluetooth"
+    description: "Allow recommendation to change and send it a new one when it does"
+    bug: "510600752"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_health_status_introduce_internal_error_counter"
+    namespace: "bluetooth"
+    description: "Tracks internal failures in stream establishment"
+    bug: "510707203"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_auracast_live_mic_feature"
+    is_exported: true
+    namespace: "bluetooth"
+    description: "LE Audio Auracast live mic feature"
+    bug: "512326491"
+}
+
+flag {
+    name: "leaudio_peripheral_use_dedicated_hal_client"
+    namespace: "bluetooth"
+    description: "Use new dedicated Audio HAL client for LE Audio Peripheral"
+    bug: "508030803"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_peripheral_persistent_storage"
+    namespace: "bluetooth"
+    description: "Enable persistent storage and notification logic for LE Audio Peripheral attributes"
+    bug: "507340730"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_broadcast_source_program_info_update"
+    namespace: "bluetooth"
+    description: "Update Broadcast Source program info with stream title updates dynamically"
+    bug: "517053720"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_use_aidl_qos_and_phy_parameters"
+    namespace: "bluetooth"
+    description: "Use QoS and PHY configuration parameters provided by AIDL"
+    bug: "517912853"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "add_hearing_aid_class_of_device"
+    namespace: "bluetooth"
+    description: "Add AUDIO_VIDEO_HEARING_AID API Class of Device Type"
+    bug: "519418613"
 }

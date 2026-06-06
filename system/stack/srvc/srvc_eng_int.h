@@ -21,9 +21,9 @@
 
 #include <bluetooth/types/address.h>
 
-#include "gatt_api.h"
 #include "internal_include/bt_target.h"
-#include "srvc_api.h"
+#include "stack/include/gatt_api.h"
+#include "stack/include/srvc_api.h"
 
 #define SRVC_MAX_APPS GATT_MAX_APPS
 
@@ -49,14 +49,16 @@ typedef struct {
 /* service engine control block */
 typedef struct {
   tSRVC_CLCB clcb[SRVC_MAX_APPS]; /* connection link*/
-  tGATT_IF gatt_if;
+  AppId app_id;
   bool enabled;
 } tSRVC_ENG_CB;
 
 /* Global GATT data */
 extern tSRVC_ENG_CB srvc_eng_cb;
 
+tSRVC_CLCB* srvc_eng_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda);
 tSRVC_CLCB* srvc_eng_find_clcb_by_conn_id(tCONN_ID conn_id);
+tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda);
 
 void srvc_eng_release_channel(tCONN_ID conn_id);
 bool srvc_eng_request_channel(const RawAddress& remote_bda, uint8_t srvc_id);

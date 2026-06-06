@@ -24,24 +24,24 @@
 #ifdef __ANDROID__
 #include <cutils/trace.h>
 #endif  // __ANDROID__
+#include <bluetooth/types/string_helpers.h>
 #include <sys/stat.h>
 
 #include <algorithm>
 #include <bitset>
 #include <chrono>
-#include <filesystem>
 #include <sstream>
 
 #include "common/circular_buffer.h"
-#include "common/strings.h"
 #include "hal/snoop_logger_common.h"
 #ifdef __ANDROID__
 #include "hal/snoop_logger_tracing.h"
 #endif  // __ANDROID__
+#include <bluetooth/sysprop.h>
+
 #include "hci/hci_packets.h"
 #include "os/files.h"
 #include "os/parameter_provider.h"
-#include "os/system_properties.h"
 
 #ifdef USE_FAKE_TIMERS
 #include "os/fake_timer/fake_timerfd.h"
@@ -51,28 +51,10 @@ using bluetooth::os::fake_timer::fake_timerfd_get_clock;
 namespace bluetooth {
 namespace hal {
 
-namespace {
-
-bool is_debug_build() {
-#ifdef TARGET_FLOSS
-  return false;  // Floss is not debuggable and has a nullopt build type.
-#else
-  return os::GetSystemProperty(SnoopLogger::kRoBuildType) != "user";
-#endif
-}
-
-}  // namespace
-
 static std::string GetBtSnoopMode() {
-  // Default mode is FILTERED on userdebug/eng build, DISABLED on user build.
-  // In userdebug/eng build, it can also be overwritten by modifying the global setting
-  std::string btsnoop_mode = SnoopLogger::kBtSnoopLogModeDisabled;
-  if (is_debug_build()) {
-    btsnoop_mode = os::GetSystemProperty(SnoopLogger::kBtSnoopDefaultLogModeProperty)
-                           .value_or(SnoopLogger::kBtSnoopLogModeFiltered);
-  }
-
-  btsnoop_mode = os::GetSystemProperty(SnoopLogger::kBtSnoopLogModeProperty).value_or(btsnoop_mode);
+  // See BluetoothService.kt for logic around default mode
+  std::string btsnoop_mode = os::GetSystemProperty(SnoopLogger::kBtSnoopLogModeProperty)
+                                     .value_or(SnoopLogger::kBtSnoopLogModeDisabled);
 
   // Only allow a subset of values:
   if (!(btsnoop_mode == SnoopLogger::kBtSnoopLogModeDisabled ||
@@ -133,7 +115,7 @@ void ProfilesFilter::SetupProfilesFilter(bool pbap_filtered, bool map_filtered) 
   }
   setup_done_flag = true;
 
-  log::debug("SetupProfilesFilter: pbap={}, map={}", pbap_filtered, map_filtered);
+  log::info("SetupProfilesFilter: pbap={}, map={}", pbap_filtered, map_filtered);
 
   for (int i = 0; i < FILTER_PROFILE_MAX; i++) {
     profiles[i].type = (profile_type_t)i;
@@ -207,8 +189,8 @@ void ProfilesFilter::ProfileL2capOpen(profile_type_t profile, uint16_t lcid, uin
   if (profiles[profile].l2cap_opened == true) {
     log::debug("l2cap for {} was already opened. Override it", profile);
   }
-  log::debug("lcid:={}, rcid={}, psm={}, flow_ext={}, filter profile={}", lcid, rcid, psm, flow_ext,
-             ProfilesFilter::ProfileToString(profile));
+  log::info("lcid:={}, rcid={}, psm={}, flow_ext={}, filter profile={}", lcid, rcid, psm, flow_ext,
+            ProfilesFilter::ProfileToString(profile));
   profiles[profile].lcid = lcid;
   profiles[profile].rcid = rcid;
   profiles[profile].psm = psm;
@@ -228,10 +210,10 @@ void ProfilesFilter::ProfileL2capClose(profile_type_t profile) {
 void ProfilesFilter::ProfileRfcommOpen(profile_type_t profile, uint16_t lcid, uint8_t dlci,
                                        uint16_t uuid, bool flow_ext) {
   if (profiles[profile].rfcomm_opened == true) {
-    log::debug("rfcomm for {} was already opened. Override it", profile);
+    log::verbose("rfcomm for {} was already opened. Override it", profile);
   }
-  log::debug("lcid:={}, dlci={}, uuid={}, flow_ext={}, filter profile={}", lcid, dlci, uuid,
-             flow_ext, ProfilesFilter::ProfileToString(profile));
+  log::info("lcid:={}, dlci={}, uuid={}, flow_ext={}, filter profile={}", lcid, dlci, uuid,
+            flow_ext, ProfilesFilter::ProfileToString(profile));
   profiles[profile].rfcomm_uuid = uuid;
   profiles[profile].scn = (dlci >> 1);
   profiles[profile].flow_ext_rfcomm = flow_ext;
@@ -256,7 +238,7 @@ bool ProfilesFilter::IsRfcommChannel(bool local, uint16_t cid) {
 void ProfilesFilter::PrintProfilesConfig() {
   for (int i = 0; i < FILTER_PROFILE_MAX; i++) {
     if (profiles[i].enabled) {
-      log::debug(
+      log::verbose(
               "\ntype: {}\nenabled: {}, l2cap_opened: {}, rfcomm_opened: {}\nflow_ext_l2cap: {}, "
               "flow_ext_rfcomm: {}\nlcid: {}, rcid: {}, rfcomm_uuid: {}, psm: {}\nscn: {}\n",
               ProfilesFilter::ProfileToString(profiles[i].type), profiles[i].enabled,
@@ -328,7 +310,7 @@ constexpr size_t kDefaultBtSnoopMaxPacketsPerFile = 0xffff;
 // We restrict the maximum packet size to 150 bytes
 constexpr size_t kDefaultBtSnoozMaxBytesPerPacket = 150;
 constexpr size_t kDefaultBtSnoozMaxPayloadBytesPerPacket =
-        kDefaultBtSnoozMaxBytesPerPacket - sizeof(SnoopLogger::PacketHeaderType);
+        kDefaultBtSnoozMaxBytesPerPacket - sizeof(SnoopLoggerFile::PacketHeaderType);
 
 using namespace std::chrono_literals;
 constexpr std::chrono::hours kBtSnoozLogLifeTime = 12h;
@@ -352,52 +334,9 @@ const uint32_t magic_pat_len = strlen(payload_fill_magic);
 const uint32_t cpbr_pat_len = strlen(cpbr_pattern);
 const uint32_t clcc_pat_len = strlen(clcc_pattern);
 
-std::string get_btsnoop_log_path(std::string log_dir, bool filtered) {
-  if (filtered) {
-    log_dir.append(".filtered");
-  }
-  return log_dir;
-}
-
-std::string get_last_log_path(std::string log_file_path) { return log_file_path.append(".last"); }
-
-#ifdef __ANDROID__
-static bool create_log_directories() {
-  std::filesystem::path default_path = os::ParameterProvider::SnoopLogFilePath();
-  std::filesystem::path default_dir_path = default_path.parent_path();
-
-  if (std::filesystem::exists(default_dir_path)) {
-    log::info("Directory {} already exists", default_dir_path.string());
-    return true;
-  }
-
-  log::info("Creating directory: {}", default_dir_path.string());
-  return std::filesystem::create_directories(default_dir_path);
-}
-#endif  // __ANDROID__
-
-void delete_btsnoop_files(const std::string& log_path) {
-  log::info("Deleting logs if they exist");
-  if (os::FileExists(log_path)) {
-    if (!os::RemoveFile(log_path)) {
-      log::error("Failed to remove main log file at \"{}\"", log_path);
-    }
-  } else {
-    log::info("Main log file does not exist at \"{}\"", log_path);
-  }
-  auto last_log_path = get_last_log_path(log_path);
-  if (os::FileExists(last_log_path)) {
-    if (!os::RemoveFile(last_log_path)) {
-      log::error("Failed to remove last log file at \"{}\"", log_path);
-    }
-  } else {
-    log::info("Last log file does not exist at \"{}\"", log_path);
-  }
-}
-
-void delete_old_btsnooz_files(const std::string& log_path,
+void delete_old_btsnooz_files(const std::filesystem::path& log_path,
                               const std::chrono::milliseconds log_life_time) {
-  auto opt_created_ts = os::FileCreatedTime(log_path);
+  auto opt_created_ts = os::FileCreatedTime(log_path.string());
   if (!opt_created_ts) {
     return;
   }
@@ -413,7 +352,7 @@ void delete_old_btsnooz_files(const std::string& log_path,
   auto diff = duration_cast<milliseconds>(current_tp - created_tp);
   if (diff >= log_life_time) {
 #endif
-    delete_btsnoop_files(log_path);
+    SnoopLoggerFile::DeleteBtsnoozFiles(log_path.parent_path());
   }
 }
 
@@ -485,9 +424,8 @@ size_t get_btsnooz_packet_length_to_write(const HciPacket& packet, SnoopLogger::
 const std::string SnoopLogger::kBtSnoopMaxPacketsPerFileProperty = "persist.bluetooth.btsnoopsize";
 const std::string SnoopLogger::kRoBuildType = "ro.build.type";
 const std::string SnoopLogger::kBtSnoopLogModeProperty = "persist.bluetooth.btsnooplogmode";
-const std::string SnoopLogger::kBtSnoopDefaultLogModeProperty =
-        "persist.bluetooth.btsnoopdefaultmode";
-const std::string SnoopLogger::kBtSnoopLogPersists = "persist.bluetooth.btsnooplogpersists";
+const std::string SnoopLogger::kBtSnoopSocketEnabledProperty =
+        "persist.bluetooth.btsnoopsocket.enabled";
 // Truncates ACL packets (non-fragment) to fixed (MAX_HCI_ACL_LEN) number of bytes
 const std::string SnoopLogger::kBtSnoopLogFilterHeadersProperty =
         "persist.bluetooth.snooplogfilter.headers.enabled";
@@ -527,82 +465,81 @@ const size_t SnoopLogger::PACKET_TYPE_LENGTH = 1;
 const size_t SnoopLogger::MAX_HCI_ACL_LEN = 14;
 const uint32_t SnoopLogger::L2CAP_HEADER_SIZE = 8;
 
-SnoopLogger::SnoopLogger(os::Handler* handler)
-    : SnoopLogger(handler, os::ParameterProvider::SnoopLogFilePath(),
-                  os::ParameterProvider::SnoozLogFilePath(), GetMaxPacketsPerFile(),
-                  GetMaxPacketsPerBuffer(), GetBtSnoopMode(), IsQualcommDebugLogEnabled(),
-                  kBtSnoozLogLifeTime, kBtSnoozLogDeleteRepeatingAlarmInterval,
-                  IsBtSnoopLogPersisted()) {}
+// Create the snoop logger socket listening on the provided host and port.
+// The constructor will check if the socket is enabled with the dedicated system property.
+static std::unique_ptr<SnoopLoggerSocketInterface> CreateSnoopLoggerSocket(int host, int port) {
+  // Cf b/375056207: The snoop logger socket is additionally controlled by a separate system
+  // property to ensure that security tests are not impacted by previous test execution. Security
+  // tests should not toggle system properties as it would defeat the purpose (check the default
+  // device configuration).
+  auto btsnoop_mode = GetBtSnoopMode();
+  auto btsnoop_socket_enabled =
+          os::GetSystemPropertyBool(SnoopLogger::kBtSnoopSocketEnabledProperty, false);
 
-SnoopLogger::SnoopLogger(os::Handler* handler, std::string snoop_log_path,
-                         std::string snooz_log_path, size_t max_packets_per_file,
+  if (btsnoop_mode == SnoopLogger::kBtSnoopLogModeDisabled ||
+      btsnoop_mode == SnoopLogger::kBtSnoopLogModeKernel || !btsnoop_socket_enabled) {
+    return nullptr;
+  }
+
+  auto socket = std::make_unique<SnoopLoggerSocketThread>(host, port);
+  auto status = socket->Start();
+  status.wait();
+
+  if (!status.get()) {
+    socket->Stop();
+    return nullptr;
+  }
+
+  return socket;
+}
+
+SnoopLogger::SnoopLogger(os::Handler* handler)
+    : SnoopLogger(handler,
+                  CreateSnoopLoggerSocket(SnoopLoggerSocket::kLocalHost,
+                                          SnoopLoggerSocket::kDefaultPort),
+                  os::ParameterProvider::SnoopLogDirPath(), GetMaxPacketsPerFile(),
+                  GetMaxPacketsPerBuffer(), GetBtSnoopMode(), IsQualcommDebugLogEnabled(),
+                  kBtSnoozLogLifeTime, kBtSnoozLogDeleteRepeatingAlarmInterval) {}
+
+SnoopLogger::SnoopLogger(os::Handler* handler, std::unique_ptr<SnoopLoggerSocketInterface> socket,
+                         std::string snoop_dir_path, size_t max_packets_per_file,
                          size_t max_packets_per_buffer, const std::string& btsnoop_mode,
                          bool qualcomm_debug_log_enabled,
                          const std::chrono::milliseconds snooz_log_life_time,
-                         const std::chrono::milliseconds snooz_log_delete_alarm_interval,
-                         bool snoop_log_persists, int port)
+                         const std::chrono::milliseconds snooz_log_delete_alarm_interval)
     : handler_(handler),
       btsnoop_mode_(btsnoop_mode),
-      snoop_log_path_(std::move(snoop_log_path)),
-      snooz_log_path_(std::move(snooz_log_path)),
-      max_packets_per_file_(max_packets_per_file),
+      snooz_dir_path_(snoop_dir_path),
       btsnooz_buffer_(max_packets_per_buffer),
       qualcomm_debug_log_enabled_(qualcomm_debug_log_enabled),
       snooz_log_life_time_(snooz_log_life_time),
       snooz_log_delete_alarm_interval_(snooz_log_delete_alarm_interval),
-      snoop_log_persists(snoop_log_persists),
-      port_(port) {
+      btsnoop_socket_(std::move(socket)) {
   if (btsnoop_mode_ == kBtSnoopLogModeFiltered) {
     log::info("Snoop Logs filtered mode enabled");
     EnableFilters();
-    // delete unfiltered logs
-    delete_btsnoop_files(get_btsnoop_log_path(snoop_log_path_, false));
-    // delete snooz logs
-    delete_btsnoop_files(snooz_log_path_);
+    // delete unfiltered and snooz logs
+    SnoopLoggerFile::DeleteBtsnoopFiles(snoop_dir_path, false);
+    SnoopLoggerFile::DeleteBtsnoozFiles(snoop_dir_path);
   } else if (btsnoop_mode_ == kBtSnoopLogModeFull) {
     log::info("Snoop Logs full mode enabled");
-    if (!snoop_log_persists) {
-      // delete filtered logs
-      delete_btsnoop_files(get_btsnoop_log_path(snoop_log_path_, true));
-      // delete snooz logs
-      delete_btsnoop_files(snooz_log_path_);
-    }
+    // delete both filtered and snooz logs
+    SnoopLoggerFile::DeleteBtsnoopFiles(snoop_dir_path, true);
+    SnoopLoggerFile::DeleteBtsnoozFiles(snoop_dir_path);
   } else {
     log::info("Snoop Logs disabled");
     // delete both filtered and unfiltered logs
-    delete_btsnoop_files(get_btsnoop_log_path(snoop_log_path_, true));
-    delete_btsnoop_files(get_btsnoop_log_path(snoop_log_path_, false));
+    SnoopLoggerFile::DeleteBtsnoopFiles(snoop_dir_path, true);
+    SnoopLoggerFile::DeleteBtsnoopFiles(snoop_dir_path, false);
   }
-
-  snoop_logger_socket_thread_ = nullptr;
-  socket_ = nullptr;
-  // Add ".filtered" extension if necessary
-  snoop_log_path_ = get_btsnoop_log_path(snoop_log_path_, btsnoop_mode_ == kBtSnoopLogModeFiltered);
 
   std::lock_guard<std::recursive_mutex> lock(file_mutex_);
   if (btsnoop_mode_ != kBtSnoopLogModeDisabled && btsnoop_mode_ != kBtSnoopLogModeKernel) {
-    OpenNextSnoopLogFile();
+    btsnoop_file_ = std::make_unique<SnoopLoggerFile>(
+            snoop_dir_path, btsnoop_mode_ == kBtSnoopLogModeFiltered, max_packets_per_file);
 
     if (btsnoop_mode_ == kBtSnoopLogModeFiltered) {
       EnableFilters();
-    }
-
-    if (is_debug_build()) {
-      // Cf b/375056207: The implementation must pass a security review
-      // in order to enable the snoop logger socket in user builds.
-      auto snoop_logger_socket = std::make_unique<SnoopLoggerSocket>(
-              &syscall_if, SnoopLoggerSocket::kLocalHost, port_);
-      snoop_logger_socket_thread_ =
-              std::make_unique<SnoopLoggerSocketThread>(std::move(snoop_logger_socket));
-      auto thread_started_future = snoop_logger_socket_thread_->Start();
-      thread_started_future.wait();
-      if (thread_started_future.get()) {
-        RegisterSocket(snoop_logger_socket_thread_.get());
-      } else {
-        snoop_logger_socket_thread_->Stop();
-        snoop_logger_socket_thread_.reset();
-        snoop_logger_socket_thread_ = nullptr;
-      }
     }
   }
 
@@ -611,64 +548,16 @@ SnoopLogger::SnoopLogger(os::Handler* handler, std::string snoop_log_path,
 #endif  // __ANDROID__
 
   alarm_ = std::make_unique<os::RepeatingAlarm>(&handler_->thread());
-  alarm_->Schedule(common::Bind(&delete_old_btsnooz_files, snooz_log_path_, snooz_log_life_time_),
-                   snooz_log_delete_alarm_interval_);
+  std::string snooz_log_path =
+          SnoopLoggerFile::AssembleFileName(snooz_dir_path_, true, false, false);
+  alarm_->Schedule(
+          common::Bind(&delete_old_btsnooz_files, std::move(snooz_log_path), snooz_log_life_time_),
+          snooz_log_delete_alarm_interval_);
 
   log::verbose("SnoopLogger module started !!");
 }
 
 os::Handler* SnoopLogger::GetHandler() { return handler_; }
-
-void SnoopLogger::CloseCurrentSnoopLogFile() {
-  std::lock_guard<std::recursive_mutex> lock(file_mutex_);
-  if (btsnoop_ostream_.is_open()) {
-    btsnoop_ostream_.flush();
-    btsnoop_ostream_.close();
-  }
-  packet_counter_ = 0;
-}
-
-void SnoopLogger::OpenNextSnoopLogFile() {
-  std::lock_guard<std::recursive_mutex> lock(file_mutex_);
-  CloseCurrentSnoopLogFile();
-
-  auto last_file_path = get_last_log_path(snoop_log_path_);
-
-#ifdef __ANDROID__
-  if (!create_log_directories()) {
-    log::error("Could not recreate log directory");
-  }
-#endif  // __ANDROID__
-
-  if (os::FileExists(snoop_log_path_)) {
-    if (!os::RenameFile(snoop_log_path_, last_file_path)) {
-      log::error("Unabled to rename existing snoop log from \"{}\" to \"{}\"", snoop_log_path_,
-                 last_file_path);
-    }
-  } else {
-    log::info("Previous log file \"{}\" does not exist, skip renaming", snoop_log_path_);
-  }
-
-  mode_t prevmask = umask(0);
-  // do not use std::ios::app as we want override the existing file
-  btsnoop_ostream_.open(snoop_log_path_, std::ios::binary | std::ios::out);
-#ifdef USE_FAKE_TIMERS
-  file_creation_time = fake_timerfd_get_clock();
-#endif
-  if (!btsnoop_ostream_.good()) {
-    log::fatal("Unable to open snoop log at \"{}\", error: \"{}\"", snoop_log_path_,
-               strerror(errno));
-  }
-  umask(prevmask);
-  if (!btsnoop_ostream_.write(reinterpret_cast<const char*>(&SnoopLoggerCommon::kBtSnoopFileHeader),
-                              sizeof(SnoopLoggerCommon::FileHeaderType))) {
-    log::fatal("Unable to write file header to \"{}\", error: \"{}\"", snoop_log_path_,
-               strerror(errno));
-  }
-  if (!btsnoop_ostream_.flush()) {
-    log::error("Failed to flush, error: \"{}\"", strerror(errno));
-  }
-}
 
 void SnoopLogger::EnableFilters() {
   std::lock_guard<std::mutex> lock(snoop_log_filters_mutex);
@@ -775,8 +664,8 @@ uint32_t SnoopLogger::PayloadStrip(profile_type_t current_profile, uint8_t* pack
                                    uint32_t hdr_len, uint32_t pl_len) {
   uint32_t len = 0;
   std::string profile_filter_mode = "";
-  log::debug("current_profile={}, hdr len={}, total len={}",
-             ProfilesFilter::ProfileToString(current_profile), hdr_len, pl_len);
+  log::info("current_profile={}, hdr len={}, total len={}",
+            ProfilesFilter::ProfileToString(current_profile), hdr_len, pl_len);
   std::lock_guard<std::mutex> lock(snoop_log_filters_mutex);
   switch (current_profile) {
     case FILTER_PROFILE_PBAP:
@@ -968,8 +857,8 @@ void SnoopLogger::AcceptlistL2capChannel(uint16_t conn_handle, uint16_t local_ci
     return;
   }
 
-  log::debug("Acceptlisting l2cap channel: conn_handle={}, local cid={}, remote cid={}",
-             conn_handle, local_cid, remote_cid);
+  log::info("Acceptlisting l2cap channel: conn_handle={}, local cid={}, remote cid={}", conn_handle,
+            local_cid, remote_cid);
   std::lock_guard<std::mutex> lock(filter_tracker_list_mutex);
 
   // This will create the entry if there is no associated filter with the
@@ -983,7 +872,7 @@ void SnoopLogger::AcceptlistRfcommDlci(uint16_t conn_handle, uint16_t local_cid,
     return;
   }
 
-  log::debug("Acceptlisting rfcomm channel: local cid={}, dlci={}", local_cid, dlci);
+  log::info("Acceptlisting rfcomm channel: local cid={}, dlci={}", local_cid, dlci);
   std::lock_guard<std::mutex> lock(filter_tracker_list_mutex);
 
   filter_tracker_list[conn_handle].AddRfcommDlci(dlci);
@@ -996,8 +885,8 @@ void SnoopLogger::AddRfcommL2capChannel(uint16_t conn_handle, uint16_t local_cid
     return;
   }
 
-  log::debug("Rfcomm data going over l2cap channel: conn_handle={} local cid={} remote cid={}",
-             conn_handle, local_cid, remote_cid);
+  log::info("Rfcomm data going over l2cap channel: conn_handle={} local cid={} remote cid={}",
+            conn_handle, local_cid, remote_cid);
   std::lock_guard<std::mutex> lock(filter_tracker_list_mutex);
 
   filter_tracker_list[conn_handle].SetRfcommCid(local_cid, remote_cid);
@@ -1011,8 +900,8 @@ void SnoopLogger::ClearL2capAcceptlist(uint16_t conn_handle, uint16_t local_cid,
     return;
   }
 
-  log::debug("Clearing acceptlist from l2cap channel. conn_handle={} local cid={} remote cid={}",
-             conn_handle, local_cid, remote_cid);
+  log::info("Clearing acceptlist from l2cap channel. conn_handle={} local cid={} remote cid={}",
+            conn_handle, local_cid, remote_cid);
   std::lock_guard<std::mutex> lock(filter_tracker_list_mutex);
 
   filter_tracker_list[conn_handle].RemoveL2capCid(local_cid, remote_cid);
@@ -1194,7 +1083,7 @@ void SnoopLogger::SetL2capChannelClose(uint16_t handle, uint16_t local_cid, uint
 }
 
 void SnoopLogger::FilterCapturedPacket(HciPacket& packet, Direction direction, PacketType type,
-                                       uint32_t& length, PacketHeaderType header) {
+                                       uint32_t& length, SnoopLoggerFile::PacketHeaderType header) {
   if (btsnoop_mode_ != kBtSnoopLogModeFiltered || type != PacketType::ACL) {
     return;
   }
@@ -1238,13 +1127,17 @@ void SnoopLogger::FilterCapturedPacket(HciPacket& packet, Direction direction, P
 
 void SnoopLogger::Capture(const HciPacket& immutable_packet, Direction direction, PacketType type) {
   //// TODO(b/335520123) update FilterCapture to stop modifying packets ////
-  HciPacket mutable_packet(immutable_packet);
-  HciPacket& packet = mutable_packet;
-  //////////////////////////////////////////////////////////////////////////
+  auto timestamp = std::chrono::system_clock::now();
+  HciPacket packet_copy(immutable_packet);
+  handler_->CallOn(this, &SnoopLogger::CaptureImpl, std::move(packet_copy), direction, type,
+                   timestamp);
+}
 
-  uint64_t timestamp_us = std::chrono::duration_cast<std::chrono::microseconds>(
-                                  std::chrono::system_clock::now().time_since_epoch())
-                                  .count();
+void SnoopLogger::CaptureImpl(HciPacket packet, Direction direction, PacketType type,
+                              std::chrono::system_clock::time_point timestamp) {
+  uint64_t timestamp_us =
+          std::chrono::duration_cast<std::chrono::microseconds>(timestamp.time_since_epoch())
+                  .count();
 #ifdef __ANDROID__
   LogTracePoint(packet, direction, type);
 #endif  // __ANDROID__
@@ -1267,12 +1160,13 @@ void SnoopLogger::Capture(const HciPacket& immutable_packet, Direction direction
       break;
   }
   uint32_t length = packet.size() + /* type byte */ PACKET_TYPE_LENGTH;
-  PacketHeaderType header = {.length_original = htonl(length),
-                             .length_captured = htonl(length),
-                             .flags = htonl(static_cast<uint32_t>(flags.to_ulong())),
-                             .dropped_packets = 0,
-                             .timestamp = htonll(timestamp_us + kBtSnoopEpochDelta),
-                             .type = static_cast<uint8_t>(type)};
+  SnoopLoggerFile::PacketHeaderType header = {
+          .length_original = htonl(length),
+          .length_captured = htonl(length),
+          .flags = htonl(static_cast<uint32_t>(flags.to_ulong())),
+          .dropped_packets = 0,
+          .timestamp = htonll(timestamp_us + kBtSnoopEpochDelta),
+          .type = static_cast<uint8_t>(type)};
   {
     std::lock_guard<std::recursive_mutex> lock(file_mutex_);
     if (btsnoop_mode_ == kBtSnoopLogModeDisabled) {
@@ -1281,7 +1175,8 @@ void SnoopLogger::Capture(const HciPacket& immutable_packet, Direction direction
       size_t included_length =
               get_btsnooz_packet_length_to_write(packet, type, qualcomm_debug_log_enabled_);
       header.length_captured = htonl(included_length + /* type byte */ PACKET_TYPE_LENGTH);
-      if (!ss.write(reinterpret_cast<const char*>(&header), sizeof(PacketHeaderType))) {
+      if (!ss.write(reinterpret_cast<const char*>(&header),
+                    sizeof(SnoopLoggerFile::PacketHeaderType))) {
         log::error("Failed to write packet header for btsnooz, error: \"{}\"", strerror(errno));
       }
       if (!ss.write(reinterpret_cast<const char*>(packet.data()), included_length)) {
@@ -1302,29 +1197,13 @@ void SnoopLogger::Capture(const HciPacket& immutable_packet, Direction direction
       header.length_captured = htonl(length);
     }
 
-    packet_counter_++;
-    if (packet_counter_ > max_packets_per_file_) {
-      OpenNextSnoopLogFile();
-    }
-    if (!btsnoop_ostream_.write(reinterpret_cast<const char*>(&header), sizeof(PacketHeaderType))) {
-      log::error("Failed to write packet header for btsnoop, error: \"{}\"", strerror(errno));
-    }
-    if (!btsnoop_ostream_.write(reinterpret_cast<const char*>(packet.data()), length - 1)) {
-      log::error("Failed to write packet payload for btsnoop, error: \"{}\"", strerror(errno));
+    if (btsnoop_file_) {
+      btsnoop_file_->Write(header, packet, length);
     }
 
-    if (socket_ != nullptr) {
-      socket_->Write(&header, sizeof(PacketHeaderType));
-      socket_->Write(packet.data(), (size_t)(length - 1));
-    }
-
-    // std::ofstream::flush() pushes user data into kernel memory. The data will be written even if
-    // this process crashes. However, data will be lost if there is a kernel panic, which is out of
-    // scope of BT snoop log. NOTE: std::ofstream::write() followed by std::ofstream::flush() has
-    // similar effect as UNIX write(fd, data, len)
-    //       as write() syscall dumps data into kernel memory directly
-    if (!btsnoop_ostream_.flush()) {
-      log::error("Failed to flush, error: \"{}\"", strerror(errno));
+    if (btsnoop_socket_) {
+      btsnoop_socket_->Write(&header, sizeof(SnoopLoggerFile::PacketHeaderType));
+      btsnoop_socket_->Write(packet.data(), (size_t)(length - 1));
     }
   }
 }
@@ -1334,39 +1213,42 @@ void SnoopLogger::DumpSnoozLogToFile() {
   std::vector<std::string> data = btsnooz_buffer_.Pull();
 
   if (btsnoop_mode_ != kBtSnoopLogModeDisabled) {
-    log::debug("btsnoop log is enabled, skip dumping btsnooz log");
+    log::verbose("btsnoop log is enabled, skip dumping btsnooz log");
     return;
   }
 
-  log::debug("Dumping btsnooz log data to {}", snooz_log_path_);
-  auto last_file_path = get_last_log_path(snooz_log_path_);
+  std::string snooz_log_path =
+          SnoopLoggerFile::AssembleFileName(snooz_dir_path_, true, false, false);
+  log::info("Dumping btsnooz log data to {}", snooz_log_path);
+  std::string last_file_path =
+          SnoopLoggerFile::AssembleFileName(snooz_dir_path_, true, false, true);
 
-  if (os::FileExists(snooz_log_path_)) {
-    if (!os::RenameFile(snooz_log_path_, last_file_path)) {
-      log::error("Unabled to rename existing snooz log from \"{}\" to \"{}\"", snooz_log_path_,
+  if (os::FileExists(snooz_log_path)) {
+    if (!os::RenameFile(snooz_log_path, last_file_path)) {
+      log::error("Unabled to rename existing snooz log from \"{}\" to \"{}\"", snooz_log_path,
                  last_file_path);
     }
   } else {
-    log::info("Previous log file \"{}\" does not exist, skip renaming", snooz_log_path_);
+    log::info("Previous log file \"{}\" does not exist, skip renaming", snooz_log_path);
   }
 
 #ifdef __ANDROID__
-  if (!create_log_directories()) {
+  if (!create_log_directories(snooz_dir_path_)) {
     log::error("Could not recreate log directory");
   }
 #endif  // __ANDROID__
 
   mode_t prevmask = umask(0);
   // do not use std::ios::app as we want override the existing file
-  std::ofstream btsnooz_ostream(snooz_log_path_, std::ios::binary | std::ios::out);
+  std::ofstream btsnooz_ostream(snooz_log_path, std::ios::binary | std::ios::out);
   if (!btsnooz_ostream.good()) {
-    log::fatal("Unable to open snoop log at \"{}\", error: \"{}\"", snooz_log_path_,
+    log::fatal("Unable to open snoop log at \"{}\", error: \"{}\"", snooz_log_path,
                strerror(errno));
   }
   umask(prevmask);
   if (!btsnooz_ostream.write(reinterpret_cast<const char*>(&SnoopLoggerCommon::kBtSnoopFileHeader),
                              sizeof(SnoopLoggerCommon::FileHeaderType))) {
-    log::fatal("Unable to write file header to \"{}\", error: \"{}\"", snooz_log_path_,
+    log::fatal("Unable to write file header to \"{}\", error: \"{}\"", snooz_log_path,
                strerror(errno));
   }
   for (const auto& packet : data) {
@@ -1381,15 +1263,10 @@ void SnoopLogger::DumpSnoozLogToFile() {
 
 SnoopLogger::~SnoopLogger() {
   std::lock_guard<std::recursive_mutex> lock(file_mutex_);
-  log::debug("Closing btsnoop log data at {}", snoop_log_path_);
-  CloseCurrentSnoopLogFile();
+  log::info("Closing btsnoop log data");
 
-  if (snoop_logger_socket_thread_ != nullptr) {
-    snoop_logger_socket_thread_->Stop();
-    snoop_logger_socket_thread_.reset();
-    snoop_logger_socket_thread_ = nullptr;
-    socket_ = nullptr;
-  }
+  btsnoop_file_.reset();
+  btsnoop_socket_.reset();
 
   btsnoop_mode_ = kBtSnoopLogModeDisabled;
   // Disable all filters
@@ -1400,17 +1277,9 @@ SnoopLogger::~SnoopLogger() {
   alarm_.reset();
 
   // delete any existing snooz logs
-  if (!snoop_log_persists) {
-    delete_btsnoop_files(snooz_log_path_);
-  }
+  SnoopLoggerFile::DeleteBtsnoozFiles(snooz_dir_path_);
 
-  if (!com::android::bluetooth::flags::same_handler_for_all_modules()) {
-    handler_->Clear();
-    handler_->WaitUntilStopped(std::chrono::milliseconds(2000));
-    delete handler_;
-  }
-
-  log::verbose("SnoopLogger module stoped !!");
+  log::info("SnoopLogger module stoped !!");
 }
 
 size_t SnoopLogger::GetMaxPacketsPerFile() {
@@ -1430,23 +1299,13 @@ size_t SnoopLogger::GetMaxPacketsPerFile() {
 }
 
 size_t SnoopLogger::GetMaxPacketsPerBuffer() {
-  // We want to use at most 256 KB memory for btsnooz log for release builds
-  // and 512 KB memory for userdebug/eng builds
-  size_t btsnooz_max_memory_usage_bytes = (is_debug_build() ? 1024 : 256) * 1024;
+  // We want to use at most 256 KB memory for btsnooz log
+  size_t btsnooz_max_memory_usage_bytes = 256 * 1024;
   // Calculate max number of packets based on max memory usage and max packet size
   return btsnooz_max_memory_usage_bytes / kDefaultBtSnoozMaxBytesPerPacket;
 }
 
 std::string SnoopLogger::GetCurrentSnoopMode() { return btsnoop_mode_; }
-
-void SnoopLogger::RegisterSocket(SnoopLoggerSocketInterface* socket) {
-  std::lock_guard<std::recursive_mutex> lock(file_mutex_);
-  socket_ = socket;
-}
-
-bool SnoopLogger::IsBtSnoopLogPersisted() {
-  return is_debug_build() && os::GetSystemPropertyBool(kBtSnoopLogPersists, false);
-}
 
 bool SnoopLogger::IsQualcommDebugLogEnabled() {
   // Check system prop if the soc manufacturer is Qualcomm

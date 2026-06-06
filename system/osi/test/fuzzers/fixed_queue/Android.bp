@@ -15,14 +15,14 @@ cc_fuzz {
         "fuzz_fixed_queue.cc",
     ],
     shared_libs: [
-        "libbase",
         "libcutils",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_log",
+        "libbluetooth_sysprop_mock",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "libosi",
     ],
 }

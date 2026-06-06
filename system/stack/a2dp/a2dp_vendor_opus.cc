@@ -23,7 +23,7 @@
 
 #define LOG_TAG "bluetooth-a2dp"
 
-#include "a2dp_vendor_opus.h"
+#include "stack/include/a2dp_vendor_opus.h"
 
 #include <bluetooth/log.h>
 #include <string.h>
@@ -33,16 +33,16 @@
 #include <sstream>
 #include <string>
 
-#include "a2dp_api.h"
-#include "a2dp_codec_api.h"
-#include "a2dp_constants.h"
-#include "a2dp_vendor_opus_constants.h"
-#include "a2dp_vendor_opus_decoder.h"
-#include "a2dp_vendor_opus_encoder.h"
-#include "avdt_api.h"
-#include "bt_hdr.h"
 #include "hardware/bt_av.h"
 #include "internal_include/bt_trace.h"
+#include "stack/include/a2dp_api.h"
+#include "stack/include/a2dp_codec_api.h"
+#include "stack/include/a2dp_constants.h"
+#include "stack/include/a2dp_vendor_opus_constants.h"
+#include "stack/include/a2dp_vendor_opus_decoder.h"
+#include "stack/include/a2dp_vendor_opus_encoder.h"
+#include "stack/include/avdt_api.h"
+#include "stack/include/bt_hdr.h"
 
 using namespace bluetooth;
 
@@ -314,10 +314,10 @@ static tA2DP_STATUS A2DP_CodecInfoMatchesCapabilityOpus(const tA2DP_OPUS_CIE* p_
 
   /* verify that each parameter is in range */
 
-  log::verbose("SAMPLING FREQ peer: 0x{:x}, capability 0x{:x}", cfg_cie.sampleRate,
-               p_cap->sampleRate);
-  log::verbose("CH_MODE peer: 0x{:x}, capability 0x{:x}", cfg_cie.channelMode, p_cap->channelMode);
-  log::verbose("FRAMESIZE peer: 0x{:x}, capability 0x{:x}", cfg_cie.future1, p_cap->future1);
+  log::debug("SAMPLING FREQ peer: 0x{:x}, capability 0x{:x}", cfg_cie.sampleRate,
+             p_cap->sampleRate);
+  log::debug("CH_MODE peer: 0x{:x}, capability 0x{:x}", cfg_cie.channelMode, p_cap->channelMode);
+  log::debug("FRAMESIZE peer: 0x{:x}, capability 0x{:x}", cfg_cie.future1, p_cap->future1);
 
   /* sampling frequency */
   if ((cfg_cie.sampleRate & p_cap->sampleRate) == 0) {
@@ -341,8 +341,6 @@ bool A2DP_VendorUsesRtpHeaderOpus(bool /* content_protection_enabled */,
                                   const uint8_t* /* p_codec_info */) {
   return true;
 }
-
-const char* A2DP_VendorCodecNameOpus(const uint8_t* /* p_codec_info */) { return "Opus"; }
 
 bool A2DP_VendorCodecTypeEqualsOpus(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b) {
   tA2DP_OPUS_CIE Opus_cie_a;
@@ -591,8 +589,7 @@ std::string A2DP_VendorCodecInfoStringOpus(const uint8_t* p_codec_info) {
   return res.str();
 }
 
-const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceOpus(
-    const uint8_t* p_codec_info) {
+const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceOpus(const uint8_t* p_codec_info) {
   if (!A2DP_IsCodecValidOpus(p_codec_info)) {
     return NULL;
   }
@@ -600,37 +597,13 @@ const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceOpus(
   return &a2dp_encoder_interface_opus;
 }
 
-const tA2DP_DECODER_INTERFACE* A2DP_VendorGetDecoderInterfaceOpus(
-    const uint8_t* p_codec_info) {
+const tA2DP_DECODER_INTERFACE* A2DP_VendorGetDecoderInterfaceOpus(const uint8_t* p_codec_info) {
   if (!A2DP_IsCodecValidOpus(p_codec_info)) {
     return NULL;
   }
 
   return &a2dp_decoder_interface_opus;
 }
-
-bool A2DP_VendorAdjustCodecOpus(uint8_t* p_codec_info) {
-  tA2DP_OPUS_CIE cfg_cie;
-
-  // Nothing to do: just verify the codec info is valid
-  if (A2DP_ParseInfoOpus(&cfg_cie, p_codec_info, true) != A2DP_SUCCESS) {
-    return false;
-  }
-
-  return true;
-}
-
-btav_a2dp_codec_index_t A2DP_VendorSourceCodecIndexOpus(const uint8_t* /* p_codec_info */) {
-  return BTAV_A2DP_CODEC_INDEX_SOURCE_OPUS;
-}
-
-btav_a2dp_codec_index_t A2DP_VendorSinkCodecIndexOpus(const uint8_t* /* p_codec_info */) {
-  return BTAV_A2DP_CODEC_INDEX_SINK_OPUS;
-}
-
-const char* A2DP_VendorCodecIndexStrOpus(void) { return "Opus"; }
-
-const char* A2DP_VendorCodecIndexStrOpusSink(void) { return "Opus SINK"; }
 
 bool A2DP_VendorInitCodecConfigOpus(AvdtpSepConfig* p_cfg) {
   return A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &a2dp_opus_source_caps, p_cfg->codec_info);
@@ -641,8 +614,7 @@ bool A2DP_VendorInitCodecConfigOpusSink(AvdtpSepConfig* p_cfg) {
 }
 
 A2dpCodecConfigOpusSource::A2dpCodecConfigOpusSource(btav_a2dp_codec_priority_t codec_priority)
-    : A2dpCodecConfigOpusBase(BTAV_A2DP_CODEC_INDEX_SOURCE_OPUS, A2DP_VendorCodecIndexStrOpus(),
-                              codec_priority, true) {
+    : A2dpCodecConfigOpusBase(BTAV_A2DP_CODEC_INDEX_SOURCE_OPUS, "Opus", codec_priority, true) {
   // Compute the local capability
   if (a2dp_opus_source_caps.sampleRate & A2DP_OPUS_SAMPLING_FREQ_48000) {
     codec_local_capability_.sample_rate |= BTAV_A2DP_CODEC_SAMPLE_RATE_48000;
@@ -658,9 +630,7 @@ A2dpCodecConfigOpusSource::A2dpCodecConfigOpusSource(btav_a2dp_codec_priority_t 
 
 A2dpCodecConfigOpusSource::~A2dpCodecConfigOpusSource() {}
 
-bool A2dpCodecConfigOpusSource::init() {
-  return true;
-}
+bool A2dpCodecConfigOpusSource::init() { return true; }
 
 bool A2dpCodecConfigOpusSource::useRtpHeaderMarkerBit() const { return false; }
 
@@ -850,13 +820,10 @@ tA2DP_STATUS A2dpCodecConfigOpusBase::setCodecConfig(const uint8_t* p_peer_codec
   btav_a2dp_codec_config_t saved_codec_selectable_capability = codec_selectable_capability_;
   btav_a2dp_codec_config_t saved_codec_user_config = codec_user_config_;
   btav_a2dp_codec_config_t saved_codec_audio_config = codec_audio_config_;
-  uint8_t saved_ota_codec_config[AVDT_CODEC_SIZE];
-  uint8_t saved_ota_codec_peer_capability[AVDT_CODEC_SIZE];
-  uint8_t saved_ota_codec_peer_config[AVDT_CODEC_SIZE];
-  memcpy(saved_ota_codec_config, ota_codec_config_, sizeof(ota_codec_config_));
-  memcpy(saved_ota_codec_peer_capability, ota_codec_peer_capability_,
-         sizeof(ota_codec_peer_capability_));
-  memcpy(saved_ota_codec_peer_config, ota_codec_peer_config_, sizeof(ota_codec_peer_config_));
+  bluetooth::a2dp::MediaCodecCapabilities saved_ota_codec_config = ota_codec_config_;
+  bluetooth::a2dp::MediaCodecCapabilities saved_ota_codec_peer_capability =
+          ota_codec_peer_capability_;
+  bluetooth::a2dp::MediaCodecCapabilities saved_ota_codec_peer_config = ota_codec_peer_config_;
 
   tA2DP_STATUS status = A2DP_ParseInfoOpus(&peer_info_cie, p_peer_codec_info, is_capability);
   if (status != A2DP_SUCCESS) {
@@ -991,10 +958,8 @@ tA2DP_STATUS A2dpCodecConfigOpusBase::setCodecConfig(const uint8_t* p_peer_codec
     }
   } while (false);
   if (codec_config_.bits_per_sample == BTAV_A2DP_CODEC_BITS_PER_SAMPLE_NONE) {
-    log::error(
-            "cannot match bits per sample: default = 0x{:x} user preference = "
-            "0x{:x}",
-            a2dp_opus_default_config.bits_per_sample, codec_user_config_.bits_per_sample);
+    log::error("cannot match bits per sample: default = 0x{:x} user preference = 0x{:x}",
+               a2dp_opus_default_config.bits_per_sample, codec_user_config_.bits_per_sample);
     status = A2DP_NOT_SUPPORTED_BIT_RATE;
     goto fail;
   }
@@ -1120,17 +1085,18 @@ tA2DP_STATUS A2dpCodecConfigOpusBase::setCodecConfig(const uint8_t* p_peer_codec
   // Create a local copy of the peer codec capability, and the
   // result codec config.
   if (is_capability) {
-    log::assert_that(
-            A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie, ota_codec_peer_capability_),
-            "failed to build media codec capabilities");
+    log::assert_that(A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie,
+                                        ota_codec_peer_capability_.data()),
+                     "failed to build media codec capabilities");
   } else {
-    log::assert_that(
-            A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie, ota_codec_peer_config_),
-            "failed to build media codec capabilities");
+    log::assert_that(A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie,
+                                        ota_codec_peer_config_.data()),
+                     "failed to build media codec capabilities");
   }
 
-  log::assert_that(A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &result_config_cie, ota_codec_config_),
-                   "failed to build media codec capabilities");
+  log::assert_that(
+          A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &result_config_cie, ota_codec_config_.data()),
+          "failed to build media codec capabilities");
   return A2DP_SUCCESS;
 
 fail:
@@ -1139,10 +1105,9 @@ fail:
   codec_selectable_capability_ = saved_codec_selectable_capability;
   codec_user_config_ = saved_codec_user_config;
   codec_audio_config_ = saved_codec_audio_config;
-  memcpy(ota_codec_config_, saved_ota_codec_config, sizeof(ota_codec_config_));
-  memcpy(ota_codec_peer_capability_, saved_ota_codec_peer_capability,
-         sizeof(ota_codec_peer_capability_));
-  memcpy(ota_codec_peer_config_, saved_ota_codec_peer_config, sizeof(ota_codec_peer_config_));
+  ota_codec_config_ = saved_ota_codec_config;
+  ota_codec_peer_capability_ = saved_ota_codec_peer_capability;
+  ota_codec_peer_config_ = saved_ota_codec_peer_config;
   return status;
 }
 
@@ -1156,9 +1121,8 @@ bool A2dpCodecConfigOpusBase::setPeerCodecCapabilities(const uint8_t* p_peer_cod
 
   // Save the internal state
   btav_a2dp_codec_config_t saved_codec_selectable_capability = codec_selectable_capability_;
-  uint8_t saved_ota_codec_peer_capability[AVDT_CODEC_SIZE];
-  memcpy(saved_ota_codec_peer_capability, ota_codec_peer_capability_,
-         sizeof(ota_codec_peer_capability_));
+  bluetooth::a2dp::MediaCodecCapabilities saved_ota_codec_peer_capability =
+          ota_codec_peer_capability_;
 
   tA2DP_STATUS status = A2DP_ParseInfoOpus(&peer_info_cie, p_peer_codec_capabilities, true);
   if (status != A2DP_SUCCESS) {
@@ -1185,27 +1149,28 @@ bool A2dpCodecConfigOpusBase::setPeerCodecCapabilities(const uint8_t* p_peer_cod
   }
 
   log::info("BuildInfoOpus for peer info cie for ota caps");
-  log::assert_that(
-          A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie, ota_codec_peer_capability_),
-          "failed to build media codec capabilities");
+  log::assert_that(A2DP_BuildInfoOpus(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie,
+                                      ota_codec_peer_capability_.data()),
+                   "failed to build media codec capabilities");
   return true;
 
 fail:
   // Restore the internal state
   codec_selectable_capability_ = saved_codec_selectable_capability;
-  memcpy(ota_codec_peer_capability_, saved_ota_codec_peer_capability,
-         sizeof(ota_codec_peer_capability_));
+  ota_codec_peer_capability_ = saved_ota_codec_peer_capability;
   return false;
 }
 
 A2dpCodecConfigOpusSink::A2dpCodecConfigOpusSink(btav_a2dp_codec_priority_t codec_priority)
-    : A2dpCodecConfigOpusBase(BTAV_A2DP_CODEC_INDEX_SINK_OPUS, A2DP_VendorCodecIndexStrOpusSink(),
-                              codec_priority, false) {}
+    : A2dpCodecConfigOpusBase(BTAV_A2DP_CODEC_INDEX_SINK_OPUS, "Opus SINK", codec_priority, false) {
+}
 
 A2dpCodecConfigOpusSink::~A2dpCodecConfigOpusSink() {}
 
-bool A2dpCodecConfigOpusSink::init() {
-  return true;
-}
+bool A2dpCodecConfigOpusSink::init() { return true; }
 
 bool A2dpCodecConfigOpusSink::useRtpHeaderMarkerBit() const { return false; }
+
+int A2dpCodecConfigOpusBase::getTrackBitRate() const {
+  return A2DP_VendorGetBitRateOpus(ota_codec_config_.data());
+}

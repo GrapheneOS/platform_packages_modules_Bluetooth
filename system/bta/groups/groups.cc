@@ -248,7 +248,7 @@ public:
   }
 
   void AddCallbacks(DeviceGroupsCallbacks* callbacks) {
-    callbacks_.push_back(std::move(callbacks));
+    callbacks_.push_back(callbacks);
 
     /* Notify new user about known groups */
     for (const auto& [id, g] : groups_) {
@@ -379,7 +379,7 @@ void DeviceGroups::CleanUp(DeviceGroupsCallbacks* callbacks) {
 
 std::ostream& operator<<(std::ostream& out, bluetooth::groups::DeviceGroup const& group) {
   out << "    == Group (gID): " << group.group_id_ << " == \n"
-      << "      Uuid: " << group.group_uuid_ << std::endl;
+      << "      Uuid: " << group.group_uuid_.ToString() << std::endl;
   out << "      Devices:\n";
   for (auto const& addr : group.devices_) {
     out << "        " << addr.ToRedactedStringForLogging() << std::endl;

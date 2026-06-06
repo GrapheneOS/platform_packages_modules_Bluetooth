@@ -49,6 +49,18 @@ MATCHER(IsSet, "Future is set") {
   return true;
 }
 
+ConnectionCompleteView getConnectionCompletePacket(ErrorCode status, Address address) {
+  auto command = ConnectionCompleteBuilder::Create(status, 0x0001, address, LinkType::ACL,
+                                                   bluetooth::hci::Enable::ENABLED);
+  auto bytes = std::make_shared<std::vector<uint8_t>>();
+  BitInserter bi(*bytes);
+  command->Serialize(bi);
+  auto view = hci::ConnectionCompleteView::Create(
+          hci::EventView::Create(hci::PacketView<hci::kLittleEndian>(bytes)));
+  EXPECT_TRUE(view.IsValid());
+  return view;
+}
+
 class AclSchedulerTest : public ::testing::Test {
 protected:
   void SetUp() override {
@@ -57,7 +69,7 @@ protected:
 
     acl_scheduler_ = std::make_unique<AclScheduler>(client_handler_);
 
-    com::android::bluetooth::flags::provider_->reset_flags();
+    com_android_bluetooth_flags_reset_flags();
 
     ::testing::FLAGS_gtest_death_test_style = "threadsafe";
   }
@@ -65,8 +77,12 @@ protected:
   void TearDown() override {
     acl_scheduler_.reset();
 
-    client_handler_->Clear();
-    client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      client_handler_->ClearAndWaitUntilStopped();
+    } else {
+      client_handler_->Clear();
+      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    }
 
     delete client_handler_;
     delete thread_;
@@ -154,9 +170,10 @@ TEST_F(AclSchedulerTest, SingleConnectionCompletionCallback) {
   acl_scheduler_->EnqueueOutgoingAclConnection(address1, emptyCallback());
 
   // the outgoing connection completes
-  acl_scheduler_->ReportAclConnectionCompletion(address1, promiseCallback(std::move(promise)),
-                                                impossibleCallback(),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address1),
+          promiseCallback(std::move(promise)), impossibleCallback(),
+          impossibleCallbackTakingString());
 
   // the outgoing_connection callback should have executed
   EXPECT_THAT(future, IsSet());
@@ -172,8 +189,9 @@ TEST_F(AclSchedulerTest, SingleConnectionCompletionDequeueNext) {
   acl_scheduler_->EnqueueOutgoingAclConnection(address2, promiseCallback(std::move(promise)));
 
   // complete the first connection
-  acl_scheduler_->ReportAclConnectionCompletion(address1, emptyCallback(), impossibleCallback(),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address1), emptyCallback(),
+          impossibleCallback(), impossibleCallbackTakingString());
 
   // the next connection should dequeue now
   EXPECT_THAT(future, IsSet());
@@ -187,9 +205,9 @@ TEST_F(AclSchedulerTest, IncomingConnectionCallback) {
   acl_scheduler_->RegisterPendingIncomingConnection(address1);
 
   // and completes
-  acl_scheduler_->ReportAclConnectionCompletion(address1, impossibleCallback(),
-                                                promiseCallback(std::move(promise)),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address1), impossibleCallback(),
+          promiseCallback(std::move(promise)), impossibleCallbackTakingString());
 
   // the incoming_connection callback should have executed
   EXPECT_THAT(future, IsSet());
@@ -206,17 +224,15 @@ TEST_F(AclSchedulerTest, UnknownConnectionCallback) {
   acl_scheduler_->RegisterPendingIncomingConnection(address2);
 
   // then an unknown connection completes
-  acl_scheduler_->ReportAclConnectionCompletion(address3, impossibleCallback(),
-                                                impossibleCallback(),
-                                                (promiseCallbackTakingString(std::move(promise))));
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address3), impossibleCallback(),
+          impossibleCallback(), promiseCallbackTakingString(std::move(promise)));
 
   // the unknown_connection callback should have executed
   EXPECT_THAT(future, IsSet());
 }
 
 TEST_F(AclSchedulerTest, TiebreakForOutgoingConnection) {
-  com::android::bluetooth::flags::provider_->acl_fix_in_and_out_connection_reqs(true);
-
   auto promise1 = std::promise<void>{};
   auto future1 = promise1.get_future();
   auto promise2 = std::promise<void>{};
@@ -229,9 +245,10 @@ TEST_F(AclSchedulerTest, TiebreakForOutgoingConnection) {
   acl_scheduler_->RegisterPendingIncomingConnection(address1);
 
   // then the connection to that address completes
-  acl_scheduler_->ReportAclConnectionCompletion(address1, promiseCallback(std::move(promise1)),
-                                                impossibleCallback(),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address1),
+          promiseCallback(std::move(promise1)), impossibleCallback(),
+          impossibleCallbackTakingString());
 
   // the outgoing_connection callback should have executed, NOT the incoming_connection one
   // this preserves working behavior, it is not based on any principled decision (so if you need to
@@ -259,15 +276,17 @@ TEST_F(AclSchedulerTest, QueueWhileIncomingConnectionsPending) {
   acl_scheduler_->RegisterPendingIncomingConnection(address3);
 
   // then the first outgoing connection completes
-  acl_scheduler_->ReportAclConnectionCompletion(address1, emptyCallback(), impossibleCallback(),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address1), emptyCallback(),
+          impossibleCallback(), impossibleCallbackTakingString());
 
   // the outgoing_connection callback should not have executed yet
   EXPECT_THAT(future.wait_for(timeout), std::future_status::timeout);
 
   // now the incoming connection completes
-  acl_scheduler_->ReportAclConnectionCompletion(address3, impossibleCallback(), emptyCallback(),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address3), impossibleCallback(),
+          emptyCallback(), impossibleCallbackTakingString());
 
   // only now does the next outgoing connection start
   EXPECT_THAT(future, IsSet());
@@ -290,15 +309,17 @@ TEST_F(AclSchedulerTest, DoNothingWhileIncomingConnectionsExist) {
   acl_scheduler_->RegisterPendingIncomingConnection(address3);
 
   // the first incoming connection completes
-  acl_scheduler_->ReportAclConnectionCompletion(address1, impossibleCallback(), emptyCallback(),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address1), impossibleCallback(),
+          emptyCallback(), impossibleCallbackTakingString());
 
   // the outgoing_connection callback should *still* not have executed yet
   EXPECT_THAT(future.wait_for(timeout), std::future_status::timeout);
 
   // the second incoming connection completes, so none are left
-  acl_scheduler_->ReportAclConnectionCompletion(address3, impossibleCallback(), emptyCallback(),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address3), impossibleCallback(),
+          emptyCallback(), impossibleCallbackTakingString());
 
   // only now does the outgoing connection start
   EXPECT_THAT(future, IsSet());
@@ -317,6 +338,41 @@ TEST_F(AclSchedulerTest, IncomingConnectionPendingWithOutgoingRemoteNameRequest)
 
   // we expect the outgoing RNR to queue while incoming pending connection from same device
   EXPECT_THAT(future, IsSet());
+}
+
+TEST_F(AclSchedulerTest, OutgoingConnectionAndIncomingConnectionToSameDevice) {
+  auto promise1 = std::promise<void>{};
+  auto future1 = promise1.get_future();
+  auto promise2 = std::promise<void>{};
+  auto future2 = promise2.get_future();
+  auto promise3 = std::promise<void>{};
+  auto future3 = promise3.get_future();
+
+  // start an outgoing connection to address1
+  acl_scheduler_->EnqueueOutgoingAclConnection(address1, promiseCallback(std::move(promise1)));
+
+  // an incoming connection arrives for the same address1
+  acl_scheduler_->RegisterPendingIncomingConnection(address1);
+
+  // we expect the outgoing connection to start immediately
+  EXPECT_THAT(future1, IsSet());
+
+  // then connection complete comes for outgoing connection, but it's not a success.
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::CONNECTION_ALREADY_EXISTS, address1),
+          promiseCallback(std::move(promise2)), impossibleCallback(),
+          impossibleCallbackTakingString());
+
+  // the outgoing_connection callback should have executed
+  EXPECT_THAT(future2, IsSet());
+
+  // then connection complete comes for incoming
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address1), impossibleCallback(),
+          promiseCallback(std::move(promise3)), impossibleCallbackTakingString());
+
+  // the incoming_connection callback should have executed
+  EXPECT_THAT(future3, IsSet());
 }
 
 TEST_F(AclSchedulerTest, ConnectionToSameDeviceIncomingConnectionPending) {
@@ -350,8 +406,9 @@ TEST_F(AclSchedulerTest, CancelOutgoingConnection) {
   EXPECT_THAT(future.wait_for(timeout), std::future_status::timeout);
 
   // now the cancel completes (with a failed status, in reality, but the scheduler doesn't care)
-  acl_scheduler_->ReportAclConnectionCompletion(address1, emptyCallback(), impossibleCallback(),
-                                                impossibleCallbackTakingString());
+  acl_scheduler_->ReportAclConnectionCompletion(
+          getConnectionCompletePacket(ErrorCode::SUCCESS, address1), emptyCallback(),
+          impossibleCallback(), impossibleCallbackTakingString());
 
   // so only now do we advance the queue
   EXPECT_THAT(future, IsSet());

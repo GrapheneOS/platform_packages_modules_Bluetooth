@@ -37,11 +37,7 @@ import android.os.ParcelUuid;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ServiceFactory;
-import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_audio.ContentControlIdKeeper;
-import com.android.bluetooth.le_audio.LeAudioService;
-import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,7 +46,6 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -129,8 +124,6 @@ public class TbsGeneric {
     private final List<Bearer> mBearerList = new ArrayList<>();
     private final Map<Integer, TbsCall> mCurrentCallsList = new TreeMap<>();
     private final Receiver mReceiver = new Receiver();
-    // TODO(b/422543753) Delete on flag cleanup
-    @VisibleForTesting ServiceFactory mFactory = new ServiceFactory();
 
     private final AdapterService mAdapterService;
     private final TbsGatt mTbsGatt;
@@ -168,7 +161,6 @@ public class TbsGeneric {
             }
         }
     }
-    ;
 
     TbsGeneric(AdapterService adapterService, TbsGatt tbsGatt) {
         mAdapterService = requireNonNull(adapterService);
@@ -217,17 +209,8 @@ public class TbsGeneric {
         mIsInitialized = true;
     }
 
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<LeAudioService> getLeAudioService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getLeAudioService();
-        } else {
-            return Optional.ofNullable(mFactory.getLeAudioService());
-        }
-    }
-
     public synchronized void cleanup() {
-        Log.d(TAG, "cleanup");
+        Log.v(TAG, "cleanup");
 
         if (mIsInitialized) {
             mAdapterService.unregisterReceiver(mReceiver);
@@ -366,7 +349,7 @@ public class TbsGeneric {
         }
 
         if (callback != null) {
-            Log.d(TAG, "ccid=" + bearer.ccid);
+            Log.v(TAG, "ccid=" + bearer.ccid);
             callback.onBearerRegistered(bearer.ccid);
         }
 
@@ -418,7 +401,7 @@ public class TbsGeneric {
         }
 
         if (requestEntry == null) {
-            Log.d(TAG, "requestEntry is null");
+            Log.v(TAG, "requestEntry is null");
             return;
         }
 
@@ -764,7 +747,7 @@ public class TbsGeneric {
 
                 @Override
                 public boolean isInbandRingtoneEnabled(BluetoothDevice device) {
-                    final var leAudio = getLeAudioService();
+                    final var leAudio = mAdapterService.getLeAudioService();
                     if (leAudio.isEmpty()) {
                         Log.i(TAG, "LeAudio service not available");
                         return false;
@@ -1046,7 +1029,7 @@ public class TbsGeneric {
     }
 
     private synchronized void setForegroundBearer(Bearer bearer) {
-        Log.d(TAG, "setForegroundBearer: bearer=" + bearer);
+        Log.v(TAG, "setForegroundBearer: bearer=" + bearer);
 
         if (bearer == null) {
             mTbsGatt.setBearerProviderName(DEFAULT_PROVIDER_NAME);
@@ -1068,9 +1051,10 @@ public class TbsGeneric {
     }
 
     private synchronized void notifyCclc() {
-        Log.d(TAG, "notifyCclc");
+        Log.v(TAG, "notifyCclc");
 
-        getLeAudioService()
+        mAdapterService
+                .getLeAudioService()
                 .ifPresent(
                         leAudio -> {
                             if (mCurrentCallsList.size() > 0) {
@@ -1106,19 +1090,7 @@ public class TbsGeneric {
             return;
         }
 
-        if (Flags.tbsSetLeaFromBtservice()) {
-            mAdapterService.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_AUDIO);
-            return;
-        }
-
-        getLeAudioService()
-                .ifPresentOrElse(
-                        leAudio -> {
-                            leAudio.setActiveDevice(device);
-                        },
-                        () -> {
-                            Log.w(TAG, "mLeAudioService not available");
-                        });
+        mAdapterService.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_AUDIO);
     }
 
     private static boolean isCallStateTransitionValid(int callState, int requestedOpcode) {
@@ -1150,7 +1122,7 @@ public class TbsGeneric {
             return false;
         }
 
-        final var leAudio = getLeAudioService();
+        final var leAudio = mAdapterService.getLeAudioService();
         if (leAudio.isEmpty()) {
             Log.w(TAG, "shouldBlockTbsForBroadcastReceiver: LeAudioService is not available");
             return false;
@@ -1166,14 +1138,14 @@ public class TbsGeneric {
      * @param sb string builder object that TBS module will be appending
      */
     public void dump(StringBuilder sb) {
-        sb.append("\tRinger Mode: ").append(mStoredRingerMode);
+        sb.append("    Ringer Mode: ").append(mStoredRingerMode);
 
-        sb.append("\n\tCurrent call list:");
+        sb.append("\n    Current call list:");
         for (TbsCall call : mCurrentCallsList.values()) {
-            sb.append("\n\t\tFriendly name: ").append(call.getSafeFriendlyName());
-            sb.append("\n\t\t\tState: ").append(TbsCall.stateToString(call.getState()));
-            sb.append("\n\t\t\tURI: ").append(call.getSafeUri());
-            sb.append("\n\t\t\tFlags: ").append(TbsCall.flagsToString(call.getFlags()));
+            sb.append("\n      Friendly name: ").append(call.getSafeFriendlyName());
+            sb.append("\n        State: ").append(TbsCall.stateToString(call.getState()));
+            sb.append("\n        URI: ").append(call.getSafeUri());
+            sb.append("\n        Flags: ").append(TbsCall.flagsToString(call.getFlags()));
         }
 
         mTbsGatt.dump(sb);

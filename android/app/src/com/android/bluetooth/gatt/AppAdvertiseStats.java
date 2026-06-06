@@ -35,8 +35,8 @@ import android.util.SparseArray;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.btservice.MetricsLogger;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.metrics.MetricsLogger;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -45,7 +45,7 @@ import java.util.List;
 import java.util.Map;
 
 /** AdvStats class helps keep track of information about advertising on a per application basis. */
-class AppAdvertiseStats {
+public class AppAdvertiseStats {
     private static final String TAG = GattUtil.TAG_PREFIX + AppAdvertiseStats.class.getSimpleName();
 
     static final String[] PHY_LE_STRINGS = {"LE_1M", "LE_2M", "LE_CODED"};
@@ -580,7 +580,7 @@ class AppAdvertiseStats {
 
             sb.append("\n      ").append((i + 1)).append(":");
             sb.append("\n        └Start time                                     : ")
-                    .append(Utils.formatInstant(record.startTime));
+                    .append(Util.formatInstant(record.startTime));
             if (record.stopTime == null) {
                 Duration timeElapsed = Duration.between(record.startTime, currentTime);
                 sb.append("\n        └Elapsed time                                   : ")
@@ -588,7 +588,7 @@ class AppAdvertiseStats {
                         .append("ms");
             } else {
                 sb.append("\n        └Stop time                                      : ")
-                        .append(Utils.formatInstant(record.stopTime));
+                        .append(Util.formatInstant(record.stopTime));
             }
             sb.append("\n        └Duration(10ms unit)                            : ")
                     .append(record.duration);

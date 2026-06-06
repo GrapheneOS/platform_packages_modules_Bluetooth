@@ -36,8 +36,8 @@
 #include "bta/include/bta_dm_api.h"
 #include "bta_hf_client_api.h"
 #include "bta_sys.h"
-#include "btm_api_types.h"
 #include "osi/include/alarm.h"
+#include "stack/include/btm_api_types.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/port_api.h"
 #include "stack/include/sdp_status.h"
@@ -109,12 +109,11 @@ void bta_hf_client_start_open(tBTA_HF_CLIENT_DATA* p_data) {
     client_cb->peer_addr = p_data->api_open.bd_addr;
   }
 
-  /* Check if RFCOMM has any incoming connection to avoid collision. */
+  // Check for incoming connection. If there is a collision, stop our outgoing attempt and trigger
+  // a retry timer.
   if (PORT_IsCollisionDetected(client_cb->peer_addr)) {
-    /* Let the incoming connection go through.                          */
-    /* Issue collision for now.                                         */
-    /* We will decide what to do when we find incoming connection later.*/
     bta_hf_client_collision_cback(BTA_SYS_CONN_OPEN, BTA_ID_HS, 0, client_cb->peer_addr);
+    return;
   }
 
   /* set role */

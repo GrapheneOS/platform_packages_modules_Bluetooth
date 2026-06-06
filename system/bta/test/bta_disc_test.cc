@@ -41,7 +41,7 @@ using ::testing::_;
 using ::testing::Return;
 
 namespace {
-const RawAddress kRawAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
+const RawAddress kRawAddress("11:22:33:44:55:66");
 }
 
 class BtaInitializedTest : public BtaWithContextTest {
@@ -90,6 +90,7 @@ TEST_F(BtaInitializedTest, bta_dm_discover_next_device) {
 }
 
 TEST_F(BtaInitializedTest, bta_dm_sdp_find_services) {
+  EXPECT_CALL(mock_l2cap_interface_, L2CA_ConnectReqWithSecurity(_, _, _));
   std::unique_ptr<tBTA_DM_SDP_STATE> state = std::make_unique<tBTA_DM_SDP_STATE>(tBTA_DM_SDP_STATE{
           .bd_addr = kRawAddress,
           .services_to_search = BTA_ALL_SERVICE_MASK,
@@ -155,10 +156,11 @@ TEST_F(BtaInitializedTest, bta_dm_disc_stop_device_discovery) {
 }
 
 TEST_F(BtaInitializedTest, bta_dm_disc_start_service_discovery__BT_TRANSPORT_AUTO) {
-  bta_dm_disc_start_service_discovery(
-          {nullptr, nullptr,
-           [](RawAddress, const std::vector<bluetooth::Uuid>&, tBTA_STATUS) {}},
-          kRawAddress, BT_TRANSPORT_AUTO);
+  get_main_thread()->DoInThreadSynchronously([]() {
+    bta_dm_disc_start_service_discovery(
+            {nullptr, nullptr, [](RawAddress, const std::vector<bluetooth::Uuid>&, tBTA_STATUS) {}},
+            kRawAddress, BT_TRANSPORT_AUTO);
+  });
 }
 
 // must be global, as capturing lambda can't be treated as function
@@ -176,10 +178,14 @@ TEST_F(BtaInitializedTest, bta_dm_disc_start_service_discovery__BT_TRANSPORT_BR_
   bta_dm_disc_override_sdp_performer_for_testing(sdp_performer);
   service_cb_call_cnt = 0;
 
-  bta_dm_disc_start_service_discovery({nullptr, nullptr,
-                                       [](RawAddress /*addr*/, const std::vector<bluetooth::Uuid>&,
-                                          tBTA_STATUS) { service_cb_call_cnt++; }},
-                                      kRawAddress, BT_TRANSPORT_BR_EDR);
+  get_main_thread()->DoInThreadSynchronously([]() {
+    bta_dm_disc_start_service_discovery(
+            {nullptr, nullptr,
+             [](RawAddress /*addr*/, const std::vector<bluetooth::Uuid>&, tBTA_STATUS) {
+               service_cb_call_cnt++;
+             }},
+            kRawAddress, BT_TRANSPORT_BR_EDR);
+  });
 
   EXPECT_EQ(sdp_call_cnt, 1);
   EXPECT_EQ(service_cb_call_cnt, 1);
@@ -201,10 +207,12 @@ TEST_F(BtaInitializedTest, bta_dm_disc_start_service_discovery__BT_TRANSPORT_LE)
   bta_dm_disc_override_gatt_performer_for_testing(gatt_performer);
   gatt_service_cb_call_cnt = 0;
 
-  bta_dm_disc_start_service_discovery({[](RawAddress, std::vector<bluetooth::Uuid>&,
-                                          bool) { gatt_service_cb_call_cnt++; },
-                                       nullptr, nullptr},
-                                      kRawAddress, BT_TRANSPORT_LE);
+  get_main_thread()->DoInThreadSynchronously([]() {
+    bta_dm_disc_start_service_discovery(
+            {[](RawAddress, std::vector<bluetooth::Uuid>&, bool) { gatt_service_cb_call_cnt++; },
+             nullptr, nullptr},
+            kRawAddress, BT_TRANSPORT_LE);
+  });
 
   EXPECT_EQ(gatt_call_cnt, 1);
   EXPECT_EQ(gatt_service_cb_call_cnt, 1);
@@ -235,22 +243,30 @@ TEST_F(BtaInitializedTest, bta_dm_disc_both_transports) {
   gatt_service_cb_both_call_cnt = 0;
   service_cb_both_call_cnt = 0;
 
-  bta_dm_disc_start_service_discovery(
-          {[](RawAddress, std::vector<bluetooth::Uuid>&, bool) { gatt_service_cb_both_call_cnt++; },
-           nullptr,
-           [](RawAddress /*addr*/, const std::vector<bluetooth::Uuid>&, tBTA_STATUS) {
-             service_cb_both_call_cnt++;
-           }},
-          kRawAddress, BT_TRANSPORT_BR_EDR);
+  get_main_thread()->DoInThreadSynchronously([]() {
+    bta_dm_disc_start_service_discovery(
+            {[](RawAddress, std::vector<bluetooth::Uuid>&, bool) {
+               gatt_service_cb_both_call_cnt++;
+             },
+             nullptr,
+             [](RawAddress /*addr*/, const std::vector<bluetooth::Uuid>&, tBTA_STATUS) {
+               service_cb_both_call_cnt++;
+             }},
+            kRawAddress, BT_TRANSPORT_BR_EDR);
+  });
   EXPECT_EQ(sdp_call_cnt, 1);
 
-  bta_dm_disc_start_service_discovery(
-          {[](RawAddress, std::vector<bluetooth::Uuid>&, bool) { gatt_service_cb_both_call_cnt++; },
-           nullptr,
-           [](RawAddress /*addr*/, const std::vector<bluetooth::Uuid>&, tBTA_STATUS) {
-             service_cb_both_call_cnt++;
-           }},
-          kRawAddress, BT_TRANSPORT_LE);
+  get_main_thread()->DoInThreadSynchronously([]() {
+    bta_dm_disc_start_service_discovery(
+            {[](RawAddress, std::vector<bluetooth::Uuid>&, bool) {
+               gatt_service_cb_both_call_cnt++;
+             },
+             nullptr,
+             [](RawAddress /*addr*/, const std::vector<bluetooth::Uuid>&, tBTA_STATUS) {
+               service_cb_both_call_cnt++;
+             }},
+            kRawAddress, BT_TRANSPORT_LE);
+  });
 
   // GATT discovery on same device is immediately started
   EXPECT_EQ(gatt_call_cnt, 1);

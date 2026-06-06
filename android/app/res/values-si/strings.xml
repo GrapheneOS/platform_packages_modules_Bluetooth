@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"යෙදුමට බ්ලූටූත් බෙදා ගැනීම් කළමනාකරු වෙත ප්‍රවේශ වීමට ඉඩ දී එය ගොනු මාරු කිරීමට භාවිතා කරන්න."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"පිළිගත් ලැයිස්තු බ්ලූටූත් උපාංග ප්‍රවේශය."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"පරිශීලක තහවුරු කිරීම නොමැතිව එම උපාංගයට මෙම උපාංගය වෙත ගොනු එවීමට ඉඩ දෙමින්, බ්ලූටූත් උපාංගයක් තාවකාලිකව පිළිගත් ලැයිස්තුගත කිරීමට යෙදුමට ඉඩ දෙයි."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"බ්ලූටූත් උපස්ථ විකාශනවලට ඉඩ දෙන්න."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"සැකසීම් දත්ත උපස්ථය ක්‍රියාරම්භ කිරීමට විකාශන පිළිගැනීමට බ්ලූටූත් යෙදුමට ඉඩ දෙයි"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"බ්ලූටූත්"</string>
     <string name="unknown_device" msgid="2317679521750821654">"නොදන්නා උපාංගයකි"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"නොදනී"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"විවෘත කරන්න"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"ලැයිස්තුව වෙතින් හිස් කරන්න"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"හිස් කරන්න"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"දැන් වාදනය වේ"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"බ්ලූටූත් ශ්‍රව්‍ය"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Now Playing"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"යෙදුම් නිරූපකය"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"බ්ලූටූත් ශ්‍රව්‍යය විසන්ධි කරන ලදී"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"බ්ලූටූත් ශ්‍රව්‍යය"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"4GBට වඩා විශාල ගොනු මාරු කළ නොහැකිය"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"බ්ලූටූත් වෙත සබඳින්න"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"අහස්යානා ආකාරයේ බ්ලූටූත් ක්‍රියාත්මකයි"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"බ්ලූටූත් නැවත ක්‍රියාත්මක විය"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"ඔබට සැකසීම් තුළ මෙය ඕනෑම වේලාවක වෙනස් කළ හැක"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"බ්ලූටූත් ස්වයංක්‍රීය තත්ත්‍වය වෙනස් කිරීම"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g> ශ්‍රව්‍ය ප්‍රවාහයක් තිබේ"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE ශ්‍රව්‍ය"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"සවන් දීම ආරම්භ කිරීමට LE ශ්‍රව්‍ය උපාංගයක් සම්බන්ධ කරන්න"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"ඔබේ <xliff:g id="DEVICE_NAME">%2$s</xliff:g> මත <xliff:g id="STREAM_NAME">%1$s</xliff:g> ශ්‍රව්‍ය ප්‍රවාහයට සවන් දෙන්න"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"විවෘත ශ්‍රව්‍ය ප්‍රවාහ තිබේ"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"ඔබේ <xliff:g id="DEVICE_NAME">%1$s</xliff:g> මත සවන් දීමට ශ්‍රව්‍ය ප්‍රවාහයක් තෝරන්න"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"සම්බන්ධ කරන්න"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"ඔබේ <xliff:g id="DEVICE_NAME">%2$s</xliff:g> මත <xliff:g id="STREAM_NAME">%1$s</xliff:g> ශ්‍රව්‍ය ප්‍රවාහයට සම්බන්ධ වීමට අසමත් විය."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"අඩු සංඥා ශක්තිය නිසා ශ්‍රව්‍ය ප්‍රවාහය විසන්ධි විය"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"ළඟ"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"නොදන්නා ප්‍රවාහය"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"උපාංග"</string>
 </resources>

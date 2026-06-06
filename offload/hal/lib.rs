@@ -58,13 +58,19 @@ use ffi::{CInterface, Ffi};
 
 /// Entry-point for C/C++ implementation
 /// Add the binder service, and use HAL C/C++ backend defined as CInterface.
-#[no_mangle]
-pub extern "C" fn __add_bluetooth_hci_service(cintf: CInterface) {
+#[unsafe(no_mangle)]
+pub extern "C" fn __add_bluetooth_hci_service(cintf: CInterface, inherit_rt: bool) {
+    android_logger::init_once(
+        android_logger::Config::default()
+            .with_tag("swoff_hal")
+            .with_max_level(log::LevelFilter::Info),
+    );
+    let features = binder::BinderFeatures { set_inherit_rt: inherit_rt, ..Default::default() };
     binder::add_service(
         &format!("{}/default", BpBluetoothHci::get_descriptor()),
         BnBluetoothHci::new_binder(
             HciProxy::new(vec![Box::new(LeAudioModuleBuilder {})], Ffi::new(cintf)),
-            binder::BinderFeatures::default(),
+            features,
         )
         .as_binder(),
     )

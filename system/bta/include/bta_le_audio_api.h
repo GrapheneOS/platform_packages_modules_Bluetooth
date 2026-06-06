@@ -30,6 +30,7 @@ public:
   static bool SupportsLeAudioHardwareOffload();
   static bool SupportsLeAudioBroadcast();
   static bool SupportsStreamActiveApi();
+  static bool SupportsIsoParameterUpdate();
 };
 
 typedef bool(LeAudioIsoDataCallback)(const RawAddress& address, uint16_t cis_conn_hdl,
@@ -40,8 +41,8 @@ public:
   virtual ~LeAudioClient(void) = default;
 
   static void Initialize(
-          bluetooth::le_audio::LeAudioClientCallbacks* callbacks, base::Closure initCb,
-          base::Callback<bool()> hal_2_1_verifier,
+          bluetooth::le_audio::LeAudioClientCallbacks* callbacks,
+          base::OnceCallback<bool()> hal_2_1_verifier,
           const std::vector<bluetooth::le_audio::btle_audio_codec_config_t>& offloading_preference);
   static void Cleanup(void);
   static LeAudioClient* Get(void);
@@ -61,9 +62,11 @@ public:
   virtual void SetCodecConfigPreference(
           int group_id, bluetooth::le_audio::btle_audio_codec_config_t input_codec_config,
           bluetooth::le_audio::btle_audio_codec_config_t output_codec_config) = 0;
-  virtual bool IsUsingPreferredCodecConfig(int group_id, int context_type) = 0;
+
   virtual void SetCcidInformation(int ccid, int context_type) = 0;
+  virtual void SetInGame(bool in_game, bool is_background) = 0;
   virtual void SetInCall(bool in_call) = 0;
+  virtual void SetAllowlistFlag(const RawAddress& address, bool allowed) = 0;
   virtual bool IsInCall() = 0;
   virtual void SetInVoipCall(bool in_call) = 0;
   virtual void SetUnicastMonitorMode(uint8_t direction, bool enable) = 0;
@@ -73,6 +76,7 @@ public:
                                            bool is_duplex_preference_le_audio) = 0;
   virtual void SetGroupAllowedContextMask(int group_id, int sink_context_types,
                                           int source_context_types) = 0;
+  virtual void GroupConfirmActive(int group_id) = 0;
 
   virtual bool isOutputPreferenceLeAudio(const RawAddress& address) = 0;
   virtual bool isDuplexPreferenceLeAudio(const RawAddress& address) = 0;

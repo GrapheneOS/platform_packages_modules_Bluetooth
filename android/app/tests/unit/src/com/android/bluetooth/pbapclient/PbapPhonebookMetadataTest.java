@@ -18,13 +18,13 @@ package com.android.bluetooth.pbapclient;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link PbapPhonebookMetadata}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapPhonebookMetadataTest {
     private static final int SIZE = 5;
     private static final String DATABASE_IDENTIFIER = "dbid";

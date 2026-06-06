@@ -18,6 +18,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
@@ -25,6 +26,7 @@
 
 #include <cerrno>
 #include <cstdint>
+#include <optional>
 
 #include "btif/include/btif_common.h"
 #include "btif/include/btif_storage.h"
@@ -38,7 +40,6 @@
 #include "hci/hci_packets.h"
 #include "internal_include/bt_trace.h"
 #include "main/shim/entry.h"
-#include "osi/include/properties.h"
 #include "packet/raw_builder.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/include/bt_types.h"
@@ -65,6 +66,9 @@ static uint16_t LmpLlMessageTraceCounter = 0;
 // Counter of Bluetooth Multi-profile/Coex scheduling trace
 static uint16_t BtSchedulingTraceCounter = 0;
 
+// Must match the value of BqrCommon.BQR_COMMON_LEN in BluetoothQualityReport.java exactly.
+static const int kBqrCommonLength = 85;
+
 class BluetoothQualityReportInterfaceImpl;
 static std::unique_ptr<BluetoothQualityReportInterface> bluetoothQualityReportInstance;
 
@@ -75,10 +79,8 @@ static common::PostableContext* to_bind_ = nullptr;
 
 void BqrVseSubEvt::ParseBqrLinkQualityEvt(uint8_t length, const uint8_t* p_param_buf) {
   if (length < kLinkQualityParamTotalLen) {
-    log::fatal(
-            "Parameter total length: {} is abnormal. It shall be not shorter than: "
-            "{}",
-            length, kLinkQualityParamTotalLen);
+    log::fatal("Parameter total length: {} is abnormal. It shall be not shorter than: {}", length,
+               kLinkQualityParamTotalLen);
     return;
   }
 
@@ -156,47 +158,62 @@ void BqrVseSubEvt::ParseBqrLinkQualityEvt(uint8_t length, const uint8_t* p_param
 }
 
 bool BqrVseSubEvt::ParseBqrEnergyMonitorEvt(uint8_t length, const uint8_t* p_param_buf) {
-  if (length < kEnergyMonitorParamTotalLen) {
-    log::fatal(
-            "Parameter total length: {} is abnormal. It shall be not shorter than: "
-            "{}",
-            length, kEnergyMonitorParamTotalLen);
+  int min_expected_length = kEnergyMonitorParamTotalLen;
+
+  if (length < min_expected_length) {
+    log::fatal("Parameter total length: {} is abnormal. It shall be not shorter than: {}", length,
+               min_expected_length);
     return false;
   }
 
-  STREAM_TO_UINT8(bqr_energy_monitor_event_.quality_report_id, p_param_buf);
-  bqr_link_quality_event_.quality_report_id = bqr_energy_monitor_event_.quality_report_id;
-  STREAM_TO_UINT16(bqr_energy_monitor_event_.avg_current_consume, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.idle_total_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.idle_state_enter_count, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.active_total_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.active_state_enter_count, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.bredr_tx_total_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.bredr_tx_state_enter_count, p_param_buf);
-  STREAM_TO_UINT8(bqr_energy_monitor_event_.bredr_tx_avg_power_lv, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.bredr_rx_total_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.bredr_rx_state_enter_count, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.le_tx_total_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.le_tx_state_enter_count, p_param_buf);
-  STREAM_TO_UINT8(bqr_energy_monitor_event_.le_tx_avg_power_lv, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.le_rx_total_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.le_rx_state_enter_count, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.tm_period, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.rx_active_one_chain_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.rx_active_two_chain_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.tx_ipa_active_one_chain_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.tx_ipa_active_two_chain_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.tx_epa_active_one_chain_time, p_param_buf);
-  STREAM_TO_UINT32(bqr_energy_monitor_event_.tx_epa_active_two_chain_time, p_param_buf);
+  STREAM_TO_UINT8(bqr_energy_monitor_event_.base.quality_report_id, p_param_buf);
+  bqr_link_quality_event_.quality_report_id = bqr_energy_monitor_event_.base.quality_report_id;
+  STREAM_TO_UINT16(bqr_energy_monitor_event_.base.avg_current_consume, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.idle_total_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.idle_state_enter_count, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.active_total_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.active_state_enter_count, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.bredr_tx_total_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.bredr_tx_state_enter_count, p_param_buf);
+  STREAM_TO_UINT8(bqr_energy_monitor_event_.base.bredr_tx_avg_power_lv, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.bredr_rx_total_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.bredr_rx_state_enter_count, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.le_tx_total_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.le_tx_state_enter_count, p_param_buf);
+  STREAM_TO_UINT8(bqr_energy_monitor_event_.base.le_tx_avg_power_lv, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.le_rx_total_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.le_rx_state_enter_count, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.tm_period, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.rx_active_one_chain_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.rx_active_two_chain_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.tx_ipa_active_one_chain_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.tx_ipa_active_two_chain_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.tx_epa_active_one_chain_time, p_param_buf);
+  STREAM_TO_UINT32(bqr_energy_monitor_event_.base.tx_epa_active_two_chain_time, p_param_buf);
+
+  bqr_energy_monitor_event_.bredr_rx_active_scan_total_time = 0;
+  bqr_energy_monitor_event_.le_rx_active_scan_total_time = 0;
+
+  if (vendor_cap_supported_version >= kBqrVersion7_0 &&
+      com_android_bluetooth_flags_bqr_fix_energymonitor_params()) {
+    if (length < kEnergyMonitorParamTotalLen + kEnergyMonitorVersion7_0ParamsTotalLen) {
+      log::warn(
+              "Parameter total length: {} is abnormal. "
+              "vendor_cap_supported_version: {} (>= BqrV7={}), It should not be shorter than: {}",
+              length, vendor_cap_supported_version, kBqrVersion7_0,
+              kEnergyMonitorParamTotalLen + kEnergyMonitorVersion7_0ParamsTotalLen);
+    } else {
+      STREAM_TO_UINT32(bqr_energy_monitor_event_.bredr_rx_active_scan_total_time, p_param_buf);
+      STREAM_TO_UINT32(bqr_energy_monitor_event_.le_rx_active_scan_total_time, p_param_buf);
+    }
+  }
   return true;
 }
 
 bool BqrVseSubEvt::ParseBqrRFStatsEvt(uint8_t length, const uint8_t* p_param_buf) {
   if (length < kRFStatsParamTotalLen) {
-    log::fatal(
-            "Parameter total length: {} is abnormal. It shall be not shorter than: "
-            "{}",
-            length, kRFStatsParamTotalLen);
+    log::fatal("Parameter total length: {} is abnormal. It shall be not shorter than: {}", length,
+               kRFStatsParamTotalLen);
     return false;
   }
 
@@ -300,10 +317,10 @@ std::string BqrVseSubEvt::ToString() const {
        << ", RxDuplicate: " << std::to_string(bqr_link_quality_event_.rx_duplicate_packets);
   }
   if (QUALITY_REPORT_ID_ENERGY_MONITOR == bqr_link_quality_event_.quality_report_id) {
-    ss << ", TotalTime: " << std::to_string(bqr_energy_monitor_event_.tm_period)
-       << ", ActiveTime: " << std::to_string(bqr_energy_monitor_event_.active_total_time)
-       << ", IdleTime: " << std::to_string(bqr_energy_monitor_event_.idle_total_time)
-       << ", AvgCurrent: " << std::to_string(bqr_energy_monitor_event_.avg_current_consume);
+    ss << ", TotalTime: " << std::to_string(bqr_energy_monitor_event_.base.tm_period)
+       << ", ActiveTime: " << std::to_string(bqr_energy_monitor_event_.base.active_total_time)
+       << ", IdleTime: " << std::to_string(bqr_energy_monitor_event_.base.idle_total_time)
+       << ", AvgCurrent: " << std::to_string(bqr_energy_monitor_event_.base.avg_current_consume);
   }
   if (QUALITY_REPORT_ID_RF_STATS == bqr_link_quality_event_.quality_report_id) {
     ss << ", TotalTime: " << std::to_string(bqr_rf_stats_event_.tm_period)
@@ -417,22 +434,13 @@ static void unregister_vse();
 static void ConfigureBqr(const BqrConfiguration& bqr_config);
 
 static void EnableDisableBtQualityReport(bool enable) {
-  char bqr_prop_evtmask[PROPERTY_VALUE_MAX] = {0};
-  char bqr_prop_interval_ms[PROPERTY_VALUE_MAX] = {0};
-  char bqr_prop_vnd_quality_mask[PROPERTY_VALUE_MAX] = {0};
-  char bqr_prop_vnd_trace_mask[PROPERTY_VALUE_MAX] = {0};
-  char bqr_prop_interval_multiple[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get(kpPropertyEventMask, bqr_prop_evtmask, "");
-  osi_property_get(kpPropertyMinReportIntervalMs, bqr_prop_interval_ms, "");
-  osi_property_get(kpPropertyVndQualityMask, bqr_prop_vnd_quality_mask, "");
-  osi_property_get(kpPropertyVndTraceMask, bqr_prop_vnd_trace_mask, "");
-  osi_property_get(kpPropertyIntervalMultiple, bqr_prop_interval_multiple, "");
+  auto event_mask_str = bluetooth::os::GetSystemProperty(kpPropertyEventMask);
+  auto interval_ms_str = bluetooth::os::GetSystemProperty(kpPropertyMinReportIntervalMs);
 
-  if (strlen(bqr_prop_evtmask) == 0 || strlen(bqr_prop_interval_ms) == 0) {
+  if (!event_mask_str || !interval_ms_str) {
     log::warn(
-            "Bluetooth Quality Report is disabled. bqr_prop_evtmask: {}, "
-            "bqr_prop_interval_ms: {}",
-            bqr_prop_evtmask, bqr_prop_interval_ms);
+            "Bluetooth Quality Report is disabled. bqr_prop_evtmask: {}, bqr_prop_interval_ms: {}",
+            event_mask_str.value_or(""), interval_ms_str.value_or(""));
     return;
   }
 
@@ -440,11 +448,15 @@ static void EnableDisableBtQualityReport(bool enable) {
 
   if (enable) {
     bqr_config.report_action = REPORT_ACTION_ADD;
-    bqr_config.quality_event_mask = static_cast<uint32_t>(atoi(bqr_prop_evtmask));
-    bqr_config.minimum_report_interval_ms = static_cast<uint16_t>(atoi(bqr_prop_interval_ms));
-    bqr_config.vnd_quality_mask = static_cast<uint32_t>(atoi(bqr_prop_vnd_quality_mask));
-    bqr_config.vnd_trace_mask = static_cast<uint32_t>(atoi(bqr_prop_vnd_trace_mask));
-    bqr_config.report_interval_multiple = static_cast<uint32_t>(atoi(bqr_prop_interval_multiple));
+    bqr_config.quality_event_mask =
+            bluetooth::os::GetSystemPropertyUint32(kpPropertyEventMask, kQualityEventMaskAllOff);
+    bqr_config.minimum_report_interval_ms = bluetooth::os::GetSystemPropertyUint32(
+            kpPropertyMinReportIntervalMs, kMinReportIntervalNoLimit);
+    bqr_config.vnd_quality_mask =
+            bluetooth::os::GetSystemPropertyUint32(kpPropertyVndQualityMask, 0);
+    bqr_config.vnd_trace_mask = bluetooth::os::GetSystemPropertyUint32(kpPropertyVndTraceMask, 0);
+    bqr_config.report_interval_multiple =
+            bluetooth::os::GetSystemPropertyUint32(kpPropertyIntervalMultiple, 0);
     register_vse();
     kpBqrEventQueue.Clear();
   } else {
@@ -494,11 +506,9 @@ void ConfigureBqr(const BqrConfiguration& bqr_config) {
     if (bqr_config.report_action > REPORT_ACTION_QUERY ||
         bqr_config.quality_event_mask > kQualityEventMaskAll ||
         bqr_config.minimum_report_interval_ms > kMinReportIntervalMaxMs) {
-      log::fatal(
-              "Invalid Parameter, Action: {}, Mask: 0x{:x}, Interval: {} Multiple: "
-              "{}",
-              bqr_config.report_action, bqr_config.quality_event_mask,
-              bqr_config.minimum_report_interval_ms, bqr_config.report_interval_multiple);
+      log::fatal("Invalid Parameter, Action: {}, Mask: 0x{:x}, Interval: {} Multiple: {}",
+                 bqr_config.report_action, bqr_config.quality_event_mask,
+                 bqr_config.minimum_report_interval_ms, bqr_config.report_interval_multiple);
       return;
     } else {
       if (bqr_config.report_action > REPORT_ACTION_CLEAR ||
@@ -620,10 +630,10 @@ static void ConfigBqrA2dpScoThreshold() {
   uint16_t a2dp_choppy_threshold = 0;
   uint16_t sco_choppy_threshold = 0;
 
-  char bqr_prop_threshold[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get(kpPropertyChoppyThreshold, bqr_prop_threshold, "");
+  std::string bqr_prop_threshold =
+          bluetooth::os::GetSystemProperty(kpPropertyChoppyThreshold).value_or("");
 
-  sscanf(bqr_prop_threshold, "%hu,%hu", &a2dp_choppy_threshold, &sco_choppy_threshold);
+  sscanf(bqr_prop_threshold.c_str(), "%hu,%hu", &a2dp_choppy_threshold, &sco_choppy_threshold);
 
   log::info("a2dp_choppy_threshold: {}, sco_choppy_threshold: {}", a2dp_choppy_threshold,
             sco_choppy_threshold);
@@ -702,10 +712,8 @@ static void CategorizeBqrEvent(uint8_t length, const uint8_t* p_bqr_event) {
     case QUALITY_REPORT_ID_LE_AUDIO_CHOPPY:
     case QUALITY_REPORT_ID_CONNECT_FAIL:
       if (length < kLinkQualityParamTotalLen) {
-        log::fatal(
-                "Parameter total length: {} is abnormal. It shall be not shorter "
-                "than: {}",
-                length, kLinkQualityParamTotalLen);
+        log::fatal("Parameter total length: {} is abnormal. It shall be not shorter than: {}",
+                   length, kLinkQualityParamTotalLen);
         return;
       }
 
@@ -724,34 +732,55 @@ static void CategorizeBqrEvent(uint8_t length, const uint8_t* p_bqr_event) {
       break;
 
     case QUALITY_REPORT_ID_ENERGY_MONITOR:
-      if (com::android::bluetooth::flags::support_bluetooth_quality_report_v6()) {
-        if (vendor_cap_supported_version >= kBqrVersion6_0) {
-          if (length < kEnergyMonitorParamTotalLen) {
-            log::fatal(
-                    "Event {} Parameter total length: {} is abnormal. It shall be not shorter "
-                    "than: {}",
-                    quality_report_id, length, kEnergyMonitorParamTotalLen);
-            return;
-          }
-
-          AddEnergyMonitorEventToQueue(length, p_bqr_event);
+      if (vendor_cap_supported_version >= kBqrVersion6_0) {
+        if (length < kEnergyMonitorParamTotalLen) {
+          log::fatal(
+                  "Event {} Parameter total length: {} is abnormal. It shall be not shorter "
+                  "than: {}",
+                  quality_report_id, length, kEnergyMonitorParamTotalLen);
+          return;
         }
+        AddEnergyMonitorEventToQueue(length, p_bqr_event);
       }
       break;
 
     case QUALITY_REPORT_ID_RF_STATS:
-      if (com::android::bluetooth::flags::support_bluetooth_quality_report_v6()) {
-        if (vendor_cap_supported_version >= kBqrVersion6_0) {
-          if (length < kRFStatsParamTotalLen) {
-            log::fatal(
-                    "Event {} Parameter total length: {} is abnormal. It shall be not shorter "
-                    "than: {}",
-                    quality_report_id, length, kEnergyMonitorParamTotalLen);
-            return;
-          }
-
-          AddRFStatsEventToQueue(length, p_bqr_event);
+      if (vendor_cap_supported_version >= kBqrVersion6_0) {
+        if (length < kRFStatsParamTotalLen) {
+          log::fatal(
+                  "Event {} Parameter total length: {} is abnormal. It shall be not shorter "
+                  "than: {}",
+                  quality_report_id, length, kEnergyMonitorParamTotalLen);
+          return;
         }
+
+        AddRFStatsEventToQueue(length, p_bqr_event);
+      }
+      break;
+
+    case QUALITY_REPORT_ID_LEA_BROADCAST_SOURCE:
+      if (vendor_cap_supported_version >= kBqrVersion8_0) {
+        if (length < kLeaBisSourceParamTotalLen) {
+          log::fatal(
+                  "Event {} Parameter total length: {} is abnormal. It shall be not shorter "
+                  "than: {}",
+                  quality_report_id, length, kLeaBisSourceParamTotalLen);
+          return;
+        }
+        // Reserved space for the Function DRI's Parser code implementation
+      }
+      break;
+
+    case QUALITY_REPORT_ID_CHANNEL_SOUNDING:
+      if (vendor_cap_supported_version >= kBqrVersion8_0) {
+        if (length < kCSParamTotalLen) {
+          log::fatal(
+                  "Event {} Parameter total length: {} is abnormal. It shall be not shorter "
+                  "than: {}",
+                  quality_report_id, length, kCSParamTotalLen);
+          return;
+        }
+        // Reserved space for the Function DRI's Parser code implementation
       }
       break;
 
@@ -784,7 +813,7 @@ static void AddLinkQualityEventToQueue(uint8_t length, const uint8_t* p_link_qua
   if (bqrItf != NULL) {
     bd_addr = p_bqr_event->bqr_link_quality_event_.bdaddr;
     if (bd_addr.IsEmpty()) {
-      tBTM_SEC_DEV_REC* dev =
+      const BtmDevice* dev =
               btm_find_dev_by_handle(p_bqr_event->bqr_link_quality_event_.connection_handle);
       if (dev != NULL) {
         bd_addr = dev->RemoteAddress();
@@ -928,7 +957,7 @@ static int OpenBtSchedulingTraceLogFile() {
 }
 
 void DebugDump(int fd) {
-  dprintf(fd, "\nBT Quality Report Events: \n");
+  dprintf(fd, "\nBT Quality Report Events:\n");
 
   if (kpBqrEventQueue.Empty()) {
     dprintf(fd, "Event queue is empty.\n");
@@ -973,7 +1002,7 @@ static bt_remote_version_t btif_get_remote_version(const RawAddress& bd_addr) {
           .val = reinterpret_cast<void*>(&info),
   };
 
-  if (btif_storage_get_remote_device_property(&bd_addr, &prop) == BT_STATUS_SUCCESS) {
+  if (btif_storage_get_remote_device_property(bd_addr, &prop) == BT_STATUS_SUCCESS) {
     return info;
   }
   return {};
@@ -994,17 +1023,10 @@ class BluetoothQualityReportInterfaceImpl : public bluetooth::bqr::BluetoothQual
       return;
     }
 
-    std::vector<uint8_t> raw_data;
-    raw_data.insert(raw_data.begin(), bqr_raw_data, bqr_raw_data + bqr_raw_data_len);
-
-    if (vendor_cap_supported_version < kBqrVersion5_0 &&
-        bqr_raw_data_len < kLinkQualityParamTotalLen + kVersion5_0ParamsTotalLen) {
-      std::vector<uint8_t>::iterator it = raw_data.begin() + kLinkQualityParamTotalLen;
-      /**
-       * Insert zeros as remote address and calibration count
-       * for BQR 5.0 incompatible devices
-       */
-      raw_data.insert(it, kVersion5_0ParamsTotalLen, 0);
+    std::vector<uint8_t> raw_data = generate_unified_bqr_data(bqr_raw_data, bqr_raw_data_len);
+    if (raw_data.empty()) {
+      log::error("unified bqr data is empty");
+      return;
     }
 
     bt_remote_version_t info = btif_get_remote_version(bd_addr);
@@ -1025,6 +1047,74 @@ class BluetoothQualityReportInterfaceImpl : public bluetooth::bqr::BluetoothQual
 
 private:
   BluetoothQualityReportCallbacks* callbacks = nullptr;
+
+  int get_unified_bqr_common_len() {
+    int length = kLinkQualityParamTotalLen + kVersion5_0ParamsTotalLen;
+    if (vendor_cap_supported_version < kBqrIsoVersion) {
+      return length;
+    }
+
+    length += kISOLinkQualityParamTotalLen;
+    if (vendor_cap_supported_version <= kBqrVersion5_0) {
+      return length;
+    }
+
+    length += kVersion6_0ParamsTotalLen;
+
+    if (!com_android_bluetooth_flags_bqr_fix_unsupport_version()) {
+      if (vendor_cap_supported_version <= kBqrVersion7_0) {
+        return length;
+      }
+      log::error("Unsupported BQR version: {:#x}", vendor_cap_supported_version);
+      return -1;
+    }
+    return length;
+  }
+
+  std::vector<uint8_t> generate_unified_bqr_data(const uint8_t* bqr_raw_data,
+                                                 uint32_t bqr_raw_data_len) {
+    std::vector<uint8_t> unified_data(bqr_raw_data, bqr_raw_data + bqr_raw_data_len);
+
+    std::set<uint8_t> report_ids_with_common_part = {
+            QUALITY_REPORT_ID_MONITOR_MODE,      QUALITY_REPORT_ID_APPROACH_LSTO,
+            QUALITY_REPORT_ID_A2DP_AUDIO_CHOPPY, QUALITY_REPORT_ID_SCO_VOICE_CHOPPY,
+            QUALITY_REPORT_ID_LE_AUDIO_CHOPPY,   QUALITY_REPORT_ID_CONNECT_FAIL,
+    };
+    uint8_t report_id;
+    STREAM_TO_UINT8(report_id, bqr_raw_data);
+    if (report_ids_with_common_part.count(report_id) == 0) {
+      return unified_data;
+    }
+
+    int common_len = get_unified_bqr_common_len();
+    if (common_len == -1) {
+      return {};
+    }
+
+    bool is_version_before_5_0 = vendor_cap_supported_version < kBqrVersion5_0;
+    int required_len = is_version_before_5_0 ? common_len - kVersion5_0ParamsTotalLen : common_len;
+
+    if (bqr_raw_data_len < static_cast<uint32_t>(required_len)) {
+      return {};
+    }
+
+    if (is_version_before_5_0 && bqr_raw_data_len < static_cast<uint32_t>(common_len)) {
+      auto insert_pos = unified_data.begin() + kLinkQualityParamTotalLen;
+      /**
+       * Insert zeros as remote address and calibration count
+       * for BQR 5.0 incompatible devices
+       */
+      unified_data.insert(insert_pos, kVersion5_0ParamsTotalLen, 0);
+    }
+
+    int padding_length = kBqrCommonLength - common_len;
+    if (padding_length > 0) {
+      auto insert_pos = unified_data.begin() + common_len;
+      unified_data.insert(insert_pos, padding_length, 0);
+    }
+
+    return unified_data;
+  }
 };
 
 BluetoothQualityReportInterface* getBluetoothQualityReportInterface() {
@@ -1054,11 +1144,23 @@ static void vendor_specific_event_callback(
     case QUALITY_REPORT_ID_APPROACH_LSTO:
     case QUALITY_REPORT_ID_A2DP_AUDIO_CHOPPY:
     case QUALITY_REPORT_ID_SCO_VOICE_CHOPPY:
-    case QUALITY_REPORT_ID_LE_AUDIO_CHOPPY:
     case QUALITY_REPORT_ID_CONNECT_FAIL:
     case QUALITY_REPORT_ID_ENERGY_MONITOR:
     case QUALITY_REPORT_ID_RF_STATS:
-      if (com::android::bluetooth::flags::fix_unhandled_bqr_subevent()) {
+      CategorizeBqrEvent(bytes.size(), bytes.data());
+      break;
+
+    case QUALITY_REPORT_ID_LE_AUDIO_CHOPPY:
+      if (!com_android_bluetooth_flags_bluetooth_quality_report_v8()) {
+        log::info("LE Audio Choppy event 0x{:02x}", quality_report_id);
+      } else {
+        CategorizeBqrEvent(bytes.size(), bytes.data());
+      }
+      break;
+
+    case QUALITY_REPORT_ID_LEA_BROADCAST_SOURCE:
+    case QUALITY_REPORT_ID_CHANNEL_SOUNDING:
+      if (com_android_bluetooth_flags_bluetooth_quality_report_v8()) {
         CategorizeBqrEvent(bytes.size(), bytes.data());
       }
       break;
@@ -1084,10 +1186,6 @@ static void vendor_specific_event_callback(
 
     default:
       log::info("Unhandled BQR subevent 0x{:02x}", quality_report_id);
-  }
-
-  if (!com::android::bluetooth::flags::fix_unhandled_bqr_subevent()) {
-    CategorizeBqrEvent(bytes.size(), bytes.data());
   }
 }
 

@@ -28,6 +28,7 @@
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/hci_role.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
 
@@ -56,8 +57,8 @@ static uint8_t ble_acceptlist_size() {
  * Returns          pointer to the regcb
  *
  ******************************************************************************/
-tBTA_GATTC_RCB* bta_gattc_cl_get_regcb(uint8_t client_if) {
-  auto it = bta_gattc_cb.cl_rcb_map.find(client_if);
+tBTA_GATTC_RCB* bta_gattc_cl_get_regcb(uint8_t app_id) {
+  auto it = bta_gattc_cb.cl_rcb_map.find(app_id);
   if (it == bta_gattc_cb.cl_rcb_map.end()) {
     return NULL;
   } else {
@@ -83,10 +84,10 @@ uint8_t bta_gattc_num_reg_app(void) { return (uint8_t)bta_gattc_cb.cl_rcb_map.si
  * Returns          pointer to the clcb
  *
  ******************************************************************************/
-tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_cif(uint8_t client_if, const RawAddress& remote_bda,
+tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_cif(uint8_t app_id, const RawAddress& remote_bda,
                                             tBT_TRANSPORT transport) {
   for (auto& p_clcb : bta_gattc_cb.clcb_set) {
-    if (p_clcb->in_use && p_clcb->p_rcb->client_if == client_if && p_clcb->transport == transport &&
+    if (p_clcb->in_use && p_clcb->p_rcb->app_id == app_id && p_clcb->transport == transport &&
         p_clcb->bda == remote_bda) {
       return p_clcb.get();
     }
@@ -120,7 +121,7 @@ tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_conn_id(tCONN_ID conn_id) {
  * Returns          pointer to the clcb
  *
  ******************************************************************************/
-tBTA_GATTC_CLCB* bta_gattc_clcb_alloc(tGATT_IF client_if, const RawAddress& remote_bda,
+tBTA_GATTC_CLCB* bta_gattc_clcb_alloc(AppId app_id, const RawAddress& remote_bda,
                                       tBT_TRANSPORT transport) {
   tBTA_GATTC_CLCB* p_clcb = NULL;
 
@@ -134,7 +135,7 @@ tBTA_GATTC_CLCB* bta_gattc_clcb_alloc(tGATT_IF client_if, const RawAddress& remo
   p_clcb->bda = remote_bda;
   p_clcb->p_q_cmd = NULL;
 
-  p_clcb->p_rcb = bta_gattc_cl_get_regcb(client_if);
+  p_clcb->p_rcb = bta_gattc_cl_get_regcb(app_id);
 
   p_clcb->p_srcb = bta_gattc_find_srcb(remote_bda);
   if (p_clcb->p_srcb == NULL) {
@@ -160,13 +161,13 @@ tBTA_GATTC_CLCB* bta_gattc_clcb_alloc(tGATT_IF client_if, const RawAddress& remo
  * Returns          pointer to the clcb
  *
  ******************************************************************************/
-tBTA_GATTC_CLCB* bta_gattc_find_alloc_clcb(tGATT_IF client_if, const RawAddress& remote_bda,
+tBTA_GATTC_CLCB* bta_gattc_find_alloc_clcb(AppId app_id, const RawAddress& remote_bda,
                                            tBT_TRANSPORT transport) {
   tBTA_GATTC_CLCB* p_clcb;
 
-  p_clcb = bta_gattc_find_clcb_by_cif(client_if, remote_bda, transport);
+  p_clcb = bta_gattc_find_clcb_by_cif(app_id, remote_bda, transport);
   if (p_clcb == NULL) {
-    p_clcb = bta_gattc_clcb_alloc(client_if, remote_bda, transport);
+    p_clcb = bta_gattc_clcb_alloc(app_id, remote_bda, transport);
   }
   return p_clcb;
 }
@@ -247,8 +248,9 @@ void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb) {
   p_clcb->auto_update = 0;
   p_clcb->disc_active = 0;
   p_clcb->in_use = 0;
-  p_clcb->state = BTA_GATTC_IDLE_ST;
+  p_clcb->state = BTA_GATTC_CONN_ST;
   p_clcb->status = GATT_SUCCESS;
+  p_clcb->reported_mtu = 0;
   // in bta_gattc_sm_execute(), p_clcb is accessed again so we dealloc clcb later.
   // it will be claned up when the client is deregistered or a new clcb is allocated.
   bta_gattc_cb.clcb_pending_dealloc.insert(p_clcb);
@@ -347,36 +349,36 @@ tBTA_GATTC_SERV* bta_gattc_find_scb_by_cid(tCONN_ID conn_id) {
  *
  ******************************************************************************/
 tBTA_GATTC_SERV* bta_gattc_srcb_alloc(const RawAddress& bda) {
-  tBTA_GATTC_SERV *p_tcb = &bta_gattc_cb.known_server[0], *p_recycle = NULL;
+  tBTA_GATTC_SERV *p_srcb = &bta_gattc_cb.known_server[0], *p_recycle = NULL;
   bool found = false;
   uint8_t i;
 
-  for (i = 0; i < ble_acceptlist_size(); i++, p_tcb++) {
-    if (!p_tcb->in_use) {
+  for (i = 0; i < ble_acceptlist_size(); i++, p_srcb++) {
+    if (!p_srcb->in_use) {
       found = true;
       break;
-    } else if (!p_tcb->connected) {
-      p_recycle = p_tcb;
+    } else if (!p_srcb->connected) {
+      p_recycle = p_srcb;
     }
   }
 
   /* if not found, try to recycle one known device */
   if (!found && !p_recycle) {
-    p_tcb = NULL;
+    p_srcb = NULL;
   } else if (!found && p_recycle) {
-    p_tcb = p_recycle;
+    p_srcb = p_recycle;
   }
 
-  if (p_tcb != NULL) {
+  if (p_srcb != NULL) {
     // clear reallocating
-    p_tcb->gatt_database.Clear();
-    p_tcb->pending_discovery.Clear();
-    *p_tcb = tBTA_GATTC_SERV();
+    p_srcb->gatt_database.Clear();
+    p_srcb->pending_discovery.Clear();
+    *p_srcb = tBTA_GATTC_SERV();
 
-    p_tcb->in_use = true;
-    p_tcb->server_bda = bda;
+    p_srcb->in_use = true;
+    p_srcb->server_bda = bda;
   }
-  return p_tcb;
+  return p_srcb;
 }
 
 void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data,
@@ -387,15 +389,9 @@ void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA*
     cb(p_clcb->bta_conn_id, GATT_SUCCESS, my_cb_data);
   }
 
-  tBTA_GATTC cb_data;
   p_clcb->status = GATT_SUCCESS;
-  cb_data.cfg_mtu.conn_id = p_clcb->bta_conn_id;
-  cb_data.cfg_mtu.status = GATT_SUCCESS;
-
-  cb_data.cfg_mtu.mtu = current_mtu;
-
-  if (p_clcb->p_rcb) {
-    (*p_clcb->p_rcb->p_cback)(BTA_GATTC_CFG_MTU_EVT, &cb_data);
+  if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+    p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_SUCCESS, current_mtu);
   }
 }
 
@@ -455,6 +451,18 @@ bool bta_gattc_is_data_queued(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_
 
   auto it = std::find(p_clcb->p_q_cmd_queue.begin(), p_clcb->p_q_cmd_queue.end(), p_data);
   return it != p_clcb->p_q_cmd_queue.end();
+}
+
+void bta_gattc_set_state(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_STATE state) {
+  if (!p_clcb || p_clcb->state == state) {
+    return;
+  }
+  auto in_state = p_clcb->state;
+  p_clcb->state = state;
+
+  log::verbose("{}: GATTC State Change: [{} ({:#x})] -> [{} ({:#x})]", p_clcb->bda,
+               bta_clcb_state_text(in_state), in_state, bta_clcb_state_text(p_clcb->state),
+               p_clcb->state);
 }
 /*******************************************************************************
  *
@@ -517,14 +525,14 @@ bool bta_gattc_check_notif_registry(tBTA_GATTC_RCB* p_clreg, tBTA_GATTC_SERV* p_
 void bta_gattc_clear_notif_registration(tBTA_GATTC_SERV* /*p_srcb*/, tCONN_ID conn_id,
                                         uint16_t start_handle, uint16_t end_handle) {
   RawAddress remote_bda;
-  tGATT_IF gatt_if;
+  AppId app_id;
   tBTA_GATTC_RCB* p_clrcb;
   uint8_t i;
   tBT_TRANSPORT transport;
   uint16_t handle;
 
-  if (GATT_GetConnectionInfor(conn_id, &gatt_if, remote_bda, &transport)) {
-    p_clrcb = bta_gattc_cl_get_regcb(gatt_if);
+  if (GATT_GetConnectionInfor(conn_id, &app_id, remote_bda, &transport)) {
+    p_clrcb = bta_gattc_cl_get_regcb(app_id);
     if (p_clrcb != NULL) {
       for (i = 0; i < BTA_GATTC_NOTIF_REG_MAX; i++) {
         if (p_clrcb->notif_reg[i].in_use && p_clrcb->notif_reg[i].remote_bda == remote_bda) {
@@ -554,7 +562,7 @@ void bta_gattc_clear_notif_registration(tBTA_GATTC_SERV* /*p_srcb*/, tCONN_ID co
  * Returns          true if success; false otherwise.
  *
  ******************************************************************************/
-bool bta_gattc_mark_bg_conn(tGATT_IF client_if, const RawAddress& remote_bda_ptr, bool add) {
+bool bta_gattc_mark_bg_conn(AppId app_id, const RawAddress& remote_bda_ptr, bool add) {
   tBTA_GATTC_BG_TCK* p_bg_tck = &bta_gattc_cb.bg_track[0];
   uint8_t i = 0;
 
@@ -563,10 +571,10 @@ bool bta_gattc_mark_bg_conn(tGATT_IF client_if, const RawAddress& remote_bda_ptr
         ((p_bg_tck->remote_bda == remote_bda_ptr) || (p_bg_tck->remote_bda.IsEmpty()))) {
       auto& p_cif_set = p_bg_tck->cif_set;
       if (add) { /* mask on the cif bit */
-        p_cif_set.insert(client_if);
+        p_cif_set.insert(app_id);
       } else {
-        if (client_if != 0) {
-          p_cif_set.erase(client_if);
+        if (app_id != 0) {
+          p_cif_set.erase(app_id);
         } else {
           p_cif_set.clear();
         }
@@ -588,7 +596,7 @@ bool bta_gattc_mark_bg_conn(tGATT_IF client_if, const RawAddress& remote_bda_ptr
         p_bg_tck->in_use = true;
         p_bg_tck->remote_bda = remote_bda_ptr;
 
-        p_bg_tck->cif_set = {client_if};
+        p_bg_tck->cif_set = {app_id};
         return true;
       }
     }
@@ -606,7 +614,7 @@ bool bta_gattc_mark_bg_conn(tGATT_IF client_if, const RawAddress& remote_bda_ptr
  * Returns          true if success; false otherwise.
  *
  ******************************************************************************/
-bool bta_gattc_check_bg_conn(tGATT_IF client_if, const RawAddress& remote_bda, uint8_t role) {
+bool bta_gattc_check_bg_conn(AppId app_id, const RawAddress& remote_bda, uint8_t role) {
   tBTA_GATTC_BG_TCK* p_bg_tck = &bta_gattc_cb.bg_track[0];
   uint8_t i = 0;
   bool is_bg_conn = false;
@@ -614,39 +622,12 @@ bool bta_gattc_check_bg_conn(tGATT_IF client_if, const RawAddress& remote_bda, u
   for (i = 0; i < ble_acceptlist_size() && !is_bg_conn; i++, p_bg_tck++) {
     if (p_bg_tck->in_use &&
         (p_bg_tck->remote_bda == remote_bda || p_bg_tck->remote_bda.IsEmpty())) {
-      if (p_bg_tck->cif_set.contains(client_if) && role == HCI_ROLE_CENTRAL) {
+      if (p_bg_tck->cif_set.contains(app_id) && role == HCI_ROLE_CENTRAL) {
         is_bg_conn = true;
       }
     }
   }
   return is_bg_conn;
-}
-/*******************************************************************************
- *
- * Function         bta_gattc_send_open_cback
- *
- * Description      send open callback
- *
- * Returns
- *
- ******************************************************************************/
-void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS status,
-                               const RawAddress& remote_bda, tCONN_ID conn_id,
-                               tBT_TRANSPORT transport, uint16_t mtu) {
-  tBTA_GATTC cb_data;
-
-  if (p_clreg->p_cback) {
-    memset(&cb_data, 0, sizeof(tBTA_GATTC));
-
-    cb_data.open.status = status;
-    cb_data.open.client_if = p_clreg->client_if;
-    cb_data.open.conn_id = conn_id;
-    cb_data.open.mtu = mtu;
-    cb_data.open.transport = transport;
-    cb_data.open.remote_bda = remote_bda;
-
-    (*p_clreg->p_cback)(BTA_GATTC_OPEN_EVT, &cb_data);
-  }
 }
 /*******************************************************************************
  *
@@ -754,15 +735,15 @@ tBTA_GATTC_CLCB* bta_gattc_find_int_conn_clcb(tBTA_GATTC_DATA* p_msg) {
   }
 
   /* try to locate a logic channel */
-  p_clcb = bta_gattc_find_clcb_by_cif(p_msg->int_conn.client_if, p_msg->int_conn.remote_bda,
+  p_clcb = bta_gattc_find_clcb_by_cif(p_msg->int_conn.app_id, p_msg->int_conn.remote_bda,
                                       p_msg->int_conn.transport);
   if (p_clcb == NULL) {
     /* for a background connection or listening connection */
     if (/*p_msg->int_conn.role == HCI_ROLE_PERIPHERAL ||  */
-        bta_gattc_check_bg_conn(p_msg->int_conn.client_if, p_msg->int_conn.remote_bda,
+        bta_gattc_check_bg_conn(p_msg->int_conn.app_id, p_msg->int_conn.remote_bda,
                                 p_msg->int_conn.role)) {
       /* allocate a new channel */
-      p_clcb = bta_gattc_clcb_alloc(p_msg->int_conn.client_if, p_msg->int_conn.remote_bda,
+      p_clcb = bta_gattc_clcb_alloc(p_msg->int_conn.app_id, p_msg->int_conn.remote_bda,
                                     p_msg->int_conn.transport);
     }
   }
@@ -787,13 +768,38 @@ tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tBTA_GATTC_DATA* p_msg) {
           bta_gattc_find_clcb_by_conn_id(static_cast<tCONN_ID>(p_msg->int_conn.hdr.layer_specific));
   if (p_clcb == NULL) {
     /* connection attempt failed, send connection callback event */
-    p_clcb = bta_gattc_find_clcb_by_cif(p_msg->int_conn.client_if, p_msg->int_conn.remote_bda,
+    p_clcb = bta_gattc_find_clcb_by_cif(p_msg->int_conn.app_id, p_msg->int_conn.remote_bda,
                                         p_msg->int_conn.transport);
   }
   if (p_clcb == NULL) {
     log::verbose("disconnection ID:{} not used by BTA", p_msg->int_conn.hdr.layer_specific);
   }
   return p_clcb;
+}
+
+/*******************************************************************************
+ *
+ * Function         bta_gattc_get_regcb_by_notification_handle
+ *
+ * Description      get registration control block by notification handle.
+ *
+ * Returns          pointer to the regcb
+ *
+ ******************************************************************************/
+tBTA_GATTC_RCB* bta_gattc_get_regcb_by_notification_handle(uint16_t handle, const RawAddress& bda) {
+  for (auto it = bta_gattc_cb.cl_rcb_map.begin(); it != bta_gattc_cb.cl_rcb_map.end(); ++it) {
+    tBTA_GATTC_RCB* p_clreg = it->second.get();
+    if (!p_clreg) {
+      continue;
+    }
+    for (uint8_t i = 0; i < BTA_GATTC_NOTIF_REG_MAX; i++) {
+      if (p_clreg->notif_reg[i].in_use && p_clreg->notif_reg[i].remote_bda == bda &&
+          p_clreg->notif_reg[i].handle == handle) {
+        return p_clreg;
+      }
+    }
+  }
+  return nullptr;
 }
 
 void bta_gatt_client_dump(int fd) {
@@ -819,8 +825,10 @@ void bta_gatt_client_dump(int fd) {
       continue;
     }
     entry_count++;
-    stream << "  address: " << p_bg_track->remote_bda.ToRedactedStringForLogging()
-           << "  cif_mask: " << loghex(p_bg_track->cif_mask);
+    stream << "  address: " << p_bg_track->remote_bda.ToRedactedStringForLogging() << "  cif_set: ";
+    for (auto& cif : p_bg_track->cif_set) {
+      stream << static_cast<int>(cif) << " ";
+    }
     stream << "\n";
   }
 
@@ -829,7 +837,7 @@ void bta_gatt_client_dump(int fd) {
   stream << " ->cl_rcb (dynamic)\n";
   for (auto& [i, p_cl_rcb] : bta_gattc_cb.cl_rcb_map) {
     entry_count++;
-    stream << "  client_if: " << +p_cl_rcb->client_if << "  app uuids: " << p_cl_rcb->app_uuid
+    stream << "  app_id: " << +p_cl_rcb->app_id << "  app uuids: " << p_cl_rcb->app_uuid.ToString()
            << "  clcb_num: " << +p_cl_rcb->num_clcb;
     stream << "\n";
   }
@@ -853,7 +861,7 @@ void bta_gatt_client_dump(int fd) {
   stream << "  -- used: " << entry_count << "\n";
   entry_count = 0;
   stream << " ->known_server (BTA_GATTC_KNOWN_SR_MAX=" << BTA_GATTC_KNOWN_SR_MAX << ")\n";
-  for (int i = 0; i < BTA_GATTC_CL_MAX; i++) {
+  for (int i = 0; i < BTA_GATTC_KNOWN_SR_MAX; i++) {
     tBTA_GATTC_SERV* p_known_server = &bta_gattc_cb.known_server[i];
     if (!p_known_server->in_use) {
       continue;
@@ -865,7 +873,7 @@ void bta_gatt_client_dump(int fd) {
            << "  num_clcb: " << +p_known_server->num_clcb
            << "  state: " << bta_server_state_text(p_known_server->state)
            << "  connected: " << p_known_server->connected
-           << "  srvc_disc_count: " << p_known_server->srvc_disc_count
+           << "  srvc_disc_count: " << static_cast<int>(p_known_server->srvc_disc_count)
            << "  disc_blocked_waiting_on_version: "
            << p_known_server->disc_blocked_waiting_on_version
            << "  srvc_hdl_chg: " << +p_known_server->srvc_hdl_chg
@@ -877,6 +885,6 @@ void bta_gatt_client_dump(int fd) {
 
   stream << "  -- used: " << entry_count << "\n";
   entry_count = 0;
-  dprintf(fd, "BTA_GATTC_CB state %s \n%s\n", bta_gattc_state_text(bta_gattc_cb.state).c_str(),
+  dprintf(fd, "BTA_GATTC_CB state %s\n%s\n", bta_gattc_state_text(bta_gattc_cb.state).c_str(),
           stream.str().c_str());
 }

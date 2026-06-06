@@ -31,15 +31,15 @@
 
 #include <cstdint>
 
-#include "avdt_api.h"
 #include "avdt_int.h"
 #include "internal_include/bt_target.h"
-#include "l2cap_types.h"
-#include "l2cdefs.h"
 #include "osi/include/allocator.h"
+#include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_types.h"
+#include "stack/include/l2cdefs.h"
 
 using namespace bluetooth;
 
@@ -538,8 +538,8 @@ void avdt_ad_open_req(uint8_t type, AvdtpCcb* p_ccb, AvdtpScb* p_scb, tAVDT_ROLE
       /* if connect req failed, call avdt_ad_tc_close_ind() */
       avdt_ad_tc_close_ind(p_tbl);
       bluetooth::metrics::LogAvdtpL2capEvent(
-            p_ccb->peer_addr, bluetooth::metrics::EventType::AVDTP_L2CAP_CONNECTION_REQUEST_SENT,
-            tL2CAP_CONN::L2CAP_CONN_OTHER_ERROR);
+              p_ccb->peer_addr, bluetooth::metrics::EventType::AVDTP_L2CAP_CONNECTION_REQUEST_SENT,
+              tL2CAP_CONN::OTHER_ERROR);
       return;
     }
 
@@ -553,7 +553,7 @@ void avdt_ad_open_req(uint8_t type, AvdtpCcb* p_ccb, AvdtpScb* p_scb, tAVDT_ROLE
 
     bluetooth::metrics::LogAvdtpL2capEvent(
             p_ccb->peer_addr, bluetooth::metrics::EventType::AVDTP_L2CAP_CONNECTION_REQUEST_SENT,
-            tL2CAP_CONN::L2CAP_CONN_OK);
+            tL2CAP_CONN::OK);
   }
 }
 
@@ -594,12 +594,12 @@ void avdt_ad_close_req(uint8_t type, AvdtpCcb* p_ccb, AvdtpScb* p_scb) {
         bluetooth::metrics::LogAvdtpL2capEvent(
                 p_ccb->peer_addr,
                 bluetooth::metrics::EventType::AVDTP_L2CAP_DISCONNECTION_REQUEST_SENT,
-                tL2CAP_CONN::L2CAP_CONN_OTHER_ERROR);
+                tL2CAP_CONN::OTHER_ERROR);
       } else {
         bluetooth::metrics::LogAvdtpL2capEvent(
                 p_ccb->peer_addr,
                 bluetooth::metrics::EventType::AVDTP_L2CAP_DISCONNECTION_REQUEST_SENT,
-                tL2CAP_CONN::L2CAP_CONN_OK);
+                tL2CAP_CONN::OK);
       }
       avdt_ad_tc_close_ind(p_tbl);
   }

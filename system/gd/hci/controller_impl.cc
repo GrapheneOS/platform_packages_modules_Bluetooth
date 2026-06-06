@@ -16,9 +16,9 @@
 
 #include "hci/controller_impl.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <future>
@@ -29,25 +29,21 @@
 #include "hci/controller.h"
 #include "hci/event_checkers.h"
 #include "hci/hci_interface.h"
-#include "os/system_properties.h"
 #include "stack/include/hcidefs.h"
-#if TARGET_FLOSS
-#include "sysprops/sysprops_module.h"
-#endif
 
 namespace bluetooth {
 namespace hci {
 
 constexpr int kMinEncryptionKeySize = 7;
-constexpr int kMinEncryptionKeySizeDefault = kMinEncryptionKeySize;
 constexpr int kMaxEncryptionKeySize = 16;
 
-constexpr bool kDefaultVendorCapabilitiesEnabled = true;
-constexpr bool kDefaultRpaOffload = false;
+constexpr uint8_t kDefaultPreferredMicLength = 0x01;
+constexpr uint8_t kDefaultPreferredPacketFormat = 0x00;
+constexpr uint16_t kDefaultPreferredAclRates = 0x00;
 
-static const std::string kPropertyVendorCapabilitiesEnabled =
-        "bluetooth.core.le.vendor_capabilities.enabled";
-static const std::string kPropertyRpaOffload = "bluetooth.core.le.rpa_offload";
+static bool sysprop_ble_high_data_throughput_phy_enabled() {
+  return android::sysprop::bluetooth::Ble::high_data_throughput_phy().value_or(false);
+}
 
 using os::Handler;
 
@@ -64,12 +60,12 @@ struct ControllerImpl::impl {
             handler_->BindOn(this, &ControllerImpl::impl::NumberOfCompletedPackets));
 
     set_event_mask(kDefaultEventMask);
-    set_event_mask_page_2(kDefaultEventMaskPage2);
+
+    if (!com_android_bluetooth_flags_check_set_event_mask_p2_support_before_writing()) {
+      set_event_mask_page_2(get_event_mask_page_2());
+    }
 
     write_le_host_support(Enable::ENABLED, Enable::DISABLED);
-    hci_->EnqueueCommand(
-            ReadLocalNameBuilder::Create(),
-            handler_->BindOnceOn(this, &ControllerImpl::impl::read_local_name_complete_handler));
     hci_->EnqueueCommand(
             ReadLocalVersionInformationBuilder::Create(),
             handler_->BindOnceOn(
@@ -99,12 +95,12 @@ struct ControllerImpl::impl {
                     std::move(features_promise)));
     features_future.wait();
 
+    auto le_event_mask = kDefaultLeEventMask;
     if (module_.SupportsBleChannelSounding()) {
-      le_set_event_mask(MaskLeEventMask(local_version_information_.hci_version_,
-                                        kDefaultLeEventMask | kLeCSEventMask));
-    } else {
-      le_set_event_mask(
-              MaskLeEventMask(local_version_information_.hci_version_, kDefaultLeEventMask));
+      le_event_mask |= kLeCSEventMask;
+    }
+    if (module_.IsLeHdtSupported()) {
+      le_event_mask |= kLeHDTEventMask;
     }
 
     hci_->EnqueueCommand(
@@ -112,11 +108,9 @@ struct ControllerImpl::impl {
             handler_->BindOnceOn(this, &ControllerImpl::impl::read_buffer_size_complete_handler));
 
     if (is_supported(OpCode::SET_MIN_ENCRYPTION_KEY_SIZE)) {
-      uint8_t min_key_size =
-              (uint8_t)std::min(std::max(android::sysprop::bluetooth::Gap::min_key_size().value_or(
-                                                 kMinEncryptionKeySizeDefault),
-                                         kMinEncryptionKeySize),
-                                kMaxEncryptionKeySize);
+      uint8_t min_key_size = (uint8_t)std::min(
+              std::max(android::sysprop::bluetooth::Gap::min_key_size(), kMinEncryptionKeySize),
+              kMaxEncryptionKeySize);
       hci_->EnqueueCommand(
               SetMinEncryptionKeySizeBuilder::Create(min_key_size),
               handler_->BindOnceOn(this,
@@ -154,18 +148,39 @@ struct ControllerImpl::impl {
       le_resolving_list_size_ = 0;
     }
 
-    if (is_supported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH) &&
+    if (com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+        is_supported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2) &&
         module_.SupportsBleDataPacketLengthExtension()) {
+      // Wait for all phy read
+      std::promise<void> phy_promise;
+      auto phy_future = phy_promise.get_future();
+      hci_->EnqueueCommand(
+              LeReadMaximumDataLengthV2Builder::Create(kNoPhySelected),
+              handler_->BindOnceOn(this,
+                                   &ControllerImpl::impl::le_read_maximum_data_length_handler_v2,
+                                   kNoPhySelected, std::move(phy_promise)));
+      phy_future.wait();
+    } else if (is_supported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH) &&
+               module_.SupportsBleDataPacketLengthExtension()) {
       hci_->EnqueueCommand(
               LeReadMaximumDataLengthBuilder::Create(),
               handler_->BindOnceOn(this,
                                    &ControllerImpl::impl::le_read_maximum_data_length_handler));
     } else {
-      log::info("LE_READ_MAXIMUM_DATA_LENGTH not supported, defaulting to 0");
+      log::info("Both LE_READ_MAX_DATA_LENGTH V1 and V2 not supported, defaulting to 0");
       le_maximum_data_length_.supported_max_rx_octets_ = 0;
       le_maximum_data_length_.supported_max_rx_time_ = 0;
       le_maximum_data_length_.supported_max_tx_octets_ = 0;
       le_maximum_data_length_.supported_max_tx_time_ = 0;
+    }
+
+    if (module_.IsLeHdtSupported() && is_supported(OpCode::LE_SET_HDT_DEFAULT_PARAMETERS)) {
+      hci_->EnqueueCommand(
+              LeSetHdtDefaultParametersBuilder::Create(kDefaultPreferredMicLength,
+                                                       kDefaultPreferredPacketFormat,
+                                                       kDefaultPreferredAclRates),
+              handler_->BindOnceOn(this,
+                                   &ControllerImpl::impl::le_set_hdt_default_parameters_handler));
     }
 
     // SSP is managed by security layer once enabled
@@ -177,14 +192,30 @@ struct ControllerImpl::impl {
                                    &ControllerImpl::impl::
                                            write_secure_connections_host_support_complete_handler));
     }
-    if (is_supported(OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH) &&
+
+    if (com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+        is_supported(OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2) &&
         module_.SupportsBleDataPacketLengthExtension()) {
+      uint8_t phy = kReadGFSKPhy;
+      if (module_.IsLeHdtSupported()) {
+        phy = kReadHdtPhy;
+      }
+      hci_->EnqueueCommand(
+              LeReadSuggestedDefaultDataLengthV2Builder::Create(phy),
+              handler_->BindOnceOn(
+                      this,
+                      &ControllerImpl::impl::le_read_suggested_default_data_length_handler_v2));
+    } else if (is_supported(OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH) &&
+               module_.SupportsBleDataPacketLengthExtension()) {
       hci_->EnqueueCommand(
               LeReadSuggestedDefaultDataLengthBuilder::Create(),
               handler_->BindOnceOn(
                       this, &ControllerImpl::impl::le_read_suggested_default_data_length_handler));
     } else {
-      log::info("LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH not supported, defaulting to 27 (0x1B)");
+      log::info(
+              "Both LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH V1 and V2 not supported, "
+              "defaulting to 27 (0x1B)");
+      le_suggested_default_data_length_v2_ = 27;
       le_suggested_default_data_length_ = 27;
     }
 
@@ -244,6 +275,29 @@ struct ControllerImpl::impl {
               handler_->BindOnceOn(this, &ControllerImpl::impl::le_set_host_feature_handler));
     }
 
+    if (com_android_bluetooth_flags_core_ipu_support() &&
+        android::sysprop::bluetooth::LeAudio::ipu_enabled() &&
+        is_supported(OpCode::LE_SET_HOST_FEATURE) && module_.SupportsCisParameterUpdate()) {
+      if (module_.SupportsCisTransportLatencyChange()) {
+        hci_->EnqueueCommand(
+                LeSetHostFeatureBuilder::Create(
+                        LeHostFeatureBits::CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORT,
+                        Enable::ENABLED),
+                handler_->BindOnceOn(this, &ControllerImpl::impl::le_set_host_feature_handler));
+      }
+      hci_->EnqueueCommand(
+              LeSetHostFeatureBuilder::Create(LeHostFeatureBits::CIS_PARAMETER_UPDATE_HOST_SUPPORT,
+                                              Enable::ENABLED),
+              handler_->BindOnceOn(this, &ControllerImpl::impl::le_set_host_feature_handler));
+      le_event_mask |= kLeIPUEventMask;
+      hci_->EnqueueCommand(
+              LeReadCisUpdateCapabilitiesBuilder::Create(),
+              handler_->BindOnceOn(this,
+                                   &ControllerImpl::impl::read_cis_update_capabilities_handler));
+    }
+
+    le_set_event_mask(MaskLeEventMask(local_version_information_.hci_version_, le_event_mask));
+
     if (is_supported(OpCode::READ_DEFAULT_ERRONEOUS_DATA_REPORTING)) {
       hci_->EnqueueCommand(
               ReadDefaultErroneousDataReportingBuilder::Create(),
@@ -252,8 +306,7 @@ struct ControllerImpl::impl {
     }
 
     // Skip vendor capabilities check if configured.
-    if (os::GetSystemPropertyBool(kPropertyVendorCapabilitiesEnabled,
-                                  kDefaultVendorCapabilitiesEnabled)) {
+    if (android::sysprop::bluetooth::Core::getLeVendorCapabilitiesEnabled()) {
       // More commands can be enqueued from le_get_vendor_capabilities_handler
       std::promise<void> vendor_promise;
       auto vendor_future = vendor_promise.get_future();
@@ -284,7 +337,7 @@ struct ControllerImpl::impl {
       return;
     }
     auto complete_view = NumberOfCompletedPacketsView::Create(event);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     for (auto completed_packets : complete_view.GetCompletedPackets()) {
       uint16_t handle = completed_packets.connection_handle_;
       uint16_t credits = completed_packets.host_num_of_completed_packets_;
@@ -327,26 +380,28 @@ struct ControllerImpl::impl {
 
   void write_secure_connections_host_support_complete_handler(CommandCompleteView view) {
     auto complete_view = WriteSecureConnectionsHostSupportCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
   }
 
-  void read_local_name_complete_handler(CommandCompleteView view) {
-    auto complete_view = ReadLocalNameCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+  void read_cis_update_capabilities_handler(CommandCompleteView view) {
+    auto complete_view = LeReadCisUpdateCapabilitiesCompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
-    log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
-    std::array<uint8_t, 248> local_name_array = complete_view.GetLocalName();
-
-    local_name_ = std::string(local_name_array.begin(), local_name_array.end());
-    // erase \0
-    local_name_.erase(std::find(local_name_.begin(), local_name_.end(), '\0'), local_name_.end());
+    if (status != ErrorCode::SUCCESS) {
+      log::error("Unexpected status: {}", ErrorCodeText(status));
+      // Core spec default fallback: at least 2 configurations (spec minimum range 2-31 for
+      // Max_Configs_Local) are assumed supported when feature is active.
+      cis_max_configs_count_ = 2;
+      return;
+    }
+    cis_max_configs_count_ = complete_view.GetMaxConfigsLocal();
   }
 
   void read_local_version_information_complete_handler(CommandCompleteView view) {
     auto complete_view = ReadLocalVersionInformationCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
 
@@ -361,16 +416,22 @@ struct ControllerImpl::impl {
 
   void read_local_supported_commands_complete_handler(CommandCompleteView view) {
     auto complete_view = ReadLocalSupportedCommandsCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     local_supported_commands_ = complete_view.GetSupportedCommands();
+
+    if (com_android_bluetooth_flags_check_set_event_mask_p2_support_before_writing()) {
+      if (is_supported(OpCode::SET_EVENT_MASK_PAGE_2)) {
+        set_event_mask_page_2(get_event_mask_page_2());
+      }
+    }
   }
 
   void read_local_extended_features_complete_handler(std::promise<void> promise,
                                                      CommandCompleteView view) {
     auto complete_view = ReadLocalExtendedFeaturesCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     uint8_t page_number = complete_view.GetPageNumber();
@@ -399,7 +460,7 @@ struct ControllerImpl::impl {
 
   void read_buffer_size_complete_handler(CommandCompleteView view) {
     auto complete_view = ReadBufferSizeCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     acl_buffer_length_ = complete_view.GetAclDataPacketLength();
@@ -411,7 +472,7 @@ struct ControllerImpl::impl {
 
   void read_controller_mac_address_handler(std::promise<void> promise, CommandCompleteView view) {
     auto complete_view = ReadBdAddrCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     mac_address_ = complete_view.GetBdAddr();
@@ -420,7 +481,7 @@ struct ControllerImpl::impl {
 
   void le_read_buffer_size_handler(CommandCompleteView view) {
     auto complete_view = LeReadBufferSizeV1CompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_buffer_size_ = complete_view.GetLeBufferSize();
@@ -437,7 +498,7 @@ struct ControllerImpl::impl {
 
   void read_local_supported_codecs_v1_handler(CommandCompleteView view) {
     auto complete_view = ReadLocalSupportedCodecsV1CompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     local_supported_codec_ids_ = complete_view.GetSupportedCodecs();
@@ -446,14 +507,14 @@ struct ControllerImpl::impl {
 
   void set_min_encryption_key_size_handler(CommandCompleteView view) {
     auto complete_view = SetMinEncryptionKeySizeCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
   }
 
   void le_read_buffer_size_v2_handler(CommandCompleteView view) {
     auto complete_view = LeReadBufferSizeV2CompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_buffer_size_ = complete_view.GetLeBufferSize();
@@ -471,7 +532,7 @@ struct ControllerImpl::impl {
 
   void le_set_host_feature_handler(CommandCompleteView view) {
     auto complete_view = LeSetHostFeatureCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
   }
@@ -534,7 +595,7 @@ struct ControllerImpl::impl {
 
   void le_read_local_supported_features_handler(CommandCompleteView view) {
     auto complete_view = LeReadLocalSupportedFeaturesCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", status, ErrorCodeText(status));
     le_local_supported_features_ = complete_view.GetLeFeatures();
@@ -542,7 +603,7 @@ struct ControllerImpl::impl {
 
   void le_read_supported_states_handler(CommandCompleteView view) {
     auto complete_view = LeReadSupportedStatesCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_supported_states_ = complete_view.GetLeStates();
@@ -550,7 +611,7 @@ struct ControllerImpl::impl {
 
   void le_read_accept_list_size_handler(CommandCompleteView view) {
     auto complete_view = LeReadFilterAcceptListSizeCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_accept_list_size_ = complete_view.GetFilterAcceptListSize();
@@ -558,7 +619,7 @@ struct ControllerImpl::impl {
 
   void le_read_resolving_list_size_handler(CommandCompleteView view) {
     auto complete_view = LeReadResolvingListSizeCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_resolving_list_size_ = complete_view.GetResolvingListSize();
@@ -566,23 +627,60 @@ struct ControllerImpl::impl {
 
   void le_read_maximum_data_length_handler(CommandCompleteView view) {
     auto complete_view = LeReadMaximumDataLengthCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_maximum_data_length_ = complete_view.GetLeMaximumDataLength();
   }
 
+  void le_read_maximum_data_length_handler_v2(uint8_t phy_selected, std::promise<void> promise,
+                                              CommandCompleteView view) {
+    auto complete_view = LeReadMaximumDataLengthV2CompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
+    ErrorCode status = complete_view.GetStatus();
+    log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
+    le_maximum_data_length_v2_[phy_selected] = complete_view.GetLeMaximumDataLengthV2();
+    // Query all phys
+    phy_selected++;
+    if (phy_selected < kPhySelectSize) {
+      if (phy_selected == kPhyValueNotUsed) {
+        if (module_.IsLeHdtSupported()) {
+          // phy_selected = kHdtPhy
+          phy_selected++;
+        } else {
+          promise.set_value();
+          return;
+        }
+      }
+      hci_->EnqueueCommand(
+              LeReadMaximumDataLengthV2Builder::Create(phy_selected),
+              handler_->BindOnceOn(this,
+                                   &ControllerImpl::impl::le_read_maximum_data_length_handler_v2,
+                                   phy_selected, std::move(promise)));
+    } else {
+      promise.set_value();
+    }
+  }
+
   void le_read_suggested_default_data_length_handler(CommandCompleteView view) {
     auto complete_view = LeReadSuggestedDefaultDataLengthCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_suggested_default_data_length_ = complete_view.GetTxOctets();
   }
 
+  void le_read_suggested_default_data_length_handler_v2(CommandCompleteView view) {
+    auto complete_view = LeReadSuggestedDefaultDataLengthV2CompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
+    ErrorCode status = complete_view.GetStatus();
+    log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
+    le_suggested_default_data_length_v2_ = complete_view.GetTxOctets();
+  }
+
   void le_read_maximum_advertising_data_length_handler(CommandCompleteView view) {
     auto complete_view = LeReadMaximumAdvertisingDataLengthCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_maximum_advertising_data_length_ = complete_view.GetMaximumAdvertisingDataLength();
@@ -590,7 +688,7 @@ struct ControllerImpl::impl {
 
   void le_read_number_of_supported_advertising_sets_handler(CommandCompleteView view) {
     auto complete_view = LeReadNumberOfSupportedAdvertisingSetsCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_number_supported_advertising_sets_ = complete_view.GetNumberSupportedAdvertisingSets();
@@ -598,10 +696,17 @@ struct ControllerImpl::impl {
 
   void le_read_periodic_advertiser_list_size_handler(CommandCompleteView view) {
     auto complete_view = LeReadPeriodicAdvertiserListSizeCompleteView::Create(view);
-    ASSERT(complete_view.IsValid());
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
     le_periodic_advertiser_list_size_ = complete_view.GetPeriodicAdvertiserListSize();
+  }
+
+  void le_set_hdt_default_parameters_handler(CommandCompleteView view) {
+    auto complete_view = LeSetHdtDefaultParametersCompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
+    ErrorCode status = complete_view.GetStatus();
+    log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
   }
 
   void le_get_vendor_capabilities_handler(std::promise<void> vendor_promise,
@@ -617,7 +722,6 @@ struct ControllerImpl::impl {
     vendor_capabilities_.max_filter_ = 0x00;
     vendor_capabilities_.activity_energy_info_support_ = 0x00;
     vendor_capabilities_.version_supported_ = 0x00;
-    vendor_capabilities_.version_supported_ = 0x00;
     vendor_capabilities_.total_num_of_advt_tracked_ = 0x00;
     vendor_capabilities_.extended_scan_support_ = 0x00;
     vendor_capabilities_.debug_logging_supported_ = 0x00;
@@ -625,7 +729,12 @@ struct ControllerImpl::impl {
     vendor_capabilities_.a2dp_source_offload_capability_mask_ = 0x00;
     vendor_capabilities_.bluetooth_quality_report_support_ = 0x00;
     vendor_capabilities_.a2dp_offload_v2_support_ = 0x00;
+    vendor_capabilities_.iso_link_feedback_support_ = 0x00;
     vendor_capabilities_.sniff_offload_support_ = 0x00;
+    vendor_capabilities_.big_set_channel_map_classification_support_ = 0x0000;
+    vendor_capabilities_.vendor_connection_handle_min_ = 0x0000;
+    vendor_capabilities_.vendor_connection_handle_max_ = 0x0000;
+    vendor_capabilities_.connection_proximity_threshold_support_ = 0x00;
 
     if (!complete_view.IsValid()) {
       vendor_promise.set_value();
@@ -715,7 +824,25 @@ struct ControllerImpl::impl {
     if (!v105.IsValid()) {
       log::info("invalid data for hci requirements v1.05");
     } else {
+      vendor_capabilities_.iso_link_feedback_support_ = v105.GetIsoLinkFeedbackSupport();
       vendor_capabilities_.sniff_offload_support_ = v105.GetSniffOffloadSupport();
+    }
+
+    // v1.06
+    auto v106 = LeGetVendorCapabilitiesComplete106View::Create(v105);
+    if (!v106.IsValid()) {
+      log::info("invalid data for hci requirements v1.06");
+    } else {
+      if (com_android_bluetooth_flags_leaudio_broadcast_source_channel_map_classification_improvement()) {
+        vendor_capabilities_.big_set_channel_map_classification_support_ =
+                v106.GetBigSetChannelMapClassificationSupport();
+      }
+      if (com_android_bluetooth_flags_report_vendor_events_from_acl()) {
+        vendor_capabilities_.vendor_connection_handle_min_ = v106.GetVendorConnectionHandleMin();
+        vendor_capabilities_.vendor_connection_handle_max_ = v106.GetVendorConnectionHandleMax();
+      }
+      vendor_capabilities_.connection_proximity_threshold_support_ =
+              v106.GetConnectionProximityThresholdSupport();
     }
 
     if (vendor_capabilities_.dynamic_audio_buffer_support_) {
@@ -789,6 +916,14 @@ struct ControllerImpl::impl {
                          handler_->BindOnce(check_complete<SetEventMaskCompleteView>));
   }
 
+  uint64_t get_event_mask_page_2() const {
+    uint64_t event_mask_page_2 = kDefaultEventMaskPage2;
+    if (module_.IsLeHdtSupported()) {
+      event_mask_page_2 |= kHdtEventMaskPage2;
+    }
+    return event_mask_page_2;
+  }
+
   void set_event_mask_page_2(uint64_t event_mask_page_2) {
     std::unique_ptr<SetEventMaskPage2Builder> packet =
             SetEventMaskPage2Builder::Create(event_mask_page_2);
@@ -827,9 +962,9 @@ struct ControllerImpl::impl {
   }
 
   void le_rand_cb(LeRandCallback cb, CommandCompleteView view) {
-    ASSERT(view.IsValid());
+    log::assert_that(view.IsValid(), "View is invalid");
     auto status_view = LeRandCompleteView::Create(view);
-    ASSERT(status_view.IsValid());
+    log::assert_that(status_view.IsValid(), "Status view is invalid");
     ASSERT(status_view.GetStatus() == ErrorCode::SUCCESS);
     std::move(cb)(status_view.GetRandomNumber());
   }
@@ -1186,6 +1321,25 @@ struct ControllerImpl::impl {
       OP_CODE_MAPPING(LE_SET_DATA_RELATED_ADDRESS_CHANGES)
       OP_CODE_MAPPING(LE_SET_DEFAULT_SUBRATE)
       OP_CODE_MAPPING(LE_SUBRATE_REQUEST)
+      OP_CODE_MAPPING(LE_SET_CIG_PARAMETERS_V2)
+      OP_CODE_MAPPING(LE_SET_CIG_PARAMETERS_TEST_V2)
+      OP_CODE_MAPPING(LE_READ_CIS_UPDATE_CAPABILITIES)
+      OP_CODE_MAPPING(LE_ADD_CIG_CONFIGURATION)
+      OP_CODE_MAPPING(LE_ADD_CIG_CONFIGURATION_TEST)
+      OP_CODE_MAPPING(LE_REMOVE_CIG_CONFIGURATION)
+      OP_CODE_MAPPING(LE_UPDATE_CIG)
+      OP_CODE_MAPPING(LE_UPDATE_CIG_TEST)
+      OP_CODE_MAPPING(LE_CREATE_CIS_V2)
+      OP_CODE_MAPPING(LE_SET_DEFAULT_CIS_UPDATE_PARAMETERS)
+      OP_CODE_MAPPING(LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY)
+      OP_CODE_MAPPING(LE_SET_DATA_LENGTH_V2)
+      OP_CODE_MAPPING(LE_READ_MAXIMUM_DATA_LENGTH_V2)
+      OP_CODE_MAPPING(LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2)
+      OP_CODE_MAPPING(LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2)
+      OP_CODE_MAPPING(LE_SET_HDT_DEFAULT_PARAMETERS)
+      OP_CODE_MAPPING(LE_START_ENCRYPTION_V2)
+      OP_CODE_MAPPING(REFRESH_ENCRYPTION_KEY_V2)
+      OP_CODE_MAPPING(LE_CREATE_BIG_V2)
 
       // deprecated
       case OpCode::ADD_SCO_CONNECTION:
@@ -1212,6 +1366,10 @@ struct ControllerImpl::impl {
         return vendor_capabilities_.bluetooth_quality_report_support_ == 0x01;
       case OpCode::DYNAMIC_AUDIO_BUFFER:
         return vendor_capabilities_.dynamic_audio_buffer_support_ > 0x00;
+      case OpCode::LE_SET_BIG_CHANNEL_MAP_CLASSIFICATION:
+        return vendor_capabilities_.big_set_channel_map_classification_support_ > 0x0000;
+      case OpCode::LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST_WITH_PROXIMITY_THRESHOLD:
+        return vendor_capabilities_.connection_proximity_threshold_support_ != 0x00;
       // Before MSFT extension is fully supported, return false for the following MSFT_OPCODE_XXXX
       // for now.
       case OpCode::MSFT_OPCODE_INTEL:
@@ -1266,7 +1424,6 @@ struct ControllerImpl::impl {
   uint8_t sco_buffer_length_{};
   uint16_t sco_buffers_{};
   Address mac_address_{};
-  std::string local_name_{};
   LeBufferSize le_buffer_size_{};
   std::vector<uint8_t> local_supported_codec_ids_{};
   std::vector<uint32_t> local_supported_vendor_codec_ids_{};
@@ -1276,13 +1433,17 @@ struct ControllerImpl::impl {
   uint8_t le_accept_list_size_{};
   uint8_t le_resolving_list_size_{};
   LeMaximumDataLength le_maximum_data_length_{};
+  std::vector<LeMaximumDataLengthV2> le_maximum_data_length_v2_ =
+          std::vector<LeMaximumDataLengthV2>(kPhySelectSize);
   uint16_t le_maximum_advertising_data_length_{};
   uint16_t le_suggested_default_data_length_{};
+  uint16_t le_suggested_default_data_length_v2_{};
   uint8_t le_number_supported_advertising_sets_{};
   uint8_t le_periodic_advertiser_list_size_{};
   VendorCapabilities vendor_capabilities_{};
   uint32_t dab_supported_codecs_{};
   std::array<DynamicAudioBufferCodecCapability, 32> dab_codec_capabilities_{};
+  uint8_t cis_max_configs_count_{0};
 };  // namespace hci
 
 void ControllerImpl::RegisterCompletedAclPacketsCallback(CompletedAclPacketsCallback cb) {
@@ -1301,7 +1462,7 @@ void ControllerImpl::UnregisterCompletedMonitorAclPacketsCallback() {
   impl_->handler_->CallOn(impl_.get(), &impl::unregister_completed_monitor_acl_packets_callback);
 }
 
-std::string ControllerImpl::GetLocalName() const { return impl_->local_name_; }
+uint8_t ControllerImpl::GetCisUpdateCapabilities() const { return impl_->cis_max_configs_count_; }
 
 LocalVersionInformation ControllerImpl::GetLocalVersionInformation() const {
   return impl_->local_version_information_;
@@ -1390,6 +1551,13 @@ LOCAL_LE_FEATURE_ACCESSOR(SupportsBlePeriodicAdvertisingAdi, 36)
 LOCAL_LE_FEATURE_ACCESSOR(SupportsBleConnectionSubrating, 37)
 LOCAL_LE_FEATURE_ACCESSOR(SupportsBleConnectionSubratingHost, 38)
 LOCAL_LE_FEATURE_ACCESSOR(SupportsBleChannelSounding, 46)
+// TODO(b/513494906): Update temporary assigned numbers
+LOCAL_LE_FEATURE_ACCESSOR(SupportsCisTransportLatencyChangeHostSupport, 52)
+LOCAL_LE_FEATURE_ACCESSOR(SupportsCisTransportLatencyChange, 53)
+LOCAL_LE_FEATURE_ACCESSOR(SupportsCisParameterUpdateHostSupport, 61)
+LOCAL_LE_FEATURE_ACCESSOR(SupportsCisParameterUpdate, 62)
+// TODO(b/455578977): Update the bit later, bit 56 is reserved for furture use in spec
+LOCAL_LE_FEATURE_ACCESSOR(SupportsBleHighDataThroughputPhy, 56)
 
 uint64_t ControllerImpl::GetLocalFeatures(uint8_t page_number) const {
   if (page_number < impl_->extended_lmp_features_array_.size()) {
@@ -1466,7 +1634,6 @@ void ControllerImpl::SetEventFilterConnectionSetupAddress(Address address,
 }
 
 void ControllerImpl::WriteLocalName(std::string local_name) {
-  impl_->local_name_ = local_name;
   impl_->handler_->CallOn(impl_.get(), &impl::write_local_name, local_name);
 }
 
@@ -1503,12 +1670,20 @@ LeMaximumDataLength ControllerImpl::GetLeMaximumDataLength() const {
   return impl_->le_maximum_data_length_;
 }
 
+LeMaximumDataLengthV2 ControllerImpl::GetLeMaximumDataLengthV2(uint8_t phy_selected) const {
+  return impl_->le_maximum_data_length_v2_[phy_selected];
+}
+
 uint16_t ControllerImpl::GetLeMaximumAdvertisingDataLength() const {
   return impl_->le_maximum_advertising_data_length_;
 }
 
 uint16_t ControllerImpl::GetLeSuggestedDefaultDataLength() const {
   return impl_->le_suggested_default_data_length_;
+}
+
+uint16_t ControllerImpl::GetLeSuggestedDefaultDataLengthV2() const {
+  return impl_->le_suggested_default_data_length_v2_;
 }
 
 uint8_t ControllerImpl::GetLeNumberOfSupportedAdvertisingSets() const {
@@ -1560,10 +1735,18 @@ uint64_t ControllerImpl::MaskLeEventMask(HciVersion version, uint64_t mask) {
 
 bool ControllerImpl::IsRpaGenerationSupported(void) const {
   static const bool rpa_supported =
-          os::GetSystemPropertyBool(kPropertyRpaOffload, kDefaultRpaOffload) &&
+          android::sysprop::bluetooth::Core::le_rpa_offload() &&
           IsSupported(OpCode::LE_SET_RESOLVABLE_PRIVATE_ADDRESS_TIMEOUT_V2);
 
   return rpa_supported;
+}
+
+bool ControllerImpl::IsLeHdtSupported(void) const {
+  const bool hdt_supported = com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+                             sysprop_ble_high_data_throughput_phy_enabled() &&
+                             SupportsBleHighDataThroughputPhy();
+
+  return hdt_supported;
 }
 
 ControllerImpl::ControllerImpl(Handler* handler, hci::HciInterface* hci_interface) {
@@ -1630,12 +1813,14 @@ void ControllerImpl::impl::dump(OutputT&& out) const {
                  "    le_resolving_list_size: {}\n"
                  "    le_maximum_advertising_data_length: {}\n"
                  "    le_suggested_default_data_length: {}\n"
+                 "    le_suggested_default_data_length_v2: {}\n"
                  "    le_number_supported_advertising_sets: {}\n"
                  "    le_periodic_advertiser_list_size: {}\n"
                  "    le_supported_states: 0x{:016x}\n",
                  le_accept_list_size_, le_resolving_list_size_, le_maximum_advertising_data_length_,
-                 le_suggested_default_data_length_, le_number_supported_advertising_sets_,
-                 le_periodic_advertiser_list_size_, le_supported_states_);
+                 le_suggested_default_data_length_, le_suggested_default_data_length_v2_,
+                 le_number_supported_advertising_sets_, le_periodic_advertiser_list_size_,
+                 le_supported_states_);
 
   std::format_to(out,
                  "    local_supported_features:\n"
@@ -1676,7 +1861,11 @@ void ControllerImpl::impl::dump(OutputT&& out) const {
           "        bluetooth_quality_report_support: {}\n"
           "        dynamic_audio_buffer_support: {}\n"
           "        a2dp_offload_v2_support: {}\n"
-          "        sniff_offload_support: {}\n",
+          "        iso_link_feedback_support: {}\n"
+          "        sniff_offload_support: {}\n"
+          "        big_set_channel_map_classification_support: {}\n"
+          "        vendor_connection_handle_min: {}\n"
+          "        vendor_connection_handle_max: {}\n",
           vendor_capabilities_.is_supported_, vendor_capabilities_.max_advt_instances_,
           vendor_capabilities_.offloaded_resolution_of_private_address_,
           vendor_capabilities_.total_scan_results_storage_, vendor_capabilities_.max_irk_list_sz_,
@@ -1690,7 +1879,11 @@ void ControllerImpl::impl::dump(OutputT&& out) const {
           vendor_capabilities_.bluetooth_quality_report_support_,
           vendor_capabilities_.dynamic_audio_buffer_support_,
           vendor_capabilities_.a2dp_offload_v2_support_,
-          vendor_capabilities_.sniff_offload_support_);
+          vendor_capabilities_.iso_link_feedback_support_,
+          vendor_capabilities_.sniff_offload_support_,
+          vendor_capabilities_.big_set_channel_map_classification_support_,
+          vendor_capabilities_.vendor_connection_handle_min_,
+          vendor_capabilities_.vendor_connection_handle_max_);
 }
 
 void ControllerImpl::Dump(int fd) const {

@@ -1,0 +1,17 @@
+Remove FMT_STRING as it trigger clang++ bug and compile-time check is
+already enabled on C++20
+
+diff --git a/include/android-base/result.h b/include/android-base/result.h
+--- a/include/android-base/result.h
++++ b/include/android-base/result.h
+@@ -314,8 +314,8 @@ inline ResultError<Errno> ErrnoErrorfImpl(fmt::format_string<Args...> fmt, const
+   return MakeResultErrorWithCode(fmt::vformat(fmt.get(), fmt::make_format_args(args...)), code);
+ }
+ 
+-#define Errorf(fmt, ...) android::base::ErrorfImpl(FMT_STRING(fmt), ##__VA_ARGS__)
+-#define ErrnoErrorf(fmt, ...) android::base::ErrnoErrorfImpl(FMT_STRING(fmt), ##__VA_ARGS__)
++#define Errorf(fmt, ...) android::base::ErrorfImpl(fmt, ##__VA_ARGS__)
++#define ErrnoErrorf(fmt, ...) android::base::ErrnoErrorfImpl(fmt, ##__VA_ARGS__)
+ 
+ template <typename T, typename E = Errno, bool include_message = true>
+ using Result = android::base::expected<T, ResultError<E, include_message>>;

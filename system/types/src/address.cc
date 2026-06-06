@@ -26,8 +26,8 @@
 
 static_assert(sizeof(RawAddress) == 6, "RawAddress must be 6 bytes long!");
 
-const RawAddress RawAddress::kAny{{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}};
-const RawAddress RawAddress::kEmpty{{0x00, 0x00, 0x00, 0x00, 0x00, 0x00}};
+const RawAddress RawAddress::kAny("ff:ff:ff:ff:ff:ff");
+const RawAddress RawAddress::kEmpty("00:00:00:00:00:00");
 
 std::string RawAddress::ToString() const {
   return std::format("{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}", address[0], address[1],
@@ -40,6 +40,23 @@ std::string RawAddress::ToRedactedStringForLogging() const {
   }
 
   return std::format("xx:xx:xx:xx:{:02x}:{:02x}", address[4], address[5]);
+}
+
+uint64_t RawAddress::ToUint64() const {
+  return (static_cast<uint64_t>(address[0]) << 40) | (static_cast<uint64_t>(address[1]) << 32) |
+         (static_cast<uint64_t>(address[2]) << 24) | (static_cast<uint64_t>(address[3]) << 16) |
+         (static_cast<uint64_t>(address[4]) << 8) | (static_cast<uint64_t>(address[5]));
+}
+
+RawAddress RawAddress::FromUint64(uint64_t addr) {
+  return RawAddress(std::array<uint8_t, 6>{
+          static_cast<uint8_t>(addr >> 40),
+          static_cast<uint8_t>(addr >> 32),
+          static_cast<uint8_t>(addr >> 24),
+          static_cast<uint8_t>(addr >> 16),
+          static_cast<uint8_t>(addr >> 8),
+          static_cast<uint8_t>(addr),
+  });
 }
 
 std::optional<RawAddress> RawAddress::FromString(const std::string& from) {
@@ -84,9 +101,24 @@ std::optional<RawAddress> RawAddress::FromString(const std::string& from) {
   return RawAddress(address);
 }
 
-size_t RawAddress::FromOctets(const uint8_t* from) {
-  std::copy(from, from + kLength, address.begin());
-  return kLength;
+RawAddress RawAddress::FromBigEndianOctets(const uint8_t* from) {
+  std::array<uint8_t, 6> address;
+  std::copy(from, from + kLength, address.data());
+  return RawAddress(address);
+}
+
+void RawAddress::ToBigEndianOctets(uint8_t* to) const {
+  std::copy(address.begin(), address.end(), to);
+}
+
+RawAddress RawAddress::FromLittleEndianOctets(const uint8_t* from) {
+  std::array<uint8_t, 6> address;
+  std::reverse_copy(from, from + kLength, address.data());
+  return RawAddress(address);
+}
+
+void RawAddress::ToLittleEndianOctets(uint8_t* to) const {
+  std::reverse_copy(address.begin(), address.end(), to);
 }
 
 bool RawAddress::IsValidAddress(const std::string& address) {

@@ -16,7 +16,7 @@
 
 #include "register_notification_packet.h"
 
-#include <base/sys_byteorder.h>
+#include <bit>
 #include <bluetooth/log.h>
 
 #include "internal_include/bt_trace.h"
@@ -45,8 +45,8 @@ bool RegisterNotificationResponse::IsValid() const {
   if (size() < kMinSize()) {
     return false;
   }
-  // Rejected type packets is not followed by event, but by error code instead.
-  if (GetCType() == CType::REJECTED) {
+  // A Rejected or Not Implemented packet doesn't have an event field, but an error code instead.
+  if (GetCType() == CType::REJECTED || GetCType() == CType::NOT_IMPLEMENTED) {
     return true;
   }
   if (GetCType() != CType::INTERIM && GetCType() != CType::CHANGED) {
@@ -206,11 +206,11 @@ bool RegisterNotificationResponseBuilder::Serialize(
       break;
     }
     case Event::TRACK_CHANGED: {
-      AddPayloadOctets8(pkt, base::ByteSwap(data_union_.track_uid));
+      AddPayloadOctets8(pkt, std::byteswap(data_union_.track_uid));
       break;
     }
     case Event::PLAYBACK_POS_CHANGED: {
-      AddPayloadOctets4(pkt, base::ByteSwap(data_union_.playback_pos));
+      AddPayloadOctets4(pkt, std::byteswap(data_union_.playback_pos));
       break;
     }
     case Event::PLAYER_APPLICATION_SETTING_CHANGED: {
@@ -226,12 +226,12 @@ bool RegisterNotificationResponseBuilder::Serialize(
     case Event::AVAILABLE_PLAYERS_CHANGED:
       break;  // No additional data
     case Event::ADDRESSED_PLAYER_CHANGED: {
-      AddPayloadOctets2(pkt, base::ByteSwap(data_union_.addressed_player.player_id));
-      AddPayloadOctets2(pkt, base::ByteSwap(data_union_.addressed_player.uid_counter));
+      AddPayloadOctets2(pkt, std::byteswap(data_union_.addressed_player.player_id));
+      AddPayloadOctets2(pkt, std::byteswap(data_union_.addressed_player.uid_counter));
       break;
     }
     case Event::UIDS_CHANGED: {
-      AddPayloadOctets2(pkt, base::ByteSwap(data_union_.uid_counter));
+      AddPayloadOctets2(pkt, std::byteswap(data_union_.uid_counter));
       break;
     }
     case Event::VOLUME_CHANGED:
@@ -252,6 +252,8 @@ uint32_t RegisterNotificationRequest::GetInterval() const {
   auto it = begin() + VendorPacket::kMinSize() + static_cast<size_t>(1);
   return it.extractBE<uint32_t>();
 }
+
+uint16_t RegisterNotificationRequest::GetLength() const { return GetParameterLength(); }
 
 bool RegisterNotificationRequest::IsValid() const { return size() == kMinSize(); }
 
@@ -295,7 +297,7 @@ bool RegisterNotificationRequestBuilder::Serialize(
 
   AddPayloadOctets1(pkt, static_cast<uint8_t>(event_));
 
-  AddPayloadOctets4(pkt, base::ByteSwap(interval_));
+  AddPayloadOctets4(pkt, std::byteswap(interval_));
 
   return true;
 }

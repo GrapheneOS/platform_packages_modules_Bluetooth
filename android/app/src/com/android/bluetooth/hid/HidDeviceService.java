@@ -17,8 +17,6 @@
 package com.android.bluetooth.hid;
 
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
@@ -27,7 +25,6 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElseGet;
 
-import android.annotation.RequiresPermission;
 import android.app.ActivityManager;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHidDevice;
@@ -46,9 +43,9 @@ import android.os.RemoteException;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ConnectableProfile;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.nio.ByteBuffer;
@@ -56,7 +53,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 
-public class HidDeviceService extends ConnectableProfile {
+public class HidDeviceService extends ProfileService {
     private static final String TAG = HidDeviceService.class.getSimpleName();
 
     private static final int MESSAGE_APPLICATION_STATE_CHANGED = 1;
@@ -71,14 +68,12 @@ public class HidDeviceService extends ConnectableProfile {
     private static final int FOREGROUND_IMPORTANCE_CUTOFF =
             ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE;
 
-    private static HidDeviceService sHidDeviceService;
-
     private final HidDeviceServiceHandler mHandler;
     private final HidDeviceNativeInterface mNativeInterface;
     private final ActivityManager mActivityManager;
 
     private BluetoothDevice mHidDevice;
-    private int mHidDeviceState = BluetoothHidDevice.STATE_DISCONNECTED;
+    private int mHidDeviceState = STATE_DISCONNECTED;
     private int mUserUid = 0;
     private IBluetoothHidDeviceCallback mCallback;
     private BluetoothHidDeviceDeathRecipient mDeathRcpt;
@@ -92,11 +87,13 @@ public class HidDeviceService extends ConnectableProfile {
             AdapterService adapterService,
             Looper looper,
             HidDeviceNativeInterface nativeInterface) {
-        super(BluetoothProfile.HID_DEVICE, requireNonNull(adapterService));
+        super(BluetoothProfile.HID_DEVICE, adapterService);
         mHandler = new HidDeviceServiceHandler(requireNonNull(looper));
+        var nativeCallback = new HidDeviceNativeCallback(getAdapterService(), this);
         mNativeInterface =
                 requireNonNullElseGet(
-                        nativeInterface, () -> new HidDeviceNativeInterface(adapterService, this));
+                        nativeInterface,
+                        () -> new HidDeviceNativeInterface(nativeCallback, adapterService));
         mNativeInterface.init();
         mActivityManager = requireNonNull(obtainSystemService(ActivityManager.class));
         mActivityManager.addOnUidImportanceListener(
@@ -114,7 +111,7 @@ public class HidDeviceService extends ConnectableProfile {
 
         @Override
         public void handleMessage(Message msg) {
-            Log.d(TAG, "handleMessage: " + messageToString(msg.what));
+            Log.v(TAG, "handleMessage: " + messageToString(msg.what));
 
             switch (msg.what) {
                 case MESSAGE_APPLICATION_STATE_CHANGED -> {
@@ -180,7 +177,7 @@ public class HidDeviceService extends ConnectableProfile {
                     int halState = msg.arg1;
                     int state = convertHalState(halState);
 
-                    if (state != BluetoothHidDevice.STATE_DISCONNECTED) {
+                    if (state != STATE_DISCONNECTED) {
                         mHidDevice = device;
                     }
 
@@ -343,7 +340,7 @@ public class HidDeviceService extends ConnectableProfile {
         }
 
         int callingUid = Binder.getCallingUid();
-        Log.d(TAG, "registerApp(): calling uid=" + callingUid);
+        Log.i(TAG, "registerApp(): calling uid=" + callingUid);
         if (callingUid >= Process.FIRST_APPLICATION_UID
                 && mActivityManager.getUidImportance(callingUid) > FOREGROUND_IMPORTANCE_CUTOFF) {
             Log.w(TAG, "registerApp(): failed because the app is not foreground");
@@ -381,31 +378,31 @@ public class HidDeviceService extends ConnectableProfile {
     }
 
     synchronized boolean unregisterApp() {
-        Log.d(TAG, "unregisterApp()");
+        Log.i(TAG, "unregisterApp()");
 
         int callingUid = Binder.getCallingUid();
         return unregisterAppUid(callingUid);
     }
 
     private synchronized boolean unregisterAppUid(int uid) {
-        Log.d(TAG, "unregisterAppUid(): uid=" + uid);
+        Log.i(TAG, "unregisterAppUid(): uid=" + uid);
 
         if (mUserUid != 0 && (uid == mUserUid || uid < Process.FIRST_APPLICATION_UID)) {
             mUserUid = 0;
             return mNativeInterface.unregisterApp();
         }
-        Log.d(TAG, "unregisterAppUid(): caller UID doesn't match user UID");
+        Log.w(TAG, "unregisterAppUid(): caller UID doesn't match user UID");
         return false;
     }
 
     synchronized boolean sendReport(BluetoothDevice device, int id, byte[] data) {
-        Log.d(TAG, "sendReport(): device=" + device + " id=" + id);
+        Log.v(TAG, "sendReport(): device=" + device + " id=" + id);
 
         return checkDevice(device) && checkCallingUid() && mNativeInterface.sendReport(id, data);
     }
 
     synchronized boolean replyReport(BluetoothDevice device, byte type, byte id, byte[] data) {
-        Log.d(TAG, "replyReport(): device=" + device + " type=" + type + " id=" + id);
+        Log.v(TAG, "replyReport(): device=" + device + " type=" + type + " id=" + id);
 
         return checkDevice(device)
                 && checkCallingUid()
@@ -413,7 +410,7 @@ public class HidDeviceService extends ConnectableProfile {
     }
 
     synchronized boolean unplug(BluetoothDevice device) {
-        Log.d(TAG, "unplug(): device=" + device);
+        Log.i(TAG, "unplug(): device=" + device);
 
         return checkDevice(device) && checkCallingUid() && mNativeInterface.unplug();
     }
@@ -424,9 +421,8 @@ public class HidDeviceService extends ConnectableProfile {
      * @param device is the device with which we would like to connect the hid device profile
      * @return true if the connection is successful, false otherwise
      */
-    @Override
-    public synchronized boolean connect(BluetoothDevice device) {
-        Log.d(TAG, "connect(): device=" + device);
+    synchronized boolean connect(BluetoothDevice device) {
+        Log.i(TAG, "connect(): device=" + device);
 
         return checkCallingUid() && mNativeInterface.connect(device);
     }
@@ -437,9 +433,8 @@ public class HidDeviceService extends ConnectableProfile {
      * @param device is the device with which we would like to disconnect the hid device profile
      * @return true if the disconnection is successful, false otherwise
      */
-    @Override
     public synchronized boolean disconnect(BluetoothDevice device) {
-        Log.d(TAG, "disconnect(): device=" + device);
+        Log.i(TAG, "disconnect(): device=" + device);
 
         int callingUid = Binder.getCallingUid();
         if (callingUid != mUserUid && callingUid >= Process.FIRST_APPLICATION_UID) {
@@ -449,38 +444,8 @@ public class HidDeviceService extends ConnectableProfile {
         return checkDevice(device) && mNativeInterface.disconnect();
     }
 
-    /**
-     * Connects Hid Device if connectionPolicy is {@link BluetoothProfile#CONNECTION_POLICY_ALLOWED}
-     * and disconnects Hid device if connectionPolicy is {@link
-     * BluetoothProfile#CONNECTION_POLICY_FORBIDDEN}.
-     *
-     * <p>The device should already be paired. Connection policy can be one of: {@link
-     * BluetoothProfile#CONNECTION_POLICY_ALLOWED}, {@link
-     * BluetoothProfile#CONNECTION_POLICY_FORBIDDEN}, {@link
-     * BluetoothProfile#CONNECTION_POLICY_UNKNOWN}
-     *
-     * @param device Paired bluetooth device
-     * @param connectionPolicy determines whether hid device should be connected or disconnected
-     * @return true if hid device is connected or disconnected, false otherwise
-     */
-    @RequiresPermission(BLUETOOTH_PRIVILEGED)
-    @Override
-    public boolean setConnectionPolicy(BluetoothDevice device, int connectionPolicy) {
-        enforceCallingOrSelfPermission(
-                BLUETOOTH_PRIVILEGED, "Need BLUETOOTH_PRIVILEGED permission");
-        Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
-
-        if (!mAdapterService.setProfileConnectionPolicy(device, mProfileId, connectionPolicy)) {
-            return false;
-        }
-        if (connectionPolicy == CONNECTION_POLICY_FORBIDDEN) {
-            disconnect(device);
-        }
-        return true;
-    }
-
     synchronized boolean reportError(BluetoothDevice device, byte error) {
-        Log.d(TAG, "reportError(): device=" + device + " error=" + error);
+        Log.i(TAG, "reportError(): device=" + device + " error=" + error);
 
         return checkDevice(device) && checkCallingUid() && mNativeInterface.reportError(error);
     }
@@ -497,11 +462,6 @@ public class HidDeviceService extends ConnectableProfile {
     public void cleanup() {
         Log.i(TAG, "cleanup()");
 
-        if (sHidDeviceService == null) {
-            Log.w(TAG, "cleanup() called before initialization");
-            return;
-        }
-
         mNativeInterface.cleanup();
         mActivityManager.removeOnUidImportanceListener(mUidImportanceListener);
     }
@@ -510,16 +470,13 @@ public class HidDeviceService extends ConnectableProfile {
      * Gets the connections state for the hid device profile for the passed in device
      *
      * @param device is the device whose connection state we want to verify
-     * @return current connection state, one of {@link BluetoothProfile#STATE_DISCONNECTED}, {@link
-     *     BluetoothProfile#STATE_CONNECTING}, {@link BluetoothProfile#STATE_CONNECTED}, or {@link
-     *     BluetoothProfile#STATE_DISCONNECTING}
+     * @return current connection state
      */
-    @Override
-    public int getConnectionState(BluetoothDevice device) {
+    public @BluetoothProfile.BtProfileState int getConnectionState(BluetoothDevice device) {
         if (mHidDevice != null && mHidDevice.equals(device)) {
             return mHidDeviceState;
         }
-        return BluetoothHidDevice.STATE_DISCONNECTED;
+        return STATE_DISCONNECTED;
     }
 
     List<BluetoothDevice> getDevicesMatchingConnectionStates(int[] states) {
@@ -556,7 +513,7 @@ public class HidDeviceService extends ConnectableProfile {
     }
 
     synchronized void onGetReportFromNative(byte type, byte id, short bufferSize) {
-        Log.d(TAG, "onGetReport(): type=" + type + " id=" + id + " bufferSize=" + bufferSize);
+        Log.v(TAG, "onGetReport(): type=" + type + " id=" + id + " bufferSize=" + bufferSize);
 
         Message msg = mHandler.obtainMessage(MESSAGE_GET_REPORT);
         msg.obj = bufferSize > 0 ? Integer.valueOf(bufferSize) : null;
@@ -566,7 +523,7 @@ public class HidDeviceService extends ConnectableProfile {
     }
 
     synchronized void onSetReportFromNative(byte reportType, byte reportId, byte[] data) {
-        Log.d(TAG, "onSetReport(): reportType=" + reportType + " reportId=" + reportId);
+        Log.v(TAG, "onSetReport(): reportType=" + reportType + " reportId=" + reportId);
 
         ByteBuffer bb = ByteBuffer.wrap(data);
 
@@ -578,7 +535,7 @@ public class HidDeviceService extends ConnectableProfile {
     }
 
     synchronized void onSetProtocolFromNative(byte protocol) {
-        Log.d(TAG, "onSetProtocol(): protocol=" + protocol);
+        Log.v(TAG, "onSetProtocol(): protocol=" + protocol);
 
         Message msg = mHandler.obtainMessage(MESSAGE_SET_PROTOCOL);
         msg.arg1 = protocol;
@@ -586,7 +543,7 @@ public class HidDeviceService extends ConnectableProfile {
     }
 
     synchronized void onInterruptDataFromNative(byte reportId, byte[] data) {
-        Log.d(TAG, "onInterruptData(): reportId=" + reportId);
+        Log.v(TAG, "onInterruptData(): reportId=" + reportId);
 
         ByteBuffer bb = ByteBuffer.wrap(data);
 
@@ -597,7 +554,7 @@ public class HidDeviceService extends ConnectableProfile {
     }
 
     synchronized void onVirtualCableUnplugFromNative() {
-        Log.d(TAG, "onVirtualCableUnplug()");
+        Log.i(TAG, "onVirtualCableUnplug()");
 
         Message msg = mHandler.obtainMessage(MESSAGE_VC_UNPLUG);
         mHandler.sendMessage(msg);
@@ -622,19 +579,20 @@ public class HidDeviceService extends ConnectableProfile {
         mHidDeviceState = newState;
 
         if (prevState == newState) {
-            Log.w(TAG, "Connection state is unchanged, ignoring");
+            Log.d(TAG, "Connection state is unchanged, ignoring");
             return;
         }
 
-        mAdapterService.updateProfileConnectionAdapterProperties(
-                device, mProfileId, newState, prevState);
+        getAdapterService()
+                .updateProfileConnectionAdapterProperties(
+                        device, getProfileId(), newState, prevState);
 
         Intent intent = new Intent(BluetoothHidDevice.ACTION_CONNECTION_STATE_CHANGED);
         intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState);
         intent.putExtra(BluetoothProfile.EXTRA_STATE, newState);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
         intent.addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
-        sendBroadcast(intent, BLUETOOTH_CONNECT, Utils.getTempBroadcastBundle());
+        sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
     }
 
     private static int convertHalState(int halState) {

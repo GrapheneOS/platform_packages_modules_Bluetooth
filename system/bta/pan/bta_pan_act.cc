@@ -186,6 +186,11 @@ static void bta_pan_data_buf_ind_cback(uint16_t handle, const RawAddress& src,
     return;
   }
 
+  if (p_scb->data_queue == NULL) {
+    log::error("data_queue is NULL for handle: {}", handle);
+    return;
+  }
+
   if (sizeof(BT_HDR) + sizeof(tBTA_PAN_DATA_PARAMS) + p_buf->len > PAN_BUF_SIZE) {
     log::error("received buffer length too large: {}", p_buf->len);
     return;

@@ -27,6 +27,7 @@
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <bluetooth/types/address.h>
+#include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
@@ -41,34 +42,32 @@
 #include "osi/include/allocator.h"
 #include "p_256_ecc_pp.h"
 #include "smp_int.h"
-#include "stack/btm/btm_ble_sec.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/bt_hdr.h"
-#include "stack/include/bt_octets.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_ble_api.h"
-#include "stack/include/btm_ble_sec_api.h"
 #include "stack/include/btm_log_history.h"
+#include "stack/include/btm_sec_api.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/include/smp_status.h"
 
 #define SMP_PAIRING_REQ_SIZE 7
-#define SMP_CONFIRM_CMD_SIZE (OCTET16_LEN + 1)
-#define SMP_RAND_CMD_SIZE (OCTET16_LEN + 1)
-#define SMP_INIT_CMD_SIZE (OCTET16_LEN + 1)
-#define SMP_ENC_INFO_SIZE (OCTET16_LEN + 1)
-#define SMP_CENTRAL_ID_SIZE (BT_OCTET8_LEN + 2 + 1)
-#define SMP_ID_INFO_SIZE (OCTET16_LEN + 1)
+#define SMP_CONFIRM_CMD_SIZE (kOctet16Length + 1)
+#define SMP_RAND_CMD_SIZE (kOctet16Length + 1)
+#define SMP_INIT_CMD_SIZE (kOctet16Length + 1)
+#define SMP_ENC_INFO_SIZE (kOctet16Length + 1)
+#define SMP_CENTRAL_ID_SIZE (kOctet8Length + 2 + 1)
+#define SMP_ID_INFO_SIZE (kOctet16Length + 1)
 #define SMP_ID_ADDR_SIZE (BD_ADDR_LEN + 1 + 1)
-#define SMP_SIGN_INFO_SIZE (OCTET16_LEN + 1)
+#define SMP_SIGN_INFO_SIZE (kOctet16Length + 1)
 #define SMP_PAIR_FAIL_SIZE 2
 #define SMP_SECURITY_REQUEST_SIZE 2
-#define SMP_PAIR_PUBL_KEY_SIZE (1 /* opcode */ + (2 * BT_OCTET32_LEN))
-#define SMP_PAIR_COMMITM_SIZE (1 /* opcode */ + OCTET16_LEN /*Commitment*/)
+#define SMP_PAIR_PUBL_KEY_SIZE (1 /* opcode */ + (2 * kOctet32Length))
+#define SMP_PAIR_COMMITM_SIZE (1 /* opcode */ + kOctet16Length /*Commitment*/)
 #define SMP_PAIR_DHKEY_CHECK_SIZE \
-  (1 /* opcode */ + OCTET16_LEN /*DHKey \
+  (1 /* opcode */ + kOctet16Length /*DHKey \
                                                                    Check*/)
 #define SMP_PAIR_KEYPR_NOTIF_SIZE (1 /* opcode */ + 1 /*Notif Type*/)
 
@@ -192,7 +191,7 @@ static const tSMP_CMD_ACT smp_cmd_build_act[] = {
         smp_build_pairing_commitment_cmd             /* 0x0F: pairing commitment */
 };
 
-static const tSMP_ASSO_MODEL smp_association_table[2][SMP_IO_CAP_MAX][SMP_IO_CAP_MAX] = {
+static const tSMP_ASSO_MODEL smp_association_table[2][kBtIoCapLeMax + 1][kBtIoCapLeMax + 1] = {
         /* display only */ /* Display Yes/No */ /* keyboard only */
         /* No Input/Output */                   /* keyboard display */
 
@@ -240,7 +239,7 @@ static const tSMP_ASSO_MODEL smp_association_table[2][SMP_IO_CAP_MAX][SMP_IO_CAP
          {SMP_MODEL_PASSKEY, SMP_MODEL_PASSKEY, SMP_MODEL_KEY_NOTIF, SMP_MODEL_ENCRYPTION_ONLY,
           SMP_MODEL_PASSKEY}}};
 
-static const tSMP_ASSO_MODEL smp_association_table_sc[2][SMP_IO_CAP_MAX][SMP_IO_CAP_MAX] = {
+static const tSMP_ASSO_MODEL smp_association_table_sc[2][kBtIoCapLeMax + 1][kBtIoCapLeMax + 1] = {
         /* display only */ /* Display Yes/No */ /* keyboard only */
         /* No InputOutput */                    /* keyboard display */
 
@@ -427,30 +426,6 @@ void smp_rsp_timeout(void* /* data */) {
 
 /*******************************************************************************
  *
- * Function         smp_delayed_auth_complete_timeout
- *
- * Description      Called when no pairing failed command received within
- *                  timeout period.
- *
- * Returns          void
- *
- ******************************************************************************/
-/* TODO(b/436319185): Remove when the flag conclude_le_pairing_immediately is shipped */
-void smp_delayed_auth_complete_timeout(void* /* data */) {
-  /*
-   * Waited for potential pair failure. Send SMP_AUTH_CMPL_EVT if
-   * the state is still in bond pending.
-   */
-  if (smp_get_state() == SMP_STATE_BOND_PENDING) {
-    log::verbose("sending delayed auth complete.");
-    tSMP_INT_DATA smp_int_data;
-    smp_int_data.status = SMP_SUCCESS;
-    smp_sm_event(&smp_cb, SMP_AUTH_CMPL_EVT, &smp_int_data);
-  }
-}
-
-/*******************************************************************************
- *
  * Function         smp_build_pairing_req_cmd
  *
  * Description      Build pairing request command.
@@ -494,7 +469,7 @@ static BT_HDR* smp_build_confirm_cmd(uint8_t /* cmd_code */, tSMP_CB* p_cb) {
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
 
   UINT8_TO_STREAM(p, SMP_OPCODE_CONFIRM);
-  ARRAY_TO_STREAM(p, p_cb->confirm, OCTET16_LEN);
+  ARRAY_TO_STREAM(p, p_cb->confirm, kOctet16Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_CONFIRM_CMD_SIZE;
@@ -517,7 +492,7 @@ static BT_HDR* smp_build_rand_cmd(uint8_t /* cmd_code */, tSMP_CB* p_cb) {
 
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
   UINT8_TO_STREAM(p, SMP_OPCODE_RAND);
-  ARRAY_TO_STREAM(p, p_cb->rand, OCTET16_LEN);
+  ARRAY_TO_STREAM(p, p_cb->rand, kOctet16Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_RAND_CMD_SIZE;
@@ -540,7 +515,7 @@ static BT_HDR* smp_build_encrypt_info_cmd(uint8_t /* cmd_code */, tSMP_CB* p_cb)
 
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
   UINT8_TO_STREAM(p, SMP_OPCODE_ENCRYPT_INFO);
-  ARRAY_TO_STREAM(p, p_cb->ltk, OCTET16_LEN);
+  ARRAY_TO_STREAM(p, p_cb->ltk, kOctet16Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_ENC_INFO_SIZE;
@@ -564,7 +539,7 @@ static BT_HDR* smp_build_central_id_cmd(uint8_t /* cmd_code */, tSMP_CB* p_cb) {
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
   UINT8_TO_STREAM(p, SMP_OPCODE_CENTRAL_ID);
   UINT16_TO_STREAM(p, p_cb->ediv);
-  ARRAY_TO_STREAM(p, p_cb->enc_rand, BT_OCTET8_LEN);
+  ARRAY_TO_STREAM(p, p_cb->enc_rand, kOctet8Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_CENTRAL_ID_SIZE;
@@ -587,10 +562,10 @@ static BT_HDR* smp_build_identity_info_cmd(uint8_t /* cmd_code */, tSMP_CB* p_cb
 
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
 
-  const Octet16& irk = BTM_GetDeviceIDRoot();
+  const Octet16& irk = get_security_client_interface().BTM_GetDeviceIDRoot();
 
   UINT8_TO_STREAM(p, SMP_OPCODE_IDENTITY_INFO);
-  ARRAY_TO_STREAM(p, irk.data(), OCTET16_LEN);
+  ARRAY_TO_STREAM(p, irk.data(), kOctet16Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_ID_INFO_SIZE;
@@ -637,7 +612,7 @@ static BT_HDR* smp_build_signing_info_cmd(uint8_t /* cmd_code */, tSMP_CB* p_cb)
 
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
   UINT8_TO_STREAM(p, SMP_OPCODE_SIGN_INFO);
-  ARRAY_TO_STREAM(p, p_cb->csrk, OCTET16_LEN);
+  ARRAY_TO_STREAM(p, p_cb->csrk, kOctet16Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_SIGN_INFO_SIZE;
@@ -702,18 +677,18 @@ static BT_HDR* smp_build_security_request(uint8_t /* cmd_code */, tSMP_CB* p_cb)
  ******************************************************************************/
 static BT_HDR* smp_build_pair_public_key_cmd(uint8_t /* cmd_code */, tSMP_CB* p_cb) {
   uint8_t* p;
-  uint8_t publ_key[2 * BT_OCTET32_LEN];
+  uint8_t publ_key[2 * kOctet32Length];
   uint8_t* p_publ_key = publ_key;
   BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + SMP_PAIR_PUBL_KEY_SIZE + L2CAP_MIN_OFFSET);
 
   log::verbose("addr:{}", p_cb->pairing_bda);
 
-  memcpy(p_publ_key, p_cb->loc_publ_key.x, BT_OCTET32_LEN);
-  memcpy(p_publ_key + BT_OCTET32_LEN, p_cb->loc_publ_key.y, BT_OCTET32_LEN);
+  memcpy(p_publ_key, p_cb->loc_publ_key.x.data(), p_cb->loc_publ_key.x.size());
+  memcpy(p_publ_key + kOctet32Length, p_cb->loc_publ_key.y.data(), p_cb->loc_publ_key.y.size());
 
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
   UINT8_TO_STREAM(p, SMP_OPCODE_PAIR_PUBLIC_KEY);
-  ARRAY_TO_STREAM(p, p_publ_key, 2 * BT_OCTET32_LEN);
+  ARRAY_TO_STREAM(p, p_publ_key, 2 * kOctet32Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_PAIR_PUBL_KEY_SIZE;
@@ -736,7 +711,7 @@ static BT_HDR* smp_build_pairing_commitment_cmd(uint8_t /* cmd_code */, tSMP_CB*
 
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
   UINT8_TO_STREAM(p, SMP_OPCODE_CONFIRM);
-  ARRAY_TO_STREAM(p, p_cb->commitment, OCTET16_LEN);
+  ARRAY_TO_STREAM(p, p_cb->commitment, kOctet16Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_PAIR_COMMITM_SIZE;
@@ -760,7 +735,7 @@ static BT_HDR* smp_build_pair_dhkey_check_cmd(uint8_t /* cmd_code */, tSMP_CB* p
 
   p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
   UINT8_TO_STREAM(p, SMP_OPCODE_PAIR_DHKEY_CHECK);
-  ARRAY_TO_STREAM(p, p_cb->dhkey_check, OCTET16_LEN);
+  ARRAY_TO_STREAM(p, p_cb->dhkey_check, kOctet16Length);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_PAIR_DHKEY_CHECK_SIZE;
@@ -812,8 +787,8 @@ void smp_convert_string_to_tk(Octet16* tk, uint32_t passkey) {
  * encryption key size. */
 void smp_mask_enc_key(uint8_t loc_enc_size, Octet16* p_data) {
   log::verbose("smp_mask_enc_key");
-  if (loc_enc_size < OCTET16_LEN) {
-    for (; loc_enc_size < OCTET16_LEN; loc_enc_size++) {
+  if (loc_enc_size < kOctet16Length) {
+    for (; loc_enc_size < kOctet16Length; loc_enc_size++) {
       (*p_data)[loc_enc_size] = 0;
     }
   }
@@ -821,14 +796,14 @@ void smp_mask_enc_key(uint8_t loc_enc_size, Octet16* p_data) {
 }
 
 /** utility function to do an biteise exclusive-OR of two bit strings of the
- * length of OCTET16_LEN. Result is stored in first argument.
+ * length of kOctet16Length. Result is stored in first argument.
  */
 void smp_xor_128(Octet16* a, const Octet16& b) {
   log::assert_that(a != nullptr, "assert failed: a != nullptr");
   uint8_t i, *aa = a->data();
   const uint8_t* bb = b.data();
 
-  for (i = 0; i < OCTET16_LEN; i++) {
+  for (i = 0; i < kOctet16Length; i++) {
     aa[i] = aa[i] ^ bb[i];
   }
 }
@@ -838,7 +813,6 @@ void tSMP_CB::init(uint8_t security_mode) {
 
   init_security_mode = security_mode;
   smp_cb.smp_rsp_timer_ent = alarm_new("smp.smp_rsp_timer_ent");
-  smp_cb.delayed_auth_timer_ent = alarm_new("smp.delayed_auth_timer_ent");
 
   log::verbose("init_security_mode:{}", init_security_mode);
 
@@ -867,12 +841,10 @@ void tSMP_CB::reset() {
   tSMP_CALLBACK* p_callback = this->p_callback;
   uint8_t init_security_mode = this->init_security_mode;
   alarm_t* smp_rsp_timer_ent = this->smp_rsp_timer_ent;
-  alarm_t* delayed_auth_timer_ent = this->delayed_auth_timer_ent;
 
   log::verbose("resetting SMP_CB");
 
   alarm_cancel(this->smp_rsp_timer_ent);
-  alarm_cancel(this->delayed_auth_timer_ent);
 
   *this = {};
   this->init_security_mode = init_security_mode;
@@ -880,7 +852,6 @@ void tSMP_CB::reset() {
   this->p_callback = p_callback;
   this->init_security_mode = init_security_mode;
   this->smp_rsp_timer_ent = smp_rsp_timer_ent;
-  this->delayed_auth_timer_ent = delayed_auth_timer_ent;
 
   /* Initialize failure case for certification */
   smp_cb.cert_failure =
@@ -959,31 +930,30 @@ void smp_reset_control_value(tSMP_CB* p_cb) {
 void smp_proc_pairing_cmpl(tSMP_CB* p_cb) {
   tSMP_CALLBACK* p_callback = p_cb->p_callback;
   const RawAddress pairing_bda = p_cb->pairing_bda;
+  bool is_encryption_request = com_android_bluetooth_flags_separate_smp_encryption_request() &&
+                               (p_cb->flags & SMP_PAIR_FLAGS_ENCRYPTION_REQUEST);
+  tSMP_EVT_DATA evt_data = {};
+  tSMP_SEC_LEVEL sec_level = (p_cb->status == SMP_SUCCESS) ? p_cb->sec_level : SMP_SEC_NONE;
 
-  tSMP_EVT_DATA evt_data = {
-          .cmplt =
-                  {
-                          .reason = p_cb->status,
-                          .sec_level =
-                                  (p_cb->status == SMP_SUCCESS) ? p_cb->sec_level : SMP_SEC_NONE,
-                          .is_pair_cancel = p_cb->is_pair_cancel,
-                          .smp_over_br = p_cb->smp_over_br,
-                  },
-  };
+  if (is_encryption_request) {
+    evt_data.encrypt_req_cmplt.reason = p_cb->status;
+    evt_data.encrypt_req_cmplt.sec_level = sec_level;
+  } else {
+    evt_data.cmplt.reason = p_cb->status;
+    evt_data.cmplt.sec_level = sec_level;
+    evt_data.cmplt.is_pair_cancel = p_cb->is_pair_cancel;
+    evt_data.cmplt.smp_over_br = p_cb->smp_over_br;
+  }
 
   if (p_cb->status == SMP_SUCCESS) {
-    log::debug(
-            "Pairing process has completed successfully remote:{} "
-            "sec_level:0x{:0x}",
-            p_cb->pairing_bda, evt_data.cmplt.sec_level);
+    log::debug("Pairing process has completed successfully remote:{} sec_level:0x{:0x}",
+               p_cb->pairing_bda, static_cast<uint8_t>(sec_level));
     BTM_LogHistory(kBtmLogTag, pairing_bda, "Pairing success");
   } else {
-    log::warn(
-            "Pairing process has failed to remote:{} smp_reason:{} "
-            "sec_level:0x{:0x}",
-            p_cb->pairing_bda, smp_status_text(evt_data.cmplt.reason), evt_data.cmplt.sec_level);
+    log::warn("Pairing process has failed to remote:{} smp_reason:{} sec_level:0x{:0x}",
+              p_cb->pairing_bda, smp_status_text(p_cb->status), static_cast<uint8_t>(sec_level));
     BTM_LogHistory(kBtmLogTag, pairing_bda, "Pairing failed",
-                   std::format("reason:{}", smp_status_text(evt_data.cmplt.reason)));
+                   std::format("reason:{}", smp_status_text(p_cb->status)));
   }
 
   // Log pairing complete event
@@ -1008,7 +978,8 @@ void smp_proc_pairing_cmpl(tSMP_CB* p_cb) {
   smp_reset_control_value(p_cb);
 
   if (p_callback) {
-    (*p_callback)(SMP_COMPLT_EVT, pairing_bda, &evt_data);
+    tSMP_EVT event = is_encryption_request ? SMP_ENCRYPT_REQ_CMPLT_EVT : SMP_COMPLT_EVT;
+    (*p_callback)(event, pairing_bda, &evt_data);
   }
 }
 
@@ -1115,38 +1086,31 @@ bool smp_command_has_valid_fixed_length(tSMP_CB* p_cb) {
  *
  ******************************************************************************/
 bool smp_pairing_request_response_parameters_are_valid(tSMP_CB* p_cb) {
-  uint8_t io_caps = p_cb->peer_io_caps;
   uint8_t oob_flag = p_cb->peer_oob_flag;
   uint8_t bond_flag = p_cb->peer_auth_req & 0x03;  // 0x03 is gen bond with appropriate mask
   uint8_t enc_size = p_cb->peer_enc_size;
 
   log::verbose("cmd code 0x{:02x}", p_cb->rcvd_cmd_code);
 
-  if (io_caps >= BTM_IO_CAP_MAX) {
-    log::warn(
-            "Rcvd from the peer cmd 0x{:02x} with IO Capability value (0x{:02x}) "
-            "out of range).",
-            p_cb->rcvd_cmd_code, io_caps);
+  if (p_cb->peer_io_caps > kBtIoCapLeMax) {
+    log::warn("Rcvd from the peer cmd 0x{:02x} with IO Capability value (0x{:02x}) out of range).",
+              p_cb->rcvd_cmd_code, static_cast<uint8_t>(p_cb->peer_io_caps));
     return false;
   }
 
-  if (!((oob_flag == SMP_OOB_NONE) || (oob_flag == SMP_OOB_PRESENT))) {
-    log::warn(
-            "Rcvd from the peer cmd 0x{:02x} with OOB data flag value (0x{:02x}) "
-            "out of range).",
-            p_cb->rcvd_cmd_code, oob_flag);
+  if (oob_flag != SMP_OOB_NONE && oob_flag != SMP_OOB_PRESENT) {
+    log::warn("Rcvd from the peer cmd 0x{:02x} with OOB data flag value (0x{:02x}) out of range).",
+              p_cb->rcvd_cmd_code, oob_flag);
     return false;
   }
 
-  if (!((bond_flag == SMP_AUTH_NO_BOND) || (bond_flag == SMP_AUTH_BOND))) {
-    log::warn(
-            "Rcvd from the peer cmd 0x{:02x} with Bonding_Flags value (0x{:02x}) "
-            "out of range).",
-            p_cb->rcvd_cmd_code, bond_flag);
+  if (bond_flag != SMP_AUTH_NO_BOND && bond_flag != SMP_AUTH_BOND) {
+    log::warn("Rcvd from the peer cmd 0x{:02x} with Bonding_Flags value (0x{:02x}) out of range).",
+              p_cb->rcvd_cmd_code, bond_flag);
     return false;
   }
 
-  if ((enc_size < SMP_ENCR_KEY_SIZE_MIN) || (enc_size > SMP_ENCR_KEY_SIZE_MAX)) {
+  if (enc_size < SMP_ENCR_KEY_SIZE_MIN || enc_size > SMP_ENCR_KEY_SIZE_MAX) {
     log::warn(
             "Rcvd from the peer cmd 0x{:02x} with Maximum Encryption Key value "
             "(0x{:02x}) out of range).",
@@ -1297,7 +1261,7 @@ tSMP_ASSO_MODEL smp_select_legacy_association_model(tSMP_CB* p_cb) {
   }
 
   /* otherwise use IO capability to select association model */
-  if (p_cb->peer_io_caps < SMP_IO_CAP_MAX && p_cb->local_io_capability < SMP_IO_CAP_MAX) {
+  if (p_cb->peer_io_caps <= kBtIoCapLeMax && p_cb->local_io_capability <= kBtIoCapLeMax) {
     if (p_cb->role == HCI_ROLE_CENTRAL) {
       model = smp_association_table[p_cb->role][p_cb->peer_io_caps][p_cb->local_io_capability];
     } else {
@@ -1332,7 +1296,7 @@ tSMP_ASSO_MODEL smp_select_association_model_secure_connections(tSMP_CB* p_cb) {
   }
 
   /* otherwise use IO capability to select association model */
-  if (p_cb->peer_io_caps < SMP_IO_CAP_MAX && p_cb->local_io_capability < SMP_IO_CAP_MAX) {
+  if (p_cb->peer_io_caps <= kBtIoCapLeMax && p_cb->local_io_capability <= kBtIoCapLeMax) {
     if (p_cb->role == HCI_ROLE_CENTRAL) {
       model = smp_association_table_sc[p_cb->role][p_cb->peer_io_caps][p_cb->local_io_capability];
     } else {
@@ -1458,12 +1422,11 @@ void smp_collect_peer_ble_address(uint8_t* le_addr, tSMP_CB* p_cb) {
  ******************************************************************************/
 bool smp_check_commitment(tSMP_CB* p_cb) {
   log::verbose("addr:{}", p_cb->pairing_bda);
-
   Octet16 expected = smp_calculate_peer_commitment(p_cb);
-  print128(expected, "calculated peer commitment");
-  print128(p_cb->remote_commitment, "received peer commitment");
 
-  if (memcmp(p_cb->remote_commitment.data(), expected.data(), OCTET16_LEN)) {
+  if (p_cb->remote_commitment != expected) {
+    print128(expected, "calculated peer commitment");
+    print128(p_cb->remote_commitment, "received peer commitment");
     log::warn("Commitment check fails");
     return false;
   }
@@ -1491,8 +1454,10 @@ void smp_save_secure_connections_long_term_key(tSMP_CB* p_cb) {
                           .key_size = p_cb->loc_enc_size,
                           .sec_level = p_cb->sec_level,
                   },
+          .pairing_algorithm = PairingAlgorithm::SC,
   };
-  btm_sec_save_le_key(p_cb->pairing_bda, BTM_LE_KEY_LENC, &lle_key, true);
+  get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_LENC, lle_key,
+                                                       true);
 
   tBTM_LE_KEY_VALUE ple_key = {
           .penc_key =
@@ -1502,9 +1467,11 @@ void smp_save_secure_connections_long_term_key(tSMP_CB* p_cb) {
                           .sec_level = p_cb->sec_level,
                           .key_size = p_cb->loc_enc_size,
                   },
+          .pairing_algorithm = PairingAlgorithm::SC,
   };
-  memset(ple_key.penc_key.rand, 0, BT_OCTET8_LEN);
-  btm_sec_save_le_key(p_cb->pairing_bda, BTM_LE_KEY_PENC, &ple_key, true);
+  ple_key.penc_key.rand = ZERO_OCTET8;
+  get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_PENC, ple_key,
+                                                       true);
 }
 
 /** The function calculates MacKey and LTK and saves them in CB. To calculate
@@ -1530,7 +1497,7 @@ void smp_calculate_f5_mackey_and_long_term_key(tSMP_CB* p_cb) {
     nb = p_cb->rand;
   }
 
-  crypto_toolbox::f5(p_cb->dhkey, na, nb, a, b, &p_cb->mac_key, &p_cb->ltk);
+  crypto_toolbox::f5(p_cb->dhkey.data(), na, nb, a, b, &p_cb->mac_key, &p_cb->ltk);
 }
 
 /*******************************************************************************
@@ -1575,10 +1542,27 @@ bool smp_request_oob_data(tSMP_CB* p_cb) {
 
 void print128(const Octet16& x, const char* key_name) {
   uint8_t* p = (uint8_t*)x.data();
+  std::string key_str;
 
-  log::info("{}(MSB~LSB):", key_name);
   for (int i = 0; i < 4; i++) {
-    log::info("{:02x}:{:02x}:{:02x}:{:02x}", p[OCTET16_LEN - i * 4 - 1], p[OCTET16_LEN - i * 4 - 2],
-              p[OCTET16_LEN - i * 4 - 3], p[OCTET16_LEN - i * 4 - 4]);
+    key_str += std::format("{:02x}:{:02x}:{:02x}:{:02x}  ", p[kOctet16Length - i * 4 - 1],
+                           p[kOctet16Length - i * 4 - 2], p[kOctet16Length - i * 4 - 3],
+                           p[kOctet16Length - i * 4 - 4]);
   }
+  log::verbose("{}(MSB~LSB): {}", key_name, key_str);
+}
+
+/*******************************************************************************
+ *
+ * Function         smp_get_pairing_algorithm
+ *
+ * Description      Returns the pairing algorithm used by the SMP process.
+ *
+ * Returns          PairingAlgorithm
+ *
+ ******************************************************************************/
+PairingAlgorithm smp_get_pairing_algorithm(tSMP_CB* p_cb) {
+  return (p_cb->loc_auth_req & SMP_SC_SUPPORT_BIT) && (p_cb->peer_auth_req & SMP_SC_SUPPORT_BIT)
+                 ? PairingAlgorithm::SC
+                 : PairingAlgorithm::LE_LEGACY;
 }

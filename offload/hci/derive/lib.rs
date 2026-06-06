@@ -32,11 +32,9 @@ pub fn derive_read(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as DeriveInput);
     let (ident, data) = (&input.ident, &input.data);
     let expanded = match (ident.to_string().as_str(), data) {
-        ("ReturnParameters", syn::Data::Enum(ref data)) => {
-            return_parameters::derive_read(ident, data)
-        }
-        (_, syn::Data::Enum(ref data)) => enum_data::derive_read(ident, data),
-        (_, syn::Data::Struct(ref data)) => struct_data::derive_read(ident, data),
+        ("ReturnParameters", syn::Data::Enum(data)) => return_parameters::derive_read(ident, data),
+        (_, syn::Data::Enum(data)) => enum_data::derive_read(ident, data),
+        (_, syn::Data::Struct(data)) => struct_data::derive_read(ident, data),
         (_, _) => panic!("Unsupported kind of input"),
     }
     .unwrap_or_else(Error::into_compile_error);
@@ -49,11 +47,9 @@ pub fn derive_write(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as DeriveInput);
     let (ident, data) = (&input.ident, &input.data);
     let expanded = match (ident.to_string().as_str(), &data) {
-        ("ReturnParameters", syn::Data::Enum(ref data)) => {
-            return_parameters::derive_write(ident, data)
-        }
-        (_, syn::Data::Enum(ref data)) => enum_data::derive_write(ident, data),
-        (_, syn::Data::Struct(ref data)) => struct_data::derive_write(ident, data),
+        ("ReturnParameters", syn::Data::Enum(data)) => return_parameters::derive_write(ident, data),
+        (_, syn::Data::Enum(data)) => enum_data::derive_write(ident, data),
+        (_, syn::Data::Struct(data)) => struct_data::derive_write(ident, data),
         (_, _) => panic!("Unsupported kind of input"),
     }
     .unwrap_or_else(Error::into_compile_error);

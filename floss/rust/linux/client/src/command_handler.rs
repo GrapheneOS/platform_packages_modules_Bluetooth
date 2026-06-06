@@ -7,14 +7,14 @@ use std::time::Duration;
 use crate::bt_adv::AdvSet;
 use crate::bt_gatt::AuthReq;
 use crate::callbacks::{BtGattCallback, BtGattServerCallback};
-use crate::{console_red, console_yellow, print_error, print_info, ClientContext};
+use crate::{ClientContext, console_red, console_yellow, print_error, print_info};
 use bt_topshim::btif::{
-    BtConnectionState, BtDiscMode, BtStatus, BtTransport, RawAddress, Uuid, INVALID_RSSI,
+    BtConnectionState, BtDiscMode, BtStatus, BtTransport, INVALID_RSSI, RawAddress, Uuid,
 };
+use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::profiles::gatt::{GattStatus, LePhy};
 use bt_topshim::profiles::hid_host::BthhReportType;
 use bt_topshim::profiles::sdp::{BtSdpMpsRecord, BtSdpRecord};
-use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::syslog::Level;
 use btstack::battery_manager::IBatteryManager;
 use btstack::bluetooth::{BluetoothDevice, IBluetooth};
@@ -475,7 +475,7 @@ impl CommandHandler {
         }
     }
 
-    fn lock_context(&self) -> std::sync::MutexGuard<ClientContext> {
+    fn lock_context(&self) -> std::sync::MutexGuard<'_, ClientContext> {
         self.context.lock().unwrap()
     }
 
@@ -548,10 +548,10 @@ impl CommandHandler {
 
         let command = get_arg(args, 0)?;
 
-        if matches!(&command[..], "show" | "discoverable" | "connectable" | "set-name") {
-            if !self.lock_context().adapter_ready {
-                return Err(self.adapter_not_ready());
-            }
+        if matches!(&command[..], "show" | "discoverable" | "connectable" | "set-name")
+            && !self.lock_context().adapter_ready
+        {
+            return Err(self.adapter_not_ready());
         }
 
         match &command[..] {
@@ -680,7 +680,7 @@ impl CommandHandler {
             },
             "set-name" => {
                 if let Some(name) = args.get(1) {
-                    self.lock_context().adapter_dbus.as_ref().unwrap().set_name(name.to_string());
+                    self.lock_context().adapter_dbus.as_mut().unwrap().set_name(name.to_string());
                 } else {
                     println!("usage: adapter set-name <name>");
                 }
@@ -743,13 +743,13 @@ impl CommandHandler {
                     None => println!("Battery status for device {} could not be fetched", address),
                     Some(set) => {
                         if set.batteries.is_empty() {
-                            println!("Battery set for device {} is empty", set.address.to_string());
+                            println!("Battery set for device {} is empty", set.address);
                             return Ok(());
                         }
 
                         println!(
                             "Battery data for '{}' from source '{}' and uuid '{}':",
-                            set.address.to_string(),
+                            set.address,
                             set.source_uuid.clone(),
                             set.source_info.clone()
                         );
@@ -812,7 +812,7 @@ impl CommandHandler {
                 if bonding_attempt.is_some() {
                     return Err(format!(
                         "Already bonding [{}]. Cancel bonding first.",
-                        bonding_attempt.as_ref().unwrap().address.to_string(),
+                        bonding_attempt.as_ref().unwrap().address,
                     )
                     .into());
                 }
@@ -1147,7 +1147,11 @@ impl CommandHandler {
                 let oppurtunistic = self.lock_context().gatt_client_context.connect_opportunistic;
                 let phy = self.lock_context().gatt_client_context.connect_phy;
 
-                println!("Initiating GATT client connect. client_id: {}, addr: {}, is_direct: {}, transport: {:?}, oppurtunistic: {}, phy: {:?}", client_id, addr.to_string(), is_direct, transport, oppurtunistic, phy);
+                println!(
+                    "Initiating GATT client connect. client_id: {}, addr: {}, is_direct: {}, \
+                        transport: {:?}, oppurtunistic: {}, phy: {:?}",
+                    client_id, addr, is_direct, transport, oppurtunistic, phy
+                );
                 self.lock_context().gatt_dbus.as_ref().unwrap().client_connect(
                     client_id,
                     addr,
@@ -1697,7 +1701,7 @@ impl CommandHandler {
                     .adv_sets
                     .iter_mut()
                     .filter_map(|(_, s)| {
-                        if !(s.adv_id.map_or(false, |id| id == adv_id)) {
+                        if s.adv_id != Some(adv_id) {
                             return None;
                         }
                         s.params.connectable = connectable;
@@ -1746,8 +1750,7 @@ impl CommandHandler {
                     .or(Err("Failed parsing adv_id"))?;
 
                 let mut context = self.context.lock().unwrap();
-                if !context.adv_sets.iter().any(|(_, s)| s.adv_id.map_or(false, |id| id == adv_id))
-                {
+                if !context.adv_sets.iter().any(|(_, s)| s.adv_id == Some(adv_id)) {
                     return Err("Failed to find advertising set".into());
                 }
 
@@ -1970,11 +1973,19 @@ impl CommandHandler {
                 };
 
                 if status != BtStatus::Success {
-                    return Err(CommandError::Failed(format!("Failed to create socket with status={:?} against {}, type {}, with psm/uuid {}",
-                        status, addr, sock_type, psm_or_uuid)));
+                    return Err(CommandError::Failed(format!(
+                        "Failed to create socket with status={:?} against {}, type {}, with psm/uuid {}",
+                        status, addr, sock_type, psm_or_uuid
+                    )));
                 } else {
-                    print_info!("Called create socket with result ({:?}, {}) against {}, type {}, with psm/uuid {}",
-                    status, id, addr, sock_type, psm_or_uuid);
+                    print_info!(
+                        "Called create socket with result ({:?}, {}) against {}, type {}, with psm/uuid {}",
+                        status,
+                        id,
+                        addr,
+                        sock_type,
+                        psm_or_uuid
+                    );
                 }
             }
             "close" => {
@@ -2055,16 +2066,6 @@ impl CommandHandler {
                 let data = String::from(get_arg(args, 2)?);
 
                 self.context.lock().unwrap().qa_dbus.as_mut().unwrap().send_hid_data(addr, data);
-            }
-            "virtual-unplug" => {
-                let addr = RawAddress::from_string(get_arg(args, 1)?).ok_or("Invalid Address")?;
-                self.context
-                    .lock()
-                    .unwrap()
-                    .qa_dbus
-                    .as_mut()
-                    .unwrap()
-                    .send_hid_virtual_unplug(addr);
             }
             _ => return Err(CommandError::InvalidArgs),
         };

@@ -15,13 +15,14 @@
  *
  */
 
+#include <bluetooth/sysprop_utils.h>
 #include <fuzzer/FuzzedDataProvider.h>
 
 #include "audio_hal_interface/le_audio_software.h"
-#include "osi/include/properties.h"
 
 using ::bluetooth::audio::le_audio::LeAudioClientInterface;
 
+namespace {
 constexpr int32_t kRandomStringLength = 256;
 
 constexpr uint8_t kBitsPerSample[] = {16, 24, 32};
@@ -29,11 +30,14 @@ constexpr uint8_t kBitsPerSample[] = {16, 24, 32};
 constexpr uint8_t kChannelCount[] = {1, 2};
 
 constexpr uint32_t kSampleRates[] = {16000, 24000, 44100, 48000, 88200, 96000};
+}  // namespace
 
 extern "C" {
+struct android_namespace_t* android_get_exported_namespace(const char*);
 struct android_namespace_t* android_get_exported_namespace(const char*) { return nullptr; }
 }
 
+namespace {
 bool onResume(bool) { return true; }
 
 bool onSuspend(void) { return true; }
@@ -42,12 +46,14 @@ bool onMetadataUpdate(const source_metadata_v7_t&, bluetooth::le_audio::DsaMode)
 
 bool onSinkMetadataUpdate(const sink_metadata_v7_t&) { return true; }
 
-static void source_init_delayed(void) {}
+void source_init_delayed(void) {}
+}  // namespace
 
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   FuzzedDataProvider fdp(data, size);
-  osi_property_set("persist.bluetooth.a2dp_offload.disabled",
-                   fdp.PickValueInArray({"true", "false"}));
+  bluetooth::os::SetSystemProperty("persist.bluetooth.a2dp_offload.disabled",
+                                   fdp.PickValueInArray({"true", "false"}));
   std::string name = fdp.ConsumeRandomLengthString(kRandomStringLength);
   bluetooth::common::MessageLoopThread messageLoopThread(name);
   messageLoopThread.StartUp();
@@ -58,7 +64,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   bluetooth::audio::le_audio::StreamCallbacks streamCb = {onResume, onSuspend, onMetadataUpdate,
                                                           onSinkMetadataUpdate};
 
-  if (!interface->IsSourceAcquired()) {
+  if (!interface->IsUnicastSourceAcquired()) {
     LeAudioClientInterface::Source* source = interface->GetSource(streamCb, &messageLoopThread);
     if (source != nullptr) {
       uint16_t delay = fdp.ConsumeIntegral<uint16_t>();

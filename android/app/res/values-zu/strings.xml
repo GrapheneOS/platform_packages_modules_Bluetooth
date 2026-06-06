@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Ivumela uhlelo lokusebenza ukufinyelela umphathi we-BluetoothShare ngisho nokuyisebenzisela ukudlulisa amafayela."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Uhlu lokwamukela lokufinyelela kudivayisi ye-Bluetooth."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Ivumela uhlelo lokusebenza ukuba lamukele okwesikhashana uhlu lwedivayisi ye-Bluetooth, ngokuvumela leyo divayisi ukuthumela amafayela kule divayisi ngaphandle kokuqinisekisa komsebenzisi."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Vumela ukusakaza kwezipele ze-Bluetooth."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Ivumela i-app ye-bluetooth ukuthi yamukele ukusakaza ukuze iqalise isipele sedatha yamasethingi"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Idivayisi engaziwa"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Akwaziwa"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Vula"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Sula ohlwini"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Sula"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Okudlala manje"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Umsindo we-Bluetooth"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Okudlala Manje"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Isithonjana sohlelo lokusebenza"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Umsindo we-Bluetooth unqanyuliwe"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Umsindo we-Bluetooth"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Amafayela amakhulu kuno-4GB awakwazi ukudluliselwa"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Xhumeka ku-Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"I-Bluetooth ivuliwe kumodi yendiza"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"IBluetooth iphinde yavulwa"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Ungashintsha lokhu noma nini kokuthi Amasethingi"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Ukushintsha kwesimo se-Bluetooth okuzenzekelayo"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Ukusakaza komsindo kwe-<xliff:g id="STREAM_NAME">%1$s</xliff:g> kuyatholakala"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"Umsindo we-LE"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Xhuma idivayisi Yokulalelwayo ye-LE ukuze uqale ukulalela"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Lalela ukusakaza komsindo kwe-<xliff:g id="STREAM_NAME">%1$s</xliff:g> ku-<xliff:g id="DEVICE_NAME">%2$s</xliff:g> yakho"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Vula Ukusakaza Komsindo okutholakalayo"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Khetha ukusakaza komsindo ukuze ulalele ku-<xliff:g id="DEVICE_NAME">%1$s</xliff:g> yakho"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Xhuma"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Yehlulekile ukuxhuma ukusakaza komsindo kwe-<xliff:g id="STREAM_NAME">%1$s</xliff:g> ku-<xliff:g id="DEVICE_NAME">%2$s</xliff:g> yakho."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Ukusakaza komsindo kunqanyuliwe ngenxa yamandla esignali aphansi"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"Eduze"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Ukusakaza Okungaziwa"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"amadivayisi"</string>
 </resources>

@@ -20,22 +20,23 @@
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
 
-#include "gatt_api.h"
 #include "osi/include/allocator.h"
 #include "osi/include/osi.h"
 #include "srvc_dis_int.h"
 #include "srvc_eng_int.h"
 #include "stack/include/bt_uuid16.h"
+#include "stack/include/gatt_api.h"
+#include "stack/include/stack_app.h"
 
 using namespace bluetooth;
 
-static void srvc_eng_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda, tCONN_ID conn_id,
+static void srvc_eng_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
                                    bool connected, tGATT_DISCONN_REASON reason,
                                    tBT_TRANSPORT transport);
 static void srvc_eng_c_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
                                   tGATT_CL_COMPLETE* p_data);
 
-static tGATT_CBACK srvc_gatt_cback = {
+static stack::AppCallbacks srvc_gatt_cback = {
         .p_conn_cb = srvc_eng_connect_cback,
         .p_cmpl_cb = srvc_eng_c_cmpl_cback,
         .p_disc_res_cb = nullptr,
@@ -64,10 +65,10 @@ tSRVC_ENG_CB srvc_eng_cb;
  *
  * Description      The function searches all LCBs with macthing bd address.
  *
- * Returns          Pointer to the found link conenction control block.
+ * Returns          Pointer to the found link connection control block.
  *
  ******************************************************************************/
-static tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda) {
+tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda) {
   uint8_t i_clcb;
   tSRVC_CLCB* p_clcb = NULL;
 
@@ -85,7 +86,7 @@ static tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda) {
  *
  * Description      The function searches all LCBs with macthing connection ID.
  *
- * Returns          Pointer to the found link conenction control block.
+ * Returns          Pointer to the found link connection control block.
  *
  ******************************************************************************/
 tSRVC_CLCB* srvc_eng_find_clcb_by_conn_id(tCONN_ID conn_id) {
@@ -110,7 +111,7 @@ tSRVC_CLCB* srvc_eng_find_clcb_by_conn_id(tCONN_ID conn_id) {
  *                  block.
  *
  ******************************************************************************/
-static tSRVC_CLCB* srvc_eng_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda) {
+tSRVC_CLCB* srvc_eng_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda) {
   uint8_t i_clcb = 0;
   tSRVC_CLCB* p_clcb = NULL;
 
@@ -186,12 +187,17 @@ static void srvc_eng_c_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STAT
  * Returns          void
  *
  ******************************************************************************/
-static void srvc_eng_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda, tCONN_ID conn_id,
+static void srvc_eng_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
                                    bool connected, tGATT_DISCONN_REASON /* reason */,
                                    tBT_TRANSPORT /* transport */) {
   log::verbose("from {} connected:{} conn_id={}", bda, connected, conn_id);
 
   if (connected) {
+    tSRVC_CLCB* p_clcb = srvc_eng_find_clcb_by_bd_addr(bda);
+    if (p_clcb != NULL) {
+      return;
+    }
+
     if (srvc_eng_clcb_alloc(conn_id, bda) == NULL) {
       log::error("srvc_eng_connect_cback: no_resource");
       return;
@@ -264,10 +270,9 @@ tGATT_STATUS srvc_eng_init(void) {
 
     /* Create a GATT profile service */
     bluetooth::Uuid app_uuid = bluetooth::Uuid::From16Bit(UUID_SERVCLASS_DEVICE_INFO);
-    srvc_eng_cb.gatt_if = GATT_Register(app_uuid, "GattServiceEngine", &srvc_gatt_cback, false);
-    GATT_StartIf(srvc_eng_cb.gatt_if);
+    srvc_eng_cb.app_id = stack::appRegister(app_uuid, "GattServiceEngine", &srvc_gatt_cback, false);
 
-    log::verbose("Srvc_Init:  gatt_if={}", srvc_eng_cb.gatt_if);
+    log::verbose("Srvc_Init:  app_id={}", srvc_eng_cb.app_id);
 
     srvc_eng_cb.enabled = true;
     dis_cb.dis_read_uuid_idx = 0xff;

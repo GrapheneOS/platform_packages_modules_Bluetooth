@@ -3,7 +3,8 @@ import("//bt/sysprop/sysprop.gni")
 sysprop("libcom.android.sysprop.bluetooth") {
   sources = [
     "a2dp.sysprop",
-    "avrcp.sysprop",
+    "avrcp_controller.sysprop",
+    "avrcp_target.sysprop",
     "ble.sysprop",
     "bta.sysprop",
     "core.sysprop",
@@ -15,5 +16,19 @@ sysprop("libcom.android.sysprop.bluetooth") {
     "le_audio.sysprop",
     "tmap.sysprop",
   ]
-  deps = [ "//bt/floss/android-base:android-base" ]
+  deps = [
+    "//bt/floss/android-base:android-base",
+    ":libsysprop",
+  ]
+}
+
+static_library("libsysprop") {
+  sources = [
+    "src/system_properties_common.cc",
+    "src/system_properties_linux.cc",
+  ]
+  include_dirs = [
+    "//bt/sysprop/include",
+    "//bt/system/types/include",
+  ]
 }

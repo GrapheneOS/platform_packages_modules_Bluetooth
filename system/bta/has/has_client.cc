@@ -17,8 +17,10 @@
 
 #include <base/functional/bind.h>
 #include <base/functional/callback.h>
+#include <base/memory/weak_ptr.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
@@ -41,30 +43,28 @@
 #include <variant>
 #include <vector>
 
+#include "bta/include/bta_gatt_database.h"
 #include "bta_csis_api.h"
 #include "bta_gatt_api.h"
 #include "bta_gatt_queue.h"
 #include "bta_has_api.h"
 #include "bta_le_audio_uuids.h"
 #include "btif/include/btif_profile_storage.h"
-#include "btm_ble_api_types.h"
-#include "btm_sec.h"
-#include "btm_sec_api_types.h"
-#include "btm_status.h"
-#include "gap_api.h"
-#include "gatt/database.h"
-#include "gatt_api.h"
-#include "gattdefs.h"
 #include "has_ctp.h"
 #include "has_journal.h"
 #include "has_preset.h"
 #include "has_types.h"
 #include "osi/include/alarm.h"
-#include "osi/include/properties.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/btm_ble_api_types.h"
+#include "stack/include/btm_client_interface.h"
+#include "stack/include/btm_sec_api_types.h"
+#include "stack/include/btm_status.h"
+#include "stack/include/gap_api.h"
+#include "stack/include/gatt_api.h"
+#include "stack/include/gattdefs.h"
 
-using base::Closure;
 using bluetooth::Uuid;
 using bluetooth::csis::CsisClient;
 using bluetooth::has::ConnectionState;
@@ -85,6 +85,7 @@ using bluetooth::le_audio::has::kUuidHearingAidFeatures;
 using bluetooth::le_audio::has::kUuidHearingAidPresetControlPoint;
 using bluetooth::le_audio::has::PresetCtpChangeId;
 using bluetooth::le_audio::has::PresetCtpOpcode;
+using bluetooth::stack::APP_ID_INVALID;
 using namespace bluetooth;
 
 namespace {
@@ -120,30 +121,16 @@ std::mutex instance_mutex;
  * changing list of available presets, writable presets and the support for
  * synchronised preset change operations on the Binaural Hearing Aid devices.
  */
+extern const tBTA_GATTC_CBACK has_callbacks;
+
 class HasClientImpl : public HasClient {
 public:
-  HasClientImpl(bluetooth::has::HasClientCallbacks* callbacks, base::Closure initCb)
-      : gatt_if_(0), callbacks_(callbacks) {
-    BTA_GATTC_AppRegister(
-            "has",
-            [](tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-              if (instance && p_data) {
-                instance->GattcCallback(event, p_data);
-              }
-            },
-            base::Bind(
-                    [](base::Closure initCb, uint8_t client_id, uint8_t status) {
-                      if (status != GATT_SUCCESS) {
-                        log::error(
-                                "Can't start Hearing Aid Service client profile - no gatt "
-                                "clients left!");
-                        return;
-                      }
-                      instance->gatt_if_ = client_id;
-                      initCb.Run();
-                    },
-                    initCb),
-            true);
+  HasClientImpl(bluetooth::has::HasClientCallbacks* callbacks) : app_id_(0), callbacks_(callbacks) {
+    app_id_ = BTA_GATTC_AppRegister("has", &has_callbacks, true);
+    if (app_id_ == APP_ID_INVALID) {
+      log::fatal("Can't start Hearing Aid Service client profile - no gatt clients left!");
+      return;
+    }
   }
 
   ~HasClientImpl() override = default;
@@ -151,7 +138,7 @@ public:
   void Connect(const RawAddress& address) override {
     log::info("{}", address);
 
-    if (!BTM_IsBonded(address, BT_TRANSPORT_LE)) {
+    if (!get_security_client_interface().BTM_IsBonded(address, BT_TRANSPORT_LE)) {
       log::error("Connecting  {} when not bonded", address);
       callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, address);
       return;
@@ -160,12 +147,11 @@ public:
     auto device = std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchAddress(address));
     if (device == devices_.end()) {
       devices_.emplace_back(address, true);
-      BTA_GATTC_Open(gatt_if_, address, BTM_BLE_DIRECT_CONNECTION, false);
-
+      BTA_GATTC_Open(app_id_, address, BTM_BLE_DIRECT_CONNECTION);
     } else {
       device->is_connecting_actively = true;
       if (!device->IsConnected()) {
-        BTA_GATTC_Open(gatt_if_, address, BTM_BLE_DIRECT_CONNECTION, false);
+        BTA_GATTC_Open(app_id_, address, BTM_BLE_DIRECT_CONNECTION);
       }
     }
   }
@@ -183,7 +169,7 @@ public:
       }
 
       /* Connect in background */
-      BTA_GATTC_Open(gatt_if_, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST, false);
+      BTA_GATTC_Open(app_id_, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
     }
   }
 
@@ -200,7 +186,9 @@ public:
     auto is_connecting_actively = device->is_connecting_actively;
 
     DoDisconnectCleanUp(*device);
-    devices_.erase(device);
+    if (!com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      devices_.erase(device);
+    }
 
     if (conn_id != GATT_INVALID_CONN_ID) {
       BTA_GATTC_Close(conn_id);
@@ -208,13 +196,28 @@ public:
     } else {
       /* Removes active connection. */
       if (is_connecting_actively) {
-        BTA_GATTC_CancelOpen(gatt_if_, address, true);
+        BTA_GATTC_CancelOpen(app_id_, address, true);
         callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, address);
       } else {
         /* Removes all registrations for connection. */
-        BTA_GATTC_CancelOpen(gatt_if_, address, false);
+        BTA_GATTC_CancelOpen(app_id_, address, false);
       }
     }
+  }
+
+  void RemoveDevice(const RawAddress& address) override {
+    log::debug("{}", address);
+    if (!com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      return;
+    }
+    auto device = std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchAddress(address));
+    if (device == devices_.end()) {
+      log::warn("Device not connected to profile{}", address);
+      return;
+    }
+
+    Disconnect(address);
+    devices_.erase(device);
   }
 
   void UpdateJournalOpEntryStatus(HasDevice& device, HasGattOpContext context,
@@ -902,7 +905,8 @@ public:
      * details are always up to date. However we have to be able to do the
      * READ_PRESET_BY_INDEX, to pass the test specification requirements.
      */
-    if (osi_property_get_bool("persist.bluetooth.has.always_use_preset_cache", true)) {
+    if (bluetooth::os::GetSystemPropertyBool("persist.bluetooth.has.always_use_preset_cache",
+                                             true)) {
       auto* preset = device->GetPreset(preset_index);
       if (preset == nullptr) {
         log::error("Invalid preset request{}", address);
@@ -943,7 +947,7 @@ public:
   }
 
   void CleanUp() {
-    BTA_GATTC_AppDeregister(gatt_if_);
+    BTA_GATTC_AppDeregister(app_id_);
     for (auto& device : devices_) {
       if (device.conn_id != GATT_INVALID_CONN_ID) {
         BTA_GATTC_Close(device.conn_id);
@@ -955,31 +959,28 @@ public:
     pending_operations_.clear();
   }
 
-  void Dump(int fd) const {
+  std::string ToString() const {
     std::stringstream stream;
-    stream << " APP ID: " << +gatt_if_ << " \n";
-    if (devices_.size()) {
+    stream << " APP ID: " << +app_id_ << "\n";
+    if (!devices_.size()) {
+      stream << "  \"No known HAS devices\"\n";
+    } else {
       stream << "  {\"Known HAS devices\": [";
       for (const auto& device : devices_) {
         stream << "\n    {";
         device.Dump(stream);
         stream << "\n    },\n";
       }
-      stream << "  ]}\n\n";
-    } else {
-      stream << "  \"No known HAS devices\"\n\n";
+      stream << "  ]}\n";
     }
-    dprintf(fd, "%s", stream.str().c_str());
+    return stream.str();
   }
 
   void OnGroupOpCoordinatorTimeout(void* /*p*/) {
     log::error("Not all the devices notified their state change on time.");
 
-    if (com::android::bluetooth::flags::synchronize_preset_can_timeout()) {
-      for (auto op : pending_group_operation_timeouts_) {
-        callbacks_->OnActivePresetSelectError(op.second.operation.addr_or_group,
-                                              ErrorCode::TIMEOUT);
-      }
+    for (auto op : pending_group_operation_timeouts_) {
+      callbacks_->OnActivePresetSelectError(op.second.operation.addr_or_group, ErrorCode::TIMEOUT);
     }
     pending_group_operation_timeouts_.clear();
     HasCtpGroupOpCoordinator::Cleanup();
@@ -1006,7 +1007,8 @@ private:
                                 device.active_preset_ccc_handle);
     }
 
-    if (osi_property_get_bool("persist.bluetooth.has.always_use_preset_cache", true) == false) {
+    if (bluetooth::os::GetSystemPropertyBool("persist.bluetooth.has.always_use_preset_cache",
+                                             true) == false) {
       CpReadAllPresetsOperation(HasCtpOp(device.addr, PresetCtpOpcode::READ_PRESETS,
                                          bluetooth::le_audio::has::kStartPresetIndex,
                                          bluetooth::le_audio::has::kMaxNumOfPresets));
@@ -1024,7 +1026,7 @@ private:
       callbacks_->OnActivePresetSelected(device.addr, device.currently_active_preset);
       WriteAllNeededCcc(device);
     } else {
-      BTA_GATTC_ServiceSearchRequest(device.conn_id, kUuidHearingAccessService);
+      BTA_GATTC_ServiceSearchRequest(device.conn_id);
     }
   }
 
@@ -1594,55 +1596,13 @@ private:
     }
     // Always report the current active preset to upper layer to reflect the remote state.
     // Android may not always be aware of the origin of the changes and shouldn't delay the event
-    if (com::android::bluetooth::flags::synchronize_preset_can_timeout()) {
-      callbacks_->OnActivePresetSelected(device->addr, device->currently_active_preset);
-    }
+    callbacks_->OnActivePresetSelected(device->addr, device->currently_active_preset);
     if (pending_group_operation_timeouts_.empty()) {
-      if (!com::android::bluetooth::flags::synchronize_preset_can_timeout()) {
-        callbacks_->OnActivePresetSelected(device->addr, device->currently_active_preset);
-      }
       return;
     }
 
-    if (com::android::bluetooth::flags::hap_safely_erase_pending_operation_timeout()) {
-      for (auto it = pending_group_operation_timeouts_.rbegin();
-           it != pending_group_operation_timeouts_.rend();) {
-        auto& group_op_coordinator = it->second;
-
-        bool matches = false;
-        switch (group_op_coordinator.operation.opcode) {
-          case PresetCtpOpcode::SET_ACTIVE_PRESET:
-          case PresetCtpOpcode::SET_NEXT_PRESET:
-          case PresetCtpOpcode::SET_PREV_PRESET:
-          case PresetCtpOpcode::SET_ACTIVE_PRESET_SYNC:
-          case PresetCtpOpcode::SET_NEXT_PRESET_SYNC:
-          case PresetCtpOpcode::SET_PREV_PRESET_SYNC: {
-            if (group_op_coordinator.SetCompleted(device->addr)) {
-              matches = true;
-              break;
-            }
-          } break;
-          default:
-            /* Ignore */
-            break;
-        }
-        if (group_op_coordinator.IsFullyCompleted()) {
-          if (!com::android::bluetooth::flags::synchronize_preset_can_timeout()) {
-            callbacks_->OnActivePresetSelectedForGroup(group_op_coordinator.operation.GetGroupId(),
-                                                       device->currently_active_preset);
-          }
-          it = decltype(it)(pending_group_operation_timeouts_.erase(std::next(it).base()));
-        } else {
-          ++it;
-        }
-        if (matches) {
-          break;
-        }
-      }
-      return;
-    }
     for (auto it = pending_group_operation_timeouts_.rbegin();
-         it != pending_group_operation_timeouts_.rend(); ++it) {
+         it != pending_group_operation_timeouts_.rend();) {
       auto& group_op_coordinator = it->second;
 
       bool matches = false;
@@ -1663,11 +1623,9 @@ private:
           break;
       }
       if (group_op_coordinator.IsFullyCompleted()) {
-        if (!com::android::bluetooth::flags::synchronize_preset_can_timeout()) {
-          callbacks_->OnActivePresetSelectedForGroup(group_op_coordinator.operation.GetGroupId(),
-                                                     device->currently_active_preset);
-        }
-        pending_group_operation_timeouts_.erase(it->first);
+        it = decltype(it)(pending_group_operation_timeouts_.erase(std::next(it).base()));
+      } else {
+        ++it;
       }
       if (matches) {
         break;
@@ -1678,17 +1636,17 @@ private:
   void DeregisterNotifications(HasDevice& device) {
     /* Deregister from optional features notifications */
     if (device.features_ccc_handle != GAP_INVALID_HANDLE) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device.addr, device.features_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device.addr, device.features_handle);
     }
 
     /* Deregister from active presets notifications if presets exist */
     if (device.active_preset_ccc_handle != GAP_INVALID_HANDLE) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device.addr, device.active_preset_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device.addr, device.active_preset_handle);
     }
 
     /* Deregister from control point notifications */
     if (device.cp_ccc_handle != GAP_INVALID_HANDLE) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device.addr, device.cp_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device.addr, device.cp_handle);
     }
   }
 
@@ -1724,8 +1682,9 @@ private:
     auto device_iter =
             std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchConnId(conn_id));
     if (device_iter != devices_.end()) {
+      auto addr = device_iter->addr;
       DoDisconnectCleanUp(*device_iter);
-      devices_.erase(device_iter);
+      callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, addr);
     }
     BTA_GATTC_Close(conn_id);
   }
@@ -1905,7 +1864,7 @@ private:
       return false;
     }
 
-    /* If deatails are loaded from storage we are done here */
+    /* If details are loaded from storage we are done here */
     if (LoadHasDetailsFromStorage(device)) {
       return true;
     }
@@ -1914,68 +1873,28 @@ private:
     return StartInitialHasDetailsReadAndValidation(service, device);
   }
 
-  /* These below are all generic event handlers calling in HAS specific code. */
-  void GattcCallback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-    log::debug("event = {}", static_cast<int>(event));
+public:
+  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] AppId app_id,
+                       const RawAddress& remote_bda, tBT_TRANSPORT transport,
+                       [[maybe_unused]] uint16_t mtu) {
+    log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", remote_bda, conn_id,
+              bt_transport_text(transport), gatt_status_text(status), status);
 
-    switch (event) {
-      case BTA_GATTC_DEREG_EVT:
-        break;
-
-      case BTA_GATTC_OPEN_EVT:
-        OnGattConnected(p_data->open);
-        break;
-
-      case BTA_GATTC_CLOSE_EVT:
-        OnGattDisconnected(p_data->close);
-        break;
-
-      case BTA_GATTC_SEARCH_CMPL_EVT:
-        OnGattServiceSearchComplete(p_data->search_cmpl);
-        break;
-
-      case BTA_GATTC_NOTIF_EVT:
-        OnGattNotification(p_data->notify);
-        break;
-
-      case BTA_GATTC_ENC_CMPL_CB_EVT:
-        OnLeEncryptionComplete(p_data->enc_cmpl.remote_bda,
-                               BTM_IsEncrypted(p_data->enc_cmpl.remote_bda, BT_TRANSPORT_LE));
-        break;
-
-      case BTA_GATTC_SRVC_CHG_EVT:
-        OnGattServiceChangeEvent(p_data->service_changed.remote_bda);
-        break;
-
-      case BTA_GATTC_SRVC_DISC_DONE_EVT:
-        OnGattServiceDiscoveryDoneEvent(p_data->service_discovery_done.remote_bda);
-        break;
-
-      default:
-        break;
-    }
-  }
-
-  void OnGattConnected(const tBTA_GATTC_OPEN& evt) {
-    log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", evt.remote_bda,
-              evt.conn_id, bt_transport_text(evt.transport), gatt_status_text(evt.status),
-              evt.status);
-
-    if (evt.transport != BT_TRANSPORT_LE) {
-      log::warn("Only LE connection is allowed (transport {})", bt_transport_text(evt.transport));
-      BTA_GATTC_Close(evt.conn_id);
+    if (transport != BT_TRANSPORT_LE) {
+      log::warn("Only LE connection is allowed (transport {})", bt_transport_text(transport));
+      BTA_GATTC_Close(conn_id);
       return;
     }
 
     auto device =
-            std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchAddress(evt.remote_bda));
+            std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchAddress(remote_bda));
     if (device == devices_.end()) {
-      log::warn("Skipping unknown device, address={}", evt.remote_bda);
-      BTA_GATTC_Close(evt.conn_id);
+      log::warn("Skipping unknown device, address={}", remote_bda);
+      BTA_GATTC_Close(conn_id);
       return;
     }
 
-    if (evt.status != GATT_SUCCESS) {
+    if (status != GATT_SUCCESS) {
       if (!device->is_connecting_actively) {
         // acceptlist connection failed, that's ok.
         return;
@@ -1983,28 +1902,26 @@ private:
 
       log::warn("Failed to connect to server device");
       devices_.erase(device);
-      callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, evt.remote_bda);
+      callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, remote_bda);
       return;
     }
 
-    device->conn_id = evt.conn_id;
-    BtaGattQueue::Clean(evt.conn_id);
-    if (BTM_SecIsLeSecurityPending(device->addr)) {
-      /* if security collision happened, wait for encryption done
-       * (BTA_GATTC_ENC_CMPL_CB_EVT)
-       */
+    device->conn_id = conn_id;
+    BtaGattQueue::Clean(conn_id);
+    if (get_security_client_interface().BTM_SecIsLeSecurityPending(device->addr)) {
+      /* if security collision happened, wait for encryption done (p_enc_cmpl_cb) */
       return;
     }
 
     /* verify bond */
-    if (BTM_IsEncrypted(device->addr, BT_TRANSPORT_LE)) {
+    if (get_security_client_interface().BTM_IsEncrypted(device->addr, BT_TRANSPORT_LE)) {
       /* if link has been encrypted */
       OnEncrypted(*device);
       return;
     }
 
-    tBTM_STATUS result =
-            BTM_SetEncryption(device->addr, BT_TRANSPORT_LE, nullptr, nullptr, BTM_BLE_SEC_ENCRYPT);
+    tBTM_STATUS result = get_security_client_interface().BTM_SetEncryption(
+            device->addr, BT_TRANSPORT_LE, nullptr, nullptr, BTM_BLE_SEC_ENCRYPT);
 
     log::info("Encryption required for {}. Request result: 0x{:02x}", device->addr, result);
 
@@ -2014,41 +1931,43 @@ private:
     }
   }
 
-  void OnGattDisconnected(const tBTA_GATTC_CLOSE& evt) {
+  void OnGattDisconnected(tCONN_ID conn_id, [[maybe_unused]] tGATT_STATUS status,
+                          [[maybe_unused]] AppId app_id, const RawAddress& remote_bda,
+                          tGATT_DISCONN_REASON reason) {
     auto device =
-            std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchAddress(evt.remote_bda));
+            std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchAddress(remote_bda));
     if (device == devices_.end()) {
-      log::warn("Skipping unknown device disconnect, conn_id=0x{:x}", evt.conn_id);
+      log::warn("Skipping unknown device disconnect, conn_id=0x{:x}", conn_id);
       return;
     }
-    log::debug("device={}: reason=0x{:x}", device->addr, static_cast<int>(evt.reason));
+    log::debug("device={}: reason=0x{:x}", device->addr, static_cast<int>(reason));
 
     /* Don't notify disconnect state for background connection that failed */
     if (device->is_connecting_actively || device->isGattServiceValid()) {
-      callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, evt.remote_bda);
+      callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, remote_bda);
     }
 
     auto peer_disconnected =
-            (evt.reason == GATT_CONN_TIMEOUT) || (evt.reason == GATT_CONN_TERMINATE_PEER_USER);
+            (reason == GATT_CONN_TIMEOUT) || (reason == GATT_CONN_TERMINATE_PEER_USER);
     DoDisconnectCleanUp(*device, peer_disconnected ? false : true);
 
     /* Connect in background - is this ok? */
     if (peer_disconnected) {
-      BTA_GATTC_Open(gatt_if_, device->addr, BTM_BLE_BKG_CONNECT_ALLOW_LIST, false);
+      BTA_GATTC_Open(app_id_, device->addr, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
     }
   }
 
-  void OnGattServiceSearchComplete(const tBTA_GATTC_SEARCH_CMPL& evt) {
-    auto device = GetDevice(evt.conn_id);
+  void OnGattServiceSearchComplete(tCONN_ID conn_id, tGATT_STATUS status) {
+    auto device = GetDevice(conn_id);
     if (!device) {
-      log::warn("Skipping unknown device, conn_id=0x{:x}", evt.conn_id);
+      log::warn("Skipping unknown device, conn_id=0x{:x}", conn_id);
       return;
     }
 
     log::debug("");
 
     /* verify link is encrypted */
-    if (!BTM_IsEncrypted(device->addr, BT_TRANSPORT_LE)) {
+    if (!get_security_client_interface().BTM_IsEncrypted(device->addr, BT_TRANSPORT_LE)) {
       log::warn("Device not yet bonded - waiting for encryption");
       return;
     }
@@ -2057,7 +1976,7 @@ private:
      * someone else?)
      */
     if (!device->isGattServiceValid()) {
-      if (evt.status != GATT_SUCCESS) {
+      if (status != GATT_SUCCESS) {
         log::error("Service discovery failed");
         BTA_GATTC_Close(device->conn_id);
         return;
@@ -2083,17 +2002,18 @@ private:
     }
   }
 
-  void OnGattNotification(const tBTA_GATTC_NOTIFY& evt) {
+  void OnGattNotification(tCONN_ID conn_id, [[maybe_unused]] const RawAddress& remote_bda,
+                          uint16_t handle, uint16_t len, const uint8_t* value, bool is_notify,
+                          uint16_t cid) {
     /* Reject invalid lengths */
-    if (evt.len > GATT_MAX_ATTR_LEN) {
-      log::error("rejected BTA_GATTC_NOTIF_EVT. is_notify = {}, len={}", evt.is_notify,
-                 static_cast<int>(evt.len));
+    if (len > GATT_MAX_ATTR_LEN) {
+      log::error("rejected is_notify = {}, len={}", is_notify, static_cast<int>(len));
     }
-    if (!evt.is_notify) {
-      BTA_GATTC_SendIndConfirm(evt.conn_id, evt.cid);
+    if (!is_notify) {
+      BTA_GATTC_SendIndConfirm(conn_id, cid);
     }
 
-    OnHasNotification(evt.conn_id, evt.handle, evt.len, evt.value);
+    OnHasNotification(conn_id, handle, len, value);
   }
 
   void OnLeEncryptionComplete(const RawAddress& address, bool success) {
@@ -2115,7 +2035,7 @@ private:
     if (device->isGattServiceValid()) {
       instance->OnEncrypted(*device);
     } else {
-      BTA_GATTC_ServiceSearchRequest(device->conn_id, kUuidHearingAccessService);
+      BTA_GATTC_ServiceSearchRequest(device->conn_id);
     }
   }
 
@@ -2139,7 +2059,7 @@ private:
     btif_storage_remove_leaudio_has(device->addr);
 
     if (search_request) {
-      BTA_GATTC_ServiceSearchRequest(device->conn_id, kUuidHearingAccessService);
+      BTA_GATTC_ServiceSearchRequest(device->conn_id);
     }
   }
 
@@ -2163,7 +2083,7 @@ private:
     log::debug("address={}", address);
 
     if (!device->isGattServiceValid()) {
-      BTA_GATTC_ServiceSearchRequest(device->conn_id, kUuidHearingAccessService);
+      BTA_GATTC_ServiceSearchRequest(device->conn_id);
     }
   }
 
@@ -2188,7 +2108,7 @@ private:
                                  uint16_t ccc_val = GATT_CHAR_CLIENT_CONFIG_NOTIFICATION) {
     if (value_handle != GAP_INVALID_HANDLE) {
       tGATT_STATUS register_status =
-              BTA_GATTC_RegisterForNotifications(gatt_if_, address, value_handle);
+              BTA_GATTC_RegisterForNotifications(app_id_, address, value_handle);
       log::debug("BTA_GATTC_RegisterForNotifications, status=0x{:x} value=0x{:x} ccc=0x{:x}",
                  register_status, value_handle, ccc_handle);
 
@@ -2211,12 +2131,67 @@ private:
             HasGattOpContext(HasGattOpContext::kContextFlagsEnableNotification));
   }
 
-  uint8_t gatt_if_;
+  uint8_t app_id_;
   bluetooth::has::HasClientCallbacks* callbacks_;
   std::list<HasDevice> devices_;
   std::list<HasCtpOp> pending_operations_;
 
   std::map<decltype(HasCtpOp::op_id), HasCtpGroupOpCoordinator> pending_group_operation_timeouts_;
+
+public:
+  base::WeakPtrFactory<HasClientImpl> weak_ptr_factory_{this};
+};
+
+const tBTA_GATTC_CBACK has_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnGattConnected(conn_id, status, app_id, remote_bda, transport, mtu);
+                  }
+                },
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
+                   const RawAddress& remote_bda, [[maybe_unused]] tBT_TRANSPORT transport,
+                   tGATT_DISCONN_REASON reason) {
+                  if (instance) {
+                    instance->OnGattDisconnected(conn_id, status, app_id, remote_bda, reason);
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnGattServiceSearchComplete(conn_id, status);
+                  }
+                },
+        .p_srvc_disc_done_cb =
+                [](const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnGattServiceDiscoveryDoneEvent(remote_bda);
+                  }
+                },
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
+                   const uint8_t* value, bool is_notify, uint16_t cid) {
+                  if (instance) {
+                    instance->OnGattNotification(conn_id, remote_bda, handle, len, value, is_notify,
+                                                 cid);
+                  }
+                },
+        .p_srvc_chg_cb =
+                [](const RawAddress& remote_bda, [[maybe_unused]] tCONN_ID conn_id) {
+                  if (instance) {
+                    instance->OnGattServiceChangeEvent(remote_bda);
+                  }
+                },
+        .p_enc_cmpl_cb =
+                []([[maybe_unused]] AppId app_id, const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnLeEncryptionComplete(
+                            remote_bda, get_security_client_interface().BTM_IsEncrypted(
+                                                remote_bda, BT_TRANSPORT_LE));
+                  }
+                },
 };
 
 }  // namespace
@@ -2225,7 +2200,7 @@ alarm_t* HasCtpGroupOpCoordinator::operation_timeout_timer = nullptr;
 size_t HasCtpGroupOpCoordinator::ref_cnt = 0u;
 alarm_callback_t HasCtpGroupOpCoordinator::cb = [](void*) {};
 
-void HasClient::Initialize(bluetooth::has::HasClientCallbacks* callbacks, base::Closure initCb) {
+void HasClient::Initialize(bluetooth::has::HasClientCallbacks* callbacks) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
   if (instance) {
     log::error("Already initialized!");
@@ -2237,7 +2212,7 @@ void HasClient::Initialize(bluetooth::has::HasClientCallbacks* callbacks, base::
       instance->OnGroupOpCoordinatorTimeout(p);
     }
   });
-  instance = new HasClientImpl(callbacks, initCb);
+  instance = new HasClientImpl(callbacks);
 }
 
 bool HasClient::IsHasClientRunning() { return instance; }
@@ -2268,12 +2243,18 @@ void HasClient::CleanUp() {
   HasCtpGroupOpCoordinator::Cleanup();
 }
 
-void HasClient::DebugDump(int fd) {
+std::string HasClient::ToString() {
+  std::stringstream stream;
   std::scoped_lock<std::mutex> lock(instance_mutex);
-  dprintf(fd, "Hearing Access Service Client:\n");
+  stream << "Hearing Access Service Client:\n";
   if (instance) {
-    instance->Dump(fd);
+    stream << instance->ToString();
   } else {
-    dprintf(fd, "  no instance\n\n");
+    stream << "  no instance\n";
   }
+  return stream.str();
+}
+
+base::WeakPtr<HasClient> HasClient::GetWeakPtr() {
+  return instance->weak_ptr_factory_.GetWeakPtr();
 }

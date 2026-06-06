@@ -43,8 +43,6 @@ typedef enum {
 } tHIDH_DEV_STATE;
 
 typedef struct per_device_ctb {
-  // Deprecate with wait_hid_disconnect_before_marking_unused
-  bool in_use;
   // BD-Addr of the host device
   RawAddress addr;
   // 0x01- virtual_cable; 0x02- normally_connectable; 0x03- reconn_initiate; 0x04- sdp_disable;
@@ -75,10 +73,13 @@ tHID_STATUS hidh_conn_snd_data(uint8_t dhandle, uint8_t trans_type, uint8_t para
                                uint8_t rpt_id, BT_HDR* buf);
 tHID_STATUS hidh_conn_reg(void);
 void hidh_conn_dereg(void);
-tHID_STATUS hidh_conn_disconnect(uint8_t dhandle);
+void hidh_conn_disconnect(uint8_t dhandle);
+void hidh_conn_force_disconnect(uint8_t dhandle);
 tHID_STATUS hidh_conn_initiate(uint8_t dhandle);
 void hidh_dump(int fd);
 bool hidh_in_use(const per_device_ctb& ctb);
+void hidh_conn_reset(uint8_t dhandle);
+void hidh_update_dev_state(uint8_t handle, tHIDH_DEV_STATE state);
 
 /******************************************************************************
  * Main Control Block

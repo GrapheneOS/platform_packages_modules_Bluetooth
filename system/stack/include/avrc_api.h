@@ -18,46 +18,42 @@
 
 /******************************************************************************
  *
- *  nterface to AVRCP Application Programming Interface
+ *  Interface to AVRCP Application Programming Interface
  *
  ******************************************************************************/
 #ifndef AVRC_API_H
 #define AVRC_API_H
 
 #include <base/functional/callback.h>
+#include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
+#include <format>
+#include <string>
 
+#include "include/macros.h"
 #include "stack/include/avct_api.h"
 #include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
+#include "stack/include/sdp_discovery_db.h"
 #include "stack/include/sdp_status.h"
-#include "stack/sdp/sdp_discovery_db.h"
 
 /*****************************************************************************
  *  constants
  ****************************************************************************/
 
 /* API function return value result codes. */
-/* 0 Function successful */
-#define AVRC_SUCCESS AVCT_SUCCESS
-/* 1 Not enough resources */
-#define AVRC_NO_RESOURCES AVCT_NO_RESOURCES
-/* 2 Bad handle */
-#define AVRC_BAD_HANDLE AVCT_BAD_HANDLE
-/* 3 PID already in use */
-#define AVRC_PID_IN_USE AVCT_PID_IN_USE
-/* 4 Connection not open */
-#define AVRC_NOT_OPEN AVCT_NOT_OPEN
-/* 5 the message length exceed the MTU of the browsing channel */
-#define AVRC_MSG_TOO_BIG 5
-/* 0x10 generic failure */
-#define AVRC_FAIL 0x10
-/* 0x11 bad parameter   */
-#define AVRC_BAD_PARAM 0x11
+#define AVRC_SUCCESS kAvctSuccess
+#define AVRC_NO_RESOURCES kAvctNoResources
+#define AVRC_BAD_HANDLE kAvctBadHandle
+#define AVRC_PID_IN_USE kAvctPidInUse
+#define AVRC_NOT_OPEN kAvctNotOpen
+#define AVRC_MSG_TOO_BIG kAvctMsgTooBig
+#define AVRC_FAIL kAvctResultFail
+#define AVRC_BAD_PARAM kAvctBadParam
 
-/* Control role - same as AVCT_TARGET/AVCT_CONTROL */
+/* Control role - same as AVCT_TARGET/AVCT_CONTROL/AVCT_PASSIVE */
 /* target  */
 #define AVRC_CT_TARGET 1
 /* controller  */
@@ -65,47 +61,39 @@
 /* If conflict, allow the other side to succeed  */
 #define AVRC_CT_PASSIVE 4
 
-/* AVRC CTRL events */
-/* AVRC_OPEN_IND_EVT event is sent when the connection is successfully opened.
- * This eventis sent in response to an AVRC_Open(). */
-#define AVRC_OPEN_IND_EVT 0
+enum tAVRC_EVENT : uint8_t {
+  AVRC_OPEN_IND_EVT = 0,          /* Connection successfully opened */
+  AVRC_CLOSE_IND_EVT = 1,         /* Connection closed */
+  AVRC_CONG_IND_EVT = 2,          /* AVCTP congested */
+  AVRC_UNCONG_IND_EVT = 3,        /* AVCTP uncongested */
+  AVRC_BROWSE_OPEN_IND_EVT = 4,   /* Browse channel successfully opened */
+  AVRC_BROWSE_CLOSE_IND_EVT = 5,  /* Browse channel closed */
+  AVRC_BROWSE_CONG_IND_EVT = 6,   /* AVCTP browse channel congested */
+  AVRC_BROWSE_UNCONG_IND_EVT = 7, /* AVCTP browse channel uncongested */
+  AVRC_CMD_TIMEOUT_EVT = 8,       /* Timeout waiting for AVRC command response */
+};
 
-/* AVRC_CLOSE_IND_EVT event is sent when a connection is closed.
- * This event can result from a call to AVRC_Close() or when the peer closes
- * the connection.  It is also sent when a connection attempted through
- * AVRC_Open() fails. */
-#define AVRC_CLOSE_IND_EVT 1
+inline std::string avrc_event_text(const tAVRC_EVENT& event) {
+  switch (event) {
+    CASE_RETURN_TEXT(AVRC_OPEN_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_CLOSE_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_CONG_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_UNCONG_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_BROWSE_OPEN_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_BROWSE_CLOSE_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_BROWSE_CONG_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_BROWSE_UNCONG_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_CMD_TIMEOUT_EVT);
+    default:
+      break;
+  }
+  RETURN_UNKNOWN_TYPE_STRING(tAVRC_EVENT, event);
+}
 
-/* AVRC_CONG_IND_EVT event indicates that AVCTP is congested and cannot send
- * any more messages. */
-#define AVRC_CONG_IND_EVT 2
-
-/* AVRC_UNCONG_IND_EVT event indicates that AVCTP is uncongested and ready to
- * send messages. */
-#define AVRC_UNCONG_IND_EVT 3
-
-/* AVRC_BROWSE_OPEN_IND_EVT event is sent when the browse channel is
- * successfully opened.
- * This eventis sent in response to an AVRC_Open() or AVRC_OpenBrowse() . */
-#define AVRC_BROWSE_OPEN_IND_EVT 4
-
-/* AVRC_BROWSE_CLOSE_IND_EVT event is sent when a browse channel is closed.
- * This event can result from a call to AVRC_Close(), AVRC_CloseBrowse() or
- * when the peer closes the connection.  It is also sent when a connection
- * attempted through AVRC_OpenBrowse() fails. */
-#define AVRC_BROWSE_CLOSE_IND_EVT 5
-
-/* AVRC_BROWSE_CONG_IND_EVT event indicates that AVCTP browse channel is
- * congested and cannot send any more messages. */
-#define AVRC_BROWSE_CONG_IND_EVT 6
-
-/* AVRC_BROWSE_UNCONG_IND_EVT event indicates that AVCTP browse channel is
- * uncongested and ready to send messages. */
-#define AVRC_BROWSE_UNCONG_IND_EVT 7
-
-/* AVRC_CMD_TIMEOUT_EVT event indicates timeout waiting for AVRC command
- * response from the peer */
-#define AVRC_CMD_TIMEOUT_EVT 8
+namespace std {
+template <>
+struct formatter<tAVRC_EVENT> : string_formatter<tAVRC_EVENT, avrc_event_text> {};
+}  // namespace std
 
 /* Configurable avrcp version key and constant values */
 #ifndef AVRC_VERSION_PROPERTY
@@ -143,8 +131,6 @@
 #define AVRC_SUPF_CT_CAT2 0x0002         /* Category 2 */
 #define AVRC_SUPF_CT_CAT3 0x0004         /* Category 3 */
 #define AVRC_SUPF_CT_CAT4 0x0008         /* Category 4 */
-#define AVRC_SUPF_CT_APP_SETTINGS 0x0010 /* Player Application Settings */
-#define AVRC_SUPF_CT_GROUP_NAVI 0x0020   /* Group Navigation */
 #define AVRC_SUPF_CT_BROWSE 0x0040       /* Browsing */
 
 /* Cover Art, get image property */
@@ -159,23 +145,18 @@
 #define AVRC_SUPF_TG_CAT3 0x0004             /* Category 3 */
 #define AVRC_SUPF_TG_CAT4 0x0008             /* Category 4 */
 #define AVRC_SUPF_TG_APP_SETTINGS 0x0010     /* Player Application Settings */
-#define AVRC_SUPF_TG_GROUP_NAVI 0x0020       /* Group Navigation */
 #define AVRC_SUPF_TG_BROWSE 0x0040           /* Browsing */
 #define AVRC_SUPF_TG_MULTI_PLAYER 0x0080     /* Muliple Media Player */
 #define AVRC_SUPF_TG_PLAYER_COVER_ART 0x0100 /* Cover Art */
-
-#define AVRC_META_SUCCESS AVRC_SUCCESS
-#define AVRC_META_FAIL AVRC_FAIL
-#define AVRC_METADATA_CMD 0x0000
-#define AVRC_METADATA_RESP 0x0001
 
 #define AVRCP_SUPPORTED_FEATURES_POSITION 1
 #define AVRCP_BROWSE_SUPPORT_BITMASK 0x40
 #define AVRCP_MULTI_PLAYER_SUPPORT_BITMASK 0x80
 #define AVRCP_CA_SUPPORT_BITMASK 0x01
+#define AVRCP_APP_SETTINGS_BITMASK 0x10
 
-#define AVRCP_FEAT_CA_BIT 0x0180
-#define AVRCP_FEAT_BRW_BIT 0x0040
+#define AVRCP_FEAT_CT_CA_BITS 0x0300 /* CT GET_IMAGE + GET_THUMBNAIL */
+#define AVRCP_FEAT_CT_BRW_BIT 0x0040
 
 /*****************************************************************************
  *  data type definitions
@@ -205,7 +186,7 @@ using tAVRC_FIND_CBACK = base::Callback<void(tSDP_STATUS status)>;
 
 /* This is the control callback function.  This function passes events
  * listed in Table 20 to the application. */
-using tAVRC_CTRL_CBACK = base::Callback<void(uint8_t handle, uint8_t event, uint16_t result,
+using tAVRC_CTRL_CBACK = base::Callback<void(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                                              const RawAddress* peer_addr)>;
 
 /* This is the message callback function.  It is executed when AVCTP has
@@ -232,16 +213,50 @@ typedef struct {
 /*****************************************************************************
  *  external function declarations
  ****************************************************************************/
+
 /******************************************************************************
  *
- * Function         avrcp_absolute_volume_is_enabled
+ * Function         avrcp_controller_cover_art_enabled
  *
- * Description      Check if config support advance control (absolute volume)
+ * Description      Check if Cover Art is enabled in config
  *
- * Returns          return true if absolute_volume is enabled
+ * Returns          return true if Cover Art is enabled
  *
  *****************************************************************************/
-bool avrcp_absolute_volume_is_enabled();
+bool avrcp_controller_cover_art_enabled();
+
+/******************************************************************************
+ *
+ * Function         avrcp_controller_browsing_enabled
+ *
+ * Description      Check if Browsing is enabled in config
+ *
+ * Returns          return true if Browsing is enabled
+ *
+ *****************************************************************************/
+bool avrcp_controller_browsing_enabled();
+
+/******************************************************************************
+ *
+ * Function         avrcp_controller_absolute_volume_enabled
+ *
+ * Description      Check if absolute volume is enabled for controller in config
+ *
+ * Returns          return true if absolute volume is enabled for controller
+ *
+ *****************************************************************************/
+bool avrcp_controller_absolute_volume_enabled();
+
+/******************************************************************************
+ *
+ * Function         avrcp_target_absolute_volume_enabled
+ *
+ * Description      Check if absolute volume is enabled for target in config
+ *
+ * Returns          return true if absolute volume is enabled for target
+ *
+ *****************************************************************************/
+bool avrcp_target_absolute_volume_enabled();
 
 /******************************************************************************
  *
@@ -256,7 +271,7 @@ uint16_t AVRC_GetControlProfileVersion();
 
 /******************************************************************************
  *
- * Function         ARVC_GetProfileVersion
+ * Function         AVRC_GetProfileVersion
  *
  * Description      Get the user assigned AVRCP profile version
  *
@@ -414,7 +429,7 @@ uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
  *                  the connection.
  *
  *****************************************************************************/
-uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr);
+AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr);
 
 /******************************************************************************
  *
@@ -434,7 +449,7 @@ uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& pe
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_Close(uint8_t handle);
+AvctResult AVRC_Close(uint8_t handle);
 
 /******************************************************************************
  *
@@ -450,7 +465,7 @@ uint16_t AVRC_Close(uint8_t handle);
  *                  the connection.
  *
  *****************************************************************************/
-uint16_t AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role);
+AvctResult AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role);
 
 /******************************************************************************
  *
@@ -464,7 +479,7 @@ uint16_t AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_CloseBrowse(uint8_t handle);
+AvctResult AVRC_CloseBrowse(uint8_t handle);
 
 /******************************************************************************
  *
@@ -485,8 +500,8 @@ uint16_t AVRC_CloseBrowse(uint8_t handle);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
-                     bool is_new_avrcp);
+AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
+                       bool is_new_avrcp);
 
 /******************************************************************************
  *
@@ -511,56 +526,6 @@ void AVRC_SaveControllerVersion(const RawAddress& bdaddr, uint16_t new_version);
 
 /******************************************************************************
  *
- * Function         AVRC_UnitCmd
- *
- * Description      Send a UNIT INFO command to the peer device.  This
- *                  function can only be called for controller role connections.
- *                  Any response message from the peer is passed back through
- *                  the tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
- *
- *****************************************************************************/
-uint16_t AVRC_UnitCmd(uint8_t handle, uint8_t label);
-
-/******************************************************************************
- *
- * Function         AVRC_SubCmd
- *
- * Description      Send a SUBUNIT INFO command to the peer device.  This
- *                  function can only be called for controller role connections.
- *                  Any response message from the peer is passed back through
- *                  the tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.
- *
- *                      page: Specifies which part of the subunit type table
- *                      is requested.  For AVRCP it is typically zero.
- *                      Value range is 0-7.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
- *
- *****************************************************************************/
-uint16_t AVRC_SubCmd(uint8_t handle, uint8_t label, uint8_t page);
-
-/******************************************************************************
- *
  * Function         AVRC_PassCmd
  *
  * Description      Send a PASS THROUGH command to the peer device.  This
@@ -582,7 +547,7 @@ uint16_t AVRC_SubCmd(uint8_t handle, uint8_t label, uint8_t page);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
+AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
 
 /******************************************************************************
  *
@@ -610,7 +575,7 @@ uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
+AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
 
 /******************************************************************************
  *
@@ -635,7 +600,7 @@ uint16_t AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
+AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
 
 /******************************************************************************
  *
@@ -663,7 +628,7 @@ uint16_t AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
+AvctResult AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
 
 /*******************************************************************************
  *
@@ -785,7 +750,7 @@ bool AVRC_IsValidAvcType(uint8_t pdu_id, uint8_t avc_type);
  ******************************************************************************/
 bool AVRC_IsValidPlayerAttr(uint8_t attr);
 
-void AVRC_UpdateCcb(RawAddress* addr, uint32_t company_id);
+void AVRC_UpdateCcb(RawAddress addr, uint32_t company_id);
 
 void AVRC_ResetServiceUuid();
 #endif /* AVRC_API_H */

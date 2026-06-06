@@ -22,15 +22,14 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothLeAudioCodecConfig;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -41,7 +40,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 /** Test cases for {@link LeAudioNativeInterface}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class LeAudioNativeInterfaceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -59,7 +58,7 @@ public class LeAudioNativeInterfaceTest {
                         })
                 .when(mAdapterService)
                 .getRemoteDevice(anyString());
-        when(mMockService.isAvailable()).thenReturn(true);
+        doReturn(true).when(mMockService).isAvailable();
         mNativeInterface = new LeAudioNativeInterface(mAdapterService, mMockService);
     }
 

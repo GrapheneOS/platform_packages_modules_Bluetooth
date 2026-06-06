@@ -37,6 +37,7 @@ static bool test_config_select_mock_dm_cfg = false;
 // Small storage arrays containing test configs
 // These shall be modifiable within each test
 #define SMALL_TEST_CONFIG_SIZE 5
+namespace {
 tBTA_DM_PM_CFG g_test_bta_dm_pm_cfg[SMALL_TEST_CONFIG_SIZE];
 tBTA_DM_PM_SPEC g_test_bta_dm_pm_spec[SMALL_TEST_CONFIG_SIZE];
 tBTM_PM_PWR_MD g_test_btm_pm_pwr_md[SMALL_TEST_CONFIG_SIZE];
@@ -44,6 +45,7 @@ tBTA_DM_SSR_SPEC g_test_bta_dm_ssr_spec[SMALL_TEST_CONFIG_SIZE];
 
 // Actual variable containing pm entry count for test
 size_t g_test_num_pm_entry = 0;
+}  // namespace
 
 // ------------------------------------ Dependencies --------------------------------------------
 // Define dependencies to default to the "Modifiable Configurations".
@@ -80,6 +82,7 @@ tBTM_PM_PWR_MD bta_dm_pm_get_sniff_entry(size_t index) {
 }
 
 // ----------------------------- Setup Functions to select dependency types ---------------------
+namespace {
 void SetupSmallTestConfiguration() {
   // Set the mock dm cfg to 'false'
   test_config_select_mock_dm_cfg = false;
@@ -93,6 +96,7 @@ void SetupMockDmCfgConfiguration() {
   p_bta_dm_pm_cfg = mock_bta_dm_pm_cfg;
   p_bta_dm_ssr_spec = mock_ssr_spec;
 }
+}  // namespace
 
 namespace bluetooth {
 namespace sniff_offload {
@@ -271,6 +275,29 @@ TEST_F(SniffConfigReaderTest, profiles_config_for_idle_state_selected) {
 
   // Value from bta_dm_ssr_spec[BTA_DM_PM_SSR2]
   EXPECT_EQ(config.parameters_.subrate_max_latency, 1200);
+}
+
+// Verifies that a configuration with no priority is returned for the
+// SCO_CLOSE state. This is because a closed SCO link is an event and does not
+// represent a persistent state.
+TEST_F(SniffConfigReaderTest, read_config__sco_close_returns_no_priority) {
+  // Set up a test configuration for a profile. The specific actions don't
+  // matter as SCO_CLOSE should always result in no priority.
+  g_test_num_pm_entry = 1;
+
+  g_test_bta_dm_pm_cfg[1].id = static_cast<uint8_t>(ProfileId::BTA_ID_AV);
+  g_test_bta_dm_pm_cfg[1].app_id = BTA_ALL_APP_ID;
+  g_test_bta_dm_pm_cfg[1].spec_idx = 0;
+
+  SetupSmallTestConfiguration();
+
+  // Call ReadSniffConfig for SCO_CLOSE state.
+  auto config = reader_->ReadSniffConfig(ProfileId::BTA_ID_AV, 0, ProfileState::BTA_SYS_SCO_CLOSE);
+
+  // Verify that the returned config has no priority.
+  ASSERT_EQ(config.priority_, Priority::kNoPriority);
+  EXPECT_FALSE(config.allow_subrating_update_);
+  EXPECT_EQ(config.parameters_.sniff_max_interval, 0);
 }
 
 }  // namespace

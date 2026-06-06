@@ -32,7 +32,6 @@ import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.app.NotificationManager;
 import android.bluetooth.BluetoothDevice;
@@ -43,14 +42,14 @@ import android.os.Message;
 import android.os.UserManager;
 import android.test.mock.MockContentResolver;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.storage.DatabaseManager;
+import com.android.bluetooth.flags.Flags;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -64,12 +63,11 @@ import java.util.List;
 
 /** Test cases for {@link BluetoothPbapService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapServiceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private AdapterService mAdapterService;
-    @Mock private DatabaseManager mDatabaseManager;
     @Mock private NotificationManager mNotificationManager;
     @Mock private SharedPreferences mSharedPreferences;
 
@@ -90,11 +88,11 @@ public class BluetoothPbapServiceTest {
         doReturn(mContext.getPackageName()).when(mAdapterService).getPackageName();
         doReturn(mContext.getPackageManager()).when(mAdapterService).getPackageManager();
         doReturn(mMockContentResolver).when(mAdapterService).getContentResolver();
+        doReturn(mAdapterService).when(mAdapterService).createAttributionContext(anyString());
         UserManager manager = TestUtils.mockGetSystemService(mAdapterService, UserManager.class);
         doReturn(List.of()).when(manager).getAllProfiles();
 
         mLooper = new TestLooper();
-        doReturn(mDatabaseManager).when(mAdapterService).getDatabaseManager();
         mockGetBluetoothManager(mAdapterService);
         mService =
                 new BluetoothPbapService(
@@ -134,7 +132,7 @@ public class BluetoothPbapServiceTest {
     public void getDevicesMatchingConnectionStates() {
         PbapStateMachine sm = mock(PbapStateMachine.class);
         mService.mPbapStateMachineMap.put(mRemoteDevice, sm);
-        when(sm.getConnectionState()).thenReturn(STATE_CONNECTED);
+        doReturn(STATE_CONNECTED).when(sm).getConnectionState();
 
         int[] states = new int[] {STATE_CONNECTED};
         assertThat(mService.getDevicesMatchingConnectionStates(states)).contains(mRemoteDevice);
@@ -147,6 +145,9 @@ public class BluetoothPbapServiceTest {
 
         mService.onAcceptFailed();
 
+        if (Flags.pbapCleanupUseHandler()) {
+            mLooper.dispatchAll();
+        }
         assertThat(mService.mPbapStateMachineMap).isEmpty();
     }
 

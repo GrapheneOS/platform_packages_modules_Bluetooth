@@ -31,12 +31,12 @@ import android.database.Cursor;
 import android.provider.CallLog;
 import android.provider.ContactsContract;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Test cases for {@link BluetoothPbapVcardManager}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapVcardManagerTest {
     private static final String TAG = BluetoothPbapVcardManagerTest.class.getSimpleName();
 
@@ -196,7 +196,7 @@ public class BluetoothPbapVcardManagerTest {
                 .when(mPbapMethodProxy)
                 .contentResolverQuery(any(), any(), any(), any(), any(), any());
         final int expectedSize = 10;
-        when(cursor.getCount()).thenReturn(expectedSize);
+        doReturn(expectedSize).when(cursor).getCount();
         BluetoothPbapSimVcardManager simVcardManager = mock(BluetoothPbapSimVcardManager.class);
         doCallRealMethod().when(simVcardManager).getSIMContactsSize();
 
@@ -211,7 +211,7 @@ public class BluetoothPbapVcardManagerTest {
     public void testGetPhonebookSize_whenTypeIsHistory() {
         final int historySize = 10;
         Cursor cursor = mock(Cursor.class);
-        when(cursor.getCount()).thenReturn(historySize);
+        doReturn(historySize).when(cursor).getCount();
         doReturn(cursor)
                 .when(mPbapMethodProxy)
                 .contentResolverQuery(any(), any(), any(), any(), any(), any());
@@ -332,8 +332,8 @@ public class BluetoothPbapVcardManagerTest {
 
         final int contactIdColumn = 0;
         final int nameColumn = 1;
-        when(cursor.getColumnIndex(ContactsContract.Data.CONTACT_ID)).thenReturn(contactIdColumn);
-        when(cursor.getColumnIndex(ContactsContract.Data.DISPLAY_NAME)).thenReturn(nameColumn);
+        doReturn(contactIdColumn).when(cursor).getColumnIndex(ContactsContract.Data.CONTACT_ID);
+        doReturn(nameColumn).when(cursor).getColumnIndex(ContactsContract.Data.DISPLAY_NAME);
 
         when(cursor.getLong(contactIdColumn))
                 .then(
@@ -390,8 +390,8 @@ public class BluetoothPbapVcardManagerTest {
 
         final int contactIdColumn = 0;
         final int nameColumn = 1;
-        when(cursor.getColumnIndex(ContactsContract.Data.CONTACT_ID)).thenReturn(contactIdColumn);
-        when(cursor.getColumnIndex(ContactsContract.Data.DISPLAY_NAME)).thenReturn(nameColumn);
+        doReturn(contactIdColumn).when(cursor).getColumnIndex(ContactsContract.Data.CONTACT_ID);
+        doReturn(nameColumn).when(cursor).getColumnIndex(ContactsContract.Data.DISPLAY_NAME);
 
         when(cursor.getLong(contactIdColumn))
                 .then(

@@ -22,6 +22,25 @@
 
 namespace bluetooth::metrics {
 
+struct LeAudioMetricsCodecInfoVector {
+  std::vector<int32_t> codec_format;
+  std::vector<int32_t> vendor_company_id;
+  std::vector<int32_t> vendor_codec_id;
+  std::vector<int32_t> sink_sampling_frequency_hz;
+  std::vector<int32_t> source_sampling_frequency_hz;
+  std::vector<bool> is_dsa_active;
+  std::vector<bool> is_gmap_active;
+
+  bool operator==(const LeAudioMetricsCodecInfoVector& other) const {
+    return codec_format == other.codec_format &&
+           vendor_company_id == other.vendor_company_id &&
+           vendor_codec_id == other.vendor_codec_id &&
+           sink_sampling_frequency_hz == other.sink_sampling_frequency_hz &&
+           source_sampling_frequency_hz == other.source_sampling_frequency_hz &&
+           is_dsa_active == other.is_dsa_active && is_gmap_active == other.is_gmap_active;
+  }
+};
+
 class MockMetrics {
 public:
   static void SetInstance(std::shared_ptr<MockMetrics> instance);
@@ -39,6 +58,7 @@ public:
   // Methods from os_metrics.h
   MOCK_METHOD(void, Counter, (bluetooth::metrics::CounterKey, int64_t));
   MOCK_METHOD(void, LogBluetoothEvent, (const hci::Address&, EventType, State));
+  MOCK_METHOD(void, LogBluetoothEvent, (const hci::Address&, EventType, State, int));
   MOCK_METHOD(void, LogMetricLinkLayerConnectionEvent,
               (const hci::Address&, uint32_t, android::bluetooth::DirectionEnum, uint16_t, uint32_t,
                uint16_t, uint16_t, uint16_t, uint16_t));
@@ -82,7 +102,7 @@ public:
                const std::vector<int64_t>&, const std::vector<int32_t>&,
                const std::vector<int32_t>&, const std::vector<RawAddress>&,
                const std::vector<int64_t>&, const std::vector<int64_t>&,
-               const std::vector<int32_t>&));
+               const std::vector<int32_t>&, const LeAudioMetricsCodecInfoVector&));
   MOCK_METHOD(void, LogMetricLeAudioBroadcastSessionReported, (int64_t));
   MOCK_METHOD(void, LogMetricBluetoothQualityReport, (const RawAddress&,
                                                       const bqr::BqrLinkQualityEvent&));
@@ -91,8 +111,17 @@ public:
                const std::vector<int32_t>&, android::bluetooth::ChannelSoundingStopReason, int32_t,
                int32_t, bool, android::bluetooth::ChannelSoundingType, int32_t, int32_t));
   MOCK_METHOD(void, LogMetricBluetoothEnergyMonitorReported,
-              (uint16_t, const bqr::BqrEnergyMonitorEvent&));
+              (uint16_t, const bqr::BqrEnergyMonitoringEventV7&));
   MOCK_METHOD(void, LogMetricBluetoothRFStatsReported, (uint16_t, const bqr::BqrRFStatsEvent&));
+  MOCK_METHOD(void, LogMetricBluetoothPairingTypeEvent,
+              (const hci::Address&, int, const PairingType&, bool, bool, uint8_t));
+  MOCK_METHOD(void, LogGattOffloadSessionStateChanged,
+              (const hci::Address& address, int32_t session_id,
+               android::bluetooth::gatt::GattRoleEnum gatt_role,
+               android::bluetooth::gatt::GattOffloadSessionStateEnum state,
+               int32_t gatt_characteristic_properties_bitmask, int64_t session_duration_ms,
+               android::bluetooth::gatt::GattOffloadErrorEnum error_code, int32_t uid,
+               const std::string& attribution_tag));
 };
 
 }  // namespace bluetooth::metrics

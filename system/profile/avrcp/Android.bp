@@ -16,7 +16,6 @@ cc_library_static {
     include_dirs: [
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/stack/include",
     ],
     export_include_dirs: ["./"],
     srcs: [
@@ -28,12 +27,11 @@ cc_library_static {
     static_libs: [
         "bluetooth_flags_c_lib",
         "lib-bt-packets",
+        "libbluetooth_hci_pdl",
         "libbluetooth_log",
+        "libbluetooth_sysprop",
         "libbluetooth_types",
         "libosi",
-    ],
-    whole_static_libs: [
-        "libcom.android.sysprop.bluetooth.wrapped",
     ],
     shared_libs: [
         "liblog",
@@ -57,7 +55,6 @@ cc_test {
     include_dirs: [
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/stack/include",
     ],
     srcs: [
         "tests/avrcp_connection_handler_test.cc",
@@ -76,10 +73,12 @@ cc_test {
         "libbase",
         "libbluetooth_gd",
         "libbluetooth_log",
+        "libbluetooth_sysprop_mock",
         "libbluetooth_types",
+        "libbt-btu-main-thread",
+        "libbt-common",
         "libbtdevice",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "libcutils",
         "libevent",
         "libgmock",
@@ -108,7 +107,6 @@ cc_fuzz {
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/packet/tests",
-        "packages/modules/Bluetooth/system/stack/include",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -116,7 +114,7 @@ cc_fuzz {
     ],
     static_libs: [
         "avrcp-target-service",
-        "bluetooth_flags_c_lib",
+        "bluetooth_flags_c_lib_for_test",
         "lib-bt-packets",
         "lib-bt-packets-avrcp",
         "lib-bt-packets-base",
@@ -124,6 +122,8 @@ cc_fuzz {
         "libbluetooth_gd",
         "libbluetooth_log",
         "libbluetooth_types",
+        "libbt-btu-main-thread",
+        "libbt-common",
         "libchrome",
         "libcutils",
         "libevent",

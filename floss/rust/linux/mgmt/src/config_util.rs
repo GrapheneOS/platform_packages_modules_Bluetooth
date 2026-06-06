@@ -1,5 +1,6 @@
 use crate::state_machine::{RealHciIndex, VirtualHciIndex};
 
+use bt_logger_attr::LogUseDebug;
 use num_derive::{FromPrimitive, ToPrimitive};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -244,21 +245,28 @@ pub fn write_floss_address_privacy_enabled(enabled: bool) -> std::io::Result<()>
         data.clone(),
     )?;
 
-    std::fs::write(format!("{}", FLOSS_ADDRESS_PRIVACY_CONFIG_SAVE), data.clone())
+    std::fs::write(FLOSS_ADDRESS_PRIVACY_CONFIG_SAVE, data.clone())
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, FromPrimitive, ToPrimitive, Serialize, Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Eq,
+    PartialEq,
+    FromPrimitive,
+    ToPrimitive,
+    Serialize,
+    Deserialize,
+    Default,
+    LogUseDebug,
+)]
 #[repr(u32)]
 pub enum UnstableAflagsUseMode {
+    #[default]
     Auto = 0,
     ForceUse = 1,
     ForceNoUse = 2,
-}
-
-impl Default for UnstableAflagsUseMode {
-    fn default() -> Self {
-        UnstableAflagsUseMode::Auto
-    }
 }
 
 pub fn get_unstable_aflags_use_mode() -> UnstableAflagsUseMode {

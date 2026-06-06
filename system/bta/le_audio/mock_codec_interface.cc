@@ -16,23 +16,36 @@
 
 #include "mock_codec_interface.h"
 
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
 #include "le_audio/codec_interface.h"
 
 static std::list<std::function<void(MockCodecInterface*, bool)>> mock_life_listener_list;
 
 namespace bluetooth::le_audio {
 
+using ::testing::_;
+using ::testing::NiceMock;
+using ::testing::Return;
+
 struct CodecInterface::Impl : public MockCodecInterface {
 public:
-  Impl(const types::LeAudioCodecId& /*codec_id*/) { output_channel_data_.resize(1); }
+  Impl(const types::LeAudioCodecId& /*codec_id*/) {
+    output_channel_data_.resize(1);
+    ON_CALL(*this, GetNumOfBytesPerSample()).WillByDefault(Return(2));
+    ON_CALL(*this, GetNumOfSamplesPerChannel()).WillByDefault(Return(160));
+    ON_CALL(*this, InitDecoder(_, _)).WillByDefault(Return(CodecInterface::Status::STATUS_OK));
+    ON_CALL(*this, InitEncoder(_, _)).WillByDefault(Return(CodecInterface::Status::STATUS_OK));
+  }
   ~Impl() = default;
 
-  std::vector<int16_t>& GetDecodedSamples() { return output_channel_data_; }
+  std::vector<int16_t>& GetOutputBuffer() { return output_channel_data_; }
   std::vector<int16_t> output_channel_data_;
 };
 
 CodecInterface::CodecInterface(const types::LeAudioCodecId& codec_id) {
-  impl = new Impl(codec_id);
+  impl = new NiceMock<Impl>(codec_id);
   for (auto& foo : mock_life_listener_list) {
     foo(impl, false);
   }
@@ -52,7 +65,7 @@ CodecInterface::Status CodecInterface::InitDecoder(const LeAudioCodecConfigurati
                                                    const LeAudioCodecConfiguration& pcm_config) {
   return impl->InitDecoder(codec_config, pcm_config);
 }
-std::vector<int16_t>& CodecInterface::GetDecodedSamples() { return impl->GetDecodedSamples(); }
+std::vector<int16_t>& CodecInterface::GetOutputBuffer() { return impl->GetOutputBuffer(); }
 CodecInterface::Status CodecInterface::Decode(uint8_t* data, uint16_t size) {
   return impl->Decode(data, size);
 }

@@ -17,8 +17,6 @@ package com.android.bluetooth.map;
 
 import static java.util.Objects.requireNonNull;
 
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.content.ContentResolver;
 import android.database.Cursor;
 import android.net.Uri;
@@ -40,12 +38,10 @@ import android.text.util.Rfc822Tokenizer;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.DeviceWorkArounds;
 import com.android.bluetooth.SignedLongLong;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.map.BluetoothMapContract.ConversationColumns;
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
 import com.android.bluetooth.map.BluetoothMapbMessageMime.MimePart;
@@ -61,6 +57,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -69,7 +66,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-// Next tag value for ContentProfileErrorReportUtils.report(): 15
 public class BluetoothMapContent {
     private static final String TAG = BluetoothMapContent.class.getSimpleName();
 
@@ -142,7 +138,7 @@ public class BluetoothMapContent {
     Only m-send-req (128) m-retrieve-conf (132), m-notification-ind (130)
     are interested by user */
     private static final String INTERESTED_MESSAGE_TYPE_CLAUSE =
-            Utils.formatSimple(
+            Util.formatSimple(
                     "( %s = %d OR %s = %d OR %s = %d )",
                     Mms.MESSAGE_TYPE,
                     PduHeaders.MESSAGE_TYPE_SEND_REQ,
@@ -465,11 +461,6 @@ public class BluetoothMapContent {
                 c.close();
             }
         } catch (IOException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.MAP,
-                    BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    0);
             Log.w(TAG, e);
         }
     }
@@ -788,7 +779,6 @@ public class BluetoothMapContent {
 
     @VisibleForTesting
     String getRecipientNameEmail(Cursor c, FilterInfo fi) {
-
         String toAddress, ccAddress, bccAddress;
         toAddress = c.getString(fi.mMessageColToAddress);
         ccAddress = c.getString(fi.mMessageColCcAddress);
@@ -1018,88 +1008,89 @@ public class BluetoothMapContent {
             Cursor c,
             FilterInfo fi,
             BluetoothMapAppParams ap) {
-        if ((ap.getParameterMask() & MASK_SENDER_ADDRESSING) != 0) {
-            String address = "";
-            String tempAddress;
-            if (fi.mMsgType == FilterInfo.TYPE_SMS) {
-                int msgType = c.getInt(fi.mSmsColType);
-                if (msgType == 1) { // INBOX
-                    tempAddress = c.getString(fi.mSmsColAddress);
-                } else {
-                    tempAddress = fi.mPhoneNum;
-                }
-                if (tempAddress == null) {
-                    /* This can only happen on devices with no SIM -
-                    hence will typically not have any SMS messages. */
-                } else {
-                    address = PhoneNumberUtils.extractNetworkPortion(tempAddress);
-                    /* extractNetworkPortion can return N if the number is a service "number" =
-                     * a string with the a name in (i.e. "Some-Tele-company" would return N
-                     * because of the N in compaNy)
-                     * Hence we need to check if the number is actually a string with alpha chars.
-                     * */
-                    Boolean alpha =
-                            PhoneNumberUtils.stripSeparators(tempAddress)
-                                    .matches("[0-9]*[a-zA-Z]+[0-9]*");
-
-                    if (address == null || address.length() < 2 || alpha) {
-                        address = tempAddress; // if the number is a service ascii text just use it
-                    }
-                }
-            } else if (fi.mMsgType == FilterInfo.TYPE_MMS) {
-                long id = c.getLong(fi.mMmsColId);
-                tempAddress = getAddressMms(mResolver, id, MMS_FROM);
+        if ((ap.getParameterMask() & MASK_SENDER_ADDRESSING) == 0) {
+            return;
+        }
+        String address = "";
+        String tempAddress;
+        if (fi.mMsgType == FilterInfo.TYPE_SMS) {
+            int msgType = c.getInt(fi.mSmsColType);
+            if (msgType == 1) { // INBOX
+                tempAddress = c.getString(fi.mSmsColAddress);
+            } else {
+                tempAddress = fi.mPhoneNum;
+            }
+            if (tempAddress == null) {
+                /* This can only happen on devices with no SIM -
+                hence will typically not have any SMS messages. */
+            } else {
                 address = PhoneNumberUtils.extractNetworkPortion(tempAddress);
-                if (address == null || address.length() < 1) {
+                /* extractNetworkPortion can return N if the number is a service "number" =
+                 * a string with the a name in (i.e. "Some-Tele-company" would return N
+                 * because of the N in compaNy)
+                 * Hence we need to check if the number is actually a string with alpha chars.
+                 */
+                Boolean alpha =
+                        PhoneNumberUtils.stripSeparators(tempAddress)
+                                .matches("[0-9]*[a-zA-Z]+[0-9]*");
+
+                if (address == null || address.length() < 2 || alpha) {
                     address = tempAddress; // if the number is a service ascii text just use it
                 }
-            } else if (fi.mMsgType == FilterInfo.TYPE_EMAIL /* ||
-                       fi.mMsgType == FilterInfo.TYPE_IM*/) {
-                String nameEmail = c.getString(fi.mMessageColFromAddress);
-                Rfc822Token[] tokens = Rfc822Tokenizer.tokenize(nameEmail);
-                Log.d(TAG, "Originator count= " + tokens.length);
-                address =
-                        Arrays.stream(tokens)
-                                .peek(token -> Log.v(TAG, "SenderAddress=" + token))
-                                .map(Rfc822Token::getAddress)
-                                .collect(Collectors.joining("; "));
-            } else if (fi.mMsgType == FilterInfo.TYPE_IM) {
-                // TODO: For IM we add the contact ID in the addressing
-                long contactId = c.getLong(fi.mMessageColFromAddress);
-                // TODO: This is a BAD hack, that we map the contact ID to a conversation ID!!!
-                //       We need to reach a conclusion on what to do
-                Uri contactsUri = Uri.parse(mBaseUri + BluetoothMapContract.TABLE_CONVOCONTACT);
-                Cursor contacts =
-                        BluetoothMethodProxy.getInstance()
-                                .contentResolverQuery(
-                                        mResolver,
-                                        contactsUri,
-                                        BluetoothMapContract.BT_CONTACT_PROJECTION,
-                                        BluetoothMapContract.ConvoContactColumns.CONVO_ID
-                                                + " = "
-                                                + contactId,
-                                        null,
-                                        null);
-                try {
-                    // TODO this will not work for group-chats
-                    if (contacts != null && contacts.moveToFirst()) {
-                        address =
-                                contacts.getString(
-                                        contacts.getColumnIndex(
-                                                BluetoothMapContract.ConvoContactColumns.UCI));
-                    }
-                } finally {
-                    if (contacts != null) {
-                        contacts.close();
-                    }
+            }
+        } else if (fi.mMsgType == FilterInfo.TYPE_MMS) {
+            long id = c.getLong(fi.mMmsColId);
+            tempAddress = getAddressMms(mResolver, id, MMS_FROM);
+            address = PhoneNumberUtils.extractNetworkPortion(tempAddress);
+            if (address == null || address.length() < 1) {
+                address = tempAddress; // if the number is a service ascii text just use it
+            }
+        } else if (fi.mMsgType == FilterInfo.TYPE_EMAIL /* ||
+                   fi.mMsgType == FilterInfo.TYPE_IM*/) {
+            String nameEmail = c.getString(fi.mMessageColFromAddress);
+            Rfc822Token[] tokens = Rfc822Tokenizer.tokenize(nameEmail);
+            Log.d(TAG, "Originator count= " + tokens.length);
+            address =
+                    Arrays.stream(tokens)
+                            .peek(token -> Log.v(TAG, "SenderAddress=" + token))
+                            .map(Rfc822Token::getAddress)
+                            .collect(Collectors.joining("; "));
+        } else if (fi.mMsgType == FilterInfo.TYPE_IM) {
+            // TODO: For IM we add the contact ID in the addressing
+            long contactId = c.getLong(fi.mMessageColFromAddress);
+            // TODO: This is a BAD hack, that we map the contact ID to a conversation ID!!!
+            //       We need to reach a conclusion on what to do
+            Uri contactsUri = Uri.parse(mBaseUri + BluetoothMapContract.TABLE_CONVOCONTACT);
+            Cursor contacts =
+                    BluetoothMethodProxy.getInstance()
+                            .contentResolverQuery(
+                                    mResolver,
+                                    contactsUri,
+                                    BluetoothMapContract.BT_CONTACT_PROJECTION,
+                                    BluetoothMapContract.ConvoContactColumns.CONVO_ID
+                                            + " = "
+                                            + contactId,
+                                    null,
+                                    null);
+            try {
+                // TODO this will not work for group-chats
+                if (contacts != null && contacts.moveToFirst()) {
+                    address =
+                            contacts.getString(
+                                    contacts.getColumnIndex(
+                                            BluetoothMapContract.ConvoContactColumns.UCI));
+                }
+            } finally {
+                if (contacts != null) {
+                    contacts.close();
                 }
             }
-            Log.v(TAG, "setSenderAddressing: " + address);
-            if (address == null) {
-                address = "";
-            }
-            e.setSenderAddressing(address);
         }
+        Log.v(TAG, "setSenderAddressing: " + address);
+        if (address == null) {
+            address = "";
+        }
+        e.setSenderAddressing(address);
     }
 
     @VisibleForTesting
@@ -1108,74 +1099,75 @@ public class BluetoothMapContent {
             Cursor c,
             FilterInfo fi,
             BluetoothMapAppParams ap) {
-        if ((ap.getParameterMask() & MASK_SENDER_NAME) != 0) {
-            String name = "";
-            if (fi.mMsgType == FilterInfo.TYPE_SMS) {
-                int msgType = c.getInt(c.getColumnIndex(Sms.TYPE));
-                if (msgType == 1) {
-                    String phone = c.getString(fi.mSmsColAddress);
-                    if (phone != null && !phone.isEmpty()) {
-                        name = getContactNameFromPhone(phone, mResolver);
-                    }
-                } else {
-                    name = fi.mPhoneAlphaTag;
-                }
-            } else if (fi.mMsgType == FilterInfo.TYPE_MMS) {
-                long id = c.getLong(fi.mMmsColId);
-                String phone;
-                if (e.getSenderAddressing() != null) {
-                    phone = getAddressMms(mResolver, id, MMS_FROM);
-                } else {
-                    phone = e.getSenderAddressing();
-                }
+        if ((ap.getParameterMask() & MASK_SENDER_NAME) == 0) {
+            return;
+        }
+        String name = "";
+        if (fi.mMsgType == FilterInfo.TYPE_SMS) {
+            int msgType = c.getInt(c.getColumnIndex(Sms.TYPE));
+            if (msgType == 1) {
+                String phone = c.getString(fi.mSmsColAddress);
                 if (phone != null && !phone.isEmpty()) {
                     name = getContactNameFromPhone(phone, mResolver);
                 }
-            } else if (fi.mMsgType == FilterInfo.TYPE_EMAIL /*  ||
-                       fi.mMsgType == FilterInfo.TYPE_IM*/) {
-                String nameEmail = c.getString(fi.mMessageColFromAddress);
-                Rfc822Token[] tokens = Rfc822Tokenizer.tokenize(nameEmail);
-                Log.d(TAG, "Originator count= " + tokens.length);
-                name =
-                        Arrays.stream(tokens)
-                                .peek(token -> Log.v(TAG, "SenderName=" + token))
-                                .map(Rfc822Token::getName)
-                                .collect(Collectors.joining("; "));
-            } else if (fi.mMsgType == FilterInfo.TYPE_IM) {
-                // For IM we add the contact ID in the addressing
-                long contactId = c.getLong(fi.mMessageColFromAddress);
-                Uri contactsUri = Uri.parse(mBaseUri + BluetoothMapContract.TABLE_CONVOCONTACT);
-                Cursor contacts =
-                        BluetoothMethodProxy.getInstance()
-                                .contentResolverQuery(
-                                        mResolver,
-                                        contactsUri,
-                                        BluetoothMapContract.BT_CONTACT_PROJECTION,
-                                        BluetoothMapContract.ConvoContactColumns.CONVO_ID
-                                                + " = "
-                                                + contactId,
-                                        null,
-                                        null);
-                try {
-                    // TODO this will not work for group-chats
-                    if (contacts != null && contacts.moveToFirst()) {
-                        name =
-                                contacts.getString(
-                                        contacts.getColumnIndex(
-                                                BluetoothMapContract.ConvoContactColumns.NAME));
-                    }
-                } finally {
-                    if (contacts != null) {
-                        contacts.close();
-                    }
+            } else {
+                name = fi.mPhoneAlphaTag;
+            }
+        } else if (fi.mMsgType == FilterInfo.TYPE_MMS) {
+            long id = c.getLong(fi.mMmsColId);
+            String phone;
+            if (e.getSenderAddressing() != null) {
+                phone = getAddressMms(mResolver, id, MMS_FROM);
+            } else {
+                phone = e.getSenderAddressing();
+            }
+            if (phone != null && !phone.isEmpty()) {
+                name = getContactNameFromPhone(phone, mResolver);
+            }
+        } else if (fi.mMsgType == FilterInfo.TYPE_EMAIL /*  ||
+                   fi.mMsgType == FilterInfo.TYPE_IM*/) {
+            String nameEmail = c.getString(fi.mMessageColFromAddress);
+            Rfc822Token[] tokens = Rfc822Tokenizer.tokenize(nameEmail);
+            Log.d(TAG, "Originator count= " + tokens.length);
+            name =
+                    Arrays.stream(tokens)
+                            .peek(token -> Log.v(TAG, "SenderName=" + token))
+                            .map(Rfc822Token::getName)
+                            .collect(Collectors.joining("; "));
+        } else if (fi.mMsgType == FilterInfo.TYPE_IM) {
+            // For IM we add the contact ID in the addressing
+            long contactId = c.getLong(fi.mMessageColFromAddress);
+            Uri contactsUri = Uri.parse(mBaseUri + BluetoothMapContract.TABLE_CONVOCONTACT);
+            Cursor contacts =
+                    BluetoothMethodProxy.getInstance()
+                            .contentResolverQuery(
+                                    mResolver,
+                                    contactsUri,
+                                    BluetoothMapContract.BT_CONTACT_PROJECTION,
+                                    BluetoothMapContract.ConvoContactColumns.CONVO_ID
+                                            + " = "
+                                            + contactId,
+                                    null,
+                                    null);
+            try {
+                // TODO this will not work for group-chats
+                if (contacts != null && contacts.moveToFirst()) {
+                    name =
+                            contacts.getString(
+                                    contacts.getColumnIndex(
+                                            BluetoothMapContract.ConvoContactColumns.NAME));
+                }
+            } finally {
+                if (contacts != null) {
+                    contacts.close();
                 }
             }
-            Log.v(TAG, "setSenderName: " + name);
-            if (name == null) {
-                name = "";
-            }
-            e.setSenderName(name);
         }
+        Log.v(TAG, "setSenderName: " + name);
+        if (name == null) {
+            name = "";
+        }
+        e.setSenderName(name);
     }
 
     @VisibleForTesting
@@ -1261,7 +1253,7 @@ public class BluetoothMapContent {
 
         // Fix Subject Display issue with HONDA Carkit - Ignore subject Mask.
         boolean isHondaCarkit;
-        if (Utils.isInstrumentationTestMode()) {
+        if (Util.isInstrumentationTestMode()) {
             isHondaCarkit = false;
         } else {
             isHondaCarkit =
@@ -1367,7 +1359,6 @@ public class BluetoothMapContent {
 
     /** Get SMS RecipientAddresses for DRAFT folder based on threadId */
     public static String getCanonicalAddressSms(ContentResolver r, int threadId) {
-
         /*
          1. Get Recipient Ids from Threads.CONTENT_URI
          2. Get Recipient Address for corresponding Id from canonical-addresses table.
@@ -1647,7 +1638,8 @@ public class BluetoothMapContent {
     }
 
     /* Where filter functions */
-    private static String setWhereFilterFolderTypeSms(String folder) {
+    @VisibleForTesting
+    static String setWhereFilterFolderTypeSms(String folder) {
         String where = "";
         if (BluetoothMapContract.FOLDER_NAME_INBOX.equalsIgnoreCase(folder)) {
             where = Sms.TYPE + " = 1 AND " + Sms.THREAD_ID + " <> -1";
@@ -1675,12 +1667,31 @@ public class BluetoothMapContent {
                             + " <> -1 )";
         } else if (BluetoothMapContract.FOLDER_NAME_DELETED.equalsIgnoreCase(folder)) {
             where = Sms.THREAD_ID + " = -1";
+        } else if (Flags.mapHandleParentFolders()) {
+            // Some head units erroneously request messages from a parent URI instead of the
+            // inbox. Default to retrieving messages from inbox for compatibility.
+            if ("telecom".equalsIgnoreCase(folder)
+                    || "msg".equalsIgnoreCase(folder)
+                    || "root".equalsIgnoreCase(folder)) {
+                Log.w(
+                        TAG,
+                        "Unrecognized parent folder requested: "
+                                + folder
+                                + ". Defaulting to inbox.");
+                where = Sms.TYPE + " = 1 AND " + Sms.THREAD_ID + " <> -1";
+            } else {
+                Log.w(
+                        TAG,
+                        "Unrecognized folder requested: " + folder + ". Returning empty listing.");
+                where = "1=0";
+            }
         }
 
         return where;
     }
 
-    private static String setWhereFilterFolderTypeMms(String folder) {
+    @VisibleForTesting
+    static String setWhereFilterFolderTypeMms(String folder) {
         String where = "";
         if (BluetoothMapContract.FOLDER_NAME_INBOX.equalsIgnoreCase(folder)) {
             where = Mms.MESSAGE_BOX + " = 1 AND " + Mms.THREAD_ID + " <> -1";
@@ -1699,6 +1710,24 @@ public class BluetoothMapContent {
                             + " <> -1 )";
         } else if (BluetoothMapContract.FOLDER_NAME_DELETED.equalsIgnoreCase(folder)) {
             where = Mms.THREAD_ID + " = -1";
+        } else if (Flags.mapHandleParentFolders()) {
+            // Some head units erroneously request messages from a parent URI instead of the
+            // inbox. Default to retrieving messages from inbox for compatibility.
+            if ("telecom".equalsIgnoreCase(folder)
+                    || "msg".equalsIgnoreCase(folder)
+                    || "root".equalsIgnoreCase(folder)) {
+                Log.w(
+                        TAG,
+                        "Unrecognized parent folder requested: "
+                                + folder
+                                + ". Defaulting to inbox.");
+                where = Mms.MESSAGE_BOX + " = 1 AND " + Mms.THREAD_ID + " <> -1";
+            } else {
+                Log.w(
+                        TAG,
+                        "Unrecognized folder requested: " + folder + ". Returning empty listing.");
+                where = "1=0";
+            }
         }
 
         return where;
@@ -1710,11 +1739,6 @@ public class BluetoothMapContent {
             where = BluetoothMapContract.MessageColumns.FOLDER_ID + " = " + folderId;
         } else {
             Log.e(TAG, "setWhereFilterFolderTypeEmail: not valid!");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.MAP,
-                    BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    1);
             throw new IllegalArgumentException("Invalid folder ID");
         }
         return where;
@@ -1726,11 +1750,6 @@ public class BluetoothMapContent {
             where = BluetoothMapContract.MessageColumns.FOLDER_ID + " = " + folderId;
         } else {
             Log.e(TAG, "setWhereFilterFolderTypeIm: not valid!");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.MAP,
-                    BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    2);
             throw new IllegalArgumentException("Invalid folder ID");
         }
         return where;
@@ -1945,7 +1964,8 @@ public class BluetoothMapContent {
         return where;
     }
 
-    private static String setWhereFilter(
+    @VisibleForTesting
+    static String setWhereFilter(
             BluetoothMapFolderElement folderElement, FilterInfo fi, BluetoothMapAppParams ap) {
         StringBuilder where = new StringBuilder(setWhereFilterFolderType(folderElement, fi));
 
@@ -1953,32 +1973,33 @@ public class BluetoothMapContent {
         /* if message handle filter is available, the other filters should be ignored */
         if (!msgHandleWhere.isEmpty()) {
             where.append(msgHandleWhere);
-            return where.toString();
+        } else {
+            where.append(setWhereFilterReadStatus(ap, fi));
+            where.append(setWhereFilterPriority(ap, fi));
+            where.append(setWhereFilterPeriod(ap, fi));
+            if (fi.mMsgType == FilterInfo.TYPE_EMAIL) {
+                where.append(setWhereFilterOriginatorEmail(ap));
+                where.append(setWhereFilterRecipientEmail(ap));
+            }
+            if (fi.mMsgType == FilterInfo.TYPE_IM) {
+                where.append(setWhereFilterOriginatorIM(ap));
+                // TODO: set 'where' filer recipient?
+            }
+            where.append(setWhereFilterThreadId(ap, fi));
         }
 
-        where.append(setWhereFilterReadStatus(ap, fi));
-        where.append(setWhereFilterPriority(ap, fi));
-        where.append(setWhereFilterPeriod(ap, fi));
-        if (fi.mMsgType == FilterInfo.TYPE_EMAIL) {
-            where.append(setWhereFilterOriginatorEmail(ap));
-            where.append(setWhereFilterRecipientEmail(ap));
+        String whereStr = where.toString().trim();
+        if (whereStr.startsWith("AND ")) {
+            whereStr = whereStr.substring(4);
         }
-        if (fi.mMsgType == FilterInfo.TYPE_IM) {
-            where.append(setWhereFilterOriginatorIM(ap));
-            // TODO: set 'where' filer recipient?
-        }
-        where.append(setWhereFilterThreadId(ap, fi));
-
-        return where.toString();
+        return whereStr;
     }
 
     /* Used only for SMS/MMS */
     @VisibleForTesting
     void setConvoWhereFilterSmsMms(
             StringBuilder selection, FilterInfo fi, BluetoothMapAppParams ap) {
-
         if (smsSelected(fi, ap) || mmsSelected(ap)) {
-
             // Filter Read Status
             if (ap.getFilterReadStatus() != BluetoothMapAppParams.INVALID_VALUE_PARAMETER) {
                 if ((ap.getFilterReadStatus() & FILTER_READ_STATUS_UNREAD_ONLY) != 0) {
@@ -3276,14 +3297,10 @@ public class BluetoothMapContent {
             if (summary != null && cs != null && !cs.equals("UTF-8")) {
                 try {
                     // TODO: Not sure this is how to convert to UTF-8
-                    summary = new String(summary.getBytes(cs), StandardCharsets.UTF_8);
-                } catch (UnsupportedEncodingException e) {
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.MAP,
-                            BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                            3);
+                    summary =
+                            new String(
+                                    summary.getBytes(Charset.forName(cs)), StandardCharsets.UTF_8);
+                } catch (IllegalArgumentException e) {
                     Log.e(TAG, "populateSmsMmsConvoElement: " + e);
                 }
             }
@@ -3477,11 +3494,7 @@ public class BluetoothMapContent {
                 }
                 foundContact = true;
             } catch (NumberFormatException ex) {
-                ContentProfileErrorReportUtils.report(
-                        BluetoothProfile.MAP,
-                        BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                        4);
+                // Ignore
             }
         }
 
@@ -3532,7 +3545,6 @@ public class BluetoothMapContent {
      * @return the folder name.
      */
     private static String getFolderName(int type, int threadId) {
-
         if (threadId == -1) {
             return BluetoothMapContract.FOLDER_NAME_DELETED;
         }
@@ -3669,7 +3681,7 @@ public class BluetoothMapContent {
         }
 
         try {
-            if (c != null && c.moveToFirst()) {
+            if (c.moveToFirst()) {
                 Log.v(TAG, "c.count: " + c.getCount());
 
                 if (tm.getPhoneType() == TelephonyManager.PHONE_TYPE_CDMA) {
@@ -3718,9 +3730,7 @@ public class BluetoothMapContent {
                 return message.encode();
             }
         } finally {
-            if (c != null) {
-                c.close();
-            }
+            c.close();
         }
 
         return message.encode();
@@ -3797,11 +3807,6 @@ public class BluetoothMapContent {
             }
             retVal = os.toByteArray();
         } catch (IOException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.MAP,
-                    BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    5);
             // do nothing for now
             Log.w(TAG, "Error reading part data", e);
         } finally {
@@ -3913,22 +3918,10 @@ public class BluetoothMapContent {
                             }
                         }
                     } catch (NumberFormatException e) {
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.MAP,
-                                BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                                7);
                         Log.d(TAG, "extractMmsParts", e);
                         part.mData = null;
                         part.mCharsetName = null;
                     } catch (UnsupportedEncodingException e) {
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.MAP,
-                                BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                                8);
                         Log.d(TAG, "extractMmsParts", e);
                         part.mData = null;
                         part.mCharsetName = null;
@@ -4070,12 +4063,6 @@ public class BluetoothMapContent {
                                     TAG,
                                     "getEmailMessage - receptionState not COMPLETE -  Not "
                                             + "Implemented!");
-                            ContentProfileErrorReportUtils.report(
-                                    BluetoothProfile.MAP,
-                                    BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                                    BluetoothStatsLog
-                                            .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                                    9);
                         }
                     }
                     // Set read status:
@@ -4137,9 +4124,7 @@ public class BluetoothMapContent {
                         }
                     }
                 } finally {
-                    if (c != null) {
-                        c.close();
-                    }
+                    c.close();
                 }
                 // Find out if we get attachments
                 String attStr =
@@ -4167,28 +4152,10 @@ public class BluetoothMapContent {
                     // Set email message body:
                     message.setEmailBody(email.toString());
                 } catch (FileNotFoundException e) {
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.MAP,
-                            BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                            10);
                     Log.w(TAG, e);
                 } catch (NullPointerException e) {
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.MAP,
-                            BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                            11);
                     Log.w(TAG, e);
                 } catch (IOException e) {
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.MAP,
-                            BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                            12);
                     Log.w(TAG, e);
                 } finally {
                     try {
@@ -4196,12 +4163,6 @@ public class BluetoothMapContent {
                             is.close();
                         }
                     } catch (IOException e) {
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.MAP,
-                                BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                                13);
                         Log.w(TAG, e);
                     }
                     try {
@@ -4209,12 +4170,6 @@ public class BluetoothMapContent {
                             fd.close();
                         }
                     } catch (IOException e) {
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.MAP,
-                                BluetoothProtoEnums.BLUETOOTH_MAP_CONTENT,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                                14);
                         Log.w(TAG, e);
                     }
                 }

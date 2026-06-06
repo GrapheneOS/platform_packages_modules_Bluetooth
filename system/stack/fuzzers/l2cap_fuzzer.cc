@@ -23,10 +23,12 @@
 #include <string>
 #include <vector>
 
+#include "bt_status.h"
 #include "btif/include/stack_manager_t.h"
 #include "common/message_loop_thread.h"
 #include "hal/snoop_logger.h"
 #include "hci/controller_mock.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
@@ -38,12 +40,13 @@
 #include "stack/include/l2cap_module.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/l2cap/l2c_int.h"
-#include "test/fake/fake_osi.h"
+#include "stack/mock/mock_stack_acl.h"
+#include "stack/mock/mock_stack_btm_devctl.h"
+#include "stack/mock/mock_stack_btm_interface.h"
 #include "test/mock/mock_main_shim_entry.h"
-#include "test/mock/mock_stack_acl.h"
-#include "test/mock/mock_stack_btm_devctl.h"
 
 using bluetooth::Uuid;
+using testing::_;
 using testing::Return;
 using namespace bluetooth;
 
@@ -57,12 +60,12 @@ static void ConsumeData(const uint8_t* data, size_t size) {
 
 tBTM_CB btm_cb;
 
-bt_status_t do_in_main_thread(base::OnceCallback<void()>) {
+BtStatus do_in_main_thread(base::OnceCallback<void()>) {
   // this is not properly mocked, so we use abort to catch if this is used in
   // any test cases
   abort();
 }
-bt_status_t do_in_main_thread_delayed(base::OnceCallback<void()>, std::chrono::microseconds) {
+BtStatus do_in_main_thread_delayed(base::OnceCallback<void()>, std::chrono::microseconds) {
   // this is not properly mocked, so we use abort to catch if this is used in
   // any test cases
   abort();
@@ -72,10 +75,6 @@ bluetooth::common::PostableContext* get_main() { return nullptr; }
 
 namespace bluetooth {
 namespace os {
-uint32_t GetSystemPropertyUint32Base(const std::string& /*property*/, uint32_t default_value,
-                                     int /*base*/) {
-  return default_value;
-}
 uint32_t GetSystemPropertyUint32(const std::string& /*property*/, uint32_t default_value) {
   return default_value;
 }
@@ -102,6 +101,13 @@ bool direct_connect_add(uint8_t /* id */, const RawAddress& /* bd_addr */,
                         tBLE_ADDR_TYPE /* addr_type */, bool /* prefer_relax_mode */) {
   return true;
 }
+
+bool direct_connect_remove(uint8_t /* app_id */, const RawAddress& /* address */,
+                           bool connection_timeout = false) {
+  return true;
+}
+
+void on_connection_complete(const RawAddress& /* address */) {}
 }  // namespace connection_manager
 
 namespace {
@@ -109,16 +115,17 @@ namespace {
 class FakeBtStack {
 public:
   FakeBtStack() {
-    test::mock::stack_acl::acl_send_data_packet_br_edr.body = [](const RawAddress& /*bd_addr*/,
-                                                                 BT_HDR* hdr) {
-      ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
-      osi_free(hdr);
-    };
-    test::mock::stack_acl::acl_send_data_packet_ble.body = [](const RawAddress& /*bd_addr*/,
-                                                              BT_HDR* hdr) {
-      ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
-      osi_free(hdr);
-    };
+    test::mock::stack_acl::SetInstance(&mock_stack_acl_);
+    ON_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+            .WillByDefault([](const RawAddress& /*bd_addr*/, BT_HDR* hdr) {
+              ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
+              osi_free(hdr);
+            });
+    ON_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
+            .WillByDefault([](const RawAddress& /*bd_addr*/, BT_HDR* hdr) {
+              ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
+              osi_free(hdr);
+            });
 
     GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount = []() { return 1; };
 
@@ -139,11 +146,17 @@ public:
     ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle).WillByDefault(Return(true));
     ON_CALL(*bluetooth::hci::testing::mock_controller_, GetAclPacketLength)
             .WillByDefault(Return(512));
+
+    set_mock_btm_client_interface(&mock_btm_client_interface_);
+    ON_CALL(mock_btm_client_interface_, BTM_IsDeviceUp()).WillByDefault(Return(true));
   }
 
+  MockBtmClientInterface mock_btm_client_interface_;
+  test::mock::stack_acl::MockStackAcl mock_stack_acl_;
+
   ~FakeBtStack() {
-    test::mock::stack_acl::acl_send_data_packet_br_edr = {};
-    test::mock::stack_acl::acl_send_data_packet_ble = {};
+    reset_mock_btm_client_interface();
+    test::mock::stack_acl::SetInstance(nullptr);
     bluetooth::hci::testing::mock_controller_.reset();
   }
 };
@@ -156,12 +169,12 @@ public:
 
 }  // namespace
 
-constexpr RawAddress kAttAddr({0x11, 0x78, 0x78, 0x78, 0x78, 0x78});
+constexpr RawAddress kAttAddr("11:78:78:78:78:78");
 constexpr uint16_t kAttHndl = 0x0111;
 
-constexpr RawAddress kEattAddr({0x22, 0x78, 0x78, 0x78, 0x78, 0x78});
+constexpr RawAddress kEattAddr("22:78:78:78:78:78");
 
-constexpr RawAddress kSmpBrAddr({0x33, 0x78, 0x78, 0x78, 0x78, 0x78});
+constexpr RawAddress kSmpBrAddr("33:78:78:78:78:78");
 constexpr uint16_t kSmpBrHndl = 0x0222;
 
 constexpr uint16_t kNumClassicAclBuffer = 100;
@@ -191,14 +204,14 @@ static void Fuzz(const uint8_t* data, size_t size) {
           .pL2CA_ConfigInd_Cb = [](uint16_t, tL2CAP_CFG_INFO*) {},
           .pL2CA_ConfigCfm_Cb = [](uint16_t, uint16_t, tL2CAP_CFG_INFO*) {},
           .pL2CA_DisconnectInd_Cb = [](uint16_t, bool) {},
-          .pL2CA_DisconnectCfm_Cb = [](uint16_t, uint16_t) {},
+          .pL2CA_DisconnectCfm_Cb = [](uint16_t, tL2CAP_CONN) {},
           .pL2CA_DataInd_Cb =
                   [](uint16_t, BT_HDR* hdr) {
                     ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
                   },
           .pL2CA_CongestionStatus_Cb = [](uint16_t, bool) {},
           .pL2CA_TxComplete_Cb = [](uint16_t, uint16_t) {},
-          .pL2CA_Error_Cb = [](uint16_t, uint16_t) {},
+          .pL2CA_Error_Cb = [](uint16_t, tL2CAP_CONN) {},
           .pL2CA_CreditBasedConnectInd_Cb = [](const RawAddress&, std::vector<uint16_t>&, uint16_t,
                                                uint16_t, uint8_t) {},
           .pL2CA_CreditBasedConnectCfm_Cb = [](const RawAddress&, uint16_t, uint16_t,
@@ -213,8 +226,7 @@ static void Fuzz(const uint8_t* data, size_t size) {
                    "false, nullptr, L2CAP_MTU_SIZE, 0, BTM_SEC_NONE)");
   log::assert_that(stack::l2cap::get_interface().L2CA_RegisterLECoc(BT_PSM_EATT, appl_info,
                                                                     BTM_SEC_NONE, {}),
-                   "assert failed: L2CA_RegisterLECoc(BT_PSM_EATT, appl_info, "
-                   "BTM_SEC_NONE, {{}})");
+                   "assert failed: L2CA_RegisterLECoc(BT_PSM_EATT, appl_info, BTM_SEC_NONE, {{}})");
 
   log::assert_that(stack::l2cap::get_interface().L2CA_RegisterFixedChannel(L2CAP_ATT_CID, &reg),
                    "assert failed: L2CA_RegisterFixedChannel(L2CAP_ATT_CID, &reg)");

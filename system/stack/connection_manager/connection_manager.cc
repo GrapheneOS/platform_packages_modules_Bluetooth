@@ -24,16 +24,18 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
+#include <span>
 
 #include "gd/hci/acl_manager/acl_manager_le.h"
 #include "gd/hci/controller.h"
-#include "main/shim/acl_api.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
 #include "main/shim/le_scanning_manager.h"
@@ -46,7 +48,7 @@
 #include "stack/include/btm_log_history.h"
 #include "stack/include/main_thread.h"
 
-#define DIRECT_CONNECT_TIMEOUT (30 * 1000) /* 30 seconds */
+constexpr uint32_t kCreateConnectionTimeoutMs = 30 * 1000;
 
 using namespace bluetooth;
 
@@ -57,7 +59,7 @@ struct closure_data {
   base::OnceClosure user_task;
 };
 
-extern std::string get_client_name(uint8_t gatt_if);
+extern std::string get_client_name(uint8_t app_id);
 
 static void alarm_closure_cb(void* p) {
   closure_data* data = (closure_data*)p;
@@ -88,6 +90,12 @@ static void ACL_IgnoreLeConnectionFrom(const tBLE_BD_ADDR& legacy_address_with_t
   bluetooth::shim::GetAclManagerLe()->CancelLeConnect(
           bluetooth::ToAddressWithTypeFromLegacy(legacy_address_with_type));
 }
+
+static void ACL_CancelDirectConnect(const tBLE_BD_ADDR& legacy_address_with_type) {
+  BTM_LogHistory(kBtmLogTagACL, legacy_address_with_type, "Ignore connection from", "Le");
+  bluetooth::shim::GetAclManagerLe()->CancelDirectConnect(
+          bluetooth::ToAddressWithTypeFromLegacy(legacy_address_with_type));
+}
 }  // namespace
 
 namespace connection_manager {
@@ -104,7 +112,7 @@ struct tAPPS_CONNECTING {
 
 namespace {
 // Maps address to apps trying to connect to it
-std::map<RawAddress, tAPPS_CONNECTING> bgconn_dev; // Guarded by bgconn_dev_mutex
+std::map<RawAddress, tAPPS_CONNECTING> bgconn_dev;  // Guarded by bgconn_dev_mutex
 std::recursive_mutex bgconn_dev_mutex;
 
 int num_of_targeted_announcements_users(void) {
@@ -169,35 +177,66 @@ std::set<tAPP_ID> get_apps_connecting_to(const RawAddress& address) {
 }
 
 static bool IsTargetedAnnouncement(const uint8_t* p_eir, uint16_t eir_len) {
-  const uint8_t* p_service_data = p_eir;
-  uint8_t service_data_len = 0;
-
-  while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                  p_service_data + service_data_len,
-                  eir_len - (p_service_data - p_eir) - service_data_len,
-                  BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
-    uint16_t uuid;
-    uint8_t announcement_type;
-    const uint8_t* p_tmp = p_service_data;
-
-    if (service_data_len < 3) {
-      continue;
-    }
-
-    STREAM_TO_UINT16(uuid, p_tmp);
-    log::debug("Found UUID 0x{:04x}", uuid);
-
-    if (uuid != 0x184E && uuid != 0x1853) {
-      continue;
-    }
-
-    STREAM_TO_UINT8(announcement_type, p_tmp);
-    log::debug("Found announcement_type 0x{:02x}", announcement_type);
-    if (announcement_type == 0x01) {
-      return true;
-    }
+  if (p_eir == nullptr) {
+    return false;
   }
-  return false;
+
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(p_eir, eir_len);
+    bool found = false;
+    AdvertiseDataParser::ForEachField(ad, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE,
+                                      [&found](std::span<const uint8_t> fieldData) -> bool {
+                                        if (fieldData.size() < 3) {
+                                          return true;  // Continue
+                                        }
+                                        uint16_t uuid = fieldData[0] | (fieldData[1] << 8);
+                                        log::debug("Found UUID 0x{:04x}", uuid);
+
+                                        if (uuid != 0x184E && uuid != 0x1853) {
+                                          return true;  // Continue
+                                        }
+
+                                        uint8_t announcement_type = fieldData[2];
+                                        log::debug("Found announcement_type 0x{:02x}",
+                                                   announcement_type);
+                                        if (announcement_type == 0x01) {
+                                          found = true;
+                                          return false;  // Break
+                                        }
+                                        return true;  // Continue
+                                      });
+    return found;
+  } else {
+    const uint8_t* p_service_data = p_eir;
+    uint8_t service_data_len = 0;
+
+    while ((p_service_data = AdvertiseDataParser::GetFieldByType(
+                    p_service_data + service_data_len,
+                    eir_len - (p_service_data - p_eir) - service_data_len,
+                    BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
+      uint16_t uuid;
+      uint8_t announcement_type;
+      const uint8_t* p_tmp = p_service_data;
+
+      if (service_data_len < 3) {
+        continue;
+      }
+
+      STREAM_TO_UINT16(uuid, p_tmp);
+      log::debug("Found UUID 0x{:04x}", uuid);
+
+      if (uuid != 0x184E && uuid != 0x1853) {
+        continue;
+      }
+
+      STREAM_TO_UINT8(announcement_type, p_tmp);
+      log::debug("Found announcement_type 0x{:02x}", announcement_type);
+      if (announcement_type == 0x01) {
+        return true;
+      }
+    }
+    return false;
+  }
 }
 
 static void schedule_direct_connect_add(uint8_t app_id, const RawAddress& address);
@@ -308,15 +347,20 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address) {
   if (it != bgconn_dev.end()) {
     // device already in the acceptlist, just add interested app to the list
     if (it->second.doing_bg_conn.count(app_id)) {
-      log::debug("app_id={}, already doing background connection to address={}",
-                 static_cast<int>(app_id), address);
-      return true;
+      // if the device is not in the accept list, retry
+      if (it->second.is_in_accept_list) {
+        log::info(
+                "app_id={}, address={}, app already doing background connection to device already "
+                "in accept list",
+                static_cast<int>(app_id), address);
+        return true;
+      }
     }
 
     // Already in acceptlist ?
     if (it->second.is_in_accept_list) {
-      log::debug("app_id={}, address={}, already in accept list", static_cast<int>(app_id),
-                 address);
+      log::info("app_id={}, address={}, device already in accept list", static_cast<int>(app_id),
+                address);
       in_acceptlist = true;
     } else {
       is_targeted_announcement_enabled = !it->second.doing_targeted_announcements_conn.empty();
@@ -326,7 +370,8 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address) {
   if (!in_acceptlist) {
     // the device is not in the acceptlist
     if (is_targeted_announcement_enabled) {
-      log::debug("Targeted announcement enabled, do not add to AcceptList");
+      log::info("app_id={}, address={}, targeted announcement enabled, do not add to accept list",
+                static_cast<int>(app_id), address);
     } else {
       if (accept_list_is_full()) {
         log::warn("accept list is full ({}), can't add {}",
@@ -334,6 +379,7 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address) {
         return false;
       }
 
+      log::info("app_id={}, address={}, adding to accept list", static_cast<int>(app_id), address);
       ACL_AcceptLeConnectionFrom(BTM_Sec_GetAddressWithType(address), false, false);
 
       bgconn_dev[address].is_in_accept_list = true;
@@ -358,6 +404,16 @@ bool remove_unconditional(const RawAddress& address) {
 
   ACL_IgnoreLeConnectionFrom(BTM_Sec_GetAddressWithType(address));
   return count > 0;
+}
+
+/** Marks the specified address as removed from the Accept List, enabling reconnection */
+void on_removed_from_accept_list(const RawAddress& address) {
+  auto it = bgconn_dev.find(address);
+  if (it == bgconn_dev.end()) {
+    log::warn("address {} is not found", address);
+    return;
+  }
+  it->second.is_in_accept_list = false;
 }
 
 /** Remove device from the background connection device list or listening to
@@ -388,6 +444,15 @@ bool background_connect_remove(uint8_t app_id, const RawAddress& address) {
     BTM_LogHistory(kBtmLogTagTA, address, "Ignore connection from");
   }
 
+  log::debug(
+          "num_of_targeted_announcements_before_remove : {}, num_of_targeted_announcements_users : "
+          "{}",
+          num_of_targeted_announcements_before_remove, num_of_targeted_announcements_users());
+  if ((num_of_targeted_announcements_before_remove > 0) &&
+      num_of_targeted_announcements_users() == 0) {
+    target_announcements_filtering_set(false);
+  }
+
   if (is_anyone_connecting(it)) {
     log::debug("some app is still connecting, app_id={}, address={}", static_cast<int>(app_id),
                address);
@@ -411,11 +476,6 @@ bool background_connect_remove(uint8_t app_id, const RawAddress& address) {
   if (accept_list_enabled) {
     ACL_IgnoreLeConnectionFrom(BTM_Sec_GetAddressWithType(address));
     return true;
-  }
-
-  if ((num_of_targeted_announcements_before_remove > 0) &&
-      num_of_targeted_announcements_users() == 0) {
-    target_announcements_filtering_set(true);
   }
 
   return true;
@@ -478,9 +538,30 @@ void on_connection_complete(const RawAddress& address) {
   remove_all_clients_with_pending_connections(address);
 }
 
-void on_connection_timed_out_from_shim(const RawAddress& address) {
+void on_connection_maybe(const RawAddress& address) {
+  /* We received signal that connection is established, so stop the direct connect timer.
+   *
+   * Later we would check connection establishment success/failure by either configuring it or
+   * receiving data through it, before sending callbacks that it's ready */
+
+  std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
+  auto it = bgconn_dev.find(address);
+  if (it == bgconn_dev.end()) {
+    return;
+  }
+
+  for (auto& [key, value] : it->second.doing_direct_conn) {
+    value.reset();
+  }
+}
+
+void on_connection_failed(const RawAddress& address) {
   log::info("Connection failed {}", address);
   on_connection_timed_out(0x00, address);
+
+  if (com_android_bluetooth_flags_move_conn_mgr_callbacks()) {
+    remove_all_clients_with_pending_connections(address);
+  }
 }
 
 /** Reset bg device list. If called after controller reset, set |after_reset|
@@ -502,20 +583,26 @@ static void wl_direct_connect_timeout_cb(uint8_t app_id, const RawAddress& addre
 
   // Notify others about timeout
   on_connection_timed_out(app_id, address);
+
+  if (com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
+    // Temporary mapping the error code to PAGE_TIMEOUT
+    bluetooth::metrics::LogLeAclCompletionEvent(address, bluetooth::hci::ErrorCode::PAGE_TIMEOUT,
+                                                true /* is locally initiated */);
+  }
 }
 
 static void find_in_device_record(const RawAddress& bd_addr, tBLE_BD_ADDR* address_with_type) {
-  const tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
-  if (p_dev_rec == nullptr) {
+  const BtmDevice* p_device = btm_find_dev(bd_addr);
+  if (p_device == nullptr) {
     return;
   }
 
-  if (p_dev_rec->device_type & BT_DEVICE_TYPE_BLE) {
-    if (p_dev_rec->ble.identity_address_with_type.bda.IsEmpty()) {
-      *address_with_type = {.type = p_dev_rec->ble.AddressType(), .bda = bd_addr};
+  if (p_device->device_type & BT_DEVICE_TYPE_BLE) {
+    if (p_device->ble.identity_address_with_type.bda.IsEmpty()) {
+      *address_with_type = {.type = p_device->ble.AddressType(), .bda = bd_addr};
       return;
     }
-    *address_with_type = p_dev_rec->ble.identity_address_with_type;
+    *address_with_type = p_device->ble.identity_address_with_type;
     return;
   }
   *address_with_type = {.type = BLE_ADDR_PUBLIC, .bda = bd_addr};
@@ -547,19 +634,23 @@ bool direct_connect_add(uint8_t app_id, const RawAddress& address, tBLE_ADDR_TYP
     // app already trying to connect to this particular device
     if (info.doing_direct_conn.count(app_id)) {
       log::info("attempt from app_id=0x{:x} to {} already in progress", app_id, address_with_type);
-      if (com::android::bluetooth::flags::idempotent_direct_connect_add()) {
-        return true;
-      } else {
-        bluetooth::metrics::LogMetricLeConnectionRejected(address);
-        return false;
-      }
+      return true;
     }
 
-    // This is to match existing GD connection manager behavior - if multiple apps try direct
-    // connect at same time, only 1st request is fully processed
     if (!info.doing_direct_conn.empty()) {
-      log::info("app_id=0x{:x}: attempt from other app already in progress, will merge {}", app_id,
-                address_with_type);
+      log::info("app_id=0x{:x}: attempt from other app in progress {}", app_id, address_with_type);
+      if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
+        // Add it to direct connection queue so that device is not removed from direct connection
+        // list until all clients triggers cancel
+        uint32_t connection_timeout =
+                android::sysprop::bluetooth::Core::getLeDirectConnectionTimeout().value_or(
+                        kCreateConnectionTimeoutMs);
+        alarm_t* timeout = alarm_new("direct_connect_tout_30s");
+        alarm_set_closure(timeout, connection_timeout,
+                          base::BindOnce(&wl_direct_connect_timeout_cb, app_id, address));
+        bgconn_dev[address].doing_direct_conn.emplace(app_id,
+                                                      unique_alarm_ptr(timeout, &alarm_free));
+      }
       return true;
     }
 
@@ -587,8 +678,11 @@ bool direct_connect_add(uint8_t app_id, const RawAddress& address, tBLE_ADDR_TYP
   }
 
   // Setup a timer
-  alarm_t* timeout = alarm_new("wl_conn_params_30s");
-  alarm_set_closure(timeout, DIRECT_CONNECT_TIMEOUT,
+  uint32_t connection_timeout =
+          android::sysprop::bluetooth::Core::getLeDirectConnectionTimeout().value_or(
+                           kCreateConnectionTimeoutMs);
+  alarm_t* timeout = alarm_new("direct_connect_tout_30s");
+  alarm_set_closure(timeout, connection_timeout,
                     base::BindOnce(&wl_direct_connect_timeout_cb, app_id, address));
 
   bgconn_dev[address].doing_direct_conn.emplace(app_id, unique_alarm_ptr(timeout, &alarm_free));
@@ -621,13 +715,25 @@ bool direct_connect_remove(uint8_t app_id, const RawAddress& address, bool conne
   // this will free the alarm
   it->second.doing_direct_conn.erase(app_it);
 
+  if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close() &&
+      !it->second.doing_direct_conn.empty()) {
+    log::verbose("some app is still interested in direct connection ");
+    return true;
+  }
+
   if (is_anyone_interested_to_use_accept_list(it)) {
     log::debug("There is somebody interested in accept list for {}", address);
     if (connection_timeout) {
-      /* In such case we need to add device back to allow list because, when connection timeout
-       * out, the lower layer removes device from the allow list.
-       */
-      ACL_AcceptLeConnectionFrom(BTM_Sec_GetAddressWithType(address), false /* is_direct */, false);
+      if (com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
+        /* Cancel direct connect. Any pending background connect will be preserved. */
+        ACL_CancelDirectConnect(BTM_Sec_GetAddressWithType(address));
+      } else {
+        /* In such case we need to add device back to allow list because, when connection timeout
+         * out, the lower layer removes device from the allow list.
+         */
+        ACL_AcceptLeConnectionFrom(BTM_Sec_GetAddressWithType(address), false /* is_direct */,
+                                   false);
+      }
     }
     return true;
   }
@@ -650,7 +756,7 @@ void dump(int fd) {
   dprintf(fd, "\nconnection_manager state:\n");
   std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
   if (bgconn_dev.empty()) {
-    dprintf(fd, "\tno Low Energy connection attempts\n");
+    dprintf(fd, "    no Low Energy connection attempts\n");
     return;
   }
 

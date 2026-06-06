@@ -28,21 +28,11 @@
 using ProfileStartCallback = void();
 using ProfileStopCallback = void();
 
-typedef struct {
-  void (*init_stack)(bluetooth::core::CoreInterface*);
-  void (*start_up_stack_async)(bluetooth::core::CoreInterface*, ProfileStartCallback,
-                               ProfileStopCallback);
-  void (*shut_down_stack_async)(ProfileStopCallback);
-  void (*clean_up_stack)(ProfileStopCallback);
-
-  bool (*get_stack_is_running)(void);
-} stack_manager_t;
-
-const stack_manager_t* stack_manager_get_interface();
-
-// TODO(zachoverflow): remove this terrible hack once the startup sequence is
-// more sane
-future_t* stack_manager_get_hack_future();
+bool stack_is_running();
+void stack_init(bluetooth::core::CoreInterface*);
+void stack_enable(ProfileStartCallback startProfiles, const std::string local_name);
+void stack_disable(ProfileStopCallback stopProfiles);
+void stack_cleanup();
 
 bluetooth::core::CoreInterface* GetInterfaceToProfiles();
 

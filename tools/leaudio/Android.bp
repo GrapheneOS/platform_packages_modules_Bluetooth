@@ -7,17 +7,22 @@ android_app {
     certificate: "platform",
     platform_apis: true,
 
-    srcs: ["app/src/main/**/*.java"],
+    srcs: [
+        "app/src/main/**/*.java",
+        "app/src/main/kotlin/**/*.kt",
+    ],
     resource_dirs: ["app/src/main/res"],
     manifest: "app/src/main/AndroidManifest.xml",
-    min_sdk_version: "Tiramisu",
+    min_sdk_version: "35",
 
     static_libs: [
         "androidx-constraintlayout_constraintlayout",
         "androidx.appcompat_appcompat",
         "androidx.legacy_legacy-support-v4",
         "androidx.lifecycle_lifecycle-extensions",
+        "androidx.viewpager2_viewpager2",
         "com.google.android.material_material",
+        "kotlin-stdlib",
     ],
 
     privileged: true,

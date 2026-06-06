@@ -37,24 +37,20 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothUuid;
 import android.bluetooth.SdpMasRecord;
-import android.platform.test.annotations.EnableFlags;
-import android.platform.test.flag.junit.SetFlagsRule;
 import android.telephony.SubscriptionManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -66,13 +62,13 @@ import org.mockito.Mock;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /** Test cases for {@link MapClientService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MapClientServiceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private MnsService mMnsService;
@@ -118,8 +114,6 @@ public class MapClientServiceTest {
 
     @Test
     public void setConnectionPolicy() {
-        doReturn(true).when(mAdapterService).setProfileConnectionPolicy(any(), anyInt(), anyInt());
-
         assertThat(mService.setConnectionPolicy(mRemoteDevice, CONNECTION_POLICY_UNKNOWN)).isTrue();
         verify(mAdapterService)
                 .setProfileConnectionPolicy(
@@ -148,26 +142,6 @@ public class MapClientServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_MAP_CLIENT_CHECK_ACCESS_PERMISSION)
-    public void connect_whenAccessRejected_returnsFalse() {
-        doReturn(BluetoothDevice.ACCESS_REJECTED)
-                .when(mAdapterService)
-                .getMessageAccessPermission(any(BluetoothDevice.class));
-
-        assertThat(mService.connect(mRemoteDevice)).isFalse();
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_MAP_CLIENT_CHECK_ACCESS_PERMISSION)
-    public void connect_whenAccessUnknown_returnsFalse() {
-        doReturn(BluetoothDevice.ACCESS_UNKNOWN)
-                .when(mAdapterService)
-                .getMessageAccessPermission(any(BluetoothDevice.class));
-
-        assertThat(mService.connect(mRemoteDevice)).isFalse();
-    }
-
-    @Test
     public void connect_whenPolicyIsAllowed_returnsTrue() {
         assertThat(mService.connect(mRemoteDevice)).isTrue();
     }
@@ -181,7 +155,7 @@ public class MapClientServiceTest {
     public void disconnect_whenConnected_returnsTrue() {
         int connectionState = STATE_CONNECTED;
         MceStateMachine sm = mock(MceStateMachine.class);
-        when(sm.getState()).thenReturn(connectionState);
+        doReturn(connectionState).when(sm).getState();
         mService.getInstanceMap().put(mRemoteDevice, sm);
 
         assertThat(mService.disconnect(mRemoteDevice)).isTrue();
@@ -198,7 +172,7 @@ public class MapClientServiceTest {
     public void getConnectionState_whenConnected() {
         int connectionState = STATE_CONNECTED;
         MceStateMachine sm = mock(MceStateMachine.class);
-        when(sm.getState()).thenReturn(connectionState);
+        doReturn(connectionState).when(sm).getState();
         mService.getInstanceMap().put(mRemoteDevice, sm);
 
         assertThat(mService.getConnectionState(mRemoteDevice)).isEqualTo(connectionState);
@@ -208,10 +182,9 @@ public class MapClientServiceTest {
     public void getConnectedDevices() {
         int connectionState = STATE_CONNECTED;
         MceStateMachine sm = mock(MceStateMachine.class);
-        BluetoothDevice[] bondedDevices = new BluetoothDevice[] {mRemoteDevice};
-        when(mAdapterService.getBondedDevices()).thenReturn(bondedDevices);
+        doReturn(Set.of(mRemoteDevice)).when(mAdapterService).getBondedDevices();
         mService.getInstanceMap().put(mRemoteDevice, sm);
-        when(sm.getState()).thenReturn(connectionState);
+        doReturn(connectionState).when(sm).getState();
 
         assertThat(mService.getConnectedDevices()).contains(mRemoteDevice);
     }
@@ -229,7 +202,7 @@ public class MapClientServiceTest {
         int supportedFeatures = 100;
         MceStateMachine sm = mock(MceStateMachine.class);
         mService.getInstanceMap().put(mRemoteDevice, sm);
-        when(sm.getSupportedFeatures()).thenReturn(supportedFeatures);
+        doReturn(supportedFeatures).when(sm).getSupportedFeatures();
 
         assertThat(mService.getSupportedFeatures(mRemoteDevice)).isEqualTo(supportedFeatures);
         verify(sm).getSupportedFeatures();
@@ -241,7 +214,7 @@ public class MapClientServiceTest {
         int status = 123;
         MceStateMachine sm = mock(MceStateMachine.class);
         mService.getInstanceMap().put(mRemoteDevice, sm);
-        when(sm.setMessageStatus(handle, status)).thenReturn(true);
+        doReturn(true).when(sm).setMessageStatus(handle, status);
 
         assertThat(mService.setMessageStatus(mRemoteDevice, handle, status)).isTrue();
         verify(sm).setMessageStatus(handle, status);
@@ -251,7 +224,7 @@ public class MapClientServiceTest {
     public void getUnreadMessages() {
         MceStateMachine sm = mock(MceStateMachine.class);
         mService.getInstanceMap().put(mRemoteDevice, sm);
-        when(sm.getUnreadMessages()).thenReturn(true);
+        doReturn(true).when(sm).getUnreadMessages();
 
         assertThat(mService.getUnreadMessages(mRemoteDevice)).isTrue();
         verify(sm).getUnreadMessages();
@@ -288,7 +261,7 @@ public class MapClientServiceTest {
         int connectionState = STATE_CONNECTED;
         MceStateMachine sm = mock(MceStateMachine.class);
         mService.getInstanceMap().put(mRemoteDevice, sm);
-        when(sm.getState()).thenReturn(connectionState);
+        doReturn(connectionState).when(sm).getState();
 
         mService.aclDisconnected(mRemoteDevice, BluetoothDevice.ERROR);
         mTestLooper.dispatchAll();
@@ -301,7 +274,7 @@ public class MapClientServiceTest {
         int connectionState = STATE_CONNECTED;
         MceStateMachine sm = mock(MceStateMachine.class);
         mService.getInstanceMap().put(mRemoteDevice, sm);
-        when(sm.getState()).thenReturn(connectionState);
+        doReturn(connectionState).when(sm).getState();
 
         mService.aclDisconnected(mRemoteDevice, TRANSPORT_LE);
         mTestLooper.dispatchAll();
@@ -314,7 +287,7 @@ public class MapClientServiceTest {
         int connectionState = STATE_CONNECTED;
         MceStateMachine sm = mock(MceStateMachine.class);
         mService.getInstanceMap().put(mRemoteDevice, sm);
-        when(sm.getState()).thenReturn(connectionState);
+        doReturn(connectionState).when(sm).getState();
 
         mService.aclDisconnected(mRemoteDevice, TRANSPORT_BREDR);
         mTestLooper.dispatchAll();

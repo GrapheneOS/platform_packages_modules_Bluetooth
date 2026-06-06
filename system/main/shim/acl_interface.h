@@ -32,7 +32,7 @@ namespace shim {
 
 typedef struct {
   void (*on_connected)(const RawAddress& bda, uint16_t handle, uint8_t enc_mode,
-                       bool locally_initiated);
+                       bool locally_initiated, tHCI_ROLE role);
   void (*on_connect_request)(const RawAddress& bda, const hci::ClassOfDevice&);
   void (*on_failed)(const RawAddress& bda, tHCI_STATUS status, bool locally_initiated);
   void (*on_disconnected)(tHCI_STATUS status, uint16_t handle, tHCI_STATUS reason);
@@ -91,7 +91,7 @@ typedef struct {
   void (*on_parameter_update_request)(uint16_t handle, uint16_t interval_min, uint16_t interval_max,
                                       uint16_t latency, uint16_t supervision_timeout);
   void (*on_data_length_change)(uint16_t handle, uint16_t max_tx_octets, uint16_t max_tx_time,
-                                uint16_t max_rx_octets, uint16_t max_rx_time);
+                                uint16_t max_rx_octets, uint16_t max_rx_time, uint8_t phys);
   void (*on_read_remote_version_information_complete)(tHCI_STATUS status, uint16_t handle,
                                                       uint8_t lmp_version,
                                                       uint16_t manufacturer_name,

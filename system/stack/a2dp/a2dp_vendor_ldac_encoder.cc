@@ -17,32 +17,32 @@
 #define LOG_TAG "bluetooth-a2dp"
 #define ATRACE_TAG ATRACE_TAG_AUDIO
 
-#include "a2dp_vendor_ldac_encoder.h"
+#include "stack/include/a2dp_vendor_ldac_encoder.h"
 
 #include <stdio.h>
 
 #include <cstdint>
 #include <string>
 
-#include "a2dp_codec_api.h"
-#include "a2dp_vendor_ldac_constants.h"
-#include "avdt_api.h"
 #include "hardware/bt_av.h"
 #include "ldacBT.h"
+#include "stack/include/a2dp_codec_api.h"
+#include "stack/include/a2dp_vendor_ldac_constants.h"
+#include "stack/include/avdt_api.h"
 
 #ifdef __ANDROID__
 #include <cutils/trace.h>
 #endif
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <inttypes.h>
 #include <ldacBT_abr.h>
 #include <string.h>
 
-#include "a2dp_vendor_ldac.h"
 #include "common/time_util.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
+#include "stack/include/a2dp_vendor_ldac.h"
 #include "stack/include/bt_hdr.h"
 
 //
@@ -221,7 +221,7 @@ static void a2dp_vendor_ldac_encoder_update(A2dpCodecConfig* a2dp_codec_config,
     log::info("setting quality mode to {}",
               quality_mode_index_to_name(p_encoder_params->quality_mode_index));
   } else {
-    p_encoder_params->quality_mode_index = osi_property_get_int32(
+    p_encoder_params->quality_mode_index = bluetooth::os::GetSystemPropertyUint32(
             "persist.bluetooth.a2dp_ldac.default_quality_mode", A2DP_LDAC_QUALITY_ABR);
     log::info("setting quality mode to default {}",
               quality_mode_index_to_name(p_encoder_params->quality_mode_index));
@@ -283,12 +283,10 @@ static void a2dp_vendor_ldac_encoder_update(A2dpCodecConfig* a2dp_codec_config,
   const tA2DP_ENCODER_INIT_PEER_PARAMS& peer_params = a2dp_ldac_encoder_cb.peer_params;
   a2dp_ldac_encoder_cb.TxAaMtuSize = adjust_effective_mtu(peer_params);
   log::info("MTU={}, peer_mtu={}", a2dp_ldac_encoder_cb.TxAaMtuSize, peer_params.peer_mtu);
-  log::info(
-          "sample_rate: {} channel_mode: {} quality_mode_index: {} pcm_wlength: {} "
-          "pcm_fmt: {}",
-          p_encoder_params->sample_rate, p_encoder_params->channel_mode,
-          p_encoder_params->quality_mode_index, p_encoder_params->pcm_wlength,
-          p_encoder_params->pcm_fmt);
+  log::info("sample_rate: {} channel_mode: {} quality_mode_index: {} pcm_wlength: {} pcm_fmt: {}",
+            p_encoder_params->sample_rate, p_encoder_params->channel_mode,
+            p_encoder_params->quality_mode_index, p_encoder_params->pcm_wlength,
+            p_encoder_params->pcm_fmt);
 
   // Initialize the encoder.
   // NOTE: MTU in the initialization must include the AVDT media header size.
@@ -543,7 +541,7 @@ static uint16_t adjust_effective_mtu(const tA2DP_ENCODER_INIT_PEER_PARAMS& peer_
   if (mtu_size > peer_params.peer_mtu) {
     mtu_size = peer_params.peer_mtu;
   }
-  log::verbose("original AVDTP MTU size: {}", mtu_size);
+  log::debug("original AVDTP MTU size: {}", mtu_size);
   return mtu_size;
 }
 
@@ -588,18 +586,12 @@ void A2dpCodecConfigLdacSource::debug_codec_dump(int fd) {
   }
   dprintf(fd, "  Encoder interval (ms): %" PRIu64 "\n", a2dp_vendor_ldac_get_encoder_interval_ms());
   dprintf(fd, "  Effective MTU: %d\n", a2dp_vendor_ldac_get_effective_frame_size());
-  dprintf(fd,
-          "  Packet counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Packet counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_packets, stats->media_read_total_dropped_packets);
 
-  dprintf(fd,
-          "  PCM read counts (expected/actual)                       : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read counts (expected/actual)                       : %zu / %zu\n",
           stats->media_read_total_expected_reads_count, stats->media_read_total_actual_reads_count);
 
-  dprintf(fd,
-          "  PCM read bytes (expected/actual)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read bytes (expected/actual)                        : %zu / %zu\n",
           stats->media_read_total_expected_read_bytes, stats->media_read_total_actual_read_bytes);
 }

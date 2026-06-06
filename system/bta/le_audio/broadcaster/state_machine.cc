@@ -20,6 +20,7 @@
 #include <bind_helpers.h>
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
+#include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <algorithm>
@@ -39,15 +40,14 @@
 #include "bta/le_audio/broadcaster/broadcaster_types.h"
 #include "bta/le_audio/codec_manager.h"
 #include "bta/le_audio/le_audio_types.h"
-#include "btm_api_types.h"
-#include "btm_iso_api_types.h"
-#include "common/strings.h"
 #include "hardware/ble_advertiser.h"
 #include "hardware/bt_le_audio.h"
 #include "hci/le_advertising_manager.h"
-#include "hcidefs.h"
 #include "main/shim/le_advertising_manager.h"
+#include "stack/include/btm_api_types.h"
 #include "stack/include/btm_iso_api.h"
+#include "stack/include/btm_iso_api_types.h"
+#include "stack/include/hcidefs.h"
 
 using bluetooth::common::ToString;
 using bluetooth::hci::IsoManager;
@@ -86,10 +86,8 @@ public:
     static constexpr uint8_t sNumBisMax = 31;
 
     if (sm_config_.config.GetNumBisTotal() > sNumBisMax) {
-      log::error(
-              "Channel count of {} exceeds the maximum number of possible BISes, "
-              "which is {}",
-              sm_config_.config.GetNumBisTotal(), sNumBisMax);
+      log::error("Channel count of {} exceeds the maximum number of possible BISes ({})",
+                 sm_config_.config.GetNumBisTotal(), sNumBisMax);
       return false;
     }
 
@@ -110,15 +108,15 @@ public:
   BroadcastStateMachineConfig const& GetStateMachineConfig() const override { return sm_config_; }
 
   void RequestOwnAddress(
-          base::Callback<void(uint8_t /* address_type*/, RawAddress /*address*/)> cb) override {
+          base::OnceCallback<void(uint8_t /* address_type*/, RawAddress /*address*/)> cb) override {
     uint8_t advertising_sid = GetAdvertisingSid();
-    advertiser_if_->GetOwnAddress(advertising_sid, cb);
+    advertiser_if_->GetOwnAddress(advertising_sid, std::move(cb));
   }
 
   void RequestOwnAddress(void) override {
     auto broadcast_id = GetBroadcastId();
-    RequestOwnAddress(base::Bind(&IBroadcastStateMachineCallbacks::OnOwnAddressResponse,
-                                 base::Unretained(this->callbacks_), broadcast_id));
+    RequestOwnAddress(base::BindOnce(&IBroadcastStateMachineCallbacks::OnOwnAddressResponse,
+                                     base::Unretained(this->callbacks_), broadcast_id));
   }
 
   RawAddress GetOwnAddress() override { return addr_; }
@@ -241,6 +239,7 @@ public:
 
   static IBroadcastStateMachineCallbacks* callbacks_;
   static ::BleAdvertiserInterface* advertiser_if_;
+  static hci::iso_manager::IsoClientHandle client_handle_;
 
 private:
   std::optional<BigConfig> active_config_;
@@ -414,19 +413,20 @@ private:
     struct bluetooth::hci::iso_manager::big_create_params big_params = {
             .adv_handle = GetAdvertisingSid(),
             .num_bis = sm_config_.config.GetNumBisTotal(),
-            .sdu_itv = sm_config_.config.GetSduIntervalUs(),
+            .sdu_interval = sm_config_.config.GetSduIntervalUs(),
             .max_sdu_size = sm_config_.config.GetMaxSduOctets(),
             .max_transport_latency = sm_config_.config.qos.getMaxTransportLatency(),
             .rtn = sm_config_.config.qos.getRetransmissionNumber(),
             .phy = sm_config_.streaming_phy,
-            .packing = 0x00, /* Sequencial */
+            .packing = 0x00, /* Sequential */
             .framing = 0x00, /* Unframed */
             .enc = static_cast<uint8_t>(sm_config_.broadcast_code ? 1 : 0),
             .enc_code = sm_config_.broadcast_code ? *sm_config_.broadcast_code
                                                   : std::array<uint8_t, 16>({0}),
     };
 
-    IsoManager::GetInstance()->CreateBig(GetAdvertisingSid(), std::move(big_params));
+    IsoManager::GetInstance()->CreateBig(client_handle_, GetAdvertisingSid(),
+                                         std::move(big_params));
   }
 
   void DisableAnnouncement(void) {
@@ -474,7 +474,7 @@ private:
     } else {
       /* Note: We would feed a watchdog here if we had one */
       /* There are more BISes to set up data path for */
-      log::info("There is more data paths to set up.");
+      log::verbose("There are more data paths to set up.");
       TriggerIsoDatapathSetup(*handle_it);
     }
   }
@@ -503,25 +503,19 @@ private:
     } else {
       /* Note: We would feed a watchdog here if we had one */
       /* There are more BISes to tear down data path for */
-      log::info("There is more data paths to tear down.");
+      log::verbose("There are more data paths to tear down.");
       TriggerIsoDatapathTeardown(*handle_it);
     }
   }
 
-  static void PrepareDataPath(hci_data_direction_t data_path_dir,
-                              uint8_t data_path_id,
+  static void PrepareDataPath(hci_data_direction_t data_path_dir, uint8_t data_path_id,
                               const std::vector<uint8_t>& data_path_config) {
-    if (!com::android::bluetooth::flags::
-            leaudio_broadcast_config_data_path_before_set_iso_data_path()) {
-      log::debug("leaudio_broadcast_config_data_path_before_set_iso_data_path is not enabled");
-      return;
-    }
-    bluetooth::le_audio::CodecManager::GetInstance()->ConfigureDataPath(
-            data_path_dir, data_path_id, data_path_config);
+    bluetooth::le_audio::CodecManager::GetInstance()->ConfigureDataPath(data_path_dir, data_path_id,
+                                                                        data_path_config);
   }
 
   void TriggerIsoDatapathSetup(uint16_t conn_handle) {
-    log::info("conn_hdl={}", conn_handle);
+    log::verbose("conn_hdl={}", conn_handle);
     log::assert_that(active_config_ != std::nullopt,
                      "assert failed: active_config_ != std::nullopt");
 
@@ -547,15 +541,14 @@ private:
             .codec_conf = iso_datapath_config.configuration,
     };
 
-    PrepareDataPath(static_cast<hci_data_direction_t>(param.data_path_dir),
-                    param.data_path_id,
+    PrepareDataPath(static_cast<hci_data_direction_t>(param.data_path_dir), param.data_path_id,
                     sm_config_.config.data_path.dataPathConfig);
 
     IsoManager::GetInstance()->SetupIsoDataPath(conn_handle, std::move(param));
   }
 
   void TriggerIsoDatapathTeardown(uint16_t conn_handle) {
-    log::info("conn_hdl={}", conn_handle);
+    log::verbose("conn_hdl={}", conn_handle);
     log::assert_that(active_config_ != std::nullopt,
                      "assert failed: active_config_ != std::nullopt");
 
@@ -569,17 +562,17 @@ private:
       case HCI_BLE_CREATE_BIG_CPL_EVT: {
         auto* evt = static_cast<big_create_cmpl_evt*>(data);
 
-        if (evt->big_id != GetAdvertisingSid()) {
-          log::error("State={}, Event={}, Unknown big, big_id={}", ToString(GetState()), event,
-                     evt->big_id);
+        if (evt->big_handle != GetAdvertisingSid()) {
+          log::error("State={}, Event={}, Unknown big, big_handle={}", ToString(GetState()), event,
+                     evt->big_handle);
           break;
         }
 
         if (evt->status == 0x00) {
-          log::info("BIG create BIG complete, big_id={}", evt->big_id);
+          log::info("BIG create BIG complete, big_handle={}", evt->big_handle);
           active_config_ = {
                   .status = evt->status,
-                  .big_id = evt->big_id,
+                  .big_handle = evt->big_handle,
                   .big_sync_delay = evt->big_sync_delay,
                   .transport_latency_big = evt->transport_latency_big,
                   .phy = evt->phy,
@@ -594,26 +587,27 @@ private:
 
           if (GetState() == BroadcastStateMachine::State::DISABLING ||
               GetState() == BroadcastStateMachine::State::STOPPING) {
-            log::info("Terminating BIG in state={}, big_id={}", ToString(GetState()), evt->big_id);
+            log::info("Terminating BIG in state={}, big_handle={}", ToString(GetState()),
+                      evt->big_handle);
             TerminateBig();
           } else {
             callbacks_->OnBigCreated(evt->conn_handles);
             TriggerIsoDatapathSetup(evt->conn_handles[0]);
           }
         } else {
-          log::error("State={} Event={}. Unable to create big, big_id={}, status={}",
-                     ToString(GetState()), event, evt->big_id, evt->status);
+          log::error("State={} Event={}. Unable to create big, big_handle={}, status={}",
+                     ToString(GetState()), event, evt->big_handle, evt->status);
         }
       } break;
       case HCI_BLE_TERM_BIG_CPL_EVT: {
         auto* evt = static_cast<big_terminate_cmpl_evt*>(data);
 
-        log::info("BIG terminate BIG cmpl in state={}, reason={} big_id={}", ToString(GetState()),
-                  evt->reason, evt->big_id);
+        log::info("BIG terminate BIG cmpl in state={}, reason={} big_handle={}",
+                  ToString(GetState()), evt->reason, evt->big_handle);
 
-        if (evt->big_id != GetAdvertisingSid()) {
+        if (evt->big_handle != GetAdvertisingSid()) {
           log::error("State={} Event={}, unknown adv.sid={}", ToString(GetState()), event,
-                     evt->big_id);
+                     evt->big_handle);
           break;
         }
 
@@ -642,6 +636,8 @@ private:
 
 IBroadcastStateMachineCallbacks* BroadcastStateMachineImpl::callbacks_ = nullptr;
 ::BleAdvertiserInterface* BroadcastStateMachineImpl::advertiser_if_ = nullptr;
+hci::iso_manager::IsoClientHandle BroadcastStateMachineImpl::client_handle_ =
+        hci::iso_manager::kInvalidIsoClientHandle;
 } /* namespace */
 
 std::unique_ptr<BroadcastStateMachine> BroadcastStateMachine::CreateInstance(
@@ -650,8 +646,11 @@ std::unique_ptr<BroadcastStateMachine> BroadcastStateMachine::CreateInstance(
 }
 
 void BroadcastStateMachine::Initialize(IBroadcastStateMachineCallbacks* callbacks,
-                                       AdvertisingCallbacks* adv_callbacks) {
+                                       AdvertisingCallbacks* adv_callbacks,
+                                       hci::iso_manager::IsoClientHandle client_handle) {
   BroadcastStateMachineImpl::callbacks_ = callbacks;
+  BroadcastStateMachineImpl::client_handle_ = client_handle;
+
   /* Get gd le advertiser interface */
   BroadcastStateMachineImpl::advertiser_if_ = bluetooth::shim::get_ble_advertiser_instance();
   if (BroadcastStateMachineImpl::advertiser_if_ != nullptr) {
@@ -685,7 +684,7 @@ std::ostream& operator<<(std::ostream& os,
                          const bluetooth::le_audio::broadcaster::BigConfig& config) {
   os << "\n";
   os << "        Status: 0x" << std::hex << +config.status << std::dec << "\n";
-  os << "        BIG ID: " << +config.big_id << "\n";
+  os << "        BIG ID: " << +config.big_handle << "\n";
   os << "        Sync delay: " << config.big_sync_delay << "\n";
   os << "        Transport Latency: " << config.transport_latency_big << "\n";
   os << "        Phy: " << +config.phy << "\n";

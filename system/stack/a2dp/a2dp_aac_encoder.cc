@@ -16,7 +16,7 @@
 
 #define LOG_TAG "bluetooth-a2dp"
 
-#include "a2dp_aac_encoder.h"
+#include "stack/include/a2dp_aac_encoder.h"
 
 #include <FDK_audio.h>
 #include <aacenc_lib.h>
@@ -28,13 +28,13 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "a2dp_aac.h"
-#include "a2dp_aac_constants.h"
-#include "a2dp_codec_api.h"
-#include "avdt_api.h"
 #include "common/time_util.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
+#include "stack/include/a2dp_aac.h"
+#include "stack/include/a2dp_aac_constants.h"
+#include "stack/include/a2dp_codec_api.h"
+#include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
 
 //
@@ -64,8 +64,8 @@ typedef struct {
 } tA2DP_AAC_ENCODER_PARAMS;
 
 typedef struct {
-  float counter;
-  uint32_t bytes_per_tick; /* pcm bytes read each media task tick */
+  double counter;
+  double bytes_per_tick; /* pcm bytes read each media task tick */
   uint64_t last_frame_us;
 } tA2DP_AAC_FEEDING_STATE;
 
@@ -245,10 +245,8 @@ static void a2dp_aac_encoder_update(A2dpCodecConfig* a2dp_codec_config, bool* p_
   aac_error = aacEncoder_SetParam(a2dp_aac_encoder_cb.aac_handle, AACENC_SIGNALING_MODE,
                                   aac_param_value);
   if (aac_error != AACENC_OK) {
-    log::error(
-            "Cannot set AAC parameter AACENC_SIGNALING_MODE to {}: AAC error "
-            "0x{:x}",
-            aac_param_value, aac_error);
+    log::error("Cannot set AAC parameter AACENC_SIGNALING_MODE to {}: AAC error 0x{:x}",
+               aac_param_value, aac_error);
     return;  // TODO: Return an error?
   }
 
@@ -326,12 +324,10 @@ static void a2dp_aac_encoder_update(A2dpCodecConfig* a2dp_codec_config, bool* p_
   // Set the encoder's parameters: Variable Bit Rate Support
   aac_param_value = A2DP_GetVariableBitRateSupportAac(p_codec_info);
   if (aac_param_value == -1) {
-    log::error(
-            "Cannot set AAC parameter AACENC_BITRATEMODE: invalid codec bit rate "
-            "mode");
+    log::error("Cannot set AAC parameter AACENC_BITRATEMODE: invalid codec bit rate mode");
     return;  // TODO: Return an error?
   } else if (aac_param_value == A2DP_AAC_VARIABLE_BIT_RATE_ENABLED) {
-    // VBR has 5 modes defined in external/aac/libAACenc/src/aacenc.h
+    // VBR has 5 modes defined in external/aac/cpp/libAACenc/src/aacenc.h
     // A2DP_AAC_VARIABLE_BIT_RATE_DISABLED is equal to AACENC_BR_MODE_CBR
     auto bitrate_mode = a2dp_codec_config->getCodecConfig().codec_specific_1;
     switch (static_cast<AacEncoderBitrateMode>(bitrate_mode)) {
@@ -376,11 +372,9 @@ static void a2dp_aac_encoder_update(A2dpCodecConfig* a2dp_codec_config, bool* p_
   p_encoder_params->frame_length = aac_info.frameLength;
   p_encoder_params->input_channels_n = aac_info.inputChannels;
   p_encoder_params->max_encoded_buffer_bytes = aac_info.maxOutBufBytes;
-  log::info(
-          "AAC frame_length = {} input_channels_n = {} max_encoded_buffer_bytes = "
-          "{}",
-          p_encoder_params->frame_length, p_encoder_params->input_channels_n,
-          p_encoder_params->max_encoded_buffer_bytes);
+  log::info("AAC frame_length = {} input_channels_n = {} max_encoded_buffer_bytes = {}",
+            p_encoder_params->frame_length, p_encoder_params->input_channels_n,
+            p_encoder_params->max_encoded_buffer_bytes);
 
   // After encoder params ready, reset the feeding state and its interval.
   a2dp_aac_feeding_reset();
@@ -417,15 +411,15 @@ void a2dp_aac_feeding_reset(void) {
 
   a2dp_aac_encoder_cb.aac_feeding_state.bytes_per_tick =
           (a2dp_aac_encoder_cb.feeding_params.sample_rate *
-           a2dp_aac_encoder_cb.feeding_params.bits_per_sample / 8 *
+           a2dp_aac_encoder_cb.feeding_params.bits_per_sample / 8.0 *
            a2dp_aac_encoder_cb.feeding_params.channel_count * a2dp_aac_encoder_interval_ms) /
-          1000;
+          1000.0;
 
-  log::info("PCM bytes {} per tick {} ms", a2dp_aac_encoder_cb.aac_feeding_state.bytes_per_tick,
+  log::info("PCM bytes {:.1f} per tick {} ms", a2dp_aac_encoder_cb.aac_feeding_state.bytes_per_tick,
             a2dp_aac_encoder_interval_ms);
 }
 
-void a2dp_aac_feeding_flush(void) { a2dp_aac_encoder_cb.aac_feeding_state.counter = 0.0f; }
+void a2dp_aac_feeding_flush(void) { a2dp_aac_encoder_cb.aac_feeding_state.counter = 0.0; }
 
 uint64_t a2dp_aac_get_encoder_interval_ms(void) { return a2dp_aac_encoder_interval_ms; }
 
@@ -469,10 +463,10 @@ static void a2dp_aac_get_num_frame_iteration(uint8_t* num_of_iterations, uint8_t
   a2dp_aac_encoder_cb.aac_feeding_state.last_frame_us = now_us;
 
   a2dp_aac_encoder_cb.aac_feeding_state.counter +=
-          (float)a2dp_aac_encoder_cb.aac_feeding_state.bytes_per_tick * us_this_tick /
-          (a2dp_aac_encoder_interval_ms * 1000);
+          a2dp_aac_encoder_cb.aac_feeding_state.bytes_per_tick * (double)us_this_tick /
+          (a2dp_aac_encoder_interval_ms * 1000.0);
 
-  result = a2dp_aac_encoder_cb.aac_feeding_state.counter / pcm_bytes_per_frame;
+  result = static_cast<int>(a2dp_aac_encoder_cb.aac_feeding_state.counter / pcm_bytes_per_frame);
   a2dp_aac_encoder_cb.aac_feeding_state.counter -= result * pcm_bytes_per_frame;
   nof = result;
 
@@ -490,8 +484,7 @@ static void a2dp_aac_encode_frames(uint8_t nb_frame) {
   int pcm_bytes_per_frame = p_encoder_params->frame_length * p_feeding_params->channel_count *
                             p_feeding_params->bits_per_sample / 8;
   log::assert_that(pcm_bytes_per_frame <= static_cast<int>(sizeof(read_buffer)),
-                   "assert failed: pcm_bytes_per_frame <= "
-                   "static_cast<int>(sizeof(read_buffer))");
+                   "assert failed: pcm_bytes_per_frame <= static_cast<int>(sizeof(read_buffer))");
 
   // Setup the input buffer
   AACENC_BufDesc in_buf_desc;
@@ -517,10 +510,11 @@ static void a2dp_aac_encode_frames(uint8_t nb_frame) {
   out_buf_desc.bufferIdentifiers = out_buf_identifiers;
   out_buf_desc.bufSizes = out_buf_sizes;
   out_buf_desc.bufElSizes = out_buf_element_sizes;
-  log::assert_that(p_encoder_params->max_encoded_buffer_bytes <=
-                           static_cast<int>(BT_DEFAULT_BUFFER_SIZE - sizeof(BT_HDR)),
-                   "assert failed: p_encoder_params->max_encoded_buffer_bytes <= "
-                   "static_cast<int>(BT_DEFAULT_BUFFER_SIZE - sizeof(BT_HDR))");
+  log::assert_that(
+          p_encoder_params->max_encoded_buffer_bytes <=
+                  static_cast<int>(BT_DEFAULT_BUFFER_SIZE - sizeof(BT_HDR) - A2DP_AAC_OFFSET),
+          "assert failed: p_encoder_params->max_encoded_buffer_bytes <= "
+          "static_cast<int>(BT_DEFAULT_BUFFER_SIZE - sizeof(BT_HDR) - A2DP_AAC_OFFSET)");
 
   AACENC_InArgs aac_in_args;
   aac_in_args.numInSamples = p_encoder_params->frame_length * p_feeding_params->channel_count;
@@ -572,7 +566,7 @@ static void a2dp_aac_encode_frames(uint8_t nb_frame) {
         log::warn("underflow {}", nb_frame);
         a2dp_aac_encoder_cb.aac_feeding_state.counter += nb_frame * p_encoder_params->frame_length *
                                                          p_feeding_params->channel_count *
-                                                         p_feeding_params->bits_per_sample / 8;
+                                                         p_feeding_params->bits_per_sample / 8.0;
 
         // no more pcm to read
         nb_frame = 0;
@@ -643,12 +637,12 @@ static uint16_t adjust_effective_mtu(const tA2DP_ENCODER_INIT_PEER_PARAMS& peer_
   if (mtu_size > peer_params.peer_mtu) {
     mtu_size = peer_params.peer_mtu;
   }
-  log::verbose("original AVDTP MTU size: {}", mtu_size);
+  log::debug("original AVDTP MTU size: {}", mtu_size);
   if (peer_params.is_peer_edr && !peer_params.peer_supports_3mbps) {
     // This condition would be satisfied only if the remote device is
     // EDR and supports only 2 Mbps, but the effective AVDTP MTU size
     // exceeds the 2DH5 packet size.
-    log::verbose("The remote device is EDR but does not support 3 Mbps");
+    log::debug("The remote device is EDR but does not support 3 Mbps");
     if (mtu_size > MAX_2MBPS_AVDTP_MTU) {
       log::warn("Restricting AVDTP MTU size from {} to {}", mtu_size, MAX_2MBPS_AVDTP_MTU);
       mtu_size = MAX_2MBPS_AVDTP_MTU;
@@ -663,25 +657,17 @@ void A2dpCodecConfigAacSource::debug_codec_dump(int fd) {
   A2dpCodecConfig::debug_codec_dump(fd);
 
   auto codec_specific_1 = getCodecConfig().codec_specific_1;
-  dprintf(fd,
-          "  AAC bitrate mode                                        : %s "
-          "(0x%" PRIx64 ")\n",
-          ((codec_specific_1 & ~A2DP_AAC_VARIABLE_BIT_RATE_MASK) == 0 ? "Constant" : "Variable"),
+  dprintf(fd, "  AAC bitrate mode                                        : %s (0x%" PRIx64 ")\n",
+          (codec_specific_1 & ~A2DP_AAC_VARIABLE_BIT_RATE_MASK) == 0 ? "Constant" : "Variable",
           codec_specific_1);
   dprintf(fd, "  Encoder interval (ms): %" PRIu64 "\n", a2dp_aac_get_encoder_interval_ms());
   dprintf(fd, "  Effective MTU: %d\n", a2dp_aac_get_effective_frame_size());
-  dprintf(fd,
-          "  Packet counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Packet counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_packets, stats->media_read_total_dropped_packets);
 
-  dprintf(fd,
-          "  PCM read counts (expected/actual)                       : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read counts (expected/actual)                       : %zu / %zu\n",
           stats->media_read_total_expected_reads_count, stats->media_read_total_actual_reads_count);
 
-  dprintf(fd,
-          "  PCM read bytes (expected/actual)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read bytes (expected/actual)                        : %zu / %zu\n",
           stats->media_read_total_expected_read_bytes, stats->media_read_total_actual_read_bytes);
 }

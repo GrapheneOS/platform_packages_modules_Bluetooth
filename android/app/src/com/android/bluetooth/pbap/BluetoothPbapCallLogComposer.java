@@ -16,8 +16,6 @@
 
 package com.android.bluetooth.pbap;
 
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteException;
@@ -28,9 +26,8 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.vcard.VCardBuilder;
 import com.android.vcard.VCardConfig;
@@ -43,7 +40,6 @@ import java.util.Calendar;
 import java.util.Locale;
 
 /** VCard composer especially for Call Log used in Bluetooth. */
-// Next tag value for ContentProfileErrorReportUtils.report(): 3
 public class BluetoothPbapCallLogComposer implements AutoCloseable {
     private static final String TAG = BluetoothPbapCallLogComposer.class.getSimpleName();
 
@@ -132,11 +128,6 @@ public class BluetoothPbapCallLogComposer implements AutoCloseable {
             try {
                 mCursor.close();
             } catch (SQLiteException e) {
-                ContentProfileErrorReportUtils.report(
-                        BluetoothProfile.PBAP,
-                        BluetoothProtoEnums.BLUETOOTH_PBAP_CALL_LOG_COMPOSER,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                        0);
                 Log.e(TAG, "SQLiteException on Cursor#close(): " + e.getMessage());
             } finally {
                 mErrorReason = FAILURE_REASON_NO_ENTRY;
@@ -241,23 +232,32 @@ public class BluetoothPbapCallLogComposer implements AutoCloseable {
         // when connected over bluetooth)
         //
         // e.g. "X-IRMC-CALL-DATETIME;MISSED:20050320T100000"
-        final String callLogTypeStr =
-                switch (mCursor.getInt(CALL_TYPE_COLUMN_INDEX)) {
-                    case Calls.REJECTED_TYPE, Calls.INCOMING_TYPE ->
-                            VCARD_PROPERTY_CALLTYPE_INCOMING;
-                    case Calls.OUTGOING_TYPE -> VCARD_PROPERTY_CALLTYPE_OUTGOING;
-                    case Calls.MISSED_TYPE -> VCARD_PROPERTY_CALLTYPE_MISSED;
-                    default -> {
-                        Log.w(TAG, "Call log type not correct.");
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.PBAP,
-                                BluetoothProtoEnums.BLUETOOTH_PBAP_CALL_LOG_COMPOSER,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                                1);
-                        yield null;
-                    }
-                };
+        String callLogTypeStr = null;
+        if (Flags.pbapRejectedRecordAsMissed()) {
+            callLogTypeStr =
+                    switch (mCursor.getInt(CALL_TYPE_COLUMN_INDEX)) {
+                        case Calls.INCOMING_TYPE -> VCARD_PROPERTY_CALLTYPE_INCOMING;
+                        case Calls.OUTGOING_TYPE -> VCARD_PROPERTY_CALLTYPE_OUTGOING;
+                        case Calls.REJECTED_TYPE, Calls.MISSED_TYPE ->
+                                VCARD_PROPERTY_CALLTYPE_MISSED;
+                        default -> {
+                            Log.w(TAG, "Call log type not correct.");
+                            yield null;
+                        }
+                    };
+        } else {
+            callLogTypeStr =
+                    switch (mCursor.getInt(CALL_TYPE_COLUMN_INDEX)) {
+                        case Calls.REJECTED_TYPE, Calls.INCOMING_TYPE ->
+                                VCARD_PROPERTY_CALLTYPE_INCOMING;
+                        case Calls.OUTGOING_TYPE -> VCARD_PROPERTY_CALLTYPE_OUTGOING;
+                        case Calls.MISSED_TYPE -> VCARD_PROPERTY_CALLTYPE_MISSED;
+                        default -> {
+                            Log.w(TAG, "Call log type not correct.");
+                            yield null;
+                        }
+                    };
+        }
         if (callLogTypeStr == null) {
             return;
         }
@@ -276,12 +276,6 @@ public class BluetoothPbapCallLogComposer implements AutoCloseable {
             try {
                 mCursor.close();
             } catch (SQLiteException e) {
-                ContentProfileErrorReportUtils.report(
-                        BluetoothProfile.PBAP,
-                        BluetoothProtoEnums.BLUETOOTH_PBAP_CALL_LOG_COMPOSER,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                        2);
-
                 Log.e(TAG, "SQLiteException on Cursor#close(): " + e.getMessage());
             }
             mCursor = null;

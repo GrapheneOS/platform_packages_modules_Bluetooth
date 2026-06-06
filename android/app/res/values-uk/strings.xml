@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Дозволяє програмі отримувати доступ до менеджера BluetoothShare і використовувати його для передавання файлів."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Доступ до дозволеного пристрою з Bluetooth."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Дозволяє додатку тимчасово внести пристрій із Bluetooth у список дозволених, що дасть йому змогу надсилати файли на цей пристрій без підтвердження від користувача."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Дозвольте широкомовні розсилки через Bluetooth для створення резервних копій."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Дозволяє додатку Bluetooth приймати широкомовні розсилки для запуску резервного копіювання даних налаштувань"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Невідомий пристрій"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Невідомий"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Відкрити"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Видалити зі списку"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Очистити"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Зараз грає"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetooth Audio"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Зараз грає"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Значок додатка"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Аудіо Bluetooth від’єднано"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetooth Audio"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Не можна перенести файли, більші за 4 ГБ"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Підключитися до Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Bluetooth увімкнено в режимі польоту"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Bluetooth знову ввімкнено"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Це можна будь-коли змінити в налаштуваннях"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Автоматичне змінення стану Bluetooth"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Доступний аудіопотік \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\""</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Щоб почати слухати, підключіть пристрій LE Audio"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Слухайте аудіопотік \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\" на пристрої <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Доступні відкриті аудіопотоки"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Виберіть аудіопотік, який хочете слухати на пристрої <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Підключити"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Не вдалося підключитися до аудіопотоку \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\" на пристрої <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Аудіопотік перервано через слабкий сигнал"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"Поблизу"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Невідомий потік"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"пристрої"</string>
 </resources>

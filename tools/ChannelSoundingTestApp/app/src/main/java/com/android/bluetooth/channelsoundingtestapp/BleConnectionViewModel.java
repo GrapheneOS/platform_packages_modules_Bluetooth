@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 The Android Open Source Project
+ * Copyright (C) 2024 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -144,12 +144,16 @@ public class BleConnectionViewModel extends AndroidViewModel {
             return;
         }
         BluetoothLeAdvertiser advertiser = mBluetoothAdapter.getBluetoothLeAdvertiser();
+        if (advertiser == null) {
+            printLog("Failed to start advertising: Bluetooth is OFF.");
+            return;
+        }
         AdvertisingSetParameters parameters =
                 new AdvertisingSetParameters.Builder()
                         .setLegacyMode(false) // True by default, but set here as a reminder.
                         .setConnectable(true)
                         .setInterval(AdvertisingSetParameters.INTERVAL_LOW)
-                        .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_MEDIUM)
+                        .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_MAX)
                         .build();
 
         BluetoothGattServerCallback gattServerCallback =
@@ -301,6 +305,10 @@ public class BleConnectionViewModel extends AndroidViewModel {
 
     private void connectGattByScanning() {
         BluetoothLeScanner bluetoothLeScanner = mBluetoothAdapter.getBluetoothLeScanner();
+        if (bluetoothLeScanner == null) {
+            printLog("Cannot scan: Bluetooth is OFF.");
+            return;
+        }
 
         List<ScanFilter> filters = new ArrayList<>();
         ScanFilter filter =

@@ -21,15 +21,30 @@
 
 #include "common/message_loop_thread.h"
 #include "common/postable_context.h"
-#include "include/hardware/bluetooth.h"
+#include "include/bt_status.h"
+
+#define CRASH_IF_NOT_ON_MAIN_THREAD()                     \
+  do {                                                    \
+    if (!is_main_thread()) {                              \
+      log::fatal("should be called on the main thread!"); \
+    }                                                     \
+  } while (0)
 
 using BtMainClosure = std::function<void()>;
 
 bluetooth::common::MessageLoopThread* get_main_thread();
 bluetooth::common::PostableContext* get_main();
 
-bt_status_t do_in_main_thread(base::OnceClosure task);
-bt_status_t do_in_main_thread_delayed(base::OnceClosure task, std::chrono::microseconds delay);
+bool is_main_thread();
+BtStatus do_in_main_thread(base::OnceClosure task);
+BtStatus do_in_main_thread_delayed(base::OnceClosure task, std::chrono::microseconds delay);
 void post_on_bt_main(BtMainClosure closure);
 void main_thread_start_up();
+
+// Stop the execution of the main thread and prevent applications
+// from posting new tasks to the looper.
+void main_thread_suspend();
+
+// Cleanup resources attached to the main thread.
+// main_thread_suspend must have be called previously.
 void main_thread_shut_down();

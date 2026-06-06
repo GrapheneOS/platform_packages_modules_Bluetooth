@@ -203,9 +203,13 @@ ndk::ScopedAStatus BluetoothAudioPortImpl::updateSinkMetadata(const SinkMetadata
 }
 
 ndk::ScopedAStatus BluetoothAudioPortImpl::setLatencyMode(LatencyMode latency_mode) {
-  bool is_low_latency = latency_mode == LatencyMode::LOW_LATENCY ? true : false;
-  invoke_switch_buffer_size_cb(is_low_latency);
   transport_instance_->SetLatencyMode(latency_mode);
+  return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus BluetoothAudioPortImpl::updateSinkLatency(int64_t in_latency_ms) {
+  log::verbose("in_latency_ms: {}", in_latency_ms);
+  transport_instance_->UpdateSinkLatency(in_latency_ms);
   return ndk::ScopedAStatus::ok();
 }
 

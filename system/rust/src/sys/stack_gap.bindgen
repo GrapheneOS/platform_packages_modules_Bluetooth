@@ -1,0 +1,8 @@
+--allowlist-function=GAP_.*
+--allowlist-var=GAP_.*
+--allowlist-var=BT_PASS
+--allowlist-var=BTM_SEC_.*
+--with-derive-custom=BT_HDR=FromBytes,Immutable,KnownLayout
+--allowlist-function=stack_gap_sys_.*
+--allowlist-type=tL2CAP_CONN
+--rustified-enum=tL2CAP_CONN

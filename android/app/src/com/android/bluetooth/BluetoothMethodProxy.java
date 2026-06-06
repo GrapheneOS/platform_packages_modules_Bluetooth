@@ -17,7 +17,6 @@
 package com.android.bluetooth;
 
 import android.annotation.NonNull;
-import android.annotation.SuppressLint;
 import android.app.ComponentCaller;
 import android.bluetooth.BluetoothAdapter;
 import android.content.ContentProviderClient;
@@ -36,6 +35,7 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Message;
 import android.os.ParcelFileDescriptor;
+import android.provider.Settings;
 import android.provider.Telephony;
 import android.util.Log;
 
@@ -80,7 +80,7 @@ public class BluetoothMethodProxy {
      */
     @VisibleForTesting
     public static void setInstanceForTesting(BluetoothMethodProxy proxy) {
-        Utils.enforceInstrumentationTestMode();
+        Util.enforceInstrumentationTestMode();
         synchronized (INSTANCE_LOCK) {
             Log.d(TAG, "setInstanceForTesting(), set to " + proxy);
             sInstance = proxy;
@@ -98,7 +98,7 @@ public class BluetoothMethodProxy {
         try {
             return contentResolver.query(
                     contentUri, projection, selection, selectionArgs, sortOrder);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception happened" + e + "\n" + Log.getStackTraceString(new Throwable()));
             return null;
         }
@@ -113,7 +113,7 @@ public class BluetoothMethodProxy {
             final CancellationSignal cancellationSignal) {
         try {
             return contentResolver.query(contentUri, projection, queryArgs, cancellationSignal);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception happened " + e + "\n" + Log.getStackTraceString(new Throwable()));
             return null;
         }
@@ -184,7 +184,6 @@ public class BluetoothMethodProxy {
     }
 
     /** Proxies {@link Context#sendBroadcast(Intent)}. */
-    @SuppressLint("AndroidFrameworkRequiresPermission") // only intent is ACTION_OPEN
     public void contextSendBroadcast(Context context, Intent intent) {
         context.sendBroadcast(intent);
     }
@@ -235,7 +234,7 @@ public class BluetoothMethodProxy {
     public void grantUriPermission(Context context, String packageName, Uri uri, int modeFlags) {
         try {
             context.grantUriPermission(packageName, uri, modeFlags);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception happened:" + e);
         }
     }
@@ -248,5 +247,10 @@ public class BluetoothMethodProxy {
     /** Proxies {@link Context#getContentResolver()}. */
     public ContentResolver getContentResolver(Context context) {
         return context.getContentResolver();
+    }
+
+    /** Proxies {@link Settings.Secure#getString}. */
+    public String settingsSecureGetString(ContentResolver contentResolver, String name) {
+        return Settings.Secure.getString(contentResolver, name);
     }
 }

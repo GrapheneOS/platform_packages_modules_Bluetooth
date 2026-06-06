@@ -29,6 +29,7 @@
 namespace {
 
 constexpr char kModuleName[] = "shim::legacy::dumpsys";
+constexpr std::chrono::milliseconds kDumpsysTimeout = std::chrono::milliseconds(10000);  // 10s
 static std::unordered_map<const void*, bluetooth::shim::DumpsysFunction> dumpsys_functions_;
 
 }  // namespace
@@ -57,14 +58,12 @@ void bluetooth::shim::Dump(int fd) {
   std::promise<void> promise;
   std::future future = promise.get_future();
   bluetooth::shim::Stack::GetInstance()->Dump(fd, std::move(promise));
-  if (!com::android::bluetooth::flags::dump_without_promise_timeout()) {
-    log::assert_that(future.wait_for(std::chrono::seconds(1)) == std::future_status::ready,
-                     "Timed out waiting for dumpsys to complete");
-  } else {
-    // Wait for the dump to complete without a timeout. This is to avoid the dumpsys command to
-    // timeout when the stack is unresponsive.
-    log::info("Waiting for the dump to complete");
-    future.wait();
-    log::info("Dump completed");
+
+  log::info("Waiting for the dump to complete");
+  // wait for only up to 10s for the dump to complete
+  if (future.wait_for(kDumpsysTimeout) != std::future_status::ready) {
+    log::error("Waited for {}ms, but the dump did not complete in time", kDumpsysTimeout.count());
+    return;
   }
+  log::info("Dump completed");
 }

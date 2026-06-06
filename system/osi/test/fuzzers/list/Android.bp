@@ -17,8 +17,8 @@ cc_fuzz {
     static_libs: [
         "libbase",
         "libbluetooth_log",
+        "libbluetooth_sysprop_mock",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "liblog",
         "libosi",
     ],

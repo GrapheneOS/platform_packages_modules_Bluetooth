@@ -1,27 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 8.4.0-alpha08" type="baseline" client="" dependencies="true" name="" variant="all" version="8.4.0-alpha08">
-
-    <issue
-        id="FlaggedApi"
-        message="Field `METADATA_EXCLUSIVE_MANAGER` is a flagged API and should be inside an `if (Flags.supportExclusiveManager())` check (or annotate the surrounding method `?` with `@FlaggedApi(Flags.FLAG_SUPPORT_EXCLUSIVE_MANAGER) to transfer requirement to caller`)"
-        errorLine1="    private static final int METADATA_MAX_KEY = METADATA_EXCLUSIVE_MANAGER;"
-        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothDevice.java"
-            line="902"
-            column="49"/>
-    </issue>
-
-    <issue
-        id="FlaggedApi"
-        message="Method `setMeasurementTimestampNanos()` is a flagged API and should be inside an `if (Flags.channelSounding25q2Apis())` check (or annotate the surrounding method `createFromParcel` with `@FlaggedApi(Flags.FLAG_CHANNEL_SOUNDING_25Q2_APIS) to transfer requirement to caller`)"
-        errorLine1="                    return new Builder(in.readDouble(), in.readDouble())"
-        errorLine2="                           ^">
-        <location
-            file="packages/modules/Bluetooth/framework/java/android/bluetooth/le/DistanceMeasurementResult.java"
-            line="385"
-            column="28"/>
-    </issue>
+<issues format="6" by="lint 9.2.0-alpha05" type="baseline" client="" dependencies="true" name="" variant="all" version="9.2.0-alpha05">
 
     <issue
         id="WrongConstant"
@@ -30,7 +8,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHearingAid.java"
-            line="105"
+            line="104"
             column="20"/>
     </issue>
 
@@ -41,7 +19,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHearingAid.java"
-            line="121"
+            line="118"
             column="20"/>
     </issue>
 
@@ -52,7 +30,7 @@
         errorLine2="                               ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothQualityReport.java"
-            line="778"
+            line="725"
             column="32"/>
     </issue>
 
@@ -63,8 +41,371 @@
         errorLine2="                        ~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/OobData.java"
-            line="781"
+            line="759"
             column="25"/>
+    </issue>
+
+    <issue
+        id="ShiftFlags"
+        message="Consider declaring this constant using 1 &lt;&lt; 1 instead"
+        errorLine1="    public static final int PROPERTY_READ = 0x02;"
+        errorLine2="                                            ~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGattCharacteristic.java"
+            line="47"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="ShiftFlags"
+        message="Consider declaring this constant using 1 &lt;&lt; 2 instead"
+        errorLine1="    public static final int PROPERTY_WRITE_NO_RESPONSE = 0x04;"
+        errorLine2="                                                         ~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGattCharacteristic.java"
+            line="50"
+            column="58"/>
+    </issue>
+
+    <issue
+        id="ShiftFlags"
+        message="Consider declaring this constant using 1 &lt;&lt; 3 instead"
+        errorLine1="    public static final int PROPERTY_WRITE = 0x08;"
+        errorLine2="                                             ~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGattCharacteristic.java"
+            line="53"
+            column="46"/>
+    </issue>
+
+    <issue
+        id="ShiftFlags"
+        message="Consider declaring this constant using 1 &lt;&lt; 4 instead"
+        errorLine1="    public static final int PROPERTY_NOTIFY = 0x10;"
+        errorLine2="                                              ~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGattCharacteristic.java"
+            line="56"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="ShiftFlags"
+        message="Consider declaring this constant using 1 &lt;&lt; 5 instead"
+        errorLine1="    public static final int PROPERTY_INDICATE = 0x20;"
+        errorLine2="                                                ~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGattCharacteristic.java"
+            line="59"
+            column="49"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothAdapter.disable` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT, android.permission.BLUETOOTH_PRIVILEGED]} but is only annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]}."
+        errorLine1="    public boolean disable() {"
+        errorLine2="                   ~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothAdapter.java"
+            line="1516"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothAdapter.getProfileConnectionState` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public @ConnectionState int getProfileConnectionState(int profile) {"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothAdapter.java"
+            line="2591"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothAdapter.closeProfileProxy` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT]} but is only annotated with [none]."
+        errorLine1="    public void closeProfileProxy(@NonNull BluetoothProfile proxy) {"
+        errorLine2="                ~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothAdapter.java"
+            line="3137"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `null.onBluetoothServiceUp` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT, android.permission.BLUETOOTH_PRIVILEGED]} but is only annotated with [none]."
+        errorLine1="                public void onBluetoothServiceUp(@NonNull IBinder bluetoothService) {"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothAdapter.java"
+            line="3262"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothDevice.getBondState` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public int getBondState() {"
+        errorLine2="               ~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothDevice.java"
+            line="2132"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothDevice.fetchUuidsWithSdp` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT, android.permission.BLUETOOTH_PRIVILEGED]} but is only annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]}."
+        errorLine1="    public boolean fetchUuidsWithSdp() {"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothDevice.java"
+            line="2417"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `GattCallback.onClientRegistered` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT]} but is only annotated with [none]."
+        errorLine1="        public void onClientRegistered(int status) {"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
+            line="267"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `GattCallback.onCharacteristicRead` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT]} but is only annotated with [none]."
+        errorLine1="        public void onCharacteristicRead("
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
+            line="464"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `GattCallback.onCharacteristicWrite` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT]} but is only annotated with [none]."
+        errorLine1="        public void onCharacteristicWrite("
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
+            line="524"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `GattCallback.onDescriptorRead` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT]} but is only annotated with [none]."
+        errorLine1="        public void onDescriptorRead(BluetoothDevice device, int status, int handle, byte[] value) {"
+        errorLine2="                    ~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
+            line="624"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `GattCallback.onDescriptorWrite` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT]} but is only annotated with [none]."
+        errorLine1="        public void onDescriptorWrite("
+        errorLine2="                    ~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
+            line="675"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHapClient.BluetoothHapClient` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT, android.permission.BLUETOOTH_PRIVILEGED]} but is only annotated with [none]."
+        errorLine1="    BluetoothHapClient(Context context, BluetoothAdapter adapter) {"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHapClient.java"
+            line="412"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHealth.registerSinkAppConfiguration` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public boolean registerSinkAppConfiguration("
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHealth.java"
+            line="144"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHealth.unregisterAppConfiguration` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public boolean unregisterAppConfiguration(BluetoothHealthAppConfiguration config) {"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHealth.java"
+            line="165"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHealth.connectChannelToSource` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public boolean connectChannelToSource("
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHealth.java"
+            line="188"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHealth.disconnectChannel` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public boolean disconnectChannel("
+        errorLine2="                   ~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHealth.java"
+            line="212"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHealth.getMainChannelFd` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public ParcelFileDescriptor getMainChannelFd("
+        errorLine2="                                ~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHealth.java"
+            line="236"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHealth.getConnectionState` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public int getConnectionState(BluetoothDevice device) {"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHealth.java"
+            line="257"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHealth.getConnectedDevices` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public List&lt;BluetoothDevice> getConnectedDevices() {"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHealth.java"
+            line="277"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothHealth.getDevicesMatchingConnectionStates` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public List&lt;BluetoothDevice> getDevicesMatchingConnectionStates(int[] states) {"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHealth.java"
+            line="299"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothLeAudio.BluetoothLeAudio` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT, android.permission.BLUETOOTH_PRIVILEGED]} but is only annotated with [none]."
+        errorLine1="    BluetoothLeAudio(Context context, BluetoothAdapter adapter) {"
+        errorLine2="    ~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothLeAudio.java"
+            line="530"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothLeScanner.startTruncatedScan` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_SCAN]} but only calls APIs requiring [none]."
+        errorLine1="    public void startTruncatedScan(List&lt;TruncatedFilter> a, ScanSettings b, final ScanCallback c) {"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/le/BluetoothLeScanner.java"
+            line="600"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothMap.getConnectionState` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public int getConnectionState(BluetoothDevice device) {"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothMap.java"
+            line="392"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothSap.getConnectionState` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]} but only calls APIs requiring [none]."
+        errorLine1="    public int getConnectionState(BluetoothDevice device) {"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothSap.java"
+            line="390"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothVolumeControl.finalize` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_PRIVILEGED]} but only calls APIs requiring [none]."
+        errorLine1="    protected void finalize() {"
+        errorLine2="                   ~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothVolumeControl.java"
+            line="266"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `BluetoothVolumeControl.onServiceConnected` is missing a @RequiresPermission annotation or it&apos;s too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT, android.permission.BLUETOOTH_PRIVILEGED]} but is only annotated with [none]."
+        errorLine1="    public void onServiceConnected(IBinder service) {"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothVolumeControl.java"
+            line="286"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `CallbackWrapper.registerCallback` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT, android.permission.BLUETOOTH_PRIVILEGED]} but only calls APIs requiring [none]."
+        errorLine1="    public void registerCallback("
+        errorLine2="                ~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/CallbackWrapper.java"
+            line="96"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="IncorrectRequiresPermissionPropagation"
+        message="Method `CallbackWrapper.unregisterCallback` has a broader @RequiresPermission annotation than necessary. It is annotated with {allOf=[android.permission.BLUETOOTH_CONNECT, android.permission.BLUETOOTH_PRIVILEGED]} but only calls APIs requiring [none]."
+        errorLine1="    public void unregisterCallback(@Nullable S service, @NonNull T callback) {"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/framework/java/android/bluetooth/CallbackWrapper.java"
+            line="118"
+            column="17"/>
     </issue>
 
 </issues>

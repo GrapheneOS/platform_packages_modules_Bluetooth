@@ -16,17 +16,13 @@
 
 // Stubbed non-standard codec.
 
-#include "a2dp_vendor_ldac.h"
+#include "stack/include/a2dp_vendor_ldac.h"
 
 bool A2DP_IsCodecValidLdac(const uint8_t* p_codec_info) { return false; }
 
 bool A2DP_VendorUsesRtpHeaderLdac(bool content_protection_enabled,
                                   const uint8_t* p_codec_info) {
   return false;
-}
-
-const char* A2DP_VendorCodecNameLdac(const uint8_t* p_codec_info) {
-  return "Ldac";
 }
 
 bool A2DP_VendorCodecTypeEqualsLdac(const uint8_t* p_codec_info_a,
@@ -38,8 +34,6 @@ bool A2DP_VendorCodecEqualsLdac(const uint8_t* p_codec_info_a,
                                 const uint8_t* p_codec_info_b) {
   return false;
 }
-
-int A2DP_VendorGetBitRateLdac(const uint8_t* p_codec_info) { return -1; }
 
 int A2DP_VendorGetTrackSampleRateLdac(const uint8_t* p_codec_info) { return -1; }
 
@@ -69,19 +63,10 @@ const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceLdac(const uint8_t*
   return nullptr;
 }
 
-bool A2DP_VendorAdjustCodecLdac(uint8_t* p_codec_info) { return false; }
-
-btav_a2dp_codec_index_t A2DP_VendorSourceCodecIndexLdac(const uint8_t* p_codec_info) {
-  return BTAV_A2DP_CODEC_INDEX_MAX;
-}
-
-const char* A2DP_VendorCodecIndexStrLdac(void) { return "Ldac"; }
-
 bool A2DP_VendorInitCodecConfigLdac(AvdtpSepConfig* p_cfg) { return false; }
 
 A2dpCodecConfigLdacSource::A2dpCodecConfigLdacSource(btav_a2dp_codec_priority_t codec_priority)
-    : A2dpCodecConfigLdacBase(BTAV_A2DP_CODEC_INDEX_SOURCE_LDAC, A2DP_VendorCodecIndexStrLdac(),
-                              codec_priority, true) {}
+    : A2dpCodecConfigLdacBase(BTAV_A2DP_CODEC_INDEX_SOURCE_LDAC, "LDAC", codec_priority, true) {}
 
 A2dpCodecConfigLdacSource::~A2dpCodecConfigLdacSource() {}
 

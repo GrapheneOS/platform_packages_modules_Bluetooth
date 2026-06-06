@@ -21,6 +21,7 @@
  *  This is the main implementation file for the BTA device manager.
  *
  ******************************************************************************/
+
 #include <stddef.h>
 
 #include "bta/dm/bta_dm_device_search.h"
@@ -43,8 +44,6 @@ void DumpsysBtaDm(int fd) {
   DumpsysBtaDmDisc(fd);
   DumpsysBtaDmSearch(fd);
   DumpsysBtaDmGattClient(fd);
-  if (com::android::bluetooth::flags::sniff_offload_with_vsc_based_control()) {
-    DumpsysBtaDmPmOffload(fd);
-  }
+  DumpsysBtaDmPmOffload(fd);
 }
 #undef DUMPSYS_TAG

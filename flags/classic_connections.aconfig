@@ -1,0 +1,12 @@
+package: "com.android.bluetooth.flags"
+container: "com.android.bt"
+
+flag {
+    name: "role_contention_policy"
+    namespace: "bluetooth"
+    description: "Improves role contention policy"
+    bug: "472561734"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

@@ -8,9 +8,8 @@ use crate::dbus_iface::{
     export_qa_callback_dbus_intf, export_scanner_callback_dbus_intf,
     export_socket_callback_dbus_intf, export_suspend_callback_dbus_intf,
 };
-use crate::{console_red, console_yellow, print_error, print_info};
-use crate::{ClientContext, GattRequest};
-use bt_topshim::btif::{BtBondState, BtPropertyType, BtSspVariant, BtStatus, RawAddress, Uuid};
+use crate::{ClientContext, GattRequest, console_red, console_yellow, print_error, print_info};
+use bt_topshim::btif::{BtBondState, BtPropertyType, BtStatus, PairingVariant, RawAddress, Uuid};
 use bt_topshim::profiles::gatt::{AdvertisingStatus, GattStatus, LePhy};
 use bt_topshim::profiles::hfp::HfpCodecId;
 use bt_topshim::profiles::le_audio::{
@@ -212,11 +211,11 @@ impl IBluetoothCallback for BtCallback {
         &mut self,
         remote_device: BluetoothDevice,
         _cod: u32,
-        variant: BtSspVariant,
+        variant: PairingVariant,
         passkey: u32,
     ) {
         match variant {
-            BtSspVariant::PasskeyNotification | BtSspVariant::PasskeyConfirmation => {
+            PairingVariant::PasskeyNotification | PairingVariant::PasskeyConfirmation => {
                 print_info!(
                     "Device [{}: {:?}] would like to pair, enter passkey on remote device: {:06}",
                     remote_device.address.to_string(),
@@ -224,27 +223,30 @@ impl IBluetoothCallback for BtCallback {
                     passkey
                 );
             }
-            BtSspVariant::Consent => {
+            PairingVariant::Consent => {
                 let rd = remote_device.clone();
                 self.context.lock().unwrap().run_callback(Box::new(move |context| {
                     // Auto-confirm bonding attempts that were locally initiated.
                     // Ignore all other bonding attempts.
                     let bonding_device = context.lock().unwrap().bonding_attempt.as_ref().cloned();
-                    if let Some(bd) = bonding_device {
-                        if bd.address == rd.address {
-                            context
-                                .lock()
-                                .unwrap()
-                                .adapter_dbus
-                                .as_ref()
-                                .unwrap()
-                                .set_pairing_confirmation(rd.clone(), true);
-                        }
+                    if let Some(bd) = bonding_device
+                        && bd.address == rd.address
+                    {
+                        context
+                            .lock()
+                            .unwrap()
+                            .adapter_dbus
+                            .as_ref()
+                            .unwrap()
+                            .set_pairing_confirmation(rd.clone(), true);
                     }
                 }));
             }
-            BtSspVariant::PasskeyEntry => {
+            PairingVariant::PasskeyEntry => {
                 println!("Got PasskeyEntry but it is not supported...");
+            }
+            PairingVariant::Participation => {
+                println!("Got Participation but it is not supported...");
             }
         }
     }
@@ -283,10 +285,10 @@ impl IBluetoothCallback for BtCallback {
             BtBondState::NotBonded | BtBondState::Bonded => {
                 let bonding_attempt =
                     self.context.lock().unwrap().bonding_attempt.as_ref().cloned();
-                if let Some(bd) = bonding_attempt {
-                    if address == bd.address {
-                        self.context.lock().unwrap().bonding_attempt = None;
-                    }
+                if let Some(bd) = bonding_attempt
+                    && address == bd.address
+                {
+                    self.context.lock().unwrap().bonding_attempt = None;
                 }
             }
             BtBondState::Bonding => (),
@@ -1410,10 +1412,6 @@ impl IBluetoothQACallback for QACallback {
     fn on_send_hid_data_completed(&mut self, status: BtStatus) {
         print_info!("Send HID data: {:?}", status);
     }
-
-    fn on_send_hid_virtual_unplug_completed(&mut self, status: BtStatus) {
-        print_info!("Send HID virtual unplug: {:?}", status);
-    }
 }
 
 impl RPCProxy for QACallback {
@@ -1521,7 +1519,7 @@ impl IBluetoothMediaCallback for MediaCallback {
                 wrapped_binary.push_str(&to_split_binary);
                 format!(
                     "\n--------{} packet loss--------\n\
-                       Decoded Packets: {}, Packet Loss Ratio: {} \n\
+                       Decoded Packets: {}, Packet Loss Ratio: {}\n\
                        {} [begin]\n\
                        {} [end]\n\
                        In Hex format:\n\

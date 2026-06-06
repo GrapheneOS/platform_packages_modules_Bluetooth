@@ -2,24 +2,47 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "channel_sounding"
-    is_exported: true
+    name: "include_power_and_rssi_in_distance_measurement_result"
     namespace: "bluetooth"
-    description: "Enable Channel Sounding"
-    bug: "317683528"
+    is_exported: true
+    description: "Include remote TX power and reflector RSSI in DistanceMeasurementResult"
+    bug: "462311235"
 }
 
 flag {
-    name:"channel_sounding_25q2_apis"
+    name: "enforce_security_for_ranging"
     namespace: "bluetooth"
-    is_exported: true
-    description: "Add new APIs for channel sounding"
-    bug: "367409858"
+    description: "Makes sure that the link is encrypted with LE Secure Connections before starting distance measurement session"
+    bug: "487455955"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
 
 flag {
-    name:"channel_sounding_offload"
+    name: "adapt_cs_config_for_audio"
     namespace: "bluetooth"
-    description: "Add mechanism to handle channel sounding offload"
-    bug: "423421929"
+    description: "Adapt CS configuration based on BT audio streaming."
+    bug: "513171153"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
+
+flag {
+    name: "channel_sounding_api_enhancements"
+    namespace: "bluetooth"
+    description: "Add CS role selection, bi-directional control, and EMA filter APIs for 26Q4"
+    bug: "517446485"
+}
+
+flag {
+    name: "channel_sounding_aci_selection_with_max_path"
+    namespace: "bluetooth"
+    description: "Consider maximum supported path when selecting ACI index for Channel Sounding"
+    bug: "520130231"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+

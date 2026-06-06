@@ -59,7 +59,7 @@ InterceptAction AclArbiter::InterceptAttPacket(uint8_t tcb_idx, const BT_HDR* pa
 #endif
   std::lock_guard lock(mutex_);
   if (arbiter_) {
-    log::debug("Intercepting ATT packet and forwarding to Rust");
+    log::verbose("Intercepting ATT packet and forwarding to Rust");
 
     uint8_t* packet_start = (uint8_t*)(packet + 1) + packet->offset;
     uint8_t* packet_end = packet_start + packet->len;

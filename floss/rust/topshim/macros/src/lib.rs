@@ -4,8 +4,9 @@ extern crate proc_macro;
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::parse::{Parse, ParseStream, Result};
-use syn::{parse_macro_input, Block, FnArg, Ident, Pat, Path, Stmt, Token, Type};
+use syn::parse::{Parse, ParseStream, Parser, Result};
+use syn::token::Comma;
+use syn::{Block, Expr, FnArg, Ident, Lit, Pat, Path, Stmt, Token, Type, parse_macro_input};
 
 /// Parsed structure for callback variant
 struct CbVariant {
@@ -13,6 +14,7 @@ struct CbVariant {
     fn_pair: (Ident, Path),
     arg_pairs: Vec<(Type, Option<Type>)>,
     stmts: Vec<Stmt>,
+    logger: Option<Expr>,
 }
 
 impl Parse for CbVariant {
@@ -28,15 +30,22 @@ impl Parse for CbVariant {
 
         let mut arg_pairs: Vec<(Type, Option<Type>)> = Vec::new();
         let mut stmts: Vec<Stmt> = Vec::new();
+        let mut logger: Option<Expr> = None;
 
         while input.peek(Token![,]) {
             // Discard the comma
             input.parse::<Token![,]>()?;
 
-            // Check if we're expecting the final Block
+            // Check if we're expecting the final Block and logger
             if input.peek(syn::token::Brace) {
                 let block: Block = input.parse()?;
                 stmts.extend(block.stmts);
+
+                if input.peek(Token![,]) {
+                    // Discard the comma
+                    input.parse::<Token![,]>()?;
+                    logger = Some(input.parse()?);
+                }
 
                 break;
             }
@@ -65,7 +74,7 @@ impl Parse for CbVariant {
         }
 
         // TODO: Validate there are no more tokens; currently they are ignored.
-        Ok(CbVariant { dispatcher, fn_pair: (name, rpath), arg_pairs, stmts })
+        Ok(CbVariant { dispatcher, fn_pair: (name, rpath), arg_pairs, stmts, logger })
     }
 }
 
@@ -95,44 +104,59 @@ pub fn cb_variant(input: TokenStream) -> TokenStream {
     let parsed_cptr = parse_macro_input!(input as CbVariant);
 
     let dispatcher = parsed_cptr.dispatcher;
-    let (ident, rpath) = parsed_cptr.fn_pair;
+    let (ident, cb_enum) = parsed_cptr.fn_pair;
 
-    let mut params = proc_macro2::TokenStream::new();
-    let mut args = proc_macro2::TokenStream::new();
-    for (i, (start, end)) in parsed_cptr.arg_pairs.iter().enumerate() {
-        let ident = format_ident!("_{}", i);
-        params.extend(quote! { #ident: #start, });
-
-        if let Some(v) = end {
-            // Argument needs an into translation if it doesn't match the start
-            if start != v {
-                args.extend(quote! { #end::from(#ident), });
-            } else {
-                args.extend(quote! {#ident,});
-            }
-        }
-    }
-
-    let mut stmts = proc_macro2::TokenStream::new();
+    let mut stmts = quote! {};
     for stmt in parsed_cptr.stmts {
         stmts.extend(quote! { #stmt });
     }
 
-    let dispatcher_str = quote!(#dispatcher).to_string();
-    let tokens = quote! {
-        #[no_mangle]
-        extern "C" fn #ident(#params) {
-            #stmts
-                (get_dispatchers()
-                    .lock()
-                    .expect("Couldn't lock dispatchers!")
-                    .get::<#dispatcher>()
-                    .expect(concat!("Couldn't find dispatcher type: ", #dispatcher_str))
-                    .clone()
-                    .lock()
-                    .expect(concat!("Couldn't lock specific dispatcher: ", #dispatcher_str))
-                    .dispatch)(#rpath(#args));
+    let mut params = quote! {};
+    let mut args = quote! {};
+    let mut args_debug_format = vec![];
+    let mut args_debug = quote! {};
+    for (i, (from_type, to_type)) in parsed_cptr.arg_pairs.iter().enumerate() {
+        let ident = format_ident!("_{}", i);
+        params.extend(quote! { #ident: #from_type, });
+
+        if let Some(to_type) = to_type {
+            // Argument needs an into translation if it doesn't match the from_type
+            if from_type != to_type {
+                stmts.extend(quote! { let #ident = #to_type::from(#ident); });
             }
+            args_debug_format.push("|{}|");
+            args_debug.extend(quote! { bt_logger::LazyLoggerArg(&#ident), });
+            args.extend(quote! { #ident, });
+        }
+    }
+    let args_debug_format = args_debug_format.join(", ");
+
+    let logger = parsed_cptr.logger.unwrap_or(
+        syn::parse2(quote! {
+            bt_logger::Logger::Enable(bt_logger::LoggerOptions::LogAll, log::Level::Debug)
+        })
+        .unwrap(),
+    );
+
+    let cb_enum_str =
+        cb_enum.segments.iter().map(|x| x.ident.to_string()).collect::<Vec<_>>().join("::");
+    let dispatcher_str = quote!(#dispatcher).to_string();
+    let tag = format!("topshim in: {}: {}", dispatcher_str, cb_enum_str);
+    let tokens = quote! {
+        #[allow(clippy::too_many_arguments)]
+        fn #ident(#params) {
+            #stmts
+            bt_logger::Logger::log(#logger, #tag, format_args!(#args_debug_format, #args_debug));
+            (get_dispatchers()
+                .lock()
+                .expect("Couldn't lock dispatchers!")
+                .get::<#dispatcher>()
+                .expect(concat!("Couldn't find dispatcher type: ", #dispatcher_str))
+                .clone()
+                .lock()
+                .expect(concat!("Couldn't lock specific dispatcher: ", #dispatcher_str))
+                .dispatch)(#cb_enum(#args));
+        }
     };
 
     TokenStream::from(tokens)
@@ -295,12 +319,80 @@ pub fn gen_cxx_extern_trivial(_attr: TokenStream, item: TokenStream) -> TokenStr
     .into()
 }
 
+/// Generate impl cxx::ExternType for a trivial newtype struct.
+///
+/// This is an alternative to `gen_cxx_extern_trivial` for use with newtype
+/// structs instead of type aliases, which is useful for satisfying the
+/// orphan rule with primitive types.
+///
+/// This macro prepends a #[repr(transparent)] to the struct to make sure
+/// the memory layout is the same.
+///
+/// Usage (assume C++ type `some::ns::sample_t` is `u8`):
+/// ```ignore
+/// #[gen_cxx_extern_trivial_tuple]
+/// pub struct SampleType(bindings::some::ns::sample_t);
+/// ```
+#[proc_macro_attribute]
+pub fn gen_cxx_extern_trivial_tuple(_attr: TokenStream, item: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(item as syn::ItemStruct);
+
+    let ident = input.ident.clone();
+
+    let inner_type = if let syn::Fields::Unnamed(fields) = &input.fields {
+        if fields.unnamed.len() != 1 {
+            panic!("Struct must have exactly one field");
+        }
+        &fields.unnamed.first().unwrap().ty
+    } else {
+        panic!("gen_cxx_extern_trivial_tuple only supports tuple structs");
+    };
+
+    let segs = match inner_type {
+        Type::Path(syn::TypePath { qself: None, path: Path { leading_colon: None, segments } }) => {
+            segments
+        }
+        _ => panic!("Unsupported type in struct field"),
+    };
+
+    let mut iter = segs.iter();
+
+    match iter.next() {
+        Some(seg) if seg.ident == "bindings" => {}
+        _ => panic!("Unexpected type: Must starts with \"bindings::\""),
+    }
+
+    if let Some(seg) = iter.clone().next()
+        && seg.ident == "root"
+    {
+        // Skip the "root" module in bindings
+        iter.next();
+    }
+
+    let cxx_ident = iter.map(|seg| seg.ident.to_string()).collect::<Vec<String>>().join("::");
+
+    if cxx_ident.is_empty() {
+        panic!("Empty cxx ident");
+    }
+
+    quote! {
+        #[repr(transparent)]
+        #input
+
+        unsafe impl cxx::ExternType for #ident {
+            type Id = cxx::type_id!(#cxx_ident);
+            type Kind = cxx::kind::Trivial;
+        }
+    }
+    .into()
+}
+
 #[proc_macro_attribute]
 /// Implement a function to log the arguments of another function.
 ///
 /// Example usage:
 /// ```ignore
-///     #[log_args]
+///     #[log_topshim_out("Iface")]
 ///     pub fn example_function(&self, arg: i32) {
 ///         // The following is generated and added by the macro:
 ///         let log_string = format!("arg: {:?}", arg);
@@ -313,40 +405,60 @@ pub fn gen_cxx_extern_trivial(_attr: TokenStream, item: TokenStream) -> TokenStr
 ///         // The rest of the function stays as is:
 ///         ...
 ///     }
+///
+///     #[log_topshim_out("Iface", Logger::Enable(LoggerOptions::LogAll, log::Level::Info))]
+///     pub fn example_function2(&self) {
+///         ...
+///     }
 /// ```
-pub fn log_args(_attr: TokenStream, item: TokenStream) -> TokenStream {
+///
+/// # Args
+///
+/// `interface`: Name of the interface where this method belongs to (only for logging).
+/// `dbus_logging`: enum bt_logger::Logger, optional. Whether to enable logging and the log
+///                 verbosity. Note that log is disabled by default for outgoing dbus messages, but
+///                 enabled by default with verbose level for incoming messages.
+pub fn log_topshim_out(attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut input = parse_macro_input!(item as syn::ItemFn);
 
     let fn_name = input.sig.ident.to_string();
     let mut args = quote! {};
-    let mut args_format_vec: Vec<String> = vec![];
+    let mut args_format: Vec<&str> = vec![];
     for arg_values in &input.sig.inputs {
-        if let FnArg::Typed(ref typed) = arg_values {
-            if let Pat::Ident(pat_ident) = &*typed.pat {
-                let ident = pat_ident.ident.clone();
-
-                // Append arg value
-                args = quote! {
-                    #args format!("{:?}", &#ident),
-                };
-
-                // Expand format string for this arg
-                args_format_vec.push("{:?}".to_string());
+        if let FnArg::Typed(typed) = arg_values
+            && let Pat::Ident(pat_ident) = &*typed.pat
+        {
+            let ident = pat_ident.ident.clone();
+            // Remove reference (&) so we only need to implement LoggerFormatter for T but not &T.
+            // Slice is a special case that always requires a reference, so keep it.
+            if let Type::Reference(ty) = &*typed.ty
+                && !matches!(&*ty.elem, Type::Slice(_))
+            {
+                args.extend(quote! { bt_logger::LazyLoggerArg(#ident), });
+            } else {
+                args.extend(quote! { bt_logger::LazyLoggerArg(&#ident), });
             }
+            args_format.push("|{}|");
         }
     }
-    let args_format = args_format_vec.join(", ");
+    let args_format = args_format.join(", ");
 
-    let log_stmt = quote::quote! {
-        {
-            let log_string = format!(#args_format, #args);
-            log::debug!("topshim out: {}: {}", #fn_name, log_string.as_str());
-        }
+    let attrs =
+        syn::punctuated::Punctuated::<Expr, Comma>::parse_separated_nonempty.parse(attr).unwrap();
+    let Expr::Lit(intf_name) = &attrs[0] else { panic!("Interface name must be specified") };
+    let Lit::Str(intf_name) = &intf_name.lit else { panic!("Interface name must be a string") };
+
+    let logger = if attrs.len() == 1 {
+        quote! { bt_logger::Logger::Enable(bt_logger::LoggerOptions::LogAll, log::Level::Debug) }
+    } else {
+        let logger = &attrs[1];
+        quote! { #logger }
+    };
+
+    let tag = format!("topshim out: {}: {}", intf_name.value(), fn_name);
+    let log_stmt = quote! {
+        bt_logger::Logger::log(#logger, #tag, format_args!(#args_format, #args));
     };
     input.block.stmts.insert(0, syn::parse(log_stmt.into()).unwrap());
-
-    let output = quote::quote! {
-        #input
-    };
-    output.into()
+    quote! { #input }.into()
 }

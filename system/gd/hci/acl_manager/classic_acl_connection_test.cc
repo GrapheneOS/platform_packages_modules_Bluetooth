@@ -16,6 +16,7 @@
 
 #include "hci/acl_manager/classic_acl_connection.h"
 
+#include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -244,7 +245,7 @@ namespace acl_manager {
 class ClassicAclConnectionTest : public ::testing::Test {
 protected:
   void SetUp() override {
-    ASSERT_TRUE(hci::Address::FromString(kAddress, address_));
+    address_ = Address::FromString(kAddress).value();
     thread_ = new os::Thread("thread", os::Thread::Priority::NORMAL);
     handler_ = new os::Handler(thread_);
     queue_ = std::make_shared<hci::acl_manager::AclConnection::Queue>(kQueueSize);
@@ -252,7 +253,12 @@ protected:
   }
 
   void TearDown() override {
-    handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
   }
@@ -324,10 +330,10 @@ TEST_F(ClassicAclConnectionWithCallbacksTest, OnDisconnection) {
   for (const auto& error_code : error_code_vector) {
     SetUpConnection();
     connection_management_callbacks_->OnDisconnection(error_code);
+    sync_handler();
     CleanConnection();
   }
 
-  sync_handler();
   ASSERT_TRUE(!callbacks_.on_disconnection_error_code_queue_.empty());
 
   for (const auto& error_code : error_code_vector) {

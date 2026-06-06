@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Gee aan die app toegang tot die BluetoothShare-bestuurder en om dit te gebruik om lêers oor te dra."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Voeg Bluetooth-toesteltoegang by aanvaarlys."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Laat die app toe om \'n Bluetooth-toestel tydelik by aanvaarlys te voeg, sodat daardie toestel lêers na hierdie toestel kan stuur sonder die gebruiker se bevestiging."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Laat Bluetooth-rugsteunuitsendings toe."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Laat die Bluetooth-app toe om uitsendings te aanvaar om instellingsdata se rugsteun te aktiveer"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Onbekende toestel"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Onbekend"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Open"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Verwyder uit lys"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Vee uit"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Wat Speel"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetooth-oudio"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Wat Speel"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Programikoon"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Bluetooth-oudio is ontkoppel"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetooth-oudio"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Lêers groter as 4 GB kan nie oorgedra word nie"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Koppel aan Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Bluetooth is aan in vliegtuigmodus"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Bluetooth is weer aangeskakel"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Jy kan dit enige tyd in Instellings verander"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Outomatiese verandering in Bluetooth-status"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g> oudiostroom beskikbaar"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE-oudio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Koppel ’n LE-oudiotoestel om te begin luister"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Luister na <xliff:g id="STREAM_NAME">%1$s</xliff:g>-oudiostroom op jou <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Maak beskikbare oudiostrome oop"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Kies ’n oudiostroom om op jou <xliff:g id="DEVICE_NAME">%1$s</xliff:g> te luister"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Koppel"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Kon nie aan <xliff:g id="STREAM_NAME">%1$s</xliff:g>-oudiostroom op jou <xliff:g id="DEVICE_NAME">%2$s</xliff:g> koppel nie."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Oudiostroom is ontkoppel as gevolg van swak seinsterkte"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"Naby"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Onbekende stroom"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"toestelle"</string>
 </resources>

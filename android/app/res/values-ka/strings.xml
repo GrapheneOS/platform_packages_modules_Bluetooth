@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"ანიჭებს აპს BluetoothShare მენეჯერზე წვდომას და მისი გამოყენების უფლებას ფაილების გასაგზავნად."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"შეიყვანეთ Bluetooth მოწყობილობის წვდომა მისაღებ სიაში."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"საშუალებას აძლევს აპს, რომ დროებით მისაღებ სიაში შეიყვანოს Bluetooth მოწყობილობა, რაც ამ მოწყობილობას საშუალებას მისცემს, ფაილები ამ მოწყობილობაზე მომხმარებლის დასტურის გარეშე გამოგზავნოს."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Bluetooth-ის სარეზერვო ასლის ტრანსალციის დაშვება."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Bluetooth აპს ნებას რთავს, მიიღოს ტრანსლაციები პარამეტრების მონაცემთა სარეზერვო ასლის გასააქტიურებლად"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"უცნობი მოწყობილობა"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"უცნობი"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"გახსნა"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"სიიდან ამოშლა"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"ამოშლა"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"რა უკრავს"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetooth აუდიო"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"რა უკრავს"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"აპლიკაციის ხატულა"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Bluetooth აუდიო გათიშულია"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetooth აუდიო"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"4 გბაიტზე დიდი მოცულობის ფაილების გადატანა ვერ მოხერხდება"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Bluetooth-თან დაკავშირება"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Bluetooth ჩართულია თვითმფრინავის რეჟიმში"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Bluetooth ისევ ჩაირთო"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"ამის შეცვლა ნებისმიერ დროს შეგიძლიათ პარამეტრებში"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Bluetooth-ის მდგომარეობის ავტომატური შეცვლა"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g> აუდიონაკადი ხელმისაწვდომია"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE-აუდიო"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"დაკავშირების დასაწყებად დააკავშირეთ LE-აუდიომოწყობილობა"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"მოუსმინეთ <xliff:g id="STREAM_NAME">%1$s</xliff:g>-ის აუდიონაკადს თქვენს <xliff:g id="DEVICE_NAME">%2$s</xliff:g>-ზე"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"ხელმისაწვდომი აუდიონაკადების გახსნა"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"აირჩიეთ აუდიონაკადი, რომელსაც მოუსმენთ თქვენს <xliff:g id="DEVICE_NAME">%1$s</xliff:g>-ზე"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"დაკავშირება"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"თქვენს <xliff:g id="DEVICE_NAME">%2$s</xliff:g>-ზე <xliff:g id="STREAM_NAME">%1$s</xliff:g>-ის აუდიონაკადთან დაკავშირება ვერ მოხერხდა."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"აუდიონაკადი გაითიშა სიგნალის სისუსტის გამო"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"ახლომახლო"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"უცნობი ნაკადი"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"მოწყობილობები"</string>
 </resources>

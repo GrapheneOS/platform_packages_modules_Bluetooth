@@ -18,4 +18,11 @@
 
 #include <bluetooth/types/address.h>
 
+#include "stack/include/gatt_api.h"
+
 void btif_gatts_add_bonded_dev_from_nv(const RawAddress& bda);
+
+bool bta_gatts_co_srv_chg_read_num_clients(uint8_t* p_num_clients);
+bool bta_gatts_co_srv_chg_read_client(uint8_t index, tGATTS_SRV_CHG* p_srv_chg);
+void bta_gatts_co_srv_chg_update_client(const tGATTS_SRV_CHG& srv_chg);
+void bta_gatts_co_srv_chg_remove_client(const RawAddress& bda);

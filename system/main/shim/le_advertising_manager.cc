@@ -35,12 +35,9 @@
 #include "utils.h"
 
 using bluetooth::hci::Address;
-using bluetooth::hci::AddressType;
 using bluetooth::hci::AdvertiserAddressType;
-using bluetooth::hci::ErrorCode;
 using bluetooth::hci::GapData;
 using bluetooth::shim::parse_gap_data;
-using std::vector;
 using namespace bluetooth;
 
 namespace {
@@ -80,12 +77,12 @@ public:
     log::info("in shim layer");
     bluetooth::shim::GetAdvertising()->RemoveAdvertiser(advertiser_id);
     int reg_id = bluetooth::shim::GetAdvertising()->GetAdvertiserRegId(advertiser_id);
-    uint8_t client_id = is_native_advertiser(reg_id);
+    uint8_t app_id = is_native_advertiser(reg_id);
     // if registered by native client, remove the register id
-    if (client_id != kAdvertiserClientIdJni) {
-      native_reg_id_map_[client_id].erase(reg_id);
+    if (app_id != kAdvertiserClientIdJni) {
+      native_reg_id_map_[app_id].erase(reg_id);
     }
-    if (com::android::bluetooth::flags::fix_private_gatt_advertisement()) {
+    if (com_android_bluetooth_flags_fix_private_gatt_advertisement()) {
       // TODO(b/406124107): When removing flag, consider this lock_guard.
       std::lock_guard<std::mutex> lock(reg_callback_mutex_);
       reg_id_to_reg_callback_.erase(reg_id);
@@ -99,7 +96,7 @@ public:
   void GetOwnAddress(uint8_t advertiser_id,
                      ::BleAdvertiserInterface::GetAddressCallback cb) override {
     log::info("in shim layer");
-    address_callbacks_[advertiser_id] = jni_thread_wrapper(cb);
+    address_callbacks_[advertiser_id] = jni_thread_wrapper(std::move(cb));
     bluetooth::shim::GetAdvertising()->GetOwnAddress(advertiser_id);
   }
 
@@ -113,7 +110,7 @@ public:
   }
 
   // ::BleAdvertiserInterface
-  void SetData(int advertiser_id, bool set_scan_rsp, vector<uint8_t> data,
+  void SetData(int advertiser_id, bool set_scan_rsp, std::vector<uint8_t> data,
                ::BleAdvertiserInterface::StatusCallback /* cb */) override {
     log::info("in shim layer");
     std::vector<GapData> advertising_data = {};
@@ -144,13 +141,13 @@ public:
     parse_gap_data(advertise_data, config.advertisement);
     parse_gap_data(scan_response_data, config.scan_response);
 
-    bluetooth::shim::GetAdvertising()->StartAdvertising(
-            advertiser_id, config, timeout_s * 100, cb, timeout_cb, scan_callback,
-            set_terminated_callback, bluetooth::shim::GetGdShimHandler());
+    bluetooth::shim::GetAdvertising()->StartAdvertising(advertiser_id, config, timeout_s * 100, cb,
+                                                        timeout_cb,
+                                                        bluetooth::shim::GetGdShimHandler());
   }
 
   // ::BleAdvertiserInterface
-  void StartAdvertisingSet(uint8_t client_id, int reg_id,
+  void StartAdvertisingSet(uint8_t app_id, int reg_id,
                            ::BleAdvertiserInterface::IdTxPowerStatusCallback register_cb,
                            ::AdvertiseParameters params, std::vector<uint8_t> advertise_data,
                            std::vector<uint8_t> scan_response_data,
@@ -169,11 +166,11 @@ public:
     parse_gap_data(periodic_data, config.periodic_data);
 
     // if registered by native client, add the register id
-    if (client_id != kAdvertiserClientIdJni) {
-      native_reg_id_map_[client_id].insert(reg_id);
+    if (app_id != kAdvertiserClientIdJni) {
+      native_reg_id_map_[app_id].insert(reg_id);
     }
 
-    if (com::android::bluetooth::flags::fix_private_gatt_advertisement()) {
+    if (com_android_bluetooth_flags_fix_private_gatt_advertisement()) {
       // TODO(b/406124107): When removing flag, consider this lock_guard.
       std::lock_guard<std::mutex> lock(reg_callback_mutex_);
       if (!reg_id_to_reg_callback_.insert_or_assign(reg_id, register_cb).second) {
@@ -182,10 +179,9 @@ public:
     }
 
     bluetooth::shim::GetAdvertising()->ExtendedCreateAdvertiser(
-            client_id, reg_id, config, scan_callback, set_terminated_callback, duration,
-            maxExtAdvEvents, bluetooth::shim::GetGdShimHandler());
+            app_id, reg_id, config, duration, maxExtAdvEvents, bluetooth::shim::GetGdShimHandler());
 
-    log::info("create advertising set, client_id:{}, reg_id:{}", client_id, reg_id);
+    log::info("create advertising set, app_id:{}, reg_id:{}", app_id, reg_id);
     BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le advert started",
                    std::format("reg_id:{}", reg_id));
 
@@ -227,44 +223,28 @@ public:
   }
 
   // ::BleAdvertiserInterface
-  void RegisterCallbacksNative(::AdvertisingCallbacks* callbacks, uint8_t client_id) override {
-    native_adv_callbacks_map_[client_id] = callbacks;
+  void RegisterCallbacksNative(::AdvertisingCallbacks* callbacks, uint8_t app_id) override {
+    native_adv_callbacks_map_[app_id] = callbacks;
   }
-
-  void on_scan(Address /* address */, AddressType /* address_type */) {
-    log::info("in shim layer");
-  }
-
-  void on_set_terminated(ErrorCode /* error_code */, uint8_t, uint8_t) {
-    log::info("in shim layer");
-  }
-
-  const bluetooth::common::Callback<void(Address, AddressType)> scan_callback =
-          bluetooth::common::Bind(&BleAdvertiserInterfaceImpl::on_scan,
-                                  bluetooth::common::Unretained(this));
-
-  const bluetooth::common::Callback<void(ErrorCode, uint8_t, uint8_t)> set_terminated_callback =
-          bluetooth::common::Bind(&BleAdvertiserInterfaceImpl::on_set_terminated,
-                                  bluetooth::common::Unretained(this));
 
   // bluetooth::hci::AdvertisingCallback
   void OnAdvertisingSetStarted(int reg_id, uint8_t advertiser_id, int8_t tx_power,
                                AdvertisingCallback::AdvertisingStatus status) override {
     if (status != AdvertisingCallback::AdvertisingStatus::SUCCESS) {
-      log::info("Failed to start advertiser {}. Removing it.", advertiser_id);
+      log::warn("Failed to start advertiser {}. Removing it.", advertiser_id);
       bluetooth::shim::GetAdvertising()->RemoveAdvertiser(advertiser_id);
     }
 
-    uint8_t client_id = is_native_advertiser(reg_id);
-    if (client_id != kAdvertiserClientIdJni) {
+    uint8_t app_id = is_native_advertiser(reg_id);
+    if (app_id != kAdvertiserClientIdJni) {
       // Invoke callback for native client
-      do_in_main_thread(base::Bind(&::AdvertisingCallbacks::OnAdvertisingSetStarted,
-                                   base::Unretained(native_adv_callbacks_map_[client_id]), reg_id,
-                                   advertiser_id, tx_power, status));
+      do_in_main_thread(base::BindOnce(&::AdvertisingCallbacks::OnAdvertisingSetStarted,
+                                       base::Unretained(native_adv_callbacks_map_[app_id]), reg_id,
+                                       advertiser_id, tx_power, status));
       return;
     }
 
-    if (com::android::bluetooth::flags::fix_private_gatt_advertisement()) {
+    if (com_android_bluetooth_flags_fix_private_gatt_advertisement()) {
       // TODO(b/406124107): When removing flag, consider this lock_guard.
       std::lock_guard<std::mutex> lock(reg_callback_mutex_);
       if (reg_id_to_reg_callback_.contains(reg_id)) {
@@ -283,12 +263,12 @@ public:
   void OnAdvertisingEnabled(uint8_t advertiser_id, bool enable,
                             AdvertisingCallback::AdvertisingStatus status) override {
     int reg_id = bluetooth::shim::GetAdvertising()->GetAdvertiserRegId(advertiser_id);
-    uint8_t client_id = is_native_advertiser(reg_id);
-    if (client_id != kAdvertiserClientIdJni) {
+    uint8_t app_id = is_native_advertiser(reg_id);
+    if (app_id != kAdvertiserClientIdJni) {
       // Invoke callback for native client
-      do_in_main_thread(base::Bind(&::AdvertisingCallbacks::OnAdvertisingEnabled,
-                                   base::Unretained(native_adv_callbacks_map_[client_id]),
-                                   advertiser_id, enable, status));
+      do_in_main_thread(base::BindOnce(&::AdvertisingCallbacks::OnAdvertisingEnabled,
+                                       base::Unretained(native_adv_callbacks_map_[app_id]),
+                                       advertiser_id, enable, status));
       return;
     }
     do_in_jni_thread(base::BindOnce(&::AdvertisingCallbacks::OnAdvertisingEnabled,
@@ -300,12 +280,12 @@ public:
   void OnAdvertisingDataSet(uint8_t advertiser_id,
                             AdvertisingCallback::AdvertisingStatus status) override {
     int reg_id = bluetooth::shim::GetAdvertising()->GetAdvertiserRegId(advertiser_id);
-    uint8_t client_id = is_native_advertiser(reg_id);
-    if (client_id != kAdvertiserClientIdJni) {
+    uint8_t app_id = is_native_advertiser(reg_id);
+    if (app_id != kAdvertiserClientIdJni) {
       // Invoke callback for native client
-      do_in_main_thread(base::Bind(&::AdvertisingCallbacks::OnAdvertisingDataSet,
-                                   base::Unretained(native_adv_callbacks_map_[client_id]),
-                                   advertiser_id, status));
+      do_in_main_thread(base::BindOnce(&::AdvertisingCallbacks::OnAdvertisingDataSet,
+                                       base::Unretained(native_adv_callbacks_map_[app_id]),
+                                       advertiser_id, status));
       return;
     }
     do_in_jni_thread(base::BindOnce(&::AdvertisingCallbacks::OnAdvertisingDataSet,
@@ -341,12 +321,12 @@ public:
   void OnPeriodicAdvertisingDataSet(uint8_t advertiser_id,
                                     AdvertisingCallback::AdvertisingStatus status) override {
     int reg_id = bluetooth::shim::GetAdvertising()->GetAdvertiserRegId(advertiser_id);
-    uint8_t client_id = is_native_advertiser(reg_id);
-    if (client_id != kAdvertiserClientIdJni) {
+    uint8_t app_id = is_native_advertiser(reg_id);
+    if (app_id != kAdvertiserClientIdJni) {
       // Invoke callback for native client
-      do_in_main_thread(base::Bind(&::AdvertisingCallbacks::OnPeriodicAdvertisingDataSet,
-                                   base::Unretained(native_adv_callbacks_map_[client_id]),
-                                   advertiser_id, status));
+      do_in_main_thread(base::BindOnce(&::AdvertisingCallbacks::OnPeriodicAdvertisingDataSet,
+                                       base::Unretained(native_adv_callbacks_map_[app_id]),
+                                       advertiser_id, status));
       return;
     }
     do_in_jni_thread(base::BindOnce(&::AdvertisingCallbacks::OnPeriodicAdvertisingDataSet,
@@ -365,9 +345,10 @@ public:
   // bluetooth::hci::AdvertisingCallback
   void OnOwnAddressRead(uint8_t advertiser_id, uint8_t address_type, Address address) override {
     RawAddress raw_address = bluetooth::ToRawAddress(address);
-    if (address_callbacks_.find(advertiser_id) != address_callbacks_.end()) {
-      address_callbacks_[advertiser_id].Run(address_type, raw_address);
-      address_callbacks_.erase(advertiser_id);
+    auto cb_iter = address_callbacks_.find(advertiser_id);
+    if (cb_iter != address_callbacks_.end()) {
+      std::move(cb_iter->second).Run(address_type, raw_address);
+      address_callbacks_.erase(cb_iter);
       return;
     }
     do_in_jni_thread(base::BindOnce(&::AdvertisingCallbacks::OnOwnAddressRead,

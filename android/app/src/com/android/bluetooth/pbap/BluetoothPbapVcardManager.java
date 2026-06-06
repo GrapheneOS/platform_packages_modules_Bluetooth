@@ -16,9 +16,8 @@
 
 package com.android.bluetooth.pbap;
 
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.CursorWindowAllocationException;
@@ -26,7 +25,6 @@ import android.database.MatrixCursor;
 import android.net.Uri;
 import android.provider.CallLog;
 import android.provider.CallLog.Calls;
-import android.provider.ContactsContract.CommonDataKinds;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.ContactsContract.Contacts;
 import android.provider.ContactsContract.Data;
@@ -37,9 +35,8 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.DevicePolicyUtils;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.obex.Operation;
@@ -52,29 +49,24 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
-// Next tag value for ContentProfileErrorReportUtils.report(): 22
 public class BluetoothPbapVcardManager {
     private static final String TAG = BluetoothPbapVcardManager.class.getSimpleName();
 
     private final ContentResolver mResolver;
     private final Context mContext;
 
-    static final String SORT_ORDER_PHONE_NUMBER = CommonDataKinds.Phone.NUMBER + " ASC";
-
-    static final String[] PHONES_CONTACTS_PROJECTION =
+    private static final String[] PHONES_CONTACTS_PROJECTION =
             new String[] {
                 Phone.CONTACT_ID, // 0
                 Phone.DISPLAY_NAME, // 1
+                Phone.STARRED, // 2
             };
 
-    static final String[] PHONE_LOOKUP_PROJECTION =
+    private static final String[] PHONE_LOOKUP_PROJECTION =
             new String[] {PhoneLookup._ID, PhoneLookup.DISPLAY_NAME};
-
-    static final int CONTACTS_ID_COLUMN_INDEX = 0;
-
-    static final int CONTACTS_NAME_COLUMN_INDEX = 1;
 
     private long mLastFetchedTimeStamp;
 
@@ -82,7 +74,7 @@ public class BluetoothPbapVcardManager {
     // most recently one should be the first handle. In table "calls", _id and
     // date are consistent in ordering, to implement simply, we sort by _id
     // here.
-    static final String CALLLOG_SORT_ORDER = Calls._ID + " DESC";
+    private static final String CALLLOG_SORT_ORDER = Calls._ID + " DESC";
 
     private static final int NEED_SEND_BODY = -1;
 
@@ -91,10 +83,21 @@ public class BluetoothPbapVcardManager {
     private static final Pattern PROPERTY_PATTERN = Pattern.compile("[;:]");
     private static final Pattern ATTRIBUTE_PATTERN = Pattern.compile(":");
 
+    private static final int HIGH_RES_PHOTO_CONTACTS_TRIAL_LIMIT = 20;
+    private static final int HIGH_RES_PHOTO_DIMENSION_LIMIT_IN_PIXELS = 300;
+    private static final int HIGH_RES_PHOTO_FILE_SIZE_LIMIT_IN_BYTES = 50 * 1024; // 50KB
+    private static final VCardComposer.PhotoOptions HIGH_RES_PHOTO_OPTIONS =
+            new VCardComposer.PhotoOptions(
+                    HIGH_RES_PHOTO_DIMENSION_LIMIT_IN_PIXELS,
+                    HIGH_RES_PHOTO_FILE_SIZE_LIMIT_IN_BYTES);
+
+    private final boolean mShouldAttemptHighResPhoto;
+
     public BluetoothPbapVcardManager(final Context context) {
         mContext = context;
         mResolver = mContext.getContentResolver();
         mLastFetchedTimeStamp = System.currentTimeMillis();
+        mShouldAttemptHighResPhoto = BluetoothPbapUtils.shouldAttemptHighResPhoto(mContext);
     }
 
     /** Create an owner vcard from the configured profile */
@@ -179,11 +182,6 @@ public class BluetoothPbapVcardManager {
             }
             return contactsSize;
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    0);
             Log.e(TAG, "CursorWindowAllocationException while getting Contacts size");
         } finally {
             if (contactCursor != null) {
@@ -212,11 +210,6 @@ public class BluetoothPbapVcardManager {
                 size = callCursor.getCount();
             }
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    1);
             Log.e(TAG, "CursorWindowAllocationException while getting CallHistory size");
         } finally {
             if (callCursor != null) {
@@ -266,11 +259,6 @@ public class BluetoothPbapVcardManager {
                 }
             }
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    2);
             Log.e(TAG, "CursorWindowAllocationException while loading CallHistory");
         } finally {
             if (callCursor != null) {
@@ -318,18 +306,8 @@ public class BluetoothPbapVcardManager {
                         nameList, mContext.getString(android.R.string.unknownName), contactCursor);
             }
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    3);
             Log.e(TAG, "CursorWindowAllocationException while getting phonebook name list");
-        } catch (Exception e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    4);
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception while getting phonebook name list", e);
         } finally {
             if (contactCursor != null) {
@@ -389,11 +367,12 @@ public class BluetoothPbapVcardManager {
                                     null,
                                     Phone.CONTACT_ID);
 
+            // TODO: remove this when the flag is removed
             ArrayList<String> contactNameIdList = new ArrayList<>();
-            appendDistinctNameIdList(
-                    contactNameIdList,
-                    mContext.getString(android.R.string.unknownName),
-                    contactCursor);
+            String defaultName = mContext.getString(android.R.string.unknownName);
+            if (!Flags.pbapCorrectFilteredIndex()) {
+                appendDistinctNameIdList(contactNameIdList, defaultName, contactCursor);
+            }
 
             if (contactCursor != null) {
                 if (!composer.init(contactCursor)) {
@@ -403,25 +382,28 @@ public class BluetoothPbapVcardManager {
                 if (idColumn < 0) {
                     idColumn = contactCursor.getColumnIndex(Contacts._ID);
                 }
+                int nameColumn = contactCursor.getColumnIndex(Data.DISPLAY_NAME);
 
+                // TODO: remove i when the flag is removed
                 int i = 0;
                 contactCursor.moveToFirst();
                 while (!contactCursor.isAfterLast()) {
+                    long contactId = contactCursor.getLong(idColumn);
+                    String nameId =
+                            Flags.pbapCorrectFilteredIndex()
+                                    ? createDistinctNameId(
+                                            defaultName, idColumn, nameColumn, contactCursor)
+                                    : null;
+
                     String vcard =
                             composer.buildVCard(
-                                    RawContactsEntity.queryRawContactEntity(
-                                            mResolver, contactCursor.getLong(idColumn)));
+                                    RawContactsEntity.queryRawContactEntity(mResolver, contactId));
+
                     if (!contactCursor.moveToNext()) {
                         Log.i(TAG, "Cursor#moveToNext() returned false");
                     }
                     if (vcard == null) {
                         Log.e(TAG, "Failed to read a contact.");
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.PBAP,
-                                BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                5);
                         return nameList;
                     } else if (vcard.isEmpty()) {
                         Log.i(TAG, "Contact may have been deleted during operation");
@@ -431,21 +413,14 @@ public class BluetoothPbapVcardManager {
 
                     if (!vcardselector.checkVCardSelector(vcard, vCardSelectorOperator)) {
                         Log.e(TAG, "vcard selector check fail");
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.PBAP,
-                                BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                6);
-                        vcard = null;
                         pbSize--;
                         continue;
                     } else {
-                        String name = getNameFromVCard(vcard);
-                        if (TextUtils.isEmpty(name)) {
-                            name = mContext.getString(android.R.string.unknownName);
+                        if (Flags.pbapCorrectFilteredIndex()) {
+                            nameList.add(nameId);
+                        } else {
+                            nameList.add(contactNameIdList.get(i));
                         }
-                        nameList.add(contactNameIdList.get(i));
                     }
                     i++;
                 }
@@ -458,11 +433,6 @@ public class BluetoothPbapVcardManager {
                 }
             }
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    7);
             Log.e(TAG, "CursorWindowAllocationException while getting Phonebook name list");
         } finally {
             if (contactCursor != null) {
@@ -502,11 +472,6 @@ public class BluetoothPbapVcardManager {
                 }
             }
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    8);
             Log.e(TAG, "CursorWindowAllocationException while getting contact names");
         } finally {
             if (contactCursor != null) {
@@ -534,12 +499,7 @@ public class BluetoothPbapVcardManager {
             while (callCursor != null && callCursor.moveToNext()) {
                 count = count + 1;
             }
-        } catch (Exception e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    9);
+        } catch (RuntimeException e) {
             Log.e(TAG, "exception while fetching callHistory pvc");
         } finally {
             if (callCursor != null) {
@@ -578,11 +538,6 @@ public class BluetoothPbapVcardManager {
             boolean vcardselect) {
         if (startPoint < 1 || startPoint > endPoint) {
             Log.e(TAG, "internal error: startPoint or endPoint is not correct.");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    10);
             return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
         }
         String typeSelection = BluetoothPbapObexServer.createSelectionPara(type);
@@ -615,11 +570,6 @@ public class BluetoothPbapVcardManager {
                 Log.v(TAG, "Call log query endPointId = " + endPointId);
             }
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    11);
             Log.e(TAG, "CursorWindowAllocationException while composing calllog vcards");
         } finally {
             if (callsCursor != null) {
@@ -677,17 +627,13 @@ public class BluetoothPbapVcardManager {
             boolean favorites) {
         if (startPoint < 1 || startPoint > endPoint) {
             Log.e(TAG, "internal error: startPoint or endPoint is not correct.");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    12);
             return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
         }
 
         final Uri myUri = DevicePolicyUtils.getEnterprisePhoneUri(mContext);
         Cursor contactCursor = null;
-        Cursor contactIdCursor = new MatrixCursor(new String[] {Phone.CONTACT_ID});
+        Cursor contactIdStarredCursor =
+                new MatrixCursor(new String[] {Phone.CONTACT_ID, Phone.STARRED});
 
         String selectionClause = null;
         if (favorites) {
@@ -705,15 +651,10 @@ public class BluetoothPbapVcardManager {
                                     null,
                                     Phone.CONTACT_ID);
             if (contactCursor != null) {
-                contactIdCursor =
+                contactIdStarredCursor =
                         ContactCursorFilter.filterByRange(contactCursor, startPoint, endPoint);
             }
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    13);
             Log.e(TAG, "CursorWindowAllocationException while composing phonebook vcards");
         } finally {
             if (contactCursor != null) {
@@ -724,7 +665,7 @@ public class BluetoothPbapVcardManager {
         if (vcardselect) {
             return composeContactsAndSendSelectedVCards(
                     op,
-                    contactIdCursor,
+                    contactIdStarredCursor,
                     vcardType21,
                     ownerVCard,
                     needSendBody,
@@ -735,7 +676,7 @@ public class BluetoothPbapVcardManager {
                     vcardselectorop);
         } else {
             return composeContactsAndSendVCards(
-                    op, contactIdCursor, vcardType21, ownerVCard, ignorefilter, filter);
+                    op, contactIdStarredCursor, vcardType21, ownerVCard, ignorefilter, filter);
         }
     }
 
@@ -749,17 +690,13 @@ public class BluetoothPbapVcardManager {
             byte[] filter) {
         if (offset < 1) {
             Log.e(TAG, "Internal error: offset is not correct.");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    14);
             return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
         }
         final Uri myUri = DevicePolicyUtils.getEnterprisePhoneUri(mContext);
 
         Cursor contactCursor = null;
-        Cursor contactIdCursor = new MatrixCursor(new String[] {Phone.CONTACT_ID});
+        Cursor contactIdStarredCursor =
+                new MatrixCursor(new String[] {Phone.CONTACT_ID, Phone.STARRED});
         // By default order is indexed
         String orderBy = Phone.CONTACT_ID;
         try {
@@ -776,21 +713,16 @@ public class BluetoothPbapVcardManager {
                                     null,
                                     orderBy);
         } catch (CursorWindowAllocationException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    15);
             Log.e(TAG, "CursorWindowAllocationException while composing phonebook one vcard");
         } finally {
             if (contactCursor != null) {
-                contactIdCursor = ContactCursorFilter.filterByOffset(contactCursor, offset);
+                contactIdStarredCursor = ContactCursorFilter.filterByOffset(contactCursor, offset);
                 contactCursor.close();
                 contactCursor = null;
             }
         }
         return composeContactsAndSendVCards(
-                op, contactIdCursor, vcardType21, ownerVCard, ignorefilter, filter);
+                op, contactIdStarredCursor, vcardType21, ownerVCard, ignorefilter, filter);
     }
 
     /** Filter contact cursor by certain condition. */
@@ -804,33 +736,43 @@ public class BluetoothPbapVcardManager {
 
         /**
          * @return a cursor containing contact ids of {@code startPoint}th to {@code endPoint}th
-         *     contact. (i.e. [startPoint, endPoint], both points should be greater than 0)
+         *     contact. (i.e. [startPoint, endPoint], both points should be greater than 0) Also
+         *     includes {@link Phone#STARRED} column.
          */
         static Cursor filterByRange(Cursor contactCursor, int startPoint, int endPoint) {
             final int contactIdColumn = contactCursor.getColumnIndex(Data.CONTACT_ID);
+            final int starredColumn = contactCursor.getColumnIndex(Phone.STARRED);
+
             long previousContactId = -1;
             // As startPoint, endOffset index starts from 1 to n, we set
             // currentPoint base as 1 not 0
             int currentOffset = 1;
-            final MatrixCursor contactIdsCursor = new MatrixCursor(new String[] {Phone.CONTACT_ID});
+            final MatrixCursor contactIdStarredCursor =
+                    new MatrixCursor(new String[] {Phone.CONTACT_ID, Phone.STARRED});
             while (contactCursor.moveToNext() && currentOffset <= endPoint) {
                 long currentContactId = contactCursor.getLong(contactIdColumn);
                 if (previousContactId != currentContactId) {
                     previousContactId = currentContactId;
                     if (currentOffset >= startPoint) {
-                        contactIdsCursor.addRow(new Long[] {currentContactId});
-                        Log.v(TAG, "contactIdsCursor.addRow: " + currentContactId);
+                        long starred = contactCursor.getLong(starredColumn);
+                        contactIdStarredCursor.addRow(new Long[] {currentContactId, starred});
+                        Log.v(
+                                TAG,
+                                "contactIdStarredCursor.addRow: contactId="
+                                        + currentContactId
+                                        + ", starred="
+                                        + starred);
                     }
                     currentOffset++;
                 }
             }
-            return contactIdsCursor;
+            return contactIdStarredCursor;
         }
     }
 
     private int composeContactsAndSendVCards(
             Operation op,
-            final Cursor contactIdCursor,
+            final Cursor contactIdStarredCursor,
             final boolean vcardType21,
             String ownerVCard,
             boolean ignorefilter,
@@ -874,36 +816,49 @@ public class BluetoothPbapVcardManager {
                                 .replace(PhoneNumberUtils.WAIT, 'w');
                     });
             buffer = new HandlerForStringBuffer(op, ownerVCard);
-            Log.v(TAG, "contactIdCursor size: " + contactIdCursor.getCount());
-            if (!composer.init(contactIdCursor) || !buffer.init()) {
+            Log.v(TAG, "contactIdStarredCursor size: " + contactIdStarredCursor.getCount());
+            if (!composer.init(contactIdStarredCursor) || !buffer.init()) {
                 return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
             }
-            int idColumn = contactIdCursor.getColumnIndex(Data.CONTACT_ID);
+            int idColumn = contactIdStarredCursor.getColumnIndex(Data.CONTACT_ID);
             if (idColumn < 0) {
-                idColumn = contactIdCursor.getColumnIndex(Contacts._ID);
+                idColumn = contactIdStarredCursor.getColumnIndex(Contacts._ID);
             }
 
-            while (!contactIdCursor.isAfterLast()) {
+            int highResPhotoTrialsCount = 0;
+
+            while (!contactIdStarredCursor.isAfterLast()) {
                 if (BluetoothPbapObexServer.sIsAborted) {
                     ((ServerOperation) op).setAborted(true);
                     BluetoothPbapObexServer.sIsAborted = false;
                     break;
                 }
-                String vcard =
-                        composer.buildVCard(
-                                RawContactsEntity.queryRawContactEntity(
-                                        mResolver, contactIdCursor.getLong(idColumn)));
-                if (!contactIdCursor.moveToNext()) {
+
+                final long contactId = contactIdStarredCursor.getLong(idColumn);
+                Map<String, List<ContentValues>> contentValuesListMap =
+                        RawContactsEntity.queryRawContactEntity(mResolver, contactId);
+
+                VCardComposer.PhotoOptions highResPhotoOptions = null;
+                if (mShouldAttemptHighResPhoto
+                        && highResPhotoTrialsCount < HIGH_RES_PHOTO_CONTACTS_TRIAL_LIMIT) {
+
+                    int starredColumn = contactIdStarredCursor.getColumnIndex(Phone.STARRED);
+                    long starred = contactIdStarredCursor.getLong(starredColumn);
+
+                    // Use high-res photo for a starred (a.k.a. favorite) contact if available.
+                    if (starred == 1) {
+                        Log.v(TAG, "Enable high-res photo for contact ID " + contactId);
+                        highResPhotoTrialsCount++;
+                        highResPhotoOptions = HIGH_RES_PHOTO_OPTIONS;
+                    }
+                }
+                String vcard = composer.buildVCard(contentValuesListMap, highResPhotoOptions);
+
+                if (!contactIdStarredCursor.moveToNext()) {
                     Log.i(TAG, "Cursor#moveToNext() returned false");
                 }
                 if (vcard == null) {
                     Log.e(TAG, "Failed to read a contact.");
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.PBAP,
-                            BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                            16);
                     return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
                 } else if (vcard.isEmpty()) {
                     Log.i(TAG, "Contact may have been deleted during operation");
@@ -941,7 +896,7 @@ public class BluetoothPbapVcardManager {
 
     private int composeContactsAndSendSelectedVCards(
             Operation op,
-            final Cursor contactIdCursor,
+            final Cursor contactIdStarredCursor,
             final boolean vcardType21,
             String ownerVCard,
             int needSendBody,
@@ -985,36 +940,49 @@ public class BluetoothPbapVcardManager {
                                 .replace(PhoneNumberUtils.WAIT, 'w');
                     });
             buffer = new HandlerForStringBuffer(op, ownerVCard);
-            Log.v(TAG, "contactIdCursor size: " + contactIdCursor.getCount());
-            if (!composer.init(contactIdCursor) || !buffer.init()) {
+            Log.v(TAG, "contactIdStarredCursor size: " + contactIdStarredCursor.getCount());
+            if (!composer.init(contactIdStarredCursor) || !buffer.init()) {
                 return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
             }
-            int idColumn = contactIdCursor.getColumnIndex(Data.CONTACT_ID);
+            int idColumn = contactIdStarredCursor.getColumnIndex(Data.CONTACT_ID);
             if (idColumn < 0) {
-                idColumn = contactIdCursor.getColumnIndex(Contacts._ID);
+                idColumn = contactIdStarredCursor.getColumnIndex(Contacts._ID);
             }
 
-            while (!contactIdCursor.isAfterLast()) {
+            int highResPhotoTrialsCount = 0;
+
+            while (!contactIdStarredCursor.isAfterLast()) {
                 if (BluetoothPbapObexServer.sIsAborted) {
                     ((ServerOperation) op).setAborted(true);
                     BluetoothPbapObexServer.sIsAborted = false;
                     break;
                 }
-                String vcard =
-                        composer.buildVCard(
-                                RawContactsEntity.queryRawContactEntity(
-                                        mResolver, contactIdCursor.getLong(idColumn)));
-                if (!contactIdCursor.moveToNext()) {
+
+                final long contactId = contactIdStarredCursor.getLong(idColumn);
+                Map<String, List<ContentValues>> contentValuesListMap =
+                        RawContactsEntity.queryRawContactEntity(mResolver, contactId);
+
+                VCardComposer.PhotoOptions highResPhotoOptions = null;
+                if (mShouldAttemptHighResPhoto
+                        && highResPhotoTrialsCount < HIGH_RES_PHOTO_CONTACTS_TRIAL_LIMIT) {
+
+                    int starredColumn = contactIdStarredCursor.getColumnIndex(Phone.STARRED);
+                    long starred = contactIdStarredCursor.getLong(starredColumn);
+
+                    // Use high-res photo for a starred (a.k.a. favorite) contact if available.
+                    if (starred == 1) {
+                        Log.v(TAG, "Enable high-res photo for contact ID " + contactId);
+                        highResPhotoTrialsCount++;
+                        highResPhotoOptions = HIGH_RES_PHOTO_OPTIONS;
+                    }
+                }
+                String vcard = composer.buildVCard(contentValuesListMap, highResPhotoOptions);
+
+                if (!contactIdStarredCursor.moveToNext()) {
                     Log.i(TAG, "Cursor#moveToNext() returned false");
                 }
                 if (vcard == null) {
                     Log.e(TAG, "Failed to read a contact.");
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.PBAP,
-                            BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                            17);
                     return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
                 } else if (vcard.isEmpty()) {
                     Log.i(TAG, "Contact may have been deleted during operation");
@@ -1024,12 +992,6 @@ public class BluetoothPbapVcardManager {
 
                 if (!vcardselector.checkVCardSelector(vcard, vcardselectorop)) {
                     Log.e(TAG, "vcard selector check fail");
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.PBAP,
-                            BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                            18);
                     vcard = null;
                     pbSize--;
                     continue;
@@ -1106,12 +1068,6 @@ public class BluetoothPbapVcardManager {
                 if (vCardSelect) {
                     if (!vcardselector.checkVCardSelector(vcard, vcardselectorop)) {
                         Log.e(TAG, "Checking vcard selector for call log");
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.PBAP,
-                                BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                19);
                         vcard = null;
                         pbSize--;
                         continue;
@@ -1122,12 +1078,6 @@ public class BluetoothPbapVcardManager {
                                     TAG,
                                     "Failed to read a contact. Error reason: "
                                             + composer.getErrorReason());
-                            ContentProfileErrorReportUtils.report(
-                                    BluetoothProfile.PBAP,
-                                    BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                                    BluetoothStatsLog
-                                            .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                    20);
                             return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
                         } else if (vcard.isEmpty()) {
                             Log.i(TAG, "Call Log may have been deleted during operation");
@@ -1145,12 +1095,6 @@ public class BluetoothPbapVcardManager {
                                 TAG,
                                 "Failed to read a contact. Error reason: "
                                         + composer.getErrorReason());
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.PBAP,
-                                BluetoothProtoEnums.BLUETOOTH_PBAP_VCARD_MANAGER,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                21);
                         return ResponseCodes.OBEX_HTTP_INTERNAL_ERROR;
                     }
                     Log.v(TAG, "Vcard Entry:");
@@ -1271,7 +1215,9 @@ public class BluetoothPbapVcardManager {
             for (String line : lines) {
                 // Check whether the current property is changing (ignoring multi-line properties)
                 // and determine if the current property is filtered in.
-                if (!Character.isWhitespace(line.charAt(0)) && !line.startsWith("=")) {
+                if (!Character.isWhitespace(line.charAt(0))
+                        && !line.startsWith("=")
+                        && (!Flags.pbapCorrectVcardFilter() || !line.startsWith(";"))) {
                     String currentProp = PROPERTY_PATTERN.split(line, 2)[0];
                     filteredIn = true;
 
@@ -1408,7 +1354,7 @@ public class BluetoothPbapVcardManager {
                 previousContactId = contactId;
             }
         }
-        Log.v(TAG, "getDistinctContactIdSize result: " + count);
+        Log.d(TAG, "getDistinctContactIdSize result: " + count);
         return count;
     }
 
@@ -1423,14 +1369,24 @@ public class BluetoothPbapVcardManager {
         final int nameColumn = cursor.getColumnIndex(Data.DISPLAY_NAME);
         cursor.moveToPosition(-1);
         while (cursor.moveToNext()) {
-            final long contactId =
-                    cursor.getLong(contactIdColumn != -1 ? contactIdColumn : idColumn);
-            String displayName = nameColumn != -1 ? cursor.getString(nameColumn) : defaultName;
-            if (TextUtils.isEmpty(displayName)) {
-                displayName = defaultName;
-            }
+            String newString;
+            if (Flags.pbapCorrectFilteredIndex()) {
+                newString =
+                        createDistinctNameId(
+                                defaultName,
+                                contactIdColumn != -1 ? contactIdColumn : idColumn,
+                                nameColumn,
+                                cursor);
+            } else {
+                final long contactId =
+                        cursor.getLong(contactIdColumn != -1 ? contactIdColumn : idColumn);
+                String displayName = nameColumn != -1 ? cursor.getString(nameColumn) : defaultName;
+                if (TextUtils.isEmpty(displayName)) {
+                    displayName = defaultName;
+                }
 
-            String newString = displayName + "," + contactId;
+                newString = displayName + "," + contactId;
+            }
             if (!resultList.contains(newString)) {
                 resultList.add(newString);
             }
@@ -1438,6 +1394,17 @@ public class BluetoothPbapVcardManager {
         for (String nameId : resultList) {
             Log.i(TAG, "appendDistinctNameIdList result: " + nameId);
         }
+    }
+
+    private static String createDistinctNameId(
+            String defaultName, int idColumn, int nameColumn, Cursor cursor) {
+        long contactId = cursor.getLong(idColumn);
+        String displayName = nameColumn != -1 ? cursor.getString(nameColumn) : defaultName;
+        if (TextUtils.isEmpty(displayName)) {
+            displayName = defaultName;
+        }
+
+        return displayName + "," + contactId;
     }
 
     @VisibleForTesting

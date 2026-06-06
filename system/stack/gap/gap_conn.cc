@@ -30,10 +30,10 @@
 #include "osi/include/allocator.h"
 #include "osi/include/fixed_queue.h"
 #include "osi/include/mutex.h"
-#include "stack/btm/btm_sec.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_utils.h"
 
 using namespace bluetooth;
 
@@ -100,7 +100,7 @@ static void gap_disconnect_ind(uint16_t l2cap_cid, bool ack_needed);
 static void gap_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg);
 static void gap_congestion_ind(uint16_t lcid, bool is_congested);
 static void gap_tx_complete_ind(uint16_t l2cap_cid, uint16_t sdu_sent);
-static void gap_on_l2cap_error(uint16_t l2cap_cid, uint16_t result);
+static void gap_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result);
 static tGAP_CCB* gap_find_ccb_by_cid(uint16_t cid);
 static tGAP_CCB* gap_find_ccb_by_handle(uint16_t handle);
 static tGAP_CCB* gap_allocate_ccb(void);
@@ -168,13 +168,10 @@ static void gap_conn_init(void) {
  ******************************************************************************/
 uint16_t GAP_ConnOpen(const char* /* p_serv_name */, uint8_t service_id, bool is_server,
                       const RawAddress* p_rem_bda, uint16_t psm, uint16_t le_mps,
-                      tL2CAP_CFG_INFO* p_cfg, tL2CAP_ERTM_INFO* ertm_info, uint16_t security,
+                      const tL2CAP_CFG_INFO& cfg, tL2CAP_ERTM_INFO* ertm_info, uint16_t security,
                       tGAP_CONN_CALLBACK* p_cb, tBT_TRANSPORT transport) {
-  tGAP_CCB* p_ccb;
-  uint16_t cid;
-
   /* Allocate a new CCB. Return if none available. */
-  p_ccb = gap_allocate_ccb();
+  tGAP_CCB* p_ccb = gap_allocate_ccb();
   if (p_ccb == NULL) {
     return GAP_INVALID_HANDLE;
   }
@@ -207,27 +204,22 @@ uint16_t GAP_ConnOpen(const char* /* p_serv_name */, uint8_t service_id, bool is
   }
 
   /* Check if configuration was specified */
-  if (p_cfg) {
-    p_ccb->cfg = *p_cfg;
-  }
+  p_ccb->cfg = cfg;
 
   /* Configure L2CAP COC, if transport is LE */
   if (transport == BT_TRANSPORT_LE) {
     p_ccb->local_coc_cfg.credits =
             (p_ccb->cfg.init_credit_present) ? p_ccb->cfg.init_credit : L2CA_LeCreditDefault();
-    p_ccb->local_coc_cfg.mtu = p_cfg->mtu;
+    p_ccb->local_coc_cfg.mtu = cfg.mtu;
 
-    if (com::android::bluetooth::flags::consider_l2c_header_bytes_for_mps_selection()) {
-      uint16_t max_le_buf_size =
-              bluetooth::shim::GetController()->GetLeBufferSize().le_data_packet_length_ -
-              L2CAP_PKT_OVERHEAD;
-
+    uint16_t max_mps = bluetooth::stack::l2cap::GetMaxLocalMps();
+    if (com_android_bluetooth_flags_consider_l2c_header_bytes_for_mps_selection()) {
+      uint16_t max_le_buf_size = max_mps - L2CAP_PKT_OVERHEAD;
       if (le_mps > max_le_buf_size) {
         log::info("Limiting MPS to one buffer size - {}", max_le_buf_size);
         le_mps = max_le_buf_size;
       }
     } else {
-      uint16_t max_mps = bluetooth::shim::GetController()->GetLeBufferSize().le_data_packet_length_;
       if (le_mps > max_mps) {
         log::info("Limiting MPS to one buffer size - {}", max_mps);
         le_mps = max_mps;
@@ -267,6 +259,9 @@ uint16_t GAP_ConnOpen(const char* /* p_serv_name */, uint8_t service_id, bool is
   }
 
   if (transport == BT_TRANSPORT_LE) {
+    p_ccb->local_coc_cfg.lecoc_fixed_psm_slots = cfg.lecoc_fixed_psm_slots;
+    p_ccb->local_coc_cfg.lecoc_assigned_psm = cfg.lecoc_assigned_psm;
+
     p_ccb->psm = stack::l2cap::get_interface().L2CA_RegisterLECoc(psm, conn.reg_info, security,
                                                                   p_ccb->local_coc_cfg);
     if (p_ccb->psm == 0) {
@@ -295,8 +290,8 @@ uint16_t GAP_ConnOpen(const char* /* p_serv_name */, uint8_t service_id, bool is
 
     /* Check if L2CAP started the connection process */
     if (p_rem_bda && (transport == BT_TRANSPORT_BR_EDR)) {
-      cid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(p_ccb->psm, *p_rem_bda,
-                                                                      security);
+      uint16_t cid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
+              p_ccb->psm, *p_rem_bda, security);
       if (cid != 0) {
         p_ccb->local_cid = cid;
         return p_ccb->gap_handle;
@@ -306,8 +301,8 @@ uint16_t GAP_ConnOpen(const char* /* p_serv_name */, uint8_t service_id, bool is
     }
 
     if (p_rem_bda && (transport == BT_TRANSPORT_LE)) {
-      cid = stack::l2cap::get_interface().L2CA_ConnectLECocReq(p_ccb->psm, *p_rem_bda,
-                                                               &p_ccb->local_coc_cfg, security);
+      uint16_t cid = stack::l2cap::get_interface().L2CA_ConnectLECocReq(
+              p_ccb->psm, *p_rem_bda, &p_ccb->local_coc_cfg, security);
       if (cid != 0) {
         p_ccb->local_cid = cid;
         return p_ccb->gap_handle;
@@ -753,21 +748,11 @@ static void gap_connect_ind(const RawAddress& bd_addr, uint16_t l2cap_cid, uint1
 static void gap_checks_con_flags(tGAP_CCB* p_ccb) {
   /* if all the required con_flags are set, report the OPEN event now */
   if ((p_ccb->con_flags & GAP_CCB_FLAGS_CONN_DONE) == GAP_CCB_FLAGS_CONN_DONE) {
-    tGAP_CB_DATA* cb_data_ptr = nullptr;
-    tGAP_CB_DATA cb_data;
-    uint16_t l2cap_remote_cid;
-    if (com::android::bluetooth::flags::bt_socket_api_l2cap_cid() &&
-        stack::l2cap::get_interface().L2CA_GetRemoteChannelId(p_ccb->local_cid,
-                                                              &l2cap_remote_cid)) {
-      cb_data.l2cap_cids.local_cid = p_ccb->local_cid;
-      cb_data.l2cap_cids.remote_cid = l2cap_remote_cid;
-      cb_data_ptr = &cb_data;
-    }
     stack::l2cap::get_interface().L2CA_GetRemoteChannelId(p_ccb->local_cid, &p_ccb->remote_cid);
     stack::l2cap::get_interface().L2CA_GetAclHandle(p_ccb->local_cid, &p_ccb->acl_handle);
     p_ccb->con_state = GAP_CCB_STATE_CONNECTED;
 
-    p_ccb->p_callback(p_ccb->gap_handle, GAP_EVT_CONN_OPENED, cb_data_ptr);
+    p_ccb->p_callback(p_ccb->gap_handle, GAP_EVT_CONN_OPENED, nullptr);
   }
 }
 
@@ -789,18 +774,19 @@ static void gap_sec_check_complete(tGAP_CCB* p_ccb) {
   gap_checks_con_flags(p_ccb);
 }
 
-static void gap_on_l2cap_error(uint16_t l2cap_cid, uint16_t result) {
+static void gap_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result) {
   tGAP_CCB* p_ccb = gap_find_ccb_by_cid(l2cap_cid);
   if (p_ccb == nullptr) {
     return;
   }
 
-  /* Propagate the l2cap result upward */
-  tGAP_CB_DATA cb_data;
-  cb_data.l2cap_result = to_l2cap_result_code(result);
-
   /* Tell the user if there is a callback */
   if (p_ccb->p_callback) {
+    /* Propagate the l2cap result upward */
+    tGAP_CB_DATA cb_data = {
+            .l2cap_result = result,
+    };
+
     (*p_ccb->p_callback)(p_ccb->gap_handle, GAP_EVT_CONN_CLOSED, &cb_data);
   }
 
@@ -835,7 +821,7 @@ static void gap_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
 
   /* If the connection response contains success status, then */
   /* Transition to the next state and startup the timer.      */
-  if ((result == tL2CAP_CONN::L2CAP_CONN_OK) && (p_ccb->con_state == GAP_CCB_STATE_CONN_SETUP)) {
+  if ((result == tL2CAP_CONN::OK) && (p_ccb->con_state == GAP_CCB_STATE_CONN_SETUP)) {
     if (p_ccb->transport == BT_TRANSPORT_BR_EDR) {
       p_ccb->con_state = GAP_CCB_STATE_CFG_SETUP;
     }
@@ -882,7 +868,7 @@ static void gap_config_ind(uint16_t l2cap_cid, tL2CAP_CFG_INFO* p_cfg) {
     p_ccb->rem_mtu_size = L2CAP_DEFAULT_MTU;
   } else {
     if (p_ccb->cfg.fcr.mode == L2CAP_FCR_ERTM_MODE) {
-      local_mtu_size = BT_DEFAULT_BUFFER_SIZE - sizeof(BT_HDR) - L2CAP_MIN_OFFSET;
+      local_mtu_size = BT_ERTM_BUFFER_SIZE - sizeof(BT_HDR) - L2CAP_MIN_OFFSET;
     } else {
       local_mtu_size = L2CAP_MTU_SIZE;
     }
@@ -1115,7 +1101,7 @@ static void gap_release_ccb(tGAP_CCB* p_ccb) {
   }
 
   /* Free the security record for this PSM */
-  BTM_SecClrServiceByPsm(p_ccb->psm);
+  get_security_client_interface().BTM_SecClrServiceByPsm(p_ccb->psm);
   if (p_ccb->transport == BT_TRANSPORT_BR_EDR) {
     stack::l2cap::get_interface().L2CA_Deregister(p_ccb->psm);
   }

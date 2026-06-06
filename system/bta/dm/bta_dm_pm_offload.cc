@@ -24,25 +24,24 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
+#include <bluetooth/types/string_helpers.h>
 
 #include <cstdint>
 #include <memory>
 
-#include "bta/dm/bta_dm_int.h"
+#include "bluetooth/types/address.h"
 #include "bta/dm/sniff_offload/sniff_offload.h"
 #include "bta/dm/sniff_offload/sniff_offload_config_reader.h"
 #include "bta/dm/sniff_offload/sniff_offload_structs.h"
 #include "bta/dm/sniff_offload/sniff_offload_vsc_sender.h"
 #include "bta/sys/bta_sys.h"
 #include "common/circular_buffer.h"
-#include "common/strings.h"
 #include "hci/controller.h"
 #include "hci/hci_packets.h"
 #include "main/shim/dumpsys.h"
 #include "main/shim/entry.h"
-#include "osi/include/properties.h"
 #include "stack/include/btm_client_interface.h"
-#include "bluetooth/types/address.h"
 
 using namespace bluetooth;
 using namespace bluetooth::shim;
@@ -60,8 +59,6 @@ std::string EpochMillisToString(uint64_t time_ms) {
   return std::format("{}.{:03}", s, time_ms % MillisPerSecond);
 }
 
-}  // namespace
-
 struct SniffOffloadStartedState {
   bool is_started;
   tHCI_STATUS status_code;
@@ -69,10 +66,13 @@ struct SniffOffloadStartedState {
     return std::format("is_started:{} status_code:{}", is_started, status_code);
   }
 };
+
 SniffOffloadStartedState sniff_offload_started_state_ = {
         .is_started = false,
         .status_code = HCI_SUCCESS,
 };
+
+}  // namespace
 
 struct SniffOffloadParametersUpdateEntry {
   tHCI_STATUS status_code;
@@ -122,7 +122,11 @@ private:
                                        uint8_t app_id, const RawAddress& peer_addr) {
     uint16_t acl_handle =
             get_btm_client_interface().peer.BTM_GetHCIConnHandle(peer_addr, BT_TRANSPORT_BR_EDR);
-    sniff_offload_instance_->OnProfileStateChanged(acl_handle, id, app_id, status);
+    if (acl_handle != HCI_INVALID_HANDLE) {
+      sniff_offload_instance_->OnProfileStateChanged(acl_handle, id, app_id, status);
+    } else {
+      log::verbose("Not forwarding status update for BTA_SYS_ID = {} over BLE", id);
+    }
   }
 
   static bool IsSniffOffloadSupported() {
@@ -152,8 +156,8 @@ std::shared_ptr<SniffOffload> BtaDmPmOffload::sniff_offload_instance_;
 // Function to initialize the power management offload.
 void bta_dm_init_pm_offload() {
   // Compose the Sniff Offload
-  uint16_t sniff_offload_update_delay_value =
-          osi_property_get_int32(kPropertySniffOffloadUpdateDelay, kSniffOffloadUpdateDelayValueMs);
+  uint16_t sniff_offload_update_delay_value = bluetooth::os::GetSystemPropertyUint32(
+          kPropertySniffOffloadUpdateDelay, kSniffOffloadUpdateDelayValueMs);
   std::shared_ptr<sniff_offload::SniffOffload> sniff_offload_instance =
           sniff_offload::GetSniffOffloadInstance(
                   &(sniff_offload::getSniffConfigReader()),
@@ -177,11 +181,11 @@ void BtaDmPmOffload::Initialize() {
   }
 
   // Start Sniff Offload
-  uint16_t subrating_max_latency =
-          osi_property_get_int32(kPropertySniffSubratingMaxLatency, kDefaultSubratingMaxLatency);
-  uint16_t subrating_min_remote_timeout = osi_property_get_int32(
+  uint16_t subrating_max_latency = bluetooth::os::GetSystemPropertyUint32(
+          kPropertySniffSubratingMaxLatency, kDefaultSubratingMaxLatency);
+  uint16_t subrating_min_remote_timeout = bluetooth::os::GetSystemPropertyUint32(
           kPropertySniffSubratingMinRemoteTimeout, kDefaultSubratingMinRemoteTimeout);
-  uint16_t subrating_min_local_timeout = osi_property_get_int32(
+  uint16_t subrating_min_local_timeout = bluetooth::os::GetSystemPropertyUint32(
           kPropertySniffSubratingMinLocalTimeout, kDefaultSubratingMinLocalTimeout);
   sniff_offload_instance_->Start(subrating_max_latency, subrating_min_remote_timeout,
                                  subrating_min_local_timeout, true, true, shared_from_this());

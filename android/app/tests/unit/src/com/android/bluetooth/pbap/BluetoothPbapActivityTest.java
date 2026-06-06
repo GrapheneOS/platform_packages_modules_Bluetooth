@@ -25,7 +25,6 @@ import static com.android.bluetooth.pbap.BluetoothPbapActivity.DISMISS_TIMEOUT_D
 import static com.android.bluetooth.pbap.BluetoothPbapActivity.DISMISS_TIMEOUT_DIALOG_DELAY_MS;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,11 +38,11 @@ import android.text.SpannableStringBuilder;
 
 import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -60,7 +59,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Test cases for {@link BluetoothPbapActivity}. */
 @LargeTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapActivityTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -125,7 +124,6 @@ public class BluetoothPbapActivityTest {
         AtomicBoolean finishCalled = new AtomicBoolean(false);
         try (ActivityScenario<BluetoothPbapActivity> activityScenario =
                 ActivityScenario.launch(mIntent)) {
-
             activityScenario.onActivity(
                     activity -> {
                         activity.onPositive();
@@ -198,15 +196,11 @@ public class BluetoothPbapActivityTest {
     public void emptyMethods_doesNotThrowException() throws Exception {
         try (ActivityScenario<BluetoothPbapActivity> activityScenario =
                 ActivityScenario.launch(mIntent)) {
-            try {
-                activityScenario.onActivity(
-                        activity -> {
-                            activity.beforeTextChanged(null, 0, 0, 0);
-                            activity.onTextChanged(null, 0, 0, 0);
-                        });
-            } catch (Exception ex) {
-                assertWithMessage("Exception should not happen!").fail();
-            }
+            activityScenario.onActivity(
+                    activity -> {
+                        activity.beforeTextChanged(null, 0, 0, 0);
+                        activity.onTextChanged(null, 0, 0, 0);
+                    });
         }
     }
 

@@ -16,7 +16,7 @@
 
 #include "bta_hfp_api.h"
 
-#include <android_bluetooth_sysprop.h>
+#include <bluetooth/sysprop.h>
 
 int get_default_hfp_version() {
   return android::sysprop::bluetooth::Hfp::version().value_or(HFP_VERSION_1_7);

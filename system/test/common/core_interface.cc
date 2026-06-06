@@ -23,7 +23,6 @@
 namespace {
 
 static bluetooth::core::EventCallbacks eventCallbacks = {
-        .invoke_adapter_state_changed_cb = invoke_adapter_state_changed_cb,
         .invoke_adapter_properties_cb = invoke_adapter_properties_cb,
         .invoke_remote_device_properties_cb = invoke_remote_device_properties_cb,
         .invoke_device_found_cb = invoke_device_found_cb,
@@ -39,7 +38,7 @@ static bluetooth::core::EventCallbacks eventCallbacks = {
         .invoke_le_test_mode_cb = invoke_le_test_mode_cb,
         .invoke_energy_info_cb = invoke_energy_info_cb,
         .invoke_link_quality_report_cb = invoke_link_quality_report_cb,
-        .invoke_key_missing_cb = invoke_key_missing_cb,
+        .invoke_bond_loss_cb = invoke_bond_loss_cb,
         .invoke_encryption_change_cb = invoke_encryption_change_cb};
 
 // This interface lets us query for configuration properties of the stack that
@@ -100,12 +99,10 @@ struct bluetooth::core::HACK_ProfileInterface HACK_profileInterface = {
 
 void InitializeCoreInterface() {
   static auto mockCoreInterface = MockCoreInterface{};
-  stack_manager_get_interface()->init_stack(&mockCoreInterface);
+  stack_init(&mockCoreInterface);
 }
 
-void CleanCoreInterface() {
-  stack_manager_get_interface()->clean_up_stack([] {});
-}
+void CleanCoreInterface() { stack_cleanup(); }
 
 MockCoreInterface::MockCoreInterface()
     : bluetooth::core::CoreInterface{&eventCallbacks, &mockConfigInterface, &mockMsbcCodecInterface,

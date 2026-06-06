@@ -21,7 +21,7 @@ import static java.util.Objects.requireNonNull;
 import android.bluetooth.BluetoothDevice;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.audio_util.ListItem;
 import com.android.bluetooth.audio_util.Metadata;
 import com.android.bluetooth.audio_util.PlayStatus;
@@ -46,74 +46,74 @@ public class AvrcpNativeInterface {
     }
 
     void init() {
-        d("Init AvrcpNativeInterface");
+        v("Init AvrcpNativeInterface");
         initNative();
     }
 
     void cleanup() {
-        d("Cleanup AvrcpNativeInterface");
+        v("Cleanup AvrcpNativeInterface");
         cleanupNative();
     }
 
     void registerBipServer(int l2capPsm) {
-        d("Register our BIP server at psm=" + l2capPsm);
+        v("Register our BIP server at psm=" + l2capPsm);
         registerBipServerNative(l2capPsm);
     }
 
     void unregisterBipServer() {
-        d("Unregister any BIP server");
+        v("Unregister any BIP server");
         unregisterBipServerNative();
     }
 
     void setBipClientStatus(BluetoothDevice device, boolean connected) {
-        String identityAddress = Utils.getBrEdrAddress(device, mAdapterService);
+        String identityAddress = mAdapterService.getBrEdrAddress(device);
         setBipClientStatusNative(identityAddress, connected);
     }
 
-    Metadata getCurrentSongInfo() {
-        d("getCurrentSongInfo");
-        return mAvrcpService.getCurrentSongInfo();
+    Metadata getSongInfo(String mediaId) {
+        v("getSongInfo: mediaId=" + mediaId);
+        return mAvrcpService.getSongInfo(mediaId);
     }
 
     PlayStatus getPlayStatus() {
-        d("getPlayStatus");
+        v("getPlayStatus");
         return mAvrcpService.getPlayState();
     }
 
     void sendMediaKeyEvent(String bdaddr, int keyEvent, boolean pushed) {
-        d("sendMediaKeyEvent: keyEvent=" + keyEvent + " pushed=" + pushed);
+        v("sendMediaKeyEvent: keyEvent=" + keyEvent + " pushed=" + pushed);
         BluetoothDevice device =
-                mAdapterService.getDeviceFromByte(Utils.getBytesFromAddress(bdaddr));
+                mAdapterService.getDeviceFromByte(Util.getBytesFromAddress(bdaddr));
         mAvrcpService.sendMediaKeyEvent(device, keyEvent, pushed);
     }
 
     String getCurrentMediaId() {
-        d("getCurrentMediaId");
+        v("getCurrentMediaId");
         return mAvrcpService.getCurrentMediaId();
     }
 
     List<Metadata> getNowPlayingList() {
-        d("getNowPlayingList");
+        v("getNowPlayingList");
         return mAvrcpService.getNowPlayingList();
     }
 
     int getCurrentPlayerId() {
-        d("getCurrentPlayerId");
+        v("getCurrentPlayerId");
         return mAvrcpService.getCurrentPlayerId();
     }
 
     List<PlayerInfo> getMediaPlayerList() {
-        d("getMediaPlayerList");
+        v("getMediaPlayerList");
         return mAvrcpService.getMediaPlayerList();
     }
 
     void setBrowsedPlayer(int playerId, String currentPath) {
-        d("setBrowsedPlayer: playerId=" + playerId + ", currentPath= " + currentPath);
+        v("setBrowsedPlayer: playerId=" + playerId + ", currentPath= " + currentPath);
         mAvrcpService.setBrowsedPlayer(playerId, currentPath, this::setBrowsedPlayerResponse);
     }
 
     void setBrowsedPlayerResponse(int playerId, boolean success, String currentPath, int numItems) {
-        d(
+        v(
                 "setBrowsedPlayerResponse: playerId="
                         + playerId
                         + " success="
@@ -126,22 +126,22 @@ public class AvrcpNativeInterface {
     }
 
     int setAddressedPlayer(int playerId) {
-        d("setAddressedPlayer: playerId=" + playerId);
+        v("setAddressedPlayer: playerId=" + playerId);
         return mAvrcpService.setAddressedPlayer(playerId);
     }
 
     void getFolderItemsRequest(int playerId, String mediaId) {
-        d("getFolderItemsRequest: playerId=" + playerId + " mediaId=" + mediaId);
+        v("getFolderItemsRequest: playerId=" + playerId + " mediaId=" + mediaId);
         mAvrcpService.getFolderItems(playerId, mediaId, this::getFolderItemsResponse);
     }
 
     void getFolderItemsResponse(String parentId, List<ListItem> items) {
-        d("getFolderItemsResponse: parentId=" + parentId + " items.size=" + items.size());
+        v("getFolderItemsResponse: parentId=" + parentId + " items.size=" + items.size());
         getFolderItemsResponseNative(parentId, items);
     }
 
     void sendMediaUpdate(boolean metadata, boolean playStatus, boolean queue) {
-        d(
+        v(
                 "sendMediaUpdate: metadata="
                         + metadata
                         + " playStatus="
@@ -152,7 +152,7 @@ public class AvrcpNativeInterface {
     }
 
     void sendFolderUpdate(boolean availablePlayers, boolean addressedPlayers, boolean uids) {
-        d(
+        v(
                 "sendFolderUpdate: availablePlayers="
                         + availablePlayers
                         + " addressedPlayers="
@@ -163,45 +163,45 @@ public class AvrcpNativeInterface {
     }
 
     void playItem(int playerId, boolean nowPlaying, String mediaId) {
-        d("playItem: playerId=" + playerId + " nowPlaying=" + nowPlaying + " mediaId=" + mediaId);
+        v("playItem: playerId=" + playerId + " nowPlaying=" + nowPlaying + " mediaId=" + mediaId);
         mAvrcpService.playItem(playerId, nowPlaying, mediaId);
     }
 
     boolean disconnectDevice(BluetoothDevice device) {
-        String identityAddress = Utils.getBrEdrAddress(device, mAdapterService);
-        d("disconnectDevice: identityAddress=" + identityAddress);
+        String identityAddress = mAdapterService.getBrEdrAddress(device);
+        v("disconnectDevice: identityAddress=" + identityAddress);
         return disconnectDeviceNative(identityAddress);
     }
 
     void setActiveDevice(String bdaddr) {
         BluetoothDevice device =
-                mAdapterService.getDeviceFromByte(Utils.getBytesFromAddress(bdaddr));
-        d("setActiveDevice: device=" + device);
+                mAdapterService.getDeviceFromByte(Util.getBytesFromAddress(bdaddr));
+        v("setActiveDevice: device=" + device);
         mAvrcpService.setActiveDevice(device);
     }
 
     void deviceConnected(String bdaddr, boolean absoluteVolume) {
         BluetoothDevice device =
-                mAdapterService.getDeviceFromByte(Utils.getBytesFromAddress(bdaddr));
-        d("deviceConnected: device=" + device + " absoluteVolume=" + absoluteVolume);
+                mAdapterService.getDeviceFromByte(Util.getBytesFromAddress(bdaddr));
+        v("deviceConnected: device=" + device + " absoluteVolume=" + absoluteVolume);
         mAvrcpService.deviceConnected(device, absoluteVolume);
     }
 
     void deviceDisconnected(String bdaddr) {
         BluetoothDevice device =
-                mAdapterService.getDeviceFromByte(Utils.getBytesFromAddress(bdaddr));
-        d("deviceDisconnected: device=" + device);
+                mAdapterService.getDeviceFromByte(Util.getBytesFromAddress(bdaddr));
+        v("deviceDisconnected: device=" + device);
         mAvrcpService.deviceDisconnected(device);
     }
 
     void sendVolumeChanged(BluetoothDevice device, int volume) {
-        d("sendVolumeChanged: volume=" + volume);
-        String identityAddress = Utils.getBrEdrAddress(device, mAdapterService);
+        v("sendVolumeChanged: volume=" + volume);
+        String identityAddress = mAdapterService.getBrEdrAddress(device);
         sendVolumeChangedNative(identityAddress, volume);
     }
 
     void setVolume(int volume) {
-        d("setVolume: volume=" + volume);
+        v("setVolume: volume=" + volume);
         mAvrcpService.setVolume(volume);
     }
 
@@ -322,7 +322,7 @@ public class AvrcpNativeInterface {
 
     private native void sendPlayerSettingsNative(byte[] attributes, byte[] values);
 
-    private static void d(String msg) {
-        Log.d(TAG, msg);
+    private static void v(String msg) {
+        Log.v(TAG, msg);
     }
 }

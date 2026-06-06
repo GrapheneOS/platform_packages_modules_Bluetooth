@@ -21,36 +21,35 @@ import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothDevice;
 import android.os.Bundle;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.call_audio.sink.DirectCall;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 /** Test cases for {@link HeadsetClientServiceInterface}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HeadsetClientServiceInterfaceTest {
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(AdapterService.class);
 
     @Mock private AdapterService mAdapterService;
     @Mock private HeadsetClientService mHeadsetClientService;
+    @Mock private HeadsetClientStateMachine mHeadsetClientStateMachine;
 
     private static final String TEST_NUMBER = "000-111-2222";
     private static final byte TEST_CODE = 0;
@@ -63,44 +62,31 @@ public class HeadsetClientServiceInterfaceTest {
     }
 
     private final BluetoothDevice mDevice = getTestDevice(54);
-    private final HfpClientCall mTestCall =
-            new HfpClientCall(
-                    mDevice,
-                    /* id= */ 0,
-                    HfpClientCall.CALL_STATE_ACTIVE,
-                    /* number= */ TEST_NUMBER,
-                    /* multiParty= */ false,
-                    /* outgoing= */ false,
-                    /* inBandRing= */ true);
+    private HfpClientCall mTestCall;
 
     private HeadsetClientServiceInterface mServiceInterface;
 
     @Before
     public void setUp() {
+        mTestCall =
+                new HfpClientCall(
+                        mDevice,
+                        /* id= */ 0,
+                        HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* number= */ TEST_NUMBER,
+                        /* multiparty= */ false,
+                        /* outgoing= */ false,
+                        /* inBandRing= */ true,
+                        mHeadsetClientStateMachine);
         mServiceInterface = new HeadsetClientServiceInterface();
     }
 
-    @After
-    public void tearDown() {
-        if (!Flags.adapterServiceProfilesUseOptional()) {
-            HeadsetClientService.setHeadsetClientService(null);
-            assertThat(HeadsetClientService.getHeadsetClientService()).isNull();
-        }
-    }
-
     private void makeHeadsetClientServiceAvailable() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            ExtendedMockito.doReturn(mAdapterService)
-                    .when(() -> AdapterService.deprecatedGetAdapterService());
-            doReturn(Optional.of(mHeadsetClientService))
-                    .when(mAdapterService)
-                    .getHeadsetClientService();
-        } else {
-            when(mHeadsetClientService.isAvailable()).thenReturn(true);
-            HeadsetClientService.setHeadsetClientService(mHeadsetClientService);
-            assertThat(HeadsetClientService.getHeadsetClientService())
-                    .isEqualTo(mHeadsetClientService);
-        }
+        ExtendedMockito.doReturn(mAdapterService)
+                .when(() -> AdapterService.deprecatedGetAdapterService());
+        doReturn(Optional.of(mHeadsetClientService))
+                .when(mAdapterService)
+                .getHeadsetClientService();
     }
 
     @Test
@@ -139,9 +125,9 @@ public class HeadsetClientServiceInterfaceTest {
         assertThat(mServiceInterface.terminateCall(mDevice, mTestCall)).isFalse();
         makeHeadsetClientServiceAvailable();
 
-        doReturn(true).when(mHeadsetClientService).terminateCall(mDevice, mTestCall.getUUID());
+        doReturn(true).when(mHeadsetClientService).terminateCall(mDevice, mTestCall.getUuid());
         assertThat(mServiceInterface.terminateCall(mDevice, mTestCall)).isTrue();
-        doReturn(false).when(mHeadsetClientService).terminateCall(mDevice, mTestCall.getUUID());
+        doReturn(false).when(mHeadsetClientService).terminateCall(mDevice, mTestCall.getUuid());
         assertThat(mServiceInterface.terminateCall(mDevice, mTestCall)).isFalse();
     }
 
@@ -231,12 +217,13 @@ public class HeadsetClientServiceInterfaceTest {
 
     @Test
     public void testGetCurrentCalls() {
-        assertThat(mServiceInterface.getCurrentCalls(mDevice)).isNull();
+        assertThat(mServiceInterface.getCurrentCalls(mDevice)).isEmpty();
         makeHeadsetClientServiceAvailable();
 
         List<HfpClientCall> calls = List.of(mTestCall);
+        List<DirectCall> expected = new ArrayList<DirectCall>(calls);
         doReturn(calls).when(mHeadsetClientService).getCurrentCalls(mDevice);
-        assertThat(mServiceInterface.getCurrentCalls(mDevice)).isEqualTo(calls);
+        assertThat(mServiceInterface.getCurrentCalls(mDevice)).isEqualTo(expected);
     }
 
     @Test

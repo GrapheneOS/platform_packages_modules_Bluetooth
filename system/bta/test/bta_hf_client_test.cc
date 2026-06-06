@@ -22,12 +22,18 @@
 #include <memory>
 
 #include "bta/hf_client/bta_hf_client_int.h"
-#include "test/fake/fake_osi.h"
+#include "osi/fake/fake_osi.h"
+#include "stack/include/port_api.h"
+#include "test/common/mock_functions.h"
+
+extern std::function<bool(RawAddress)> PORT_IsCollisionDetected_Fn;
 
 namespace {
-const RawAddress bdaddr1({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
-const RawAddress bdaddr2({0x66, 0x55, 0x44, 0x33, 0x22, 0x11});
+const RawAddress bdaddr1("11:22:33:44:55:66");
+const RawAddress bdaddr2("66:55:44:33:22:11");
 
+constexpr uint8_t BTA_HF_CLIENT_INIT_ST = 0;
+constexpr uint8_t BTA_HF_CLIENT_OPENING_ST = 1;
 }  // namespace
 
 class BtaHfClientTest : public testing::Test {
@@ -37,6 +43,8 @@ protected:
     // Reset the memory block, this is the state on which the allocate handle
     // would start operating
     bta_hf_client_cb_arr_init();
+    reset_mock_function_count_map();
+    PORT_IsCollisionDetected_Fn = nullptr;
   }
   void TearDown() override {
     // Clean up the collision timers to satisfy the memory checker
@@ -45,6 +53,7 @@ protected:
       alarm_free(bta_hf_client_cb_arr.cb[i].at_cb.resp_timer);
       alarm_free(bta_hf_client_cb_arr.cb[i].at_cb.hold_timer);
     }
+    PORT_IsCollisionDetected_Fn = nullptr;
   }
 
 private:
@@ -97,4 +106,28 @@ TEST_F(BtaHfClientTest, test_allocate_block_diff_device) {
   EXPECT_EQ(true, status);
   EXPECT_GT(p_handle_second, 0);
   EXPECT_NE(p_handle_first, p_handle_second);
+}
+
+// Test collision during start open
+TEST_F(BtaHfClientTest, test_start_open_collision) {
+  uint16_t handle = 0;
+  bool status = bta_hf_client_allocate_handle(bdaddr1, &handle);
+  ASSERT_TRUE(status);
+
+  tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(handle);
+  ASSERT_NE(client_cb, nullptr);
+
+  client_cb->state = BTA_HF_CLIENT_OPENING_ST;
+  client_cb->role = 0; // 0: None, 1: Initiator, 2: Accepter
+  PORT_IsCollisionDetected_Fn = [](RawAddress /* addr */) { return true; };
+
+  tBTA_HF_CLIENT_DATA data;
+  data.hdr.layer_specific = handle;
+  data.api_open.bd_addr = bdaddr1;
+
+  bta_hf_client_start_open(&data);
+
+  EXPECT_EQ(client_cb->state, BTA_HF_CLIENT_INIT_ST);
+  EXPECT_EQ(client_cb->role, 0);
+  EXPECT_EQ(client_cb->p_disc_db, nullptr);
 }

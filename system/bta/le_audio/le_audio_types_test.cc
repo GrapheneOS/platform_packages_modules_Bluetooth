@@ -785,45 +785,6 @@ TEST(CodecSpecTest, test_frame_duration_transition) {
             codec_spec_conf::kLeAudioCodecFrameDur10000us);
 }
 
-TEST(CodecSpecTest, test_channel_count_transition) {
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountNone)),
-            codec_spec_caps::kLeAudioCodecChannelCountNone);
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountSingleChannel)),
-            codec_spec_caps::kLeAudioCodecChannelCountSingleChannel);
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountTwoChannel)),
-            codec_spec_caps::kLeAudioCodecChannelCountTwoChannel);
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountThreeChannel)),
-            codec_spec_caps::kLeAudioCodecChannelCountThreeChannel);
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountFourChannel)),
-            codec_spec_caps::kLeAudioCodecChannelCountFourChannel);
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountFiveChannel)),
-            codec_spec_caps::kLeAudioCodecChannelCountFiveChannel);
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountSixChannel)),
-            codec_spec_caps::kLeAudioCodecChannelCountSixChannel);
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountSevenChannel)),
-            codec_spec_caps::kLeAudioCodecChannelCountSevenChannel);
-  ASSERT_EQ(codec_spec_caps::ChannelCountConfig2Capability(
-                    codec_spec_conf::SingleChannelCountCapability2Config(
-                            codec_spec_caps::kLeAudioCodecChannelCountEightChannel)),
-            codec_spec_caps::kLeAudioCodecChannelCountEightChannel);
-}
-
 TEST(CodecConfigTest, test_lc3_bits_per_sample) {
   types::CodecConfigSetting lc3_codec_config = {
           .id = {.coding_format = types::kLeAudioCodingFormatLC3},
@@ -881,8 +842,6 @@ TEST(CodecConfigTest, test_tmap_and_gmap_target_latency) {
 }
 
 TEST(UtilsTest, test_type_mapping) {
-  com::android::bluetooth::flags::provider_->leaudio_add_opus_hi_res_codec_type(true);
-
   ASSERT_EQ(utils::translateToBtLeAudioCodecConfigSampleRate(
                     LeAudioCodecConfiguration::kSampleRate384000),
             LE_AUDIO_SAMPLE_RATE_INDEX_384000HZ);
@@ -953,4 +912,18 @@ TEST(UtilsTest, test_type_mapping) {
 }
 
 }  // namespace types
+
+TEST(StreamParametersTest, test_clear) {
+  stream_parameters params;
+  params.audio_channel_allocation = 0x03;
+  params.num_of_channels = 2;
+  params.num_of_devices = 1;
+
+  params.clear();
+
+  EXPECT_EQ(params.audio_channel_allocation, 0u);
+  EXPECT_EQ(params.num_of_channels, 0);
+  EXPECT_EQ(params.num_of_devices, 0);
+}
+
 }  // namespace bluetooth::le_audio

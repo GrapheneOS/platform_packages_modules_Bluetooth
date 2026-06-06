@@ -10,10 +10,30 @@ flag {
 }
 
 flag {
-    name: "send_opp_device_picker_extra_intent"
+    name: "fix_opp_batch_cancel_issues"
     namespace: "bluetooth"
-    description: "Send the original intent when opening Bluetooth device picker"
-    bug: "397852103"
+    description: "Fixes issues when canceling multi-file transfer (batch)"
+    bug: "501276061"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "opp_wait_for_thread_termination"
+    namespace: "bluetooth"
+    description: "Wait for the thread to terminate before reporting share completion"
+    bug: "503661624"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "opp_fix_stuck_notification"
+    namespace: "bluetooth"
+    description: "Fixes stuck notification when rejecting incoming file both from notification and activity"
+    bug: "505949255"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

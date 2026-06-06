@@ -50,6 +50,7 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.HashMap;
@@ -154,8 +155,6 @@ class BluetoothOppNotification {
     private static final String NOTIFICATION_GROUP_KEY_INCOMING_FILE_CONFIRM =
             "INCOMING_FILE_CONFIRM";
 
-    private boolean mUpdateCompleteNotification = true;
-
     private ContentResolver mContentResolver = null;
 
     /** This inner class is used to describe some properties for one transfer. */
@@ -257,17 +256,35 @@ class BluetoothOppNotification {
                 }
                 mPendingUpdate = 0;
             }
-            updateActiveNotification();
+            boolean hasActive = updateActiveNotification();
             updateCompletedNotification();
-            updateIncomingFileConfirmNotification();
+            boolean hasPending = updateIncomingFileConfirmNotification();
+
+            if (Flags.oppFixStuckNotification() && !hasActive && !hasPending) {
+                synchronized (BluetoothOppNotification.this) {
+                    if (mPendingUpdate == 0) {
+                        Log.v(
+                                TAG,
+                                "No active or pending transfers. Canceling progress"
+                                        + " notification.");
+                        mNotificationMgr.cancel(NOTIFICATION_ID_PROGRESS);
+                    }
+                }
+            }
+
             synchronized (BluetoothOppNotification.this) {
                 mUpdateNotificationThread = null;
             }
         }
     }
 
+    /**
+     * Update notifications for active transfers.
+     *
+     * @return true if there are active transfers being notified, false otherwise.
+     */
     @VisibleForTesting
-    void updateActiveNotification() {
+    boolean updateActiveNotification() {
         // Active transfers
         Cursor cursor =
                 BluetoothMethodProxy.getInstance()
@@ -279,17 +296,8 @@ class BluetoothOppNotification {
                                 null,
                                 BluetoothShare._ID);
         if (cursor == null) {
-            return;
+            return false;
         }
-
-        // If there is active transfers, then no need to update completed transfer
-        // notifications
-        if (cursor.getCount() > 0) {
-            mUpdateCompleteNotification = false;
-        } else {
-            mUpdateCompleteNotification = true;
-        }
-        Log.v(TAG, "mUpdateCompleteNotification = " + mUpdateCompleteNotification);
 
         // Collate the notifications
         final int timestampIndex = cursor.getColumnIndexOrThrow(BluetoothShare.TIMESTAMP);
@@ -351,7 +359,14 @@ class BluetoothOppNotification {
                                 + item.totalTotal);
             }
         }
+        int activeCount = cursor.getCount();
         cursor.close();
+
+        if (Flags.fixOppBatchCancelIssues() && !Flags.oppFixStuckNotification()) {
+            if (activeCount == 0) {
+                mNotificationMgr.cancel(NOTIFICATION_ID_PROGRESS);
+            }
+        }
 
         // Add the notifications
         for (NotificationItem item : mNotifications.values()) {
@@ -403,6 +418,7 @@ class BluetoothOppNotification {
             b.setGroup(NOTIFICATION_GROUP_KEY_PROGRESS);
             mNotificationMgr.notify(NOTIFICATION_ID_PROGRESS, b.build());
         }
+        return !mNotifications.isEmpty();
     }
 
     @VisibleForTesting
@@ -571,8 +587,13 @@ class BluetoothOppNotification {
         }
     }
 
+    /**
+     * Update notifications for incoming file confirmation requests.
+     *
+     * @return true if there are pending confirmation requests being notified, false otherwise.
+     */
     @VisibleForTesting
-    void updateIncomingFileConfirmNotification() {
+    boolean updateIncomingFileConfirmNotification() {
         Cursor cursor =
                 BluetoothMethodProxy.getInstance()
                         .contentResolverQuery(
@@ -584,8 +605,10 @@ class BluetoothOppNotification {
                                 BluetoothShare._ID);
 
         if (cursor == null) {
-            return;
+            return false;
         }
+
+        boolean hasPending = cursor.getCount() > 0;
 
         for (cursor.moveToFirst(); !cursor.isAfterLast(); cursor.moveToNext()) {
             BluetoothOppTransferInfo info = new BluetoothOppTransferInfo();
@@ -701,6 +724,7 @@ class BluetoothOppNotification {
             mNotificationMgr.notify(NOTIFICATION_ID_PROGRESS, builder.build());
         }
         cursor.close();
+        return hasPending;
     }
 
     void cancelOppNotifications() {

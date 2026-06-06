@@ -16,7 +16,7 @@
 
 #include "get_folder_items.h"
 
-#include <base/sys_byteorder.h>
+#include <bit>
 
 #include "internal_include/bt_trace.h"
 
@@ -81,9 +81,9 @@ bool GetFolderItemsResponseBuilder::Serialize(const std::shared_ptr<::bluetooth:
     return true;
   }
 
-  AddPayloadOctets2(pkt, base::ByteSwap(uid_counter_));
+  AddPayloadOctets2(pkt, std::byteswap(uid_counter_));
   uint16_t num_items = items_.size();
-  AddPayloadOctets2(pkt, base::ByteSwap(num_items));
+  AddPayloadOctets2(pkt, std::byteswap(num_items));
 
   for (const auto& item : items_) {
     PushMediaListItem(pkt, item);
@@ -146,8 +146,8 @@ void GetFolderItemsResponseBuilder::PushMediaPlayerItem(
         const std::shared_ptr<::bluetooth::Packet>& pkt, const MediaPlayerItem& item) {
   AddPayloadOctets1(pkt, 0x01);  // Media Player Item
   uint16_t item_len = item.size() - 3;
-  AddPayloadOctets2(pkt, base::ByteSwap(item_len));  // Item length
-  AddPayloadOctets2(pkt, base::ByteSwap(item.id_));  // Player ID
+  AddPayloadOctets2(pkt, std::byteswap(item_len));  // Item length
+  AddPayloadOctets2(pkt, std::byteswap(item.id_));  // Player ID
   AddPayloadOctets1(pkt, 0x01);                      // Player Type
   AddPayloadOctets4(pkt, 0x00000000);                // Player Subtype
   AddPayloadOctets1(pkt, item.state_);               // Player Play Status
@@ -175,9 +175,9 @@ void GetFolderItemsResponseBuilder::PushMediaPlayerItem(
   AddPayloadOctets1(pkt, 0x00);
   AddPayloadOctets1(pkt, 0x00);
 
-  AddPayloadOctets2(pkt, base::ByteSwap((uint16_t)0x006a));
+  AddPayloadOctets2(pkt, std::byteswap((uint16_t)0x006a));
   uint16_t name_len = item.name_.size();
-  AddPayloadOctets2(pkt, base::ByteSwap(name_len));
+  AddPayloadOctets2(pkt, std::byteswap(name_len));
 
   for (const uint8_t byte : item.name_) {
     AddPayloadOctets1(pkt, byte);
@@ -188,14 +188,14 @@ void GetFolderItemsResponseBuilder::PushFolderItem(const std::shared_ptr<::bluet
                                                    const FolderItem& item) {
   AddPayloadOctets1(pkt, 0x02);  // Folder Item
   uint16_t item_len = item.size() - 3;
-  AddPayloadOctets2(pkt, base::ByteSwap(item_len));
-  AddPayloadOctets8(pkt, base::ByteSwap(item.uid_));
+  AddPayloadOctets2(pkt, std::byteswap(item_len));
+  AddPayloadOctets8(pkt, std::byteswap(item.uid_));
   AddPayloadOctets1(pkt, item.folder_type_);
   AddPayloadOctets1(pkt, item.is_playable_ ? 0x01 : 0x00);
   AddPayloadOctets2(pkt,
-                    base::ByteSwap((uint16_t)0x006a));  // UTF-8 Character Set
+                    std::byteswap((uint16_t)0x006a));  // UTF-8 Character Set
   uint16_t name_len = item.name_.size();
-  AddPayloadOctets2(pkt, base::ByteSwap(name_len));
+  AddPayloadOctets2(pkt, std::byteswap(name_len));
   for (const uint8_t byte : item.name_) {
     AddPayloadOctets1(pkt, byte);
   }
@@ -205,27 +205,27 @@ void GetFolderItemsResponseBuilder::PushMediaElementItem(
         const std::shared_ptr<::bluetooth::Packet>& pkt, const MediaElementItem& item) {
   AddPayloadOctets1(pkt, 0x03);  // Media Element Item
   uint16_t item_len = item.size() - 3;
-  AddPayloadOctets2(pkt, base::ByteSwap(item_len));
-  AddPayloadOctets8(pkt, base::ByteSwap(item.uid_));
+  AddPayloadOctets2(pkt, std::byteswap(item_len));
+  AddPayloadOctets8(pkt, std::byteswap(item.uid_));
   AddPayloadOctets1(pkt, 0x00);  // Media Type Audio
   AddPayloadOctets2(pkt,
-                    base::ByteSwap((uint16_t)0x006a));  // UTF-8 Character Set
+                    std::byteswap((uint16_t)0x006a));  // UTF-8 Character Set
   uint16_t name_len = item.name_.size();
-  AddPayloadOctets2(pkt, base::ByteSwap(name_len));
+  AddPayloadOctets2(pkt, std::byteswap(name_len));
   for (const uint8_t byte : item.name_) {
     AddPayloadOctets1(pkt, byte);
   }
 
   AddPayloadOctets1(pkt, (uint8_t)item.attributes_.size());
   for (const auto& entry : item.attributes_) {
-    AddPayloadOctets4(pkt, base::ByteSwap((uint32_t)entry.attribute()));
+    AddPayloadOctets4(pkt, std::byteswap((uint32_t)entry.attribute()));
     AddPayloadOctets2(pkt,
-                      base::ByteSwap((uint16_t)0x006a));  // UTF-8 Character Set
+                      std::byteswap((uint16_t)0x006a));  // UTF-8 Character Set
 
     std::string attr_val = entry.value();
     uint16_t attr_len = attr_val.size();
 
-    AddPayloadOctets2(pkt, base::ByteSwap(attr_len));
+    AddPayloadOctets2(pkt, std::byteswap(attr_len));
     for (const uint8_t byte : attr_val) {
       AddPayloadOctets1(pkt, byte);
     }
@@ -333,8 +333,8 @@ bool GetFolderItemsRequestBuilder::Serialize(const std::shared_ptr<::bluetooth::
   BrowsePacketBuilder::PushHeader(pkt, size() - BrowsePacket::kMinSize());
 
   AddPayloadOctets1(pkt, static_cast<uint8_t>(scope_));
-  AddPayloadOctets4(pkt, base::ByteSwap(start_item_));
-  AddPayloadOctets4(pkt, base::ByteSwap(end_item_));
+  AddPayloadOctets4(pkt, std::byteswap(start_item_));
+  AddPayloadOctets4(pkt, std::byteswap(end_item_));
 
   if (requested_attrs_.size() == 0) {
     // 0xFF is the value to signify that there are no attributes requested.
@@ -344,7 +344,7 @@ bool GetFolderItemsRequestBuilder::Serialize(const std::shared_ptr<::bluetooth::
 
   AddPayloadOctets1(pkt, requested_attrs_.size());
   for (const auto& attr : requested_attrs_) {
-    AddPayloadOctets4(pkt, base::ByteSwap(static_cast<uint32_t>(attr)));
+    AddPayloadOctets4(pkt, std::byteswap(static_cast<uint32_t>(attr)));
   }
   return true;
 }

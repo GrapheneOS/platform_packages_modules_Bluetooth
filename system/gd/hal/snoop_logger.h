@@ -27,12 +27,13 @@
 
 #include "common/circular_buffer.h"
 #include "hal/hci_hal.h"
+#include "hal/snoop_logger_file.h"
 #include "hal/snoop_logger_socket_interface.h"
 #include "hal/snoop_logger_socket_thread.h"
 #include "hal/syscall_wrapper_impl.h"
 #include "hci/hci_packets.h"
-#include "os/repeating_alarm.h"
 #include "os/handler.h"
+#include "os/repeating_alarm.h"
 
 namespace bluetooth {
 namespace hal {
@@ -146,8 +147,7 @@ public:
   static const std::string kBtSnoopMaxPacketsPerFileProperty;
   static const std::string kRoBuildType;
   static const std::string kBtSnoopLogModeProperty;
-  static const std::string kBtSnoopLogPersists;
-  static const std::string kBtSnoopDefaultLogModeProperty;
+  static const std::string kBtSnoopSocketEnabledProperty;
   static const std::string kBtSnoopLogFilterHeadersProperty;
   static const std::string kBtSnoopLogFilterProfileA2dpProperty;
   static const std::string kBtSnoopLogFilterProfileMapModeProperty;
@@ -176,16 +176,6 @@ public:
           {kBtSnoopLogFilterProfilePbapModeProperty, kBtSnoopLogFilterProfileModeDisabled},
           {kBtSnoopLogFilterProfileMapModeProperty, kBtSnoopLogFilterProfileModeDisabled}};
 
-  // Put in header for test
-  struct PacketHeaderType {
-    uint32_t length_original;
-    uint32_t length_captured;
-    uint32_t flags;
-    uint32_t dropped_packets;
-    uint64_t timestamp;
-    uint8_t type;
-  } __attribute__((__packed__));
-
   // Struct for caching info about L2CAP Media Channel
   struct A2dpMediaChannel {
     uint16_t conn_handle;
@@ -210,9 +200,6 @@ public:
   // Returns whether the soc manufacturer is Qualcomm
   // Changes to this value is only effective after restarting Bluetooth
   static bool IsQualcommDebugLogEnabled();
-
-  // Returns whether snoop log persists even after restarting Bluetooth
-  static bool IsBtSnoopLogPersisted();
 
   // Has to be defined from 1 to 4 per btsnoop format
   enum PacketType {
@@ -267,12 +254,8 @@ public:
   // L2CAP channel is closed.
   void SetL2capChannelClose(uint16_t handle, uint16_t local_cid, uint16_t remote_cid);
 
-  void RegisterSocket(SnoopLoggerSocketInterface* socket);
-
   // Dump the contents of the snooz buffer to a file.
   void DumpSnoozLogToFile();
-
-  SnoopLoggerSocketThread const* GetSocketThread() { return snoop_logger_socket_thread_.get(); }
 
 protected:
   // Packet type length
@@ -283,15 +266,12 @@ protected:
   // Max packet data size when headersfiltered option enabled
   static const size_t MAX_HCI_ACL_LEN;
 
-  SnoopLogger(os::Handler* handler, std::string snoop_log_path, std::string snooz_log_path,
-              size_t max_packets_per_file, size_t max_packets_per_buffer,
-              const std::string& btsnoop_mode, bool qualcomm_debug_log_enabled,
-              const std::chrono::milliseconds snooz_log_life_time,
-              const std::chrono::milliseconds snooz_log_delete_alarm_interval,
-              bool snoop_log_persists, int port = SnoopLoggerSocket::kDefaultPort);
+  SnoopLogger(os::Handler* handler, std::unique_ptr<SnoopLoggerSocketInterface> socket,
+              std::string snoop_dir_path, size_t max_packets_per_file,
+              size_t max_packets_per_buffer, const std::string& btsnoop_mode,
+              bool qualcomm_debug_log_enabled, const std::chrono::milliseconds snooz_log_life_time,
+              const std::chrono::milliseconds snooz_log_delete_alarm_interval);
 
-  void CloseCurrentSnoopLogFile();
-  void OpenNextSnoopLogFile();
   // Enable filters according to their sysprops
   void EnableFilters();
   // Disable all filters
@@ -319,9 +299,7 @@ protected:
                                    bluetooth::hal::ProfilesFilter& filters, bool is_received,
                                    uint16_t l2cap_channel, uint32_t& offset, uint32_t total_length);
   void FilterCapturedPacket(HciPacket& packet, Direction direction, PacketType type,
-                            uint32_t& length, PacketHeaderType header);
-
-  std::unique_ptr<SnoopLoggerSocketThread> snoop_logger_socket_thread_;
+                            uint32_t& length, SnoopLoggerFile::PacketHeaderType header);
 
 #ifdef __ANDROID__
   void LogTracePoint(const HciPacket& packet, Direction direction, PacketType type);
@@ -330,21 +308,19 @@ protected:
 private:
   os::Handler* handler_;
   std::string btsnoop_mode_;
-  std::string snoop_log_path_;
-  std::string snooz_log_path_;
-  std::ofstream btsnoop_ostream_;
-  size_t max_packets_per_file_;
+  std::string snooz_dir_path_;
   common::CircularBuffer<std::string> btsnooz_buffer_;
   bool qualcomm_debug_log_enabled_ = false;
-  size_t packet_counter_ = 0;
   mutable std::recursive_mutex file_mutex_;
   std::unique_ptr<os::RepeatingAlarm> alarm_;
   std::chrono::milliseconds snooz_log_life_time_;
   std::chrono::milliseconds snooz_log_delete_alarm_interval_;
-  SnoopLoggerSocketInterface* socket_;
-  SyscallWrapperImpl syscall_if;
-  bool snoop_log_persists = false;
-  int port_ = SnoopLoggerSocket::kDefaultPort;
+
+  std::unique_ptr<SnoopLoggerFile> btsnoop_file_;
+  std::unique_ptr<SnoopLoggerSocketInterface> btsnoop_socket_;
+
+  void CaptureImpl(HciPacket packet, Direction direction, PacketType type,
+                   std::chrono::system_clock::time_point timestamp_us);
 
   friend class SnoopLoggerTest;
 };

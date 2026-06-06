@@ -34,6 +34,8 @@ TEST(RegisterNotificationRequestTest, getterTest) {
 
   ASSERT_EQ(test_packet->GetEventRegistered(), Event::PLAYBACK_STATUS_CHANGED);
   ASSERT_EQ(test_packet->GetInterval(), 5u);
+  // GetLength() should return the parameter length from the packet header.
+  ASSERT_EQ(test_packet->GetLength(), 5u);
 }
 
 TEST(RegisterNotificationRequestTest, validTest) {
@@ -87,7 +89,7 @@ TEST(RegisterNotificationResponseTest, invalidTest) {
 
   auto wrong_ctype = interim_volume_changed_notification;
   wrong_ctype[0] = 0x00;
-  test_packet = TestRegNotifRspPacket::Make(short_packet);
+  test_packet = TestRegNotifRspPacket::Make(wrong_ctype);
   ASSERT_FALSE(test_packet->IsValid());
 }
 

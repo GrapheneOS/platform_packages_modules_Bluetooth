@@ -40,11 +40,11 @@ import android.bluetooth.BluetoothGattService;
 import android.os.Looper;
 import android.util.Pair;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.rule.ServiceTestRule;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import com.google.common.primitives.Bytes;
@@ -67,7 +67,7 @@ import java.util.UUID;
 
 /** Test cases for {@link TbsGatt}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class TbsGattTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
     @Rule public final ServiceTestRule mServiceRule = new ServiceTestRule();
@@ -86,7 +86,6 @@ public class TbsGattTest {
     private List<String> mCurrentUriSchemes;
     private String mCurrentProviderName;
     private int mCurrentTechnology;
-
     private TbsGatt mTbsGatt;
 
     @Before
@@ -843,6 +842,78 @@ public class TbsGattTest {
     }
 
     @Test
+    public void testSetSilentModeFlag() {
+        prepareDefaultService();
+        BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
+        configureNotifications(mFirstDevice, characteristic, true);
+
+        byte[] valueBytes = new byte[2];
+
+        int statusFlagValue = TbsGatt.STATUS_FLAG_SILENT_MODE_ENABLED;
+        valueBytes[0] = (byte) (statusFlagValue & 0xFF);
+        valueBytes[1] = (byte) ((statusFlagValue >> 8) & 0xFF);
+
+        mTbsGatt.setSilentModeFlag();
+        verify(mGattServer)
+                .notifyCharacteristicChanged(
+                        eq(mFirstDevice), eq(characteristic), eq(false), eq(valueBytes));
+    }
+
+    @Test
+    public void testClearSilentModeFlag() {
+        prepareDefaultService();
+        BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
+        configureNotifications(mFirstDevice, characteristic, true);
+
+        byte[] valueBytes = new byte[2];
+
+        int statusFlagValue = 0;
+        valueBytes[0] = (byte) (statusFlagValue & 0xFF);
+        valueBytes[1] = (byte) ((statusFlagValue >> 8) & 0xFF);
+
+        mTbsGatt.clearSilentModeFlag();
+        verify(mGattServer)
+                .notifyCharacteristicChanged(
+                        eq(mFirstDevice), eq(characteristic), eq(false), eq(valueBytes));
+    }
+
+    @Test
+    public void testSetInbandRingtoneFlag() {
+        prepareDefaultService();
+        BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
+        configureNotifications(mFirstDevice, characteristic, true);
+
+        byte[] valueBytes = new byte[2];
+
+        int statusFlagValue = TbsGatt.STATUS_FLAG_INBAND_RINGTONE_ENABLED;
+        valueBytes[0] = (byte) (statusFlagValue & 0xFF);
+        valueBytes[1] = (byte) ((statusFlagValue >> 8) & 0xFF);
+
+        mTbsGatt.setInbandRingtoneFlag(mFirstDevice);
+        verify(mGattServer)
+                .notifyCharacteristicChanged(
+                        eq(mFirstDevice), eq(characteristic), eq(false), eq(valueBytes));
+    }
+
+    @Test
+    public void testClearInbandRingtoneFlag() {
+        prepareDefaultService();
+        BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
+        configureNotifications(mFirstDevice, characteristic, true);
+
+        byte[] valueBytes = new byte[2];
+
+        int statusFlagValue = 0;
+        valueBytes[0] = (byte) (statusFlagValue & 0xFF);
+        valueBytes[1] = (byte) ((statusFlagValue >> 8) & 0xFF);
+
+        mTbsGatt.clearInbandRingtoneFlag(mFirstDevice);
+        verify(mGattServer)
+                .notifyCharacteristicChanged(
+                        eq(mFirstDevice), eq(characteristic), eq(false), eq(valueBytes));
+    }
+
+    @Test
     public void testHandleIsInbandRingtoneEnabled() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
@@ -1295,5 +1366,19 @@ public class TbsGattTest {
                 mFirstDevice, 1, descriptor, false, true, 0, value);
 
         verify(mService, never()).onDeviceUnauthorized(eq(mFirstDevice));
+    }
+
+    @Test
+    public void testRestoreCccValuesForStoredDevices_handleNullService() {
+        prepareDefaultService();
+        reset(mGattServer); // Reset mock counts for the main part of the test
+
+        doReturn(null).when(mGattServer).getService(TbsGatt.UUID_GTBS);
+
+        mTbsGatt.mGattServerCallback.onServiceAdded(BluetoothGatt.GATT_SUCCESS, null);
+
+        verify(mGattServer).getService(TbsGatt.UUID_GTBS);
+        verify(mAdapterService, never()).getBondedDevices();
+        verify(mAdapterService, never()).getMetadata(any(), eq(BluetoothDevice.METADATA_GTBS_CCCD));
     }
 }

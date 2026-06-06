@@ -16,8 +16,7 @@
 
 package com.android.bluetooth.pbap;
 
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.Editor;
@@ -36,8 +35,7 @@ import android.provider.ContactsContract.RawContactsEntity;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.vcard.VCardComposer;
 import com.android.vcard.VCardConfig;
@@ -51,7 +49,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
-// Next tag value for ContentProfileErrorReportUtils.report(): 4
 class BluetoothPbapUtils {
     private static final String TAG = BluetoothPbapUtils.class.getSimpleName();
 
@@ -174,7 +171,21 @@ class BluetoothPbapUtils {
                 vType |= VCardConfig.FLAG_REFRAIN_EVENTS_EXPORT;
             }
         }
+
         return new VCardComposer(ctx, vType, true);
+    }
+
+    static boolean shouldAttemptHighResPhoto(final Context ctx) {
+        if (!Flags.increaseContactImageResolution()) {
+            return false;
+        }
+
+        ActivityManager am = ctx.getSystemService(ActivityManager.class);
+        if (am != null && am.isLowRamDevice()) {
+            return false;
+        }
+
+        return true;
     }
 
     public static synchronized String getProfileName(Context context) {
@@ -215,18 +226,8 @@ class BluetoothPbapUtils {
                         TAG,
                         "Unable to create profile vcard. Error initializing composer: "
                                 + composer.getErrorReason());
-                ContentProfileErrorReportUtils.report(
-                        BluetoothProfile.PBAP,
-                        BluetoothProtoEnums.BLUETOOTH_PBAP_UTILS,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                        0);
             }
         } catch (Throwable t) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.PBAP,
-                    BluetoothProtoEnums.BLUETOOTH_PBAP_UTILS,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    1);
             Log.e(TAG, "Unable to create profile vcard.", t);
         }
         if (composer != null) {
@@ -258,6 +259,11 @@ class BluetoothPbapUtils {
                         + dbIdentifier);
     }
 
+    static void clearCache() {
+        sContactDataset.clear();
+        sContactSet.clear();
+    }
+
     /* fetchPbapParams() loads preserved value of Database Identifiers and folder
      * version counters. Servers using a database identifier 0 or regenerating
      * one at each connection will not benefit from the resulting performance and
@@ -285,6 +291,7 @@ class BluetoothPbapUtils {
             sTotalContacts = 0;
             return;
         }
+        Log.d(TAG, "loadAllContacts sTotalContacts = " + sTotalContacts);
         handler.sendMessage(handler.obtainMessage(BluetoothPbapService.CONTACTS_LOADED));
     }
 
@@ -428,12 +435,6 @@ class BluetoothPbapUtils {
                 ContactData currentContactData = sContactDataset.get(contact);
                 if (currentContactData == null) {
                     Log.e(TAG, "Null contact in the updateList: " + contact);
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.PBAP,
-                            BluetoothProtoEnums.BLUETOOTH_PBAP_UTILS,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                            2);
                     continue;
                 }
 
@@ -541,12 +542,6 @@ class BluetoothPbapUtils {
             while (c.moveToNext()) {
                 if (c.isNull(indexCId)) {
                     Log.w(TAG, "_id column is null. Row was deleted during iteration, skipping");
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.PBAP,
-                            BluetoothProtoEnums.BLUETOOTH_PBAP_UTILS,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                            3);
                     continue;
                 }
                 String contactId = c.getString(indexCId);

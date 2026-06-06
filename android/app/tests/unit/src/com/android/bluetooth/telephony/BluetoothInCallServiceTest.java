@@ -41,6 +41,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothLeCall;
+import android.bluetooth.State;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -61,7 +63,6 @@ import android.telephony.PhoneNumberUtils;
 import android.telephony.TelephonyManager;
 import android.util.Log;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -70,9 +71,9 @@ import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.tbs.TbsService;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -88,7 +89,7 @@ import java.util.UUID;
 
 /** Tests for {@link BluetoothInCallService} */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothInCallServiceTest {
     private static final String TAG = BluetoothInCallServiceTest.class.getSimpleName();
 
@@ -128,17 +129,10 @@ public class BluetoothInCallServiceTest {
 
     @Before
     public void setUp() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            ExtendedMockito.doReturn(mAdapterService)
-                    .when(() -> AdapterService.deprecatedGetAdapterService());
-            doReturn(Optional.of(mTbsService)).when(mAdapterService).getTbsService();
-            doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
-        } else {
-            doReturn(true).when(mTbsService).isAvailable();
-            TbsService.setTbsService(mTbsService);
-            doReturn(true).when(mHeadsetService).isAvailable();
-            HeadsetService.setHeadsetService(mHeadsetService);
-        }
+        ExtendedMockito.doReturn(mAdapterService)
+                .when(() -> AdapterService.deprecatedGetAdapterService());
+        doReturn(Optional.of(mTbsService)).when(mAdapterService).getTbsService();
+        doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(true).when(mCallInfo).isNullCall(null);
         doReturn(false).when(mCallInfo).isNullCall(notNull());
 
@@ -149,18 +143,9 @@ public class BluetoothInCallServiceTest {
         mBluetoothInCallService.onCreate();
     }
 
-    @After
-    public void tearDown() {
-        if (!Flags.adapterServiceProfilesUseOptional()) {
-            TbsService.setTbsService(null);
-            HeadsetService.setHeadsetService(null);
-        }
-    }
-
     @Test
     public void onCreate_registerBearer_whenTbsServiceIsNull_doesNothing() {
         clearInvocations(mTbsService);
-        TbsService.setTbsService(null);
 
         Context spiedContext = spy(new ContextWrapper(mContext));
         mockGetSystemService(spiedContext, TelephonyManager.class, mTelephonyManager);
@@ -181,7 +166,6 @@ public class BluetoothInCallServiceTest {
     @Test
     public void onCreate_registerBearer_whenTbsServiceIsPresent_callsRegisterBearer() {
         clearInvocations(mTbsService);
-        TbsService.setTbsService(mTbsService);
 
         PhoneAccount fakePhoneAccount = makeQuickAccount("id0", TEST_ACCOUNT_INDEX);
         doReturn(fakePhoneAccount).when(mCallInfo).getBestPhoneAccount();
@@ -976,7 +960,6 @@ public class BluetoothInCallServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NON_CONFERENCE_CALL_HANGUP)
     public void endActiveCallWhenConferenceCallInHoldState() {
         doReturn("").when(mTelephonyManager).getNetworkCountryIso();
 
@@ -1045,9 +1028,7 @@ public class BluetoothInCallServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MERGE_CALL_WITH_HELD_CONFERENCE)
     public void mergeActiveCallWithConferenceCall() {
-
         List<BluetoothCall> calls = new ArrayList<>();
         // Call 1 active call is added
         BluetoothCall activeCall_1 = createActiveCall(UUID.randomUUID());
@@ -1091,7 +1072,6 @@ public class BluetoothInCallServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MAINTAIN_CALL_INDEX_AFTER_CONFERENCE)
     public void conferenceLastCallIndexIsMaintained() throws Exception {
         doReturn("").when(mTelephonyManager).getNetworkCountryIso();
 
@@ -1266,6 +1246,15 @@ public class BluetoothInCallServiceTest {
     }
 
     @Test
+    public void processChldTypeReleaseHeld_noRingingOrHeldCall_returnsTrue() {
+        boolean didProcess =
+                mBluetoothInCallService.processChld(mHeadsetService, CHLD_TYPE_RELEASEHELD);
+
+        // The method should return true even if no action was taken.
+        assertThat(didProcess).isTrue();
+    }
+
+    @Test
     public void processChldReleaseActiveRinging() {
         BluetoothCall activeCall = createActiveCall(UUID.randomUUID());
         BluetoothCall ringingCall = createRingingCall(UUID.randomUUID());
@@ -1331,9 +1320,18 @@ public class BluetoothInCallServiceTest {
     }
 
     @Test
+    public void processChldHoldActiveAcceptHeld_noActionableCall_returnsTrue() {
+        boolean didProcess =
+                mBluetoothInCallService.processChld(
+                        mHeadsetService, CHLD_TYPE_HOLDACTIVE_ACCEPTHELD);
+
+        // The method should return true even if no action was taken.
+        assertThat(didProcess).isTrue();
+    }
+
+    @Test
     @RequiresFlagsEnabled(Flags.FLAG_HOLD_CONFERENCE_CALL_FROM_REMOTE)
     public void processChldHoldActiveConfCall() {
-
         BluetoothCall parentCall = createActiveCall(UUID.randomUUID());
         BluetoothCall childCall = createActiveCall(UUID.randomUUID());
         doReturn(List.of(parentCall, childCall)).when(mCallInfo).getBluetoothCalls();
@@ -1394,6 +1392,15 @@ public class BluetoothInCallServiceTest {
                 mBluetoothInCallService.processChld(mHeadsetService, CHLD_TYPE_ADDHELDTOCONF);
 
         verify(activeCall).conference(conferenceableCall);
+        assertThat(didProcess).isTrue();
+    }
+
+    @Test
+    public void processChldAddHeldToConf_noActiveCall_returnsTrue() {
+        boolean didProcess =
+                mBluetoothInCallService.processChld(mHeadsetService, CHLD_TYPE_ADDHELDTOCONF);
+
+        // The method should return true even if no action was taken.
         assertThat(didProcess).isTrue();
     }
 
@@ -1831,7 +1838,7 @@ public class BluetoothInCallServiceTest {
         doReturn(Uri.parse("tel:5550000")).when(ringingCall).getHandle();
 
         Intent intent = new Intent(BluetoothAdapter.ACTION_STATE_CHANGED);
-        intent.putExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_ON);
+        intent.putExtra(BluetoothAdapter.EXTRA_STATE, State.ON);
         mBluetoothInCallService.mBluetoothAdapterReceiver =
                 mBluetoothInCallService.new BluetoothAdapterReceiver();
         mBluetoothInCallService.mBluetoothAdapterReceiver.onReceive(
@@ -2085,6 +2092,23 @@ public class BluetoothInCallServiceTest {
         mBluetoothInCallService.mLeCallControlClient.onJoinCalls(requestId, uuids);
         verify(mTbsService).requestResult(anyInt(), eq(requestId), eq(Result.SUCCESS));
         verify(firstCall).conference(any(BluetoothCall.class));
+    }
+
+    @Test
+    public void toLeCallDecodesEncodedPlusSign() {
+        UUID callId = UUID.randomUUID();
+        BluetoothCall activeCall = createActiveCall(callId);
+
+        Uri handle = Uri.parse("tel:%2B12345");
+
+        doReturn(handle).when(activeCall).getHandle();
+        doReturn(Call.STATE_ACTIVE).when(activeCall).getState();
+        doReturn(true).when(activeCall).isIncoming();
+        doReturn(null).when(activeCall).getGatewayInfo();
+        doReturn(null).when(activeCall).getParentId();
+
+        BluetoothLeCall leCall = mBluetoothInCallService.toLeCall(activeCall);
+        assertThat(leCall.getUri()).isEqualTo("tel:+12345");
     }
 
     private static void addCallCapability(BluetoothCall call, int capability) {

@@ -20,9 +20,8 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.util.Xml;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -41,7 +40,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 /** Test cases for {@link BluetoothMapMessageListing}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapMessageListingTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -59,7 +58,6 @@ public class BluetoothMapMessageListingTest {
     private BluetoothMapMessageListingElement mListingElementEarliestWithReadFalse;
     private BluetoothMapMessageListingElement mListingElementMiddleWithReadFalse;
     private BluetoothMapMessageListingElement mListingElementLatestWithReadTrue;
-
     private BluetoothMapMessageListing mListing;
 
     @Before
@@ -161,7 +159,7 @@ public class BluetoothMapMessageListingTest {
                 }
                 String name = parser.getName();
                 if (!name.equalsIgnoreCase("MAP-msg-listing")) {
-                    Utils.skipCurrentTag(parser);
+                    Util.skipCurrentTag(parser);
                 }
                 readMessageElements(parser, newListing);
             }
@@ -180,7 +178,7 @@ public class BluetoothMapMessageListingTest {
             }
             String name = parser.getName();
             if (!name.trim().equalsIgnoreCase("msg")) {
-                Utils.skipCurrentTag(parser);
+                Util.skipCurrentTag(parser);
                 continue;
             }
             newListing.add(createFromXml(parser));

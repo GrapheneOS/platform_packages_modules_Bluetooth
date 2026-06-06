@@ -16,13 +16,10 @@
 
 package com.android.server.bluetooth
 
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.Handler
 import android.os.Looper
 import android.os.UserManager
+import com.android.bluetooth.util.registerReceiver
 import com.android.internal.annotations.VisibleForTesting
 
 private const val TAG = "BluetoothRestriction"
@@ -30,43 +27,31 @@ private const val TAG = "BluetoothRestriction"
 object BluetoothRestriction {
     @JvmStatic
     var isBluetoothAllowed: Boolean = false
-        @VisibleForTesting set
+        private set
 
     @JvmStatic
-    fun initialize(context: Context, looper: Looper, callback: () -> Unit) {
-        val receiver =
-            object : BroadcastReceiver() {
-                override fun onReceive(ctx: Context, intent: Intent) {
-                    if (intent.action == UserManager.ACTION_USER_RESTRICTIONS_CHANGED) {
-                        handleRestrictionChange(context, callback)
-                    }
-                }
-            }
-
+    fun initialize(context: Context, looper: Looper, onRestrictionChange: () -> Unit) {
         // DISALLOW_BLUETOOTH is a restriction on the system user, so we only need to register for
         // broadcasts to the system user.
-        context.registerReceiver(
-            receiver,
-            IntentFilter(UserManager.ACTION_USER_RESTRICTIONS_CHANGED),
-            null,
-            Handler(looper),
-        )
+        context.registerReceiver(looper, UserManager.ACTION_USER_RESTRICTIONS_CHANGED) { _, _ ->
+            handleRestrictionChange(context, onRestrictionChange)
+        }
 
         isBluetoothAllowed = !hasBluetoothRestriction(context)
     }
 
     @JvmStatic // Static for testing too
     @VisibleForTesting
-    fun handleRestrictionChange(context: Context, callback: () -> Unit) {
+    fun handleRestrictionChange(context: Context, onRestrictionChange: () -> Unit) {
         val wasBluetoothAllowed = isBluetoothAllowed
         isBluetoothAllowed = !hasBluetoothRestriction(context)
-        Log.v(TAG, "handleRestrictionChange: $wasBluetoothAllowed -> $isBluetoothAllowed")
 
-        if (!isBluetoothAllowed && wasBluetoothAllowed) {
-            // DISALLOW_BLUETOOTH can only be set by DO or PO on the system user.
-            Log.i(TAG, "Bluetooth is not allowed")
-            callback()
+        if (isBluetoothAllowed == wasBluetoothAllowed) {
+            Log.v(TAG, "Ignore change to same mode: $isBluetoothAllowed")
+            return
         }
+        Log.d(TAG, "onRestrictionChange: $wasBluetoothAllowed -> $isBluetoothAllowed")
+        onRestrictionChange()
     }
 
     private fun hasBluetoothRestriction(systemContext: Context): Boolean =

@@ -19,7 +19,10 @@ package com.android.server.bluetooth
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemProperties
 import android.os.UserManager
+import android.sysprop.BluetoothProperties
+import android.sysprop.bluetooth.Core
 import com.android.bluetooth.flags.Flags
 import com.android.server.SystemService
 import kotlinx.coroutines.CoroutineScope
@@ -28,72 +31,121 @@ import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
+private const val TAG = "BluetoothService"
+
+object BluetoothDebug {
+    @JvmStatic
+    fun setupBluetoothDebugOptions() {
+        // Activate debugging options only when build is not a "user" build.
+        if (SystemProperties.get("ro.build.type", "user") == "user") {
+            return
+        }
+
+        // Fallback to FILTERED HCI snoop log if value is unspecified
+        if (BluetoothProperties.snoop_log_mode().isEmpty()) {
+            try {
+                BluetoothProperties.snoop_log_mode(
+                    BluetoothProperties.snoop_default_mode()
+                        .orElse(BluetoothProperties.snoop_default_mode_values.FILTERED)
+                        .toSnoopLogMode()
+                )
+                Log.d(TAG, "SnoopLog debug option successfully set")
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Failed to set snoop debug options", e)
+            }
+        }
+
+        // Fallback to DEBUG Bluetooth log if value is unspecified
+        if (Core.PersistLogTagBluetooth().isEmpty() && Core.LogTagBluetooth().isEmpty()) {
+            try {
+                Core.LogTagBluetooth("DEBUG")
+                Log.d(TAG, "Logcat debug option successfully set")
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Failed to set logcat debug options", e)
+            }
+        }
+    }
+
+    // Helper to convert between snoop_default_mode_values to snoop_log_mode_values
+    private fun BluetoothProperties.snoop_default_mode_values.toSnoopLogMode() =
+        when (this) {
+            BluetoothProperties.snoop_default_mode_values.FILTERED ->
+                BluetoothProperties.snoop_log_mode_values.FILTERED
+            BluetoothProperties.snoop_default_mode_values.FULL ->
+                BluetoothProperties.snoop_log_mode_values.FULL
+            else -> BluetoothProperties.snoop_log_mode_values.DISABLED
+        }
+}
+
 // See BluetoothServiceManager.BLUETOOTH_MANAGER_SERVICE
 private const val SERVICE_NAME = "bluetooth_manager"
 
+@kotlin.time.ExperimentalTime
 class BluetoothService(context: Context) : SystemService(context) {
     private val looper = HandlerThread("BluetoothSystemServer").apply { start() }.looper
     private val serviceDispatcher = Handler(looper).asCoroutineDispatcher()
     private val scope = CoroutineScope(serviceDispatcher + SupervisorJob())
 
     private var supervisor: BluetoothSupervisor
-    private var mInitialized = false
 
     init {
-        Log.d("Booting now")
-        val bluetoothComponent =
-            if (Flags.userRestrictionRefactor()) {
-                BluetoothComponent(context)
-            } else {
-                null
-            }
+        Log.i(TAG, "Booting now")
+        val bluetoothComponent = BluetoothComponent(context)
         // Run BluetoothManagerService on the correct thread even during constructor
         supervisor =
             runBlocking(serviceDispatcher) {
-                BluetoothSupervisor(context, looper, bluetoothComponent)
+                if (Flags.systemServerMigrateBmsToKotlin()) {
+                    BluetoothSupervisorNew(context, looper, bluetoothComponent)
+                } else {
+                    BluetoothSupervisorLegacy(context, looper, bluetoothComponent)
+                }
             }
 
-        runOnBmsThread {
-            if (Flags.userRestrictionRefactor()) {
-                BluetoothRestriction.initialize(context, looper, supervisor::onBluetoothDisallowed)
-            }
+        launchOnServerThread {
+            BluetoothRestriction.initialize(context, looper, supervisor::onRestrictionChange)
+            BluetoothDebug.setupBluetoothDebugOptions()
         }
     }
 
-    // Run any lambda on the BluetoothSystemServer thread without waiting for its completion
-    private fun runOnBmsThread(block: suspend CoroutineScope.() -> Unit) = scope.launch { block() }
+    // Run lambda on the BluetoothSystemServer thread without waiting for completion
+    private fun launchOnServerThread(block: suspend CoroutineScope.() -> Unit) = scope.launch {
+        block()
+    }
 
     override fun onStart() {
-        publishBinderService(
-            SERVICE_NAME,
-            BluetoothServiceBinder(looper, supervisor.api(), context),
-        )
+        publishBinderService(SERVICE_NAME, ServerBinder(looper, supervisor.api, context))
+    }
+
+    override fun onBootPhase(phase: Int) {
+        if (phase != SystemService.PHASE_BOOT_COMPLETED) return
+        launchOnServerThread { supervisor.onBootCompleted() }
     }
 
     override fun onUserStarting(user: TargetUser) {
-        if (mInitialized) {
-            Log.i("onUserStarting($user) but already initialized")
-            return
-        }
-        val isForeground =
+        val isUserVisible =
             context
                 .createContextAsUser(user.userHandle, 0)
-                .getSystemService(android.os.UserManager::class.java)!!
-                .isUserForeground
-        if (!isForeground) {
-            Log.i("onUserStarting($user) Skipping non foreground user ")
+                .getSystemService(UserManager::class.java)!!
+                .isUserVisible
+        if (!isUserVisible) {
+            Log.v(TAG, "onUserStarting($user): Skipping non visible user")
             return
         }
-        Log.i("onUserStarting($user) Initializing for foreground user ")
-        runOnBmsThread { supervisor.handleOnBootPhase(user.userHandle) }
-        mInitialized = true
+        Log.v(TAG, "onUserStarting($user): Initializing for visible user")
+        launchOnServerThread { supervisor.onUserStarting(user.userHandle) }
     }
 
-    override fun onUserSwitching(_from: TargetUser?, to: TargetUser) {
-        Log.d("onUserSwitching($to)")
-        if (!mInitialized) {
-            throw IllegalStateException("Initialize did not happen")
-        }
-        runOnBmsThread { supervisor.onUserSwitching(to.userHandle) }
+    override fun onUserStopping(user: TargetUser) {
+        Log.v(TAG, "onUserStopping($user)")
+        launchOnServerThread { supervisor.onUserStopping(user.userHandle) }
+    }
+
+    override fun onUserStopped(user: TargetUser) {
+        Log.v(TAG, "onUserStopped($user): Not implemented")
+    }
+
+    override fun onUserSwitching(from: TargetUser?, to: TargetUser) {
+        Log.v(TAG, "onUserSwitching($from => $to)")
+        launchOnServerThread { supervisor.onUserSwitching(to.userHandle) }
     }
 }

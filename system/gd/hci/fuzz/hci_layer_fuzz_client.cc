@@ -27,6 +27,8 @@ using bluetooth::hci::AclView;
 
 HciLayerFuzzClient::HciLayerFuzzClient(os::Handler* handler, HciInterface* hci)
     : handler_(handler), hci_(hci) {
+  // Unregister Dequeue registered by HciDataRouter so DevNullQueue can register its own
+  hci_->GetAclQueueEnd()->UnregisterDequeue();
   aclDevNull_ = new os::fuzz::DevNullQueue<AclView>(hci_->GetAclQueueEnd(), handler_);
   aclDevNull_->Start();
   aclInject_ = new os::fuzz::FuzzInjectQueue<AclBuilder>(hci_->GetAclQueueEnd(), handler_);
@@ -50,7 +52,7 @@ HciLayerFuzzClient::HciLayerFuzzClient(os::Handler* handler, HciInterface* hci)
 }
 
 HciLayerFuzzClient::~HciLayerFuzzClient() {
-  aclDevNull_->Stop();
+  // HciDataRouter destructor will unregister our queue
   delete aclDevNull_;
   delete aclInject_;
 }

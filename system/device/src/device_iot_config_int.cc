@@ -26,25 +26,13 @@
 #include <time.h>
 #include <unistd.h>
 
-#include <mutex>
 #include <string>
 
 #include "btcore/include/module.h"
 #include "btif/include/btif_common.h"
 #include "device/include/device_iot_config.h"
-#include "osi/include/alarm.h"
 #include "osi/include/config.h"
 #include "osi/include/future.h"
-#include "osi/include/properties.h"
-
-extern enum ConfigSource device_iot_config_source;
-
-extern int device_iot_config_devices_loaded;
-extern char device_iot_config_time_created[TIME_STRING_LENGTH];
-
-extern std::mutex config_lock;  // protects operations on |config|.
-extern std::unique_ptr<config_t> config;
-extern alarm_t* config_timer;
 
 using namespace bluetooth;
 
@@ -64,10 +52,6 @@ future_t* device_iot_config_module_init(void) {
 
   config_timer = NULL;
   config = NULL;
-
-  if (device_iot_config_is_factory_reset()) {
-    device_iot_config_delete_files();
-  }
 
   config = config_new(IOT_CONFIG_FILE_PATH);
   device_iot_config_source = ORIGINAL;
@@ -176,6 +160,7 @@ future_t* device_iot_config_module_clean_up(void) {
   return future_new_immediate(FUTURE_SUCCESS);
 }
 
+extern module_t device_iot_config_module;
 EXPORT_SYMBOL module_t device_iot_config_module = {.name = DEVICE_IOT_CONFIG_MODULE,
                                                    .init = device_iot_config_module_init,
                                                    .start_up = device_iot_config_module_start_up,
@@ -292,13 +277,4 @@ void device_iot_config_set_modified_time() {
     config_set_string(config.get(), INFO_SECTION, FILE_MODIFIED_TIMESTAMP,
                       device_iot_config_time_modified);
   }
-}
-
-bool device_iot_config_is_factory_reset(void) {
-  return osi_property_get_bool(PROPERTY_FACTORY_RESET, false);
-}
-
-void device_iot_config_delete_files(void) {
-  remove(IOT_CONFIG_FILE_PATH);
-  remove(IOT_CONFIG_BACKUP_PATH);
 }

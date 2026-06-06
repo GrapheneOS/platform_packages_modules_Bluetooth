@@ -13,26 +13,31 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <bluetooth/log.h>
 #include <com_android_bluetooth_flags.h>
-#include <flag_macros.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/enums.pb.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <stdlib.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 
+#include "bta/ag/bta_ag_int.h"
+#include "bta/sys/bta_sys.h"
+#include "btif_status.h"
 #include "include/macros.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_uuid16.h"
+#include "stack/include/main_thread.h"
 #include "stack/include/sdp_api.h"
 #include "stack/include/sdpdefs.h"
+#include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/sdp/internal/sdp_api.h"
 #include "stack/sdp/sdpint.h"
-#include "test/fake/fake_osi.h"
-#include "test/mock/mock_osi_allocator.h"
-#include "test/mock/mock_stack_l2cap_interface.h"
 
 #ifndef BT_DEFAULT_BUFFER_SIZE
 #define BT_DEFAULT_BUFFER_SIZE (4096 + 16)
@@ -51,10 +56,26 @@ using ::testing::StrEq;
 using ::testing::StrictMock;
 using ::testing::Test;
 
+// TODO: remove dependency on BTA symbols.
+bool bta_ag_get_swb_supported() { return false; }
+void bta_sys_add_uuid(uint16_t) {}
+
+bluetooth::common::MessageLoopThread message_loop_thread("test message loop");
+
+BtStatus do_in_main_thread(base::OnceClosure task) {
+  if (!message_loop_thread.DoInThread(std::move(task))) {
+    bluetooth::log::error("failed to post task to task runner!");
+    return BtifStatus(FAIL);
+  }
+  return BtifStatus();
+}
+
+bool is_main_thread() { return message_loop_thread.IsRunningOnSameThread(); }
+
 namespace {
 constexpr uint8_t kSDP_MAX_CONNECTIONS = static_cast<uint8_t>(SDP_MAX_CONNECTIONS);
 
-RawAddress addr = RawAddress({0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6});
+RawAddress addr = RawAddress("A1:A2:A3:A4:A5:A6");
 int L2CA_ConnectReqWithSecurity_cid = 42;
 tSDP_DISCOVERY_DB* sdp_db = nullptr;
 
@@ -63,6 +84,10 @@ protected:
   void SetUp() override {
     fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
+    message_loop_thread.StartUp();
+    if (!message_loop_thread.IsRunning()) {
+      bluetooth::log::error("unable to create message loop thread.");
+    }
 
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_RegisterWithSecurity(_, _, _, _, _, _, _))
             .WillOnce(DoAll(SaveArg<1>(&l2cap_callbacks), ::testing::ReturnArg<0>()));
@@ -70,6 +95,7 @@ protected:
   }
 
   void TearDown() override {
+    message_loop_thread.ShutDown();
     bluetooth::testing::stack::l2cap::reset_interface();
     fake_osi_.reset();
   }
@@ -124,7 +150,7 @@ TEST_F(StackSdpInitTest, sdp_service_search_request) {
   ASSERT_EQ(p_ccb->con_state, tSDP_STATE::CONNECTED);
 
   sdp_disconnect(p_ccb, tSDP_STATUS::SDP_SUCCESS);
-  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb->connection_id, 0);
+  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb->connection_id, tL2CAP_CONN::OK);
 
   ASSERT_EQ(p_ccb->con_state, tSDP_STATE::IDLE);
 }
@@ -181,7 +207,7 @@ TEST_F(StackSdpInitTest, sdp_service_search_request_queuing) {
   ASSERT_EQ(p_ccb2->con_state, tSDP_STATE::CONNECTED);
 
   sdp_disconnect(p_ccb2, tSDP_STATUS::SDP_SUCCESS);
-  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb2->connection_id, 0);
+  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb2->connection_id, tL2CAP_CONN::OK);
 
   ASSERT_EQ(p_ccb1->con_state, tSDP_STATE::IDLE);
   ASSERT_EQ(p_ccb2->con_state, tSDP_STATE::IDLE);
@@ -219,7 +245,7 @@ TEST_F(StackSdpInitTest, sdp_service_search_request_queuing_race_condition) {
   ASSERT_EQ(p_ccb1->con_state, tSDP_STATE::CONNECTED);
 
   sdp_disconnect(p_ccb1, tSDP_STATUS::SDP_SUCCESS);
-  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb1->connection_id, 0);
+  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb1->connection_id, tL2CAP_CONN::OK);
 
   const uint16_t cid2 = L2CA_ConnectReqWithSecurity_cid + 1;
   ASSERT_NE(cid1, cid2);  // The callback a queued a new request
@@ -458,36 +484,60 @@ TEST_F(StackSdpInitTest, sdpu_dump_all_ccb) {
   sdpu_dump_all_ccb();
 
   for (uint8_t i = 0; i < kSDP_MAX_CONNECTIONS; i++) {
-    RawAddress bd_addr = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, i});
+    RawAddress bd_addr = RawAddress(std::array<uint8_t, 6>({0x11, 0x22, 0x33, 0x44, 0x55, i}));
     ASSERT_NE(nullptr, sdp_conn_originate(bd_addr));
   }
-  RawAddress bd_addr_fail = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0xff});
+  RawAddress bd_addr_fail = RawAddress("11:22:33:44:55:ff");
   ASSERT_EQ(nullptr, sdp_conn_originate(bd_addr_fail));
 
   sdpu_dump_all_ccb();
 }
 
-TEST_F(StackSdpInitTest, SDP_Dumpsys) { SDP_Dumpsys(1); }
+TEST_F(StackSdpInitTest, SDP_Dumpsys) {
+  set_com_android_bluetooth_flags_safe_sdp_dumpsys(false);
+  SDP_Dumpsys(1);
+}
+
+TEST_F(StackSdpInitTest, SDP_Dumpsys_safe) {
+  set_com_android_bluetooth_flags_safe_sdp_dumpsys(true);
+  SDP_Dumpsys(1);
+}
 
 TEST_F(StackSdpInitTest, SDP_Dumpsys_ccb) {
+  set_com_android_bluetooth_flags_safe_sdp_dumpsys(false);
   uint16_t cid = L2CA_ConnectReqWithSecurity_cid;
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectReqWithSecurity(_, _, _))
           .WillRepeatedly(Invoke([&cid](uint16_t /* psm */, const RawAddress& /* p_bd_addr */,
                                         uint16_t /* sec_level */) -> uint16_t { return cid++; }));
 
   for (uint8_t i = 0; i < kSDP_MAX_CONNECTIONS; i++) {
-    RawAddress bd_addr = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, i});
+    RawAddress bd_addr = RawAddress(std::array<uint8_t, 6>({0x11, 0x22, 0x33, 0x44, 0x55, i}));
     ASSERT_NE(nullptr, sdp_conn_originate(bd_addr));
   }
-  RawAddress bd_addr_fail = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0xff});
+  RawAddress bd_addr_fail = RawAddress("11:22:33:44:55:ff");
   ASSERT_EQ(nullptr, sdp_conn_originate(bd_addr_fail));
 
   SDP_Dumpsys(1);
 }
 
-TEST_F_WITH_FLAGS(StackSdpInitTest, sdp_cancel_pending_conn,
-                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(com::android::bluetooth::flags,
-                                                      sdp_ccb_clean_up_after_l2cap_disc))) {
+TEST_F(StackSdpInitTest, SDP_Dumpsys_ccb_safe) {
+  set_com_android_bluetooth_flags_safe_sdp_dumpsys(true);
+  uint16_t cid = L2CA_ConnectReqWithSecurity_cid;
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectReqWithSecurity(_, _, _))
+          .WillRepeatedly(Invoke([&cid](uint16_t /* psm */, const RawAddress& /* p_bd_addr */,
+                                        uint16_t /* sec_level */) -> uint16_t { return cid++; }));
+
+  for (uint8_t i = 0; i < kSDP_MAX_CONNECTIONS; i++) {
+    RawAddress bd_addr = RawAddress(std::array<uint8_t, 6>({0x11, 0x22, 0x33, 0x44, 0x55, i}));
+    ASSERT_NE(nullptr, sdp_conn_originate(bd_addr));
+  }
+  RawAddress bd_addr_fail = RawAddress("11:22:33:44:55:ff");
+  ASSERT_EQ(nullptr, sdp_conn_originate(bd_addr_fail));
+
+  SDP_Dumpsys(1);
+}
+
+TEST_F(StackSdpInitTest, sdp_cancel_pending_conn) {
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectReqWithSecurity(_, _, _))
           .WillOnce(Invoke([](uint16_t /* psm */, const RawAddress& /* p_bd_addr */,
                               uint16_t /* sec_level */) -> uint16_t {

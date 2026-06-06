@@ -72,7 +72,6 @@ cc_test {
         "tests/base/packet_test.cc",
     ],
     shared_libs: [
-        "libbase",
         "libbinder_ndk",
         "liblog",
     ],
@@ -80,6 +79,7 @@ cc_test {
         "lib-bt-packets",
         "lib-bt-packets-avrcp",
         "lib-bt-packets-base",
+        "libbase",
         "libbluetooth_log",
         "libchrome",
         "libgmock",

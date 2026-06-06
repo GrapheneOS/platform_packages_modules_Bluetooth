@@ -18,15 +18,13 @@
 
 #include <cstdint>
 
-#include "a2dp_vendor_aptx.h"
+#include "stack/include/a2dp_vendor_aptx.h"
 
 bool A2DP_IsCodecValidAptx(const uint8_t* p_codec_info) { return false; }
 
 bool A2DP_VendorUsesRtpHeaderAptx(bool content_protection_enabled, const uint8_t* p_codec_info) {
   return false;
 }
-
-const char* A2DP_VendorCodecNameAptx(const uint8_t* p_codec_info) { return "Aptx"; }
 
 bool A2DP_VendorCodecTypeEqualsAptx(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b) {
   return false;
@@ -35,8 +33,6 @@ bool A2DP_VendorCodecTypeEqualsAptx(const uint8_t* p_codec_info_a, const uint8_t
 bool A2DP_VendorCodecEqualsAptx(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b) {
   return false;
 }
-
-int A2DP_VendorGetBitRateAptx(const uint8_t* p_codec_info) { return -1; }
 
 int A2DP_VendorGetTrackSampleRateAptx(const uint8_t* p_codec_info) { return -1; }
 
@@ -72,23 +68,11 @@ const tA2DP_DECODER_INTERFACE* A2DP_VendorGetDecoderInterfaceAptx(const uint8_t*
   return nullptr;
 }
 
-bool A2DP_VendorAdjustCodecAptx(uint8_t* p_codec_info) { return false; }
-
-btav_a2dp_codec_index_t A2DP_VendorSourceCodecIndexAptx(const uint8_t* p_codec_info) {
-  return BTAV_A2DP_CODEC_INDEX_MAX;
-}
-
-btav_a2dp_codec_index_t A2DP_VendorSinkCodecIndexAptx(const uint8_t* p_codec_info) {
-  return BTAV_A2DP_CODEC_INDEX_MAX;
-}
-
-const char* A2DP_VendorCodecIndexStrAptx(void) { return "Aptx"; }
-
 bool A2DP_VendorInitCodecConfigAptx(AvdtpSepConfig* p_cfg) { return false; }
 
 A2dpCodecConfigAptx::A2dpCodecConfigAptx(btav_a2dp_codec_priority_t codec_priority)
-    : A2dpCodecConfig(BTAV_A2DP_CODEC_INDEX_SOURCE_APTX, bluetooth::a2dp::CodecId::APTX,
-                      A2DP_VendorCodecIndexStrAptx(), codec_priority) {}
+    : A2dpCodecConfig(BTAV_A2DP_CODEC_INDEX_SOURCE_APTX, bluetooth::a2dp::CodecId::APTX, "AptX-HD",
+                      codec_priority) {}
 
 A2dpCodecConfigAptx::~A2dpCodecConfigAptx() {}
 

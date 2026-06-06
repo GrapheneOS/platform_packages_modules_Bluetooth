@@ -21,6 +21,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -62,11 +63,12 @@ BtaAvCoPeer::BtaAvCoPeer()
   Reset(0);
 }
 
-void BtaAvCoPeer::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities) {
+void BtaAvCoPeer::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+                       btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
   Reset(bta_av_handle_);
   // Reset the current config
   codecs_ = new A2dpCodecs(codec_priorities);
-  codecs_->init();
+  codecs_->init(supported_pcm_sample_rates);
   A2DP_InitDefaultCodec(codec_config);
 }
 
@@ -108,15 +110,20 @@ void BtaAvCoPeer::setCodecConfig(const uint8_t* new_codec_config) {
   memcpy(codec_config, new_codec_config, AVDT_CODEC_SIZE);
 }
 
-void BtaAvCoPeerCache::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities) {
+void BtaAvCoPeerCache::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+                            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                            std::vector<RawAddress> optional_codecs_disabled_devices) {
   std::lock_guard<std::recursive_mutex> lock(codec_lock_);
 
   codec_priorities_ = codec_priorities;
 
   for (size_t i = 0; i < BTA_AV_CO_NUM_ELEMENTS(peers_); i++) {
     BtaAvCoPeer* p_peer = &peers_[i];
-    p_peer->Init(codec_priorities);
+    p_peer->Init(codec_priorities, supported_pcm_sample_rates);
   }
+  optional_codecs_disabled_devices_ = std::move(optional_codecs_disabled_devices);
+  log::debug("Optional codecs disabled for devices: {}",
+             std::format("{}", optional_codecs_disabled_devices_));
 }
 
 void BtaAvCoPeerCache::Reset() {
@@ -155,8 +162,8 @@ BtaAvCoSep* BtaAvCoPeerCache::FindPeerSource(BtaAvCoPeer* p_peer,
       continue;
     }
     if (!AudioSepHasContentProtection(p_source, content_protect_flag)) {
-      log::verbose("peer Source for codec {} does not support Content Protection",
-                   A2DP_CodecIndexStr(codec_index));
+      log::debug("peer Source for codec {} does not support Content Protection",
+                 A2DP_CodecIndexStr(codec_index));
       continue;
     }
     return p_source;
@@ -192,7 +199,7 @@ BtaAvCoPeer* BtaAvCoPeerCache::FindPeer(tBTA_AV_HNDL bta_av_handle) {
 
   index = BTA_AV_CO_AUDIO_HANDLE_TO_INDEX(bta_av_handle);
 
-  log::verbose("bta_av_handle = 0x{:x} index = {}", bta_av_handle, index);
+  log::debug("bta_av_handle = 0x{:x} index = {}", bta_av_handle, index);
 
   // Sanity check
   if (index >= BTA_AV_CO_NUM_ELEMENTS(peers_)) {
@@ -205,7 +212,7 @@ BtaAvCoPeer* BtaAvCoPeerCache::FindPeer(tBTA_AV_HNDL bta_av_handle) {
 
 BtaAvCoPeer* BtaAvCoPeerCache::FindPeerAndUpdate(tBTA_AV_HNDL bta_av_handle,
                                                  const RawAddress& peer_address) {
-  log::verbose("peer {} bta_av_handle = 0x{:x}", peer_address, bta_av_handle);
+  log::debug("peer {} bta_av_handle = 0x{:x}", peer_address, bta_av_handle);
 
   BtaAvCoPeer* p_peer = FindPeer(bta_av_handle);
   if (p_peer == nullptr) {
@@ -214,8 +221,8 @@ BtaAvCoPeer* BtaAvCoPeerCache::FindPeerAndUpdate(tBTA_AV_HNDL bta_av_handle,
     return nullptr;
   }
 
-  log::verbose("peer {} bta_av_handle = 0x{:x} previous address {}", peer_address, bta_av_handle,
-               p_peer->addr);
+  log::debug("peer {} bta_av_handle = 0x{:x} previous address {}", peer_address, bta_av_handle,
+             p_peer->addr);
   p_peer->addr = peer_address;
   return p_peer;
 }
@@ -228,15 +235,42 @@ uint16_t BtaAvCoPeerCache::FindPeerUuid(tBTA_AV_HNDL bta_av_handle) {
   return p_peer->uuid_to_connect;
 }
 
+bool BtaAvCoPeerCache::OptionalCodecsEnabled(const RawAddress& peer_address) {
+  return std::find(optional_codecs_disabled_devices_.begin(),
+                   optional_codecs_disabled_devices_.end(),
+                   peer_address) == optional_codecs_disabled_devices_.end();
+}
+
+void BtaAvCoPeerCache::SetOptionalCodecsEnabled(const RawAddress& peer_address, bool enabled) {
+  if (OptionalCodecsEnabled(peer_address) == enabled) {
+    log::debug("Optional codecs already {} for device: ", enabled ? "enabled" : "disabled",
+               peer_address);
+    return;
+  }
+  if (enabled) {
+    std::erase_if(optional_codecs_disabled_devices_,
+                  [&peer_address](const RawAddress& addr) { return addr == peer_address; });
+  } else {
+    optional_codecs_disabled_devices_.push_back(peer_address);
+  }
+  log::info("Optional codecs {} for device: {}", enabled ? "enabled" : "disabled", peer_address);
+}
+
+void BtaAvCoPeerCache::DebugDump(int fd) {
+  auto optional_codecs_disabled_devices = std::format("{}", optional_codecs_disabled_devices_);
+  dprintf(fd, "Optional codecs disabled for devices: %s\n",
+          optional_codecs_disabled_devices.c_str());
+}
+
 bool ContentProtectIsScmst(const uint8_t* p_protect_info) {
-  log::verbose("");
+  log::debug("");
 
   if (*p_protect_info >= AVDT_CP_LOSC) {
     uint16_t cp_id;
     p_protect_info++;
     STREAM_TO_UINT16(cp_id, p_protect_info);
     if (cp_id == AVDT_CP_SCMS_T_ID) {
-      log::verbose("SCMS-T found");
+      log::debug("SCMS-T found");
       return true;
     }
   }
@@ -244,7 +278,7 @@ bool ContentProtectIsScmst(const uint8_t* p_protect_info) {
 }
 
 bool AudioProtectHasScmst(uint8_t num_protect, const uint8_t* p_protect_info) {
-  log::verbose("");
+  log::debug("");
   while (num_protect--) {
     if (ContentProtectIsScmst(p_protect_info)) {
       return true;
@@ -252,18 +286,18 @@ bool AudioProtectHasScmst(uint8_t num_protect, const uint8_t* p_protect_info) {
     // Move to the next Content Protect schema
     p_protect_info += *p_protect_info + 1;
   }
-  log::verbose("SCMS-T not found");
+  log::debug("SCMS-T not found");
   return false;
 }
 
 bool AudioSepHasContentProtection(const BtaAvCoSep* p_sep, const uint8_t content_protect_flag) {
-  log::verbose("");
+  log::debug("");
 
   // Check if content protection is enabled for this stream
   if (content_protect_flag != AVDT_CP_SCMS_COPY_FREE) {
     return AudioProtectHasScmst(p_sep->num_protect, p_sep->protect_info);
   }
 
-  log::verbose("not required");
+  log::debug("not required");
   return true;
 }

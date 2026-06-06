@@ -2,13 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "use_data_store_storage"
-    namespace: "bluetooth"
-    description: "Implement a robust storage to handle rollback"
-    bug: "430166215"
-}
-
-flag {
     name: "adapter_suspend_mgmt"
     namespace: "bluetooth"
     description: "Configure the BT adapter in a suspend state to avoid unexpected wake-up"
@@ -16,95 +9,78 @@ flag {
 }
 
 flag {
-    name: "adapter_suspend_advertisement"
+    name: "adapter_dispatch_bredr_started"
     namespace: "bluetooth"
-    description: "Disable advertisement on adapter suspend and re-enable on resume"
-    bug: "433136730"
+    description: "When BR_EDR profiles are all started, we should shortcut any queued TIMEOUT"
+    bug: "517669184"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "adapter_suspend_discoverability"
+    name: "dont_mask_disconnection_complete_on_suspend"
     namespace: "bluetooth"
-    description: "Set discoverability to none on adapter suspend and restore on resume"
-    bug: "435053102"
+    description: "Wait for disconnect complete events when suspending, instead of masking them out"
+    bug: "463276426"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "do_not_dump_devices_from_adapter_properties"
+  name: "report_vendor_events_from_acl"
+  namespace: "bluetooth"
+  description: "Allows the Bluetooth stack to listen for and report vendor-specific events received over ACL connections. The valid handle range for these events is specified by the HCI Get Vendor Capabilities command."
+  bug: "456742258"
+  is_exported: true
+}
+
+flag {
+    name: "remove_adapter_dependency"
     namespace: "bluetooth"
-    description: "Do not dump the bonded devices from the adapter properties"
-    bug: "406319687"
+    description: "Stop depending on the adapter system Service from withing the app"
+    bug: "473091034"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "validate_connection_policy_before_accepting_connection"
+  name: "check_set_event_mask_p2_support_before_writing"
+  namespace: "bluetooth"
+  description: "Some controllers might not support the command Set event mask page 2. Check the local capabilities before sending."
+  bug: "475438075"
+  metadata {
+        purpose: PURPOSE_BUGFIX
+  }
+}
+
+flag {
+    name : "send_class_change_intent_for_bonded_devices_only"
     namespace: "bluetooth"
-    description: "Make native wakelock reference counted"
-    bug: "428276547"
+    description: "Send the ACTION_CLASS_CHANGED intent only for bonded devices only"
+    bug: "479480553"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "ref_counted_native_wakelock"
+    name: "wakeup_allow_list_for_tablet"
     namespace: "bluetooth"
-    description: "Make native wakelock reference counted"
-    bug: "409059723"
+    description: "Allow devices which match vid/pid to wake up tablet from screen off sleep."
+    bug: "449020271"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "return_correct_ble_state"
+    name: "limit_quiet_mode_to_autoconnect"
     namespace: "bluetooth"
-    description: "Return correct BLE state from bluetooth adapter"
-    bug: "412811035"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "shutdown_main_thread_before_cleanup"
-    namespace: "bluetooth"
-    description: "Shutdown the legacy main thread before module cleanup"
-    bug: "420748721"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "prioritized_in_ear_routing"
-    namespace: "bluetooth"
-    description: "Prioritized routing by checking in-ear state when multiple devices connected"
-    bug: "420509925"
-    is_exported: true
-}
-
-flag {
-    name: "adapter_service_profiles_use_optional"
-    namespace: "bluetooth"
-    description: "Add optional getters for all profiles in [Bluetooth]AdapterService"
-    bug: "422543753"
-}
-
-flag {
-    name: "ignore_multiple_connect_request_in_bt_services"
-    namespace: "bluetooth"
-    description: "Ignore multiple connect request in BT Services"
-    bug: "429143534"
+    description: "Limit the effect of quiet mode to auto connection policy"
+    bug: "504510926"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

@@ -34,15 +34,15 @@ namespace internal {
 
 static VolumeControlIntf* g_vc_if;
 
-static BtVcConnectionState to_rust_btvc_connection_state(vc::ConnectionState state) {
+static BtVcConnectionState to_rust_btvc_connection_state(vcp::ConnectionState state) {
   switch (state) {
-    case vc::ConnectionState::DISCONNECTED:
+    case vcp::ConnectionState::DISCONNECTED:
       return BtVcConnectionState::Disconnected;
-    case vc::ConnectionState::CONNECTING:
+    case vcp::ConnectionState::CONNECTING:
       return BtVcConnectionState::Connecting;
-    case vc::ConnectionState::CONNECTED:
+    case vcp::ConnectionState::CONNECTED:
       return BtVcConnectionState::Connected;
-    case vc::ConnectionState::DISCONNECTING:
+    case vcp::ConnectionState::DISCONNECTING:
       return BtVcConnectionState::Disconnecting;
     default:
       log::assert_that(false, "Unhandled enum value from C++");
@@ -50,7 +50,7 @@ static BtVcConnectionState to_rust_btvc_connection_state(vc::ConnectionState sta
   return BtVcConnectionState{};
 }
 
-static void connection_state_cb(vc::ConnectionState state, const RawAddress& address) {
+static void connection_state_cb(vcp::ConnectionState state, const RawAddress& address) {
   vc_connection_state_callback(to_rust_btvc_connection_state(state), address);
 }
 
@@ -84,16 +84,16 @@ static void ext_audio_out_description_cb(const RawAddress& address, uint8_t ext_
 
 }  // namespace internal
 
-class DBusVolumeControlCallbacks : public vc::VolumeControlCallbacks {
+class DBusVolumeControlCallbacks : public vcp::VolumeControllerCallbacks {
 public:
-  static vc::VolumeControlCallbacks* GetInstance() {
+  static vcp::VolumeControllerCallbacks* GetInstance() {
     static auto instance = new DBusVolumeControlCallbacks();
     return instance;
   }
 
   DBusVolumeControlCallbacks() {}
 
-  void OnConnectionState(vc::ConnectionState state, const RawAddress& address) override {
+  void OnConnectionState(vcp::ConnectionState state, const RawAddress& address) override {
     log::info("state={}, address={}", static_cast<int>(state), address);
     topshim::rust::internal::connection_state_cb(state, address);
   }
@@ -161,12 +161,12 @@ public:
   }
 
   void OnExtAudioInStatusChanged(const RawAddress& address, uint8_t ext_input_id,
-                                 bluetooth::vc::VolumeInputStatus status) {
+                                 bluetooth::vcp::VolumeInputStatus status) {
     log::info("address={}, ext_input_id={}, status={}", address, ext_input_id, status);
     log::info("Not implemented");
   }
   void OnExtAudioInTypeChanged(const RawAddress& address, uint8_t ext_input_id,
-                               bluetooth::vc::VolumeInputType type) {
+                               bluetooth::vcp::VolumeInputType type) {
     log::info("address={}, ext_input_id={}, type={}", address, ext_input_id, type);
     log::info("Not implemented");
   }
@@ -186,16 +186,14 @@ public:
   }
 };
 
-std::unique_ptr<VolumeControlIntf> GetVolumeControlProfile(const unsigned char* btif) {
+std::unique_ptr<VolumeControlIntf> GetVolumeControlProfile(const BtIntf& intf) {
   if (internal::g_vc_if) {
     std::abort();
   }
 
-  const bt_interface_t* btif_ = reinterpret_cast<const bt_interface_t*>(btif);
-
-  auto vc_if = std::make_unique<VolumeControlIntf>(const_cast<vc::VolumeControlInterface*>(
-          reinterpret_cast<const vc::VolumeControlInterface*>(
-                  btif_->get_profile_interface("volume_control"))));
+  auto vc_if = std::make_unique<VolumeControlIntf>(const_cast<vcp::VolumeControllerInterface*>(
+          reinterpret_cast<const vcp::VolumeControllerInterface*>(
+                  intf.get_profile_interface(BT_PROFILE_VCP_CONTROLLER_ID))));
 
   internal::g_vc_if = vc_if.get();
 
@@ -216,37 +214,6 @@ void VolumeControlIntf::remove_device(RawAddress addr) { return intf_->RemoveDev
 
 void VolumeControlIntf::set_volume(int group_id, uint8_t volume) {
   return intf_->SetVolume(group_id, volume);
-}
-
-void VolumeControlIntf::mute(RawAddress addr) { return intf_->Mute(addr); }
-
-void VolumeControlIntf::unmute(RawAddress addr) { return intf_->Unmute(addr); }
-
-void VolumeControlIntf::get_ext_audio_out_volume_offset(RawAddress addr, uint8_t ext_output_id) {
-  return intf_->GetExtAudioOutVolumeOffset(addr, ext_output_id);
-}
-
-void VolumeControlIntf::set_ext_audio_out_volume_offset(RawAddress addr, uint8_t ext_output_id,
-                                                        int16_t offset_val) {
-  return intf_->SetExtAudioOutVolumeOffset(addr, ext_output_id, offset_val);
-}
-
-void VolumeControlIntf::get_ext_audio_out_location(RawAddress addr, uint8_t ext_output_id) {
-  return intf_->GetExtAudioOutLocation(addr, ext_output_id);
-}
-
-void VolumeControlIntf::set_ext_audio_out_location(RawAddress addr, uint8_t ext_output_id,
-                                                   uint32_t location) {
-  return intf_->SetExtAudioOutLocation(addr, ext_output_id, location);
-}
-
-void VolumeControlIntf::get_ext_audio_out_description(RawAddress addr, uint8_t ext_output_id) {
-  return intf_->GetExtAudioOutDescription(addr, ext_output_id);
-}
-
-void VolumeControlIntf::set_ext_audio_out_description(RawAddress addr, uint8_t ext_output_id,
-                                                      const char* descr) {
-  return intf_->SetExtAudioOutDescription(addr, ext_output_id, std::string(descr));
 }
 }  // namespace rust
 }  // namespace topshim

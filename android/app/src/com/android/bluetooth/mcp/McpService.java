@@ -25,26 +25,21 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.os.ParcelUuid;
 import android.sysprop.BluetoothProperties;
+import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ProfileService;
-import com.android.bluetooth.flags.Flags;
-import com.android.bluetooth.le_audio.LeAudioService;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /** Provides Media Control Profile, as a service in the Bluetooth application. */
 public class McpService extends ProfileService {
-    private static final String TAG = Utils.BT_PREFIX + McpService.class.getSimpleName();
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static McpService sMcpService;
+    private static final String TAG = Util.BT_PREFIX + McpService.class.getSimpleName();
 
     private final MediaControlProfile mGmcs;
     private final Map<BluetoothDevice, Integer> mDeviceAuthorizations = new HashMap<>();
@@ -55,36 +50,14 @@ public class McpService extends ProfileService {
 
     @VisibleForTesting
     McpService(AdapterService adapterService, MediaControlProfile mediaControlProfile) {
-        super(BluetoothProfile.MCP_SERVER, requireNonNull(adapterService));
+        super(BluetoothProfile.MCP_SERVER, adapterService);
         mGmcs = requireNonNull(mediaControlProfile);
-
-        setMcpService(this); // Mark service as started
 
         mGmcs.init(this);
     }
 
     public static boolean isEnabled() {
         return BluetoothProperties.isProfileMcpServerEnabled().orElse(false);
-    }
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static synchronized void setMcpService(McpService instance) {
-        Log.d(TAG, "setMcpService(): set to: " + instance);
-        sMcpService = instance;
-    }
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized McpService getMcpService() {
-        if (sMcpService == null) {
-            Log.w(TAG, "getMcpService(): service is NULL");
-            return null;
-        }
-
-        if (!sMcpService.isAvailable()) {
-            Log.w(TAG, "getMcpService(): service is not available");
-            return null;
-        }
-        return sMcpService;
     }
 
     @Override
@@ -94,17 +67,9 @@ public class McpService extends ProfileService {
 
     @Override
     public void cleanup() {
-        Log.i(TAG, "cleanup()");
-
-        if (sMcpService == null) {
-            Log.w(TAG, "cleanup() called before initialization");
-            return;
-        }
+        Log.v(TAG, "cleanup()");
 
         mGmcs.cleanup();
-
-        // Mark service as stopped
-        setMcpService(null);
     }
 
     @Override
@@ -121,7 +86,7 @@ public class McpService extends ProfileService {
             } else {
                 accessString = "ACCESS_UNKNOWN";
             }
-            sb.append("\n\t\tDevice: ")
+            sb.append("\n    Device: ")
                     .append(entry.getKey())
                     .append(", access: ")
                     .append(accessString);
@@ -129,8 +94,8 @@ public class McpService extends ProfileService {
     }
 
     public void onDeviceUnauthorized(BluetoothDevice device) {
-        if (Utils.isPtsTestMode()) {
-            Log.d(TAG, "PTS test: setDeviceAuthorized");
+        if (Core.IsPtsModeEnabled()) {
+            Log.v(TAG, "PTS test: setDeviceAuthorized");
             setDeviceAuthorized(device, true);
             return;
         }
@@ -149,9 +114,7 @@ public class McpService extends ProfileService {
     }
 
     public void setDeviceAuthorized(BluetoothDevice device, boolean isAuthorized) {
-        Log.i(
-                TAG,
-                "\tsetDeviceAuthorized(): device: " + device + ", isAuthorized: " + isAuthorized);
+        Log.i(TAG, "setDeviceAuthorized(): device: " + device + ", isAuthorized: " + isAuthorized);
         int authorization =
                 isAuthorized ? BluetoothDevice.ACCESS_ALLOWED : BluetoothDevice.ACCESS_REJECTED;
         mDeviceAuthorizations.put(device, authorization);
@@ -168,26 +131,21 @@ public class McpService extends ProfileService {
         int authorization =
                 mDeviceAuthorizations.getOrDefault(
                         device,
-                        Utils.isPtsTestMode()
+                        Core.IsPtsModeEnabled()
                                 ? BluetoothDevice.ACCESS_ALLOWED
                                 : BluetoothDevice.ACCESS_UNKNOWN);
         if (authorization != BluetoothDevice.ACCESS_UNKNOWN) {
             return authorization;
         }
 
-        final Optional<LeAudioService> leAudio;
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            leAudio = mAdapterService.getLeAudioService();
-        } else {
-            leAudio = Optional.ofNullable(LeAudioService.getLeAudioService());
-        }
+        final var leAudio = getAdapterService().getLeAudioService();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "MCS access not permitted. LeAudioService not available");
             return BluetoothDevice.ACCESS_UNKNOWN;
         }
 
         if (leAudio.get().getConnectionPolicy(device) > CONNECTION_POLICY_FORBIDDEN) {
-            Log.d(TAG, "MCS authorization allowed based on supported LeAudio service");
+            Log.v(TAG, "MCS authorization allowed based on supported LeAudio service");
             setDeviceAuthorized(device, true);
             return BluetoothDevice.ACCESS_ALLOWED;
         }
@@ -203,5 +161,13 @@ public class McpService extends ProfileService {
     void setNotificationSubscription(
             int ccid, BluetoothDevice device, ParcelUuid charUuid, boolean doNotify) {
         mGmcs.setNotificationSubscription(ccid, device, charUuid, doNotify);
+    }
+
+    public void playRequest() {
+        mGmcs.onMediaControlRequest(new Request(Request.Opcodes.PLAY, 0));
+    }
+
+    public void pauseRequest() {
+        mGmcs.onMediaControlRequest(new Request(Request.Opcodes.PAUSE, 0));
     }
 }

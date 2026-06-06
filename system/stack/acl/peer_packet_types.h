@@ -16,17 +16,20 @@
 
 #pragma once
 
+#include <array>
+#include <string>
+
 #include "stack/include/hcidefs.h"
 
 #define BD_FEATURES_LEN 8
-typedef uint8_t BD_FEATURES[BD_FEATURES_LEN]; /* LMP features supported by device */
+using BD_FEATURES = std::array<uint8_t, BD_FEATURES_LEN>; /* LMP features supported by device */
 
 // Bit order [0]:0-7 [1]:8-15 ... [7]:56-63
 inline std::string bd_features_text(const BD_FEATURES& features) {
   uint8_t len = BD_FEATURES_LEN;
   char buf[255];
   char* pbuf = buf;
-  const uint8_t* b = features;
+  const uint8_t* b = features.data();
   while (len--) {
     int remaining = sizeof(buf) - (pbuf - buf);
     pbuf += snprintf(pbuf, remaining, "0x%02x ", *b++);

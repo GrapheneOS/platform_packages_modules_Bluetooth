@@ -17,15 +17,14 @@
 #include "bta/le_audio/gmap_client.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <hardware/bluetooth.h>
 
 #include "bta/le_audio/le_audio_types.h"
-#include "fake_osi.h"
-#include "osi/include/properties.h"
-#include "test/mock/mock_osi_properties.h"
+#include "osi/stub/stub_osi.h"
 
 using bluetooth::le_audio::GmapClient;
 using ::testing::_;
@@ -34,7 +33,7 @@ static constexpr char kGmapEnabledSysProp[] = "bluetooth.profile.gmap.enabled";
 
 class GmapClientTest : public ::testing::Test {
 public:
-  RawAddress addr = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
+  RawAddress addr = RawAddress("11:22:33:44:55:66");
   GmapClient gmapClient = GmapClient(addr);
 };
 
@@ -90,10 +89,10 @@ TEST_F(GmapClientTest, test_is_gmap_client_enabled) {
   GmapClient::UpdateGmapOffloaderSupport(false);
   ASSERT_EQ(GmapClient::IsGmapClientEnabled(), false);
 
-  osi_property_set_bool(kGmapEnabledSysProp, true);
+  bluetooth::os::SetSystemProperty(kGmapEnabledSysProp, "true");
 
   GmapClient::UpdateGmapOffloaderSupport(true);
 
   ASSERT_EQ(GmapClient::IsGmapClientEnabled(), true);
-  osi_property_set_bool(kGmapEnabledSysProp, false);
+  bluetooth::os::SetSystemProperty(kGmapEnabledSysProp, "false");
 }

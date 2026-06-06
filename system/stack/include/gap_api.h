@@ -72,15 +72,9 @@ struct tGAP_COC_CREDITS {
   uint16_t credit_count;
 };
 
-struct tGAP_L2CAP_CIDS {
-  uint16_t local_cid;
-  uint16_t remote_cid;
-};
-
 union tGAP_CB_DATA {
   tGAP_COC_CREDITS coc_credits;
   tL2CAP_CONN l2cap_result;
-  tGAP_L2CAP_CIDS l2cap_cids;
 };
 
 /*****************************************************************************
@@ -127,7 +121,7 @@ typedef void(tGAP_BLE_CMPL_CBACK)(bool status, const RawAddress& addr, uint16_t 
  ******************************************************************************/
 uint16_t GAP_ConnOpen(const char* p_serv_name, uint8_t service_id, bool is_server,
                       const RawAddress* p_rem_bda, uint16_t psm, uint16_t le_mps,
-                      tL2CAP_CFG_INFO* p_cfg, tL2CAP_ERTM_INFO* ertm_info, uint16_t security,
+                      const tL2CAP_CFG_INFO& cfg, tL2CAP_ERTM_INFO* ertm_info, uint16_t security,
                       tGAP_CONN_CALLBACK* p_cb, tBT_TRANSPORT transport);
 
 /*******************************************************************************

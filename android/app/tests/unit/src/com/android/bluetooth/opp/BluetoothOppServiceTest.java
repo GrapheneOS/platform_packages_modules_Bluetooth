@@ -42,12 +42,12 @@ import android.content.SharedPreferences;
 import android.database.MatrixCursor;
 import android.os.Looper;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -60,7 +60,7 @@ import org.mockito.Mockito;
 
 /** Test cases for {@link BluetoothOppService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppServiceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -85,6 +85,7 @@ public class BluetoothOppServiceTest {
         doReturn(mContext.getPackageManager()).when(mAdapterService).getPackageManager();
         doReturn(mContext.getResources()).when(mAdapterService).getResources();
         doReturn(mContext.getContentResolver()).when(mAdapterService).getContentResolver();
+        doReturn(mAdapterService).when(mAdapterService).createAttributionContext(anyString());
         doReturn(mPrefs).when(mAdapterService).getSharedPreferences(anyString(), anyInt());
 
         doAnswer(
@@ -144,11 +145,6 @@ public class BluetoothOppServiceTest {
         BluetoothMethodProxy.setInstanceForTesting(null);
         BluetoothOppPreference.setInstance(null);
         mService.cleanup();
-    }
-
-    @Test
-    public void testInitialize() {
-        assertThat(BluetoothOppService.getBluetoothOppService()).isNotNull();
     }
 
     @Test

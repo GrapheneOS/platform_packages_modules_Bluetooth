@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#define LOG_TAG "AIDLA2dpProviderInfo"
+#define LOG_TAG "bluetooth-a2dp-aidl"
 
 #include "a2dp_provider_info.h"
 
@@ -25,15 +25,15 @@
 #include <optional>
 #include <vector>
 
-#include "a2dp_codec_api.h"
-#include "a2dp_constants.h"
 #include "a2dp_encoding_aidl_utils.h"
-#include "a2dp_vendor.h"
-#include "a2dp_vendor_aptx_constants.h"
-#include "a2dp_vendor_aptx_hd_constants.h"
-#include "a2dp_vendor_ldac_constants.h"
-#include "a2dp_vendor_opus_constants.h"
 #include "client_interface_aidl.h"
+#include "stack/include/a2dp_codec_api.h"
+#include "stack/include/a2dp_constants.h"
+#include "stack/include/a2dp_vendor.h"
+#include "stack/include/a2dp_vendor_aptx_constants.h"
+#include "stack/include/a2dp_vendor_aptx_hd_constants.h"
+#include "stack/include/a2dp_vendor_ldac_constants.h"
+#include "stack/include/a2dp_vendor_opus_constants.h"
 
 namespace bluetooth::audio::aidl::a2dp {
 
@@ -63,9 +63,7 @@ std::unique_ptr<ProviderInfo> ProviderInfo::GetProviderInfo(bool supports_a2dp_h
           SessionType::A2DP_HARDWARE_OFFLOAD_DECODING_DATAPATH, nullptr);
 
   if (!source_provider_info.has_value() && !sink_provider_info.has_value()) {
-    log::info(
-            "a2dp offload codec extensibility is enabled,"
-            " but the provider info is empty");
+    log::info("a2dp offload codec extensibility is enabled, but the provider info is empty");
     return nullptr;
   }
 

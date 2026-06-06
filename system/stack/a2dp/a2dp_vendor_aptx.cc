@@ -23,7 +23,7 @@
 
 #define LOG_TAG "bluetooth-a2dp"
 
-#include "a2dp_vendor_aptx.h"
+#include "stack/include/a2dp_vendor_aptx.h"
 
 #include <bluetooth/log.h>
 #include <string.h>
@@ -33,16 +33,15 @@
 #include <sstream>
 #include <string>
 
-#include "a2dp_api.h"
-#include "a2dp_codec_api.h"
-#include "a2dp_constants.h"
-#include "a2dp_vendor.h"
-#include "a2dp_vendor_aptx_constants.h"
-#include "a2dp_vendor_aptx_encoder.h"
-#include "avdt_api.h"
-#include "btif/include/btif_av_co.h"
 #include "hardware/bt_av.h"
 #include "internal_include/bt_trace.h"
+#include "stack/include/a2dp_api.h"
+#include "stack/include/a2dp_codec_api.h"
+#include "stack/include/a2dp_constants.h"
+#include "stack/include/a2dp_vendor.h"
+#include "stack/include/a2dp_vendor_aptx_constants.h"
+#include "stack/include/a2dp_vendor_aptx_encoder.h"
+#include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
 
 using namespace bluetooth;
@@ -196,8 +195,6 @@ bool A2DP_VendorUsesRtpHeaderAptx(bool /* content_protection_enabled */,
   return false;
 }
 
-const char* A2DP_VendorCodecNameAptx(const uint8_t* /* p_codec_info */) { return "aptX"; }
-
 bool A2DP_VendorCodecTypeEqualsAptx(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b) {
   tA2DP_APTX_CIE aptx_cie_a;
   tA2DP_APTX_CIE aptx_cie_b;
@@ -237,10 +234,9 @@ bool A2DP_VendorCodecEqualsAptx(const uint8_t* p_codec_info_a, const uint8_t* p_
          (aptx_cie_a.channelMode == aptx_cie_b.channelMode);
 }
 
-int A2DP_VendorGetBitRateAptx(const uint8_t* p_codec_info) {
-  A2dpCodecConfig* CodecConfig = bta_av_get_a2dp_current_codec();
-  tA2DP_BITS_PER_SAMPLE bits_per_sample = CodecConfig->getAudioBitsPerSample();
-  uint16_t samplerate = A2DP_GetTrackSampleRate(p_codec_info);
+int A2dpCodecConfigAptx::getTrackBitRate() const {
+  tA2DP_BITS_PER_SAMPLE bits_per_sample = getAudioBitsPerSample();
+  uint16_t samplerate = A2DP_GetTrackSampleRate(ota_codec_config_.data());
   return (samplerate * bits_per_sample * 2) / 4;
 }
 
@@ -327,23 +323,22 @@ std::string A2DP_VendorCodecInfoStringAptx(const uint8_t* p_codec_info) {
 
   // Sample frequency
   field.clear();
-  AppendField(&field, (aptx_cie.sampleRate == 0), "NONE");
-  AppendField(&field, (aptx_cie.sampleRate & A2DP_APTX_SAMPLERATE_44100), "44100");
-  AppendField(&field, (aptx_cie.sampleRate & A2DP_APTX_SAMPLERATE_48000), "48000");
+  AppendField(&field, aptx_cie.sampleRate == 0, "NONE");
+  AppendField(&field, aptx_cie.sampleRate & A2DP_APTX_SAMPLERATE_44100, "44100");
+  AppendField(&field, aptx_cie.sampleRate & A2DP_APTX_SAMPLERATE_48000, "48000");
   res << "\tsamp_freq: " << field << " (" << loghex(aptx_cie.sampleRate) << ")\n";
 
   // Channel mode
   field.clear();
-  AppendField(&field, (aptx_cie.channelMode == 0), "NONE");
-  AppendField(&field, (aptx_cie.channelMode & A2DP_APTX_CHANNELS_MONO), "Mono");
-  AppendField(&field, (aptx_cie.channelMode & A2DP_APTX_CHANNELS_STEREO), "Stereo");
+  AppendField(&field, aptx_cie.channelMode == 0, "NONE");
+  AppendField(&field, aptx_cie.channelMode & A2DP_APTX_CHANNELS_MONO, "Mono");
+  AppendField(&field, aptx_cie.channelMode & A2DP_APTX_CHANNELS_STEREO, "Stereo");
   res << "\tch_mode: " << field << " (" << loghex(aptx_cie.channelMode) << ")\n";
 
   return res.str();
 }
 
-const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceAptx(
-    const uint8_t* p_codec_info) {
+const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceAptx(const uint8_t* p_codec_info) {
   if (!A2DP_IsCodecValidAptx(p_codec_info)) {
     return NULL;
   }
@@ -351,30 +346,13 @@ const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceAptx(
   return &a2dp_encoder_interface_aptx;
 }
 
-bool A2DP_VendorAdjustCodecAptx(uint8_t* p_codec_info) {
-  tA2DP_APTX_CIE cfg_cie;
-
-  // Nothing to do: just verify the codec info is valid
-  if (A2DP_ParseInfoAptx(&cfg_cie, p_codec_info, true) != A2DP_SUCCESS) {
-    return false;
-  }
-
-  return true;
-}
-
-btav_a2dp_codec_index_t A2DP_VendorSourceCodecIndexAptx(const uint8_t* /* p_codec_info */) {
-  return BTAV_A2DP_CODEC_INDEX_SOURCE_APTX;
-}
-
-const char* A2DP_VendorCodecIndexStrAptx(void) { return "aptX"; }
-
 bool A2DP_VendorInitCodecConfigAptx(AvdtpSepConfig* p_cfg) {
   return A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &a2dp_aptx_source_caps, p_cfg->codec_info);
 }
 
 A2dpCodecConfigAptx::A2dpCodecConfigAptx(btav_a2dp_codec_priority_t codec_priority)
-    : A2dpCodecConfig(BTAV_A2DP_CODEC_INDEX_SOURCE_APTX, bluetooth::a2dp::CodecId::APTX,
-                      A2DP_VendorCodecIndexStrAptx(), codec_priority) {
+    : A2dpCodecConfig(BTAV_A2DP_CODEC_INDEX_SOURCE_APTX, bluetooth::a2dp::CodecId::APTX, "AptX",
+                      codec_priority) {
   // Compute the local capability
   if (a2dp_aptx_source_caps.sampleRate & A2DP_APTX_SAMPLERATE_44100) {
     codec_local_capability_.sample_rate |= BTAV_A2DP_CODEC_SAMPLE_RATE_44100;
@@ -558,13 +536,10 @@ tA2DP_STATUS A2dpCodecConfigAptx::setCodecConfig(const uint8_t* p_peer_codec_inf
   btav_a2dp_codec_config_t saved_codec_selectable_capability = codec_selectable_capability_;
   btav_a2dp_codec_config_t saved_codec_user_config = codec_user_config_;
   btav_a2dp_codec_config_t saved_codec_audio_config = codec_audio_config_;
-  uint8_t saved_ota_codec_config[AVDT_CODEC_SIZE];
-  uint8_t saved_ota_codec_peer_capability[AVDT_CODEC_SIZE];
-  uint8_t saved_ota_codec_peer_config[AVDT_CODEC_SIZE];
-  memcpy(saved_ota_codec_config, ota_codec_config_, sizeof(ota_codec_config_));
-  memcpy(saved_ota_codec_peer_capability, ota_codec_peer_capability_,
-         sizeof(ota_codec_peer_capability_));
-  memcpy(saved_ota_codec_peer_config, ota_codec_peer_config_, sizeof(ota_codec_peer_config_));
+  bluetooth::a2dp::MediaCodecCapabilities saved_ota_codec_config = ota_codec_config_;
+  bluetooth::a2dp::MediaCodecCapabilities saved_ota_codec_peer_capability =
+          ota_codec_peer_capability_;
+  bluetooth::a2dp::MediaCodecCapabilities saved_ota_codec_peer_config = ota_codec_peer_config_;
 
   tA2DP_STATUS status = A2DP_ParseInfoAptx(&peer_info_cie, p_peer_codec_info, is_capability);
   if (status != A2DP_SUCCESS) {
@@ -786,16 +761,17 @@ tA2DP_STATUS A2dpCodecConfigAptx::setCodecConfig(const uint8_t* p_peer_codec_inf
   // Create a local copy of the peer codec capability/config, and the
   // result codec config.
   if (is_capability) {
-    log::assert_that(
-            A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie, ota_codec_peer_capability_),
-            "Failed to build media codec capabilities");
+    log::assert_that(A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie,
+                                        ota_codec_peer_capability_.data()),
+                     "Failed to build media codec capabilities");
   } else {
-    log::assert_that(
-            A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie, ota_codec_peer_config_),
-            "Failed to build media codec capabilities");
+    log::assert_that(A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie,
+                                        ota_codec_peer_config_.data()),
+                     "Failed to build media codec capabilities");
   }
-  log::assert_that(A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &result_config_cie, ota_codec_config_),
-                   "Failed to build media codec capabilities");
+  log::assert_that(
+          A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &result_config_cie, ota_codec_config_.data()),
+          "Failed to build media codec capabilities");
 
   return A2DP_SUCCESS;
 
@@ -805,10 +781,9 @@ fail:
   codec_selectable_capability_ = saved_codec_selectable_capability;
   codec_user_config_ = saved_codec_user_config;
   codec_audio_config_ = saved_codec_audio_config;
-  memcpy(ota_codec_config_, saved_ota_codec_config, sizeof(ota_codec_config_));
-  memcpy(ota_codec_peer_capability_, saved_ota_codec_peer_capability,
-         sizeof(ota_codec_peer_capability_));
-  memcpy(ota_codec_peer_config_, saved_ota_codec_peer_config, sizeof(ota_codec_peer_config_));
+  ota_codec_config_ = saved_ota_codec_config;
+  ota_codec_peer_capability_ = saved_ota_codec_peer_capability;
+  ota_codec_peer_config_ = saved_ota_codec_peer_config;
   return status;
 }
 
@@ -820,9 +795,8 @@ bool A2dpCodecConfigAptx::setPeerCodecCapabilities(const uint8_t* p_peer_codec_c
 
   // Save the internal state
   btav_a2dp_codec_config_t saved_codec_selectable_capability = codec_selectable_capability_;
-  uint8_t saved_ota_codec_peer_capability[AVDT_CODEC_SIZE];
-  memcpy(saved_ota_codec_peer_capability, ota_codec_peer_capability_,
-         sizeof(ota_codec_peer_capability_));
+  bluetooth::a2dp::MediaCodecCapabilities saved_ota_codec_peer_capability =
+          ota_codec_peer_capability_;
 
   tA2DP_STATUS status = A2DP_ParseInfoAptx(&peer_info_cie, p_peer_codec_capabilities, true);
   if (status != A2DP_SUCCESS) {
@@ -851,15 +825,14 @@ bool A2dpCodecConfigAptx::setPeerCodecCapabilities(const uint8_t* p_peer_codec_c
     codec_selectable_capability_.channel_mode |= BTAV_A2DP_CODEC_CHANNEL_MODE_STEREO;
   }
 
-  log::assert_that(
-          A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie, ota_codec_peer_capability_),
-          "Failed to build media codec capabilities");
+  log::assert_that(A2DP_BuildInfoAptx(AVDT_MEDIA_TYPE_AUDIO, &peer_info_cie,
+                                      ota_codec_peer_capability_.data()),
+                   "Failed to build media codec capabilities");
   return true;
 
 fail:
   // Restore the internal state
   codec_selectable_capability_ = saved_codec_selectable_capability;
-  memcpy(ota_codec_peer_capability_, saved_ota_codec_peer_capability,
-         sizeof(ota_codec_peer_capability_));
+  ota_codec_peer_capability_ = saved_ota_codec_peer_capability;
   return false;
 }

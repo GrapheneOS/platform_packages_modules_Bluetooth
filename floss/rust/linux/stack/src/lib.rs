@@ -23,28 +23,29 @@ use bluetooth_qa::{BluetoothQA, IBluetoothQA};
 use log::{debug, info};
 use num_derive::{FromPrimitive, ToPrimitive};
 use std::sync::{Arc, Mutex};
-use tokio::sync::mpsc::{channel, Receiver, Sender};
-use tokio::time::{sleep, Duration};
+use tokio::sync::mpsc::{Receiver, Sender, channel};
+use tokio::time::{Duration, sleep};
 
 use crate::battery_manager::{BatteryManager, BatterySet};
 use crate::battery_provider_manager::BatteryProviderManager;
 use crate::battery_service::{
-    BatteryService, BatteryServiceActions, BATTERY_SERVICE_GATT_CLIENT_APP_ID,
+    BATTERY_SERVICE_GATT_CLIENT_APP_ID, BatteryService, BatteryServiceActions,
 };
 use crate::bluetooth::{
-    dispatch_base_callbacks, dispatch_hid_host_callbacks, dispatch_sdp_callbacks, AdapterActions,
-    Bluetooth, BluetoothDevice, IBluetooth,
+    AdapterActions, Bluetooth, BluetoothDevice, IBluetooth, dispatch_base_callbacks,
+    dispatch_hid_host_callbacks, dispatch_sdp_callbacks,
 };
 use crate::bluetooth_admin::{AdminActions, BluetoothAdmin, IBluetoothAdmin};
-use crate::bluetooth_adv::{dispatch_le_adv_callbacks, AdvertiserActions};
+use crate::bluetooth_adv::{AdvertiserActions, dispatch_le_adv_callbacks};
 use crate::bluetooth_gatt::{
-    dispatch_gatt_client_callbacks, dispatch_gatt_server_callbacks, dispatch_le_scanner_callbacks,
-    dispatch_le_scanner_inband_callbacks, BluetoothGatt, GattActions,
+    BluetoothGatt, GattActions, dispatch_gatt_client_callbacks, dispatch_gatt_server_callbacks,
+    dispatch_le_scanner_callbacks, dispatch_le_scanner_inband_callbacks,
 };
 use crate::bluetooth_media::{BluetoothMedia, IBluetoothMedia, MediaActions};
 use crate::dis::{DeviceInformation, ServiceCallbacks};
 use crate::socket_manager::{BluetoothSocketManager, SocketActions};
 use crate::suspend::{Suspend, SuspendActions};
+use bt_logger_attr::LogUseDebug;
 use bt_topshim::btif::{
     BaseCallbacks, BtAclState, BtBondState, BtTransport, DisplayAddress, RawAddress, Uuid,
 };
@@ -164,7 +165,6 @@ pub enum Message {
     QaGetHidReport(RawAddress, BthhReportType, u8),
     QaSetHidReport(RawAddress, BthhReportType, String),
     QaSendHidData(RawAddress, String),
-    QaSendHidVirtualUnplug(RawAddress),
 
     // UHid callbacks
     UHidHfpOutputCallback(RawAddress, u8, u8),
@@ -239,7 +239,7 @@ pub enum APIMessage {
 ///
 /// Being in suspend mode means that the module pauses some activities if required for suspend and
 /// some subsequent API calls will be blocked with a retryable error.
-#[derive(FromPrimitive, ToPrimitive, Debug, PartialEq, Clone)]
+#[derive(FromPrimitive, ToPrimitive, Debug, PartialEq, Clone, LogUseDebug)]
 pub enum SuspendMode {
     Normal = 0,
     Suspending = 1,
@@ -257,6 +257,7 @@ impl Stack {
     }
 
     /// Runs the main dispatch loop.
+    #[allow(clippy::too_many_arguments)]
     pub async fn dispatch(
         mut rx: Receiver<Message>,
         tx: Sender<Message>,
@@ -565,10 +566,6 @@ impl Stack {
                 Message::QaSendHidData(addr, data) => {
                     let status = bluetooth.lock().unwrap().send_hid_data_internal(addr, data);
                     bluetooth_qa.lock().unwrap().on_send_hid_data_completed(status);
-                }
-                Message::QaSendHidVirtualUnplug(addr) => {
-                    let status = bluetooth.lock().unwrap().send_hid_virtual_unplug_internal(addr);
-                    bluetooth_qa.lock().unwrap().on_send_hid_virtual_unplug_completed(status);
                 }
 
                 // UHid callbacks

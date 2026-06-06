@@ -71,7 +71,7 @@ struct CInterface {
  * Add binder service
  */
 
-void __add_bluetooth_hci_service(CInterface intf);
+void __add_bluetooth_hci_service(CInterface intf, bool inherit_rt);
 
 }  // extern "C"
 
@@ -116,7 +116,7 @@ public:
   virtual void dump(int fd) { (void)fd; }
 };
 
-static inline void IBluetoothHci_addService(IBluetoothHci *hci) {
+static inline void __IBluetoothHci_addService(IBluetoothHci* hci, bool inherit_rt) {
   __add_bluetooth_hci_service((CInterface){
           .handle = hci,
           .initialize =
@@ -148,7 +148,16 @@ static inline void IBluetoothHci_addService(IBluetoothHci *hci) {
           .client_died =
                   [](void *instance) { static_cast<IBluetoothHci *>(instance)->clientDied(); },
           .dump = [](void *instance,
-                     int fd) { static_cast<IBluetoothHci *>(instance)->dump(fd); }});
+                     int fd) { static_cast<IBluetoothHci *>(instance)->dump(fd); }},
+      inherit_rt);
+}
+
+static inline void IBluetoothHci_addService(IBluetoothHci* hci) {
+  __IBluetoothHci_addService(hci, false);
+}
+
+static inline void IBluetoothHci_addService_with_inheritRt(IBluetoothHci* hci) {
+  __IBluetoothHci_addService(hci, true);
 }
 
 }  // namespace aidl::android::hardware::bluetooth::hal

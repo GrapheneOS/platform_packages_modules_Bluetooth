@@ -22,10 +22,9 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.bluetooth.BluetoothDevice;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.avrcpcontroller.BrowseTree.BrowseNode;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Rule;
@@ -36,7 +35,7 @@ import org.mockito.Mock;
 import java.util.Set;
 
 /** Test cases for {@link BrowseTree}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BrowseTreeTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

@@ -30,22 +30,6 @@
 
 #include "bluetooth.h"
 
-typedef struct {
-  uint8_t client_if;
-  uint8_t filt_index;
-  uint8_t advertiser_state;
-  uint8_t advertiser_info_present;
-  uint8_t addr_type;
-  uint8_t tx_power;
-  int8_t rssi_value;
-  uint16_t time_stamp;
-  RawAddress bd_addr;
-  uint8_t adv_pkt_len;
-  uint8_t* p_adv_pkt_data;
-  uint8_t scan_rsp_len;
-  uint8_t* p_scan_rsp_data;
-} btgatt_track_adv_info_t;
-
 typedef enum {
   BTGATT_DB_PRIMARY_SERVICE,
   BTGATT_DB_SECONDARY_SERVICE,
@@ -132,6 +116,10 @@ struct MsftAdvMonitorPattern {
   std::vector<uint8_t> pattern;
 };
 
+struct MsftAdvMonitorUuid {
+  std::vector<uint8_t> uuid;
+};
+
 struct MsftAdvMonitorAddress {
   uint8_t addr_type;
   RawAddress bd_addr;
@@ -145,6 +133,7 @@ struct MsftAdvMonitor {
   uint8_t rssi_sampling_period;
   uint8_t condition_type;
   std::vector<MsftAdvMonitorPattern> patterns;
+  MsftAdvMonitorUuid uuid_info;
   MsftAdvMonitorAddress addr_info;
 };
 

@@ -33,15 +33,13 @@
 
 #include "internal_include/bt_target.h"
 #include "macros.h"
+#include "stack/include/a2dp_constants.h"
 #include "stack/include/bt_hdr.h"
 
 /*****************************************************************************
  *  Constants
  ****************************************************************************/
 #define AVDT_VERSION_1_3 0x0103
-
-/* Maximum size in bytes of the codec capabilities information element. */
-#define AVDT_CODEC_SIZE 20
 
 /* API function return value result codes. */
 typedef enum : uint16_t {
@@ -72,6 +70,8 @@ inline std::string avdt_result_text(const tAVDT_RESULT& result) {
   }
 }
 
+std::string DumpAvdtCodecInfo(const uint8_t* data);
+
 /* The index to access the codec type in codec_info[]. */
 #define AVDT_CODEC_TYPE_INDEX 2
 
@@ -100,20 +100,54 @@ inline std::string avdt_result_text(const tAVDT_RESULT& result) {
 #define MAX_2MBPS_AVDTP_MTU 663   // 2DH5 MTU=679, -12 for AVDTP, -4 for L2CAP
 #define MAX_3MBPS_AVDTP_MTU 1005  // 3DH5 MTU=1021, -12 for AVDTP, -4 for L2CAP
 
-/* SEP Type.  This indicates the stream endpoint type. */
-#define AVDT_TSEP_SRC 0     /* Source SEP */
-#define AVDT_TSEP_SNK 1     /* Sink SEP */
-#define AVDT_TSEP_INVALID 3 /* Invalid SEP */
-inline const std::string peer_stream_endpoint_text(int type) {
-  switch (type) {
+// SEP Type.  This indicates the stream endpoint type.
+enum tAVDT_TSEP : uint8_t {
+  AVDT_TSEP_SRC = 0,      // Source SEP
+  AVDT_TSEP_SNK = 1,      // Sink SEP
+  AVDT_TSEP_INVALID = 3,  // Invalid SEP
+};
+
+inline uint8_t avdt_tsep_to_int(const tAVDT_TSEP sep) {
+  switch (sep) {
     case AVDT_TSEP_SRC:
-      return std::string("Source");
+      return 0;
     case AVDT_TSEP_SNK:
-      return std::string("Sink");
+      return 1;
     default:
-      return std::string("Invalid");
+      break;
+  }
+  return AVDT_TSEP_INVALID;
+}
+
+inline tAVDT_TSEP avdt_tsep_from_int(const uint8_t sep) {
+  switch (sep) {
+    case 0:
+      return AVDT_TSEP_SRC;
+    case 1:
+      return AVDT_TSEP_SNK;
+    default:
+      break;
+  }
+  return AVDT_TSEP_INVALID;
+}
+
+inline std::string avdt_tsep_to_string(const tAVDT_TSEP& sep) {
+  switch (sep) {
+    case AVDT_TSEP_SRC:
+      return std::string("source");
+    case AVDT_TSEP_SNK:
+      return std::string("sink");
+    case AVDT_TSEP_INVALID:
+      return std::string("invalid");
+    default:
+      return std::format("UNKNOWN[{}]", static_cast<uint8_t>(sep));
   }
 }
+
+namespace std {
+template <>
+struct formatter<tAVDT_TSEP> : string_formatter<tAVDT_TSEP, &avdt_tsep_to_string> {};
+}  // namespace std
 
 /* API function return value result codes. */
 enum class tAVDT_ROLE : uint8_t {
@@ -249,6 +283,36 @@ typedef uint8_t AVDT_REPORT_TYPE;
 #define AVDT_ERR_CONNECT 0x07 /* Connection failed. */
 #define AVDT_ERR_TIMEOUT 0x08 /* Response timeout. */
 
+inline std::string avdt_err_code_to_string(uint8_t err_code) {
+  switch (err_code) {
+    CASE_RETURN_TEXT(AVDT_SUCCESS);
+    CASE_RETURN_TEXT(AVDT_ERR_HEADER);
+    CASE_RETURN_TEXT(AVDT_ERR_LENGTH);
+    CASE_RETURN_TEXT(AVDT_ERR_SEID);
+    CASE_RETURN_TEXT(AVDT_ERR_IN_USE);
+    CASE_RETURN_TEXT(AVDT_ERR_NOT_IN_USE);
+    CASE_RETURN_TEXT(AVDT_ERR_CATEGORY);
+    CASE_RETURN_TEXT(AVDT_ERR_PAYLOAD);
+    CASE_RETURN_TEXT(AVDT_ERR_NSC);
+    CASE_RETURN_TEXT(AVDT_ERR_INVALID_CAP);
+    CASE_RETURN_TEXT(AVDT_ERR_RECOV_TYPE);
+    CASE_RETURN_TEXT(AVDT_ERR_MEDIA_TRANS);
+    CASE_RETURN_TEXT(AVDT_ERR_RECOV_FMT);
+    CASE_RETURN_TEXT(AVDT_ERR_ROHC_FMT);
+    CASE_RETURN_TEXT(AVDT_ERR_CP_FMT);
+    CASE_RETURN_TEXT(AVDT_ERR_MUX_FMT);
+    CASE_RETURN_TEXT(AVDT_ERR_UNSUP_CFG);
+    CASE_RETURN_TEXT(AVDT_ERR_BAD_STATE);
+    CASE_RETURN_TEXT(AVDT_ERR_REPORT_FMT);
+    CASE_RETURN_TEXT(AVDT_ERR_SERVICE);
+    CASE_RETURN_TEXT(AVDT_ERR_CONNECT);
+    CASE_RETURN_TEXT(AVDT_ERR_TIMEOUT);
+
+    default:
+      return std::format("UNKNOWN[0x{:02x}]", err_code);
+  }
+}
+
 /* Control callback events. */
 #define AVDT_DISCOVER_CFM_EVT 0      /* Discover confirm */
 #define AVDT_GETCAP_CFM_EVT 1        /* Get capabilities confirm */
@@ -336,7 +400,7 @@ typedef struct {
   bool in_use;        /* true if stream is currently in use */
   uint8_t seid;       /* Stream endpoint identifier */
   uint8_t media_type; /* Media type: AVDT_MEDIA_TYPE_* */
-  uint8_t tsep;       /* SEP type */
+  tAVDT_TSEP tsep{AVDT_TSEP_SRC}; /* SEP type */
 } tAVDT_SEP_INFO;
 
 /**
@@ -498,7 +562,7 @@ public:
         p_sink_data_cback(nullptr),
         p_report_cback(nullptr),
         mtu(0),
-        tsep(0),
+        tsep(AVDT_TSEP_SRC),
         media_type(0),
         nsc_mask(0) {}
 
@@ -509,7 +573,7 @@ public:
     p_sink_data_cback = nullptr;
     p_report_cback = nullptr;
     mtu = 0;
-    tsep = 0;
+    tsep = AVDT_TSEP_SRC;
     media_type = 0;
     nsc_mask = 0;
   }
@@ -520,7 +584,7 @@ public:
   tAVDT_SINK_DATA_CBACK* p_sink_data_cback;  // Sink data callback function
   tAVDT_REPORT_CBACK* p_report_cback;        // Report callback function
   uint16_t mtu;                              // The L2CAP MTU of the transport channel
-  uint8_t tsep;                              // SEP type
+  tAVDT_TSEP tsep;                           // SEP type
   uint8_t media_type;                        // Media type: AVDT_MEDIA_TYPE_*
   uint16_t nsc_mask;                         // Nonsupported protocol command messages
 };
@@ -591,8 +655,8 @@ void AVDT_AbortReq(uint8_t handle);
  * Returns          AVDT_SUCCESS if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVDT_CreateStream(uint8_t peer_id, uint8_t* p_handle,
-                           const AvdtpStreamConfig& avdtp_stream_config);
+tAVDT_RESULT AVDT_CreateStream(uint8_t peer_id, uint8_t* p_handle,
+                               const AvdtpStreamConfig& avdtp_stream_config);
 
 /*******************************************************************************
  *

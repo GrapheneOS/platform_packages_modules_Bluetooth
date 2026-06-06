@@ -34,11 +34,9 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.accounts.Account;
@@ -48,16 +46,13 @@ import android.bluetooth.SdpPseRecord;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
-import android.platform.test.annotations.EnableFlags;
-import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -73,10 +68,9 @@ import java.util.Map;
 
 /** Test cases for {@link PbapClientService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapClientServiceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private PackageManager mPackageManager;
@@ -110,8 +104,6 @@ public class PbapClientServiceTest {
         doReturn(CONNECTION_POLICY_ALLOWED)
                 .when(mAdapterService)
                 .getProfileConnectionPolicy(any(), anyInt());
-        doReturn(true).when(mAdapterService).setProfileConnectionPolicy(any(), anyInt(), anyInt());
-
         doReturn(mContext.getPackageName()).when(mAdapterService).getPackageName();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
 
@@ -126,6 +118,7 @@ public class PbapClientServiceTest {
                         })
                 .when(mMockStorage)
                 .getStorageAccountForDevice(any(BluetoothDevice.class));
+        doReturn("").when(mMockStorage).dump();
 
         mTestLooper = new TestLooper();
         final var looper = mTestLooper.getLooper();
@@ -141,23 +134,6 @@ public class PbapClientServiceTest {
     @After
     public void tearDown() {
         mService.cleanup();
-        assertThat(PbapClientService.getPbapClientService()).isNull();
-    }
-
-    // *********************************************************************************************
-    // * Initialize Service
-    // *********************************************************************************************
-
-    @Test
-    public void testInitialize() {
-        assertThat(PbapClientService.getPbapClientService()).isNotNull();
-    }
-
-    @Test
-    public void testSetPbapClientService_withNull() {
-        PbapClientService.setPbapClientService(null);
-
-        assertThat(PbapClientService.getPbapClientService()).isNull();
     }
 
     // *********************************************************************************************
@@ -207,7 +183,7 @@ public class PbapClientServiceTest {
     public void testOnBrEdrAclDisconnected_forConnectedDevice_deviceCleanedUp() {
         mService.aclDisconnected(mDevice, TRANSPORT_BREDR);
         mTestLooper.dispatchAll();
-        verify(mDeviceStateMachine, times(1)).disconnect();
+        verify(mDeviceStateMachine).disconnect();
     }
 
     @Test
@@ -239,7 +215,7 @@ public class PbapClientServiceTest {
         mService.handleHeadsetClientConnectionStateChanged(
                 mDevice, STATE_DISCONNECTING, STATE_DISCONNECTED);
         Account account = Utils.getAccountForDevice(mDevice);
-        verify(mMockStorage, times(1)).removeCallHistory(eq(account));
+        verify(mMockStorage).removeCallHistory(eq(account));
     }
 
     @Test
@@ -248,7 +224,7 @@ public class PbapClientServiceTest {
         mService.handleHeadsetClientConnectionStateChanged(
                 mDevice, STATE_DISCONNECTING, STATE_DISCONNECTED);
         Account account = Utils.getAccountForDevice(mDevice);
-        verify(mMockStorage, times(1)).removeCallHistory(eq(account));
+        verify(mMockStorage).removeCallHistory(eq(account));
     }
 
     // SDP Events from AdapterService
@@ -257,8 +233,7 @@ public class PbapClientServiceTest {
     public void testOnSdpRecordReceived_deviceConnected_eventForwarded() {
         mService.receiveSdpSearchRecord(
                 mDevice, SDP_SUCCESS, mMockSdpRecord, BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, times(1))
-                .onSdpResultReceived(eq(SDP_SUCCESS), any(PbapSdpRecord.class));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_SUCCESS), any(PbapSdpRecord.class));
     }
 
     @Test
@@ -271,10 +246,11 @@ public class PbapClientServiceTest {
     }
 
     @Test
-    public void testOnSdpResultReceived_nullRecord_eventDropped() {
+    public void testOnSdpResultReceived_nullRecord_eventForwardedWithNullPbapRecord() {
+        // Verify that a null SdpPseRecord is forwarded to the state machine as a null
+        // PbapSdpRecord, rather than being dropped.
         mService.receiveSdpSearchRecord(mDevice, SDP_SUCCESS, null, BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, never())
-                .onSdpResultReceived(anyInt(), any(PbapSdpRecord.class));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_SUCCESS), eq(null));
     }
 
     @Test
@@ -289,34 +265,27 @@ public class PbapClientServiceTest {
     public void testOnSdpResultReceived_statusFailed_eventForwarded() {
         mService.receiveSdpSearchRecord(
                 mDevice, SDP_FAILED, mMockSdpRecord, /* wrong */ BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, times(1))
-                .onSdpResultReceived(eq(SDP_FAILED), any(PbapSdpRecord.class));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_FAILED), any(PbapSdpRecord.class));
     }
 
     @Test
     public void testOnSdpResultReceived_statusBusy_eventForwarded() {
         mService.receiveSdpSearchRecord(
                 mDevice, SDP_BUSY, mMockSdpRecord, /* wrong */ BluetoothUuid.PBAP_PSE);
-        verify(mDeviceStateMachine, times(1))
-                .onSdpResultReceived(eq(SDP_BUSY), any(PbapSdpRecord.class));
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_BUSY), any(PbapSdpRecord.class));
+    }
+
+    @Test
+    public void testOnSdpResultReceived_statusBusyAndNullRecord_eventForwarded() {
+        // Verify that a BUSY status with a null record is forwarded to the state machine. This is
+        // critical for the state machine to be able to retry the SDP search.
+        mService.receiveSdpSearchRecord(mDevice, SDP_BUSY, null, BluetoothUuid.PBAP_PSE);
+        verify(mDeviceStateMachine).onSdpResultReceived(eq(SDP_BUSY), eq(null));
     }
 
     // *********************************************************************************************
     // * API Methods
     // *********************************************************************************************
-
-    // getPbapClientService (available) -> this
-    @Test
-    public void testGetService_serviceAvailable_returnsThis() {
-        assertThat(PbapClientService.getPbapClientService()).isEqualTo(mService);
-    }
-
-    // getPbapClientService (unavailable) -> null
-    @Test
-    public void testGetService_serviceUnavailable_returnsNull() {
-        mService.setAvailable(false);
-        assertThat(PbapClientService.getPbapClientService()).isNull();
-    }
 
     // connect (policy allowed) -> connect/true
     @Test
@@ -378,35 +347,11 @@ public class PbapClientServiceTest {
         assertThat(mService.connect(mDevice)).isFalse();
     }
 
-    // connect (access rejected) -> false
-    @Test
-    @EnableFlags(Flags.FLAG_PBAP_CLIENT_CHECK_ACCESS_PERMISSION)
-    public void testConnect_onRejectedAccessAndUnconnectedDevice_deviceNotCreated() {
-        mDeviceMap.clear();
-        doReturn(BluetoothDevice.ACCESS_REJECTED)
-                .when(mAdapterService)
-                .getPhonebookAccessPermission(any(BluetoothDevice.class));
-        assertThat(mService.connect(mDevice)).isFalse();
-        assertThat(mService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
-    }
-
-    // connect (access unknown) -> false
-    @Test
-    @EnableFlags(Flags.FLAG_PBAP_CLIENT_CHECK_ACCESS_PERMISSION)
-    public void testConnect_onUnknownAccessAndUnconnectedDevice_deviceNotCreated() {
-        mDeviceMap.clear();
-        doReturn(BluetoothDevice.ACCESS_UNKNOWN)
-                .when(mAdapterService)
-                .getPhonebookAccessPermission(any(BluetoothDevice.class));
-        assertThat(mService.connect(mDevice)).isFalse();
-        assertThat(mService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
-    }
-
     // disconnect (device connected) -> disconnect/true
     @Test
     public void testDisconnect_onConnectedDevice_deviceDisconnectRequested() {
         assertThat(mService.disconnect(mDevice)).isTrue();
-        verify(mDeviceStateMachine, times(1)).disconnect();
+        verify(mDeviceStateMachine).disconnect();
     }
 
     // disconnect (device DNE) -> false
@@ -484,7 +429,7 @@ public class PbapClientServiceTest {
     @Test
     public void testSetConnectionPolicy_toForbidden_disconnectIssued() {
         assertThat(mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_FORBIDDEN)).isTrue();
-        verify(mDeviceStateMachine, times(1)).disconnect();
+        verify(mDeviceStateMachine).disconnect();
     }
 
     // setConnectionPolicy (device null) -> exception
@@ -495,26 +440,10 @@ public class PbapClientServiceTest {
                 () -> mService.setConnectionPolicy(null, CONNECTION_POLICY_ALLOWED));
     }
 
-    // setConnectionPolicy (database call fails) -> false
-    @Test
-    public void testSetConnectionPolicy_databaseCallFails_returnsFalse() {
-        doReturn(false).when(mAdapterService).setProfileConnectionPolicy(any(), anyInt(), anyInt());
-        assertThat(mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_ALLOWED)).isFalse();
-    }
-
     // getConnectionPolicy -> returns what we set in setup() (allowed)
     @Test
     public void testGetConnectionPolicy_onKnownDevice_returnsAllowed() {
         assertThat(mService.getConnectionPolicy(mDevice)).isEqualTo(CONNECTION_POLICY_ALLOWED);
-    }
-
-    // getConnectionPolicy (device null) -> policy unknown
-    @Test
-    public void testGetConnectionPolicy_onNullDevice_returnsUnknown() {
-        doReturn(CONNECTION_POLICY_UNKNOWN)
-                .when(mAdapterService)
-                .getProfileConnectionPolicy(nullable(BluetoothDevice.class), anyInt());
-        assertThat(mService.getConnectionPolicy(null)).isEqualTo(CONNECTION_POLICY_UNKNOWN);
     }
 
     // *********************************************************************************************

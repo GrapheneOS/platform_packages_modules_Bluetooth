@@ -18,7 +18,6 @@ cc_library_static {
     include_dirs: [
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/stack/include",
     ],
     srcs: [
         "src/device_iot_config.cc",
@@ -34,6 +33,7 @@ cc_library_static {
         "libaconfig_storage_read_api_cc",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
+        "libbluetooth_sysprop",
         "libbluetooth_types",
         "libflatbuffers-cpp",
         "server_configurable_flags",
@@ -54,17 +54,17 @@ cc_test {
         "test/interop_test.cc",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_gd",
         "libbluetooth_log",
+        "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbtcore",
         "libbtdevice",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "libosi",
     ],
     header_libs: ["libbluetooth_headers"],
@@ -74,6 +74,7 @@ cc_test {
 cc_test {
     name: "net_test_device_iot_config",
     test_suites: ["general-tests"],
+    host_supported: true,
     defaults: [
         "fluoride_defaults",
         "mts_defaults",
@@ -82,27 +83,24 @@ cc_test {
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/device/src",
         "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/stack/include",
     ],
     srcs: [
-        ":TestCommonMockFunctions",
-        ":TestMockOsi",
         "test/device_iot_config_test.cc",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
-        "libdl",
         "liblog",
     ],
     static_libs: [
+        "libbase",
+        "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_types",
         "libbtcore",
         "libbtdevice",
         "libchrome",
         "libgmock",
-        "libosi",
+        "libosi_fake",
     ],
     header_libs: ["libbluetooth_headers"],
 }

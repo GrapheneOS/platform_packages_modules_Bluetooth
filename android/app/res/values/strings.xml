@@ -40,6 +40,11 @@
         a Bluetooth device, allowing that device to send files to this device without user
         confirmation.</string>
 
+    <string name="permlab_bluetoothBackup">Allow Bluetooth Backup broadcasts.</string>
+
+    <string name="permdesc_bluetoothBackup">Allows the bluetooth app to accept broadcasts to
+        trigger settings data backup</string>
+
     <!-- string showed on "Share picutre via" dialog -->
     <string name="bt_share_picker_label">Bluetooth</string>
 
@@ -229,11 +234,11 @@
     <!-- Do not translate. android:process of this application. -->
     <string name="process" translatable="false"><xliff:g id="x" /></string>
 
+    <string name="bluetooth_media_audio_app_name">Bluetooth Audio</string>
+    <string name="bluetooth_media_audio_queue_name">Now Playing</string>
 
-    <string name="bluetooth_a2dp_sink_queue_name">Now Playing</string>
     <string name="bluetooth_map_settings_app_icon">Application Icon</string>
     <string name="bluetooth_disconnected">Bluetooth audio disconnected"</string>
-    <string name="a2dp_sink_mbs_label">Bluetooth Audio</string>
     <string name="bluetooth_opp_file_limit_exceeded">Files bigger than 4GB cannot be transferred</string>
     <string name="bluetooth_connect_action">Connect to Bluetooth</string>
     <string name="bluetooth_enabled_apm_title">Bluetooth on in airplane mode</string>
@@ -248,4 +253,31 @@
     <string name="bluetooth_enabled_auto_on_title">Bluetooth turned back on</string>
     <string name="bluetooth_enabled_auto_on_message">You can change this anytime in Settings</string>
     <string name="bluetooth_notification_group">Bluetooth automatic state change</string>
+
+    <!-- Title for the Auracast notification channel [CHAR LIMIT=40] -->
+    <string name="auracast_notification_channel">Auracast</string>
+    <!-- Title for the Auracast notification when a stream is discovered [CHAR LIMIT=50] -->
+    <string name="auracast_notification_title"><xliff:g id="stream_name" example="Google TV">%1$s</xliff:g> audio stream available</string>
+    <!-- Subtext for the Auracast notification indicating the technology used [CHAR LIMIT=20] -->
+    <string name="auracast_notification_subtext">LE Audio</string>
+    <!-- Message instructing the user to connect an LE Audio device to use Auracast [CHAR LIMIT=70] -->
+    <string name="auracast_connect_device_message">Connect an LE Audio device to start listening</string>
+    <!-- Message telling the user they can listen to the stream on their connected device [CHAR LIMIT=80] -->
+    <string name="auracast_listen_on_device_message">Listen to <xliff:g id="stream_name" example="Google TV">%1$s</xliff:g> audio stream on your <xliff:g id="device_name" example="Google Buds">%2$s</xliff:g></string>
+    <!-- Title for the Auracast notification when multiple streams are discovered [CHAR LIMIT=50] -->
+    <string name="auracast_multiple_notification_title">Open Audio Streams available</string>
+    <!-- Message telling the user they can listen to one of the streams on their connected device [CHAR LIMIT=80] -->
+    <string name="auracast_multiple_listen_on_device_message">Select an audio stream to listen on your <xliff:g id="device_name" example="Google Buds">%1$s</xliff:g></string>
+    <!-- Action button text to connect to the Auracast stream [CHAR LIMIT=20] -->
+    <string name="auracast_connect_action">Connect</string>
+    <!-- Message shown when an attempt to connect to an Auracast stream fails [CHAR LIMIT=80] -->
+    <string name="auracast_connection_failed_message">Failed to connect to <xliff:g id="stream_name" example="Google TV">%1$s</xliff:g> audio stream on your <xliff:g id="device_name" example="Google Buds">%2$s</xliff:g>.</string>
+    <!-- Toast message shown when the active audio stream is silenced due to poor RSSI [CHAR LIMIT=80] -->
+    <string name="auracast_poor_quality_toast">Audio stream disconnected due to low signal strength</string>
+    <!-- Fallback name for an Auracast stream when the actual name is unknown [CHAR LIMIT=30] -->
+    <string name="auracast_default_stream_name">Nearby</string>
+    <!-- Fallback name for an Auracast stream name when it is null [CHAR LIMIT=30] -->
+    <string name="auracast_unknown_stream_name">Unknown Stream</string>
+    <!-- Fallback name for a connected Bluetooth device when the specific name is unknown [CHAR LIMIT=30] -->
+    <string name="auracast_default_device_name">devices</string>
 </resources>

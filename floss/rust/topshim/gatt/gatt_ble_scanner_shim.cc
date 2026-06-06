@@ -38,49 +38,6 @@ namespace rust {
 namespace rusty = ::bluetooth::topshim::rust;
 
 namespace internal {
-ApcfCommand ConvertApcfFromRust(const RustApcfCommand& command) {
-  // Copy vectors + arrays
-  std::vector<uint8_t> name, data, data_mask, meta_data;
-  std::array<uint8_t, 16> irk;
-  std::copy(command.name.begin(), command.name.end(), std::back_inserter(name));
-  std::copy(command.data.begin(), command.data.end(), std::back_inserter(data));
-  std::copy(command.data_mask.begin(), command.data_mask.end(), std::back_inserter(data_mask));
-  std::copy(command.irk.begin(), command.irk.end(), std::begin(irk));
-  std::copy(command.meta_data.begin(), command.meta_data.end(), std::back_inserter(meta_data));
-
-  ApcfCommand converted = {
-          .type = command.type_,
-          .address = command.address,
-          .addr_type = command.addr_type,
-          .uuid = command.uuid,
-          .uuid_mask = command.uuid_mask,
-          .name = name,
-          .company = command.company,
-          .company_mask = command.company_mask,
-          .org_id = command.org_id,
-          .tds_flags = command.tds_flags,
-          .tds_flags_mask = command.tds_flags_mask,
-          .meta_data_type = command.meta_data_type,
-          .meta_data = meta_data,
-          .ad_type = command.ad_type,
-          .data = data,
-          .data_mask = data_mask,
-          .irk = irk,
-  };
-
-  return converted;
-}
-
-std::vector<ApcfCommand> ConvertApcfVec(const ::rust::Vec<RustApcfCommand>& rustvec) {
-  std::vector<ApcfCommand> converted;
-
-  for (const RustApcfCommand& command : rustvec) {
-    converted.push_back(ConvertApcfFromRust(command));
-  }
-
-  return converted;
-}
-
 std::vector<uint8_t> ConvertRustByteArray(const ::rust::Vec<uint8_t>& bytes) {
   std::vector<uint8_t> converted;
 
@@ -178,52 +135,23 @@ void BleScannerIntf::OnTrackAdvFoundLost(AdvertisingTrackInfo ati) {
   rusty::gdscan_on_track_adv_found_lost(rust_info);
 }
 
-void BleScannerIntf::OnBatchScanReports(int client_if, int status, int report_format,
-                                        int num_records, std::vector<uint8_t> data) {
-  rusty::gdscan_on_batch_scan_reports(client_if, status, report_format, num_records, data.data(),
+void BleScannerIntf::OnBatchScanReports(int app_id, int status, int report_format, int num_records,
+                                        std::vector<uint8_t> data) {
+  rusty::gdscan_on_batch_scan_reports(app_id, status, report_format, num_records, data.data(),
                                       data.size());
 }
 
-void BleScannerIntf::OnBatchScanThresholdCrossed(int client_if) {
-  rusty::gdscan_on_batch_scan_threshold_crossed(client_if);
+void BleScannerIntf::OnBatchScanThresholdCrossed(int app_id) {
+  rusty::gdscan_on_batch_scan_threshold_crossed(app_id);
 }
 
 // BleScannerInterface implementations
 
-void BleScannerIntf::RegisterScanner(Uuid uuid) {
-  scanner_intf_->RegisterScanner(
-          uuid, base::Bind(&BleScannerIntf::OnRegisterCallback, base::Unretained(this), uuid));
-}
+void BleScannerIntf::RegisterScanner(Uuid uuid) { scanner_intf_->RegisterScanner(uuid); }
 
 void BleScannerIntf::Unregister(uint8_t scanner_id) { scanner_intf_->Unregister(scanner_id); }
 
 void BleScannerIntf::Scan(bool start) { scanner_intf_->Scan(start); }
-
-void BleScannerIntf::ScanFilterParamSetup(uint8_t scanner_id, uint8_t action, uint8_t filter_index,
-                                          btgatt_filt_param_setup_t filter_param) {
-  auto converted = std::make_unique<::btgatt_filt_param_setup_t>(std::move(filter_param));
-
-  scanner_intf_->ScanFilterParamSetup(scanner_id, action, filter_index, std::move(converted),
-                                      base::Bind(&BleScannerIntf::OnFilterParamSetupCallback,
-                                                 base::Unretained(this), scanner_id));
-}
-
-void BleScannerIntf::ScanFilterAdd(uint8_t filter_index, ::rust::Vec<RustApcfCommand> filters) {
-  auto converted = internal::ConvertApcfVec(filters);
-  scanner_intf_->ScanFilterAdd(filter_index, converted,
-                               base::Bind(&BleScannerIntf::OnFilterConfigCallback,
-                                          base::Unretained(this), filter_index));
-}
-
-void BleScannerIntf::ScanFilterClear(uint8_t filter_index) {
-  scanner_intf_->ScanFilterClear(filter_index, base::Bind(&BleScannerIntf::OnFilterConfigCallback,
-                                                          base::Unretained(this), filter_index));
-}
-
-void BleScannerIntf::ScanFilterEnable(bool enable) {
-  scanner_intf_->ScanFilterEnable(
-          enable, base::Bind(&BleScannerIntf::OnEnableCallback, base::Unretained(this)));
-}
 
 bool BleScannerIntf::IsMsftSupported() { return scanner_intf_->IsMsftSupported(); }
 
@@ -252,77 +180,6 @@ void BleScannerIntf::SetScanParameters(uint8_t scan_type, uint8_t scanner_id_1m,
   scanner_intf_->SetScanParameters(scan_type, scanner_id_1m, scan_interval_1m, scan_window_1m,
                                    scanner_id_coded, scan_interval_coded, scan_window_coded,
                                    scan_phy);
-}
-
-void BleScannerIntf::BatchScanConfigStorage(uint8_t scanner_id, int32_t batch_scan_full_max,
-                                            int32_t batch_scan_trunc_max,
-                                            int32_t batch_scan_notify_threshold) {
-  scanner_intf_->BatchScanConfigStorage(
-          scanner_id, batch_scan_full_max, batch_scan_trunc_max, batch_scan_notify_threshold,
-          base::Bind(&BleScannerIntf::OnStatusCallback, base::Unretained(this), scanner_id));
-}
-
-void BleScannerIntf::BatchScanEnable(int32_t scan_mode, uint16_t scan_interval,
-                                     uint16_t scan_window, int32_t addr_type,
-                                     int32_t discard_rule) {
-  scanner_intf_->BatchScanEnable(
-          scan_mode, scan_interval, scan_window, addr_type, discard_rule,
-          base::Bind(&BleScannerIntf::OnStatusCallback, base::Unretained(this), 0));
-}
-
-void BleScannerIntf::BatchScanDisable() {
-  scanner_intf_->BatchScanDisable(
-          base::Bind(&BleScannerIntf::OnStatusCallback, base::Unretained(this), 0));
-}
-
-void BleScannerIntf::BatchScanReadReports(uint8_t scanner_id, int32_t scan_mode) {
-  scanner_intf_->BatchScanReadReports(scanner_id, scan_mode);
-}
-
-void BleScannerIntf::StartSync(uint8_t sid, RawAddress addr, uint16_t skip, uint16_t timeout) {
-  scanner_intf_->StartSync(sid, addr, skip, timeout, 0 /* place holder */);
-}
-
-void BleScannerIntf::StopSync(uint16_t handle) { scanner_intf_->StopSync(handle); }
-
-void BleScannerIntf::CancelCreateSync(uint8_t sid, RawAddress addr) {
-  scanner_intf_->CancelCreateSync(sid, addr);
-}
-
-void BleScannerIntf::TransferSync(RawAddress addr, uint16_t service_data, uint16_t sync_handle) {
-  scanner_intf_->TransferSync(addr, service_data, sync_handle, 0 /* place holder */);
-}
-
-void BleScannerIntf::TransferSetInfo(RawAddress addr, uint16_t service_data, uint8_t adv_handle) {
-  scanner_intf_->TransferSetInfo(addr, service_data, adv_handle, 0 /* place holder */);
-}
-
-void BleScannerIntf::SyncTxParameters(RawAddress addr, uint8_t mode, uint16_t skip,
-                                      uint16_t timeout) {
-  scanner_intf_->SyncTxParameters(addr, mode, skip, timeout, 0 /* place holder */);
-}
-
-void BleScannerIntf::OnRegisterCallback(Uuid uuid, uint8_t scanner_id, uint8_t btm_status) {
-  rusty::gdscan_register_callback(uuid, scanner_id, btm_status);
-}
-
-void BleScannerIntf::OnStatusCallback(uint8_t scanner_id, uint8_t btm_status) {
-  rusty::gdscan_status_callback(scanner_id, btm_status);
-}
-
-void BleScannerIntf::OnEnableCallback(uint8_t action, uint8_t btm_status) {
-  rusty::gdscan_enable_callback(action, btm_status);
-}
-
-void BleScannerIntf::OnFilterParamSetupCallback(uint8_t scanner_id, uint8_t avbl_space,
-                                                uint8_t action_type, uint8_t btm_status) {
-  rusty::gdscan_filter_param_setup_callback(scanner_id, avbl_space, action_type, btm_status);
-}
-
-void BleScannerIntf::OnFilterConfigCallback(uint8_t filter_index, uint8_t filt_type,
-                                            uint8_t avbl_space, uint8_t action,
-                                            uint8_t btm_status) {
-  rusty::gdscan_filter_config_callback(filter_index, filt_type, avbl_space, action, btm_status);
 }
 
 void BleScannerIntf::OnMsftAdvMonitorAddCallback(uint8_t monitor_handle, uint8_t status) {
@@ -364,12 +221,6 @@ void BleScannerIntf::OnBigInfoReport(uint16_t sync_handle, bool encrypted) {
 void BleScannerIntf::RegisterCallbacks() {
   // Register self as a callback handler. We will dispatch to Rust callbacks.
   scanner_intf_->RegisterCallbacks(this);
-}
-
-// ScanningCallbacks overrides
-std::unique_ptr<BleScannerIntf> GetBleScannerIntf(const unsigned char* gatt_intf) {
-  return std::make_unique<BleScannerIntf>(
-          reinterpret_cast<const btgatt_interface_t*>(gatt_intf)->scanner);
 }
 
 }  // namespace rust

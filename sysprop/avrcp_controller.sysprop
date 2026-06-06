@@ -1,0 +1,33 @@
+module: "android.sysprop.bluetooth.AvrcpController"
+owner: Platform
+
+# Is cover art feature for AVRCP controller enabled
+prop {
+    api_name: "IsCoverArtEnabled"
+    type: Boolean
+    default_value: "true"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.avrcp.controller.coverart.enabled"
+}
+
+# Is browsing feature for AVRCP controller enabled
+prop {
+    api_name: "IsBrowsingEnabled"
+    type: Boolean
+    default_value: "true"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.avrcp.controller.browsing.enabled"
+}
+
+# Volume strategy used by AVRCP Controller
+prop {
+    api_name: "GetVolumeStrategy"
+    type: Enum
+    enum_values: "relative|absolute|loud"
+    default_value: "absolute"
+    scope: Public
+    access: Readonly
+    prop_name: "bluetooth.avrcp.controller.volume.strategy"
+}

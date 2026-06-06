@@ -26,6 +26,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <deque>
 #include <map>
@@ -34,13 +35,15 @@
 #include "btif/include/btif_storage.h"
 #include "device/include/interop.h"
 #include "eatt/eatt.h"
-#include "gatt_api.h"
 #include "gatt_int.h"
 #include "internal_include/bt_target.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_ble_addr.h"
 #include "stack/include/btm_sec_api.h"
+#include "stack/include/gatt_api.h"
+#include "stack/include/stack_app.h"
+#include "stack/include/stack_le_connection.h"
 
 using bluetooth::Uuid;
 using namespace bluetooth;
@@ -66,9 +69,30 @@ typedef struct {
 
 static std::map<tCONN_ID, std::deque<gatt_op_cb_data>> OngoingOps;
 
-static void gatt_request_cback(tCONN_ID conn_id, uint32_t trans_id, uint8_t op_code,
-                               tGATTS_DATA* p_data);
-static void gatt_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda, tCONN_ID conn_id,
+static void gatt_read_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,
+                                                         const RawAddress& remote_bda,
+                                                         uint16_t handle, uint16_t offset,
+                                                         bool is_long);
+static void gatt_write_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,
+                                                          const RawAddress& remote_bda,
+                                                          uint16_t handle, uint16_t offset,
+                                                          bool need_rsp, bool is_prep,
+                                                          uint8_t* value, uint16_t len);
+static void gatt_exec_write_cback(tCONN_ID, uint32_t, const RawAddress&, tGATT_EXEC_FLAG) {}
+static void gatt_mtu_changed_cback(tCONN_ID, const RawAddress&, uint16_t) {}
+static void gatt_conf_cback(tCONN_ID, uint32_t, const RawAddress&) {}
+
+static stack::tGATT_REQ_CBACK gatt_profile_req_cback = {
+        .read_characteristic_cb = gatt_read_characteristic_or_descriptor_cback,
+        .read_descriptor_cb = gatt_read_characteristic_or_descriptor_cback,
+        .write_characteristic_cb = gatt_write_characteristic_or_descriptor_cback,
+        .write_descriptor_cb = gatt_write_characteristic_or_descriptor_cback,
+        .exec_write_cb = gatt_exec_write_cback,
+        .mtu_changed_cb = gatt_mtu_changed_cback,
+        .conf_cb = gatt_conf_cback,
+};
+
+static void gatt_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
                                bool connected, tGATT_DISCONN_REASON reason,
                                tBT_TRANSPORT transport);
 static void gatt_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type,
@@ -90,14 +114,14 @@ static bool read_sr_sirk_req(tCONN_ID conn_id,
 
 static tGATT_STATUS gatt_sr_read_db_hash(tCONN_ID conn_id, tGATT_VALUE* p_value);
 static tGATT_STATUS gatt_sr_read_cl_supp_feat(tCONN_ID conn_id, tGATT_VALUE* p_value);
-static tGATT_STATUS gatt_sr_write_cl_supp_feat(tCONN_ID conn_id, tGATT_WRITE_REQ* p_data);
+static tGATT_STATUS gatt_sr_write_cl_supp_feat(tCONN_ID conn_id, uint8_t* value, uint16_t len);
 
-static tGATT_CBACK gatt_profile_cback = {
+static stack::AppCallbacks gatt_profile_cback = {
         .p_conn_cb = gatt_connect_cback,
         .p_cmpl_cb = gatt_cl_op_cmpl_cback,
         .p_disc_res_cb = gatt_disc_res_cback,
         .p_disc_cmpl_cb = gatt_disc_cmpl_cback,
-        .p_req_cb = gatt_request_cback,
+        .p_req_cb = &gatt_profile_req_cback,
         .p_enc_cmpl_cb = nullptr,
         .p_congestion_cb = nullptr,
         .p_phy_update_cb = nullptr,
@@ -116,18 +140,14 @@ static tGATT_CBACK gatt_profile_cback = {
  ******************************************************************************/
 tCONN_ID gatt_profile_find_conn_id_by_bd_addr(const RawAddress& remote_bda) {
   tCONN_ID conn_id = GATT_INVALID_CONN_ID;
-  if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, remote_bda, &conn_id, BT_TRANSPORT_LE)) {
-    log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
-            "transport:{}",
-            remote_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+  if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, remote_bda, &conn_id, BT_TRANSPORT_LE)) {
+    log::warn("Unable to get GATT connection id if connected peer:{} app_id:{} transport:{}",
+              remote_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
   if (conn_id == GATT_INVALID_CONN_ID) {
-    if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, remote_bda, &conn_id, BT_TRANSPORT_BR_EDR)) {
-      log::warn(
-              "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
-              "transport:{}",
-              remote_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_BR_EDR));
+    if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, remote_bda, &conn_id, BT_TRANSPORT_BR_EDR)) {
+      log::warn("Unable to get GATT connection id if connected peer:{} app_id:{} transport:{}",
+                remote_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_BR_EDR));
     }
   }
   return conn_id;
@@ -139,7 +159,7 @@ tCONN_ID gatt_profile_find_conn_id_by_bd_addr(const RawAddress& remote_bda) {
  *
  * Description      find clcb by Connection ID
  *
- * Returns          Pointer to the found link conenction control block.
+ * Returns          Pointer to the found link connection control block.
  *
  ******************************************************************************/
 static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_conn_id(tCONN_ID conn_id) {
@@ -161,7 +181,7 @@ static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_conn_id(tCONN_ID conn_id) {
  *
  * Description      The function searches all LCBs with macthing bd address.
  *
- * Returns          Pointer to the found link conenction control block.
+ * Returns          Pointer to the found link connection control block.
  *
  ******************************************************************************/
 static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_bd_addr(const RawAddress& bda,
@@ -265,25 +285,56 @@ static tGATT_STATUS read_attr_value(tCONN_ID conn_id, uint16_t handle, tGATT_VAL
     return GATT_READ_NOT_PERMIT;
   }
 
+  if (handle == gatt_cb.handle_of_srv_changed_cccd) {
+    // GATT_UUID_GATT_SRV_CHGD CCCD
+    tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(gatt_get_tcb_idx(conn_id));
+    if (!p_tcb) {
+      log::error("Unknown conn_id=0x{:x}", conn_id);
+      return GATT_ERROR;
+    }
+    RawAddress remote_bda = p_tcb->peer_bda;
+    uint8_t* p = p_value->value;
+
+    uint16_t cccd_value = 0;
+    if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+      tGATTS_SRV_CHG* p_srv_chg_clt = gatt_is_bda_in_the_srv_chg_clt_list(remote_bda);
+      if (p_srv_chg_clt) {
+        cccd_value = p_srv_chg_clt->cccd_value;
+      }
+    } else {
+      // Service changed for CCCD is always notified for all bonded devices regardless of the value
+      // of the CCCD. return it as 1 as if we are reaching here, It should be from a bonded device.
+      cccd_value = 0x0001;
+    }
+
+    UINT16_TO_STREAM(p, cccd_value);
+    p_value->len = 2;
+    return GATT_SUCCESS;
+  }
+
   return GATT_NOT_FOUND;
 }
 
+tGATT_STATUS gatt_attr_read_attr_value(tCONN_ID conn_id, uint16_t handle, tGATT_VALUE* p_value,
+                                       bool is_long) {
+  return read_attr_value(conn_id, handle, p_value, is_long);
+}
+
 /** GAP Attributes Database Read/Read Blob Request process */
-static tGATT_STATUS proc_read_req(tCONN_ID conn_id, tGATTS_REQ_TYPE, tGATT_READ_REQ* p_data,
+static tGATT_STATUS proc_read_req(tCONN_ID conn_id, uint16_t handle, uint16_t offset, bool is_long,
                                   tGATTS_RSP* p_rsp) {
-  if (p_data->is_long) {
-    p_rsp->attr_value.offset = p_data->offset;
+  if (is_long) {
+    p_rsp->attr_value.offset = offset;
   }
 
-  p_rsp->attr_value.handle = p_data->handle;
+  p_rsp->attr_value.handle = handle;
 
-  return read_attr_value(conn_id, p_data->handle, &p_rsp->attr_value, p_data->is_long);
+  return read_attr_value(conn_id, handle, &p_rsp->attr_value, is_long);
 }
 
 /** GAP ATT server process a write request */
-static tGATT_STATUS proc_write_req(tCONN_ID conn_id, tGATTS_REQ_TYPE, tGATT_WRITE_REQ* p_data) {
-  uint16_t handle = p_data->handle;
-
+static tGATT_STATUS proc_write_req(tCONN_ID conn_id, uint16_t handle, uint8_t* value,
+                                   uint16_t len) {
   /* GATT_UUID_SERVER_SUP_FEAT*/
   if (handle == gatt_cb.handle_sr_supported_feat) {
     return GATT_WRITE_NOT_PERMIT;
@@ -291,7 +342,7 @@ static tGATT_STATUS proc_write_req(tCONN_ID conn_id, tGATTS_REQ_TYPE, tGATT_WRIT
 
   /* GATT_UUID_CLIENT_SUP_FEAT*/
   if (handle == gatt_cb.handle_cl_supported_feat) {
-    return gatt_sr_write_cl_supp_feat(conn_id, p_data);
+    return gatt_sr_write_cl_supp_feat(conn_id, value, len);
   }
 
   /* GATT_UUID_DATABASE_HASH */
@@ -304,57 +355,78 @@ static tGATT_STATUS proc_write_req(tCONN_ID conn_id, tGATTS_REQ_TYPE, tGATT_WRIT
     return GATT_WRITE_NOT_PERMIT;
   }
 
+  if (handle == gatt_cb.handle_of_srv_changed_cccd) {
+    // GATT_UUID_GATT_SRV_CHGD CCCD
+    tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(gatt_get_tcb_idx(conn_id));
+    if (!p_tcb) {
+      log::error("Unknown conn_id=0x{:x}", conn_id);
+      return GATT_ERROR;
+    }
+    RawAddress remote_bda = p_tcb->peer_bda;
+
+    if (len != 2) {
+      return GATT_INVALID_ATTR_LEN;
+    }
+
+    if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+      uint16_t cccd_value = 0;
+      STREAM_TO_UINT16(cccd_value, value);
+
+      if (cccd_value != GATT_CLT_CONFIG_NONE && cccd_value != GATT_CLT_CONFIG_INDICATION) {
+        return GATT_VALUE_NOT_ALLOWED;
+      }
+
+      tGATTS_SRV_CHG* p_srv_chg_clt = gatt_is_bda_in_the_srv_chg_clt_list(remote_bda);
+      if (p_srv_chg_clt) {
+        if (p_srv_chg_clt->cccd_value != cccd_value) {
+          p_srv_chg_clt->cccd_value = cccd_value;
+
+          tGATTS_SRV_CHG_REQ req;
+          req.srv_chg = *p_srv_chg_clt;
+          if (gatt_cb.cb_info.p_srv_chg_callback) {
+            (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_UPDATE_CLIENT, &req, NULL);
+          }
+        }
+      }
+    }
+
+    return GATT_SUCCESS;
+  }
+
   return GATT_NOT_FOUND;
 }
 
-/*******************************************************************************
- *
- * Function         gatt_request_cback
- *
- * Description      GATT profile attribute access request callback.
- *
- * Returns          void.
- *
- ******************************************************************************/
-static void gatt_request_cback(tCONN_ID conn_id, uint32_t trans_id, tGATTS_REQ_TYPE type,
-                               tGATTS_DATA* p_data) {
-  tGATT_STATUS status = GATT_INVALID_PDU;
+tGATT_STATUS gatt_attr_proc_write_req(tCONN_ID conn_id, uint16_t handle, uint8_t* value,
+                                      uint16_t len) {
+  return proc_write_req(conn_id, handle, value, len);
+}
+
+static void gatt_read_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,
+                                                         const RawAddress& /*remote_bda*/,
+                                                         uint16_t handle, uint16_t offset,
+                                                         bool is_long) {
   tGATTS_RSP rsp_msg;
-  bool rsp_needed = true;
-
   memset(&rsp_msg, 0, sizeof(tGATTS_RSP));
+  tGATT_STATUS status = proc_read_req(conn_id, handle, offset, is_long, &rsp_msg);
+  if (GATTS_SendRsp(conn_id, trans_id, status, &rsp_msg) != GATT_SUCCESS) {
+    log::warn("Unable to send GATT server response conn_id:{}", conn_id);
+  }
+}
 
-  switch (type) {
-    case GATTS_REQ_TYPE_READ_CHARACTERISTIC:
-    case GATTS_REQ_TYPE_READ_DESCRIPTOR:
-      status = proc_read_req(conn_id, type, &p_data->read_req, &rsp_msg);
-      break;
+static void gatt_write_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,
+                                                          const RawAddress& /*remote_bda*/,
+                                                          uint16_t handle, uint16_t /* offset */,
+                                                          bool need_rsp, bool /* is_prep */,
+                                                          uint8_t* value, uint16_t len) {
+  tGATT_STATUS status = proc_write_req(conn_id, handle, value, len);
 
-    case GATTS_REQ_TYPE_WRITE_CHARACTERISTIC:
-    case GATTS_REQ_TYPE_WRITE_DESCRIPTOR:
-    case GATTS_REQ_TYPE_WRITE_EXEC:
-    case GATT_CMD_WRITE:
-      if (!p_data->write_req.need_rsp) {
-        rsp_needed = false;
-      }
-
-      status = proc_write_req(conn_id, type, &p_data->write_req);
-      break;
-
-    case GATTS_REQ_TYPE_MTU:
-      log::verbose("Get MTU exchange new mtu size: {}", p_data->mtu);
-      rsp_needed = false;
-      break;
-
-    default:
-      log::verbose("Unknown/unexpected LE GAP ATT request: 0x{:x}", type);
-      break;
+  if (!need_rsp) {
+    return;
   }
 
-  if (rsp_needed) {
-    if (GATTS_SendRsp(conn_id, trans_id, status, &rsp_msg) != GATT_SUCCESS) {
-      log::warn("Unable to send GATT server response conn_id:{}", conn_id);
-    }
+  tGATTS_RSP rsp_msg{};
+  if (GATTS_SendRsp(conn_id, trans_id, status, &rsp_msg) != GATT_SUCCESS) {
+    log::warn("Unable to send GATT server response conn_id:{}", conn_id);
   }
 }
 
@@ -367,13 +439,13 @@ static void gatt_request_cback(tCONN_ID conn_id, uint32_t trans_id, tGATTS_REQ_T
  * Returns          void
  *
  ******************************************************************************/
-static void gatt_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda, tCONN_ID conn_id,
+static void gatt_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
                                bool connected, tGATT_DISCONN_REASON /* reason */,
                                tBT_TRANSPORT transport) {
   log::verbose("from {} connected: {}, conn_id: 0x{:x}", bda, connected, conn_id);
 
   // if the device is not trusted, remove data when the link is disconnected
-  if (!connected && !BTM_IsBonded(bda)) {
+  if (!connected && !get_security_client_interface().BTM_IsBonded(bda, BT_TRANSPORT_AUTO)) {
     log::info("remove untrusted client status, bda={}", bda);
     btif_storage_remove_gatt_cl_supp_feat(bda);
     btif_storage_remove_gatt_cl_db_hash(bda);
@@ -412,62 +484,72 @@ void gatt_profile_db_init(void) {
   OngoingOps.clear();
 
   /* Create a GATT profile service */
-  gatt_cb.gatt_if =
-          GATT_Register(Uuid::From128BitBE(tmp), "GattProfileDb", &gatt_profile_cback, false);
-  GATT_StartIf(gatt_cb.gatt_if);
+  gatt_cb.app_id =
+          stack::appRegister(Uuid::From128BitBE(tmp), "GattProfileDb", &gatt_profile_cback, false);
 
   Uuid service_uuid = Uuid::From16Bit(UUID_SERVCLASS_GATT_SERVER);
 
   Uuid srv_changed_char_uuid = Uuid::From16Bit(GATT_UUID_GATT_SRV_CHGD);
+  Uuid srv_changed_desc_cccd_uuid = Uuid::From16Bit(GATT_UUID_CLIENT_CHAR_CONFIGURATION);
   Uuid svr_sup_feat_uuid = Uuid::From16Bit(GATT_UUID_SERVER_SUP_FEAT);
   Uuid cl_sup_feat_uuid = Uuid::From16Bit(GATT_UUID_CLIENT_SUP_FEAT);
   Uuid database_hash_uuid = Uuid::From16Bit(GATT_UUID_DATABASE_HASH);
 
-  btgatt_db_element_t service[] = {
-          {
-                  .uuid = service_uuid,
-                  .type = BTGATT_DB_PRIMARY_SERVICE,
-          },
-          {
-                  .uuid = srv_changed_char_uuid,
-                  .type = BTGATT_DB_CHARACTERISTIC,
-                  .properties = GATT_CHAR_PROP_BIT_INDICATE,
-                  .permissions = 0,
-          },
-          {
-                  .uuid = svr_sup_feat_uuid,
-                  .type = BTGATT_DB_CHARACTERISTIC,
-                  .properties = GATT_CHAR_PROP_BIT_READ,
-                  .permissions = GATT_PERM_READ,
-          },
-          {
-                  .uuid = cl_sup_feat_uuid,
-                  .type = BTGATT_DB_CHARACTERISTIC,
-                  .properties = GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE,
-                  .permissions = GATT_PERM_READ | GATT_PERM_WRITE,
-          },
-          {
-                  .uuid = database_hash_uuid,
-                  .type = BTGATT_DB_CHARACTERISTIC,
-                  .properties = GATT_CHAR_PROP_BIT_READ,
-                  .permissions = GATT_PERM_READ,
-          }};
+  std::vector<btgatt_db_element_t> service;
+  btgatt_db_element_t gatt_server;
+  gatt_server.uuid = service_uuid;
+  gatt_server.type = BTGATT_DB_PRIMARY_SERVICE;
+  service.push_back(gatt_server);
 
-  if (GATTS_AddService(gatt_cb.gatt_if, service, sizeof(service) / sizeof(btgatt_db_element_t)) !=
-      GATT_SERVICE_STARTED) {
-    log::warn("Unable to add GATT server service gatt_if:{}", gatt_cb.gatt_if);
+  btgatt_db_element_t service_changed_char;
+  service_changed_char.uuid = srv_changed_char_uuid;
+  service_changed_char.type = BTGATT_DB_CHARACTERISTIC;
+  service_changed_char.properties = GATT_CHAR_PROP_BIT_INDICATE;
+  service_changed_char.permissions = 0;
+  service.push_back(service_changed_char);
+
+  btgatt_db_element_t service_changed_desc;
+  service_changed_desc.uuid = srv_changed_desc_cccd_uuid;
+  service_changed_desc.type = BTGATT_DB_DESCRIPTOR;
+  service_changed_desc.permissions = GATT_PERM_WRITE | GATT_PERM_READ;
+  service.push_back(service_changed_desc);
+
+  btgatt_db_element_t server_supp_features_char;
+  server_supp_features_char.uuid = svr_sup_feat_uuid;
+  server_supp_features_char.type = BTGATT_DB_CHARACTERISTIC;
+  server_supp_features_char.properties = GATT_CHAR_PROP_BIT_READ;
+  server_supp_features_char.permissions = GATT_PERM_READ;
+  service.push_back(server_supp_features_char);
+
+  btgatt_db_element_t client_supp_features_char;
+  client_supp_features_char.uuid = cl_sup_feat_uuid;
+  client_supp_features_char.type = BTGATT_DB_CHARACTERISTIC;
+  client_supp_features_char.properties = GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE;
+  client_supp_features_char.permissions = GATT_PERM_READ | GATT_PERM_WRITE;
+  service.push_back(client_supp_features_char);
+
+  btgatt_db_element_t database_hash_char;
+  database_hash_char.uuid = database_hash_uuid;
+  database_hash_char.type = BTGATT_DB_CHARACTERISTIC;
+  database_hash_char.properties = GATT_CHAR_PROP_BIT_READ;
+  database_hash_char.permissions = GATT_PERM_READ;
+  service.push_back(database_hash_char);
+
+  if (GATTS_AddService(gatt_cb.app_id, service.data(), service.size()) != GATT_SERVICE_STARTED) {
+    log::warn("Unable to add GATT server service app_id:{}", gatt_cb.app_id);
   }
 
   gatt_cb.handle_of_h_r = service[1].attribute_handle;
-  gatt_cb.handle_sr_supported_feat = service[2].attribute_handle;
-  gatt_cb.handle_cl_supported_feat = service[3].attribute_handle;
-  gatt_cb.handle_of_database_hash = service[4].attribute_handle;
+  gatt_cb.handle_of_srv_changed_cccd = service[2].attribute_handle;
+  gatt_cb.handle_sr_supported_feat = service[3].attribute_handle;
+  gatt_cb.handle_cl_supported_feat = service[4].attribute_handle;
+  gatt_cb.handle_of_database_hash = service[5].attribute_handle;
 
   gatt_cb.gatt_svr_supported_feat_mask |= BLE_GATT_SVR_SUP_FEAT_EATT_BITMASK;
   gatt_cb.gatt_cl_supported_feat_mask |= BLE_GATT_CL_ANDROID_SUP_FEAT;
   gatt_cb.gatt_cl_supported_feat_mask |= BLE_GATT_CL_SUP_FEAT_CACHING_BITMASK;
 
-  log::verbose("gatt_if={} EATT supported", gatt_cb.gatt_if);
+  log::verbose("app_id={} EATT supported", gatt_cb.app_id);
 }
 
 /*******************************************************************************
@@ -551,7 +633,7 @@ static bool gatt_svc_read_cl_supp_feat_req(tCONN_ID conn_id) {
 
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   param.service.uuid = bluetooth::Uuid::From16Bit(GATT_UUID_CLIENT_SUP_FEAT);
 
@@ -756,41 +838,38 @@ static void gatt_cl_start_config_ccc(tGATT_PROFILE_CLCB* p_clcb) {
 
 /*******************************************************************************
  *
- * Function         GATT_ConfigServiceChangeCCC
+ * Function         GATT_LE_ConfigServiceChangeCCC
  *
  * Description      Configure service change indication on remote device
  *
  * Returns          none
  *
  ******************************************************************************/
-void GATT_ConfigServiceChangeCCC(const RawAddress& remote_bda, bool /* enable */,
-                                 tBT_TRANSPORT transport) {
-  tGATT_PROFILE_CLCB* p_clcb = gatt_profile_find_clcb_by_bd_addr(remote_bda, transport);
+void GATT_LE_ConfigServiceChangeCCC(const RawAddress& remote_bda, bool /* enable */) {
+  tGATT_PROFILE_CLCB* p_clcb = gatt_profile_find_clcb_by_bd_addr(remote_bda, BT_TRANSPORT_LE);
 
   if (p_clcb == NULL) {
-    p_clcb = gatt_profile_clcb_alloc(0, remote_bda, transport);
+    p_clcb = gatt_profile_clcb_alloc(0, remote_bda, BT_TRANSPORT_LE);
   }
 
   if (p_clcb == NULL) {
     return;
   }
 
-  if (GATT_GetConnIdIfConnected(gatt_cb.gatt_if, remote_bda, &p_clcb->conn_id, transport)) {
+  if (GATT_GetConnIdIfConnected(gatt_cb.app_id, remote_bda, &p_clcb->conn_id, BT_TRANSPORT_LE)) {
     p_clcb->connected = true;
   } else {
-    log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
-            "transport:{}",
-            remote_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+    log::warn("Unable to get GATT connection id if connected peer:{} app_id:{} transport:{}",
+              remote_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
 
   /* hold the link here */
-  if (!GATT_Connect(gatt_cb.gatt_if, remote_bda, BTM_BLE_DIRECT_CONNECTION, transport, true)) {
-    log::warn(
-            "Unable to connect GATT client gatt_if:{} peer:{} transport:{} "
-            "connection_tyoe:{} opporunistic:{}",
-            gatt_cb.gatt_if, remote_bda, bt_transport_text(transport), "BTM_BLE_DIRECT_CONNECTION",
-            true);
+  if (!stack::leConnectionConnect(gatt_cb.app_id, remote_bda, BLE_ADDR_PUBLIC,
+                                  BTM_BLE_OPPORTUNISTIC, false,
+                                  com_android_bluetooth_flags_gatt_conn_settings())) {
+    log::warn("Unable to connect GATT client app_id:{} peer:{} transport:{} connection_type:{}",
+              gatt_cb.app_id, remote_bda, bt_transport_text(BT_TRANSPORT_LE),
+              "BTM_BLE_OPPORTUNISTIC");
   }
   p_clcb->ccc_stage = GATT_SVC_CHANGED_CONNECTING;
 
@@ -826,7 +905,7 @@ static bool read_sr_supported_feat_req(tCONN_ID conn_id,
 
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   param.service.uuid = bluetooth::Uuid::From16Bit(GATT_UUID_SERVER_SUP_FEAT);
 
@@ -853,7 +932,7 @@ static bool read_sr_sirk_req(tCONN_ID conn_id,
 
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   param.service.uuid = bluetooth::Uuid::From16Bit(GATT_UUID_CSIS_SIRK);
 
@@ -865,7 +944,7 @@ static bool read_sr_sirk_req(tCONN_ID conn_id,
   btm_random_pseudo_to_identity_addr(&identity_address, &address_type);
 
   if (address_type == BLE_ADDR_PUBLIC &&
-      interop_match_addr(INTEROP_DISABLE_SIRK_READ_BY_TYPE, &identity_address)) {
+      interop_match_addr(INTEROP_DISABLE_SIRK_READ_BY_TYPE, identity_address)) {
     if (GATTC_Read(conn_id, GATT_READ_CHAR_VALUE, &param) != GATT_SUCCESS) {
       log::error("Read GATT Support features GATT_Read Failed, conn_id: {}",
                  static_cast<int>(conn_id));
@@ -908,11 +987,9 @@ bool gatt_cl_read_sr_supp_feat_req(const RawAddress& peer_bda,
 
   log::verbose("BDA: {} read gatt supported features", peer_bda);
 
-  if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
-    log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
-            "transport:{}",
-            peer_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+  if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
+    log::warn("Unable to get GATT connection id if connected peer:{} app_id:{} transport:{}",
+              peer_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
 
   if (conn_id == GATT_INVALID_CONN_ID) {
@@ -957,13 +1034,11 @@ bool gatt_cl_read_sirk_req(const RawAddress& peer_bda,
     return false;
   }
 
-  log::debug("BDA: {}, read SIRK", peer_bda);
+  log::verbose("BDA: {}, read SIRK", peer_bda);
 
-  if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
-    log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
-            "transport:{}",
-            peer_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+  if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
+    log::warn("Unable to get GATT connection id if connected peer:{} app_id:{} transport:{}",
+              peer_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
   if (conn_id == GATT_INVALID_CONN_ID) {
     return false;
@@ -1002,11 +1077,9 @@ bool gatt_profile_get_eatt_support(const RawAddress& remote_bda) {
 
   log::verbose("BDA: {} read GATT support", remote_bda);
 
-  if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, remote_bda, &conn_id, BT_TRANSPORT_LE)) {
-    log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
-            "transport:{}",
-            remote_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+  if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, remote_bda, &conn_id, BT_TRANSPORT_LE)) {
+    log::warn("Unable to get GATT connection id if connected peer:{} app_id:{} transport:{}",
+              remote_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
 
   /* This read is important only when connected */
@@ -1099,7 +1172,8 @@ void gatt_sr_init_cl_status(tGATT_TCB& tcb) {
     tcb.cl_supp_feat &= ~BLE_GATT_CL_SUP_FEAT_CACHING_BITMASK;
   }
 
-  if (gatt_sr_is_cl_robust_caching_supported(tcb)) {
+  if (com_android_bluetooth_flags_send_service_changed_indication_upon_reconnection() ||
+      gatt_sr_is_cl_robust_caching_supported(tcb)) {
     Octet16 stored_hash = btif_storage_get_gatt_cl_db_hash(tcb.peer_bda);
     tcb.is_robust_cache_change_aware = (stored_hash == gatt_cb.database_hash);
   } else {
@@ -1122,7 +1196,8 @@ void gatt_sr_init_cl_status(tGATT_TCB& tcb) {
  ******************************************************************************/
 void gatt_sr_update_cl_status(tGATT_TCB& tcb, bool chg_aware) {
   // if robust caching is not supported, do nothing
-  if (!gatt_sr_is_cl_robust_caching_supported(tcb)) {
+  if (!com_android_bluetooth_flags_send_service_changed_indication_upon_reconnection() &&
+      !gatt_sr_is_cl_robust_caching_supported(tcb)) {
     return;
   }
 
@@ -1169,10 +1244,10 @@ static tGATT_STATUS gatt_sr_read_cl_supp_feat(tCONN_ID conn_id, tGATT_VALUE* p_v
 }
 
 /* handle request for writing client supported features */
-static tGATT_STATUS gatt_sr_write_cl_supp_feat(tCONN_ID conn_id, tGATT_WRITE_REQ* p_data) {
+static tGATT_STATUS gatt_sr_write_cl_supp_feat(tCONN_ID conn_id, uint8_t* write_value,
+                                               uint16_t len) {
   std::list<uint8_t> tmp;
-  uint16_t len = p_data->len;
-  uint8_t value, *p = p_data->value;
+  uint8_t value, *p = write_value;
   // Read all octets into list
   while (len > 0) {
     STREAM_TO_UINT8(value, p);

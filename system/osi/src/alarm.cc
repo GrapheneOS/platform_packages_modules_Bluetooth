@@ -20,9 +20,9 @@
 
 #include "osi/include/alarm.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/cancelable_callback.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
 #include <hardware/bluetooth.h>
@@ -107,6 +107,7 @@ struct alarm_t {
 // a wakelock instead of setting a wake alarm so we're not bouncing in
 // and out of suspend frequently. This value is externally visible to allow
 // unit tests to run faster. It should not be modified by production code.
+extern int64_t TIMER_INTERVAL_FOR_WAKELOCK_IN_MS;  // override in tests
 int64_t TIMER_INTERVAL_FOR_WAKELOCK_IN_MS = 3000;
 static const clockid_t CLOCK_ID = CLOCK_BOOTTIME;
 
@@ -249,9 +250,7 @@ void alarm_cancel(alarm_t* alarm) {
   {
     std::lock_guard<std::mutex> lock(alarms_mutex);
     local_mutex_ref = alarm->callback_mutex;
-    if (com::android::bluetooth::flags::set_ptr_null_after_free()) {
-      log::assert_that(local_mutex_ref != nullptr, "assert failed: local_mutex_ref != nullptr");
-    }
+    log::assert_that(local_mutex_ref != nullptr, "assert failed: local_mutex_ref != nullptr");
     alarm_cancel_internal(alarm);
   }
 
@@ -324,7 +323,7 @@ static bool lazy_initialize(void) {
   // on those platforms, if we go to sleep with a timer armed, it will
   // continue counting during sleep. to prevent unwanted timer fires on
   // those platforms, use CLOCK_MONOTONIC and don't count up during sleep.
-  bool wakeup_supported = android::sysprop::bluetooth::hardware::wakeup_supported().value_or(true);
+  bool wakeup_supported = android::sysprop::bluetooth::Hardware::wakeup_supported();
   clockid_t alarm_clockid = wakeup_supported ? CLOCK_BOOTTIME_ALARM : CLOCK_MONOTONIC;
 
   std::lock_guard<std::mutex> lock(alarms_mutex);
@@ -692,8 +691,7 @@ static bool timer_create_internal(const clockid_t clock_id, timer_t* timer) {
     if (clock_id == CLOCK_BOOTTIME_ALARM) {
       log::error(
               "The kernel might not have support for "
-              "timer_create(CLOCK_BOOTTIME_ALARM): "
-              "https://lwn.net/Articles/429925/");
+              "timer_create(CLOCK_BOOTTIME_ALARM): https://lwn.net/Articles/429925/");
       log::error(
               "See following patches: "
               "https://git.kernel.org/cgit/linux/kernel/git/torvalds/linux.git/log/"

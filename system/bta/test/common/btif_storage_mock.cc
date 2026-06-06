@@ -130,22 +130,40 @@ void btif_storage_remove_leaudio_has(const RawAddress& address) {
   btif_storage_interface->RemoveLeaudioHas(address);
 }
 
-bt_status_t btif_storage_get_remote_device_property(const RawAddress* address,
+bt_status_t btif_storage_get_remote_device_property(const RawAddress& address,
                                                     bt_property_t* property) {
   log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
   return btif_storage_interface->GetRemoteDeviceProperty(address, property);
 }
 
 /** Get the hearing aid device properties. */
-bool btif_storage_get_hearing_aid_prop(const RawAddress& address, uint8_t* capabilities,
-                                       uint64_t* hi_sync_id, uint16_t* render_delay,
-                                       uint16_t* preparation_delay, uint16_t* codecs) {
+bool btif_storage_get_hearing_aid_prop(const RawAddress& address,
+                                       bluetooth::asha::ReadOnlyProperties* properties) {
   log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
-  return btif_storage_interface->GetHearingAidProp(address, capabilities, hi_sync_id, render_delay,
-                                                   preparation_delay, codecs);
+  return btif_storage_interface->GetHearingAidProp(address, properties);
 }
 
 void btif_storage_add_hearing_aid(const asha::HearingDevice& dev_info) {
   log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
   return btif_storage_interface->AddHearingAid(&dev_info);
+}
+
+std::optional<bool> btif_storage_get_remote_host_sc_support(const RawAddress& /* address */) {
+  return true;
+}
+
+std::optional<bool> btif_storage_get_remote_controller_sc_support(const RawAddress& /* address */) {
+  return true;
+}
+
+void btif_storage_set_vap_server_data(const RawAddress& address,
+                                      const std::vector<uint8_t>& data) {
+  log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
+  btif_storage_interface->SetVapServerData(address, data);
+}
+
+bool btif_storage_get_vap_server_data(const RawAddress& address,
+                                      std::vector<uint8_t>& data) {
+  log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
+  return btif_storage_interface->GetVapServerData(address, data);
 }

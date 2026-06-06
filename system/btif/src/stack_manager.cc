@@ -24,46 +24,35 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <future>
 
+#include "bta/dm/bta_dm_int.h"
+#include "bta/include/bta_gatt_api.h"
 #include "bta/include/bta_ras_api.h"
+#include "bta/sys/bta_sys.h"
 #include "btcore/include/module.h"
 #include "btcore/include/osi_module.h"
 #include "btif/include/btif_api.h"
 #include "btif/include/btif_common.h"
+#include "btif/include/btif_config.h"
+#include "btif/include/btif_debug_conn.h"
+#include "btif/include/btif_profile_queue.h"
 #include "btif/include/core_callbacks.h"
 #include "btif/include/stack_manager_t.h"
-#include "common/message_loop_thread.h"
+#include "device/include/device_iot_config.h"
+#include "device/include/interop.h"
+#include "internal_include/bt_target.h"
+#include "internal_include/stack_config.h"
 #include "main/shim/shim.h"
 #include "stack/include/acl_api.h"
+#include "stack/include/ais_api.h"
 #include "stack/include/btm_client_interface.h"
-#include "stack/include/main_thread.h"
-
-// Temp includes
-#include "bta/sys/bta_sys.h"
-#include "btif/include/btif_config.h"
-#include "btif/include/btif_profile_queue.h"
-#include "device/include/device_iot_config.h"
-#include "internal_include/bt_target.h"
+#include "stack/include/gap_api.h"
 #include "stack/include/gatt_api.h"
 #include "stack/include/l2cap_module.h"
+#include "stack/include/main_thread.h"
 #include "stack/include/port_api.h"
-#include "stack/sdp/sdpint.h"
-#if (BNEP_INCLUDED == TRUE)
-#include "stack/include/bnep_api.h"
-#endif
-#include "stack/include/gap_api.h"
-#if (PAN_INCLUDED == TRUE)
-#include "stack/include/pan_api.h"
-#endif
-#if (HID_HOST_INCLUDED == TRUE)
-#include "stack/include/hidh_api.h"
-#endif
-#include "bta/dm/bta_dm_int.h"
-#include "device/include/interop.h"
-#include "internal_include/stack_config.h"
-#include "os/system_properties.h"
-#include "stack/btm/btm_ble_int.h"
-#include "stack/include/ais_api.h"
+#include "stack/include/sdp_api.h"
 #include "stack/include/smp_api.h"
 
 // Validate or respond to various conditional compilation flags
@@ -72,92 +61,43 @@
 // this check and error statement may be removed.
 static_assert(BTA_PAN_INCLUDED,
               "#define BTA_PAN_INCLUDED preprocessor compilation flag is unsupported"
-              "  Pan profile is always included in the bluetooth stack"
+              " Pan profile is always included in the bluetooth stack"
               "*** Conditional Compilation Directive error");
 
 // Once PAN_SUPPORTS_ROLE_NAP is no longer exposed via bt_target.h
 // this check and error statement may be removed.
 static_assert(PAN_SUPPORTS_ROLE_NAP,
               "#define PAN_SUPPORTS_ROLE_NAP preprocessor compilation flag is unsupported"
-              "  Pan profile always supports network access point in the bluetooth stack"
+              " Pan profile always supports network access point in the bluetooth stack"
               "*** Conditional Compilation Directive error");
 
 // Once PAN_SUPPORTS_ROLE_PANU is no longer exposed via bt_target.h
 // this check and error statement may be removed.
 static_assert(PAN_SUPPORTS_ROLE_PANU,
               "#define PAN_SUPPORTS_ROLE_PANU preprocessor compilation flag is "
-              "unsupported"
-              "  Pan profile always supports user as a client in the bluetooth stack"
+              "unsupported Pan profile always supports user as a client in the bluetooth stack"
               "*** Conditional Compilation Directive error");
 
 // Once BTA_HH_INCLUDED is no longer exposed via bt_target.h
 // this check and error statement may be removed.
 static_assert(BTA_HH_INCLUDED,
               "#define BTA_HH_INCLUDED preprocessor compilation flag is "
-              "unsupported"
-              "  Host interface device profile is always enabled in the bluetooth stack"
+              "unsupported Host interface device profile is always enabled in the bluetooth stack"
               "*** Conditional Compilation Directive error");
 
-using bluetooth::common::MessageLoopThread;
-using bluetooth::log::error;
-using bluetooth::log::fatal;
-using bluetooth::log::info;
-using bluetooth::log::warn;
-
-static MessageLoopThread management_thread("bt_stack_manager_thread");
+using namespace bluetooth;
 
 // If initialized, any of the bluetooth API functions can be called.
 // (e.g. turning logging on and off, enabling/disabling the stack, etc)
 static bool stack_is_initialized;
 // If running, the stack is fully up and able to bluetooth.
-static bool stack_is_running;
-
-static void event_init_stack(std::promise<void> promise, bluetooth::core::CoreInterface* interface);
-static void event_start_up_stack(bluetooth::core::CoreInterface* interface,
-                                 ProfileStartCallback startProfiles,
-                                 ProfileStopCallback stopProfiles);
-static void event_shut_down_stack(ProfileStopCallback stopProfiles);
-static void event_clean_up_stack(std::promise<void> promise, ProfileStopCallback stopProfiles);
-
-static void event_signal_stack_up(void* context);
-static void event_signal_stack_down(void* context);
+static bool is_running;
 
 static bluetooth::core::CoreInterface* interfaceToProfiles;
 
 bluetooth::core::CoreInterface* GetInterfaceToProfiles() { return interfaceToProfiles; }
 
-// Unvetted includes/imports, etc which should be removed or vetted in the
-// future
-static future_t* hack_future;
-// End unvetted section
-
-// Interface functions
-
-static void init_stack(bluetooth::core::CoreInterface* interface) {
-  // This code is executed on the Java main thread
-  std::promise<void> promise;
-  event_init_stack(std::move(promise), interface);
-}
-
-static void start_up_stack_async(bluetooth::core::CoreInterface* interface,
-                                 ProfileStartCallback startProfiles,
-                                 ProfileStopCallback stopProfiles) {
-  // This code is executed on the Java main thread
-  event_start_up_stack(interface, startProfiles, stopProfiles);
-}
-
-static void shut_down_stack_async(ProfileStopCallback stopProfiles) {
-  // This code is executed on the Java main thread
-  event_shut_down_stack(stopProfiles);
-}
-
-static void clean_up_stack(ProfileStopCallback stopProfiles) {
-  // This code is executed on the Java main thread
-  std::promise<void> promise;
-  event_clean_up_stack(std::move(promise), stopProfiles);
-}
-
-static bool get_stack_is_running() { return stack_is_running; }
+bool stack_is_running() { return is_running; }
 
 // Internal functions
 extern const module_t btif_config_module;
@@ -191,11 +131,15 @@ static const module_t* get_local_module(const char* name) {
     }
   }
 
-  fatal("Cannot find module {}, aborting", name);
+  log::fatal("Cannot find module {}, aborting", name);
   return nullptr;
 }
 
-static void init_stack_internal(bluetooth::core::CoreInterface* interface) {
+// Synchronous function to initialize the stack
+void stack_init(bluetooth::core::CoreInterface* interface) {
+  log::info("Initializing the stack");
+  log::assert_that(!stack_is_initialized, "assert failed: !stack_is_initialized");
+
   // all callbacks out of libbluetooth-core happen via this interface
   interfaceToProfiles = interface;
 
@@ -214,109 +158,77 @@ static void init_stack_internal(bluetooth::core::CoreInterface* interface) {
 
   // stack init is synchronous, so no waiting necessary here
   stack_is_initialized = true;
-}
-
-// Synchronous function to initialize the stack
-static void event_init_stack(std::promise<void> promise,
-                             bluetooth::core::CoreInterface* interface) {
-  info("is initializing the stack");
-
-  if (stack_is_initialized) {
-    info("found the stack already in initialized state");
-  } else {
-    init_stack_internal(interface);
-  }
-
-  info("finished");
-
-  promise.set_value();
+  log::info("finished");
 }
 
 // Synchronous function to start up the stack
-static void event_start_up_stack(bluetooth::core::CoreInterface* interface,
-                                 ProfileStartCallback startProfiles,
-                                 ProfileStopCallback stopProfiles) {
-  if (stack_is_running) {
-    info("stack already brought up");
-    return;
-  }
+void stack_enable(ProfileStartCallback startProfiles, const std::string local_name) {
+  log::info("Bringing up the stack");
+  log::assert_that(!is_running, "assert failed: !is_running");
+  log::assert_that(stack_is_initialized, "assert failed: stack_is_initialized");
 
-  if (!stack_is_initialized) {
-    warn("found the stack was uninitialized. Initializing now.");
-    // No future needed since we are calling it directly
-    init_stack_internal(interface);
-  }
+  std::promise<void> enable_promise;
+  std::future<void> enable_future = enable_promise.get_future();
 
-  info("is bringing up the stack");
-  future_t* local_hack_future = future_new();
-  hack_future = local_hack_future;
+  do_in_main_thread(base::BindOnce(
+          [](ProfileStartCallback startProfiles, const std::string local_name,
+             std::promise<void> enable_promise) {
+            get_btm_client_interface().lifecycle.btm_init();
+            module_start_up(get_local_module(BTIF_CONFIG_MODULE));
 
-  info("Gd shim module enabled");
-  get_btm_client_interface().lifecycle.btm_init();
-  module_start_up(get_local_module(BTIF_CONFIG_MODULE));
+            l2c_init();
+            sdp_init();
+            gatt_init();
+            SMP_Init(get_security_client_interface().BTM_GetSecurityMode());
+            get_btm_client_interface().lifecycle.btm_ble_init();
 
-  l2c_init();
-  sdp_init();
-  gatt_init();
-  SMP_Init(get_btm_client_interface().security.BTM_GetSecurityMode());
-  get_btm_client_interface().lifecycle.btm_ble_init();
+            RFCOMM_Init();
+            GAP_Init();
+            AIS_Init();
 
-  RFCOMM_Init();
-  GAP_Init();
-  AIS_Init();
+            startProfiles();
 
-  startProfiles();
+            bta_sys_init();
+            BTA_GATT_Init_gatt_pm_callbacks();
+            gatt_set_debug_conn_state_cb(btif_debug_conn_state);
 
-  bta_sys_init();
+            btif_init_ok();
+            BTA_dm_init();
+            bta_dm_enable(btif_dm_sec_evt, btif_dm_acl_evt);
 
-  btif_init_ok();
-  BTA_dm_init();
-  bta_dm_enable(btif_dm_sec_evt, btif_dm_acl_evt);
+            btm_acl_device_down();
+            get_btm_client_interface().lifecycle.BTM_reset_complete();
 
-  btm_acl_device_down();
-  get_btm_client_interface().lifecycle.BTM_reset_complete();
+            BTA_dm_on_hw_on(local_name, std::move(enable_promise));
 
-  BTA_dm_on_hw_on();
+            bluetooth::ras::GetRasServer()->Initialize();
+            bluetooth::ras::GetRasClient()->Initialize();
+          },
+          startProfiles, local_name, std::move(enable_promise)));
 
-  if (future_await(local_hack_future) != FUTURE_SUCCESS) {
-    error("failed to start up the stack");
-    stack_is_running = true;  // So stack shutdown actually happens
-    event_shut_down_stack(stopProfiles);
-    return;
-  }
-
-  bluetooth::ras::GetRasServer()->Initialize();
-  bluetooth::ras::GetRasClient()->Initialize();
-
-  stack_is_running = true;
-  info("finished");
-  do_in_jni_thread(base::BindOnce(event_signal_stack_up, nullptr));
+  log::info("waiting for bringup on main_thread to finish...");
+  enable_future.wait();
+  is_running = true;
+  log::info("finished");
+  do_in_jni_thread(base::BindOnce(btif_queue_connect_next));
 }
 
-// Synchronous function to shut down the stack
-static void event_shut_down_stack(ProfileStopCallback stopProfiles) {
-  if (!stack_is_running) {
-    info("stack is already brought down");
-    return;
-  }
+void stack_disable(ProfileStopCallback stopProfiles) {
+  log::info("Bringing down the stack");
+  log::assert_that(is_running, "assert failed: is_running");
 
-  info("is bringing down the stack");
-  future_t* local_hack_future = future_new();
-  hack_future = local_hack_future;
-  stack_is_running = false;
-
-  do_in_main_thread(base::BindOnce(&btm_ble_scanner_cleanup));
+  std::promise<void> disable_promise;
+  std::future<void> disable_future = disable_promise.get_future();
+  is_running = false;
 
   btif_dm_on_disable();
   stopProfiles();
 
-  do_in_main_thread(base::BindOnce(bta_dm_disable));
+  do_in_main_thread(base::BindOnce(bta_dm_disable, std::move(disable_promise)));
 
   btif_dm_cleanup();
 
-  future_await(local_hack_future);
-  local_hack_future = future_new();
-  hack_future = local_hack_future;
+  disable_future.wait();
 
   bta_sys_disable();
   BTA_dm_on_hw_off();
@@ -324,47 +236,29 @@ static void event_shut_down_stack(ProfileStopCallback stopProfiles) {
   module_shut_down(get_local_module(BTIF_CONFIG_MODULE));
   module_shut_down(get_local_module(DEVICE_IOT_CONFIG_MODULE));
 
-  future_await(local_hack_future);
-
   gatt_free();
-  if (com::android::bluetooth::flags::call_sdp_free_in_main_thread()) {
-    do_in_main_thread(base::BindOnce(sdp_free));
-  } else {
-    sdp_free();
-  }
+  do_in_main_thread(base::BindOnce(sdp_free));
   l2c_free();
   get_btm_client_interface().lifecycle.btm_ble_free();
 
+  // btm_free() is called in main thread, and is a blocking call.
   get_btm_client_interface().lifecycle.btm_free();
 
-  hack_future = future_new();
-  do_in_jni_thread(base::BindOnce(event_signal_stack_down, nullptr));
-  future_await(hack_future);
-  info("finished");
-}
-
-static void ensure_stack_is_not_running(ProfileStopCallback stopProfiles) {
-  if (stack_is_running) {
-    warn("found the stack was still running. Bringing it down now.");
-    event_shut_down_stack(stopProfiles);
-  }
+  log::info("Finished");
 }
 
 // Synchronous function to clean up the stack
-static void event_clean_up_stack(std::promise<void> promise, ProfileStopCallback stopProfiles) {
-  if (!stack_is_initialized) {
-    info("found the stack already in a clean state");
-    goto cleanup;
-  }
-
-  ensure_stack_is_not_running(stopProfiles);
-
-  info("is cleaning up the stack");
+void stack_cleanup() {
+  log::info("Cleaning up the stack");
+  log::assert_that(stack_is_initialized, "assert failed: stack_is_initialized");
   stack_is_initialized = false;
+  log::assert_that(!is_running, "assert failed: !is_running");
 
   btif_cleanup_bluetooth();
 
-  if (com::android::bluetooth::flags::shutdown_main_thread_before_cleanup()) {
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    main_thread_suspend();
+  } else {
     main_thread_shut_down();
   }
 
@@ -374,40 +268,18 @@ static void event_clean_up_stack(std::promise<void> promise, ProfileStopCallback
   module_clean_up(get_local_module(BTIF_CONFIG_MODULE));
   module_clean_up(get_local_module(DEVICE_IOT_CONFIG_MODULE));
 
-  info("Gd shim module disabled");
+  log::info("Gd shim module disabled");
   module_shut_down(get_local_module(GD_SHIM_MODULE));
 
   module_clean_up(get_local_module(OSI_MODULE));
 
-  if (!com::android::bluetooth::flags::shutdown_main_thread_before_cleanup()) {
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
     main_thread_shut_down();
   }
 
   module_management_stop();
-  info("finished");
-
-cleanup:
-  promise.set_value();
+  log::info("finished");
 }
-
-static void event_signal_stack_up(void* /* context */) {
-  // Notify BTIF connect queue that we've brought up the stack. It's
-  // now time to dispatch all the pending profile connect requests.
-  btif_queue_connect_next();
-  GetInterfaceToProfiles()->events->invoke_adapter_state_changed_cb(BT_STATE_ON);
-}
-
-static void event_signal_stack_down(void* /* context */) {
-  GetInterfaceToProfiles()->events->invoke_adapter_state_changed_cb(BT_STATE_OFF);
-  future_ready(stack_manager_get_hack_future(), FUTURE_SUCCESS);
-}
-
-static const stack_manager_t interface = {init_stack, start_up_stack_async, shut_down_stack_async,
-                                          clean_up_stack, get_stack_is_running};
-
-const stack_manager_t* stack_manager_get_interface() { return &interface; }
-
-future_t* stack_manager_get_hack_future() { return hack_future; }
 
 namespace bluetooth {
 namespace legacy {

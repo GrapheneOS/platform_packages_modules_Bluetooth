@@ -47,7 +47,8 @@ public:
   ~Acl();
 
   // hci::acl_manager::ConnectionCallbacks
-  void OnConnectSuccess(std::unique_ptr<hci::acl_manager::ClassicAclConnection>) override;
+  void OnConnectSuccess(std::unique_ptr<hci::acl_manager::ClassicAclConnection>,
+                        hci::Role role) override;
   void OnConnectRequest(hci::Address, hci::ClassOfDevice) override;
   void OnConnectFail(hci::Address, hci::ErrorCode reason, bool locally_initiated) override;
 
@@ -58,6 +59,7 @@ public:
                           std::unique_ptr<hci::acl_manager::LeAclConnection>) override;
   void OnLeConnectFail(hci::AddressWithType, hci::ErrorCode reason) override;
   void OnLeLinkDisconnected(uint16_t handle, hci::ErrorCode reason);
+  bool IsLeConnectionUp(const RawAddress& address);
   void GetConnectionLocalAddress(uint16_t handle, bool ota_address,
                                  std::promise<bluetooth::hci::AddressWithType> promise);
   void GetConnectionPeerAddress(uint16_t handle, bool ota_address,
@@ -65,7 +67,7 @@ public:
   void GetAdvertisingSetConnectedTo(const RawAddress& remote_bda,
                                     std::promise<std::optional<uint8_t>> promise);
 
-  void CreateClassicConnection(const hci::Address& address);
+  void CreateClassicConnection(const hci::Address& address, uint16_t clock_offset);
   void CancelClassicConnection(const hci::Address& address);
   void DisconnectClassic(uint16_t handle, tHCI_REASON reason, const std::string& comment);
   void DisconnectLe(uint16_t handle, tHCI_REASON reason, const std::string& comment);

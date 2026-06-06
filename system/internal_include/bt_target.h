@@ -98,6 +98,10 @@
 #define BT_DEFAULT_BUFFER_SIZE (4096 + 16)
 #endif
 
+#ifndef BT_ERTM_BUFFER_SIZE
+#define BT_ERTM_BUFFER_SIZE (8080 + 26)
+#endif
+
 #ifndef BT_SMALL_BUFFER_SIZE
 #define BT_SMALL_BUFFER_SIZE 660
 #endif
@@ -259,6 +263,11 @@
 /* The maximum number of simultaneous channels that L2CAP can support. */
 #ifndef MAX_L2CAP_CHANNELS
 #define MAX_L2CAP_CHANNELS 64
+#endif
+
+/* The maximum number of simultaneous remote initiated SDP connections on given ACL link. */
+#ifndef MAX_SDP_CONNECTIONS
+#define MAX_SDP_CONNECTIONS 5
 #endif
 
 /* The maximum number of simultaneous applications that can register with L2CAP.
@@ -656,22 +665,6 @@
 
 #ifndef HID_HOST_REPAGE_WIN
 #define HID_HOST_REPAGE_WIN 2
-#endif
-
-/******************************************************************************
- *
- * AVCTP
- *
- *****************************************************************************/
-
-/* Number of simultaneous ACL links to different peer devices. */
-#ifndef AVCT_NUM_LINKS
-#define AVCT_NUM_LINKS 6
-#endif
-
-/* Number of simultaneous AVCTP connections. */
-#ifndef AVCT_NUM_CONN
-#define AVCT_NUM_CONN 14  // 2 * MaxDevices + 2
 #endif
 
 /******************************************************************************

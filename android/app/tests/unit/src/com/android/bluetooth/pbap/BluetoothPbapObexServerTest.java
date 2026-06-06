@@ -41,7 +41,6 @@ import static com.android.obex.ApplicationParameter.TRIPLET_TAGID.VCARDSELECTOR_
 import static com.android.obex.ApplicationParameter.TRIPLET_VALUE.ORDER.ORDER_BY_ALPHANUMERIC;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -49,21 +48,25 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.os.Handler;
+import android.os.Message;
 import android.os.UserManager;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+import android.provider.CallLog;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.pbap.BluetoothPbapObexServer.AppParamValue;
 import com.android.obex.ApplicationParameter;
 import com.android.obex.HeaderSet;
 import com.android.obex.Operation;
 import com.android.obex.ResponseCodes;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -71,6 +74,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
 
@@ -79,11 +83,12 @@ import java.io.OutputStream;
 
 /** Test cases for {@link BluetoothPbapObexServer}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapObexServerTest {
     private static final String TAG = BluetoothPbapObexServerTest.class.getSimpleName();
 
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock Handler mMockHandler;
     @Mock PbapStateMachine mMockStateMachine;
@@ -99,12 +104,10 @@ public class BluetoothPbapObexServerTest {
                 0x00, 0x00, 0x00, 0x00, 0x00,
                 0x00,
             };
-
     private static final byte[] WRONG_LENGTH_UUID =
             new byte[] {
                 0x79, 0x61, 0x35,
             };
-
     private static final String ILLEGAL_PATH = "some/random/path";
 
     @Before
@@ -120,6 +123,34 @@ public class BluetoothPbapObexServerTest {
     @After
     public void tearDown() throws Exception {
         BluetoothMethodProxy.setInstanceForTesting(null);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PBAP_REJECTED_RECORD_AS_MISSED)
+    public void testCreateSelectionPara_incomingCallHistory_flagEnabled() {
+        String selection =
+                BluetoothPbapObexServer.createSelectionPara(
+                        BluetoothPbapObexServer.ContentType.INCOMING_CALL_HISTORY);
+        assertThat(selection).isEqualTo(CallLog.Calls.TYPE + "=" + CallLog.Calls.INCOMING_TYPE);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PBAP_REJECTED_RECORD_AS_MISSED)
+    public void testCreateSelectionPara_missedCallHistory_flagEnabled() {
+        String selection =
+                BluetoothPbapObexServer.createSelectionPara(
+                        BluetoothPbapObexServer.ContentType.MISSED_CALL_HISTORY);
+        assertThat(selection)
+                .isEqualTo(
+                        "("
+                                + CallLog.Calls.TYPE
+                                + "="
+                                + CallLog.Calls.MISSED_TYPE
+                                + " OR "
+                                + CallLog.Calls.TYPE
+                                + "="
+                                + CallLog.Calls.REJECTED_TYPE
+                                + ")");
     }
 
     @Test
@@ -242,7 +273,17 @@ public class BluetoothPbapObexServerTest {
         HeaderSet request = new HeaderSet();
         HeaderSet reply = new HeaderSet();
 
-        assertThat(mServer.onDelete(request, reply)).isEqualTo(ResponseCodes.OBEX_HTTP_BAD_REQUEST);
+        // Arrange
+        ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
+
+        // Act
+        int result = mServer.onDelete(request, reply);
+
+        // Assert
+        assertThat(result).isEqualTo(ResponseCodes.OBEX_HTTP_BAD_REQUEST);
+        verify(mMockHandler).sendMessage(messageCaptor.capture());
+        assertThat(messageCaptor.getValue().what)
+                .isEqualTo(BluetoothPbapService.MSG_ACQUIRE_WAKE_LOCK);
     }
 
     @Test
@@ -282,21 +323,13 @@ public class BluetoothPbapObexServerTest {
     @Test
     public void testOnAuthenticationFailure() {
         byte[] userName = {0x57, 0x68, 0x79};
-        try {
-            mServer.onAuthenticationFailure(userName);
-        } catch (Exception ex) {
-            assertWithMessage("Exception should not happen.").fail();
-        }
+        mServer.onAuthenticationFailure(userName);
     }
 
     @Test
     public void testLogHeader() throws Exception {
         HeaderSet headerSet = new HeaderSet();
-        try {
-            BluetoothPbapObexServer.logHeader(headerSet);
-        } catch (Exception ex) {
-            assertWithMessage("Exception should not happen.").fail();
-        }
+        BluetoothPbapObexServer.logHeader(headerSet);
     }
 
     @Test
@@ -357,7 +390,7 @@ public class BluetoothPbapObexServerTest {
             throws Exception {
         Operation operation = mock(Operation.class);
         HeaderSet headerSet = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(headerSet);
+        doReturn(headerSet).when(operation).getReceivedHeader();
 
         doThrow(IOException.class)
                 .when(mPbapMethodProxy)
@@ -370,7 +403,7 @@ public class BluetoothPbapObexServerTest {
     public void testOnGet_whenTypeIsNull() throws Exception {
         Operation operation = mock(Operation.class);
         HeaderSet headerSet = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(headerSet);
+        doReturn(headerSet).when(operation).getReceivedHeader();
 
         headerSet.setHeader(HeaderSet.TYPE, null);
 
@@ -382,11 +415,11 @@ public class BluetoothPbapObexServerTest {
         Operation operation = mock(Operation.class);
         HeaderSet headerSet = new HeaderSet();
         headerSet.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_VCARD);
-        when(operation.getReceivedHeader()).thenReturn(headerSet);
+        doReturn(headerSet).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
 
-        when(userManager.isUserUnlocked()).thenReturn(false);
+        doReturn(false).when(userManager).isUserUnlocked();
 
         assertThat(mServer.onGet(operation)).isEqualTo(ResponseCodes.OBEX_HTTP_UNAVAILABLE);
     }
@@ -396,10 +429,10 @@ public class BluetoothPbapObexServerTest {
             throws Exception {
         Operation operation = mock(Operation.class);
         HeaderSet request = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
 
         mServer.setCurrentPath(BluetoothPbapObexServer.TELECOM_PATH);
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_LISTING);
@@ -412,10 +445,10 @@ public class BluetoothPbapObexServerTest {
         Operation operation = mock(Operation.class);
         HeaderSet request = new HeaderSet();
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_LISTING);
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
 
         mServer.setCurrentPath(ILLEGAL_PATH);
 
@@ -427,10 +460,10 @@ public class BluetoothPbapObexServerTest {
         Operation operation = mock(Operation.class);
         HeaderSet request = new HeaderSet();
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_LISTING);
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
 
         mServer.setCurrentPath(BluetoothPbapObexServer.PB_PATH);
         byte[] badApplicationParameter = new byte[] {0x00, 0x01, 0x02};
@@ -443,10 +476,10 @@ public class BluetoothPbapObexServerTest {
     public void testOnGet_whenTypeIsInvalid() throws Exception {
         Operation operation = mock(Operation.class);
         HeaderSet request = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
 
         mServer.setCurrentPath(BluetoothPbapObexServer.PB_PATH);
         request.setHeader(HeaderSet.TYPE, "someType");
@@ -458,12 +491,12 @@ public class BluetoothPbapObexServerTest {
     public void testOnGet_whenNameIsNotSet_andTypeIsListing_success() throws Exception {
         Operation operation = mock(Operation.class);
         OutputStream outputStream = mock(OutputStream.class);
-        when(operation.openOutputStream()).thenReturn(outputStream);
+        doReturn(outputStream).when(operation).openOutputStream();
         HeaderSet request = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
         mServer.setConnAppParamValue(new AppParamValue());
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_LISTING);
 
@@ -490,12 +523,12 @@ public class BluetoothPbapObexServerTest {
     public void testOnGet_whenNameIsNotSet_andTypeIsPb_success() throws Exception {
         Operation operation = mock(Operation.class);
         OutputStream outputStream = mock(OutputStream.class);
-        when(operation.openOutputStream()).thenReturn(outputStream);
+        doReturn(outputStream).when(operation).openOutputStream();
         HeaderSet request = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
         mServer.setConnAppParamValue(new AppParamValue());
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_PB);
 
@@ -525,10 +558,10 @@ public class BluetoothPbapObexServerTest {
     public void testOnGet_whenSimPhoneBook() throws Exception {
         Operation operation = mock(Operation.class);
         HeaderSet request = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
 
         request.setHeader(HeaderSet.NAME, BluetoothPbapObexServer.PB);
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_LISTING);
@@ -542,10 +575,10 @@ public class BluetoothPbapObexServerTest {
         Operation operation = mock(Operation.class);
         HeaderSet request = new HeaderSet();
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_LISTING);
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
 
         request.setHeader(HeaderSet.NAME, "someName");
 
@@ -556,12 +589,12 @@ public class BluetoothPbapObexServerTest {
     public void testOnGet_whenNameIsSet_andTypeIsListing_success() throws Exception {
         Operation operation = mock(Operation.class);
         OutputStream outputStream = mock(OutputStream.class);
-        when(operation.openOutputStream()).thenReturn(outputStream);
+        doReturn(outputStream).when(operation).openOutputStream();
         HeaderSet request = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
         mServer.setConnAppParamValue(new AppParamValue());
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_LISTING);
 
@@ -588,12 +621,12 @@ public class BluetoothPbapObexServerTest {
     public void testOnGet_whenNameIsSet_andTypeIsPb_success() throws Exception {
         Operation operation = mock(Operation.class);
         OutputStream outputStream = mock(OutputStream.class);
-        when(operation.openOutputStream()).thenReturn(outputStream);
+        doReturn(outputStream).when(operation).openOutputStream();
         HeaderSet request = new HeaderSet();
-        when(operation.getReceivedHeader()).thenReturn(request);
+        doReturn(request).when(operation).getReceivedHeader();
         UserManager userManager = mock(UserManager.class);
         doReturn(userManager).when(mPbapMethodProxy).getSystemService(any(), eq(UserManager.class));
-        when(userManager.isUserUnlocked()).thenReturn(true);
+        doReturn(true).when(userManager).isUserUnlocked();
         mServer.setConnAppParamValue(new AppParamValue());
         request.setHeader(HeaderSet.TYPE, BluetoothPbapObexServer.TYPE_PB);
 
@@ -744,7 +777,7 @@ public class BluetoothPbapObexServerTest {
     public void pushHeader_returnsObexHttpOk() throws Exception {
         Operation op = mock(Operation.class);
         OutputStream os = mock(OutputStream.class);
-        when(op.openOutputStream()).thenReturn(os);
+        doReturn(os).when(op).openOutputStream();
         HeaderSet reply = new HeaderSet();
 
         assertThat(BluetoothPbapObexServer.pushHeader(op, reply))
@@ -756,7 +789,7 @@ public class BluetoothPbapObexServerTest {
             throws Exception {
         HeaderSet reply = new HeaderSet();
         Operation op = mock(Operation.class);
-        when(op.openOutputStream()).thenThrow(new IOException());
+        doThrow(new IOException()).when(op).openOutputStream();
 
         assertThat(BluetoothPbapObexServer.pushHeader(op, reply))
                 .isEqualTo(ResponseCodes.OBEX_HTTP_INTERNAL_ERROR);
@@ -768,7 +801,7 @@ public class BluetoothPbapObexServerTest {
         HeaderSet reply = new HeaderSet();
         Operation op = mock(Operation.class);
         OutputStream os = mock(OutputStream.class);
-        when(op.openOutputStream()).thenReturn(os);
+        doReturn(os).when(op).openOutputStream();
         doThrow(new IOException()).when(os).close();
 
         assertThat(BluetoothPbapObexServer.pushHeader(op, reply))

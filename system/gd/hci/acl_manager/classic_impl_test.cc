@@ -38,7 +38,6 @@ using namespace bluetooth;
 using namespace std::chrono_literals;
 
 using ::bluetooth::common::BidiQueue;
-using ::bluetooth::common::Callback;
 using ::bluetooth::os::Handler;
 using ::bluetooth::os::Thread;
 using ::bluetooth::packet::BitInserter;
@@ -56,7 +55,6 @@ using ::testing::WithArg;
 
 namespace {
 constexpr bool kCrashOnUnknownHandle = true;
-constexpr char kFixedAddress[] = "c0:aa:bb:cc:dd:ee";
 const bluetooth::hci::Address kRemoteAddress =
         bluetooth::hci::Address({0x00, 0x11, 0x22, 0x33, 0x44, 0x55});
 [[maybe_unused]] constexpr uint16_t kHciHandle = 123;
@@ -127,7 +125,8 @@ public:
   MockAclScheduler(os::Handler* handler) : AclScheduler(handler) {}
 
   virtual void ReportAclConnectionCompletion(
-          Address /* address */, common::ContextualOnceCallback<void()> handle_outgoing_connection,
+          ConnectionCompleteView /*connection_complete*/,
+          common::ContextualOnceCallback<void()> handle_outgoing_connection,
           common::ContextualOnceCallback<void()> handle_incoming_connection,
           common::ContextualOnceCallback<void(std::string)> handle_unknown_connection) override {
     if (handle_outgoing_connection_) {
@@ -166,9 +165,6 @@ protected:
     classic_impl_ = new acl_manager::classic_impl(*hci_layer_, handler_, *round_robin_scheduler_,
                                                   kCrashOnUnknownHandle, *acl_scheduler_, *rnr_);
     classic_impl_->handle_register_callbacks(&mock_connection_callback_, handler_);
-
-    Address address;
-    Address::FromString(kFixedAddress, address);
   }
 
   void TearDown() override {
@@ -183,7 +179,13 @@ protected:
     delete controller_;
     delete hci_layer_;
 
-    handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
+
     delete handler_;
     delete thread_;
   }
@@ -211,8 +213,6 @@ protected:
   }
 
 protected:
-  Address remote_address_;
-
   uint16_t packet_count_;
   std::unique_ptr<std::promise<void>> packet_promise_;
   std::unique_ptr<std::future<void>> packet_future_;

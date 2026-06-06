@@ -34,7 +34,7 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class BleScanSettingListenerTest {
     private val resolver: ContentResolver =
-        ApplicationProvider.getApplicationContext<Context>().getContentResolver()
+        ApplicationProvider.getApplicationContext<Context>().contentResolver
 
     private val looper: Looper = Looper.getMainLooper()
 
@@ -46,17 +46,15 @@ class BleScanSettingListenerTest {
     }
 
     private fun startListener() {
-        initialize(looper, resolver, this::callback)
+        BleScanSettingListenerTest.startListener(looper, resolver, this::callback)
     }
 
     private fun enableSetting() {
-        Settings.Global.putInt(resolver, BLE_SCAN_ALWAYS_AVAILABLE, 1)
-        shadowOf(looper).idle()
+        BleScanSettingListenerTest.enableSetting(resolver, looper)
     }
 
     private fun disableSetting() {
-        Settings.Global.putInt(resolver, BLE_SCAN_ALWAYS_AVAILABLE, 0)
-        shadowOf(looper).idle()
+        BleScanSettingListenerTest.disableSetting(resolver, looper)
     }
 
     private fun callback() {
@@ -130,5 +128,25 @@ class BleScanSettingListenerTest {
 
         assertThat(isScanAllowed).isFalse()
         assertThat(callbackTriggered).isTrue()
+    }
+
+    companion object {
+        internal fun startListener(
+            looper: Looper,
+            resolver: ContentResolver,
+            callback: () -> Unit,
+        ) {
+            initialize(looper, resolver, callback)
+        }
+
+        internal fun enableSetting(resolver: ContentResolver, looper: Looper) {
+            Settings.Global.putInt(resolver, BLE_SCAN_ALWAYS_AVAILABLE, 1)
+            shadowOf(looper).idle()
+        }
+
+        internal fun disableSetting(resolver: ContentResolver, looper: Looper) {
+            Settings.Global.putInt(resolver, BLE_SCAN_ALWAYS_AVAILABLE, 0)
+            shadowOf(looper).idle()
+        }
     }
 }

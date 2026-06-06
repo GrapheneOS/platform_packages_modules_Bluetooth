@@ -28,29 +28,15 @@ namespace os {
 namespace {
 std::mutex parameter_mutex;
 std::string hci_instance_name;
-std::string sysprops_file_path;
 }  // namespace
 
 // Write to $PWD/bt_stack.conf if $PWD can be found, otherwise, write to $HOME/bt_stack.conf
 std::string ParameterProvider::ConfigFilePath() { return "/var/lib/bluetooth/bt_config.conf"; }
 
-std::string ParameterProvider::SnoopLogFilePath() { return "/var/log/bluetooth/btsnoop_hci.log"; }
-
-std::string ParameterProvider::SnoozLogFilePath() { return "/var/log/bluetooth/btsnooz_hci.log"; }
+std::string ParameterProvider::SnoopLogDirPath() { return "/var/log/bluetooth"; }
 
 std::string ParameterProvider::SyspropsFilePath() {
-  {
-    std::lock_guard<std::mutex> lock(parameter_mutex);
-    if (!sysprops_file_path.empty()) {
-      return sysprops_file_path;
-    }
-  }
   return "/var/lib/bluetooth/sysprops.conf";
-}
-
-void ParameterProvider::OverrideSyspropsFilePath(const std::string& path) {
-  std::lock_guard<std::mutex> lock(parameter_mutex);
-  sysprops_file_path = path;
 }
 
 bluetooth_keystore::BluetoothKeystoreInterface* ParameterProvider::GetBtKeystoreInterface() {

@@ -26,7 +26,6 @@
 #include "mmc/proto/mmc_config.pb.h"
 #include "mmc/test/mock/mock_embdrv_lc3.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_osi_allocator.h"
 
 namespace {
 
@@ -55,17 +54,10 @@ class HfpLc3DecoderWithInitTest : public HfpLc3DecoderTest {
 public:
 protected:
   void SetUp() override {
-    test::mock::osi_allocator::osi_malloc.body = [&](size_t size) {
-      this->lc3_decoder_ = new struct lc3_decoder;
-      return (void*)this->lc3_decoder_;
-    };
-    test::mock::embdrv_lc3::lc3_setup_decoder.body =
-            [this](int dt_us, int sr_hz, int sr_pcm_hz, void* mem) { return this->lc3_decoder_; };
-    test::mock::osi_allocator::osi_free_and_reset.body = [&](void** p_ptr) {
-      delete this->lc3_decoder_;
-      lc3_decoder_ = nullptr;
-      *p_ptr = nullptr;
-      return;
+    test::mock::embdrv_lc3::lc3_setup_decoder.body = [this](int dt_us, int sr_hz, int sr_pcm_hz,
+                                                            void* mem) {
+      this->lc3_decoder_ = (struct lc3_decoder*)mem;
+      return this->lc3_decoder_;
     };
     std::fill(kOutputBuf, kOutputBuf + kOutputLen, 1);
 
@@ -77,8 +69,6 @@ protected:
   void TearDown() override {
     HfpLc3DecoderTest::TearDown();
     test::mock::embdrv_lc3::lc3_setup_decoder = {};
-    test::mock::osi_allocator::osi_malloc = {};
-    test::mock::osi_allocator::osi_free_and_reset = {};
     std::fill(kOutputBuf, kOutputBuf + kOutputLen, 0);
   }
   struct lc3_decoder* lc3_decoder_ = nullptr;

@@ -29,7 +29,7 @@ import android.bluetooth.IAudioInputCallback;
 import android.os.RemoteCallbackList;
 import android.util.Log;
 
-import com.android.bluetooth.btservice.ProfileService;
+import com.android.bluetooth.profile.ProfileService;
 
 class VolumeControlInputDescriptor {
     private static final String TAG = VolumeControlInputDescriptor.class.getSimpleName();
@@ -88,7 +88,7 @@ class VolumeControlInputDescriptor {
         synchronized void broadcast(
                 String logAction, RemoteExceptionIgnoringConsumer<IAudioInputCallback> action) {
             final int itemCount = mCallbacks.beginBroadcast();
-            Log.d(TAG, "Broadcasting " + logAction + "() to " + itemCount + " receivers.");
+            Log.v(TAG, "Broadcasting " + logAction + "() to " + itemCount + " receivers.");
             for (int i = 0; i < itemCount; i++) {
                 action.accept(mCallbacks.getBroadcastItem(i));
             }
@@ -220,7 +220,6 @@ class VolumeControlInputDescriptor {
         Descriptor desc = mVolumeInputs[id];
 
         if (gainSetting > desc.mGainSettingsMax || gainSetting < desc.mGainSettingsMin) {
-
             throw new IllegalArgumentException(
                     ("gainSetting=" + gainSetting + " is not in correct range")
                             + (" [" + desc.mGainSettingsMin + "-" + desc.mGainSettingsMax + "]"));

@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Omogućava aplikaciji da pristupa menadžeru za deljenje preko Bluetooth-a i da ga koristi za prenos datoteka."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Stavi pristup Bluetooth uređaja na listu prihvaćenih uređaja."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Dozvoljava aplikaciji da privremeno stavi Bluetooth uređaj na listu prihvaćenih uređaja, što omogućava tom uređaju da šalje datoteke ovom uređaju bez odobrenja korisnika."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Dozvolite Bluetooth emitovanja rezervne kopije."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Dozvoljava Bluetooth aplikaciji da prihvata emitovanja radi pokretanja pravljenja rezervne kopije podataka o podešavanjima"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Nepoznati uređaj"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Nepoznato"</string>
@@ -35,7 +37,7 @@
     <string name="incoming_file_confirm_content" msgid="6573502088511901157">"Želite li da prihvatite dolaznu datoteku?"</string>
     <string name="incoming_file_confirm_cancel" msgid="9205906062663982692">"Odbij"</string>
     <string name="incoming_file_confirm_ok" msgid="5046926299036238623">"Prihvati"</string>
-    <string name="incoming_file_confirm_timeout_ok" msgid="8612187577686515660">"Potvrdi"</string>
+    <string name="incoming_file_confirm_timeout_ok" msgid="8612187577686515660">"Važi"</string>
     <string name="incoming_file_confirm_timeout_content" msgid="3221412098281076974">"Došlo je do vremenskog ograničenja tokom prijema dolazne datoteke od „<xliff:g id="SENDER">%1$s</xliff:g>“"</string>
     <string name="incoming_file_confirm_Notification_title" msgid="5381395500920804895">"Dolazna datoteka"</string>
     <string name="incoming_file_confirm_Notification_content" msgid="2669135531488877921">"<xliff:g id="SENDER">%1$s</xliff:g> je spreman/na za slanje fajla: <xliff:g id="FILE">%2$s</xliff:g>"</string>
@@ -58,18 +60,18 @@
     <string name="download_fail_line1" msgid="3149552664349685007">"Datoteka nije primljena"</string>
     <string name="download_fail_line2" msgid="4289018531070750414">"Datoteka: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="download_fail_line3" msgid="2214989413171231684">"Razlog: <xliff:g id="REASON">%1$s</xliff:g>"</string>
-    <string name="download_fail_ok" msgid="3272322648250767032">"Potvrdi"</string>
+    <string name="download_fail_ok" msgid="3272322648250767032">"Važi"</string>
     <string name="download_succ_line5" msgid="1720346308221503270">"Datoteka je primljena"</string>
     <string name="download_succ_ok" msgid="7488662808922799824">"Otvori"</string>
     <string name="upload_line1" msgid="1912803923255989287">"Kome: „<xliff:g id="RECIPIENT">%1$s</xliff:g>“"</string>
     <string name="upload_line3" msgid="5964902647036741603">"Tip datoteke: <xliff:g id="TYPE">%1$s</xliff:g> (<xliff:g id="SIZE">%2$s</xliff:g>)"</string>
     <string name="upload_line5" msgid="3477751464103201364">"Slanje datoteke..."</string>
     <string name="upload_succ_line5" msgid="165979135931118211">"Datoteka je poslata"</string>
-    <string name="upload_succ_ok" msgid="6797291708604959167">"Potvrdi"</string>
+    <string name="upload_succ_ok" msgid="6797291708604959167">"Važi"</string>
     <string name="upload_fail_line1" msgid="7044307783071776426">"Datoteka nije poslata na <xliff:g id="RECIPIENT">%1$s</xliff:g>."</string>
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"Datoteka: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Zatvori"</string>
-    <string name="bt_error_btn_ok" msgid="2802751202009957372">"Potvrdi"</string>
+    <string name="bt_error_btn_ok" msgid="2802751202009957372">"Važi"</string>
     <string name="unknown_file" msgid="3719981572107052685">"Nepoznata datoteka"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"Nema aplikacija za obradu ovog tipa datoteke. \n"</string>
     <string name="not_exist_file" msgid="5097565588949092486">"Nema datoteke"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Otvori"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Obriši sa liste"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Brisanje"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Trenutno svira"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetooth audio"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Trenutno svira"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Ikona aplikacije"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Veza sa Bluetooth audijom je prekinuta"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetooth audio"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Ne mogu da se prenose datoteke veće od 4 GB"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Poveži sa Bluetooth-om"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Bluetooth je uključen u režimu rada u avionu"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Bluetooth je ponovo uključen"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"To uvek možete da promenite u Podešavanjima"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Automatski status Bluetooth-a je promenjen"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Dostupan je audio strim <xliff:g id="STREAM_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Povežite LE Audio uređaj da biste počeli da slušate"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Slušajte audio strim <xliff:g id="STREAM_NAME">%1$s</xliff:g> na uređaju <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Dostupni su otvoreni audio strimovi"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Izaberite audio strim koji ćete slušati na uređaju <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Poveži"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Povezivanje sa audio strimom <xliff:g id="STREAM_NAME">%1$s</xliff:g> na uređaju <xliff:g id="DEVICE_NAME">%2$s</xliff:g> nije uspelo."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Audio strim je prekinut zbog male jačine signala"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"U blizini"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Nepoznat strim"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"uređaji"</string>
 </resources>

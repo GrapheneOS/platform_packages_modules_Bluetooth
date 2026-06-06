@@ -25,12 +25,12 @@
 
 #include <cstdint>
 
-#include "avct_api.h"
-#include "avrc_api.h"
-#include "avrc_defs.h"
 #include "avrc_int.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
+#include "stack/include/avct_api.h"
+#include "stack/include/avrc_api.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
 
 using namespace bluetooth;
@@ -87,87 +87,6 @@ static BT_HDR* avrc_vendor_msg(tAVRC_MSG_VENDOR* p_msg) {
 
 /******************************************************************************
  *
- * Function         AVRC_UnitCmd
- *
- * Description      Send a UNIT INFO command to the peer device.  This
- *                  function can only be called for controller role connections.
- *                  Any response message from the peer is passed back through
- *                  the tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
- *
- *****************************************************************************/
-uint16_t AVRC_UnitCmd(uint8_t handle, uint8_t label) {
-  BT_HDR* p_cmd = (BT_HDR*)osi_calloc(AVRC_CMD_BUF_SIZE);
-  uint8_t* p_data;
-
-  p_cmd->offset = AVCT_MSG_OFFSET;
-  p_data = (uint8_t*)(p_cmd + 1) + p_cmd->offset;
-  *p_data++ = AVRC_CMD_STATUS;
-  /* unit & id ignore */
-  *p_data++ = (AVRC_SUB_UNIT << AVRC_SUBTYPE_SHIFT) | AVRC_SUBID_IGNORE;
-  *p_data++ = AVRC_OP_UNIT_INFO;
-  memset(p_data, AVRC_CMD_OPRND_PAD, AVRC_UNIT_OPRND_BYTES);
-  p_cmd->len = p_data + AVRC_UNIT_OPRND_BYTES - (uint8_t*)(p_cmd + 1) - p_cmd->offset;
-  p_cmd->layer_specific = AVCT_DATA_CTRL;
-
-  return AVCT_MsgReq(handle, label, AVCT_CMD, p_cmd);
-}
-
-/******************************************************************************
- *
- * Function         AVRC_SubCmd
- *
- * Description      Send a SUBUNIT INFO command to the peer device.  This
- *                  function can only be called for controller role connections.
- *                  Any response message from the peer is passed back through
- *                  the tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.
- *
- *                      page: Specifies which part of the subunit type table
- *                      is requested.  For AVRCP it is typically zero.
- *                      Value range is 0-7.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
- *
- *****************************************************************************/
-uint16_t AVRC_SubCmd(uint8_t handle, uint8_t label, uint8_t page) {
-  BT_HDR* p_cmd = (BT_HDR*)osi_calloc(AVRC_CMD_BUF_SIZE);
-  uint8_t* p_data;
-
-  p_cmd->offset = AVCT_MSG_OFFSET;
-  p_data = (uint8_t*)(p_cmd + 1) + p_cmd->offset;
-  *p_data++ = AVRC_CMD_STATUS;
-  /* unit & id ignore */
-  *p_data++ = (AVRC_SUB_UNIT << AVRC_SUBTYPE_SHIFT) | AVRC_SUBID_IGNORE;
-  *p_data++ = AVRC_OP_SUB_INFO;
-  *p_data++ = ((page & AVRC_SUB_PAGE_MASK) << AVRC_SUB_PAGE_SHIFT) | AVRC_SUB_EXT_CODE;
-  memset(p_data, AVRC_CMD_OPRND_PAD, AVRC_SUB_OPRND_BYTES);
-  p_cmd->len = p_data + AVRC_SUB_OPRND_BYTES - (uint8_t*)(p_cmd + 1) - p_cmd->offset;
-  p_cmd->layer_specific = AVCT_DATA_CTRL;
-
-  return AVCT_MsgReq(handle, label, AVCT_CMD, p_cmd);
-}
-
-/******************************************************************************
- *
  * Function         AVRC_VendorCmd
  *
  * Description      Send a VENDOR DEPENDENT command to the peer device.  This
@@ -189,12 +108,12 @@ uint16_t AVRC_SubCmd(uint8_t handle, uint8_t label, uint8_t page) {
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
+AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
   BT_HDR* p_buf = avrc_vendor_msg(p_msg);
   if (p_buf) {
     return AVCT_MsgReq(handle, label, AVCT_CMD, p_buf);
   } else {
-    return AVCT_NO_RESOURCES;
+    return kAvctNoResources;
   }
 }
 
@@ -224,11 +143,11 @@ uint16_t AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) 
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
+AvctResult AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
   BT_HDR* p_buf = avrc_vendor_msg(p_msg);
   if (p_buf) {
     return AVCT_MsgReq(handle, label, AVCT_RSP, p_buf);
   } else {
-    return AVCT_NO_RESOURCES;
+    return kAvctNoResources;
   }
 }

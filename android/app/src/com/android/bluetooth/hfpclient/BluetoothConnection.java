@@ -1,0 +1,258 @@
+/*
+ * Copyright (C) 2016 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bluetooth.hfpclient;
+
+import static java.util.Objects.requireNonNull;
+
+import android.bluetooth.BluetoothDevice;
+import android.net.Uri;
+import android.os.Bundle;
+import android.telecom.Connection;
+import android.telecom.DisconnectCause;
+import android.telecom.PhoneAccount;
+import android.telecom.TelecomManager;
+import android.util.Log;
+
+import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.DirectCall;
+
+import java.util.UUID;
+
+class BluetoothConnection extends Connection {
+    private static final String TAG = BluetoothConnection.class.getSimpleName();
+
+    private static final String EVENT_SCO_CONNECT = "com.android.bluetooth.hfpclient.SCO_CONNECT";
+    private static final String EVENT_SCO_DISCONNECT =
+            "com.android.bluetooth.hfpclient.SCO_DISCONNECT";
+
+    private final BluetoothDevice mDevice;
+    private final HfpClientConnectionService mConnServ;
+    private DirectCall mCurrentCall;
+
+    private Call.State mPreviousCallState = Call.State.UNKNOWN;
+    private boolean mClosed;
+    private boolean mClosing = false;
+    private boolean mLocalDisconnect;
+    private boolean mAssociated;
+
+    // Constructor to be used when there's an existing call (such as that created on the AG or
+    // when connection happens and we see calls for the first time).
+    BluetoothConnection(
+            BluetoothDevice device, DirectCall call, HfpClientConnectionService connServ) {
+        mDevice = device;
+        mConnServ = connServ;
+        mCurrentCall = requireNonNull(call);
+
+        setAudioModeIsVoip(false);
+        Uri number = Uri.fromParts(PhoneAccount.SCHEME_TEL, mCurrentCall.getUri(), null);
+        setAddress(number, TelecomManager.PRESENTATION_ALLOWED);
+        handleCallChanged();
+    }
+
+    UUID getUUID() {
+        return mCurrentCall.getUuid();
+    }
+
+    void onAssociated() {
+        mAssociated = true;
+    }
+
+    boolean isAssociated() {
+        return mAssociated;
+    }
+
+    DirectCall getCall() {
+        return mCurrentCall;
+    }
+
+    boolean inConference() {
+        return mCurrentCall != null
+                && mCurrentCall.getParent() != null
+                && getState() != Connection.STATE_DISCONNECTED;
+    }
+
+    void updateCall(DirectCall call) {
+        if (call == null) {
+            error("Updating call to a null value.");
+            return;
+        }
+        mCurrentCall = call;
+    }
+
+    void handleCallChanged() {
+        BluetoothConference conference = (BluetoothConference) getConference();
+        Call.State state = mCurrentCall.getState();
+
+        debug("Got call state change to " + state);
+        switch (state) {
+            case Call.State.INITIALIZING -> setInitializing();
+            case Call.State.ACTIVE -> {
+                setActive();
+                if (conference != null) {
+                    conference.setActive();
+                }
+            }
+            case Call.State.HELD -> {
+                setOnHold();
+                if (conference != null) {
+                    conference.setOnHold();
+                }
+            }
+            case Call.State.DIALING, Call.State.ALERTING -> setDialing();
+            case Call.State.INCOMING, Call.State.WAITING -> setRinging();
+            case Call.State.TERMINATED -> {
+                if (mPreviousCallState == Call.State.INCOMING
+                        || mPreviousCallState == Call.State.WAITING) {
+                    close(DisconnectCause.MISSED);
+                } else if (mLocalDisconnect) {
+                    close(DisconnectCause.LOCAL);
+                } else {
+                    close(DisconnectCause.REMOTE);
+                }
+            }
+            default -> error("handleCallChanged(): Unexpected state, state=" + state);
+        }
+
+        // Hold state is a function of the call state, so check the capabilities each time we update
+        // the state
+        setConnectionCapabilities(
+                CAPABILITY_SUPPORT_HOLD
+                        | CAPABILITY_MUTE
+                        | CAPABILITY_SEPARATE_FROM_CONFERENCE
+                        | CAPABILITY_DISCONNECT_FROM_CONFERENCE
+                        | (getState() == STATE_ACTIVE || getState() == STATE_HOLDING
+                                ? CAPABILITY_HOLD
+                                : 0));
+
+        mPreviousCallState = state;
+    }
+
+    synchronized void close(int cause) {
+        debug("Closing call " + mCurrentCall + "state: " + mClosed);
+        if (mClosed) {
+            return;
+        }
+        debug("Setting " + mCurrentCall + " to disconnected " + getTelecomCallId());
+        setDisconnected(new DisconnectCause(cause));
+
+        mClosed = true;
+        mCurrentCall = null;
+
+        destroy();
+    }
+
+    synchronized boolean isClosing() {
+        return mClosing;
+    }
+
+    BluetoothDevice getDevice() {
+        return mDevice;
+    }
+
+    @Override
+    public synchronized void onPlayDtmfTone(char c) {
+        debug("onPlayDtmfTone " + c + " " + mCurrentCall);
+        if (!mClosed) {
+            mCurrentCall.sendDtmf((byte) c);
+        }
+    }
+
+    @Override
+    public synchronized void onDisconnect() {
+        debug("onDisconnect call: " + mCurrentCall + " state: " + mClosed);
+        // The call is not closed so we should send a terminate here.
+        if (!mClosed) {
+            mCurrentCall.terminate();
+            mLocalDisconnect = true;
+            mClosing = true;
+        }
+    }
+
+    @Override
+    public void onAbort() {
+        debug("onAbort " + mCurrentCall);
+        onDisconnect();
+    }
+
+    @Override
+    public synchronized void onHold() {
+        debug("onHold " + mCurrentCall);
+        if (!mClosed) {
+            mCurrentCall.hold();
+        }
+    }
+
+    @Override
+    public synchronized void onUnhold() {
+        if (mConnServ.getAllConnections().size() > 1) {
+            Log.w(TAG, "Ignoring unhold; call hold on the foreground call");
+            return;
+        }
+        debug("onUnhold " + mCurrentCall);
+        if (!mClosed) {
+            mCurrentCall.unhold();
+        }
+    }
+
+    @Override
+    public synchronized void onAnswer() {
+        debug("onAnswer " + mCurrentCall);
+        if (!mClosed) {
+            mCurrentCall.accept();
+        }
+    }
+
+    @Override
+    public synchronized void onReject() {
+        debug("onReject " + mCurrentCall);
+        if (!mClosed) {
+            mCurrentCall.reject();
+        }
+    }
+
+    @Override
+    public void onCallEvent(String event, Bundle extras) {
+        debug("onCallEvent(" + event + ", " + extras + ")");
+        if (mClosed) {
+            return;
+        }
+        switch (event) {
+            case EVENT_SCO_CONNECT -> mCurrentCall.requestAudioRoute(Call.AudioRoute.LOCAL);
+            case EVENT_SCO_DISCONNECT -> mCurrentCall.requestAudioRoute(Call.AudioRoute.REMOTE);
+            default -> {} // Nothing to do
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "BluetoothConnection{"
+                + getAddress()
+                + ","
+                + stateToString(getState())
+                + ","
+                + mCurrentCall
+                + "}";
+    }
+
+    private void debug(String message) {
+        Log.d(TAG, "[" + mDevice + "]: " + message);
+    }
+
+    private void error(String message) {
+        Log.e(TAG, "[" + mDevice + "]: " + message);
+    }
+}

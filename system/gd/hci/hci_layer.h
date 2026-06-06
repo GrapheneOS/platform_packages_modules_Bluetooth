@@ -38,6 +38,7 @@
 #include "hci/le_security_interface.h"
 #include "hci/security_interface.h"
 #include "os/handler.h"
+#include "os/timed_mutex.h"
 #include "storage/storage_module.h"
 
 namespace bluetooth {
@@ -82,6 +83,12 @@ public:
 
   virtual void UnregisterLeEventHandler(SubeventCode subevent_code);
 
+  virtual void RegisterDevelopmentEventHandler(
+          DevelopmentSubeventCode subevent_code,
+          common::ContextualCallback<void(DevelopmentEventView)> event_handler);
+
+  virtual void UnregisterDevelopmentEventHandler(DevelopmentSubeventCode subevent_code);
+
   virtual void RegisterVendorSpecificEventHandler(
           VseSubeventCode event, common::ContextualCallback<void(VendorSpecificEventView)> handler);
 
@@ -91,6 +98,13 @@ public:
           common::ContextualCallback<void(VendorSpecificEventView)> handler);
 
   virtual void UnregisterDefaultVendorSpecificEventHandler();
+
+  virtual void SetVendorAclHandleRange(uint16_t min, uint16_t max);
+
+  virtual void RegisterVendorSpecificAclHandler(
+          common::ContextualCallback<void(uint16_t, std::vector<uint8_t>)> handler);
+
+  virtual void UnregisterVendorSpecificAclHandler();
 
   virtual void RegisterForDisconnects(
           common::ContextualCallback<void(uint16_t, hci::ErrorCode)> on_disconnect);
@@ -154,7 +168,7 @@ protected:
   template <typename T>
   class CommandInterfaceImpl : public CommandInterface<T> {
   public:
-    explicit CommandInterfaceImpl(HciInterface* hci, common::OnceCallback<void()> cleanup)
+    explicit CommandInterfaceImpl(HciInterface* hci, base::OnceCallback<void()> cleanup)
         : hci_(hci), cleanup_(std::move(cleanup)) {}
     explicit CommandInterfaceImpl(HciInterface* hci) : hci_(hci) {
       cleanup_ = common::BindOnce([]() {});
@@ -180,7 +194,7 @@ protected:
     }
 
     HciInterface* hci_;
-    common::OnceCallback<void()> cleanup_;
+    base::OnceCallback<void()> cleanup_;
   };
 
   void StartWithNoHalDependencies(os::Handler* handler);
@@ -202,7 +216,7 @@ private:
   impl* impl_;
   hal_callbacks* hal_callbacks_;
 
-  std::mutex callback_handlers_guard_;
+  os::TimedMutex callback_handlers_guard_;
   void on_connection_request(EventView event_view);
   void on_disconnection_complete(EventView event_view);
   void on_read_remote_version_complete(EventView event_view);

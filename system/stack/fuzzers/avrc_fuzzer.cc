@@ -20,26 +20,25 @@
 #include <fuzzer/FuzzedDataProvider.h>
 
 #include <cstdint>
-#include <functional>
 #include <vector>
 
+#include "bt_status.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/avct_api.h"
 #include "stack/include/avrc_api.h"
 #include "stack/include/bt_psm_types.h"
-#include "test/fake/fake_osi.h"
+#include "stack/mock/mock_stack_acl.h"
+#include "stack/mock/mock_stack_btm_dev.h"
+#include "stack/mock/mock_stack_l2cap_interface.h"
 #include "test/mock/mock_btif_config.h"
-#include "test/mock/mock_stack_acl.h"
-#include "test/mock/mock_stack_btm_dev.h"
-#include "test/mock/mock_stack_l2cap_api.h"
-#include "test/mock/mock_stack_l2cap_interface.h"
 
 using bluetooth::Uuid;
 using namespace bluetooth;
 using ::testing::NiceMock;
 using ::testing::Unused;
 
-bt_status_t do_in_main_thread(base::OnceCallback<void()>) {
+BtStatus do_in_main_thread(base::OnceCallback<void()>) {
   // this is not properly mocked, so we use abort to catch if this is used in
   // any test cases
   abort();
@@ -57,7 +56,7 @@ namespace {
 
 constexpr uint16_t kDummyCid = 0x1234;
 constexpr uint8_t kDummyId = 0x77;
-constexpr RawAddress kDummyRemoteAddr({0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC});
+constexpr RawAddress kDummyRemoteAddr("77:88:99:AA:BB:CC");
 
 // Set up default callback structure
 static tL2CAP_APPL_INFO avct_appl, avct_br_appl;
@@ -114,9 +113,20 @@ public:
 namespace android {
 namespace sysprop {
 namespace bluetooth {
-namespace Avrcp {
-std::optional<bool> absolute_volume() { return true; }
-}  // namespace Avrcp
+namespace AvrcpTarget {
+bool IsAbsoluteVolumeEnabled() { return true; }
+}  // namespace AvrcpTarget
+
+namespace AvrcpController {
+enum class GetVolumeStrategy_values {
+  RELATIVE,
+  ABSOLUTE,
+  LOUD,
+};
+bool IsCoverArtEnabled() { return true; }
+bool IsBrowsingEnabled() { return true; }
+GetVolumeStrategy_values GetVolumeStrategy() { return GetVolumeStrategy_values::ABSOLUTE; }
+}  // namespace AvrcpController
 
 namespace Bta {
 std::optional<std::int32_t> disable_delay() { return 200; }
@@ -130,7 +140,8 @@ std::optional<bool> nap() { return false; }
 }  // namespace android
 #endif
 
-static void ctrl_cb(uint8_t handle, uint8_t event, uint16_t result, const RawAddress* peer_addr) {}
+static void ctrl_cb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
+                    const RawAddress* peer_addr) {}
 
 static void msg_cb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg) {
   uint8_t scratch_buf[512];
@@ -187,13 +198,13 @@ static void Fuzz(const uint8_t* data, size_t size) {
           .ctrl_cback = base::Bind(ctrl_cb),
           .msg_cback = base::Bind(msg_cb),
           .conn = (is_initiator ? AVCT_ROLE_INITIATOR : AVCT_ROLE_ACCEPTOR),
-          .control = (uint8_t)(is_controller ? AVCT_CONTROL : AVCT_TARGET),
+          .control = (uint8_t)(is_controller ? AVRC_CT_CONTROL : AVRC_CT_TARGET),
   };
 
   appl_info->pL2CA_ConnectInd_Cb(kDummyRemoteAddr, kDummyCid, 0, kDummyId);
 
   uint8_t handle;
-  if (AVCT_SUCCESS != AVRC_Open(&handle, &ccb, kDummyRemoteAddr)) {
+  if (kAvctSuccess != AVRC_Open(&handle, &ccb, kDummyRemoteAddr)) {
     return;
   }
 

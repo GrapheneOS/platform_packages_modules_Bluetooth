@@ -28,6 +28,7 @@
 #include <mutex>
 #include <shared_mutex>
 
+#include "btif_status.h"
 #include "com_android_bluetooth.h"
 #include "hardware/bluetooth.h"
 #include "hardware/bt_hh.h"
@@ -44,25 +45,12 @@ static jmethodID method_onGetIdleTime;
 
 static const bthh_interface_t* sBluetoothHidInterface = NULL;
 static jobject mCallbacksObj = NULL;
+static jfieldID sCallbacksField;
 static std::shared_timed_mutex mCallbacks_mutex;
 
-static jbyteArray marshall_bda(RawAddress* bd_addr) {
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid()) {
-    return NULL;
-  }
-
-  jbyteArray addr = sCallbackEnv->NewByteArray(sizeof(RawAddress));
-  if (!addr) {
-    log::error("Fail to new jbyteArray bd addr");
-    return NULL;
-  }
-  sCallbackEnv->SetByteArrayRegion(addr, 0, sizeof(RawAddress), (jbyte*)bd_addr);
-  return addr;
-}
-
-static void connection_state_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
-                                      tBT_TRANSPORT transport, bthh_connection_state_t state) {
+static void connection_state_callback(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
+                                      tBT_TRANSPORT transport, bthh_connection_state_t state,
+                                      bthh_status_t hh_status) {
   std::shared_lock<std::shared_timed_mutex> lock(mCallbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid()) {
@@ -72,17 +60,13 @@ static void connection_state_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_t
     log::error("mCallbacksObj is null");
     return;
   }
-  ScopedLocalRef<jbyteArray> addr(sCallbackEnv.get(), marshall_bda(bd_addr));
-  if (!addr.get()) {
-    log::error("Fail to new jbyteArray bd addr for HID channel state");
-    return;
-  }
 
+  ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onConnectStateChanged, addr.get(),
-                               (jint)addr_type, (jint)transport, (jint)state);
+                               (jint)addr_type, (jint)transport, (jint)state, (jint)hh_status);
 }
 
-static void get_protocol_mode_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
+static void get_protocol_mode_callback(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
                                        tBT_TRANSPORT transport, bthh_status_t hh_status,
                                        bthh_protocol_mode_t mode) {
   std::shared_lock<std::shared_timed_mutex> lock(mCallbacks_mutex);
@@ -99,17 +83,12 @@ static void get_protocol_mode_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_
     return;
   }
 
-  ScopedLocalRef<jbyteArray> addr(sCallbackEnv.get(), marshall_bda(bd_addr));
-  if (!addr.get()) {
-    log::error("Fail to new jbyteArray bd addr for get protocol mode callback");
-    return;
-  }
-
+  ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onGetProtocolMode, addr.get(), (jint)addr_type,
                                (jint)transport, (jint)mode);
 }
 
-static void get_report_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
+static void get_report_callback(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
                                 tBT_TRANSPORT transport, bthh_status_t hh_status, uint8_t* rpt_data,
                                 int rpt_size) {
   std::shared_lock<std::shared_timed_mutex> lock(mCallbacks_mutex);
@@ -126,11 +105,8 @@ static void get_report_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
     return;
   }
 
-  ScopedLocalRef<jbyteArray> addr(sCallbackEnv.get(), marshall_bda(bd_addr));
-  if (!addr.get()) {
-    log::error("Fail to new jbyteArray bd addr for get report callback");
-    return;
-  }
+  ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
+
   ScopedLocalRef<jbyteArray> data(sCallbackEnv.get(), sCallbackEnv->NewByteArray(rpt_size));
   if (!data.get()) {
     log::error("Fail to new jbyteArray data for get report callback");
@@ -142,7 +118,7 @@ static void get_report_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
                                (jint)transport, data.get(), (jint)rpt_size);
 }
 
-static void virtual_unplug_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
+static void virtual_unplug_callback(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
                                     tBT_TRANSPORT transport, bthh_status_t hh_status) {
   log::verbose("call to virtual_unplug_callback");
   std::shared_lock<std::shared_timed_mutex> lock(mCallbacks_mutex);
@@ -154,16 +130,13 @@ static void virtual_unplug_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_typ
     log::error("mCallbacksObj is null");
     return;
   }
-  ScopedLocalRef<jbyteArray> addr(sCallbackEnv.get(), marshall_bda(bd_addr));
-  if (!addr.get()) {
-    log::error("Fail to new jbyteArray bd addr for HID channel state");
-    return;
-  }
+
+  ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onVirtualUnplug, addr.get(), (jint)addr_type,
                                (jint)transport, (jint)hh_status);
 }
 
-static void handshake_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
+static void handshake_callback(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
                                tBT_TRANSPORT transport, bthh_status_t hh_status) {
   std::shared_lock<std::shared_timed_mutex> lock(mCallbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -175,16 +148,12 @@ static void handshake_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
     return;
   }
 
-  ScopedLocalRef<jbyteArray> addr(sCallbackEnv.get(), marshall_bda(bd_addr));
-  if (!addr.get()) {
-    log::error("Fail to new jbyteArray bd addr for handshake callback");
-    return;
-  }
+  ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onHandshake, addr.get(), (jint)addr_type,
                                (jint)transport, (jint)hh_status);
 }
 
-static void get_idle_time_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type,
+static void get_idle_time_callback(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
                                    tBT_TRANSPORT transport, bthh_status_t /* hh_status */,
                                    int idle_time) {
   std::shared_lock<std::shared_timed_mutex> lock(mCallbacks_mutex);
@@ -193,11 +162,7 @@ static void get_idle_time_callback(RawAddress* bd_addr, tBLE_ADDR_TYPE addr_type
     return;
   }
 
-  ScopedLocalRef<jbyteArray> addr(sCallbackEnv.get(), marshall_bda(bd_addr));
-  if (!addr.get()) {
-    log::error("Fail to new jbyteArray bd addr");
-    return;
-  }
+  ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onGetIdleTime, addr.get(), (jint)addr_type,
                                (jint)transport, (jint)idle_time);
 }
@@ -234,14 +199,17 @@ static void initializeNative(JNIEnv* env, jobject object) {
     return;
   }
 
-  bt_status_t status = sBluetoothHidInterface->init(&sBluetoothHidCallbacks);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed to initialize Bluetooth HID, status: {}", bt_status_text(status));
+  BtStatus status = sBluetoothHidInterface->init(&sBluetoothHidCallbacks);
+  if (!status) {
+    log::error("Failed to initialize Bluetooth HID, status: {}", status);
     sBluetoothHidInterface = NULL;
     return;
   }
 
-  mCallbacksObj = env->NewGlobalRef(object);
+  if ((mCallbacksObj = env->NewGlobalRef(env->GetObjectField(object, sCallbacksField))) ==
+      nullptr) {
+    log::fatal("Failed to allocate Global Ref for HID Host Callbacks");
+  }
 }
 
 static void cleanupNative(JNIEnv* env, jobject /* object */) {
@@ -267,51 +235,38 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
 }
 
 static jboolean connectHidNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                                 jint address_type, jint transport) {
+                                 jint address_type, jint transport, jboolean direct) {
   if (!sBluetoothHidInterface) {
     return JNI_FALSE;
   }
 
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
-  }
-
+  RawAddress bd_addr = addressFromJByteArray(env, address);
   jboolean ret = JNI_TRUE;
-  bt_status_t status = sBluetoothHidInterface->connect(
-          (RawAddress*)addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport);
-  if (status != BT_STATUS_SUCCESS && status != BT_STATUS_BUSY) {
-    log::error("Failed HID channel connection, status: {}", bt_status_text(status));
+  BtStatus status = sBluetoothHidInterface->connect(bd_addr, (tBLE_ADDR_TYPE)address_type,
+                                                    (tBT_TRANSPORT)transport, direct);
+  if (!status && status != BtifStatus(BUSY)) {
+    log::error("Failed HID channel connection, status: {}", status);
     ret = JNI_FALSE;
   }
-  env->ReleaseByteArrayElements(address, addr, 0);
 
   return ret;
 }
 
 static jboolean disconnectHidNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                                    jint address_type, jint transport, jboolean reconnect_allowed) {
-  jbyte* addr;
+                                    jint address_type, jint transport, jint reconnect_policy) {
   jboolean ret = JNI_TRUE;
   if (!sBluetoothHidInterface) {
     return JNI_FALSE;
   }
 
-  addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
-  }
-
-  bt_status_t status =
-          sBluetoothHidInterface->disconnect((RawAddress*)addr, (tBLE_ADDR_TYPE)address_type,
-                                             (tBT_TRANSPORT)transport, reconnect_allowed);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed disconnect hid channel, status: {}", bt_status_text(status));
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+  BtStatus status = sBluetoothHidInterface->disconnect(
+          bd_addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport,
+          static_cast<bthh_reconnect_policy_t>(reconnect_policy));
+  if (!status) {
+    log::error("Failed disconnect hid channel, status: {}", status);
     ret = JNI_FALSE;
   }
-  env->ReleaseByteArrayElements(address, addr, 0);
 
   return ret;
 }
@@ -322,47 +277,18 @@ static jboolean getProtocolModeNative(JNIEnv* env, jobject /* object */, jbyteAr
     return JNI_FALSE;
   }
 
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
-  }
-
+  RawAddress bd_addr = addressFromJByteArray(env, address);
   jboolean ret = JNI_TRUE;
   // TODO: protocolMode is unused by the backend: see b/28908173
   bthh_protocol_mode_t protocolMode = BTHH_UNSUPPORTED_MODE;
-  bt_status_t status = sBluetoothHidInterface->get_protocol(
-          (RawAddress*)addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport,
-          (bthh_protocol_mode_t)protocolMode);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed get protocol mode, status: {}", bt_status_text(status));
+  BtStatus status = sBluetoothHidInterface->get_protocol(bd_addr, (tBLE_ADDR_TYPE)address_type,
+                                                         (tBT_TRANSPORT)transport,
+                                                         (bthh_protocol_mode_t)protocolMode);
+  if (!status) {
+    log::error("Failed get protocol mode, status: {}", status);
     ret = JNI_FALSE;
   }
-  env->ReleaseByteArrayElements(address, addr, 0);
 
-  return ret;
-}
-
-static jboolean virtualUnPlugNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                                    jint address_type, jint transport) {
-  if (!sBluetoothHidInterface) {
-    return JNI_FALSE;
-  }
-
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
-  }
-
-  jboolean ret = JNI_TRUE;
-  bt_status_t status = sBluetoothHidInterface->virtual_unplug(
-          (RawAddress*)addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed virual unplug, status: {}", bt_status_text(status));
-    ret = JNI_FALSE;
-  }
-  env->ReleaseByteArrayElements(address, addr, 0);
   return ret;
 }
 
@@ -373,12 +299,6 @@ static jboolean setProtocolModeNative(JNIEnv* env, jobject /* object */, jbyteAr
   }
 
   log::debug("protocolMode = {}", protocolMode);
-
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
-  }
 
   bthh_protocol_mode_t mode;
   switch (protocolMode) {
@@ -393,14 +313,14 @@ static jboolean setProtocolModeNative(JNIEnv* env, jobject /* object */, jbyteAr
       return JNI_FALSE;
   }
 
+  RawAddress bd_addr = addressFromJByteArray(env, address);
   jboolean ret = JNI_TRUE;
-  bt_status_t status = sBluetoothHidInterface->set_protocol(
-          (RawAddress*)addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport, mode);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed set protocol mode, status: {}", bt_status_text(status));
+  BtStatus status = sBluetoothHidInterface->set_protocol(bd_addr, (tBLE_ADDR_TYPE)address_type,
+                                                         (tBT_TRANSPORT)transport, mode);
+  if (!status) {
+    log::error("Failed set protocol mode, status: {}", status);
     ret = JNI_FALSE;
   }
-  env->ReleaseByteArrayElements(address, addr, 0);
 
   return ret;
 }
@@ -413,24 +333,18 @@ static jboolean getReportNative(JNIEnv* env, jobject /* object */, jbyteArray ad
     return JNI_FALSE;
   }
 
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
-  }
-
   jint rType = reportType;
   jint rId = reportId;
 
-  bt_status_t status = sBluetoothHidInterface->get_report(
-          (RawAddress*)addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport,
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+  BtStatus status = sBluetoothHidInterface->get_report(
+          bd_addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport,
           (bthh_report_type_t)rType, (uint8_t)rId, bufferSize);
   jboolean ret = JNI_TRUE;
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed get report, status: {}", bt_status_text(status));
+  if (!status) {
+    log::error("Failed get report, status: {}", status);
     ret = JNI_FALSE;
   }
-  env->ReleaseByteArrayElements(address, addr, 0);
 
   return ret;
 }
@@ -443,24 +357,19 @@ static jboolean setReportNative(JNIEnv* env, jobject /* object */, jbyteArray ad
     return JNI_FALSE;
   }
 
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
-  }
   jint rType = reportType;
   const char* c_report = env->GetStringUTFChars(report, NULL);
 
+  RawAddress bd_addr = addressFromJByteArray(env, address);
   jboolean ret = JNI_TRUE;
-  bt_status_t status = sBluetoothHidInterface->set_report(
-          (RawAddress*)addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport,
-          (bthh_report_type_t)rType, (char*)c_report);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed set report, status: {}", bt_status_text(status));
+  BtStatus status = sBluetoothHidInterface->set_report(bd_addr, (tBLE_ADDR_TYPE)address_type,
+                                                       (tBT_TRANSPORT)transport,
+                                                       (bthh_report_type_t)rType, (char*)c_report);
+  if (!status) {
+    log::error("Failed set report, status: {}", status);
     ret = JNI_FALSE;
   }
   env->ReleaseStringUTFChars(report, c_report);
-  env->ReleaseByteArrayElements(address, addr, 0);
 
   return ret;
 }
@@ -473,23 +382,16 @@ static jboolean sendDataNative(JNIEnv* env, jobject /* object */, jbyteArray add
     return JNI_FALSE;
   }
 
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
-  }
-
+  RawAddress bd_addr = addressFromJByteArray(env, address);
   const char* c_report = env->GetStringUTFChars(report, NULL);
 
-  bt_status_t status =
-          sBluetoothHidInterface->send_data((RawAddress*)addr, (tBLE_ADDR_TYPE)address_type,
-                                            (tBT_TRANSPORT)transport, (char*)c_report);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed set data, status: {}", bt_status_text(status));
+  BtStatus status = sBluetoothHidInterface->send_data(bd_addr, (tBLE_ADDR_TYPE)address_type,
+                                                      (tBT_TRANSPORT)transport, (char*)c_report);
+  if (!status) {
+    log::error("Failed set data, status: {}", status);
     ret = JNI_FALSE;
   }
   env->ReleaseStringUTFChars(report, c_report);
-  env->ReleaseByteArrayElements(address, addr, 0);
 
   return ret;
 }
@@ -500,20 +402,14 @@ static jboolean getIdleTimeNative(JNIEnv* env, jobject /* object */, jbyteArray 
     return JNI_FALSE;
   }
 
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+  BtStatus status = sBluetoothHidInterface->get_idle_time(bd_addr, (tBLE_ADDR_TYPE)address_type,
+                                                          (tBT_TRANSPORT)transport);
+  if (!status) {
+    log::error("Failed get idle time, status: {}", status);
   }
 
-  bt_status_t status = sBluetoothHidInterface->get_idle_time(
-          (RawAddress*)addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed get idle time, status: {}", bt_status_text(status));
-  }
-  env->ReleaseByteArrayElements(address, addr, 0);
-
-  return status == BT_STATUS_SUCCESS ? JNI_TRUE : JNI_FALSE;
+  return status ? JNI_TRUE : JNI_FALSE;
 }
 
 static jboolean setIdleTimeNative(JNIEnv* env, jobject /* object */, jbyteArray address,
@@ -522,30 +418,24 @@ static jboolean setIdleTimeNative(JNIEnv* env, jobject /* object */, jbyteArray 
     return JNI_FALSE;
   }
 
-  jbyte* addr = env->GetByteArrayElements(address, NULL);
-  if (!addr) {
-    log::error("Bluetooth device address null");
-    return JNI_FALSE;
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+  BtStatus status = sBluetoothHidInterface->set_idle_time(bd_addr, (tBLE_ADDR_TYPE)address_type,
+                                                          (tBT_TRANSPORT)transport, idle_time);
+  if (!status) {
+    log::error("Failed set idle time, status: {}", status);
   }
 
-  bt_status_t status = sBluetoothHidInterface->set_idle_time(
-          (RawAddress*)addr, (tBLE_ADDR_TYPE)address_type, (tBT_TRANSPORT)transport, idle_time);
-  if (status != BT_STATUS_SUCCESS) {
-    log::error("Failed set idle time, status: {}", bt_status_text(status));
-  }
-  env->ReleaseByteArrayElements(address, addr, 0);
-
-  return status == BT_STATUS_SUCCESS ? JNI_TRUE : JNI_FALSE;
+  return status ? JNI_TRUE : JNI_FALSE;
 }
 
+// JNI functions defined in HidHostNativeInterface
 int register_com_android_bluetooth_hid_host(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initializeNative", "()V", (void*)initializeNative},
           {"cleanupNative", "()V", (void*)cleanupNative},
-          {"connectHidNative", "([BII)Z", (void*)connectHidNative},
-          {"disconnectHidNative", "([BIIZ)Z", (void*)disconnectHidNative},
+          {"connectHidNative", "([BIIZ)Z", (void*)connectHidNative},
+          {"disconnectHidNative", "([BIII)Z", (void*)disconnectHidNative},
           {"getProtocolModeNative", "([BII)Z", (void*)getProtocolModeNative},
-          {"virtualUnPlugNative", "([BII)Z", (void*)virtualUnPlugNative},
           {"setProtocolModeNative", "([BIIB)Z", (void*)setProtocolModeNative},
           {"getReportNative", "([BIIBBI)Z", (void*)getReportNative},
           {"setReportNative", "([BIIBLjava/lang/String;)Z", (void*)setReportNative},
@@ -553,21 +443,24 @@ int register_com_android_bluetooth_hid_host(JNIEnv* env) {
           {"getIdleTimeNative", "([BII)Z", (void*)getIdleTimeNative},
           {"setIdleTimeNative", "([BIIB)Z", (void*)setIdleTimeNative},
   };
-  const int result =
-          REGISTER_NATIVE_METHODS(env, "com/android/bluetooth/hid/HidHostNativeInterface", methods);
+  const char* jniNativeInterfaceClass = "com/android/bluetooth/hid/HidHostNativeInterface";
+  const int result = REGISTER_NATIVE_METHODS(env, jniNativeInterfaceClass, methods);
   if (result != 0) {
     return result;
   }
 
+  sCallbacksField = getNativeCallbackField(env, jniNativeInterfaceClass);
+
+  // Client callback functions defined in HidHostNativeCallback
   const JNIJavaMethod javaMethods[] = {
-          {"onConnectStateChanged", "([BIII)V", &method_onConnectStateChanged},
+          {"onConnectStateChanged", "([BIIII)V", &method_onConnectStateChanged},
           {"onGetProtocolMode", "([BIII)V", &method_onGetProtocolMode},
           {"onGetReport", "([BII[BI)V", &method_onGetReport},
           {"onHandshake", "([BIII)V", &method_onHandshake},
           {"onVirtualUnplug", "([BIII)V", &method_onVirtualUnplug},
           {"onGetIdleTime", "([BIII)V", &method_onGetIdleTime},
   };
-  GET_JAVA_METHODS(env, "com/android/bluetooth/hid/HidHostNativeInterface", javaMethods);
+  GET_JAVA_METHODS(env, "com/android/bluetooth/hid/HidHostNativeCallback", javaMethods);
 
   return 0;
 }

@@ -213,13 +213,32 @@ void bta_ag_at_parse(tBTA_AG_AT_CB* p_cb, char* p_buf, uint16_t len) {
       p_cb->p_cmd_buf[p_cb->cmd_pos] = p_buf[i++];
       if (p_cb->p_cmd_buf[p_cb->cmd_pos] == '\r' || p_cb->p_cmd_buf[p_cb->cmd_pos] == '\n') {
         p_cb->p_cmd_buf[p_cb->cmd_pos] = 0;
-        if ((p_cb->cmd_pos > 2) && (p_cb->p_cmd_buf[0] == 'A' || p_cb->p_cmd_buf[0] == 'a') &&
-            (p_cb->p_cmd_buf[1] == 'T' || p_cb->p_cmd_buf[1] == 't')) {
-          p_save = p_cb->p_cmd_buf;
-          char* p_end = p_cb->p_cmd_buf + p_cb->cmd_pos;
-          p_cb->p_cmd_buf += 2;
-          bta_ag_process_at(p_cb, p_end);
-          p_cb->p_cmd_buf = p_save;
+        if (com_android_bluetooth_flags_handle_abnormal_at_command()) {
+          if (p_cb->cmd_pos > 2) {
+            if ((p_cb->p_cmd_buf[0] == 'A' || p_cb->p_cmd_buf[0] == 'a') &&
+                (p_cb->p_cmd_buf[1] == 'T' || p_cb->p_cmd_buf[1] == 't')) {
+              p_save = p_cb->p_cmd_buf;
+              char* p_end = p_cb->p_cmd_buf + p_cb->cmd_pos;
+              p_cb->p_cmd_buf += 2;
+              bta_ag_process_at(p_cb, p_end);
+              p_cb->p_cmd_buf = p_save;
+            } else {
+              tBTA_AG_SCB* p_scb = (tBTA_AG_SCB*)p_cb->p_user;
+              if (p_scb) {
+                log::warn("abnormal AT cmd : {} from {}", p_cb->p_cmd_buf, p_scb->peer_addr);
+                (*p_cb->p_err_cback)(p_scb, false, p_cb->p_cmd_buf);
+              }
+            }
+          }
+        } else {
+          if ((p_cb->cmd_pos > 2) && (p_cb->p_cmd_buf[0] == 'A' || p_cb->p_cmd_buf[0] == 'a') &&
+              (p_cb->p_cmd_buf[1] == 'T' || p_cb->p_cmd_buf[1] == 't')) {
+            p_save = p_cb->p_cmd_buf;
+            char* p_end = p_cb->p_cmd_buf + p_cb->cmd_pos;
+            p_cb->p_cmd_buf += 2;
+            bta_ag_process_at(p_cb, p_end);
+            p_cb->p_cmd_buf = p_save;
+          }
         }
 
         p_cb->cmd_pos = 0;

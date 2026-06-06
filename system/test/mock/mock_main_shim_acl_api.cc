@@ -21,16 +21,17 @@
 
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
+#include <bluetooth/types/bt_octets.h>
 
 #include <cstdint>
 #include <string>
 
 #include "main/shim/acl_api.h"
 #include "stack/include/bt_hdr.h"
-#include "stack/include/bt_octets.h"
 #include "test/common/mock_functions.h"
 
-void bluetooth::shim::ACL_CreateClassicConnection(const RawAddress& /* raw_address */) {
+void bluetooth::shim::ACL_CreateClassicConnection(const RawAddress& /* raw_address */,
+                                                  uint16_t /* clock_offset */) {
   inc_func_call_count(__func__);
 }
 void bluetooth::shim::ACL_CancelClassicConnection(const RawAddress& /* raw_address */) {
@@ -62,6 +63,11 @@ std::optional<uint8_t> bluetooth::shim::ACL_GetAdvertisingSetConnectedTo(
         const RawAddress& /* addr */) {
   inc_func_call_count(__func__);
   return std::nullopt;
+}
+
+bool bluetooth::shim::ACL_IsLeConnectionUp(const RawAddress& /* address */) {
+  inc_func_call_count(__func__);
+  return false;
 }
 
 void bluetooth::shim::ACL_LeSubrateRequest(uint16_t /* hci_handle */, uint16_t /* subrate_min */,

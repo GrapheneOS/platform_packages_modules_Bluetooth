@@ -61,15 +61,16 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.SystemProperties;
 import android.provider.Telephony;
+import android.sysprop.bluetooth.Core;
 import android.telecom.PhoneAccount;
 import android.telephony.SmsManager;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ProfileService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.map.BluetoothMapbMessageMime;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.State;
@@ -288,10 +289,6 @@ class MceStateMachine extends StateMachine {
         }
     }
 
-    synchronized BluetoothDevice getDevice() {
-        return mDevice;
-    }
-
     private void onConnectionStateChanged(int prevState, int state) {
         if (mMostRecentState == state) {
             return;
@@ -300,13 +297,7 @@ class MceStateMachine extends StateMachine {
         if (mDevice == null) {
             return;
         }
-        Log.d(
-                TAG,
-                Utils.getLoggableAddress(mDevice)
-                        + ": Connection state changed, prev="
-                        + prevState
-                        + ", new="
-                        + state);
+        Log.d(TAG, mDevice + ": Connection state changed, prev=" + prevState + ", new=" + state);
         setState(state);
 
         mAdapterService.updateProfileConnectionAdapterProperties(
@@ -320,7 +311,7 @@ class MceStateMachine extends StateMachine {
         mService.sendBroadcastMultiplePermissions(
                 intent,
                 new String[] {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED},
-                Utils.getTempBroadcastOptions());
+                Util.getTempBroadcastOptions());
     }
 
     private synchronized void setState(int state) {
@@ -353,7 +344,7 @@ class MceStateMachine extends StateMachine {
             String message,
             PendingIntent sentIntent,
             PendingIntent deliveredIntent) {
-        Log.d(TAG, Utils.getLoggableAddress(mDevice) + ": Send, message=" + message);
+        Log.d(TAG, mDevice + ": Send, message=" + message);
         if (contacts == null || contacts.length <= 0) {
             return false;
         }
@@ -483,7 +474,7 @@ class MceStateMachine extends StateMachine {
     @SuppressWarnings("EnumOrdinal")
     Bmessage.Type getDefaultMessageType() {
         synchronized (mLock) {
-            if (Utils.isPtsTestMode()) {
+            if (Core.IsPtsModeEnabled()) {
                 int messageType = SystemProperties.getInt(SEND_MESSAGE_TYPE, -1);
                 if (messageType > 0 && messageType < Bmessage.Type.values().length) {
                     return Bmessage.Type.values()[messageType];
@@ -503,11 +494,17 @@ class MceStateMachine extends StateMachine {
             } else if ((supportedMessageTypes & SdpMasRecord.MessageType.SMS_GSM) > 0) {
                 mDefaultMessageType = Bmessage.Type.SMS_GSM;
             }
+
+            Log.i(
+                    TAG,
+                    ("[" + mDevice + "] setDefaultMessageType():")
+                            + (" Using message type=" + mDefaultMessageType));
         }
     }
 
     public void dump(StringBuilder sb) {
         ProfileService.println(sb, "mCurrentDevice: " + mDevice + " " + this.toString());
+        ProfileService.println(sb, "  Preferred Message Type: " + getDefaultMessageType());
         if (mDatabase != null) {
             mDatabase.dump(sb);
         } else {
@@ -521,7 +518,7 @@ class MceStateMachine extends StateMachine {
         public void enter() {
             Log.d(
                     TAG,
-                    Utils.getLoggableAddress(mDevice)
+                    mDevice
                             + " [Disconnected]: Entered, message="
                             + getMessageName(getCurrentMessage().what));
             onConnectionStateChanged(mPreviousState, STATE_DISCONNECTED);
@@ -540,37 +537,34 @@ class MceStateMachine extends StateMachine {
         public void enter() {
             Log.d(
                     TAG,
-                    Utils.getLoggableAddress(mDevice)
+                    mDevice
                             + " [Connecting]: Entered, message="
                             + getMessageName(getCurrentMessage().what));
             onConnectionStateChanged(mPreviousState, STATE_CONNECTING);
 
             // When commanded to connect begin SDP to find the MAS server.
-            mDevice.sdpSearch(BluetoothUuid.MAS);
+            mAdapterService.sdpSearch(mDevice, BluetoothUuid.MAS);
+
             sendMessageDelayed(MSG_CONNECTING_TIMEOUT, CONNECT_TIMEOUT.toMillis());
-            Log.i(TAG, Utils.getLoggableAddress(mDevice) + " [Connecting]: Await SDP results");
+            Log.i(TAG, mDevice + " [Connecting]: Await SDP results");
         }
 
         @Override
         public boolean processMessage(Message message) {
-            Log.d(
-                    TAG,
-                    Utils.getLoggableAddress(mDevice)
-                            + " [Connecting]: Received "
-                            + getMessageName(message.what));
+            Log.d(TAG, mDevice + " [Connecting]: Received " + getMessageName(message.what));
 
             switch (message.what) {
                 case MSG_MAS_SDP_DONE -> {
-                    Log.i(TAG, Utils.getLoggableAddress(mDevice) + " [Connecting]: SDP Complete");
+                    Log.i(TAG, mDevice + " [Connecting]: SDP Complete");
                     if (mMasClient == null) {
                         SdpMasRecord record = (SdpMasRecord) message.obj;
                         if (record == null) {
-                            Log.e(
-                                    TAG,
-                                    Utils.getLoggableAddress(mDevice)
-                                            + " [Connecting]: SDP record is null");
+                            Log.e(TAG, mDevice + " [Connecting]: SDP record is null");
                             return NOT_HANDLED;
                         }
+
+                        Log.i(TAG, mDevice + " [Connecting]: SDP record=" + record);
+
                         mMasClient =
                                 new MasClient(
                                         mAdapterService, mDevice, MceStateMachine.this, record);
@@ -579,25 +573,15 @@ class MceStateMachine extends StateMachine {
                 }
                 case MSG_MAS_SDP_UNSUCCESSFUL -> {
                     int sdpStatus = message.arg1;
-                    Log.i(
-                            TAG,
-                            Utils.getLoggableAddress(mDevice)
-                                    + " [Connecting]: SDP unsuccessful, status="
-                                    + sdpStatus);
+                    Log.i(TAG, mDevice + " [Connecting]: SDP unsuccessful, status=" + sdpStatus);
                     if (sdpStatus == SDP_BUSY) {
-                        Log.d(
-                                TAG,
-                                Utils.getLoggableAddress(mDevice)
-                                        + " [Connecting]: SDP was busy, try again");
-                        mDevice.sdpSearch(BluetoothUuid.MAS);
+                        Log.d(TAG, mDevice + " [Connecting]: SDP was busy, try again");
+                        mAdapterService.sdpSearch(mDevice, BluetoothUuid.MAS);
                     } else {
                         // This means the status is 0 (success, but no record) or 1 (organic
                         // failure). We historically have never retried SDP in failure cases, so we
                         // don't need to wait for the timeout anymore.
-                        Log.d(
-                                TAG,
-                                Utils.getLoggableAddress(mDevice)
-                                        + " [Connecting]: SDP failed completely, disconnecting");
+                        Log.d(TAG, mDevice + " [Connecting]: SDP failed completely, disconnecting");
                         transitionTo(mDisconnecting);
                     }
                 }
@@ -614,7 +598,7 @@ class MceStateMachine extends StateMachine {
                 default -> {
                     Log.w(
                             TAG,
-                            Utils.getLoggableAddress(mDevice)
+                            mDevice
                                     + " [Connecting]: Unexpected message: "
                                     + getMessageName(message.what));
                     return NOT_HANDLED;
@@ -635,7 +619,7 @@ class MceStateMachine extends StateMachine {
         public void enter() {
             Log.d(
                     TAG,
-                    Utils.getLoggableAddress(mDevice)
+                    mDevice
                             + " [Connected]: Entered, message="
                             + getMessageName(getCurrentMessage().what));
 
@@ -645,7 +629,7 @@ class MceStateMachine extends StateMachine {
                 mDatabase = new MapClientContent(mAdapterService, callbacks, mDevice);
             }
             onConnectionStateChanged(mPreviousState, STATE_CONNECTED);
-            if (Utils.isPtsTestMode()) return;
+            if (Core.IsPtsModeEnabled()) return;
 
             mMasClient.makeRequest(new RequestSetPath(FOLDER_TELECOM));
             mMasClient.makeRequest(new RequestSetPath(FOLDER_MSG));
@@ -665,16 +649,12 @@ class MceStateMachine extends StateMachine {
             mMasClient.makeRequest(requestForOwnNumber);
             sendMessageDelayed(
                     MSG_SEARCH_OWN_NUMBER_TIMEOUT, requestForOwnNumber, sOwnNumberSearchTimeoutMs);
-            Log.i(TAG, Utils.getLoggableAddress(mDevice) + "[Connected]: Find phone number");
+            Log.i(TAG, mDevice + "[Connected]: Find phone number");
         }
 
         @Override
         public boolean processMessage(Message message) {
-            Log.d(
-                    TAG,
-                    Utils.getLoggableAddress(mDevice)
-                            + " [Connected]: Received "
-                            + getMessageName(message.what));
+            Log.d(TAG, mDevice + " [Connected]: Received " + getMessageName(message.what));
             switch (message.what) {
                 case MSG_DISCONNECT -> {
                     if (mDevice.equals(message.obj)) {
@@ -709,7 +689,7 @@ class MceStateMachine extends StateMachine {
                     // bit mask - excludedMessageType filters out unsupported message types
                     byte excludedMessageTypes =
                             MessagesFilter.MESSAGE_TYPE_EMAIL | MessagesFilter.MESSAGE_TYPE_IM;
-                    if (Utils.isPtsTestMode()) {
+                    if (Core.IsPtsModeEnabled()) {
                         excludedMessageTypes =
                                 (byte)
                                         SystemProperties.getInt(
@@ -739,11 +719,7 @@ class MceStateMachine extends StateMachine {
                     } else if (message.obj instanceof RequestPushMessage) {
                         RequestPushMessage requestPushMessage = (RequestPushMessage) message.obj;
                         String messageHandle = requestPushMessage.getMsgHandle();
-                        Log.i(
-                                TAG,
-                                Utils.getLoggableAddress(mDevice)
-                                        + " [Connected]: Message Sent, handle="
-                                        + messageHandle);
+                        Log.i(TAG, mDevice + " [Connected]: Message Sent, handle=" + messageHandle);
                         if (Flags.useEntireMessageHandle()) {
                             // some test devices don't populate messageHandle field.
                             // in such cases, no need to wait up for response for such messages.
@@ -810,7 +786,7 @@ class MceStateMachine extends StateMachine {
                 default -> {
                     Log.w(
                             TAG,
-                            Utils.getLoggableAddress(mDevice)
+                            mDevice
                                     + " [Connected]: Unexpected message: "
                                     + getMessageName(message.what));
                     return NOT_HANDLED;
@@ -836,17 +812,10 @@ class MceStateMachine extends StateMachine {
          * @param event - object describing the remote event
          */
         private void processNotification(EventReport event) {
-            Log.i(
-                    TAG,
-                    Utils.getLoggableAddress(mDevice)
-                            + " [Connected]: Received Notification, event="
-                            + event);
+            Log.i(TAG, mDevice + " [Connected]: Received Notification, event=" + event);
 
             if (event == null) {
-                Log.w(
-                        TAG,
-                        Utils.getLoggableAddress(mDevice)
-                                + "[Connected]: Notification event is null");
+                Log.w(TAG, mDevice + "[Connected]: Notification event is null");
                 return;
             }
 
@@ -904,43 +873,33 @@ class MceStateMachine extends StateMachine {
         private void processMessageListing(RequestGetMessagesListing request) {
             Log.i(
                     TAG,
-                    Utils.getLoggableAddress(mDevice)
-                            + " [Connected]: Received Message Listing, listing="
-                            + (request != null
-                                    ? (request.getList() != null
-                                            ? String.valueOf(request.getList().size())
-                                            : "null list")
-                                    : "null request"));
+                    mDevice + " [Connected]: Received Message Listing=" + request.getList().size());
 
             List<com.android.bluetooth.mapclient.Message> messageListing = request.getList();
-            if (messageListing != null) {
-                // Message listings by spec arrive ordered newest first but we wish to broadcast as
-                // oldest first. Iterate in reverse order so we initiate requests oldest first.
-                for (int i = messageListing.size() - 1; i >= 0; i--) {
-                    com.android.bluetooth.mapclient.Message msg = messageListing.get(i);
-                    Log.d(
+            // Message listings by spec arrive ordered newest first but we wish to broadcast as
+            // oldest first. Iterate in reverse order so we initiate requests oldest first.
+            for (int i = messageListing.size() - 1; i >= 0; i--) {
+                com.android.bluetooth.mapclient.Message msg = messageListing.get(i);
+                Log.d(
+                        TAG,
+                        mDevice + " [Connected]: fetch message content, handle=" + msg.getHandle());
+                // A message listing coming from the server should always have up to date data
+                if (msg.getDateTime() == null) {
+                    Log.w(
                             TAG,
-                            Utils.getLoggableAddress(mDevice)
-                                    + " [Connected]: fetch message content, handle="
-                                    + msg.getHandle());
-                    // A message listing coming from the server should always have up to date data
-                    if (msg.getDateTime() == null) {
-                        Log.w(
-                                TAG,
-                                "message with handle "
-                                        + msg.getHandle()
-                                        + " has a null datetime, ignoring");
-                        continue;
-                    }
-                    mMessages.put(
-                            msg.getHandle(),
-                            new MessageMetadata(
-                                    msg.getHandle(),
-                                    msg.getDateTime().getTime(),
-                                    msg.isRead(),
-                                    MESSAGE_SEEN));
-                    getMessage(msg.getHandle());
+                            "message with handle "
+                                    + msg.getHandle()
+                                    + " has a null datetime, ignoring");
+                    continue;
                 }
+                mMessages.put(
+                        msg.getHandle(),
+                        new MessageMetadata(
+                                msg.getHandle(),
+                                msg.getDateTime().getTime(),
+                                msg.isRead(),
+                                MESSAGE_SEEN));
+                getMessage(msg.getHandle());
             }
         }
 
@@ -956,7 +915,6 @@ class MceStateMachine extends StateMachine {
          */
         private void processMessageListingForOwnNumber(
                 RequestGetMessagesListingForOwnNumber request) {
-
             if (request.isSearchCompleted()) {
                 Log.d(TAG, "processMessageListingForOwnNumber: search completed");
                 if (request.getOwnNumber() != null) {
@@ -985,7 +943,7 @@ class MceStateMachine extends StateMachine {
          * downloading existing messages of off MSE.
          */
         private void notificationRegistrationAndStartDownloadMessages() {
-            Log.i(TAG, Utils.getLoggableAddress(mDevice) + "[Connected]: Queue Message downloads");
+            Log.i(TAG, mDevice + "[Connected]: Queue Message downloads");
             mMasClient.makeRequest(new RequestSetNotificationRegistration(true));
             sendMessage(MSG_GET_MESSAGE_LISTING, FOLDER_SENT);
             sendMessage(MSG_GET_MESSAGE_LISTING, FOLDER_INBOX);
@@ -1214,7 +1172,7 @@ class MceStateMachine extends StateMachine {
         public void enter() {
             Log.d(
                     TAG,
-                    Utils.getLoggableAddress(mDevice)
+                    mDevice
                             + " [Disconnecting]: Entered, message="
                             + getMessageName(getCurrentMessage().what));
 
@@ -1232,11 +1190,7 @@ class MceStateMachine extends StateMachine {
 
         @Override
         public boolean processMessage(Message message) {
-            Log.d(
-                    TAG,
-                    Utils.getLoggableAddress(mDevice)
-                            + " [Disconnecting]: Received "
-                            + getMessageName(message.what));
+            Log.d(TAG, mDevice + " [Disconnecting]: Received " + getMessageName(message.what));
             switch (message.what) {
                 case MSG_DISCONNECTING_TIMEOUT, MSG_MAS_DISCONNECTED -> {
                     mMasClient = null;
@@ -1248,7 +1202,7 @@ class MceStateMachine extends StateMachine {
                 default -> {
                     Log.w(
                             TAG,
-                            Utils.getLoggableAddress(mDevice)
+                            mDevice
                                     + " [Disconnecting]: Unexpected message: "
                                     + getMessageName(message.what));
                     return NOT_HANDLED;

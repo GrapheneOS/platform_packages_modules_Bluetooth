@@ -20,6 +20,6 @@ config("libflags_config") {
 
 static_library("libflags") {
   sources = [ "get_flags.cc" ]
-  include_dirs = [ "//bt/system" ]
+  include_dirs = [ "//bt/sysprop/include" ]
   public_configs = [ ":libflags_config" ]
 }

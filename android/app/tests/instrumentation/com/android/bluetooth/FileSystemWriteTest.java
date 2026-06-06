@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 The Android Open Source Project
+ * Copyright (C) 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,7 +47,11 @@ public class FileSystemWriteTest {
 
     @Test
     public void testBluetoothLogsDirWrite() throws IOException {
-        File file = new File("/data/misc/bluetooth/logs/test.file");
+        File dir = new File("/data/misc/bluetooth/logs");
+        if (!dir.exists()) {
+            assertThat(dir.mkdir()).isTrue();
+        }
+        File file = new File(dir, "test.file");
         assertThat(file.createNewFile()).isTrue();
         file.delete();
     }

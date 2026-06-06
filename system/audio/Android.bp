@@ -9,7 +9,10 @@ package {
 
 cc_library_static {
     name: "libbt-audio-asrc",
-    defaults: [],
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     srcs: [
         "asrc/asrc_resampler.cc",
         "asrc/asrc_tables.cc",
@@ -20,8 +23,6 @@ cc_library_static {
         "packages/modules/Bluetooth/system/btif/avrcp",
         "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/stack/btm",
-        "packages/modules/Bluetooth/system/stack/include",
-        "packages/modules/Bluetooth/system/udrv/include",
     ],
     header_libs: [
         "libbluetooth_headers",
@@ -47,7 +48,10 @@ cc_library_static {
 
 cc_library_host_shared {
     name: "libasrc_resampler_test",
-    defaults: ["bluetooth_cflags"],
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     srcs: [
         ":TestMockMainShimEntry",
         "asrc/asrc_resampler_test.cc",
@@ -59,8 +63,6 @@ cc_library_host_shared {
         "packages/modules/Bluetooth/system/btif/avrcp",
         "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/stack/btm",
-        "packages/modules/Bluetooth/system/stack/include",
-        "packages/modules/Bluetooth/system/udrv/include",
     ],
     header_libs: [
         "libbluetooth_headers",
@@ -70,7 +72,7 @@ cc_library_host_shared {
         "server_configurable_flags",
     ],
     static_libs: [
-        "bluetooth_flags_c_lib",
+        "bluetooth_flags_c_lib_for_test",
         "libbase",
         "libbluetooth_gd_os",
         "libbluetooth_hci_pdl",

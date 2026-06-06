@@ -36,8 +36,8 @@
 namespace bluetooth {
 namespace hal {
 
-SnoopLoggerSocketThread::SnoopLoggerSocketThread(std::unique_ptr<SnoopLoggerSocket>&& socket) {
-  socket_ = std::move(socket);
+SnoopLoggerSocketThread::SnoopLoggerSocketThread(int host, int port) {
+  socket_ = std::make_unique<SnoopLoggerSocket>(&syscall_if, host, port);
   stop_thread_ = false;
   listen_thread_running_ = false;
 }
@@ -45,7 +45,7 @@ SnoopLoggerSocketThread::SnoopLoggerSocketThread(std::unique_ptr<SnoopLoggerSock
 SnoopLoggerSocketThread::~SnoopLoggerSocketThread() { Stop(); }
 
 std::future<bool> SnoopLoggerSocketThread::Start() {
-  log::debug("");
+  log::info("");
   std::promise<bool> thread_started;
   if (listen_thread_) {
     thread_started.set_value(true);
@@ -59,7 +59,7 @@ std::future<bool> SnoopLoggerSocketThread::Start() {
 }
 
 void SnoopLoggerSocketThread::Stop() {
-  log::debug("");
+  log::info("");
 
   stop_thread_ = true;
   socket_->NotifySocketListener();
@@ -80,7 +80,7 @@ bool SnoopLoggerSocketThread::ThreadIsRunning() const { return listen_thread_run
 SnoopLoggerSocket* SnoopLoggerSocketThread::GetSocket() const { return socket_.get(); }
 
 void SnoopLoggerSocketThread::Run(std::promise<bool> thread_started) {
-  log::debug("");
+  log::info("");
 
   if (socket_->InitializeCommunications() != 0) {
     thread_started.set_value(false);

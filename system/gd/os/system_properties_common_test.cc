@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 
+#include <bluetooth/sysprop.h>
 #include <cutils/properties.h>
 #include <gtest/gtest.h>
 
 #include <string>
 
-#include "os/system_properties.h"
-
 namespace testing {
 
-using bluetooth::os::ClearSystemPropertiesForHost;
 using bluetooth::os::GetSystemProperty;
 using bluetooth::os::SetSystemProperty;
 
@@ -38,9 +36,6 @@ TEST(SystemPropertiesTest, set_and_get_test) {
   ASSERT_EQ(ret, "false");
   ret = GetSystemProperty("persist.bluetooth.factoryreset_do_not_exist");
   ASSERT_FALSE(ret);
-  if (ClearSystemPropertiesForHost()) {
-    ASSERT_FALSE(GetSystemProperty("persist.bluetooth.factoryreset"));
-  }
 }
 
 TEST(SystemPropertiesTest, getUint32) {
@@ -48,16 +43,6 @@ TEST(SystemPropertiesTest, getUint32) {
   uint32_t value = 42;
   ASSERT_TRUE(SetSystemProperty(property, std::to_string(value)));
   ASSERT_EQ(bluetooth::os::GetSystemPropertyUint32(property, 0), value);
-}
-
-TEST(SystemPropertiesTest, getUint32BaseHex) {
-  std::string property("SystemPropertiesTest_getUint32BaseHex");
-  uint32_t value = 42;
-  std::stringstream stream;
-  stream << std::showbase << std::hex << value;
-  ASSERT_TRUE(SetSystemProperty(property, stream.str()));
-  ASSERT_EQ(bluetooth::os::GetSystemPropertyUint32Base(property, 0), value);
-  ASSERT_EQ(bluetooth::os::GetSystemPropertyUint32Base(property, 1, 10), 0u);  // if parsed as a dec
 }
 
 }  // namespace testing

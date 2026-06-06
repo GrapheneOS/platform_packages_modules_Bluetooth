@@ -35,8 +35,6 @@ package com.android.bluetooth.opp;
 import static android.view.WindowManager.LayoutParams.SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS;
 
 import android.app.NotificationManager;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.ContentObserver;
@@ -50,9 +48,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.AlertActivity;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -64,7 +61,6 @@ import com.android.internal.annotations.VisibleForTesting;
  * DIALOG_RECEIVE_COMPLETE_FAIL DIALOG_SEND_ONGOING will transition to DIALOG_SEND_COMPLETE_SUCCESS
  * or DIALOG_SEND_COMPLETE_FAIL
  */
-// Next tag value for ContentProfileErrorReportUtils.report(): 2
 public class BluetoothOppTransferActivity extends AlertActivity
         implements DialogInterface.OnClickListener {
     private static final String TAG = BluetoothOppTransferActivity.class.getSimpleName();
@@ -137,11 +133,6 @@ public class BluetoothOppTransferActivity extends AlertActivity
         mTransInfo = BluetoothOppUtility.queryRecord(this, mUri);
         if (mTransInfo == null) {
             Log.e(TAG, "Error: Can not get data from db");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_TRANSFER_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    0);
             finish();
             return;
         }
@@ -235,7 +226,6 @@ public class BluetoothOppTransferActivity extends AlertActivity
     }
 
     private View createView() {
-
         mView = getLayoutInflater().inflate(R.layout.file_transfer, null);
 
         mProgressTransfer = (ProgressBar) mView.findViewById(R.id.progress_transfer);
@@ -373,16 +363,31 @@ public class BluetoothOppTransferActivity extends AlertActivity
                     BluetoothOppUtility.updateVisibilityToHidden(this, mUri);
 
                     // clear correspondent notification item
-                    getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    if (Flags.fixOppBatchCancelIssues()) {
+                        getSystemService(NotificationManager.class)
+                                .cancel(BluetoothOppNotification.NOTIFICATION_ID_PROGRESS);
+                    } else {
+                        getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    }
                 } else if (mWhichDialog == DIALOG_SEND_COMPLETE_SUCCESS) {
                     BluetoothOppUtility.updateVisibilityToHidden(this, mUri);
-                    getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    if (Flags.fixOppBatchCancelIssues()) {
+                        getSystemService(NotificationManager.class)
+                                .cancel(BluetoothOppNotification.NOTIFICATION_ID_PROGRESS);
+                    } else {
+                        getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    }
                 }
             }
             case DialogInterface.BUTTON_NEGATIVE -> {
                 if (mWhichDialog == DIALOG_RECEIVE_ONGOING || mWhichDialog == DIALOG_SEND_ONGOING) {
                     // "Stop" button
-                    this.getContentResolver().delete(mUri, null, null);
+                    if (Flags.fixOppBatchCancelIssues()) {
+                        Constants.updateShareStatus(
+                                this, mTransInfo.mID, BluetoothShare.STATUS_CANCELED);
+                    } else {
+                        this.getContentResolver().delete(mUri, null, null);
+                    }
 
                     String msg = "";
                     if (mWhichDialog == DIALOG_RECEIVE_ONGOING) {
@@ -392,7 +397,12 @@ public class BluetoothOppTransferActivity extends AlertActivity
                     }
                     Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
 
-                    getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    if (Flags.fixOppBatchCancelIssues()) {
+                        getSystemService(NotificationManager.class)
+                                .cancel(BluetoothOppNotification.NOTIFICATION_ID_PROGRESS);
+                    } else {
+                        getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    }
                 } else if (mWhichDialog == DIALOG_SEND_COMPLETE_FAIL) {
                     BluetoothOppUtility.updateVisibilityToHidden(this, mUri);
                 }
@@ -407,11 +417,6 @@ public class BluetoothOppTransferActivity extends AlertActivity
         mTransInfo = BluetoothOppUtility.queryRecord(this, mUri);
         if (mTransInfo == null) {
             Log.e(TAG, "Error: Can not get data from db");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_TRANSFER_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    1);
             return;
         }
 

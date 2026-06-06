@@ -22,15 +22,16 @@ import static com.android.bluetooth.TestUtils.mockGetBluetoothManager;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.net.Uri;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -43,7 +44,7 @@ import java.io.FileNotFoundException;
 
 /** Test cases for {@link AvrcpCoverArtProvider}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class AvrcpCoverArtProviderTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -51,6 +52,7 @@ public class AvrcpCoverArtProviderTest {
     @Mock private Context mContext;
 
     private static final String TEST_MODE = "test_mode";
+
     private final BluetoothDevice mDevice = getTestDevice(48);
 
     private AvrcpCoverArtProvider mArtProvider;
@@ -65,8 +67,8 @@ public class AvrcpCoverArtProviderTest {
 
     @Test
     public void openFile_whenFileNotFoundExceptionIsCaught() {
-        when(mUri.getQueryParameter("device")).thenReturn("00:01:02:03:04:05");
-        when(mUri.getQueryParameter("uuid")).thenReturn("1111");
+        doReturn("00:01:02:03:04:05").when(mUri).getQueryParameter("device");
+        doReturn("1111").when(mUri).getQueryParameter("uuid");
         assertThat(mArtProvider.onCreate()).isTrue();
 
         assertThrows(FileNotFoundException.class, () -> mArtProvider.openFile(mUri, TEST_MODE));
@@ -74,7 +76,7 @@ public class AvrcpCoverArtProviderTest {
 
     @Test
     public void openFile_whenNullPointerExceptionIsCaught() {
-        when(mUri.getQueryParameter("device")).thenThrow(NullPointerException.class);
+        doThrow(NullPointerException.class).when(mUri).getQueryParameter("device");
 
         assertThrows(FileNotFoundException.class, () -> mArtProvider.openFile(mUri, TEST_MODE));
     }
@@ -82,8 +84,8 @@ public class AvrcpCoverArtProviderTest {
     @Test
     public void openFile_whenIllegalArgumentExceptionIsCaught() {
         // This causes device address to be null, invoking an IllegalArgumentException
-        when(mUri.getQueryParameter("device")).thenReturn(null);
-        when(mUri.getQueryParameter("uuid")).thenReturn("1111");
+        doReturn(null).when(mUri).getQueryParameter("device");
+        doReturn("1111").when(mUri).getQueryParameter("uuid");
         assertThat(mArtProvider.onCreate()).isTrue();
 
         assertThrows(FileNotFoundException.class, () -> mArtProvider.openFile(mUri, TEST_MODE));

@@ -18,12 +18,11 @@
 
 #include "common/le_conn_params.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 
 #include <cstdint>
 
-#include "os/system_properties.h"
 #include "stack/include/btm_ble_api_types.h"
 
 using namespace bluetooth;

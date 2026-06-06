@@ -8,7 +8,7 @@ use std::hash::Hash;
 use std::io::Write;
 
 use crate::engine::{Rule, RuleGroup, Signal};
-use crate::parser::{get_acl_content, AclContent, Packet, PacketChild};
+use crate::parser::{AclContent, Packet, PacketChild, get_acl_content};
 use hcidoc_packets::hci::{
     Address, CommandChild, DisconnectReason, ErrorCode, EventChild, GapData, GapDataType,
     LeMetaEventChild,

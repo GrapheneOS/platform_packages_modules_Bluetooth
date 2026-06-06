@@ -31,19 +31,19 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "bnep_api.h"
 #include "bnep_int.h"
 #include "hci/controller.h"
 #include "internal_include/bt_target.h"
-#include "l2cap_types.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/fixed_queue.h"
+#include "stack/include/bnep_api.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_types.h"
 
 using namespace bluetooth;
 using bluetooth::Uuid;
@@ -380,10 +380,10 @@ void bnepu_build_bnep_hdr(tBNEP_CONN* p_bcb, BT_HDR* p_buf, uint16_t protocol,
     case BNEP_FRAME_GENERAL_ETHERNET:
       p = bnepu_init_hdr(p_buf, 15, (uint8_t)(ext_bit | BNEP_FRAME_GENERAL_ETHERNET));
 
-      memcpy(p, dest_addr.address.data(), BD_ADDR_LEN);
+      dest_addr.ToBigEndianOctets(p);
       p += BD_ADDR_LEN;
 
-      memcpy(p, source_addr.address.data(), BD_ADDR_LEN);
+      source_addr.ToBigEndianOctets(p);
       p += BD_ADDR_LEN;
       break;
 
@@ -394,14 +394,14 @@ void bnepu_build_bnep_hdr(tBNEP_CONN* p_bcb, BT_HDR* p_buf, uint16_t protocol,
     case BNEP_FRAME_COMPRESSED_ETHERNET_SRC_ONLY:
       p = bnepu_init_hdr(p_buf, 9, (uint8_t)(ext_bit | BNEP_FRAME_COMPRESSED_ETHERNET_SRC_ONLY));
 
-      memcpy(p, source_addr.address.data(), BD_ADDR_LEN);
+      source_addr.ToBigEndianOctets(p);
       p += BD_ADDR_LEN;
       break;
 
     case BNEP_FRAME_COMPRESSED_ETHERNET_DEST_ONLY:
       p = bnepu_init_hdr(p_buf, 9, (uint8_t)(ext_bit | BNEP_FRAME_COMPRESSED_ETHERNET_DEST_ONLY));
 
-      memcpy(p, dest_addr.address.data(), BD_ADDR_LEN);
+      dest_addr.ToBigEndianOctets(p);
       p += BD_ADDR_LEN;
       break;
   }
@@ -953,9 +953,7 @@ static void bnepu_process_peer_multicast_filter_set(tBNEP_CONN* p_bcb, uint8_t* 
 
   if ((p_bcb->con_state != BNEP_STATE_CONNECTED) &&
       (!(p_bcb->con_flags & BNEP_FLAGS_CONN_COMPLETED))) {
-    log::verbose(
-            "BNEP received multicast filter set from peer when there is no "
-            "connection");
+    log::verbose("BNEP received multicast filter set from peer when there is no connection");
     return;
   }
 
@@ -992,9 +990,9 @@ static void bnepu_process_peer_multicast_filter_set(tBNEP_CONN* p_bcb, uint8_t* 
   p_bcb->rcvd_mcast_filters = num_filters;
   p_temp_filters = p_filters;
   for (xx = 0; xx < num_filters; xx++) {
-    memcpy(p_bcb->rcvd_mcast_filter_start[xx].address.data(), p_temp_filters, BD_ADDR_LEN);
-    memcpy(p_bcb->rcvd_mcast_filter_end[xx].address.data(), p_temp_filters + BD_ADDR_LEN,
-           BD_ADDR_LEN);
+    p_bcb->rcvd_mcast_filter_start[xx] = RawAddress::FromBigEndianOctets(p_temp_filters);
+    p_bcb->rcvd_mcast_filter_end[xx] =
+            RawAddress::FromBigEndianOctets(p_temp_filters + BD_ADDR_LEN);
     p_temp_filters += (BD_ADDR_LEN * 2);
 
     /* Check if any of the ranges have all zeros as both starting and ending
@@ -1152,7 +1150,7 @@ tBNEP_RESULT bnep_is_packet_allowed(tBNEP_CONN* p_bcb, const RawAddress& dest_ad
   }
 
   /* Check for multicast address filtering */
-  if ((dest_addr.address[0] & 0x01) && p_bcb->rcvd_mcast_filters) {
+  if (dest_addr.IsMulticast() && p_bcb->rcvd_mcast_filters) {
     uint16_t i;
 
     /* Check if every multicast should be filtered */

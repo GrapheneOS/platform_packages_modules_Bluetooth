@@ -1,0 +1,9 @@
+package: "com.android.bluetooth.flags"
+container: "com.android.bt"
+
+flag {
+    name: "map_handle_parent_folders"
+    namespace: "bluetooth"
+    description: "Fallback to Inbox when Car Kits incorrectly request message listings from parent folders (telecom, msg, root) to improve interoperability."
+    bug: "502304702"
+}

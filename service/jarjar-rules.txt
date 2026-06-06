@@ -1,0 +1,9 @@
+## used by service-bluetooth ##
+
+rule _COROUTINE.** com.android.server.bluetooth.jarjar.@0
+rule android.sysprop.** com.android.server.bluetooth.jarjar.@0
+rule androidx.** com.android.server.bluetooth.jarjar.@0
+rule kotlin.** com.android.server.bluetooth.jarjar.@0
+rule kotlinx.** com.android.server.bluetooth.jarjar.@0
+rule com.android.modules.utils.** com.android.server.bluetooth.jarjar.@0
+rule com.android.bluetooth.flags.** com.android.server.bluetooth.jarjar.@0

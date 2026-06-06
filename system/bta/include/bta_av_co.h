@@ -99,7 +99,7 @@ tA2DP_STATUS bta_av_co_audio_getconfig(tBTA_AV_HNDL bta_av_handle, const RawAddr
  ******************************************************************************/
 void bta_av_co_audio_setconfig(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                                const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                               const uint8_t* p_protect_info, uint8_t t_local_sep,
+                               const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep,
                                uint8_t avdt_handle);
 
 /*******************************************************************************
@@ -146,19 +146,6 @@ void bta_av_co_audio_close(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_ad
  ******************************************************************************/
 void bta_av_co_audio_start(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                            const uint8_t* p_codec_info, bool* p_no_rtp_header);
-
-/*******************************************************************************
- *
- * Function         bta_av_co_audio_stop
- *
- * Description      This function is called by AV when the audio streaming data
- *                  transfer is stopped.
- *
- *
- * Returns          void
- *
- ******************************************************************************/
-void bta_av_co_audio_stop(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address);
 
 /*******************************************************************************
  *

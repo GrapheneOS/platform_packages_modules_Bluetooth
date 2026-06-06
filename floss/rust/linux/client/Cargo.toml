@@ -1,12 +1,13 @@
 [package]
 name = "client"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 build = "build.rs"
 
 [dependencies]
 rustyline = "10"
 rustyline-derive = "0.4.0"
+bt_logger = { path = "../../logger" }
 bt_topshim = { path = "../../topshim" }
 btstack = { path = "../stack" }
 manager_service = { path = "../mgmt" }
@@ -19,6 +20,7 @@ dbus_projection = { path = "../dbus_projection" }
 dbus_macros = { path = "../dbus_projection/dbus_macros" }
 
 futures = "0.3.13"
+log = "0.4.14"
 num-traits = "0.2"
 shell-words = "1.1.0"
 tokio = { version = "1", features = ['bytes', 'fs', 'io-util', 'libc', 'macros', 'mio', 'net', 'rt', 'rt-multi-thread', 'sync', 'time', 'tokio-macros'] }

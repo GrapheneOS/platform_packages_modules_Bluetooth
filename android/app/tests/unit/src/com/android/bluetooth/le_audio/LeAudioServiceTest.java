@@ -23,38 +23,49 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.EXTRA_PREVIOUS_STATE;
 import static android.bluetooth.BluetoothProfile.EXTRA_STATE;
+import static android.bluetooth.BluetoothProfile.LE_AUDIO_BROADCAST;
+import static android.bluetooth.BluetoothProfile.LE_CALL_CONTROL;
+import static android.bluetooth.BluetoothProfile.MCP_SERVER;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
-import static android.bluetooth.IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID;
+import static android.bluetooth.IBluetoothVolumeControl.VOLUME_CONTROL_UNKNOWN_VOLUME;
 
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.le_audio.LeAudioStateMachine.CONNECT_TIMEOUT;
+import static com.android.bluetooth.le_audio.LeAudioTmapGattServer.TMAP_ROLE_FLAG_BMS;
+import static com.android.bluetooth.le_audio.LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG;
+import static com.android.bluetooth.le_audio.LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMS;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
+import android.app.ActivityManager;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothLeAudioCodecConfig;
 import android.bluetooth.BluetoothLeAudioCodecStatus;
+import android.bluetooth.BluetoothLeAudioContentMetadata;
+import android.bluetooth.BluetoothLeBroadcastSettings;
+import android.bluetooth.BluetoothLeBroadcastSubgroupSettings;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothUuid;
 import android.bluetooth.IBluetoothLeAudioCallback;
@@ -62,45 +73,52 @@ import android.bluetooth.le.IScannerCallback;
 import android.bluetooth.le.ScanResult;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.AudioRecordingConfiguration;
 import android.media.BluetoothProfileConnectionInfo;
 import android.os.Binder;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.sysprop.BluetoothProperties;
+import android.util.Pair;
 
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
-import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ServiceFactory;
-import com.android.bluetooth.btservice.storage.DatabaseManager;
+import com.android.bluetooth.btservice.Config;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hap.HapClientService;
 import com.android.bluetooth.hearingaid.HearingAidService;
 import com.android.bluetooth.hfp.HeadsetService;
+import com.android.bluetooth.hid.HidHostService;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.mcp.McpService;
+import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.bluetooth.tbs.TbsService;
 import com.android.bluetooth.vc.VolumeControlService;
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
-import com.android.tests.bluetooth.MockitoRule;
+import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.hamcrest.Matcher;
 import org.hamcrest.core.AllOf;
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -109,70 +127,54 @@ import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.hamcrest.MockitoHamcrest;
 
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /** Test cases for {@link LeAudioService}. */
 @MediumTest
-@RunWith(ParameterizedAndroidJunit4.class)
-public class LeAudioServiceTest {
+@RunWith(BluetoothTestRunner.class)
+public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(Config.class);
+    @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
-    @Mock private AdapterService mAdapterService;
-    @Mock private ScanController mScanController;
     @Mock private ActiveDeviceManager mActiveDeviceManager;
+    @Mock private ScanController mScanController;
     @Mock private AudioManager mAudioManager;
-    @Mock private DatabaseManager mDatabaseManager;
     @Mock private LeAudioNativeInterface mNativeInterface;
     @Mock private LeAudioBroadcasterNativeInterface mLeAudioBroadcasterNativeInterface;
     @Mock private LeAudioTmapGattServer mTmapGattServer;
-
+    @Mock private ActivityManager mActivityManager;
+    @Mock private PackageManager mPackageManager;
     @Mock private A2dpService mA2dpService;
     @Mock private BassClientService mBassClientService;
     @Mock private CsipSetCoordinatorService mCsipSetCoordinatorService;
     @Mock private HapClientService mHapClientService;
     @Mock private HeadsetService mHeadsetService;
     @Mock private HearingAidService mHearingAidService;
+    @Mock private HidHostService mHidHostService;
     @Mock private McpService mMcpService;
     @Mock private TbsService mTbsService;
     @Mock private VolumeControlService mVolumeControlService;
 
     @Spy private LeAudioObjectsFactory mObjectsFactory = LeAudioObjectsFactory.getInstance();
-    // TODO(b/422543753) Delete on flag cleanup
-    @Spy private ServiceFactory mServiceFactory = new ServiceFactory();
 
     private static final int MAX_LE_AUDIO_CONNECTIONS = 5;
+
     private static final int LE_AUDIO_GROUP_ID_INVALID = -1;
-
-    private final HashSet<BluetoothDevice> mBondedDevices = new HashSet<>();
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-    private final BluetoothDevice mLeftDevice = getTestDevice(0);
-    private final BluetoothDevice mRightDevice = getTestDevice(1);
-    private final BluetoothDevice mSingleDevice = getTestDevice(2);
-    private final BluetoothDevice mSingleDevice_2 = getTestDevice(3);
-    private final BluetoothDevice mBroadcastDevice = getTestDevice("FF:FF:FF:FF:FF:FF");
-
-    private LeAudioService mService;
-    private TestLooper mLooper;
     private static final int TEST_GROUP_ID = 1;
-    private boolean onGroupStatusCallbackCalled = false;
-    private boolean onGroupStreamStatusCallbackCalled = false;
-    private boolean onGroupCodecConfChangedCallbackCalled = false;
-    private BluetoothLeAudioCodecStatus testCodecStatus = null;
-
+    private static final int TEST_GROUP_ID2 = 2;
     private static final BluetoothLeAudioCodecConfig EMPTY_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder().build();
-
     private static final BluetoothLeAudioCodecConfig LC3_16KHZ_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder()
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
@@ -185,7 +187,6 @@ public class LeAudioServiceTest {
                     .setCodecPriority(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_DEFAULT)
                     .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000)
                     .build();
-
     private static final BluetoothLeAudioCodecConfig LC3_48KHZ_16KHZ_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder()
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
@@ -194,7 +195,6 @@ public class LeAudioServiceTest {
                             BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000
                                     | BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000)
                     .build();
-
     private static final BluetoothLeAudioCodecConfig OPUS_48KHZ_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder()
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS)
@@ -207,7 +207,6 @@ public class LeAudioServiceTest {
                     .setMinOctetsPerFrame(90)
                     .setMaxOctetsPerFrame(100)
                     .build();
-
     private static final BluetoothLeAudioCodecConfig OPUS_HI_RES_96KHZ_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder()
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS_HI_RES)
@@ -220,32 +219,38 @@ public class LeAudioServiceTest {
                     .setMinOctetsPerFrame(90)
                     .setMaxOctetsPerFrame(120)
                     .build();
-
     private static final List<BluetoothLeAudioCodecConfig> INPUT_CAPABILITIES_CONFIG =
             List.of(LC3_48KHZ_16KHZ_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> OUTPUT_CAPABILITIES_CONFIG =
             List.of(LC3_48KHZ_16KHZ_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> INPUT_SELECTABLE_CONFIG =
             List.of(LC3_16KHZ_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> INPUT_EMPTY_CONFIG =
             List.of(EMPTY_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> OUTPUT_SELECTABLE_CONFIG =
             List.of(LC3_48KHZ_16KHZ_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> OPUS_SELECTABLE_CONFIGS =
             List.of(LC3_48KHZ_16KHZ_CONFIG, OPUS_48KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
 
+    private final HashSet<BluetoothDevice> mBondedDevices = new HashSet<>();
+    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
+    private final BluetoothDevice mLeftDevice = getTestDevice(0);
+    private final BluetoothDevice mRightDevice = getTestDevice(1);
+    private final BluetoothDevice mSingleDevice = getTestDevice(2);
+    private final BluetoothDevice mSingleDevice_2 = getTestDevice(3);
+    private final BluetoothDevice mBroadcastDevice = getTestDevice("FF:FF:FF:FF:FF:FF");
+
+    private boolean onGroupStatusCallbackCalled = false;
+    private boolean onGroupStreamStatusCallbackCalled = false;
+    private boolean onGroupCodecConfChangedCallbackCalled = false;
+    private BluetoothLeAudioCodecStatus testCodecStatus = null;
+    private LeAudioService mService;
+    private TestLooper mLooper;
     private InOrder mInOrder;
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
-        return FlagsWrapper.progressionOf(
-                Flags.FLAG_LEAUDIO_BROADCAST_API_MANAGE_PRIMARY_GROUP,
-                Flags.FLAG_DO_NOT_HARDCODE_TMAP_ROLE_MASK);
+        return FlagsWrapper.progressionOf();
     }
 
     public LeAudioServiceTest(FlagsWrapper flags) {
@@ -254,27 +259,41 @@ public class LeAudioServiceTest {
 
     @Before
     public void setUp() throws Exception {
-        mInOrder = inOrder(mAdapterService, mAudioManager, mNativeInterface, mDatabaseManager);
+        mBondedDevices.clear();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         doReturn(mAdapterService).when(mAdapterService).getApplicationContext();
         doReturn(mAdapterService).when(mAdapterService).createContextAsUser(any(), anyInt());
-        doReturn(CONNECTION_POLICY_UNKNOWN)
+        doAnswer(
+                        invocation -> {
+                            BluetoothDevice device = invocation.getArgument(0);
+                            int profile = invocation.getArgument(1);
+                            boolean isSuppressed =
+                                    mService != null && mService.isLeAudioSuppressed(device);
+
+                            if (isSuppressed) {
+                                if (Util.isLeAudioRelatedProfile(profile)) {
+                                    return CONNECTION_POLICY_FORBIDDEN;
+                                }
+                                if (Util.isClassicAudioFallbackProfile(profile)) {
+                                    return CONNECTION_POLICY_ALLOWED;
+                                }
+                            }
+                            return CONNECTION_POLICY_UNKNOWN;
+                        })
                 .when(mAdapterService)
-                .getProfileConnectionPolicy(any(), eq(BluetoothProfile.LE_AUDIO));
+                .getProfileConnectionPolicy(any(), anyInt());
         doReturn(mContext.getContentResolver()).when(mAdapterService).getContentResolver();
         doReturn(MAX_LE_AUDIO_CONNECTIONS).when(mAdapterService).getMaxConnectedAudioDevices();
 
-        injectSupportedProfilesBitMask(
-                Set.of(BluetoothProfile.LE_AUDIO_BROADCAST, BluetoothProfile.LE_AUDIO));
+        ExtendedMockito.doReturn(true)
+                .when(() -> Config.isProfileSupported(BluetoothProfile.LE_AUDIO_BROADCAST));
+        ExtendedMockito.doReturn(true)
+                .when(() -> Config.isProfileSupported(BluetoothProfile.LE_AUDIO));
 
-        doReturn(mActiveDeviceManager).when(mAdapterService).getActiveDeviceManager();
-        doReturn(mDatabaseManager).when(mAdapterService).getDatabaseManager();
         doReturn(Optional.of(mTbsService)).when(mAdapterService).getTbsService();
 
-        doAnswer(invocation -> mBondedDevices.toArray(new BluetoothDevice[] {}))
-                .when(mAdapterService)
-                .getBondedDevices();
+        doAnswer(invocation -> mBondedDevices).when(mAdapterService).getBondedDevices();
         doAnswer(
                         invocation -> {
                             Runnable runnable = invocation.getArgument(0);
@@ -282,12 +301,8 @@ public class LeAudioServiceTest {
                             return null;
                         })
                 .when(mScanController)
-                .doOnScanThread(any(Runnable.class));
-        doReturn(mScanController).when(mAdapterService).getBluetoothScanController();
+                .post(any(Runnable.class));
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
-        doAnswer(invocation -> mBondedDevices.toArray(new BluetoothDevice[] {}))
-                .when(mAdapterService)
-                .getBondedDevices();
         doReturn(BOND_BONDED).when(mAdapterService).getBondState(any(BluetoothDevice.class));
         doReturn(
                         new ParcelUuid[] {
@@ -308,120 +323,108 @@ public class LeAudioServiceTest {
 
         doReturn(mBroadcastDevice)
                 .when(mAdapterService)
-                .getDeviceFromByte(Utils.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
+                .getDeviceFromByte(Util.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
 
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
-            doReturn(Optional.of(mBassClientService)).when(mAdapterService).getBassClientService();
-            doReturn(Optional.of(mCsipSetCoordinatorService))
-                    .when(mAdapterService)
-                    .getCsipSetCoordinatorService();
-            doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
-            doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
-            doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
-            doReturn(Optional.of(mMcpService)).when(mAdapterService).getMcpService();
-            doReturn(Optional.of(mVolumeControlService))
-                    .when(mAdapterService)
-                    .getVolumeControlService();
-        } else {
-            doReturn(mA2dpService).when(mServiceFactory).getA2dpService();
-            doReturn(mBassClientService).when(mServiceFactory).getBassClientService();
-            doReturn(mCsipSetCoordinatorService)
-                    .when(mServiceFactory)
-                    .getCsipSetCoordinatorService();
-            doReturn(mHapClientService).when(mServiceFactory).getHapClientService();
-            doReturn(mHeadsetService).when(mServiceFactory).getHeadsetService();
-            doReturn(mHearingAidService).when(mServiceFactory).getHearingAidService();
-            doReturn(mMcpService).when(mServiceFactory).getMcpService();
-            doReturn(mVolumeControlService).when(mServiceFactory).getVolumeControlService();
-        }
-        doCallRealMethod().when(mVolumeControlService).syncPost(any());
-        doAnswer(
-                        inv -> {
-                            return ((Function<VolumeControlService, ?>) inv.getArgument(0))
-                                    .apply(mVolumeControlService);
-                        })
-                .when(mVolumeControlService)
-                .syncPost(any(), any());
+        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        doReturn(Optional.of(mBassClientService)).when(mAdapterService).getBassClientService();
+        doReturn(Optional.of(mCsipSetCoordinatorService))
+                .when(mAdapterService)
+                .getCsipSetCoordinatorService();
+        doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
+        doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
+        doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
+        doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
+        doReturn(Optional.of(mMcpService)).when(mAdapterService).getMcpService();
+        doReturn(Optional.of(mVolumeControlService))
+                .when(mAdapterService)
+                .getVolumeControlService();
 
         mLooper = new TestLooper();
+
+        mInOrder = inOrder(mAdapterService, mAudioManager, mNativeInterface, mStorage);
 
         mService =
                 new LeAudioService(
                         mAdapterService,
-                        mLooper.getLooper(),
+                        mStorage,
                         mNativeInterface,
-                        mLeAudioBroadcasterNativeInterface);
+                        mLeAudioBroadcasterNativeInterface,
+                        mActiveDeviceManager,
+                        mScanController,
+                        mLooper.getLooper(),
+                        mActivityManager,
+                        mPackageManager);
         mService.setAvailable(true);
-        mService.mServiceFactory = mServiceFactory;
 
         LeAudioStackEvent stackEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_NATIVE_INITIALIZED);
         mService.messageFromNative(stackEvent);
+        mLooper.dispatchAll();
         assertThat(mService.mLeAudioNativeIsInitialized).isTrue();
-
-        // Override the timeout value to speed up the test
-        LeAudioStateMachine.sConnectTimeoutMs = 1000;
 
         mInOrder.verify(mNativeInterface).init(any());
     }
 
-    @After
-    public void tearDown() throws Exception {
-        if ((mService == null)) {
-            return;
+    @Test
+    public void tmapRoleMask_whenSupportLeCallControl_isCG() {
+        assertTmapRole(TMAP_ROLE_FLAG_CG, LE_CALL_CONTROL);
+    }
+
+    @Test
+    public void tmapRoleMask_whenSupportMcpServer_isUMS() {
+        assertTmapRole(TMAP_ROLE_FLAG_UMS, MCP_SERVER);
+    }
+
+    @Test
+    public void tmapRoleMask_whenSupportLeCallControlAndMcpServer_isCGAndUMS() {
+        assertTmapRole(TMAP_ROLE_FLAG_CG | TMAP_ROLE_FLAG_UMS, LE_CALL_CONTROL, MCP_SERVER);
+    }
+
+    @Test
+    public void tmapRoleMask_whenSupportBroadcast_isBMS() {
+        assertTmapRole(TMAP_ROLE_FLAG_BMS, LE_AUDIO_BROADCAST);
+    }
+
+    @Test
+    public void tmapRoleMask_whenSupportBroadcastAndLeCallControl_isBMSAndCG() {
+        assertTmapRole(TMAP_ROLE_FLAG_CG | TMAP_ROLE_FLAG_BMS, LE_AUDIO_BROADCAST, LE_CALL_CONTROL);
+    }
+
+    @Test
+    public void tmapRoleMask_whenSupportBroadcastAndMcpServer_isBMSAndUMS() {
+        assertTmapRole(TMAP_ROLE_FLAG_UMS | TMAP_ROLE_FLAG_BMS, LE_AUDIO_BROADCAST, MCP_SERVER);
+    }
+
+    @Test
+    public void tmapRoleMask_whenSupportLeCallControlAndBroadcastAndMcpServer_isBMSAndUMSAndCG() {
+        assertTmapRole(
+                TMAP_ROLE_FLAG_CG | TMAP_ROLE_FLAG_UMS | TMAP_ROLE_FLAG_BMS,
+                LE_AUDIO_BROADCAST,
+                MCP_SERVER,
+                LE_CALL_CONTROL);
+    }
+
+    private void assertTmapRole(int expectedMasks, int... supportedProfiles) {
+        // revert the profile set
+        ExtendedMockito.doReturn(false).when(() -> Config.isProfileSupported(anyInt()));
+        for (int profile : supportedProfiles) {
+            ExtendedMockito.doReturn(true).when(() -> Config.isProfileSupported(profile));
         }
-
-        mBondedDevices.clear();
-        mService.cleanup();
-        assertThat(LeAudioService.getLeAudioService()).isNull();
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_DO_NOT_HARDCODE_TMAP_ROLE_MASK)
-    public void testTmapRoleMask() {
-        List<Set<Integer>> powerSet =
-                List.of(
-                        Set.of(BluetoothProfile.LE_CALL_CONTROL),
-                        Set.of(BluetoothProfile.MCP_SERVER),
-                        Set.of(BluetoothProfile.LE_CALL_CONTROL, BluetoothProfile.MCP_SERVER),
-                        Set.of(BluetoothProfile.LE_AUDIO_BROADCAST),
-                        Set.of(
-                                BluetoothProfile.LE_AUDIO_BROADCAST,
-                                BluetoothProfile.LE_CALL_CONTROL),
-                        Set.of(BluetoothProfile.LE_AUDIO_BROADCAST, BluetoothProfile.MCP_SERVER),
-                        Set.of(
-                                BluetoothProfile.LE_AUDIO_BROADCAST,
-                                BluetoothProfile.LE_CALL_CONTROL,
-                                BluetoothProfile.MCP_SERVER));
-
-        List<Integer> tmapMasks =
-                powerSet.stream()
-                        .map(
-                                set -> {
-                                    injectSupportedProfilesBitMask(set);
-                                    LeAudioService service =
-                                            new LeAudioService(
-                                                    mAdapterService,
-                                                    mLooper.getLooper(),
-                                                    mNativeInterface,
-                                                    mLeAudioBroadcasterNativeInterface);
-                                    return service.getTmapRoleMask();
-                                })
-                        .collect(Collectors.toList());
-
-        List<Integer> expectedMasks =
-                powerSet.stream()
-                        .map(LeAudioServiceTest::constructTmapRoleMask)
-                        .collect(Collectors.toList());
-
-        assertThat(tmapMasks).containsExactly(expectedMasks.toArray()).inOrder();
-    }
-
-    /** Test getting LeAudio Service: getLeAudioService() */
-    @Test
-    public void testGetLeAudioService() {
-        assertThat(mService).isEqualTo(LeAudioService.getLeAudioService());
+        int mask =
+                Flags.leaudioCentralizeTmap()
+                        ? LeAudioTmapGattServer.calculateTmapRoleMask()
+                        : new LeAudioService(
+                                        mAdapterService,
+                                        mStorage,
+                                        mNativeInterface,
+                                        mLeAudioBroadcasterNativeInterface,
+                                        mActiveDeviceManager,
+                                        mScanController,
+                                        mLooper.getLooper(),
+                                        mActivityManager,
+                                        mPackageManager)
+                                .getTmapRoleMask();
+        assertThat(mask).isEqualTo(expectedMasks);
     }
 
     /** Test enabling disabling device autoconnections when connection policy is set */
@@ -438,9 +441,6 @@ public class LeAudioServiceTest {
         mInOrder.verify(mNativeInterface).setEnableState(eq(mSingleDevice), eq(true));
 
         // Verify the device is disabled in the service when policy is set to FORBIDDEN
-        when(mAdapterService.setProfileConnectionPolicy(
-                        eq(mSingleDevice), eq(BluetoothProfile.LE_AUDIO), anyInt()))
-                .thenReturn(true);
         mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_FORBIDDEN);
         mInOrder.verify(mNativeInterface).setEnableState(eq(mSingleDevice), eq(false));
     }
@@ -538,7 +538,7 @@ public class LeAudioServiceTest {
                 .getRemoteUuids(any(BluetoothDevice.class));
 
         // Send a connect request
-        assertWithMessage("Connect expected to fail").that(mService.connect(mLeftDevice)).isFalse();
+        assertThat(mService.connect(mLeftDevice)).isFalse();
     }
 
     /** Test that an outgoing connection to device with PRIORITY_OFF is rejected */
@@ -550,7 +550,7 @@ public class LeAudioServiceTest {
                 .getProfileConnectionPolicy(mLeftDevice, BluetoothProfile.LE_AUDIO);
 
         // Send a connect request
-        assertWithMessage("Connect expected to fail").that(mService.connect(mLeftDevice)).isFalse();
+        assertThat(mService.connect(mLeftDevice)).isFalse();
     }
 
     /** Test that an outgoing connection times out */
@@ -568,11 +568,15 @@ public class LeAudioServiceTest {
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
 
         // Send a connect request
-        assertWithMessage("Connect failed").that(mService.connect(mLeftDevice)).isTrue();
+        assertThat(mService.connect(mLeftDevice)).isTrue();
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Connecting state
         verifyConnectionStateIntent(mLeftDevice, STATE_CONNECTING, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_CONNECTING);
+
+        mLooper.moveTimeForward(CONNECT_TIMEOUT.toMillis());
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Disconnected state
         verifyConnectionStateIntent(mLeftDevice, STATE_DISCONNECTED, STATE_CONNECTING);
@@ -586,6 +590,7 @@ public class LeAudioServiceTest {
             boolean isSource,
             boolean expectedIntent) {
         mService.handleAudioDeviceAdded(device, type, isSink, isSource);
+        mLooper.dispatchAll();
         if (expectedIntent) {
             verifyActiveDeviceStateIntent(device);
         } else {
@@ -600,6 +605,7 @@ public class LeAudioServiceTest {
             boolean isSource,
             boolean expectedIntent) {
         mService.handleAudioDeviceRemoved(device, type, isSink, isSource);
+        mLooper.dispatchAll();
         if (expectedIntent) {
             verifyActiveDeviceStateIntent(null);
         } else {
@@ -646,8 +652,9 @@ public class LeAudioServiceTest {
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
 
         // Send a connect request
-        assertWithMessage("Connect failed").that(mService.connect(mLeftDevice)).isTrue();
-        assertWithMessage("Connect failed").that(mService.connect(mRightDevice)).isTrue();
+        assertThat(mService.connect(mLeftDevice)).isTrue();
+        assertThat(mService.connect(mRightDevice)).isTrue();
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Connecting state
         verifyConnectionStateIntent(mLeftDevice, STATE_CONNECTING, STATE_DISCONNECTED);
@@ -662,6 +669,7 @@ public class LeAudioServiceTest {
         connCompletedEvent.device = mLeftDevice;
         connCompletedEvent.valueInt1 = LeAudioStackEvent.CONNECTION_STATE_CONNECTED;
         mService.messageFromNative(connCompletedEvent);
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Connected state
         verifyConnectionStateIntent(mLeftDevice, STATE_CONNECTED, STATE_CONNECTING);
@@ -673,6 +681,7 @@ public class LeAudioServiceTest {
         connCompletedEvent.device = mRightDevice;
         connCompletedEvent.valueInt1 = LeAudioStackEvent.CONNECTION_STATE_CONNECTED;
         mService.messageFromNative(connCompletedEvent);
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Connected state for right side
         verifyConnectionStateIntent(mRightDevice, STATE_CONNECTED, STATE_CONNECTING);
@@ -683,8 +692,9 @@ public class LeAudioServiceTest {
         assertThat(mService.getConnectedDevices().contains(mRightDevice)).isTrue();
 
         // Send a disconnect request
-        assertWithMessage("Disconnect failed").that(mService.disconnect(mLeftDevice)).isTrue();
-        assertWithMessage("Disconnect failed").that(mService.disconnect(mRightDevice)).isTrue();
+        assertThat(mService.disconnect(mLeftDevice)).isTrue();
+        assertThat(mService.disconnect(mRightDevice)).isTrue();
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Disconnecting state
         verifyConnectionStateIntent(mLeftDevice, STATE_DISCONNECTING, STATE_CONNECTED);
@@ -698,6 +708,7 @@ public class LeAudioServiceTest {
         connCompletedEvent.device = mLeftDevice;
         connCompletedEvent.valueInt1 = LeAudioStackEvent.CONNECTION_STATE_DISCONNECTED;
         mService.messageFromNative(connCompletedEvent);
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Disconnected state
         verifyConnectionStateIntent(mLeftDevice, STATE_DISCONNECTED, STATE_DISCONNECTING);
@@ -709,6 +720,7 @@ public class LeAudioServiceTest {
         connCompletedEvent.device = mRightDevice;
         connCompletedEvent.valueInt1 = LeAudioStackEvent.CONNECTION_STATE_DISCONNECTED;
         mService.messageFromNative(connCompletedEvent);
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Disconnected state
         verifyConnectionStateIntent(mRightDevice, STATE_DISCONNECTED, STATE_DISCONNECTING);
@@ -737,7 +749,8 @@ public class LeAudioServiceTest {
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
 
         // Create device descriptor with connect request
-        assertWithMessage("Connect failed").that(mService.connect(mLeftDevice)).isTrue();
+        assertThat(mService.connect(mLeftDevice)).isTrue();
+        mLooper.dispatchAll();
 
         // Le Audio stack event: CONNECTION_STATE_CONNECTING - state machine should be created
         generateConnectionMessageFromNative(mLeftDevice, STATE_CONNECTING, STATE_DISCONNECTED);
@@ -748,11 +761,14 @@ public class LeAudioServiceTest {
         generateConnectionMessageFromNative(mLeftDevice, STATE_DISCONNECTED, STATE_CONNECTING);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isFalse();
 
         // Remove bond will remove also device descriptor. Device has to be connected again
-        assertWithMessage("Connect failed").that(mService.connect(mLeftDevice)).isTrue();
+        assertThat(mService.connect(mLeftDevice)).isTrue();
+        mLooper.dispatchAll();
         verifyConnectionStateIntent(mLeftDevice, STATE_CONNECTING, STATE_DISCONNECTED);
 
         // stack event: CONNECTION_STATE_CONNECTED - state machine should be created
@@ -764,7 +780,9 @@ public class LeAudioServiceTest {
         generateConnectionMessageFromNative(mLeftDevice, STATE_DISCONNECTED, STATE_CONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isFalse();
 
         // stack event: CONNECTION_STATE_DISCONNECTING - state machine should not be created
@@ -795,43 +813,55 @@ public class LeAudioServiceTest {
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
 
         // Create device descriptor with connect request
-        assertWithMessage("Connect failed").that(mService.connect(mLeftDevice)).isTrue();
+        assertThat(mService.connect(mLeftDevice)).isTrue();
+        mLooper.dispatchAll();
 
         // LeAudio stack event: CONNECTION_STATE_CONNECTING - state machine should be created
         generateConnectionMessageFromNative(mLeftDevice, STATE_CONNECTING, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_CONNECTING);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         // Device unbond - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         verifyConnectionStateIntent(mLeftDevice, STATE_DISCONNECTED, STATE_CONNECTING);
 
         // LeAudio stack event: CONNECTION_STATE_CONNECTED - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BOND_BONDED);
+        mService.bondStateChanged(mLeftDevice, BOND_BONDED, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         generateConnectionMessageFromNative(mLeftDevice, STATE_CONNECTED, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         // Device unbond - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         verifyConnectionStateIntent(mLeftDevice, STATE_DISCONNECTING, STATE_CONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTING);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
 
         // LeAudio stack event: CONNECTION_STATE_DISCONNECTING - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BOND_BONDED);
+        mService.bondStateChanged(mLeftDevice, BOND_BONDED, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTING);
         // Device unbond - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
 
         // LeAudio stack event: CONNECTION_STATE_DISCONNECTED - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BOND_BONDED);
+        mService.bondStateChanged(mLeftDevice, BOND_BONDED, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         generateConnectionMessageFromNative(mLeftDevice, STATE_DISCONNECTED, STATE_DISCONNECTING);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         // Device unbond - state machine is removed
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
+        mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isFalse();
     }
 
@@ -853,7 +883,8 @@ public class LeAudioServiceTest {
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
 
         // Create device descriptor with connect request
-        assertWithMessage("Connect failed").that(mService.connect(mLeftDevice)).isTrue();
+        assertThat(mService.connect(mLeftDevice)).isTrue();
+        mLooper.dispatchAll();
 
         // LeAudio stack event: CONNECTION_STATE_CONNECTING - state machine should be created
         generateConnectionMessageFromNative(mLeftDevice, STATE_CONNECTING, STATE_DISCONNECTED);
@@ -894,7 +925,8 @@ public class LeAudioServiceTest {
         doReturn(true).when(mNativeInterface).disconnectLeAudio(device);
 
         // Send a connect request
-        assertWithMessage("Connect failed").that(mService.connect(device)).isTrue();
+        assertThat(mService.connect(device)).isTrue();
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Connecting state
         verifyConnectionStateIntent(device, STATE_CONNECTING, STATE_DISCONNECTED);
@@ -906,6 +938,7 @@ public class LeAudioServiceTest {
         connCompletedEvent.device = device;
         connCompletedEvent.valueInt1 = LeAudioStackEvent.CONNECTION_STATE_CONNECTED;
         mService.messageFromNative(connCompletedEvent);
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Connected state
         verifyConnectionStateIntent(device, STATE_CONNECTED, STATE_CONNECTING);
@@ -926,6 +959,7 @@ public class LeAudioServiceTest {
         stackEvent.device = device;
         stackEvent.valueInt1 = newConnectionState;
         mService.messageFromNative(stackEvent);
+        mLooper.dispatchAll();
         // Verify the connection state broadcast
         verifyConnectionStateIntent(device, newConnectionState, oldConnectionState);
     }
@@ -937,6 +971,7 @@ public class LeAudioServiceTest {
         stackEvent.device = device;
         stackEvent.valueInt1 = newConnectionState;
         mService.messageFromNative(stackEvent);
+        mLooper.dispatchAll();
         // Verify the connection state broadcast
         verifyNoIntentSent();
     }
@@ -948,6 +983,7 @@ public class LeAudioServiceTest {
         nodeGroupAdded.valueInt1 = groupId;
         nodeGroupAdded.valueInt2 = LeAudioStackEvent.GROUP_NODE_ADDED;
         mService.messageFromNative(nodeGroupAdded);
+        mLooper.dispatchAll();
     }
 
     private void generateGroupNodeRemoved(BluetoothDevice device, int groupId) {
@@ -957,21 +993,22 @@ public class LeAudioServiceTest {
         nodeGroupRemoved.valueInt1 = groupId;
         nodeGroupRemoved.valueInt2 = LeAudioStackEvent.GROUP_NODE_REMOVED;
         mService.messageFromNative(nodeGroupRemoved);
+        mLooper.dispatchAll();
     }
 
     /** Test setting connection policy */
     @Test
     public void testSetConnectionPolicy() {
-        doReturn(true).when(mAdapterService).setProfileConnectionPolicy(any(), anyInt(), anyInt());
-        when(mVolumeControlService.setConnectionPolicy(any(), anyInt())).thenReturn(true);
-        when(mCsipSetCoordinatorService.setConnectionPolicy(any(), anyInt())).thenReturn(true);
-        when(mHapClientService.setConnectionPolicy(any(), anyInt())).thenReturn(true);
-        when(mBassClientService.setConnectionPolicy(any(), anyInt())).thenReturn(true);
+        doReturn(true).when(mVolumeControlService).setConnectionPolicy(any(), anyInt());
+        doReturn(true).when(mCsipSetCoordinatorService).setConnectionPolicy(any(), anyInt());
+        doReturn(true).when(mHapClientService).setConnectionPolicy(any(), anyInt());
+        doReturn(true).when(mBassClientService).setConnectionPolicy(any(), anyInt());
         doReturn(CONNECTION_POLICY_UNKNOWN)
                 .when(mAdapterService)
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
 
         assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_ALLOWED)).isTrue();
+        mLooper.dispatchAll();
 
         // Verify connection policy for CSIP and VCP are also set
         verify(mVolumeControlService).setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_ALLOWED);
@@ -993,6 +1030,7 @@ public class LeAudioServiceTest {
         connCompletedEvent.device = mSingleDevice;
         connCompletedEvent.valueInt1 = LeAudioStackEvent.CONNECTION_STATE_CONNECTED;
         mService.messageFromNative(connCompletedEvent);
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Connected state
         verifyConnectionStateIntent(mSingleDevice, STATE_CONNECTED, STATE_CONNECTING);
@@ -1001,6 +1039,7 @@ public class LeAudioServiceTest {
         // Set connection policy to forbidden
         assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_FORBIDDEN))
                 .isTrue();
+        mLooper.dispatchAll();
 
         // Verify connection policy for CSIP and VCP are also set
         verify(mVolumeControlService)
@@ -1022,6 +1061,7 @@ public class LeAudioServiceTest {
         connCompletedEvent.device = mSingleDevice;
         connCompletedEvent.valueInt1 = LeAudioStackEvent.CONNECTION_STATE_DISCONNECTED;
         mService.messageFromNative(connCompletedEvent);
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Disconnected state
         verifyConnectionStateIntent(mSingleDevice, STATE_DISCONNECTED, STATE_DISCONNECTING);
@@ -1037,18 +1077,18 @@ public class LeAudioServiceTest {
         doReturn(new ParcelUuid[] {BluetoothUuid.LE_AUDIO})
                 .when(mAdapterService)
                 .getRemoteUuids(any(BluetoothDevice.class));
-        doReturn(true).when(mAdapterService).setProfileConnectionPolicy(any(), anyInt(), anyInt());
         // Make LE Audio related services setConnectionPolicy() method return true.
         // These should NOT be called if not available
-        when(mVolumeControlService.setConnectionPolicy(any(), anyInt())).thenReturn(true);
-        when(mCsipSetCoordinatorService.setConnectionPolicy(any(), anyInt())).thenReturn(true);
-        when(mHapClientService.setConnectionPolicy(any(), anyInt())).thenReturn(true);
-        when(mBassClientService.setConnectionPolicy(any(), anyInt())).thenReturn(true);
+        doReturn(true).when(mVolumeControlService).setConnectionPolicy(any(), anyInt());
+        doReturn(true).when(mCsipSetCoordinatorService).setConnectionPolicy(any(), anyInt());
+        doReturn(true).when(mHapClientService).setConnectionPolicy(any(), anyInt());
+        doReturn(true).when(mBassClientService).setConnectionPolicy(any(), anyInt());
         doReturn(CONNECTION_POLICY_UNKNOWN)
                 .when(mAdapterService)
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
 
         assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_ALLOWED)).isTrue();
+        mLooper.dispatchAll();
 
         // Verify connection policy for CSIP and VCP are also set to FORBIDDEN
         verify(mVolumeControlService, never())
@@ -1063,10 +1103,30 @@ public class LeAudioServiceTest {
         }
     }
 
+    private void setTestDeviceIntoConnectingState(BluetoothDevice device, int groupId) {
+        assertThat(mService.connect(device)).isTrue();
+        mLooper.dispatchAll();
+
+        // Make device bonded
+        mBondedDevices.add(device);
+
+        LeAudioStackEvent nodeGroupAdded =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_NODE_STATUS_CHANGED);
+        nodeGroupAdded.device = device;
+        nodeGroupAdded.valueInt1 = groupId;
+        nodeGroupAdded.valueInt2 = LeAudioStackEvent.GROUP_NODE_ADDED;
+        mService.messageFromNative(nodeGroupAdded);
+        mLooper.dispatchAll();
+
+        verifyConnectionStateIntent(device, STATE_CONNECTING, STATE_DISCONNECTED);
+        assertThat(mService.getConnectionState(device)).isEqualTo(STATE_CONNECTING);
+    }
+
     private void connectTestDevice(BluetoothDevice device, int GroupId) {
         List<BluetoothDevice> prevConnectedDevices = mService.getConnectedDevices();
 
         assertThat(mService.connect(device)).isTrue();
+        mLooper.dispatchAll();
 
         // Make device bonded
         mBondedDevices.add(device);
@@ -1077,10 +1137,7 @@ public class LeAudioServiceTest {
         nodeGroupAdded.valueInt1 = GroupId;
         nodeGroupAdded.valueInt2 = LeAudioStackEvent.GROUP_NODE_ADDED;
         mService.messageFromNative(nodeGroupAdded);
-
-        // Wait ASYNC_CALL_TIMEOUT_MILLIS for state to settle, timing is also tested here and
-        // 250ms for processing two messages should be way more than enough. Anything that breaks
-        // this indicate some breakage in other part of Android OS
+        mLooper.dispatchAll();
 
         verifyConnectionStateIntent(device, STATE_CONNECTING, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(device)).isEqualTo(STATE_CONNECTING);
@@ -1091,9 +1148,9 @@ public class LeAudioServiceTest {
         connCompletedEvent.device = device;
         connCompletedEvent.valueInt1 = LeAudioStackEvent.CONNECTION_STATE_CONNECTED;
         mService.messageFromNative(connCompletedEvent);
+        mLooper.dispatchAll();
 
         verifyConnectionStateIntent(device, STATE_CONNECTED, STATE_CONNECTING);
-
         assertThat(mService.getConnectionState(device)).isEqualTo(STATE_CONNECTED);
 
         // Verify that the device is in the list of connected devices
@@ -1104,19 +1161,16 @@ public class LeAudioServiceTest {
     /** Test adding node */
     @Test
     public void testGroupAddRemoveNode() {
-        int groupId = 1;
+        doReturn(true).when(mNativeInterface).groupAddNode(TEST_GROUP_ID, mSingleDevice);
+        doReturn(true).when(mNativeInterface).groupRemoveNode(TEST_GROUP_ID, mSingleDevice);
 
-        doReturn(true).when(mNativeInterface).groupAddNode(groupId, mSingleDevice);
-        doReturn(true).when(mNativeInterface).groupRemoveNode(groupId, mSingleDevice);
-
-        assertThat(mService.groupAddNode(groupId, mSingleDevice)).isTrue();
-        assertThat(mService.groupRemoveNode(groupId, mSingleDevice)).isTrue();
+        assertThat(mService.groupAddNode(TEST_GROUP_ID, mSingleDevice)).isTrue();
+        assertThat(mService.groupRemoveNode(TEST_GROUP_ID, mSingleDevice)).isTrue();
     }
 
     /** Test setting active device group with Ringtone context */
     @Test
     public void testSetActiveDeviceGroup() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -1128,17 +1182,18 @@ public class LeAudioServiceTest {
         connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         verify(mTbsService).setInbandRingtoneSupport(mSingleDevice);
 
@@ -1146,9 +1201,10 @@ public class LeAudioServiceTest {
         assertThat(mService.removeActiveDevice(false)).isTrue();
         mInOrder.verify(mNativeInterface).groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
 
-        // Set group and device as inactive active
+        // Set group and device as inactive
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_INACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         verify(mTbsService).clearInbandRingtoneSupport(mSingleDevice);
     }
@@ -1156,7 +1212,6 @@ public class LeAudioServiceTest {
     /** Test setting active device group for already active group */
     @Test
     public void testSetActiveDeviceGroupTwice() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -1168,17 +1223,18 @@ public class LeAudioServiceTest {
         connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         verify(mTbsService).setInbandRingtoneSupport(mSingleDevice);
 
@@ -1193,7 +1249,7 @@ public class LeAudioServiceTest {
 
         // set active device again
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface, never()).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface, never()).groupSetActive(TEST_GROUP_ID);
 
         verifyActiveDeviceStateIntent(mSingleDevice);
     }
@@ -1201,7 +1257,6 @@ public class LeAudioServiceTest {
     /** Test setting active devices from the same group */
     @Test
     public void testSetActiveDevicesFromSameGroup() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         /* AUDIO_DIRECTION_INPUT_BIT = 0x02 */
         int direction = 3;
@@ -1214,21 +1269,22 @@ public class LeAudioServiceTest {
         assertThat(mService.setActiveDevice(mSingleDevice)).isFalse();
 
         // Connect device
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mLeftDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         mInOrder.verify(mAudioManager, times(2))
                 .handleBluetoothActiveDeviceChanged(
@@ -1250,7 +1306,6 @@ public class LeAudioServiceTest {
     /** Test setting active device group with not available contexts */
     @Test
     public void testSetActiveDeviceGroupWithNoContextTypes() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 0;
@@ -1262,18 +1317,15 @@ public class LeAudioServiceTest {
         connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isFalse();
-        mInOrder.verify(mNativeInterface, never()).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface, never()).groupSetActive(TEST_GROUP_ID);
     }
 
     /** Test switching active groups */
     @Test
     public void testSwitchActiveGroups() {
-        int groupId_1 = 1;
-        int groupId_2 = 2;
-
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -1287,22 +1339,23 @@ public class LeAudioServiceTest {
         doReturn(-1).when(mVolumeControlService).getAudioDeviceGroupVolume(anyInt());
 
         // Connect both
-        connectTestDevice(mSingleDevice, groupId_1);
-        connectTestDevice(mSingleDevice_2, groupId_2);
+        connectTestDevice(mSingleDevice, TEST_GROUP_ID);
+        connectTestDevice(mSingleDevice_2, TEST_GROUP_ID2);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId_1, availableContexts, direction);
-        injectAudioConfChanged(mSingleDevice, groupId_2, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID2, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId_1);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId_1;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         tbsOrder.verify(mTbsService).setInbandRingtoneSupport(mSingleDevice);
         tbsOrder.verify(mTbsService, never()).setInbandRingtoneSupport(mSingleDevice_2);
@@ -1322,15 +1375,16 @@ public class LeAudioServiceTest {
 
         // set active device again
         assertThat(mService.setActiveDevice(mSingleDevice_2)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId_2);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID2);
 
         // First wait for ACTIVE state will be sent from native
         LeAudioStackEvent activeGroupState =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        activeGroupState.valueInt1 = groupId_2;
+        activeGroupState.valueInt1 = TEST_GROUP_ID2;
         activeGroupState.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
-        activeGroupState.valueInt3 = groupId_1;
+        activeGroupState.valueInt3 = TEST_GROUP_ID;
         mService.messageFromNative(activeGroupState);
+        mLooper.dispatchAll();
 
         tbsOrder.verify(mTbsService).setInbandRingtoneSupport(mSingleDevice_2);
         tbsOrder.verify(mTbsService).clearInbandRingtoneSupport(mSingleDevice);
@@ -1348,14 +1402,13 @@ public class LeAudioServiceTest {
                 mSingleDevice, AudioDeviceInfo.TYPE_BLE_HEADSET, true, false, false);
         injectAudioDeviceAdded(
                 mSingleDevice_2, AudioDeviceInfo.TYPE_BLE_HEADSET, true, false, true);
-        mInOrder.verify(mNativeInterface, never()).groupSetActive(-1);
+        mInOrder.verify(mNativeInterface, never())
+                .groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
     }
 
     /** Test switching active groups */
     @Test
     public void testAudioFrameworkAutonomousDeviceRemoval() {
-        int groupId_1 = 1;
-
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -1368,20 +1421,21 @@ public class LeAudioServiceTest {
         doReturn(true).when(mNativeInterface).connectLeAudio(any(BluetoothDevice.class));
 
         // Connect both
-        connectTestDevice(mSingleDevice, groupId_1);
+        connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId_1, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId_1);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId_1;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         verify(mTbsService).setInbandRingtoneSupport(mSingleDevice);
 
@@ -1402,13 +1456,13 @@ public class LeAudioServiceTest {
         injectAudioDeviceRemoved(
                 mSingleDevice, AudioDeviceInfo.TYPE_BLE_HEADSET, true, false, false);
 
-        mInOrder.verify(mNativeInterface, never()).groupSetActive(-1);
+        mInOrder.verify(mNativeInterface, never())
+                .groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
     }
 
     /** Test setting active device group without Ringtone context */
     @Test
     public void testSetActiveDeviceGroupWithoutRingtoneContext() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5;
@@ -1420,25 +1474,27 @@ public class LeAudioServiceTest {
         connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         // no active device
         assertThat(mService.removeActiveDevice(false)).isTrue();
         mInOrder.verify(mNativeInterface).groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
 
-        // Set group and device as inactive active
+        // Set group and device as inactive
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_INACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         verify(mTbsService, never()).clearInbandRingtoneSupport(mSingleDevice);
     }
@@ -1446,7 +1502,6 @@ public class LeAudioServiceTest {
     /** Test getting active device */
     @Test
     public void testGetActiveDevices() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5;
@@ -1460,14 +1515,15 @@ public class LeAudioServiceTest {
         LeAudioStackEvent nodeStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_NODE_STATUS_CHANGED);
         nodeStatusChangedEvent.device = mSingleDevice;
-        nodeStatusChangedEvent.valueInt1 = groupId;
+        nodeStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         nodeStatusChangedEvent.valueInt2 = nodeStatus;
         mService.messageFromNative(nodeStatusChangedEvent);
+        mLooper.dispatchAll();
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isFalse();
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
 
@@ -1475,9 +1531,10 @@ public class LeAudioServiceTest {
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
         groupStatusChangedEvent.device = mSingleDevice;
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = groupStatus;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         assertThat(mService.getActiveDevices().contains(mSingleDevice)).isTrue();
 
@@ -1485,9 +1542,10 @@ public class LeAudioServiceTest {
         groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_NODE_STATUS_CHANGED);
         groupStatusChangedEvent.device = mSingleDevice;
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_NODE_REMOVED;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         assertThat(mService.getActiveDevices().contains(mSingleDevice)).isFalse();
     }
@@ -1498,6 +1556,7 @@ public class LeAudioServiceTest {
         groupStatusChangedEvent.valueInt1 = groupId;
         groupStatusChangedEvent.valueInt2 = groupStatus;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
     }
 
     private void injectGroupStreamStatusChange(int groupId, int groupStreamStatus) {
@@ -1506,6 +1565,7 @@ public class LeAudioServiceTest {
         groupStreamStatusChangedEvent.valueInt1 = groupId;
         groupStreamStatusChangedEvent.valueInt2 = groupStreamStatus;
         mService.messageFromNative(groupStreamStatusChangedEvent);
+        mLooper.dispatchAll();
     }
 
     private void injectAudioConfChanged(
@@ -1523,12 +1583,12 @@ public class LeAudioServiceTest {
         audioConfChangedEvent.valueInt4 = srcAudioLocation;
         audioConfChangedEvent.valueInt5 = availableContexts;
         mService.messageFromNative(audioConfChangedEvent);
+        mLooper.dispatchAll();
     }
 
     /** Test group direction changed */
     @Test
     public void testGroupDirectionChanged_AudioConfChangedActiveGroup() {
-
         int testVolume = 100;
 
         ArgumentCaptor<BluetoothProfileConnectionInfo> testConnectioInfoCapture =
@@ -1657,6 +1717,7 @@ public class LeAudioServiceTest {
         healthBaseDevAction.device = mSingleDevice;
         healthBaseDevAction.valueInt1 = LeAudioStackEvent.HEALTH_RECOMMENDATION_ACTION_DISABLE;
         mService.messageFromNative(healthBaseDevAction);
+        mLooper.dispatchAll();
         assertThat(mService.mLeAudioNativeIsInitialized).isTrue();
     }
 
@@ -1670,12 +1731,26 @@ public class LeAudioServiceTest {
         healthBasedGroupAction.valueInt1 = TEST_GROUP_ID;
         healthBasedGroupAction.valueInt2 = LeAudioStackEvent.HEALTH_RECOMMENDATION_ACTION_DISABLE;
         mService.messageFromNative(healthBasedGroupAction);
+        mLooper.dispatchAll();
         assertThat(mService.mLeAudioNativeIsInitialized).isTrue();
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
     public void testHealthBasedGroupAction_recommendDisable() {
         doReturn(true).when(mNativeInterface).connectLeAudio(any(BluetoothDevice.class));
+
+        // Mock UUIDs to include legacy profiles
+        ParcelUuid[] uuids =
+                new ParcelUuid[] {
+                    BluetoothUuid.LE_AUDIO,
+                    BluetoothUuid.HFP,
+                    BluetoothUuid.A2DP_SINK,
+                    BluetoothUuid.HEARING_AID
+                };
+        doReturn(uuids).when(mAdapterService).getRemoteUuids(mLeftDevice);
+        doReturn(uuids).when(mAdapterService).getRemoteUuids(mRightDevice);
+
         connectTestDevice(mLeftDevice, TEST_GROUP_ID);
         connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
@@ -1685,18 +1760,115 @@ public class LeAudioServiceTest {
         healthBasedGroupAction.valueInt1 = TEST_GROUP_ID;
         healthBasedGroupAction.valueInt2 = LeAudioStackEvent.HEALTH_RECOMMENDATION_ACTION_DISABLE;
         mService.messageFromNative(healthBasedGroupAction);
+        mLooper.dispatchAll();
         assertThat(mService.mLeAudioNativeIsInitialized).isTrue();
 
+        // Verify that LE_AUDIO policy is not changed in storage
+        verify(mAdapterService, never())
+                .setProfileConnectionPolicy(
+                        mLeftDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
+        verify(mAdapterService, never())
+                .setProfileConnectionPolicy(
+                        mRightDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
+
+        // Verify that getConnectionPolicy and okToConnect reflect the soft-block
+        assertThat(mService.getConnectionPolicy(mLeftDevice))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(mService.getConnectionPolicy(mRightDevice))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(mService.okToConnect(mLeftDevice)).isFalse();
+        assertThat(mService.okToConnect(mRightDevice)).isFalse();
+
+        // Verify fallback to legacy profiles: trigger direct connect()
+        verify(mHeadsetService).connect(mLeftDevice);
+        verify(mHeadsetService).connect(mRightDevice);
+        verify(mA2dpService).connect(mLeftDevice);
+        verify(mA2dpService).connect(mRightDevice);
+        verify(mHearingAidService).connect(mLeftDevice);
+        verify(mHearingAidService).connect(mRightDevice);
+
+        // Ensure connection policy was NOT modified in storage for classic profiles
+        verify(mHeadsetService, never()).setConnectionPolicy(any(), anyInt());
+        verify(mA2dpService, never()).setConnectionPolicy(any(), anyInt());
+        verify(mHearingAidService, never()).setConnectionPolicy(any(), anyInt());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
+    public void testManualRecoveryFromHealthBasedDisable() {
+        doReturn(true).when(mNativeInterface).connectLeAudio(any(BluetoothDevice.class));
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
+
+        // Set health based disable
+        LeAudioStackEvent healthBasedGroupAction =
+                new LeAudioStackEvent(
+                        LeAudioStackEvent.EVENT_TYPE_HEALTH_BASED_GROUP_RECOMMENDATION);
+        healthBasedGroupAction.valueInt1 = TEST_GROUP_ID;
+        healthBasedGroupAction.valueInt2 = LeAudioStackEvent.HEALTH_RECOMMENDATION_ACTION_DISABLE;
+        mService.messageFromNative(healthBasedGroupAction);
+        mLooper.dispatchAll();
+
+        assertThat(mService.okToConnect(mLeftDevice)).isFalse();
+
+        // Mock the storage to return ALLOWED after manual recovery
+        doReturn(CONNECTION_POLICY_ALLOWED)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(any(), eq(BluetoothProfile.LE_AUDIO));
+
+        // Manually set connection policy to ALLOWED for one device
+        mService.setConnectionPolicy(mLeftDevice, CONNECTION_POLICY_ALLOWED);
+        mLooper.dispatchAll();
+
+        // Verify that both devices are recovered and policy is synced
+        assertThat(mService.isLeAudioSuppressed(mLeftDevice)).isFalse();
+        assertThat(mService.isLeAudioSuppressed(mRightDevice)).isFalse();
+        assertThat(mService.getConnectionPolicy(mLeftDevice)).isEqualTo(CONNECTION_POLICY_ALLOWED);
+        assertThat(mService.getConnectionPolicy(mRightDevice)).isEqualTo(CONNECTION_POLICY_ALLOWED);
+        assertThat(mService.okToConnect(mLeftDevice)).isTrue();
+        assertThat(mService.okToConnect(mRightDevice)).isTrue();
+
+        verify(mAdapterService)
+                .setProfileConnectionPolicy(
+                        mLeftDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
+        verify(mAdapterService)
+                .setProfileConnectionPolicy(
+                        mRightDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
+    public void testSetConnectionPolicySyncAcrossGroup() {
+        doReturn(true).when(mNativeInterface).connectLeAudio(any(BluetoothDevice.class));
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
+
+        // Set policy for one device
+        mService.setConnectionPolicy(mLeftDevice, CONNECTION_POLICY_FORBIDDEN);
+        mLooper.dispatchAll();
+
+        // Verify that policy is synced to the other device
         verify(mAdapterService)
                 .setProfileConnectionPolicy(
                         mLeftDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
         verify(mAdapterService)
                 .setProfileConnectionPolicy(
                         mRightDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
+
+        // Set policy back to ALLOWED for the other device
+        mService.setConnectionPolicy(mRightDevice, CONNECTION_POLICY_ALLOWED);
+        mLooper.dispatchAll();
+
+        // Verify that policy is synced back
+        verify(mAdapterService)
+                .setProfileConnectionPolicy(
+                        mLeftDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
+        verify(mAdapterService)
+                .setProfileConnectionPolicy(
+                        mRightDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
     }
 
     private void sendEventAndVerifyIntentForGroupStatusChanged(int groupId, int groupStatus) {
-
         onGroupStatusCallbackCalled = false;
 
         IBluetoothLeAudioCallback leAudioCallbacks =
@@ -1756,8 +1928,23 @@ public class LeAudioServiceTest {
                 TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
     }
 
-    private void sendEventAndVerifyGroupStreamStatusChanged(int groupId, int groupStreamStatus) {
+    @Test
+    public void testMessageFromNativeGroupStatusChanged_autonomousInactive() {
+        connectTestDevice(mSingleDevice, TEST_GROUP_ID);
+        injectAudioConfChanged(
+                mSingleDevice,
+                TEST_GROUP_ID,
+                BluetoothLeAudio.CONTEXT_TYPE_MEDIA | BluetoothLeAudio.CONTEXT_TYPE_CONVERSATIONAL,
+                3);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
 
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_AUTONOMOUS_INACTIVE);
+        verify(mBassClientService)
+                .notifyLeAudioGroupAutonomousInactivated(
+                        eq(mService.getConnectedGroupLeadDevice(TEST_GROUP_ID)));
+    }
+
+    private void sendEventAndVerifyGroupStreamStatusChanged(int groupId, int groupStreamStatus) {
         onGroupStreamStatusCallbackCalled = false;
 
         IBluetoothLeAudioCallback leAudioCallbacks =
@@ -1827,6 +2014,7 @@ public class LeAudioServiceTest {
         localCodecCapaEvent.valueCodecList1 = inputCodecCapa;
         localCodecCapaEvent.valueCodecList2 = outputCodecCapa;
         mService.messageFromNative(localCodecCapaEvent);
+        mLooper.dispatchAll();
     }
 
     private void injectGroupCurrentCodecConfigChanged(
@@ -1841,6 +2029,7 @@ public class LeAudioServiceTest {
         groupCodecConfigChangedEvent.valueCodec1 = inputCodecConfig;
         groupCodecConfigChangedEvent.valueCodec2 = outputCodecConfig;
         mService.messageFromNative(groupCodecConfigChangedEvent);
+        mLooper.dispatchAll();
     }
 
     private void injectGroupSelectableCodecConfigChanged(
@@ -1855,6 +2044,7 @@ public class LeAudioServiceTest {
         groupCodecConfigChangedEvent.valueCodecList1 = inputSelectableCodecConfig;
         groupCodecConfigChangedEvent.valueCodecList2 = outputSelectableCodecConfig;
         mService.messageFromNative(groupCodecConfigChangedEvent);
+        mLooper.dispatchAll();
     }
 
     /** Test native interface group status message handling */
@@ -2196,7 +2386,6 @@ public class LeAudioServiceTest {
     /** Test native interface group status message handling */
     @Test
     public void testLeadGroupDeviceDisconnects() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -2205,26 +2394,27 @@ public class LeAudioServiceTest {
         BluetoothDevice leadDevice;
         BluetoothDevice memberDevice = mLeftDevice;
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
-        leadDevice = mService.getConnectedGroupLeadDevice(groupId);
+        leadDevice = mService.getConnectedGroupLeadDevice(TEST_GROUP_ID);
         if (Objects.equals(leadDevice, mLeftDevice)) {
             memberDevice = mRightDevice;
         }
 
         assertThat(mService.setActiveDevice(leadDevice)).isFalse();
 
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(leadDevice)).isTrue();
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = groupStatus;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         assertThat(mService.getActiveDevices().contains(leadDevice)).isTrue();
         mInOrder.verify(mAudioManager)
@@ -2241,9 +2431,13 @@ public class LeAudioServiceTest {
         assertThat(mService.getConnectionState(leadDevice)).isEqualTo(STATE_CONNECTED);
 
         injectAndVerifyDeviceDisconnected(memberDevice);
+        mLooper.dispatchAll();
 
         // Verify the connection state broadcast, and that we are in Connecting state
         verifyConnectionStateIntent(leadDevice, STATE_DISCONNECTED, STATE_CONNECTED);
+
+        // Execute the pending AudioManager updates posted by deviceDisconnected to the handler
+        mLooper.dispatchAll();
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
@@ -2256,7 +2450,6 @@ public class LeAudioServiceTest {
     /** Test native interface group status message handling */
     @Test
     public void testLeadGroupDeviceReconnects() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -2265,10 +2458,10 @@ public class LeAudioServiceTest {
         BluetoothDevice leadDevice;
         BluetoothDevice memberDevice = mLeftDevice;
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
-        leadDevice = mService.getConnectedGroupLeadDevice(groupId);
+        leadDevice = mService.getConnectedGroupLeadDevice(TEST_GROUP_ID);
         if (Objects.equals(leadDevice, mLeftDevice)) {
             memberDevice = mRightDevice;
         }
@@ -2276,16 +2469,17 @@ public class LeAudioServiceTest {
         assertThat(mService.setActiveDevice(leadDevice)).isFalse();
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(leadDevice)).isTrue();
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = groupStatus;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         assertThat(mService.getActiveDevices().contains(leadDevice)).isTrue();
         mInOrder.verify(mAudioManager)
@@ -2310,6 +2504,9 @@ public class LeAudioServiceTest {
         injectAndVerifyDeviceDisconnected(memberDevice);
         injectAndVerifyDeviceDisconnected(leadDevice);
 
+        // Execute the pending AudioManager updates posted by deviceDisconnected to the handler
+        mLooper.dispatchAll();
+
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         eq(null), eq(leadDevice), any(BluetoothProfileConnectionInfo.class));
@@ -2321,14 +2518,13 @@ public class LeAudioServiceTest {
     /** Test volume caching for the group */
     @Test
     public void testVolumeCache() {
-        int groupId = 1;
         int volume = 100;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 4;
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         assertThat(mService.setActiveDevice(mLeftDevice)).isFalse();
 
@@ -2336,34 +2532,36 @@ public class LeAudioServiceTest {
                 ArgumentCaptor.forClass(BluetoothProfileConnectionInfo.class);
 
         // Add location support.
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mLeftDevice)).isTrue();
         mLooper.dispatchAll();
 
-        doReturn(-1).when(mVolumeControlService).getAudioDeviceGroupVolume(groupId);
+        doReturn(VOLUME_CONTROL_UNKNOWN_VOLUME)
+                .when(mVolumeControlService)
+                .getAudioDeviceGroupVolume(TEST_GROUP_ID);
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(any(), eq(null), profileInfo.capture());
         assertThat(profileInfo.getValue().getVolume()).isEqualTo(-1);
 
         mService.setVolume(volume);
-        verify(mVolumeControlService).setGroupVolume(groupId, volume);
+        verify(mVolumeControlService).setGroupVolume(TEST_GROUP_ID, volume);
 
         // Set group to inactive.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         eq(null), any(), any(BluetoothProfileConnectionInfo.class));
         mLooper.dispatchAll();
 
-        doReturn(100).when(mVolumeControlService).getAudioDeviceGroupVolume(groupId);
+        doReturn(volume).when(mVolumeControlService).getAudioDeviceGroupVolume(TEST_GROUP_ID);
 
         // Set back to active and check if last volume is restored.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(any(), eq(null), profileInfo.capture());
@@ -2374,40 +2572,41 @@ public class LeAudioServiceTest {
     /** Test volume setting for broadcast sink devices */
     @Test
     public void testSetVolumeForBroadcastSinks() {
-        int groupId = 1;
-        int groupId2 = 2;
         int volume = 100;
         int newVolume = 120;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 4;
+        Set<BluetoothDevice> broadcastReceivers = new HashSet<>();
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        doReturn(mLeftDevice).when(mStorage).getLeastRecentlyConnectedDeviceInList(any());
+
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
         assertThat(mService.setActiveDevice(mLeftDevice)).isFalse();
 
-        connectTestDevice(mSingleDevice, groupId2);
+        connectTestDevice(mSingleDevice, TEST_GROUP_ID2);
 
         ArgumentCaptor<BluetoothProfileConnectionInfo> profileInfo =
                 ArgumentCaptor.forClass(BluetoothProfileConnectionInfo.class);
 
         // Add location support.
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
         assertThat(mService.setActiveDevice(mLeftDevice)).isTrue();
         mLooper.dispatchAll();
 
-        doReturn(volume).when(mVolumeControlService).getAudioDeviceGroupVolume(groupId);
-        doReturn(volume).when(mVolumeControlService).getAudioDeviceGroupVolume(groupId2);
+        doReturn(volume).when(mVolumeControlService).getAudioDeviceGroupVolume(TEST_GROUP_ID);
+        doReturn(volume).when(mVolumeControlService).getAudioDeviceGroupVolume(TEST_GROUP_ID2);
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(any(), eq(null), profileInfo.capture());
         assertThat(profileInfo.getValue().getVolume()).isEqualTo(volume);
 
         // Set group to inactive, only keep them connected as broadcast sink devices.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
-        injectGroupStatusChange(groupId2, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID2, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
@@ -2417,9 +2616,11 @@ public class LeAudioServiceTest {
         // Verify setGroupVolume will not be called if no synced sinks
         doReturn(new ArrayList<>()).when(mBassClientService).getSyncedBroadcastSinks();
         mService.setVolume(newVolume);
-        verify(mVolumeControlService, never()).setGroupVolume(groupId, newVolume);
+        verify(mVolumeControlService, never()).setGroupVolume(TEST_GROUP_ID, newVolume);
 
-        mService.mUnicastGroupIdDeactivatedForBroadcastTransition = groupId;
+        broadcastReceivers.addAll(Arrays.asList(mLeftDevice, mRightDevice, mSingleDevice));
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+
         // Verify setGroupVolume will be called if synced sinks
         doReturn(List.of(mLeftDevice, mRightDevice, mSingleDevice))
                 .when(mBassClientService)
@@ -2427,20 +2628,16 @@ public class LeAudioServiceTest {
         mService.setVolume(newVolume);
 
         // Verify set volume only on primary group
-        verify(mVolumeControlService).setGroupVolume(groupId, newVolume);
-        verify(mVolumeControlService, never()).setGroupVolume(groupId2, newVolume);
+        verify(mVolumeControlService).setGroupVolume(TEST_GROUP_ID, newVolume);
+        verify(mVolumeControlService, never()).setGroupVolume(TEST_GROUP_ID2, newVolume);
     }
 
     @Test
     public void testGetAudioDeviceGroupVolume_whenVolumeControlServiceIsNull() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            doReturn(Optional.empty()).when(mAdapterService).getVolumeControlService();
-        } else {
-            doReturn(null).when(mServiceFactory).getVolumeControlService();
-        }
+        doReturn(Optional.empty()).when(mAdapterService).getVolumeControlService();
 
-        int groupId = 1;
-        assertThat(mService.getAudioDeviceGroupVolume(groupId)).isEqualTo(-1);
+        assertThat(mService.getAudioDeviceGroupVolume(TEST_GROUP_ID))
+                .isEqualTo(VOLUME_CONTROL_UNKNOWN_VOLUME);
     }
 
     @Test
@@ -2456,6 +2653,7 @@ public class LeAudioServiceTest {
         stackEvent.device = mSingleDevice;
         stackEvent.valueInt1 = sinkAudioLocation;
         mService.messageFromNative(stackEvent);
+        mLooper.dispatchAll();
 
         assertThat(mService.getAudioLocation(mSingleDevice)).isEqualTo(sinkAudioLocation);
     }
@@ -2475,10 +2673,10 @@ public class LeAudioServiceTest {
         assertThat(mService.getDevicesMatchingConnectionStates(null)).isEmpty();
 
         int[] states = new int[] {STATE_CONNECTED};
-        doReturn(null).when(mAdapterService).getBondedDevices();
+        doReturn(Collections.emptySet()).when(mAdapterService).getBondedDevices();
         assertThat(mService.getDevicesMatchingConnectionStates(states)).isEmpty();
 
-        doReturn(new BluetoothDevice[] {mSingleDevice}).when(mAdapterService).getBondedDevices();
+        doReturn(Set.of(mSingleDevice)).when(mAdapterService).getBondedDevices();
         assertThat(mService.getDevicesMatchingConnectionStates(states)).isEmpty();
     }
 
@@ -2495,24 +2693,20 @@ public class LeAudioServiceTest {
     public void testHandleGroupIdleDuringCall() {
         BluetoothDevice headsetDevice = getTestDevice(5);
         HeadsetService headsetService = Mockito.mock(HeadsetService.class);
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            doReturn(Optional.of(headsetService)).when(mAdapterService).getHeadsetService();
-        } else {
-            when(mServiceFactory.getHeadsetService()).thenReturn(headsetService);
-        }
+        doReturn(Optional.of(headsetService)).when(mAdapterService).getHeadsetService();
 
         mService.mHfpHandoverDevice = null;
         mService.handleGroupIdleDuringCall();
         verify(headsetService, never()).getActiveDevice();
 
         mService.mHfpHandoverDevice = headsetDevice;
-        when(headsetService.getActiveDevice()).thenReturn(headsetDevice);
+        doReturn(headsetDevice).when(headsetService).getActiveDevice();
         mService.handleGroupIdleDuringCall();
         verify(headsetService).connectAudio();
         assertThat(mService.mHfpHandoverDevice).isNull();
 
         mService.mHfpHandoverDevice = headsetDevice;
-        when(headsetService.getActiveDevice()).thenReturn(null);
+        doReturn(null).when(headsetService).getActiveDevice();
         mService.handleGroupIdleDuringCall();
         verify(headsetService).setActiveDevice(headsetDevice);
         assertThat(mService.mHfpHandoverDevice).isNull();
@@ -2523,7 +2717,7 @@ public class LeAudioServiceTest {
         doReturn(new ParcelUuid[] {BluetoothUuid.LE_AUDIO})
                 .when(mAdapterService)
                 .getRemoteUuids(any(BluetoothDevice.class));
-        doReturn(new BluetoothDevice[] {mSingleDevice}).when(mAdapterService).getBondedDevices();
+        doReturn(Set.of(mSingleDevice)).when(mAdapterService).getBondedDevices();
         doReturn(CONNECTION_POLICY_UNKNOWN)
                 .when(mAdapterService)
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
@@ -2537,12 +2731,10 @@ public class LeAudioServiceTest {
     /** Test setting authorization for LeAudio device in the McpService */
     @Test
     public void testAuthorizeMcpServiceWhenDeviceConnecting() {
-        int groupId = 1;
-
         mService.handleBluetoothEnabled();
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
         verify(mMcpService).setDeviceAuthorized(mLeftDevice, true);
         verify(mMcpService).setDeviceAuthorized(mRightDevice, true);
     }
@@ -2550,13 +2742,11 @@ public class LeAudioServiceTest {
     /** Test setting authorization for LeAudio device in the McpService */
     @Test
     public void testAuthorizeMcpServiceOnBluetoothEnableAndNodeRemoval() {
-        int groupId = 1;
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
-
-        generateGroupNodeAdded(mLeftDevice, groupId);
-        generateGroupNodeAdded(mRightDevice, groupId);
+        generateGroupNodeAdded(mLeftDevice, TEST_GROUP_ID);
+        generateGroupNodeAdded(mRightDevice, TEST_GROUP_ID);
 
         verify(mMcpService, never()).setDeviceAuthorized(mLeftDevice, true);
         verify(mMcpService, never()).setDeviceAuthorized(mRightDevice, true);
@@ -2566,10 +2756,10 @@ public class LeAudioServiceTest {
         verify(mMcpService).setDeviceAuthorized(mLeftDevice, true);
         verify(mMcpService).setDeviceAuthorized(mRightDevice, true);
 
-        generateGroupNodeRemoved(mLeftDevice, groupId);
+        generateGroupNodeRemoved(mLeftDevice, TEST_GROUP_ID);
         verify(mMcpService).setDeviceAuthorized(mLeftDevice, false);
 
-        generateGroupNodeRemoved(mRightDevice, groupId);
+        generateGroupNodeRemoved(mRightDevice, TEST_GROUP_ID);
         verify(mMcpService).setDeviceAuthorized(mRightDevice, false);
     }
 
@@ -2581,10 +2771,7 @@ public class LeAudioServiceTest {
      */
     @Test
     public void testMcsAndTbsAuthorizationWithConnectionPolicy() {
-        int groupId = 1;
-
         mService.handleBluetoothEnabled();
-        doReturn(true).when(mAdapterService).setProfileConnectionPolicy(any(), anyInt(), anyInt());
         doReturn(CONNECTION_POLICY_UNKNOWN)
                 .when(mAdapterService)
                 .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
@@ -2595,7 +2782,7 @@ public class LeAudioServiceTest {
         verify(mTbsService, never()).setDeviceAuthorized(mSingleDevice, false);
 
         // Connects the test device and verifies GATT server services are authorized
-        connectTestDevice(mSingleDevice, groupId);
+        connectTestDevice(mSingleDevice, TEST_GROUP_ID);
         verify(mMcpService).setDeviceAuthorized(mSingleDevice, true);
         verify(mTbsService).setDeviceAuthorized(mSingleDevice, true);
 
@@ -2611,17 +2798,73 @@ public class LeAudioServiceTest {
         verify(mTbsService, times(2)).setDeviceAuthorized(mSingleDevice, true);
     }
 
+    /**
+     * Test that HidHostService authorization is managed correctly when the LE Audio connection
+     * policy changes and the headtracker_connection_policy flag is enabled.
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_HEADTRACKER_CONNECTION_POLICY)
+    public void testHidHostAuthorizationWithConnectionPolicy_flagEnabled() {
+        mService.handleBluetoothEnabled();
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
+
+        // Ensures HidHostService is not authorized when the device does not have a group
+        assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_ALLOWED)).isTrue();
+        verify(mHidHostService, never()).setAndroidHeadTrackerEnabled(mSingleDevice, true);
+
+        // Connects the test device and verifies HidHostService is authorized.
+        // Authorization happens in handleGroupNodeAdded via connectTestDevice.
+        connectTestDevice(mSingleDevice, TEST_GROUP_ID);
+        verify(mHidHostService).setAndroidHeadTrackerEnabled(mSingleDevice, true);
+
+        // Ensure that setting policy to forbidden unauthorizes HidHostService
+        assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_FORBIDDEN))
+                .isTrue();
+        verify(mHidHostService).setAndroidHeadTrackerEnabled(mSingleDevice, false);
+
+        // Setting policy to allowed on a device that has a group re-authorizes HidHostService
+        assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_ALLOWED)).isTrue();
+        verify(mHidHostService, times(2)).setAndroidHeadTrackerEnabled(mSingleDevice, true);
+    }
+
+    /**
+     * Test that HidHostService authorization is not changed when the LE Audio connection policy
+     * changes and the headtracker_connection_policy flag is disabled.
+     */
+    @Test
+    @DisableFlags(Flags.FLAG_HEADTRACKER_CONNECTION_POLICY)
+    public void testHidHostAuthorizationWithConnectionPolicy_flagDisabled() {
+        mService.handleBluetoothEnabled();
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(mSingleDevice, BluetoothProfile.LE_AUDIO);
+
+        // Connects the test device
+        connectTestDevice(mSingleDevice, TEST_GROUP_ID);
+
+        // Ensure that setting policy to forbidden does not touch HidHostService
+        assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_FORBIDDEN))
+                .isTrue();
+
+        // Setting policy to allowed on a device that has a group does not touch HidHostService
+        assertThat(mService.setConnectionPolicy(mSingleDevice, CONNECTION_POLICY_ALLOWED)).isTrue();
+
+        // Verify HidHostService is never called for authorization changes
+        verify(mHidHostService, never()).setAndroidHeadTrackerEnabled(any(), anyBoolean());
+    }
+
     @Test
     public void testGetGroupDevices() {
-        int firstGroupId = 1;
-        int secondGroupId = 2;
+        int TEST_GROUP_ID2 = 2;
 
-        connectTestDevice(mLeftDevice, firstGroupId);
-        connectTestDevice(mRightDevice, firstGroupId);
-        connectTestDevice(mSingleDevice, secondGroupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
+        connectTestDevice(mSingleDevice, TEST_GROUP_ID2);
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> firstGroupDevicesById = mService.getGroupDevices(firstGroupId);
+        List<BluetoothDevice> firstGroupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
         List<BluetoothDevice> firstGroupDevicesByLeftDevice = mService.getGroupDevices(mLeftDevice);
         List<BluetoothDevice> firstGroupDevicesByRightDevice =
                 mService.getGroupDevices(mRightDevice);
@@ -2634,7 +2877,7 @@ public class LeAudioServiceTest {
         assertThat(firstGroupDevicesById.equals(firstGroupDevicesByRightDevice)).isTrue();
 
         // Checks group device lists for groupId 2
-        List<BluetoothDevice> secondGroupDevicesById = mService.getGroupDevices(secondGroupId);
+        List<BluetoothDevice> secondGroupDevicesById = mService.getGroupDevices(TEST_GROUP_ID2);
         List<BluetoothDevice> secondGroupDevicesByDevice = mService.getGroupDevices(mSingleDevice);
 
         assertThat(secondGroupDevicesById).hasSize(1);
@@ -2650,7 +2893,7 @@ public class LeAudioServiceTest {
      */
     @Test
     public void testSendPreferredAudioProfileChangeToAudioFramework() {
-        when(mAdapterService.isAllSupportedClassicAudioProfilesActive(any())).thenReturn(true);
+        doReturn(true).when(mAdapterService).isAllSupportedClassicAudioProfilesActive(any());
 
         // TEST 1: Verify no requests are sent to the audio framework if there is no active device
         assertThat(mService.removeActiveDevice(false)).isTrue();
@@ -2660,7 +2903,6 @@ public class LeAudioServiceTest {
         assertThat(mService.sendPreferredAudioProfileChangeToAudioFramework()).isEqualTo(0);
 
         // TEST 2: Verify we send one request for each active direction
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 | AUDIO_DIRECTION_INPUT_BIT = 0x02; */
         int direction = 3;
         int availableContexts = 5;
@@ -2674,14 +2916,15 @@ public class LeAudioServiceTest {
         LeAudioStackEvent nodeStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_NODE_STATUS_CHANGED);
         nodeStatusChangedEvent.device = mSingleDevice;
-        nodeStatusChangedEvent.valueInt1 = groupId;
+        nodeStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         nodeStatusChangedEvent.valueInt2 = nodeStatus;
         mService.messageFromNative(nodeStatusChangedEvent);
+        mLooper.dispatchAll();
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isFalse();
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
 
@@ -2689,9 +2932,10 @@ public class LeAudioServiceTest {
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
         groupStatusChangedEvent.device = mSingleDevice;
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = groupStatus;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         assertThat(mService.getActiveDevices().contains(mSingleDevice)).isTrue();
         assertThat(mService.sendPreferredAudioProfileChangeToAudioFramework()).isEqualTo(2);
@@ -2699,29 +2943,28 @@ public class LeAudioServiceTest {
 
     @Test
     public void testInactivateDeviceWhenNoAvailableContextTypes() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(groupId);
+        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
 
         assertThat(groupDevicesById).hasSize(2);
         assertThat(groupDevicesById.contains(mLeftDevice)).isTrue();
         assertThat(groupDevicesById.contains(mRightDevice)).isTrue();
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mLeftDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(BluetoothDevice.class),
@@ -2729,14 +2972,14 @@ public class LeAudioServiceTest {
                         any(BluetoothProfileConnectionInfo.class));
 
         /* Don't expect any change. */
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
-        mInOrder.verify(mNativeInterface, never()).groupSetActive(groupId);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
+        mInOrder.verify(mNativeInterface, never()).groupSetActive(TEST_GROUP_ID);
 
         /* Expect device to be inactive */
-        injectAudioConfChanged(mSingleDevice, groupId, 0, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 0, direction);
 
-        mInOrder.verify(mNativeInterface).groupSetActive(-1);
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
+        mInOrder.verify(mNativeInterface).groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
@@ -2745,12 +2988,12 @@ public class LeAudioServiceTest {
                         any(BluetoothProfileConnectionInfo.class));
 
         /* Expect device to be inactive */
-        injectAudioConfChanged(mSingleDevice, groupId, 1, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 1, direction);
 
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(BluetoothDevice.class),
@@ -2760,22 +3003,30 @@ public class LeAudioServiceTest {
 
     @Test
     public void testAutoActiveMode_verifyDefaultState() {
-        int groupId = 1;
-
         /* Test scenario:
          * 1. Connected two devices
          * 2. Verify that Auto Active Mode is true be default.
          */
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
-        assertThat(mService.isAutoActiveModeEnabled(groupId)).isTrue();
+        assertThat(mService.isAutoActiveModeEnabled(TEST_GROUP_ID)).isTrue();
+    }
+
+    @Test
+    public void testAutoActiveMode_whenDeviceIsConnecting_failToDisableIt() {
+        /* Test scenario:
+         * 1. Connecting device
+         * 2. Verify that Auto Active Mode cannot be set.
+         */
+
+        setTestDeviceIntoConnectingState(mSingleDevice, TEST_GROUP_ID);
+        assertThat(mService.setAutoActiveModeState(TEST_GROUP_ID, false)).isFalse();
     }
 
     @Test
     public void testAutoActiveMode_whenDeviceIsConnected_failToDisableIt() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -2786,27 +3037,26 @@ public class LeAudioServiceTest {
          * 3. Verify that Auto Active Mode cannot be set.
          */
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
-        assertThat(mService.setAutoActiveModeState(groupId, false)).isFalse();
+        assertThat(mService.setAutoActiveModeState(TEST_GROUP_ID, false)).isFalse();
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(groupId);
+        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
 
         assertThat(groupDevicesById).containsExactly(mLeftDevice, mRightDevice);
 
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
-        assertThat(mService.isGroupAvailableForStream(groupId)).isTrue();
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
+        assertThat(mService.isGroupAvailableForStream(TEST_GROUP_ID)).isTrue();
 
         injectAndVerifyDeviceDisconnected(mLeftDevice);
 
-        assertThat(mService.setAutoActiveModeState(groupId, false)).isFalse();
+        assertThat(mService.setAutoActiveModeState(TEST_GROUP_ID, false)).isFalse();
     }
 
     @Test
     public void testAutoActiveMode_disabledWithSuccess() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -2817,28 +3067,27 @@ public class LeAudioServiceTest {
          * 3. Verify that Auto Active Mode can be set.
          */
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(groupId);
+        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
 
         assertThat(groupDevicesById).containsExactly(mLeftDevice, mRightDevice);
 
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        assertThat(mService.isGroupAvailableForStream(groupId)).isTrue();
+        assertThat(mService.isGroupAvailableForStream(TEST_GROUP_ID)).isTrue();
 
         injectAndVerifyDeviceDisconnected(mLeftDevice);
         injectAndVerifyDeviceDisconnected(mRightDevice);
 
-        assertThat(mService.setAutoActiveModeState(groupId, false)).isTrue();
-        assertThat(mService.isAutoActiveModeEnabled(groupId)).isFalse();
+        assertThat(mService.setAutoActiveModeState(TEST_GROUP_ID, false)).isTrue();
+        assertThat(mService.isAutoActiveModeEnabled(TEST_GROUP_ID)).isFalse();
     }
 
     @Test
     public void testAutoActiveMode_whenUserSetsDeviceAsActive_resetToDefault() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -2854,35 +3103,34 @@ public class LeAudioServiceTest {
 
         mService.handleBluetoothEnabled();
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(groupId);
+        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
 
         assertThat(groupDevicesById).containsExactly(mLeftDevice, mRightDevice);
 
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        assertThat(mService.isGroupAvailableForStream(groupId)).isTrue();
+        assertThat(mService.isGroupAvailableForStream(TEST_GROUP_ID)).isTrue();
 
         injectAndVerifyDeviceDisconnected(mLeftDevice);
         injectAndVerifyDeviceDisconnected(mRightDevice);
 
-        assertThat(mService.setAutoActiveModeState(groupId, false)).isTrue();
-        assertThat(mService.isAutoActiveModeEnabled(groupId)).isFalse();
+        assertThat(mService.setAutoActiveModeState(TEST_GROUP_ID, false)).isTrue();
+        assertThat(mService.isAutoActiveModeEnabled(TEST_GROUP_ID)).isFalse();
 
         injectAndVerifyDeviceConnected(mLeftDevice);
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mLeftDevice)).isTrue();
-        assertThat(mService.isAutoActiveModeEnabled(groupId)).isTrue();
+        assertThat(mService.isAutoActiveModeEnabled(TEST_GROUP_ID)).isTrue();
     }
 
     @Test
     public void testAutoActiveMode_whenRemoteUsesTargetedAnnouncements_resetToDefault()
             throws RemoteException {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -2900,33 +3148,35 @@ public class LeAudioServiceTest {
         ArgumentCaptor<IScannerCallback> scanCallbacks =
                 ArgumentCaptor.forClass(IScannerCallback.class);
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(groupId);
+        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
 
         assertThat(groupDevicesById).containsExactly(mLeftDevice, mRightDevice);
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        assertThat(mService.isGroupAvailableForStream(groupId)).isTrue();
+        assertThat(mService.isGroupAvailableForStream(TEST_GROUP_ID)).isTrue();
 
         injectAndVerifyDeviceDisconnected(mLeftDevice);
         injectAndVerifyDeviceDisconnected(mRightDevice);
 
-        assertThat(mService.setAutoActiveModeState(groupId, false)).isTrue();
-        assertThat(mService.isAutoActiveModeEnabled(groupId)).isFalse();
+        assertThat(mService.setAutoActiveModeState(TEST_GROUP_ID, false)).isTrue();
+        assertThat(mService.isAutoActiveModeEnabled(TEST_GROUP_ID)).isFalse();
 
         injectAndVerifyDeviceConnected(mLeftDevice);
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        verify(mScanController).registerScannerInternal(scanCallbacks.capture(), any(), any());
+        verify(mScanController, atLeastOnce())
+                .registerAndStartScanInternal(
+                        anyInt(), anyInt(), anyString(), scanCallbacks.capture(), any(), any());
 
         ScanResult scanResult = new ScanResult(mRightDevice, null, 0, 0);
 
         scanCallbacks.getValue().onScanResult(scanResult);
 
-        assertThat(mService.isAutoActiveModeEnabled(groupId)).isTrue();
+        assertThat(mService.isAutoActiveModeEnabled(TEST_GROUP_ID)).isTrue();
     }
 
     /**
@@ -2944,34 +3194,33 @@ public class LeAudioServiceTest {
      */
     @Test
     public void testActivateGroupWhenAvailableContextAreBack_Scenario1() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(groupId);
+        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
 
         assertThat(groupDevicesById).hasSize(2);
         assertThat(groupDevicesById.contains(mLeftDevice)).isTrue();
         assertThat(groupDevicesById.contains(mRightDevice)).isTrue();
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, 0, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 0, direction);
 
         assertThat(mService.setActiveDevice(mLeftDevice)).isFalse();
-        mInOrder.verify(mNativeInterface, never()).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface, never()).groupSetActive(TEST_GROUP_ID);
 
         // Expect device to be active
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(BluetoothDevice.class),
@@ -2979,10 +3228,10 @@ public class LeAudioServiceTest {
                         any(BluetoothProfileConnectionInfo.class));
 
         // Expect device to be inactive
-        injectAudioConfChanged(mSingleDevice, groupId, 0, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 0, direction);
 
-        mInOrder.verify(mNativeInterface).groupSetActive(-1);
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
+        mInOrder.verify(mNativeInterface).groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
@@ -2991,12 +3240,12 @@ public class LeAudioServiceTest {
                         any(BluetoothProfileConnectionInfo.class));
 
         // Expect device to be active
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(BluetoothDevice.class),
@@ -3020,29 +3269,28 @@ public class LeAudioServiceTest {
      */
     @Test
     public void testActivateDeviceWhenAvailableContextAreBack_Scenario2() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(groupId);
+        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
 
         assertThat(groupDevicesById).hasSize(2);
         assertThat(groupDevicesById.contains(mLeftDevice)).isTrue();
         assertThat(groupDevicesById.contains(mRightDevice)).isTrue();
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mLeftDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(BluetoothDevice.class),
@@ -3050,10 +3298,10 @@ public class LeAudioServiceTest {
                         any(BluetoothProfileConnectionInfo.class));
 
         // Expect device to be inactive
-        injectAudioConfChanged(mSingleDevice, groupId, 0, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 0, direction);
 
-        mInOrder.verify(mNativeInterface).groupSetActive(-1);
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
+        mInOrder.verify(mNativeInterface).groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
@@ -3072,26 +3320,26 @@ public class LeAudioServiceTest {
         assertThat(mService.getConnectedDevices().contains(mRightDevice)).isFalse();
 
         // Expect device to be inactive
-        injectAudioConfChanged(mSingleDevice, groupId, 0, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 0, direction);
 
         generateConnectionMessageFromNative(mLeftDevice, STATE_CONNECTED, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mService.getConnectedDevices().contains(mLeftDevice)).isTrue();
 
         // Expect device to be inactive
-        injectAudioConfChanged(mSingleDevice, groupId, 0, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 0, direction);
 
         generateConnectionMessageFromNative(mRightDevice, STATE_CONNECTED, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(mRightDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mService.getConnectedDevices().contains(mRightDevice)).isTrue();
 
         // Expect device to be active
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(BluetoothDevice.class),
@@ -3111,29 +3359,28 @@ public class LeAudioServiceTest {
     //
     @Test
     public void testActivateDeviceWhenAvailableContextAreBack_Scenario3() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
 
-        connectTestDevice(mLeftDevice, groupId);
-        connectTestDevice(mRightDevice, groupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
         // Checks group device lists for groupId 1
-        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(groupId);
+        List<BluetoothDevice> groupDevicesById = mService.getGroupDevices(TEST_GROUP_ID);
 
         assertThat(groupDevicesById).hasSize(2);
         assertThat(groupDevicesById.contains(mLeftDevice)).isTrue();
         assertThat(groupDevicesById.contains(mRightDevice)).isTrue();
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mLeftDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(BluetoothDevice.class),
@@ -3147,26 +3394,26 @@ public class LeAudioServiceTest {
         injectAndVerifyDeviceDisconnected(mLeftDevice);
 
         // Expect device to be inactive
-        injectAudioConfChanged(mSingleDevice, groupId, 0, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 0, direction);
 
         generateConnectionMessageFromNative(mLeftDevice, STATE_CONNECTED, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mService.getConnectedDevices().contains(mLeftDevice)).isTrue();
 
         // Expect device to be inactive
-        injectAudioConfChanged(mSingleDevice, groupId, 0, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, 0, direction);
 
         generateConnectionMessageFromNative(mRightDevice, STATE_CONNECTED, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(mRightDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mService.getConnectedDevices().contains(mRightDevice)).isTrue();
 
         // Expect device to be active
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active.
-        injectGroupStatusChange(groupId, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(BluetoothDevice.class),
@@ -3177,7 +3424,6 @@ public class LeAudioServiceTest {
     /** Test setting allowed contexts for active group */
     @Test
     public void testSetAllowedContextsForActiveGroup() {
-        int groupId = 1;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
@@ -3189,17 +3435,18 @@ public class LeAudioServiceTest {
         connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, groupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(groupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = groupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         // Trigger update of allowed context for active group
         int sinkContextTypes =
@@ -3211,31 +3458,28 @@ public class LeAudioServiceTest {
 
         mService.setActiveGroupAllowedContextMask(sinkContextTypes, sourceContextTypes);
         mInOrder.verify(mNativeInterface)
-                .setGroupAllowedContextMask(groupId, sinkContextTypes, sourceContextTypes);
+                .setGroupAllowedContextMask(TEST_GROUP_ID, sinkContextTypes, sourceContextTypes);
 
         // no active device, allowed context should be reset
         assertThat(mService.removeActiveDevice(false)).isTrue();
         mInOrder.verify(mNativeInterface).groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
 
-        // Set group and device as inactive active
+        // Set group and device as inactive
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_INACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         mInOrder.verify(mNativeInterface)
                 .setGroupAllowedContextMask(
-                        groupId, BluetoothLeAudio.CONTEXTS_ALL, BluetoothLeAudio.CONTEXTS_ALL);
+                        TEST_GROUP_ID,
+                        BluetoothLeAudio.CONTEXTS_ALL,
+                        BluetoothLeAudio.CONTEXTS_ALL);
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_ADD_OPUS_CODEC_TYPE,
-        Flags.FLAG_LEAUDIO_ADD_OPUS_HI_RES_CODEC_TYPE_API
-    })
     public void testSetCodecConfigPreference() {
-        // Not connected device
         assertThat(mService.setActiveDevice(mSingleDevice)).isFalse();
 
-        // Connect device
         connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
         // Add location support
@@ -3258,45 +3502,42 @@ public class LeAudioServiceTest {
 
         // Update of codec config preference with LC3_16KHZ_CONFIG
         mService.setCodecConfigPreference(TEST_GROUP_ID, LC3_16KHZ_CONFIG, LC3_16KHZ_CONFIG);
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastInputCodecPreferenceList(
-                        mSingleDevice, List.of(LC3_16KHZ_CONFIG));
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastOutputCodecPreferenceList(
-                        mSingleDevice, List.of(LC3_16KHZ_CONFIG));
+        mInOrder.verify(mStorage)
+                .setLeAudioCodecPreferences(
+                        List.of(mSingleDevice),
+                        Map.of(
+                                LC3_16KHZ_CONFIG.getCodecType(),
+                                new Pair<>(LC3_16KHZ_CONFIG, LC3_16KHZ_CONFIG)));
 
         // Update of codec config preference with OPUS_48KHZ_CONFIG
         mService.setCodecConfigPreference(TEST_GROUP_ID, OPUS_48KHZ_CONFIG, OPUS_48KHZ_CONFIG);
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastInputCodecPreferenceList(
-                        mSingleDevice, List.of(LC3_16KHZ_CONFIG, OPUS_48KHZ_CONFIG));
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastOutputCodecPreferenceList(
-                        mSingleDevice, List.of(LC3_16KHZ_CONFIG, OPUS_48KHZ_CONFIG));
+        mInOrder.verify(mStorage)
+                .setLeAudioCodecPreferences(
+                        List.of(mSingleDevice),
+                        Map.of(
+                                LC3_16KHZ_CONFIG.getCodecType(),
+                                new Pair<>(LC3_16KHZ_CONFIG, LC3_16KHZ_CONFIG),
+                                OPUS_48KHZ_CONFIG.getCodecType(),
+                                new Pair<>(OPUS_48KHZ_CONFIG, OPUS_48KHZ_CONFIG)));
 
         // Update of codec config preference with OPUS_HI_RES_96KHZ_CONFIG
         mService.setCodecConfigPreference(
                 TEST_GROUP_ID, OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastInputCodecPreferenceList(
-                        mSingleDevice,
-                        List.of(LC3_16KHZ_CONFIG, OPUS_48KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG));
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastOutputCodecPreferenceList(
-                        mSingleDevice,
-                        List.of(LC3_16KHZ_CONFIG, OPUS_48KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG));
+        mInOrder.verify(mStorage)
+                .setLeAudioCodecPreferences(
+                        List.of(mSingleDevice),
+                        Map.of(
+                                LC3_16KHZ_CONFIG.getCodecType(),
+                                new Pair<>(LC3_16KHZ_CONFIG, LC3_16KHZ_CONFIG),
+                                OPUS_48KHZ_CONFIG.getCodecType(),
+                                new Pair<>(OPUS_48KHZ_CONFIG, OPUS_48KHZ_CONFIG),
+                                OPUS_HI_RES_96KHZ_CONFIG.getCodecType(),
+                                new Pair<>(OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG)));
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_ADD_OPUS_CODEC_TYPE,
-        Flags.FLAG_LEAUDIO_ADD_OPUS_HI_RES_CODEC_TYPE_API
-    })
     public void testCodecConfigPreferenceRestore() {
-        // Not connected device
         assertThat(mService.setActiveDevice(mSingleDevice)).isFalse();
-
-        // Connect device
         connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
         // Add location support
@@ -3308,11 +3549,6 @@ public class LeAudioServiceTest {
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
         mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
-
-        ArgumentCaptor<List<BluetoothLeAudioCodecConfig>> inputCodecDatabase =
-                ArgumentCaptor.forClass((Class) List.class);
-        ArgumentCaptor<List<BluetoothLeAudioCodecConfig>> outputCodecDatabase =
-                ArgumentCaptor.forClass((Class) List.class);
 
         // Set group and device as active
         injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
@@ -3323,36 +3559,10 @@ public class LeAudioServiceTest {
         injectGroupCurrentCodecConfigChanged(TEST_GROUP_ID, LC3_16KHZ_CONFIG, LC3_48KHZ_CONFIG);
 
         mService.setCodecConfigPreference(TEST_GROUP_ID, LC3_16KHZ_CONFIG, LC3_16KHZ_CONFIG);
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastInputCodecPreferenceList(
-                        eq(mSingleDevice), inputCodecDatabase.capture());
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastOutputCodecPreferenceList(
-                        eq(mSingleDevice), outputCodecDatabase.capture());
-
         mService.setCodecConfigPreference(TEST_GROUP_ID, OPUS_48KHZ_CONFIG, OPUS_48KHZ_CONFIG);
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastInputCodecPreferenceList(
-                        eq(mSingleDevice), inputCodecDatabase.capture());
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastOutputCodecPreferenceList(
-                        eq(mSingleDevice), outputCodecDatabase.capture());
         mService.setCodecConfigPreference(
                 TEST_GROUP_ID, OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastInputCodecPreferenceList(
-                        eq(mSingleDevice), inputCodecDatabase.capture());
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastOutputCodecPreferenceList(
-                        eq(mSingleDevice), outputCodecDatabase.capture());
 
-        // Mock the persistent storage content for the group reactivation
-        doReturn(outputCodecDatabase.getValue())
-                .when(mDatabaseManager)
-                .getLeAudioUnicastOutputCodecPreferenceList(mSingleDevice);
-        doReturn(inputCodecDatabase.getValue())
-                .when(mDatabaseManager)
-                .getLeAudioUnicastInputCodecPreferenceList(mSingleDevice);
         injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
 
         // Set group and device as active.
@@ -3363,8 +3573,7 @@ public class LeAudioServiceTest {
                 TEST_GROUP_ID, OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
 
         // Verify if preferences were retrieved and reapplied to native
-        mInOrder.verify(mDatabaseManager).getLeAudioUnicastOutputCodecPreferenceList(mSingleDevice);
-        mInOrder.verify(mDatabaseManager).getLeAudioUnicastInputCodecPreferenceList(mSingleDevice);
+        mInOrder.verify(mStorage).getLeAudioCodecPreferences(List.of(mSingleDevice));
 
         mInOrder.verify(mNativeInterface)
                 .setCodecConfigPreference(TEST_GROUP_ID, LC3_16KHZ_CONFIG, LC3_16KHZ_CONFIG);
@@ -3375,116 +3584,17 @@ public class LeAudioServiceTest {
                         TEST_GROUP_ID, OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
     }
 
-    @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_ADD_OPUS_CODEC_TYPE,
-        Flags.FLAG_LEAUDIO_ADD_OPUS_HI_RES_CODEC_TYPE_API
-    })
-    public void testSetGetCodecConfigPreferenceOpus() {
-        // Not connected device
-        assertThat(mService.setActiveDevice(mSingleDevice)).isFalse();
-
-        // Connect device
-        connectTestDevice(mSingleDevice, TEST_GROUP_ID);
-
-        // Add location support
-        injectAudioConfChanged(
-                mSingleDevice,
-                TEST_GROUP_ID,
-                BluetoothLeAudio.CONTEXT_TYPE_RINGTONE,
-                0x01 /*AUDIO_DIRECTION_OUTPUT_BIT*/);
-
-        assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
-
-        ArgumentCaptor<List<BluetoothLeAudioCodecConfig>> inputCodecDatabase =
-                ArgumentCaptor.forClass((Class) List.class);
-        ArgumentCaptor<List<BluetoothLeAudioCodecConfig>> outputCodecDatabase =
-                ArgumentCaptor.forClass((Class) List.class);
-
-        // Set group and device as active
-        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
-
-        // Set the initial group codec status
-        injectGroupSelectableCodecConfigChanged(
-                TEST_GROUP_ID, OPUS_SELECTABLE_CONFIGS, OPUS_SELECTABLE_CONFIGS);
-        injectGroupCurrentCodecConfigChanged(TEST_GROUP_ID, OPUS_48KHZ_CONFIG, OPUS_48KHZ_CONFIG);
-
-        // Note: Opus and Opus Hi-res are a different codecs at the API level, but still the same
-        // codec at the Bluetooth specification level. If we have both flavors of the Opus codec
-        // configuration priorities set by the API, we should call to native only with the higher
-        // codec priority of the two, since the BT Audio HAL receives the same Bluetooth domain
-        // codec identifier when setting the priority for both.
-        // Make sure the lower-priority OPUS will not override the Hi-res priority
-        mService.setCodecConfigPreference(
-                TEST_GROUP_ID, OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastInputCodecPreferenceList(
-                        eq(mSingleDevice), inputCodecDatabase.capture());
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastOutputCodecPreferenceList(
-                        eq(mSingleDevice), outputCodecDatabase.capture());
-
-        mInOrder.verify(mNativeInterface)
-                .setCodecConfigPreference(
-                        TEST_GROUP_ID, OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
-
-        mService.setCodecConfigPreference(TEST_GROUP_ID, OPUS_48KHZ_CONFIG, OPUS_48KHZ_CONFIG);
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastInputCodecPreferenceList(
-                        eq(mSingleDevice), inputCodecDatabase.capture());
-        mInOrder.verify(mDatabaseManager)
-                .setLeAudioUnicastOutputCodecPreferenceList(
-                        eq(mSingleDevice), outputCodecDatabase.capture());
-
-        mInOrder.verify(mNativeInterface)
-                .setCodecConfigPreference(TEST_GROUP_ID, OPUS_48KHZ_CONFIG, OPUS_48KHZ_CONFIG);
-
-        assertThat(outputCodecDatabase.getValue().size()).isEqualTo(2);
-        assertThat(inputCodecDatabase.getValue().size()).isEqualTo(2);
-
-        // Mock the persistent storage content for the group reactivation
-        doReturn(outputCodecDatabase.getValue())
-                .when(mDatabaseManager)
-                .getLeAudioUnicastOutputCodecPreferenceList(mSingleDevice);
-        doReturn(inputCodecDatabase.getValue())
-                .when(mDatabaseManager)
-                .getLeAudioUnicastInputCodecPreferenceList(mSingleDevice);
-        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
-
-        // Set group and device as active.
-        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
-        injectGroupSelectableCodecConfigChanged(
-                TEST_GROUP_ID, OPUS_SELECTABLE_CONFIGS, OPUS_SELECTABLE_CONFIGS);
-        injectGroupCurrentCodecConfigChanged(
-                TEST_GROUP_ID, OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
-
-        // Verify if preferences were retrieved and reapplied to native
-        mInOrder.verify(mDatabaseManager).getLeAudioUnicastOutputCodecPreferenceList(mSingleDevice);
-        mInOrder.verify(mDatabaseManager).getLeAudioUnicastInputCodecPreferenceList(mSingleDevice);
-        // Make sure the regular Opus does override the equal prio Opus Hi-res preference
-
-        mInOrder.verify(mNativeInterface)
-                .setCodecConfigPreference(
-                        TEST_GROUP_ID, OPUS_HI_RES_96KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
-        mInOrder.verify(mNativeInterface)
-                .setCodecConfigPreference(TEST_GROUP_ID, OPUS_48KHZ_CONFIG, OPUS_48KHZ_CONFIG);
-    }
-
     // TODO: Add test with different codec priorities
 
     /** Test managing broadcast to unicast fallback group */
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_API_MANAGE_PRIMARY_GROUP)
     public void testManageBroadcastToUnicastFallbackGroup() {
-        int firstGroupId = 1;
-        int secondGroupId = 2;
         /* AUDIO_DIRECTION_OUTPUT_BIT = 0x01 */
         int direction = 1;
         int availableContexts = 5 + BluetoothLeAudio.CONTEXT_TYPE_RINGTONE;
-        List<BluetoothDevice> devices = new ArrayList<>();
+        Set<BluetoothDevice> broadcastReceivers = new HashSet<>();
 
-        when(mDatabaseManager.getMostRecentlyConnectedDevices()).thenReturn(devices);
+        doReturn(mSingleDevice).when(mStorage).getLeastRecentlyConnectedDeviceInList(any());
 
         // Not connected device
         assertThat(mService.setActiveDevice(mSingleDevice)).isFalse();
@@ -3492,49 +3602,85 @@ public class LeAudioServiceTest {
                 .isEqualTo(BluetoothLeAudio.GROUP_ID_INVALID);
 
         // Connect device
-        devices.add(mSingleDevice);
         connectTestDevice(mSingleDevice, TEST_GROUP_ID);
 
+        /* Mock device1 as receiving broadcast device */
+        broadcastReceivers.add(mSingleDevice);
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+
         // Group should be updated to default (earliest connected)
-        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(firstGroupId);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(TEST_GROUP_ID);
 
         // Add location support
-        injectAudioConfChanged(mSingleDevice, firstGroupId, availableContexts, direction);
+        injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         assertThat(mService.setActiveDevice(mSingleDevice)).isTrue();
-        mInOrder.verify(mNativeInterface).groupSetActive(firstGroupId);
+        mInOrder.verify(mNativeInterface).groupSetActive(TEST_GROUP_ID);
 
         // Set group and device as active
         LeAudioStackEvent groupStatusChangedEvent =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
-        groupStatusChangedEvent.valueInt1 = firstGroupId;
+        groupStatusChangedEvent.valueInt1 = TEST_GROUP_ID;
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
 
         // Set fallback group to not valid (not connected)
-        mService.setBroadcastToUnicastFallbackGroup(secondGroupId);
+        mService.setBroadcastToUnicastFallbackGroup(TEST_GROUP_ID2);
 
         // Connect second device
-        devices.add(mLeftDevice);
-        connectTestDevice(mLeftDevice, secondGroupId);
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID2);
         mService.deviceConnected(mLeftDevice);
 
+        /* Mock device2 as receiving broadcast device */
+        broadcastReceivers.add(mLeftDevice);
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+
         // Fallback device should remain earliest connected
-        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(firstGroupId);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(TEST_GROUP_ID);
 
         // Set fallback group to valid second
-        mService.setBroadcastToUnicastFallbackGroup(secondGroupId);
+        mService.setBroadcastToUnicastFallbackGroup(TEST_GROUP_ID2);
 
         // Fallback device should be changed to second
-        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(secondGroupId);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(TEST_GROUP_ID2);
 
         // no active device
         assertThat(mService.removeActiveDevice(false)).isTrue();
         mInOrder.verify(mNativeInterface).groupSetActive(BluetoothLeAudio.GROUP_ID_INVALID);
 
-        // Set group and device as inactive active
+        // Set group and device as inactive
         groupStatusChangedEvent.valueInt2 = LeAudioStackEvent.GROUP_STATUS_INACTIVE;
         mService.messageFromNative(groupStatusChangedEvent);
+        mLooper.dispatchAll();
+    }
+
+    @Test
+    public void testSelectDefaultBroadcastToUnicastFallbackGroupWhenFlagEnabled() {
+        doReturn(mRightDevice).when(mStorage).getLeastRecentlyConnectedDeviceInList(any());
+
+        // Connect devices to groups and create descriptors.
+        int groupIdLeft = 1;
+        int groupIdRight = 2;
+        int groupIdSingle = 3;
+        connectTestDevice(mLeftDevice, groupIdLeft);
+        connectTestDevice(mRightDevice, groupIdRight);
+        connectTestDevice(mSingleDevice, groupIdSingle);
+
+        // Invoke the new group selection function.
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(Set.of(mRightDevice, mSingleDevice));
+
+        // Verification: Although mLeftDevice is in the "mostRecent" list, it is not a receiver,
+        // so the selected group is from mRightDevice, which is the oldest connection among the
+        // receivers.
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(groupIdRight);
+
+        // Change the list of receivers to contain only the oldest device.
+        doReturn(mLeftDevice).when(mStorage).getLeastRecentlyConnectedDeviceInList(any());
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(Set.of(mLeftDevice));
+
+        // Verification: Now the selected group is from mLeftDevice.
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(groupIdLeft);
     }
 
     @Test
@@ -3555,6 +3701,190 @@ public class LeAudioServiceTest {
             assertThat(mService.mLeAudioCallbacks.beginBroadcast()).isEqualTo(0);
             mService.mLeAudioCallbacks.finishBroadcast();
         }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_GAME_DETECTOR)
+    public void testGameModeActivation_singleGame() throws Exception {
+        int testUid = 1001;
+        String gamePackageName = "com.example.game";
+
+        // Mock package manager to identify the app as a game
+        doReturn(new String[] {gamePackageName}).when(mPackageManager).getPackagesForUid(testUid);
+        ApplicationInfo gameAppInfo = new ApplicationInfo();
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            gameAppInfo.category = ApplicationInfo.CATEGORY_GAME;
+        } else {
+            gameAppInfo.flags = ApplicationInfo.FLAG_IS_GAME;
+        }
+
+        doReturn(gameAppInfo)
+                .when(mPackageManager)
+                .getApplicationInfo(eq(gamePackageName), anyInt());
+
+        // Simulate device being active to trigger Uid importance tracking
+        if (Flags.leaudioGameHandlingFixes()) {
+            connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+            injectAudioConfChanged(
+                    mLeftDevice, TEST_GROUP_ID, BluetoothLeAudio.CONTEXT_TYPE_MEDIA, 3);
+            injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+            mLooper.dispatchAll();
+        }
+
+        ArgumentCaptor<ActivityManager.OnUidImportanceListener> listenerCaptor =
+                ArgumentCaptor.forClass(ActivityManager.OnUidImportanceListener.class);
+
+        verify(mActivityManager)
+                .addOnUidImportanceListener(
+                        listenerCaptor.capture(),
+                        eq(ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE));
+
+        // Initial state: no games running
+        assertThat(mService.mGameTrackingList).isEmpty();
+        verify(mNativeInterface, never()).setInGame(anyBoolean(), anyBoolean());
+
+        // 1. Game app comes to foreground
+        listenerCaptor
+                .getValue()
+                .onUidImportance(
+                        testUid, ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        mLooper.dispatchAll();
+
+        // Verify game mode is enabled
+        verify(mNativeInterface).setInGame(true, false);
+        assertThat(mService.mGameTrackingList).hasSize(1);
+        assertThat(mService.mGameTrackingList.get(0).getUid()).isEqualTo(testUid);
+
+        // 2. Game app goes to background (cached)
+        listenerCaptor
+                .getValue()
+                .onUidImportance(testUid, ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED);
+        mLooper.dispatchAll();
+
+        // Verify game mode is still enabled, and background monitor is active
+        verify(mNativeInterface).setInGame(true, false);
+        verify(mNativeInterface).setInGame(true, true);
+        assertThat(mService.mGameTrackingList).hasSize(1);
+        assertThat(mService.mGameTrackingList.get(0).isBackgroundMonitorActive()).isTrue();
+
+        // 3. Game app is gone
+        listenerCaptor
+                .getValue()
+                .onUidImportance(testUid, ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE);
+        mLooper.dispatchAll();
+
+        // Verify game mode is disabled
+        verify(mNativeInterface).setInGame(false, false);
+        assertThat(mService.mGameTrackingList).isEmpty();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_GAME_DETECTOR)
+    public void testGameModeActivation_multipleGames() throws Exception {
+        int testUid1 = 1001;
+        String gamePackageName1 = "com.example.game1";
+        int testUid2 = 1002;
+        String gamePackageName2 = "com.example.game2";
+
+        // Mock package manager for two game apps
+        doReturn(new String[] {gamePackageName1}).when(mPackageManager).getPackagesForUid(testUid1);
+        doReturn(new String[] {gamePackageName2}).when(mPackageManager).getPackagesForUid(testUid2);
+        ApplicationInfo gameAppInfo = new ApplicationInfo();
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            gameAppInfo.category = ApplicationInfo.CATEGORY_GAME;
+        } else {
+            gameAppInfo.flags = ApplicationInfo.FLAG_IS_GAME;
+        }
+        doReturn(gameAppInfo)
+                .when(mPackageManager)
+                .getApplicationInfo(eq(gamePackageName1), anyInt());
+        doReturn(gameAppInfo)
+                .when(mPackageManager)
+                .getApplicationInfo(eq(gamePackageName2), anyInt());
+
+        // Simulate device being active to trigger Uid importance tracking
+        if (Flags.leaudioGameHandlingFixes()) {
+            connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+            injectAudioConfChanged(
+                    mLeftDevice, TEST_GROUP_ID, BluetoothLeAudio.CONTEXT_TYPE_MEDIA, 3);
+            injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+            mLooper.dispatchAll();
+        }
+
+        ArgumentCaptor<ActivityManager.OnUidImportanceListener> listenerCaptor =
+                ArgumentCaptor.forClass(ActivityManager.OnUidImportanceListener.class);
+
+        verify(mActivityManager)
+                .addOnUidImportanceListener(
+                        listenerCaptor.capture(),
+                        eq(ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE));
+        // Initial state
+        assertThat(mService.mGameTrackingList).isEmpty();
+
+        // 1. First game app comes to foreground
+        listenerCaptor
+                .getValue()
+                .onUidImportance(
+                        testUid1, ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        mLooper.dispatchAll();
+
+        // Verify game mode is enabled
+        verify(mNativeInterface).setInGame(true, false);
+        assertThat(mService.mGameTrackingList).hasSize(1);
+
+        // 2. Second game app comes to foreground
+        listenerCaptor
+                .getValue()
+                .onUidImportance(
+                        testUid2, ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        mLooper.dispatchAll();
+
+        // Verify setInGame(true) is not called again
+        verify(mNativeInterface).setInGame(true, false);
+        assertThat(mService.mGameTrackingList).hasSize(2);
+
+        // 3. First game app goes away
+        listenerCaptor
+                .getValue()
+                .onUidImportance(testUid1, ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE);
+        mLooper.dispatchAll();
+
+        // Verify game mode is still enabled
+        verify(mNativeInterface, never()).setInGame(false, false);
+        assertThat(mService.mGameTrackingList).hasSize(1);
+
+        // 4. Second game app goes to background (cached)
+        listenerCaptor
+                .getValue()
+                .onUidImportance(testUid2, ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED);
+        mLooper.dispatchAll();
+
+        // Verify game mode is still enabled and background monitor is active
+        verify(mNativeInterface, never()).setInGame(false, false);
+        verify(mNativeInterface).setInGame(true, true);
+        assertThat(mService.mGameTrackingList).hasSize(1);
+        assertThat(mService.mGameTrackingList.get(0).isBackgroundMonitorActive()).isTrue();
+
+        // 5. Second game app comes back to foreground
+        listenerCaptor
+                .getValue()
+                .onUidImportance(
+                        testUid2, ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        mLooper.dispatchAll();
+
+        // Verify background monitor is stopped
+        assertThat(mService.mGameTrackingList.get(0).isBackgroundMonitorActive()).isFalse();
+        verify(mNativeInterface, times(2)).setInGame(true, false);
+
+        // 6. Second game app finally goes away
+        listenerCaptor
+                .getValue()
+                .onUidImportance(testUid2, ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE);
+        mLooper.dispatchAll();
+
+        // Verify game mode is disabled
+        verify(mNativeInterface).setInGame(false, false);
+        assertThat(mService.mGameTrackingList).isEmpty();
     }
 
     private void verifyActiveDeviceStateIntent(BluetoothDevice device) {
@@ -3580,56 +3910,171 @@ public class LeAudioServiceTest {
     }
 
     private void verifyNoIntentSent() {
-        if (Flags.onlyBroadcastToLocalUser()) {
-            mInOrder.verify(mAdapterService, never()).sendBroadcast(any(), any(), any());
-            mInOrder.verify(mAdapterService, never())
-                    .sendBroadcastWithMultiplePermissions(any(), any());
-            return;
-        }
-        mInOrder.verify(mAdapterService, never()).sendBroadcastAsUser(any(), any(), any(), any());
+        mInOrder.verify(mAdapterService, never()).sendBroadcast(any(), any(), any());
         mInOrder.verify(mAdapterService, never())
                 .sendBroadcastWithMultiplePermissions(any(), any());
     }
 
+    @Test
+    public void testSetAllowlistFlag() {
+        BluetoothDevice device = getTestDevice(10);
+        mService.setAllowlistFlag(device, true);
+        verify(mNativeInterface).setAllowlistFlag(device, true);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_ALLOWLIST_REFACTOR)
+    public void testDeviceConnected_callsSetAllowlistFlag() {
+        BluetoothDevice device = getTestDevice(11);
+        mService.createDeviceDescriptor(device, true);
+
+        doReturn(true).when(mAdapterService).isLeAudioAllowed(device);
+
+        mService.deviceConnected(device);
+
+        verify(mNativeInterface).setAllowlistFlag(device, true);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleRecordingModeChange_activeBroadcastLiveMic_ignored() {
+        int testSessionId = 42;
+
+        BluetoothLeBroadcastSettings settings = mock(BluetoothLeBroadcastSettings.class);
+        BluetoothLeBroadcastSubgroupSettings subgroup =
+                mock(BluetoothLeBroadcastSubgroupSettings.class);
+        BluetoothLeAudioContentMetadata metadata =
+                mock(BluetoothLeAudioContentMetadata.class);
+        doReturn(new byte[0]).when(metadata).getRawMetadata();
+        doReturn(metadata).when(subgroup).getContentMetadata();
+        doReturn(List.of(subgroup)).when(settings).getSubgroupSettings();
+        doReturn(testSessionId).when(settings).getAudioRecordingSessionId();
+
+        mService.createBroadcast(settings);
+
+        LeAudioStackEvent createEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_CREATED);
+        createEvent.valueInt1 = 1;
+        createEvent.valueBool1 = true;
+        mService.messageFromNative(createEvent);
+        mLooper.dispatchAll();
+
+        LeAudioStackEvent stateEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
+        stateEvent.valueInt1 = 1;
+        stateEvent.valueInt2 = LeAudioStackEvent.BROADCAST_STATE_STREAMING;
+        mService.messageFromNative(stateEvent);
+        mLooper.dispatchAll();
+
+        AudioRecordingConfiguration configLiveMic =
+                mock(AudioRecordingConfiguration.class);
+        doReturn(testSessionId).when(configLiveMic).getClientAudioSessionId();
+
+        mService.handleRecordingModeChange(List.of(configLiveMic));
+        mLooper.dispatchAll();
+
+        verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(anyInt());
+
+        AudioRecordingConfiguration configExternal =
+                mock(AudioRecordingConfiguration.class);
+        doReturn(100).when(configExternal).getClientAudioSessionId();
+
+        mService.handleRecordingModeChange(List.of(configExternal));
+        mLooper.dispatchAll();
+
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(1);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleRecordingModeChange_pendingBroadcastLiveMic_ignored() {
+        int testSessionId = 42;
+
+        BluetoothLeBroadcastSettings settings = mock(BluetoothLeBroadcastSettings.class);
+        BluetoothLeBroadcastSubgroupSettings subgroup =
+                mock(BluetoothLeBroadcastSubgroupSettings.class);
+        BluetoothLeAudioContentMetadata metadata =
+                mock(BluetoothLeAudioContentMetadata.class);
+        doReturn(new byte[0]).when(metadata).getRawMetadata();
+        doReturn(metadata).when(subgroup).getContentMetadata();
+        doReturn(List.of(subgroup)).when(settings).getSubgroupSettings();
+        doReturn(testSessionId).when(settings).getAudioRecordingSessionId();
+
+        mService.createBroadcast(settings);
+
+        AudioRecordingConfiguration configLiveMic =
+                mock(AudioRecordingConfiguration.class);
+        doReturn(testSessionId).when(configLiveMic).getClientAudioSessionId();
+
+        mService.handleRecordingModeChange(List.of(configLiveMic));
+        mLooper.dispatchAll();
+
+        verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(anyInt());
+    }
+
     private void verifyIntentSentMultiplePermissions(Matcher<Intent>... matchers) {
-        mInOrder.verify(mAdapterService, timeout(2000))
+        mInOrder.verify(mAdapterService)
                 .sendBroadcastWithMultiplePermissions(
                         MockitoHamcrest.argThat(AllOf.allOf(matchers)), any());
     }
 
+    @Test
+    @EnableFlags({Flags.FLAG_LEAUDIO_GAME_DETECTOR, Flags.FLAG_LEAUDIO_GAME_HANDLING_FIXES})
+    public void testGameDetectorRegistration_BasedOnGroupState() throws Exception {
+        Mockito.clearInvocations(mActivityManager);
+        Mockito.clearInvocations(mNativeInterface);
+
+        assertThat(mService.mGameTrackingList).isEmpty();
+
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        injectAudioConfChanged(mLeftDevice, TEST_GROUP_ID, BluetoothLeAudio.CONTEXT_TYPE_MEDIA, 3);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+
+        mLooper.dispatchAll();
+
+        ArgumentCaptor<ActivityManager.OnUidImportanceListener> listenerCaptor =
+                ArgumentCaptor.forClass(ActivityManager.OnUidImportanceListener.class);
+        verify(mActivityManager)
+                .addOnUidImportanceListener(
+                        listenerCaptor.capture(),
+                        eq(ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE));
+
+        int testUid = 1001;
+        String gamePackageName = "com.example.testgame";
+        doReturn(new String[] {gamePackageName}).when(mPackageManager).getPackagesForUid(testUid);
+
+        ApplicationInfo gameAppInfo = new ApplicationInfo();
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            gameAppInfo.category = ApplicationInfo.CATEGORY_GAME;
+        } else {
+            gameAppInfo.flags = ApplicationInfo.FLAG_IS_GAME;
+        }
+        doReturn(gameAppInfo)
+                .when(mPackageManager)
+                .getApplicationInfo(eq(gamePackageName), anyInt());
+
+        listenerCaptor
+                .getValue()
+                .onUidImportance(
+                        testUid, ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        mLooper.dispatchAll();
+
+        assertThat(mService.mGameTrackingList).hasSize(1);
+
+        verify(mNativeInterface).setInGame(true, false);
+
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
+        mLooper.dispatchAll();
+
+        verify(mActivityManager).removeOnUidImportanceListener(listenerCaptor.getValue());
+        assertThat(mService.mGameTrackingList).isEmpty();
+
+        verify(mNativeInterface).setInGame(false, false);
+    }
+
     @SafeVarargs
     private void verifyIntentSent(Matcher<Intent>... matchers) {
-        if (Flags.onlyBroadcastToLocalUser()) {
-            mInOrder.verify(mAdapterService, timeout(2000))
-                    .sendBroadcast(MockitoHamcrest.argThat(AllOf.allOf(matchers)), any(), any());
-            return;
-        }
-        mInOrder.verify(mAdapterService, timeout(2000))
-                .sendBroadcastAsUser(
-                        MockitoHamcrest.argThat(AllOf.allOf(matchers)), any(), any(), any());
-    }
-
-    private void injectSupportedProfilesBitMask(Set<Integer> profiles) {
-        long mask = 0;
-        for (int profile : profiles) {
-            mask |= (long) (1 << profile);
-        }
-        doReturn(mask).when(mAdapterService).getSupportedProfilesBitMask();
-    }
-
-    private static int constructTmapRoleMask(Set<Integer> profiles) {
-        int mask = 0;
-        for (int profile : profiles) {
-            switch (profile) {
-                case BluetoothProfile.LE_CALL_CONTROL ->
-                        mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG;
-                case BluetoothProfile.MCP_SERVER ->
-                        mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMS;
-                case BluetoothProfile.LE_AUDIO_BROADCAST ->
-                        mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_BMS;
-                default -> {} // Nothing to do
-            }
-        }
-        return mask;
+        mInOrder.verify(mAdapterService)
+                .sendBroadcast(MockitoHamcrest.argThat(AllOf.allOf(matchers)), any(), any());
     }
 }

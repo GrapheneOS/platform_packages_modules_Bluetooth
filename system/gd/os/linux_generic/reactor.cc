@@ -17,6 +17,7 @@
 #include "os/reactor.h"
 
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
@@ -38,12 +39,11 @@ constexpr uint64_t kWaitForIdle = 1 << 1;
 
 namespace bluetooth {
 namespace os {
-using common::Closure;
 
 struct Reactor::Event::impl {
   impl() {
-    fd_ = eventfd(0, EFD_SEMAPHORE | EFD_NONBLOCK);
-    log::assert_that(fd_ != -1, "Unable to create nonblocking event file descriptor semaphore");
+    fd_ = eventfd(0, EFD_NONBLOCK);
+    log::assert_that(fd_ != -1, "Unable to create nonblocking event file descriptor");
   }
   ~impl() {
     if (fd_ != -1) {
@@ -80,15 +80,15 @@ void Reactor::Event::Notify(uint64_t num_events_generated) {
 
 class Reactor::Reactable {
 public:
-  Reactable(int fd, Closure on_read_ready, Closure on_write_ready)
+  Reactable(int fd, base::RepeatingClosure on_read_ready, base::RepeatingClosure on_write_ready)
       : fd_(fd),
         on_read_ready_(std::move(on_read_ready)),
         on_write_ready_(std::move(on_write_ready)),
         is_executing_(false),
         removed_(false) {}
   const int fd_;
-  Closure on_read_ready_;
-  Closure on_write_ready_;
+  base::RepeatingClosure on_read_ready_;
+  base::RepeatingClosure on_write_ready_;
   bool is_executing_;
   bool removed_;
   std::mutex mutex_;
@@ -209,7 +209,8 @@ std::unique_ptr<Reactor::Event> Reactor::NewEvent() const {
   return std::make_unique<Reactor::Event>();
 }
 
-Reactor::Reactable* Reactor::Register(int fd, Closure on_read_ready, Closure on_write_ready) {
+Reactor::Reactable* Reactor::Register(int fd, base::RepeatingClosure on_read_ready,
+                                      base::RepeatingClosure on_write_ready, bool wakeup) {
   uint32_t poll_event_type = 0;
   if (!on_read_ready.is_null()) {
     poll_event_type |= (EPOLLIN | EPOLLRDHUP);
@@ -217,7 +218,10 @@ Reactor::Reactable* Reactor::Register(int fd, Closure on_read_ready, Closure on_
   if (!on_write_ready.is_null()) {
     poll_event_type |= EPOLLOUT;
   }
-  auto* reactable = new Reactable(fd, on_read_ready, on_write_ready);
+  if (com_android_bluetooth_flags_configure_epollwakeup() && wakeup) {
+    poll_event_type |= EPOLLWAKEUP;
+  }
+  auto* reactable = new Reactable(fd, std::move(on_read_ready), std::move(on_write_ready));
   epoll_event event = {
           .events = poll_event_type,
           .data = {.ptr = reactable},

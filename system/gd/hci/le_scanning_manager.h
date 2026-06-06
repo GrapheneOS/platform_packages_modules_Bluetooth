@@ -15,12 +15,13 @@
  */
 #pragma once
 
+#include <bluetooth/types/uuid.h>
+
 #include <vector>
 
 #include "hci/address_with_type.h"
 #include "hci/hci_packets.h"
 #include "hci/le_scanning_callback.h"
-#include "hci/uuid.h"
 
 namespace bluetooth {
 namespace hci {
@@ -90,6 +91,28 @@ public:
   virtual void RegisterScanningCallback(ScanningCallback* scanning_callback) = 0;
 
   virtual bool IsAdTypeFilterSupported() const = 0;
+
+  virtual bool Is1mPhyConfigured() const = 0;
+
+  virtual bool IsCodedPhyConfigured() const = 0;
+
+  virtual bool IsScanActive() const = 0;
+
+  virtual uint32_t GetIntervalMs1m() const = 0;
+
+  virtual uint16_t GetWindowMs1m() const = 0;
+
+  virtual uint32_t GetIntervalMsCoded() const = 0;
+
+  virtual uint16_t GetWindowMsCoded() const = 0;
+
+  virtual void StartDiscovery(uint8_t duration) = 0;
+
+  virtual void StopDiscovery() = 0;
+
+  virtual void StartCsisScan(uint8_t duration_sec) = 0;
+
+  virtual void StopCsisScan() = 0;
 };
 }  // namespace hci
 }  // namespace bluetooth

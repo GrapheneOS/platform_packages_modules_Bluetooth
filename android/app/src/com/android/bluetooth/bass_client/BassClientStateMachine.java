@@ -23,11 +23,7 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
-import static com.android.bluetooth.flags.Flags.leaudioBisSyncControl;
-import static com.android.bluetooth.flags.Flags.leaudioBroadcastSimplifySetBcastCode;
-
 import android.annotation.Nullable;
-import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
@@ -44,8 +40,8 @@ import android.bluetooth.BluetoothLeBroadcastSubgroup;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.le.PeriodicAdvertisingCallback;
-import android.bluetooth.le.PeriodicAdvertisingManager;
+import android.bluetooth.le.IPeriodicAdvertisingCallback;
+import android.bluetooth.le.PeriodicAdvertisingReport;
 import android.content.AttributionSource;
 import android.content.Intent;
 import android.os.Binder;
@@ -56,10 +52,14 @@ import android.provider.DeviceConfig;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.MetricsLogger;
-import com.android.bluetooth.btservice.ProfileService;
+import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.le_audio.LeAudioConstants;
+import com.android.bluetooth.le_audio.LeAudioUtils;
+import com.android.bluetooth.le_scan.ScanController;
+import com.android.bluetooth.metrics.MetricsLogger;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.State;
 import com.android.internal.util.StateMachine;
@@ -112,10 +112,7 @@ class BassClientStateMachine extends StateMachine {
     static final int CANCEL_PENDING_SOURCE_OPERATION = 15;
     static final int INITIATE_PA_SYNC_TRANSFER = 16;
     static final int UPDATE_METADATA = 17;
-
-    // Type of argument for set broadcast code operation
-    static final int ARGTYPE_METADATA = 1;
-    static final int ARGTYPE_RCVSTATE = 2;
+    static final int ENCRYPTION_STATE_CHANGED = 18;
 
     static final int ATT_WRITE_CMD_HDR_LEN = 3;
 
@@ -132,7 +129,7 @@ class BassClientStateMachine extends StateMachine {
 
     private final AdapterService mAdapterService;
     private final BluetoothAdapter mAdapter;
-    private final PeriodicAdvertisingManager mPeriodicAdvertisingManager;
+    private final ScanController mScanController;
 
     @VisibleForTesting
     final List<BluetoothGattCharacteristic> mBroadcastCharacteristics = new ArrayList<>();
@@ -153,32 +150,29 @@ class BassClientStateMachine extends StateMachine {
     @VisibleForTesting byte mPendingSourceId = -1;
     @VisibleForTesting BluetoothLeBroadcastMetadata mPendingMetadata = null;
 
-    // !leaudioBroadcastSimplifySetBcastCode()
-    private BluetoothLeBroadcastMetadata mSetBroadcastPINMetadata = null;
-    @VisibleForTesting boolean mSetBroadcastCodePending = false;
-
     private final Map<Integer, Boolean> mPendingRemove = new HashMap<>();
     private boolean mForceSB = false;
     @VisibleForTesting byte mNextSourceId = 0;
     private boolean mAllowReconnect = false;
     @VisibleForTesting BluetoothGattTestableWrapper mBluetoothGatt = null;
     BluetoothGattCallback mGattCallback = null;
-    @VisibleForTesting PeriodicAdvertisingCallback mLocalPeriodicAdvCallback = new PACallback();
+    IPeriodicAdvertisingCallback mLocalPeriodicAdvCallback = new PACallback();
     int mMaxSingleAttributeWriteValueLen = 0;
     @VisibleForTesting BluetoothLeBroadcastMetadata mPendingSourceToSwitch = null;
+    @VisibleForTesting boolean mIsWaitingForEncryption = false;
 
     BassClientStateMachine(
             BluetoothDevice device,
             BassClientService svc,
             AdapterService adapterService,
-            PeriodicAdvertisingManager periodicAdvertisingManager,
+            ScanController scanController,
             Looper looper) {
         super(TAG + "(" + device + ")", looper);
         mDevice = device;
         mService = svc;
         mAdapterService = adapterService;
         mAdapter = mAdapterService.getSystemService(BluetoothManager.class).getAdapter();
-        mPeriodicAdvertisingManager = periodicAdvertisingManager;
+        mScanController = scanController;
         addState(mDisconnected);
         addState(mConnected);
         addState(mConnecting);
@@ -242,7 +236,7 @@ class BassClientStateMachine extends StateMachine {
             if (mSyncStatus
                     != BluetoothStatsLog
                             .BROADCAST_AUDIO_SYNC_REPORTED__SYNC_STATUS__SYNC_STATUS_AUDIO_SYNC_SUCCESS) {
-                Log.d(
+                Log.v(
                         TAG,
                         "logBroadcastSyncMetrics: updating from state: "
                                 + mSyncStatus
@@ -262,7 +256,7 @@ class BassClientStateMachine extends StateMachine {
                             ? (mSourceBisSyncedTime - mSourcePaSyncedTime)
                             : 0;
 
-            Log.d(
+            Log.v(
                     TAG,
                     "logBroadcastSyncMetrics: broadcastId: "
                             + mBroadcastId
@@ -300,16 +294,22 @@ class BassClientStateMachine extends StateMachine {
     }
 
     public void doQuit() {
-        Log.d(TAG, "doQuit for device " + mDevice);
+        Log.i(TAG, "doQuit for device " + mDevice);
+        int currentState = getConnectionState();
+        if (currentState != STATE_DISCONNECTED && mLastConnectionState != -1) {
+            // Broadcast CONNECTION_STATE_CHANGED when state machine is turned off while
+            // the device is connected
+            broadcastConnectionState(mDevice, currentState, STATE_DISCONNECTED);
+        }
         quitNow();
     }
 
     public void cleanup() {
-        Log.d(TAG, "cleanup for device " + mDevice);
+        Log.i(TAG, "cleanup for device " + mDevice);
         clearCharsCache();
 
         if (mBluetoothGatt != null) {
-            Log.d(TAG, "disconnect gatt");
+            Log.i(TAG, "disconnect gatt");
             mBluetoothGatt.disconnect();
             mBluetoothGatt.close();
             mBluetoothGatt = null;
@@ -334,13 +334,28 @@ class BassClientStateMachine extends StateMachine {
 
     private void cancelPendingSourceOperation(int broadcastId) {
         if ((mPendingMetadata != null) && (mPendingMetadata.getBroadcastId() == broadcastId)) {
-            Log.d(TAG, "clearPendingSourceOperation: broadcast ID: " + broadcastId);
+            Log.v(TAG, "clearPendingSourceOperation: broadcast ID: " + broadcastId);
             mPendingMetadata = null;
         }
     }
 
     Boolean hasPendingSwitchingSourceOperation() {
         return mPendingSourceToSwitch != null;
+    }
+
+    Boolean hasPendingSwitchingSourceOperation(int broadcastId) {
+        return mPendingSourceToSwitch != null
+                && mPendingSourceToSwitch.getBroadcastId() == broadcastId;
+    }
+
+    int getPendingOperationBroadcastId() {
+        if (mPendingSourceToSwitch != null) {
+            return mPendingSourceToSwitch.getBroadcastId();
+        }
+        if (mPendingMetadata != null) {
+            return mPendingMetadata.getBroadcastId();
+        }
+        return LeAudioConstants.INVALID_BROADCAST_ID;
     }
 
     private void setCurrentBroadcastMetadata(
@@ -397,14 +412,22 @@ class BassClientStateMachine extends StateMachine {
     boolean isSyncedToTheSource(int sourceId) {
         BluetoothLeBroadcastReceiveState recvState = getBroadcastReceiveStateForSourceId(sourceId);
 
-        return recvState != null
-                && (recvState.getPaSyncState()
-                                == BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_SYNCHRONIZED
-                        || recvState.getBisSyncState().stream()
-                                .anyMatch(
-                                        bitmap -> {
-                                            return bitmap != 0;
-                                        }));
+        return recvState != null && (isPaSynced(recvState) || isBisSynced(recvState));
+    }
+
+    private static boolean isPaSynced(BluetoothLeBroadcastReceiveState recvState) {
+        return recvState.getPaSyncState()
+                == BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_SYNCHRONIZED;
+    }
+
+    private static boolean isBisSynced(BluetoothLeBroadcastReceiveState recvState) {
+        return recvState.getBisSyncState().stream()
+                .anyMatch(
+                        state ->
+                                state != BassConstants.BCAST_RCVR_STATE_BIS_SYNC_FAILED_SYNC_TO_BIG
+                                        && state
+                                                != BassConstants
+                                                        .BCAST_RCVR_STATE_BIS_SYNC_NOT_SYNC_TO_BIS);
     }
 
     private void resetBluetoothGatt() {
@@ -416,7 +439,7 @@ class BassClientStateMachine extends StateMachine {
     }
 
     private void broadcastReceiverState(BluetoothLeBroadcastReceiveState state, int sourceId) {
-        Log.d(TAG, "broadcastReceiverState: " + mDevice);
+        Log.v(TAG, "broadcastReceiverState: " + mDevice);
         mService.getCallbacks().notifyReceiveStateChanged(mDevice, sourceId, state);
     }
 
@@ -425,7 +448,6 @@ class BassClientStateMachine extends StateMachine {
         return IntStream.range(0, data.length).parallel().allMatch(i -> data[i] == 0);
     }
 
-    @SuppressLint("AndroidFrameworkRequiresPermission") // TODO: b/350563786
     private void processPASyncState(BluetoothLeBroadcastReceiveState recvState) {
         int serviceData = 0;
         if (recvState == null) {
@@ -451,8 +473,11 @@ class BassClientStateMachine extends StateMachine {
                                 + advHandle
                                 + ", serviceData: "
                                 + serviceData);
-                mPeriodicAdvertisingManager.transferSetInfo(
-                        mDevice, serviceData, advHandle, mLocalPeriodicAdvCallback);
+                final int sd = serviceData;
+                mScanController.post(
+                        () ->
+                                mScanController.transferSetInfo(
+                                        mDevice, sd, advHandle, mLocalPeriodicAdvCallback));
             } else {
                 int broadcastId = recvState.getBroadcastId();
                 PeriodicAdvertisementResult result =
@@ -471,7 +496,6 @@ class BassClientStateMachine extends StateMachine {
         }
     }
 
-    @SuppressLint("AndroidFrameworkRequiresPermission") // TODO: b/350563786
     private void initiatePaSyncTransfer(int syncHandle, int sourceId) {
         if (syncHandle != BassConstants.INVALID_SYNC_HANDLE
                 && sourceId != BassConstants.INVALID_SOURCE_ID) {
@@ -490,7 +514,8 @@ class BassClientStateMachine extends StateMachine {
                             + syncHandle
                             + ", serviceData: "
                             + serviceData);
-            mPeriodicAdvertisingManager.transferSync(mDevice, serviceData, syncHandle);
+            final int sd = serviceData;
+            mScanController.post(() -> mScanController.transferSync(mDevice, sd, syncHandle));
         } else {
             Log.e(
                     TAG,
@@ -505,14 +530,14 @@ class BassClientStateMachine extends StateMachine {
         int sourceId = recvState.getSourceId();
         BluetoothLeBroadcastMetadata metaData = getCurrentBroadcastMetadata(sourceId);
         if (metaData == null) {
-            Log.d(TAG, "No metadata for sourceId, skip logging");
+            Log.v(TAG, "No metadata for sourceId, skip logging");
             return;
         }
 
         int broadcastId = metaData.getBroadcastId();
         LeAudioBroadcastSyncStats syncStats = mBroadcastSyncStats.get(broadcastId);
         if (syncStats == null) {
-            Log.d(TAG, "No stats for sourceId, skip logging");
+            Log.v(TAG, "No stats for sourceId, skip logging");
             return;
         }
 
@@ -600,37 +625,25 @@ class BassClientStateMachine extends StateMachine {
     }
 
     private void checkAndUpdateBroadcastCode(BluetoothLeBroadcastReceiveState recvState) {
-        Log.d(TAG, "checkAndUpdateBroadcastCode");
+        Log.v(TAG, "checkAndUpdateBroadcastCode");
         // Whenever receive state indicated code requested, assistant should set the broadcast code
         // Valid code will be checked later in convertRecvStateToSetBroadcastCodeByteArray
         if (recvState.getBigEncryptionState()
                 == BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_CODE_REQUIRED) {
-            Log.d(TAG, "Update the Broadcast now");
-            if (!leaudioBroadcastSimplifySetBcastCode()) {
-                if (mSetBroadcastPINMetadata != null) {
-                    setCurrentBroadcastMetadata(recvState.getSourceId(), mSetBroadcastPINMetadata);
-                }
-                Message m = obtainMessage(BassClientStateMachine.SET_BCAST_CODE);
-                m.obj = recvState;
-                m.arg1 = ARGTYPE_RCVSTATE;
-                sendMessage(m);
-                mSetBroadcastCodePending = false;
-                mSetBroadcastPINMetadata = null;
-            } else {
-                Message m = obtainMessage(BassClientStateMachine.SET_BCAST_CODE);
-                m.obj = recvState;
-                sendMessage(m);
-            }
+            Log.i(TAG, "Update the Broadcast now");
+            Message m = obtainMessage(BassClientStateMachine.SET_BCAST_CODE);
+            m.obj = recvState;
+            sendMessage(m);
         }
     }
 
     private BluetoothLeBroadcastReceiveState parseBroadcastReceiverState(
             byte[] receiverState, int previousSourceId) {
-        Log.d(TAG, "parseBroadcastReceiverState: receiverState length: " + receiverState.length);
+        Log.v(TAG, "parseBroadcastReceiverState: receiverState length: " + receiverState.length);
 
         BluetoothLeBroadcastReceiveState recvState = null;
         if (receiverState.length == 0) {
-            byte[] emptyBluetoothDeviceAddress = Utils.getBytesFromAddress("00:00:00:00:00:00");
+            byte[] emptyBluetoothDeviceAddress = Util.getBytesFromAddress("00:00:00:00:00:00");
             if (previousSourceId != BassConstants.INVALID_SOURCE_ID) {
                 recvState =
                         new BluetoothLeBroadcastReceiveState(
@@ -650,9 +663,16 @@ class BassClientStateMachine extends StateMachine {
                                         new BluetoothLeAudioContentMetadata[0]) // subgroupMetadata
                                 );
             } else {
-                Log.d(TAG, "parseBroadcastReceiverState: unknown sourceId");
+                Log.v(TAG, "parseBroadcastReceiverState: unknown sourceId");
             }
         } else {
+            if (receiverState.length < BassConstants.BCAST_RCVR_STATE_BADCODE_START_IDX) {
+                Log.e(
+                        TAG,
+                        "parseBroadcastReceiverState: Invalid receiver state length: "
+                                + receiverState.length);
+                return null;
+            }
             byte sourceId = receiverState[BassConstants.BCAST_RCVR_STATE_SRC_ID_IDX];
             byte paSyncState = receiverState[BassConstants.BCAST_RCVR_STATE_PA_SYNC_IDX];
             byte bigEncryptionStatus = receiverState[BassConstants.BCAST_RCVR_STATE_ENC_STATUS_IDX];
@@ -660,6 +680,15 @@ class BassClientStateMachine extends StateMachine {
             int badBroadcastCodeLen = 0;
             if (bigEncryptionStatus
                     == BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_BAD_CODE) {
+                if (receiverState.length
+                        < BassConstants.BCAST_RCVR_STATE_BADCODE_START_IDX
+                                + BassConstants.BCAST_RCVR_STATE_BADCODE_SIZE) {
+                    Log.e(
+                            TAG,
+                            "parseBroadcastReceiverState: Invalid bad broadcast code length: "
+                                    + receiverState.length);
+                    return null;
+                }
                 badBroadcastCode = new byte[BassConstants.BCAST_RCVR_STATE_BADCODE_SIZE];
                 System.arraycopy(
                         receiverState,
@@ -669,6 +698,14 @@ class BassClientStateMachine extends StateMachine {
                         BassConstants.BCAST_RCVR_STATE_BADCODE_SIZE);
                 badBroadcastCodeLen = BassConstants.BCAST_RCVR_STATE_BADCODE_SIZE;
             }
+            if (receiverState.length
+                    <= BassConstants.BCAST_RCVR_STATE_BADCODE_START_IDX + badBroadcastCodeLen) {
+                Log.e(
+                        TAG,
+                        "parseBroadcastReceiverState: Invalid receiver state length for subgroups: "
+                                + receiverState.length);
+                return null;
+            }
             byte numSubGroups =
                     receiverState[
                             BassConstants.BCAST_RCVR_STATE_BADCODE_START_IDX + badBroadcastCodeLen];
@@ -676,6 +713,13 @@ class BassClientStateMachine extends StateMachine {
             ArrayList<BluetoothLeAudioContentMetadata> metadataList = new ArrayList<>();
             ArrayList<Long> bisSyncState = new ArrayList<>();
             for (int i = 0; i < numSubGroups; i++) {
+                if (receiverState.length <= offset + BassConstants.BCAST_RCVR_STATE_BIS_SYNC_SIZE) {
+                    Log.e(
+                            TAG,
+                            "parseBroadcastReceiverState: receiverState length is too short to "
+                                    + "contain bisSyncState and metaDataLength");
+                    return null;
+                }
                 byte[] bisSyncIndex = new byte[Long.BYTES];
                 System.arraycopy(
                         receiverState,
@@ -684,11 +728,18 @@ class BassClientStateMachine extends StateMachine {
                         0,
                         BassConstants.BCAST_RCVR_STATE_BIS_SYNC_SIZE);
                 offset += BassConstants.BCAST_RCVR_STATE_BIS_SYNC_SIZE;
-                bisSyncState.add((long) Utils.byteArrayToLong(bisSyncIndex));
+                bisSyncState.add((long) Util.byteArrayToLong(bisSyncIndex));
 
                 int metaDataLength = receiverState[offset++] & 0xFF;
+                if (receiverState.length < offset + metaDataLength) {
+                    Log.e(
+                            TAG,
+                            "parseBroadcastReceiverState: receiverState length is too short to "
+                                    + "contain metaData");
+                    return null;
+                }
                 if (metaDataLength > 0) {
-                    Log.d(TAG, "metadata of length: " + metaDataLength + "is available");
+                    Log.v(TAG, "metadata of length: " + metaDataLength + "is available");
                     byte[] metaData = new byte[metaDataLength];
                     System.arraycopy(receiverState, offset, metaData, 0, metaDataLength);
                     offset += metaDataLength;
@@ -704,7 +755,7 @@ class BassClientStateMachine extends StateMachine {
                     broadcastIdBytes,
                     0,
                     BROADCAST_SOURCE_ID_LENGTH);
-            int broadcastId = BassUtils.parseBroadcastId(broadcastIdBytes);
+            int broadcastId = LeAudioUtils.parseBroadcastId(broadcastIdBytes);
             byte[] sourceAddress = new byte[BassConstants.BCAST_RCVR_STATE_SRC_ADDR_SIZE];
             System.arraycopy(
                     receiverState,
@@ -714,8 +765,8 @@ class BassClientStateMachine extends StateMachine {
                     BassConstants.BCAST_RCVR_STATE_SRC_ADDR_SIZE);
             byte sourceAddressType =
                     receiverState[BassConstants.BCAST_RCVR_STATE_SRC_ADDR_TYPE_IDX];
-            Utils.reverse(sourceAddress);
-            String address = Utils.getAddressStringFromByte(sourceAddress);
+            Util.reverse(sourceAddress);
+            String address = Util.getAddressStringFromByte(sourceAddress);
             BluetoothDevice device = mAdapter.getRemoteLeDevice(address, sourceAddressType);
             byte sourceAdvSid = receiverState[BassConstants.BCAST_RCVR_STATE_SRC_ADV_SID_IDX];
             recvState =
@@ -783,7 +834,7 @@ class BassClientStateMachine extends StateMachine {
 
     private void processBroadcastReceiverState(
             byte[] receiverState, BluetoothGattCharacteristic characteristic) {
-        Log.d(
+        Log.v(
                 TAG,
                 "processBroadcastReceiverState: characteristic:"
                         + characteristic
@@ -810,12 +861,17 @@ class BassClientStateMachine extends StateMachine {
             return;
         }
 
-        Log.d(TAG, "processBroadcastReceiverState: Updated receiver state: " + recvState);
+        Log.v(
+                TAG,
+                "processBroadcastReceiverState: device="
+                        + mDevice
+                        + ", updated receiver state: "
+                        + recvState);
         mBluetoothLeBroadcastReceiveStates.put(characteristic.getInstanceId(), recvState);
         int sourceId = recvState.getSourceId();
 
         if (isSourceAbsent(prevRecvState) && isSourcePresent(recvState)) {
-            Log.d(TAG, "processBroadcastReceiverState: Source Addition");
+            Log.i(TAG, "processBroadcastReceiverState: Source Addition");
             removeMessages(CANCEL_PENDING_SOURCE_OPERATION);
             if ((mPendingMetadata != null)
                     && (mPendingMetadata.getBroadcastId() == recvState.getBroadcastId())) {
@@ -833,7 +889,7 @@ class BassClientStateMachine extends StateMachine {
             processPASyncState(recvState);
             processSyncStateChangeStats(recvState);
         } else if (isSourcePresent(prevRecvState) && isSourcePresent(recvState)) {
-            Log.d(TAG, "processBroadcastReceiverState: Source Update");
+            Log.i(TAG, "processBroadcastReceiverState: Source Update");
             removeMessages(CANCEL_PENDING_SOURCE_OPERATION);
             if ((mPendingMetadata != null)
                     && (mPendingMetadata.getBroadcastId() == recvState.getBroadcastId())) {
@@ -859,7 +915,7 @@ class BassClientStateMachine extends StateMachine {
             }
         } else if (isSourcePresent(prevRecvState) && isSourceAbsent(recvState)) {
             BluetoothDevice removedDevice = prevRecvState.getSourceDevice();
-            Log.d(TAG, "processBroadcastReceiverState: Source Removal " + removedDevice);
+            Log.i(TAG, "processBroadcastReceiverState: Source Removal " + removedDevice);
             BluetoothLeBroadcastMetadata metaData = getCurrentBroadcastMetadata(sourceId);
             if (metaData != null) {
                 logBroadcastSyncStatsWithStatus(
@@ -873,7 +929,7 @@ class BassClientStateMachine extends StateMachine {
                 mService.getCallbacks()
                         .notifySourceRemoved(
                                 mDevice, sourceId, BluetoothStatusCodes.REASON_LOCAL_STACK_REQUEST);
-                Log.d(TAG, "processBroadcastReceiverState: Source Switching");
+                Log.i(TAG, "processBroadcastReceiverState: Source Switching");
                 Message message = obtainMessage(ADD_BCAST_SOURCE);
                 message.obj = mPendingSourceToSwitch;
                 sendMessage(message);
@@ -884,7 +940,7 @@ class BassClientStateMachine extends StateMachine {
             } else {
                 if (mPendingOperation == UPDATE_BCAST_SOURCE
                         && hasPendingSourceOperation(prevRecvState.getBroadcastId())) {
-                    Log.d(
+                    Log.v(
                             TAG,
                             "processBroadcastReceiverState: Source removed by remote, clear pending"
                                     + " operations for this source");
@@ -908,14 +964,14 @@ class BassClientStateMachine extends StateMachine {
         @Override
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
             boolean isStateChanged = false;
-            Log.d(TAG, "onConnectionStateChange : Status=" + status + ", newState=" + newState);
+            Log.i(TAG, "onConnectionStateChange : Status=" + status + ", newState=" + newState);
             if (newState == STATE_CONNECTED && getConnectionState() != STATE_CONNECTED) {
                 isStateChanged = true;
                 Log.w(TAG, "BassClient Connected from Disconnected state: " + mDevice);
                 if (mService.okToConnect(mDevice)) {
-                    Log.d(TAG, "BassClient Connected to: " + mDevice);
+                    Log.i(TAG, "BassClient Connected to: " + mDevice);
                     if (mBluetoothGatt != null) {
-                        Log.d(
+                        Log.v(
                                 TAG,
                                 "Attempting to start service discovery:"
                                         + mBluetoothGatt.discoverServices());
@@ -933,7 +989,7 @@ class BassClientStateMachine extends StateMachine {
             } else if (newState == STATE_DISCONNECTED
                     && getConnectionState() != STATE_DISCONNECTED) {
                 isStateChanged = true;
-                Log.d(TAG, "Disconnected from Bass GATT server.");
+                Log.i(TAG, "Disconnected from Bass GATT server.");
             }
             if (isStateChanged) {
                 Message m = obtainMessage(CONNECTION_STATE_CHANGED);
@@ -944,7 +1000,7 @@ class BassClientStateMachine extends StateMachine {
 
         @Override
         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
-            Log.d(TAG, "onServicesDiscovered:" + status);
+            Log.i(TAG, "onServicesDiscovered:" + status);
             if (mDiscoveryInitiated) {
                 mDiscoveryInitiated = false;
                 if (status == BluetoothGatt.GATT_SUCCESS && mBluetoothGatt != null) {
@@ -960,7 +1016,7 @@ class BassClientStateMachine extends StateMachine {
                     mService.getCallbacks().notifyBassStateSetupFailed(mDevice);
                 }
             } else {
-                Log.d(TAG, "remote initiated callback");
+                Log.v(TAG, "remote initiated callback");
             }
         }
 
@@ -969,7 +1025,7 @@ class BassClientStateMachine extends StateMachine {
                 BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
             if (status == BluetoothGatt.GATT_SUCCESS
                     && characteristic.getUuid().equals(BassConstants.BASS_BCAST_RECEIVER_STATE)) {
-                Log.d(TAG, "onCharacteristicRead: BASS_BCAST_RECEIVER_STATE: status" + status);
+                Log.v(TAG, "onCharacteristicRead: BASS_BCAST_RECEIVER_STATE: status" + status);
                 if (characteristic.getValue() == null) {
                     Log.e(TAG, "Remote receiver state is NULL");
                     return;
@@ -991,7 +1047,7 @@ class BassClientStateMachine extends StateMachine {
             BluetoothGattDescriptor desc =
                     characteristic.getDescriptor(BassConstants.CLIENT_CHARACTERISTIC_CONFIG);
             if (mBluetoothGatt != null && desc != null) {
-                Log.d(TAG, "Setting the value for Desc");
+                Log.v(TAG, "Setting the value for Desc");
                 mBluetoothGatt.setCharacteristicNotification(characteristic, /* enable */ true);
                 desc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
                 mBluetoothGatt.writeDescriptor(desc);
@@ -1016,17 +1072,27 @@ class BassClientStateMachine extends StateMachine {
         @Override
         public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
             if (mMTUChangeRequested && mBluetoothGatt != null) {
-                acquireAllBassChars();
                 mMTUChangeRequested = false;
+                if (Flags.leaudioBassReadCharacteristicsAfterEncryption()) {
+                    boolean isEncrypted = mService.isEncrypted(mDevice);
+                    if (isEncrypted) {
+                        acquireAllBassChars();
+                    } else {
+                        mIsWaitingForEncryption = true;
+                        Log.i(TAG, "MTU changed, waiting for encryption");
+                    }
+                } else {
+                    acquireAllBassChars();
+                }
             } else {
-                Log.d(
+                Log.v(
                         TAG,
                         "onMtuChanged is remote initiated trigger, mBluetoothGatt:"
                                 + mBluetoothGatt);
             }
 
             if (status == BluetoothGatt.GATT_SUCCESS) {
-                Log.d(TAG, "mtu: " + mtu);
+                Log.i(TAG, "mtu: " + mtu);
                 mMaxSingleAttributeWriteValueLen = mtu - ATT_WRITE_CMD_HDR_LEN;
             } else {
                 Log.w(TAG, "onMtuChanged failed: " + status);
@@ -1056,7 +1122,25 @@ class BassClientStateMachine extends StateMachine {
     }
 
     /** Internal periodic Advertising manager callback */
-    private static final class PACallback extends PeriodicAdvertisingCallback {
+    private static final class PACallback extends IPeriodicAdvertisingCallback.Stub {
+        @Override
+        public void onSyncEstablished(
+                int unused1,
+                BluetoothDevice unused2,
+                int unused3,
+                int unused4,
+                int unused5,
+                int unused6) {}
+
+        @Override
+        public void onPeriodicAdvertisingReport(PeriodicAdvertisingReport unused1) {}
+
+        @Override
+        public void onSyncLost(int unused1) {}
+
+        @Override
+        public void onBigInfoAdvertisingReport(int unused1, boolean unused2) {}
+
         @Override
         public void onSyncTransferred(BluetoothDevice device, int status) {
             Log.i(TAG, "onSyncTransferred: device=" + device + ", status =" + status);
@@ -1069,7 +1153,6 @@ class BassClientStateMachine extends StateMachine {
      * @return {@code true} if it successfully connects to the GATT server.
      */
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
-    @SuppressLint("AndroidFrameworkRequiresPermission") // TODO: b/350563786
     public boolean connectGatt(Boolean autoConnect) {
         if (mGattCallback == null) {
             mGattCallback = new GattCallback();
@@ -1077,7 +1160,7 @@ class BassClientStateMachine extends StateMachine {
 
         mDevice.setAttributionSource(
                 (new AttributionSource.Builder(AttributionSource.myAttributionSource()))
-                        .setAttributionTag("BassClient")
+                        .setAttributionTag(BassUtils.ATTRIBUTION_TAG)
                         .build());
         BluetoothGatt gatt =
                 mDevice.connectGatt(
@@ -1099,26 +1182,25 @@ class BassClientStateMachine extends StateMachine {
 
     /** getAllSources */
     public List<BluetoothLeBroadcastReceiveState> getAllSources() {
-        List list = new ArrayList(mBluetoothLeBroadcastReceiveStates.values());
-        return list;
+        return new ArrayList<>(mBluetoothLeBroadcastReceiveStates.values());
     }
 
     void acquireAllBassChars() {
         clearCharsCache();
         BluetoothGattService service = null;
         if (mBluetoothGatt != null) {
-            Log.d(TAG, "getting Bass Service handle");
+            Log.v(TAG, "getting Bass Service handle");
             service = mBluetoothGatt.getService(BassConstants.BASS_UUID);
         }
         if (service == null) {
-            Log.d(TAG, "acquireAllBassChars: BASS service not found");
+            Log.i(TAG, "acquireAllBassChars: BASS service not found");
             return;
         }
-        Log.d(TAG, "found BASS_SERVICE");
+        Log.i(TAG, "found BASS_SERVICE");
         List<BluetoothGattCharacteristic> allChars = service.getCharacteristics();
         int numOfChars = allChars.size();
         mNumOfBroadcastReceiverStates = numOfChars - 1;
-        Log.d(TAG, "Total number of chars" + numOfChars);
+        Log.v(TAG, "Total number of chars: " + numOfChars);
         for (int i = 0; i < allChars.size(); i++) {
             if (allChars.get(i).getUuid().equals(BassConstants.BASS_BCAST_AUDIO_SCAN_CTRL_POINT)) {
                 int properties = allChars.get(i).getProperties();
@@ -1131,10 +1213,10 @@ class BassClientStateMachine extends StateMachine {
                                     + "properties!");
                 } else {
                     mBroadcastScanControlPoint = allChars.get(i);
-                    Log.d(TAG, "Index of ScanCtrlPoint:" + i);
+                    Log.v(TAG, "Index of ScanCtrlPoint:" + i);
                 }
             } else {
-                Log.d(TAG, "Reading " + i + "th ReceiverState");
+                Log.v(TAG, "Reading " + i + "th ReceiverState");
                 mBroadcastCharacteristics.add(allChars.get(i));
                 Message m = obtainMessage(READ_BASS_CHARACTERISTICS);
                 m.obj = allChars.get(i);
@@ -1167,18 +1249,19 @@ class BassClientStateMachine extends StateMachine {
         @Override
         public void enter() {
             mCurrentState = this;
-            Log.d(
+            Log.i(
                     TAG,
                     "Enter Disconnected("
                             + mDevice
                             + "): "
                             + messageWhatToString(getCurrentMessage().what));
             logAllBroadcastSyncStatsAndCleanup();
+            mIsWaitingForEncryption = false;
             clearCharsCache();
             mNextSourceId = 0;
             removeDeferredMessages(DISCONNECT);
             if (mLastConnectionState == -1) {
-                Log.d(TAG, "no Broadcast of initial profile state ");
+                Log.v(TAG, "no Broadcast of initial profile state ");
             } else {
                 broadcastConnectionState(mDevice, mLastConnectionState, STATE_DISCONNECTED);
                 if (mLastConnectionState != STATE_DISCONNECTED) {
@@ -1192,7 +1275,7 @@ class BassClientStateMachine extends StateMachine {
 
         @Override
         public void exit() {
-            Log.d(
+            Log.i(
                     TAG,
                     "Exit Disconnected("
                             + mDevice
@@ -1203,7 +1286,7 @@ class BassClientStateMachine extends StateMachine {
 
         @Override
         public boolean processMessage(Message message) {
-            Log.d(
+            Log.v(
                     TAG,
                     "Disconnected process message("
                             + mDevice
@@ -1211,9 +1294,9 @@ class BassClientStateMachine extends StateMachine {
                             + messageWhatToString(message.what));
             switch (message.what) {
                 case CONNECT -> {
-                    Log.d(TAG, "Connecting to " + mDevice);
+                    Log.i(TAG, "Connecting to " + mDevice);
                     if (mBluetoothGatt != null) {
-                        Log.d(TAG, "clear off, pending wl connection");
+                        Log.v(TAG, "clear off, pending wl connection");
                         mBluetoothGatt.disconnect();
                         mBluetoothGatt.close();
                         mBluetoothGatt = null;
@@ -1229,26 +1312,26 @@ class BassClientStateMachine extends StateMachine {
                     // Disconnect if there's an ongoing background connection
                     mAllowReconnect = false;
                     if (mBluetoothGatt != null) {
-                        Log.d(TAG, "Cancelling the background connection to " + mDevice);
+                        Log.i(TAG, "Cancelling the background connection to " + mDevice);
                         mBluetoothGatt.disconnect();
                         mBluetoothGatt.close();
                         mBluetoothGatt = null;
                     } else {
-                        Log.d(TAG, "Disconnected: DISCONNECT ignored: " + mDevice);
+                        Log.v(TAG, "Disconnected: DISCONNECT ignored: " + mDevice);
                     }
                 }
                 case CONNECTION_STATE_CHANGED -> {
                     int state = (int) message.obj;
                     Log.w(TAG, "connection state changed:" + state);
                     if (state == STATE_CONNECTED) {
-                        Log.d(TAG, "remote/wl connection");
+                        Log.v(TAG, "remote/wl connection");
                         transitionTo(mConnected);
                     } else {
                         Log.w(TAG, "Disconnected: Connection failed to " + mDevice);
                     }
                 }
                 default -> {
-                    Log.d(TAG, "DISCONNECTED: not handled message:" + message.what);
+                    Log.v(TAG, "DISCONNECTED: not handled message:" + message.what);
                     return NOT_HANDLED;
                 }
             }
@@ -1261,7 +1344,7 @@ class BassClientStateMachine extends StateMachine {
         @Override
         public void enter() {
             mCurrentState = this;
-            Log.d(
+            Log.i(
                     TAG,
                     "Enter Connecting("
                             + mDevice
@@ -1273,7 +1356,7 @@ class BassClientStateMachine extends StateMachine {
 
         @Override
         public void exit() {
-            Log.d(
+            Log.i(
                     TAG,
                     "Exit Connecting("
                             + mDevice
@@ -1292,7 +1375,7 @@ class BassClientStateMachine extends StateMachine {
                             + "): "
                             + messageWhatToString(message.what));
             switch (message.what) {
-                case CONNECT -> Log.d(TAG, "Already Connecting to " + mDevice);
+                case CONNECT -> Log.v(TAG, "Already Connecting to " + mDevice);
                 case DISCONNECT -> {
                     Log.w(TAG, "Connecting: DISCONNECT deferred: " + mDevice);
                     deferMessage(message);
@@ -1322,8 +1405,9 @@ class BassClientStateMachine extends StateMachine {
                     resetBluetoothGatt();
                     transitionTo(mDisconnected);
                 }
+                case ENCRYPTION_STATE_CHANGED -> deferMessage(message);
                 default -> {
-                    Log.d(TAG, "CONNECTING: not handled message:" + message.what);
+                    Log.v(TAG, "CONNECTING: not handled message:" + message.what);
                     return NOT_HANDLED;
                 }
             }
@@ -1359,8 +1443,8 @@ class BassClientStateMachine extends StateMachine {
         stream.write(metaData.getSourceAddressType());
 
         // Advertiser_Address
-        byte[] bcastSourceAddr = Utils.getBytesFromAddress(advSource.getAddress());
-        Utils.reverse(bcastSourceAddr);
+        byte[] bcastSourceAddr = Util.getBytesFromAddress(advSource.getAddress());
+        Util.reverse(bcastSourceAddr);
         stream.write(bcastSourceAddr, 0, 6);
 
         // Advertising_SID
@@ -1402,92 +1486,7 @@ class BassClientStateMachine extends StateMachine {
         }
 
         byte[] res = stream.toByteArray();
-        BassUtils.printByteArray(res);
-        return res;
-    }
-
-    private byte[] convertToUpdateSourceByteArray(
-            int sourceId, BluetoothLeBroadcastMetadata metaData, int paSync) {
-        BluetoothLeBroadcastReceiveState existingState =
-                getBroadcastReceiveStateForSourceId(sourceId);
-
-        if (existingState == null) {
-            Log.e(TAG, "Existing receive state must be known before update");
-            return null;
-        }
-
-        int numSubGroups =
-                (metaData != null)
-                        ? metaData.getSubgroups().size()
-                        : existingState.getNumSubgroups();
-
-        byte[] res =
-                new byte
-                        [UPDATE_SOURCE_FIXED_LENGTH
-                                + numSubGroups * UPDATE_SOURCE_SUBGROUP_FIXED_LENGTH];
-        int offset = 0;
-        // Opcode
-        res[offset++] = OPCODE_UPDATE_SOURCE;
-        // Source_ID
-        res[offset++] = (byte) sourceId;
-        // PA_Sync
-        if (paSync != BassConstants.INVALID_PA_SYNC_VALUE) {
-            res[offset++] = (byte) paSync;
-        } else if (existingState.getPaSyncState()
-                == BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_SYNCHRONIZED) {
-            res[offset++] = (byte) (0x01);
-        } else {
-            res[offset++] = (byte) 0x00;
-        }
-        // PA_Interval
-        res[offset++] = (byte) 0xFF;
-        res[offset++] = (byte) 0xFF;
-        // Num_Subgroups
-        res[offset++] = (byte) numSubGroups;
-
-        for (int i = 0; i < numSubGroups; i++) {
-            long bisIndexValue = BassConstants.BIS_SYNC_NO_PREFERENCE;
-            long currentBisIndexValue = BassConstants.BIS_SYNC_NO_PREFERENCE;
-            if (i < existingState.getBisSyncState().size()) {
-                currentBisIndexValue = existingState.getBisSyncState().get(i);
-            }
-
-            if (paSync == BassConstants.PA_SYNC_DO_NOT_SYNC) {
-                bisIndexValue = BassConstants.BIS_SYNC_DO_NOT_SYNC_TO_BIS;
-            } else if (metaData != null) {
-                bisIndexValue =
-                        getBisSyncFromChannelPreference(
-                                metaData.getSubgroups().get(i).getChannels());
-                // If updating metadata with paSync INVALID_PA_SYNC_VALUE
-                // Use bisIndexValue parsed from metadata channels
-                if (paSync == BassConstants.PA_SYNC_PAST_AVAILABLE
-                        || paSync == BassConstants.PA_SYNC_PAST_NOT_AVAILABLE) {
-                    // Let sink decide to which BIS sync if there is no channel preference
-                    if (bisIndexValue == BassConstants.BIS_SYNC_DO_NOT_SYNC_TO_BIS) {
-                        bisIndexValue = BassConstants.BIS_SYNC_NO_PREFERENCE;
-                    }
-                }
-            } else {
-                // Keep using BIS index from remote receive state
-                bisIndexValue = currentBisIndexValue;
-            }
-            Log.d(
-                    TAG,
-                    "UPDATE_BCAST_SOURCE: bisIndexValue from: "
-                            + currentBisIndexValue
-                            + " to: "
-                            + bisIndexValue);
-            // BIS_Sync
-            res[offset++] = (byte) (bisIndexValue & 0x00000000000000FFL);
-            res[offset++] = (byte) ((bisIndexValue & 0x000000000000FF00L) >>> 8);
-            res[offset++] = (byte) ((bisIndexValue & 0x0000000000FF0000L) >>> 16);
-            res[offset++] = (byte) ((bisIndexValue & 0x00000000FF000000L) >>> 24);
-            // Metadata_Length; On Modify source, don't update any Metadata
-            res[offset++] = 0;
-        }
-
-        Log.d(TAG, "UPDATE_BCAST_SOURCE in Bytes");
-        BassUtils.printByteArray(res);
+        Log.v(TAG, "BASS bytes dump, ADD_BCAST_SOURCE: " + BassUtils.byteArrayToHexString(res));
         return res;
     }
 
@@ -1572,8 +1571,7 @@ class BassClientStateMachine extends StateMachine {
             res[offset++] = 0;
         }
 
-        Log.d(TAG, "UPDATE_BCAST_SOURCE in Bytes");
-        BassUtils.printByteArray(res);
+        Log.v(TAG, "BASS bytes dump, UPDATE_BCAST_SOURCE: " + BassUtils.byteArrayToHexString(res));
         return res;
     }
 
@@ -1600,14 +1598,13 @@ class BassClientStateMachine extends StateMachine {
             Log.e(TAG, "actual PIN is null");
             return null;
         } else {
-            Log.d(TAG, "byte array broadcast Code:" + Arrays.toString(actualPIN));
-            Log.d(TAG, "pinLength:" + actualPIN.length);
+            Log.v(TAG, "byte array broadcast Code:" + Arrays.toString(actualPIN));
+            Log.v(TAG, "pinLength:" + actualPIN.length);
             // Broadcast_Code, Fill the PIN code in the Last Position
             // This effectively adds padding zeros to MSB positions when the broadcast code
             // is shorter than 16 octets, skip the first 2 bytes for opcode and source_id.
             System.arraycopy(actualPIN, 0, res, 2, actualPIN.length);
-            Log.d(TAG, "SET_BCAST_PIN in Bytes");
-            BassUtils.printByteArray(res);
+            Log.d(TAG, "BASS bytes dump, SET_BCAST_PIN: " + BassUtils.byteArrayToHexString(res));
         }
         return res;
     }
@@ -1644,7 +1641,7 @@ class BassClientStateMachine extends StateMachine {
         @Override
         public void enter() {
             mCurrentState = this;
-            Log.d(
+            Log.i(
                     TAG,
                     "Enter Connected("
                             + mDevice
@@ -1658,7 +1655,7 @@ class BassClientStateMachine extends StateMachine {
 
         @Override
         public void exit() {
-            Log.d(
+            Log.i(
                     TAG,
                     "Exit Connected("
                             + mDevice
@@ -1686,7 +1683,7 @@ class BassClientStateMachine extends StateMachine {
                 boolean hasChannelPreference,
                 BluetoothLeBroadcastMetadata metadata,
                 boolean setPendingRemove) {
-            Log.d(
+            Log.i(
                     TAG,
                     "handleSourceSynchronizationChange: sourceId: "
                             + sourceId
@@ -1716,13 +1713,6 @@ class BassClientStateMachine extends StateMachine {
                     setPendingRemove(sourceId, /* remove */ true);
                 }
 
-                if (!leaudioBroadcastSimplifySetBcastCode()) {
-                    if (metadata != null
-                            && metadata.isEncrypted()
-                            && metadata.getBroadcastCode() != null) {
-                        mSetBroadcastCodePending = true;
-                    }
-                }
                 mPendingMetadata = metadata;
                 transitionTo(mConnectedProcessing);
                 sendMessageDelayed(
@@ -1741,7 +1731,7 @@ class BassClientStateMachine extends StateMachine {
         }
 
         private void handleSourceRemove(int sourceId) {
-            Log.d(TAG, "Removing Broadcast source, sourceId: " + sourceId);
+            Log.i(TAG, "Removing Broadcast source, sourceId: " + sourceId);
             byte[] removeSourceInfo = new byte[2];
             removeSourceInfo[0] = OPCODE_REMOVE_SOURCE;
             removeSourceInfo[1] = (byte) sourceId;
@@ -1844,23 +1834,9 @@ class BassClientStateMachine extends StateMachine {
                     // Save pending source to be added once existing source got removed
                     mPendingSourceToSwitch = metaData;
                     // Remove the source first
-                    BluetoothLeBroadcastMetadata metaDataToUpdate =
-                            getCurrentBroadcastMetadata(sourceIdToRemove);
-                    if (!leaudioBisSyncControl()
-                            && metaDataToUpdate != null
-                            && isSyncedToTheSource(sourceIdToRemove)) {
-                        Log.d(TAG, "SWITCH_BCAST_SOURCE force source to lost PA sync");
-                        Message msg = obtainMessage(UPDATE_BCAST_SOURCE);
-                        msg.arg1 = sourceIdToRemove;
-                        msg.arg2 = BassConstants.PA_SYNC_DO_NOT_SYNC;
-                        msg.obj = metaDataToUpdate;
-                        /* Pending remove set. Remove source once not synchronized to PA */
-                        sendMessage(msg);
-                    } else {
-                        Message msg = obtainMessage(REMOVE_BCAST_SOURCE);
-                        msg.arg1 = sourceIdToRemove;
-                        sendMessage(msg);
-                    }
+                    Message msg = obtainMessage(REMOVE_BCAST_SOURCE);
+                    msg.arg1 = sourceIdToRemove;
+                    sendMessage(msg);
                 }
                 case ADD_BCAST_SOURCE -> {
                     metaData = (BluetoothLeBroadcastMetadata) message.obj;
@@ -1881,11 +1857,6 @@ class BassClientStateMachine extends StateMachine {
                         writeBassControlPoint(addSourceInfo);
                         mPendingOperation = message.what;
                         mPendingMetadata = metaData;
-                        if (!leaudioBroadcastSimplifySetBcastCode()) {
-                            if (metaData.isEncrypted() && (metaData.getBroadcastCode() != null)) {
-                                mSetBroadcastCodePending = true;
-                            }
-                        }
                         transitionTo(mConnectedProcessing);
                         sendMessageDelayed(
                                 GATT_TXN_TIMEOUT,
@@ -1909,89 +1880,23 @@ class BassClientStateMachine extends StateMachine {
                     }
                 }
                 case UPDATE_BCAST_SOURCE -> {
-                    if (leaudioBisSyncControl()) {
-                        boolean paSync = (message.arg2 & BassConstants.FLAG_SYNC_PA) != 0;
-                        boolean hasChannelPreference =
-                                (message.arg2 & BassConstants.FLAG_SYNC_BIS_CHANNEL_PREFERENCE)
-                                        != 0;
+                    boolean paSync = (message.arg2 & BassConstants.FLAG_SYNC_PA) != 0;
+                    boolean hasChannelPreference =
+                            (message.arg2 & BassConstants.FLAG_SYNC_BIS_CHANNEL_PREFERENCE) != 0;
 
-                        handleSourceSynchronizationChange(
-                                message.arg1,
-                                paSync,
-                                hasChannelPreference,
-                                (BluetoothLeBroadcastMetadata) message.obj,
-                                false /* setPendingRemove */);
-                    } else {
-                        metaData = (BluetoothLeBroadcastMetadata) message.obj;
-                        int sourceId = message.arg1;
-                        int paSync = message.arg2;
-                        Log.d(TAG, "Updating Broadcast source: " + metaData);
-                        // Convert the source from either metadata or remote receive state
-                        byte[] updateSourceInfo =
-                                convertToUpdateSourceByteArray(sourceId, metaData, paSync);
-                        if (updateSourceInfo == null) {
-                            Log.e(TAG, "update source: source Info is NULL");
-                            break;
-                        }
-                        if (mBluetoothGatt != null && mBroadcastScanControlPoint != null) {
-                            writeBassControlPoint(updateSourceInfo);
-                            mPendingOperation = message.what;
-                            mPendingSourceId = (byte) sourceId;
-                            if (paSync == BassConstants.PA_SYNC_DO_NOT_SYNC) {
-                                setPendingRemove(sourceId, /* remove */ true);
-                            }
-                            if (!leaudioBroadcastSimplifySetBcastCode()) {
-                                if (metaData != null
-                                        && metaData.isEncrypted()
-                                        && metaData.getBroadcastCode() != null) {
-                                    mSetBroadcastCodePending = true;
-                                }
-                            }
-                            mPendingMetadata = metaData;
-                            transitionTo(mConnectedProcessing);
-                            sendMessageDelayed(
-                                    GATT_TXN_TIMEOUT,
-                                    UPDATE_BCAST_SOURCE,
-                                    BassConstants.GATT_TXN_TIMEOUT_MS);
-                            // convertToUpdateSourceByteArray ensures receive state valid for
-                            // sourceId
-                            sendMessageDelayed(
-                                    CANCEL_PENDING_SOURCE_OPERATION,
-                                    getBroadcastReceiveStateForSourceId(sourceId).getBroadcastId(),
-                                    BassConstants.SOURCE_OPERATION_TIMEOUT_MS);
-                        } else {
-                            Log.e(TAG, "UPDATE_BCAST_SOURCE: no Bluetooth Gatt handle, Fatal");
-                            mService.getCallbacks()
-                                    .notifySourceModifyFailed(
-                                            mDevice, sourceId, BluetoothStatusCodes.ERROR_UNKNOWN);
-                        }
-                    }
+                    handleSourceSynchronizationChange(
+                            message.arg1,
+                            paSync,
+                            hasChannelPreference,
+                            (BluetoothLeBroadcastMetadata) message.obj,
+                            false /* setPendingRemove */);
                 }
                 case SET_BCAST_CODE -> {
-                    BluetoothLeBroadcastReceiveState recvState = null;
-                    if (!leaudioBroadcastSimplifySetBcastCode()) {
-                        int argType = message.arg1;
-                        mSetBroadcastCodePending = false;
-                        if (argType == ARGTYPE_METADATA) {
-                            mSetBroadcastPINMetadata = (BluetoothLeBroadcastMetadata) message.obj;
-                            mSetBroadcastCodePending = true;
-                        } else {
-                            recvState = (BluetoothLeBroadcastReceiveState) message.obj;
-                            if (!isItRightTimeToUpdateBroadcastPin(
-                                    (byte) recvState.getSourceId())) {
-                                mSetBroadcastCodePending = true;
-                            }
-                        }
-                        if (mSetBroadcastCodePending == true) {
-                            Log.d(TAG, "Ignore SET_BCAST now, but restore it for later");
-                            break;
-                        }
-                    } else {
-                        recvState = (BluetoothLeBroadcastReceiveState) message.obj;
-                        if (!isItRightTimeToUpdateBroadcastPin((byte) recvState.getSourceId())) {
-                            Log.d(TAG, "Ignore SET_BCAST now, but restore it for later");
-                            break;
-                        }
+                    BluetoothLeBroadcastReceiveState recvState =
+                            (BluetoothLeBroadcastReceiveState) message.obj;
+                    if (!isItRightTimeToUpdateBroadcastPin((byte) recvState.getSourceId())) {
+                        Log.d(TAG, "Ignore SET_BCAST now, but restore it for later");
+                        break;
                     }
                     byte[] setBroadcastPINcmd =
                             convertRecvStateToSetBroadcastCodeByteArray(recvState);
@@ -2011,59 +1916,22 @@ class BassClientStateMachine extends StateMachine {
                     }
                 }
                 case REMOVE_BCAST_SOURCE -> {
-                    if (leaudioBisSyncControl()) {
-                        int sourceId = message.arg1;
+                    int sourceId = message.arg1;
 
-                        /* In case of source being synced PA or BIS, synchronization needs to be
-                         * stopped prior.
-                         */
-                        if (isSyncedToTheSource(sourceId)) {
-                            handleSourceSynchronizationChange(
-                                    sourceId,
-                                    false, /* paSync */
-                                    false, /* hasChannelPreference */
-                                    null, /* metadata */
-                                    true /* setPendingRemove*/);
-                            break;
-                        }
-
-                        handleSourceRemove(sourceId);
-                    } else {
-                        byte sid = (byte) message.arg1;
-                        Log.d(TAG, "Removing Broadcast source, sourceId: " + sid);
-                        byte[] removeSourceInfo = new byte[2];
-                        removeSourceInfo[0] = OPCODE_REMOVE_SOURCE;
-                        removeSourceInfo[1] = sid;
-                        if (mBluetoothGatt != null && mBroadcastScanControlPoint != null) {
-                            if (isPendingRemove((int) sid)) {
-                                setPendingRemove((int) sid, /* remove */ false);
-                            }
-
-                            writeBassControlPoint(removeSourceInfo);
-                            mPendingOperation = message.what;
-                            mPendingSourceId = sid;
-                            transitionTo(mConnectedProcessing);
-                            sendMessageDelayed(
-                                    GATT_TXN_TIMEOUT,
-                                    REMOVE_BCAST_SOURCE,
-                                    BassConstants.GATT_TXN_TIMEOUT_MS);
-                        } else {
-                            Log.e(TAG, "REMOVE_BCAST_SOURCE: no Bluetooth Gatt handle, Fatal");
-                            mService.getCallbacks()
-                                    .notifySourceRemoveFailed(
-                                            mDevice, sid, BluetoothStatusCodes.ERROR_UNKNOWN);
-                            if (mPendingSourceToSwitch != null) {
-                                // Switching source failed
-                                // Need to notify add source failure for service to cleanup
-                                mService.getCallbacks()
-                                        .notifySourceAddFailed(
-                                                mDevice,
-                                                mPendingSourceToSwitch,
-                                                BluetoothStatusCodes.ERROR_UNKNOWN);
-                                mPendingSourceToSwitch = null;
-                            }
-                        }
+                    /* In case of source being synced PA or BIS, synchronization needs to be
+                     * stopped prior.
+                     */
+                    if (isSyncedToTheSource(sourceId)) {
+                        handleSourceSynchronizationChange(
+                                sourceId,
+                                false, /* paSync */
+                                false, /* hasChannelPreference */
+                                null, /* metadata */
+                                true /* setPendingRemove*/);
+                        break;
                     }
+
+                    handleSourceRemove(sourceId);
                 }
                 case CANCEL_PENDING_SOURCE_OPERATION -> {
                     int broadcastId = message.arg1;
@@ -2071,15 +1939,28 @@ class BassClientStateMachine extends StateMachine {
                 }
                 case INITIATE_PA_SYNC_TRANSFER -> {
                     int syncHandle = message.arg1;
-                    int sourceIdForPast = message.arg2;
-                    initiatePaSyncTransfer(syncHandle, sourceIdForPast);
+                    int sourceId = message.arg2;
+                    initiatePaSyncTransfer(syncHandle, sourceId);
                 }
                 case UPDATE_METADATA -> {
-                    int sourceIdForUpdateMetadata = message.arg1;
+                    int sourceId = message.arg1;
                     metaData = (BluetoothLeBroadcastMetadata) message.obj;
-                    setCurrentBroadcastMetadata(sourceIdForUpdateMetadata, metaData);
-                    updateMetadataWithReceiveStateIfBisSyncStateChanged(
-                            getBroadcastReceiveStateForSourceId(sourceIdForUpdateMetadata));
+                    setCurrentBroadcastMetadata(sourceId, metaData);
+                    BluetoothLeBroadcastReceiveState recvState =
+                            getBroadcastReceiveStateForSourceId(sourceId);
+                    updateMetadataWithReceiveStateIfBisSyncStateChanged(recvState);
+                }
+                case ENCRYPTION_STATE_CHANGED -> {
+                    boolean isEncrypted = (message.arg1 == BassConstants.ENCRYPTED);
+                    if (isEncrypted && mIsWaitingForEncryption) {
+                        Log.d(TAG, "Encrypted, acquiring BASS chars");
+                        acquireAllBassChars();
+                        mIsWaitingForEncryption = false;
+                    } else if (!isEncrypted) {
+                        Log.e(TAG, "Encryption failed, notify BASS state setup failed");
+                        mIsWaitingForEncryption = false;
+                        mService.getCallbacks().notifyBassStateSetupFailed(mDevice);
+                    }
                 }
                 default -> {
                     Log.d(TAG, "CONNECTED: not handled message:" + message.what);
@@ -2146,7 +2027,7 @@ class BassClientStateMachine extends StateMachine {
         @Override
         public void enter() {
             mCurrentState = this;
-            Log.d(
+            Log.i(
                     TAG,
                     "Enter ConnectedProcessing("
                             + mDevice
@@ -2161,7 +2042,7 @@ class BassClientStateMachine extends StateMachine {
                 mPendingMetadata = null;
             }
 
-            Log.d(
+            Log.i(
                     TAG,
                     "Exit ConnectedProcessing("
                             + mDevice
@@ -2171,7 +2052,7 @@ class BassClientStateMachine extends StateMachine {
 
         @Override
         public boolean processMessage(Message message) {
-            Log.d(
+            Log.v(
                     TAG,
                     "ConnectedProcessing process message("
                             + mDevice
@@ -2189,7 +2070,7 @@ class BassClientStateMachine extends StateMachine {
                         mBluetoothGatt = null;
                         transitionTo(mDisconnected);
                     } else {
-                        Log.d(TAG, "mBluetoothGatt is null");
+                        Log.v(TAG, "mBluetoothGatt is null");
                     }
                 }
                 case READ_BASS_CHARACTERISTICS -> {
@@ -2211,7 +2092,7 @@ class BassClientStateMachine extends StateMachine {
                 case GATT_TXN_PROCESSED -> {
                     removeMessages(GATT_TXN_TIMEOUT);
                     int status = (int) message.arg1;
-                    Log.d(TAG, "GATT transaction processed for" + mDevice);
+                    Log.i(TAG, "GATT transaction processed for" + mDevice);
                     if (status == BluetoothGatt.GATT_SUCCESS) {
                         sendPendingCallbacks(
                                 mPendingOperation, BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST);
@@ -2221,7 +2102,7 @@ class BassClientStateMachine extends StateMachine {
                     transitionTo(mConnected);
                 }
                 case GATT_TXN_TIMEOUT -> {
-                    Log.d(TAG, "GATT transaction timeout for" + mDevice);
+                    Log.w(TAG, "GATT transaction timeout for" + mDevice);
                     sendPendingCallbacks(mPendingOperation, BluetoothStatusCodes.ERROR_UNKNOWN);
                     mPendingOperation = -1;
                     mPendingSourceId = -1;
@@ -2234,12 +2115,13 @@ class BassClientStateMachine extends StateMachine {
                 case START_SCAN_OFFLOAD,
                         STOP_SCAN_OFFLOAD,
                         ADD_BCAST_SOURCE,
+                        UPDATE_BCAST_SOURCE,
                         SET_BCAST_CODE,
                         REMOVE_BCAST_SOURCE,
                         SWITCH_BCAST_SOURCE,
                         INITIATE_PA_SYNC_TRANSFER,
                         UPDATE_METADATA -> {
-                    Log.d(
+                    Log.v(
                             TAG,
                             "defer the message: "
                                     + messageWhatToString(message.what)
@@ -2250,6 +2132,7 @@ class BassClientStateMachine extends StateMachine {
                     int broadcastId = message.arg1;
                     cancelPendingSourceOperation(broadcastId);
                 }
+                case ENCRYPTION_STATE_CHANGED -> deferMessage(message);
                 default -> {
                     Log.d(TAG, "ConnectedProcessing: not handled message:" + message.what);
                     return NOT_HANDLED;
@@ -2260,9 +2143,9 @@ class BassClientStateMachine extends StateMachine {
     }
 
     void broadcastConnectionState(BluetoothDevice device, int fromState, int toState) {
-        Log.d(TAG, "broadcastConnectionState " + device + ": " + fromState + "->" + toState);
+        Log.i(TAG, "broadcastConnectionState " + device + ": " + fromState + "->" + toState);
         if (fromState == STATE_CONNECTED && toState == STATE_CONNECTED) {
-            Log.d(TAG, "CONNECTED->CONNECTED: Ignore");
+            Log.v(TAG, "CONNECTED->CONNECTED: Ignore");
             return;
         }
 
@@ -2278,7 +2161,7 @@ class BassClientStateMachine extends StateMachine {
                 .sendBroadcastMultiplePermissions(
                         intent,
                         new String[] {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED},
-                        Utils.getTempBroadcastOptions());
+                        Util.getTempBroadcastOptions());
     }
 
     int getConnectionState() {
@@ -2332,6 +2215,7 @@ class BassClientStateMachine extends StateMachine {
             case CANCEL_PENDING_SOURCE_OPERATION -> "CANCEL_PENDING_SOURCE_OPERATION";
             case INITIATE_PA_SYNC_TRANSFER -> "INITIATE_PA_SYNC_TRANSFER";
             case UPDATE_METADATA -> "UPDATE_METADATA";
+            case ENCRYPTION_STATE_CHANGED -> "ENCRYPTION_STATE_CHANGED";
             default -> Integer.toString(what);
         };
     }
@@ -2374,7 +2258,6 @@ class BassClientStateMachine extends StateMachine {
 
     /** Mockable wrapper of {@link BluetoothGatt}. */
     @VisibleForTesting
-    @SuppressLint("AndroidFrameworkRequiresPermission") // TODO: b/350563786
     public static class BluetoothGattTestableWrapper {
         public final BluetoothGatt mWrappedBluetoothGatt;
 

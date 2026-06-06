@@ -30,6 +30,7 @@
 
 extern const btgatt_client_interface_t btgattClientInterface;
 extern const btgatt_server_interface_t btgattServerInterface;
+extern const bt_le_connection_interface_t btLeConnectionInterface;
 
 BleScannerInterface* get_ble_scanner_instance();
 const btgatt_interface_t* btif_gatt_get_interface();

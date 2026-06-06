@@ -47,21 +47,19 @@ BUMBLE_SERVER_GRPC_PORT = 7999
 ROOTCANAL_PORT_CUTTLEFISH = 7300
 
 
-def main(grpc_port: int, rootcanal_port: int, transport: str, config: str) -> None:
+def main(grpc_port: int, rootcanal_port: int, transport: str, config: str, adb_serial: str) -> None:
     register_experimental_services()
     if '<rootcanal-port>' in transport:
         transport = transport.replace('<rootcanal-port>', str(rootcanal_port))
 
     bumble_config = retrieve_config(config)
     bumble_config.setdefault('transport', transport)
+    bumble_config['adb_serial'] = adb_serial
     device = PandoraDevice(bumble_config)
 
     server_config = Config()
     server_config.load_from_dict(bumble_config.get('server', {}))
 
-    logging.basicConfig(level=logging.DEBUG,
-                        format='%(asctime)s.%(msecs).03d %(levelname)-8s %(message)s',
-                        datefmt='%m-%d %H:%M:%S')
     asyncio.run(serve(device, config=server_config, port=grpc_port))
 
 
@@ -81,6 +79,7 @@ def args_parser() -> argparse.ArgumentParser:
                         default='tcp-client:127.0.0.1:<rootcanal-port>',
                         help='HCI transport (default: tcp-client:127.0.0.1:<rootcanal-port>)')
     parser.add_argument('--config', type=str, help='Bumble json configuration file')
+    parser.add_argument('--adb-serial', type=str, default='', help='ADB serial of the device')
 
     return parser
 
@@ -120,5 +119,8 @@ def retrieve_config(config: str) -> Dict[str, Any]:
 
 
 if __name__ == '__main__':
+    logging.basicConfig(level=logging.DEBUG,
+                        format='%(asctime)s.%(msecs).03d %(levelname)-8s %(message)s',
+                        datefmt='%m-%d %H:%M:%S')
     args = args_parser().parse_args()
     main(**vars(args))

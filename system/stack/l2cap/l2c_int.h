@@ -36,6 +36,7 @@
 #include "osi/include/alarm.h"
 #include "osi/include/fixed_queue.h"
 #include "osi/include/list.h"
+#include "stack/btm/btm_sec_int_types.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/hci_error_code.h"
@@ -188,6 +189,9 @@ typedef enum : uint16_t {
 #define LE_DYNAMIC_PSM_START 0x0080
 #define LE_DYNAMIC_PSM_END 0x00FF
 #define LE_DYNAMIC_PSM_RANGE (LE_DYNAMIC_PSM_END - LE_DYNAMIC_PSM_START + 1)
+#define LECOC_FIXED_PSM_SLOTS_DEFAULT 0x00
+#define LECOC_FIXED_PSM_RANGE_MIN 0x00
+#define LECOC_FIXED_PSM_RANGE_MAX 0x08
 
 /* Return values for l2cu_process_peer_cfg_req() */
 #define L2CAP_PEER_CFG_UNACCEPTABLE 0
@@ -282,11 +286,6 @@ struct tL2C_CCB {
   uint16_t remote_cid; /* Remote CID */
 
   alarm_t* l2c_ccb_timer; /* CCB Timer Entry */
-
-#if (L2CAP_CONFORMANCE_TESTING == TRUE)
-  alarm_t* pts_config_delay_timer; /* Used to delay sending CONFIGURATION_REQ to overcome PTS issue
-                                    */
-#endif
 
   tL2C_RCB* p_rcb; /* Registration CB for this Channel */
 
@@ -405,6 +404,8 @@ enum tCONN_UPDATE_MASK : uint8_t {
   L2C_BLE_AGGRESSIVE_INITIAL_PARAM = (1u << 4),
   /* Connection parameters are used for LE Audio subrate*/
   L2C_BLE_AUDIO_PARAM_SUBRATE = (1u << 5),
+  /* reset connection parameter for subrating*/
+  L2C_BLE_UPDATE_FOR_SUBRATE_RESET_PENDING = (1u << 6)
 };
 
 /* Define a link control block. There is one link control block between
@@ -439,7 +440,11 @@ public:
 
 private:
   tHCI_ROLE link_role_{HCI_ROLE_CENTRAL}; /* Central or peripheral */
+  uint16_t subrate_factor_;
+  uint16_t cont_num_;
   uint16_t conn_interval_;
+  uint16_t periph_latency_;
+  uint16_t supervision_tout_;
 
 public:
   tHCI_ROLE LinkRole() const { return link_role_; }
@@ -447,8 +452,16 @@ public:
   bool IsLinkRolePeripheral() const { return link_role_ == HCI_ROLE_PERIPHERAL; }
   void SetLinkRoleAsCentral() { link_role_ = HCI_ROLE_CENTRAL; }
   void SetLinkRoleAsPeripheral() { link_role_ = HCI_ROLE_PERIPHERAL; }
+  uint16_t SubrateFactor() { return subrate_factor_; }
+  void SetSubrateFactor(uint16_t subrate_factor) { subrate_factor_ = subrate_factor; }
+  uint16_t ContNumber() const { return cont_num_; }
+  void SetContNumber(uint16_t cont_num) { cont_num_ = cont_num; }
   uint16_t ConnInterval() const { return conn_interval_; }
   void SetConnInterval(uint16_t conn_interval) { conn_interval_ = conn_interval; }
+  uint16_t PeriphLatency() const { return periph_latency_; }
+  void SetPeriphLatency(uint16_t periph_latency) { periph_latency_ = periph_latency; }
+  uint16_t SupervisionTimeout() const { return supervision_tout_; }
+  void SetSupervisionTimeout(uint16_t supervision_tout) { supervision_tout_ = supervision_tout; }
 
   uint8_t signal_id;     /* Signalling channel id */
   uint8_t cur_echo_id;   /* Current id value for echo request */
@@ -479,6 +492,7 @@ public:
     }
   }
 
+  int triggered_le_acl_conn{0};
   bool w4_info_rsp;         /* true when info request is active */
   uint32_t peer_ext_fea;    /* Peer's extended features mask */
   list_t* link_xmit_data_q; /* Link transmit data buffer queue */
@@ -509,6 +523,10 @@ public:
     return false;
   }
 
+  bool rate_control_enabled = false;
+  bool is_rate_control_enabled() { return rate_control_enabled; }
+  void set_rate_control_enabled(bool enabled) { rate_control_enabled = enabled; }
+
   tL2C_CCB* p_fixed_ccbs[L2CAP_NUM_FIXED_CHNLS];
   std::vector<uint16_t> suspended;  // List of fixed channel CIDs which are suspended but not
                                     //  removed
@@ -527,7 +545,7 @@ public:
   uint16_t tx_data_len;            /* tx data length used in data length extension */
   fixed_queue_t* le_sec_pending_q;  // LE coc channels waiting for security check
                                     //   completion
-  uint8_t sec_act;
+  tBTM_SEC_ACTION sec_act;
 
   uint8_t conn_update_mask;
 
@@ -545,6 +563,7 @@ public:
 #define L2C_BLE_SUBRATE_REQ_DISABLE 0x1  // disable subrate req
 #define L2C_BLE_NEW_SUBRATE_PARAM 0x2    // new subrate req parameter to be set
 #define L2C_BLE_SUBRATE_REQ_PENDING 0x4  // waiting for subrate to be completed
+#define L2C_BLE_RESET_SUBRATE_PARAM 0x8  // reset subrate parameter because of timeout
 
   /* subrate req params */
   uint16_t subrate_min;
@@ -571,7 +590,7 @@ public:
   uint8_t pending_ecoc_conn_cnt;
 
   uint16_t pending_lead_cid;
-  tL2CAP_CONN pending_l2cap_result;
+  tL2CAP_LE_RESULT_CODE pending_l2cap_le_result;
 
   unsigned number_of_active_dynamic_channels() const {
     unsigned cnt = 0;
@@ -713,6 +732,7 @@ tL2C_LCB* l2cu_find_lcb_by_handle(uint16_t handle);
 bool l2cu_set_acl_priority(const RawAddress& bd_addr, tL2CAP_PRIORITY priority,
                            bool reset_after_rs);
 bool l2cu_set_acl_latency(const RawAddress& bd_addr, tL2CAP_LATENCY latency);
+bool l2cu_set_rate_control_enabled(const RawAddress& bd_addr, bool enabled);
 
 void l2cu_enqueue_ccb(tL2C_CCB* p_ccb);
 void l2cu_dequeue_ccb(tL2C_CCB* p_ccb);
@@ -774,8 +794,8 @@ void l2cu_no_dynamic_ccbs(tL2C_LCB* p_lcb);
 void l2cu_process_fixed_chnl_resp(tL2C_LCB* p_lcb);
 bool l2cu_is_ccb_active(tL2C_CCB* p_ccb);
 void l2cu_set_lcb_handle(tL2C_LCB& p_lcb, uint16_t handle);
-tL2CAP_CONN le_result_to_l2c_conn(tL2CAP_LE_RESULT_CODE result);
 void l2cu_update_outstanding_packets_lcb(tL2C_LCB* p_lcb, uint16_t num_sent);
+bool l2c_should_skip_ertm(const RawAddress& bd_addr);
 
 /* Functions provided for Broadcom Aware
  ***************************************
@@ -783,6 +803,7 @@ void l2cu_update_outstanding_packets_lcb(tL2C_LCB* p_lcb, uint16_t num_sent);
 
 tL2C_RCB* l2cu_allocate_rcb(uint16_t psm);
 tL2C_RCB* l2cu_find_rcb_by_psm(uint16_t psm);
+bool is_sdp_connection_limit_reached(const RawAddress& bd_addr);
 void l2cu_release_rcb(tL2C_RCB* p_rcb);
 void l2cu_release_ble_rcb(tL2C_RCB* p_rcb);
 tL2C_RCB* l2cu_allocate_ble_rcb(uint16_t psm);
@@ -814,6 +835,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
 void l2c_link_sec_comp(RawAddress p_bda, tBT_TRANSPORT transport, void* p_ref_data,
                        tBTM_STATUS status);
 void l2c_link_adjust_chnl_allocation(void);
+void l2cble_update_sec_act(const RawAddress& bd_addr, tBTM_SEC_ACTION sec_act);
 
 #if (L2CAP_CONFORMANCE_TESTING == TRUE)
 /* Used only for conformance testing */

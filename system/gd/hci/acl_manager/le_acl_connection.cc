@@ -16,6 +16,7 @@
 
 #include "hci/acl_manager/le_acl_connection.h"
 
+#include <base/functional/callback.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <com_android_bluetooth_flags.h>
@@ -35,6 +36,9 @@ public:
         connection_handle_(connection_handle) {}
   ~LeAclConnectionTracker() {
     log::assert_that(queued_callbacks_.empty(), "assert failed: queued_callbacks_.empty()");
+    if (client_callbacks_ != nullptr) {
+      client_callbacks_ = nullptr;
+    }
   }
   void RegisterCallbacks(LeConnectionManagementCallbacks* callbacks, os::Handler* handler) {
     client_handler_ = handler;
@@ -46,13 +50,22 @@ public:
     }
   }
 
-#define SAVE_OR_CALL(f, ...)                                                                     \
-  if (client_handler_ == nullptr) {                                                              \
-    queued_callbacks_.emplace_back(common::BindOnce(&LeConnectionManagementCallbacks::f,         \
-                                                    common::Unretained(this), __VA_ARGS__));     \
-  } else {                                                                                       \
-    client_handler_->Post(common::BindOnce(&LeConnectionManagementCallbacks::f,                  \
-                                           common::Unretained(client_callbacks_), __VA_ARGS__)); \
+#define SAVE_OR_CALL(f, ...)                                                                   \
+  if (client_handler_ == nullptr) {                                                            \
+    queued_callbacks_.emplace_back(common::BindOnce(&LeConnectionManagementCallbacks::f,       \
+                                                    common::Unretained(this), ##__VA_ARGS__)); \
+  } else {                                                                                     \
+    client_handler_->Post(common::BindOnce(                                                    \
+            [](LeConnectionManagementCallbacks** cb_ptr, base::OnceClosure task) {             \
+              if (*cb_ptr == nullptr) {                                                        \
+                log::warn("Dropping callback because connection is dead");                     \
+              } else {                                                                         \
+                std::move(task).Run();                                                         \
+              }                                                                                \
+            },                                                                                 \
+            &client_callbacks_,                                                                \
+            common::BindOnce(&LeConnectionManagementCallbacks::f,                              \
+                             common::Unretained(client_callbacks_), ##__VA_ARGS__)));          \
   }
 
   void OnConnectionUpdate(hci::ErrorCode hci_status, uint16_t conn_interval, uint16_t conn_latency,
@@ -66,8 +79,8 @@ public:
   }
 
   void OnDataLengthChange(uint16_t tx_octets, uint16_t tx_time, uint16_t rx_octets,
-                          uint16_t rx_time) override {
-    SAVE_OR_CALL(OnDataLengthChange, tx_octets, tx_time, rx_octets, rx_time)
+                          uint16_t rx_time, uint8_t phys) override {
+    SAVE_OR_CALL(OnDataLengthChange, tx_octets, tx_time, rx_octets, rx_time, phys)
   }
 
   void OnReadRemoteVersionInformationComplete(hci::ErrorCode hci_status, uint8_t lmp_version,
@@ -99,7 +112,7 @@ public:
   LeAclConnectionInterface* le_acl_connection_interface_;
   os::Handler* client_handler_ = nullptr;
   LeConnectionManagementCallbacks* client_callbacks_ = nullptr;
-  std::list<common::OnceClosure> queued_callbacks_;
+  std::list<base::OnceClosure> queued_callbacks_;
   const uint16_t connection_handle_;
 };
 
@@ -114,7 +127,10 @@ struct LeAclConnection::impl {
     invalidate_callbacks_ = std::move(invalidate_callbacks);
     return &tracker;
   }
-  void ClearEventCallbacks() { invalidate_callbacks_ = nullptr; }
+  void ClearEventCallbacks() {
+    invalidate_callbacks_ = nullptr;
+    tracker.queued_callbacks_.clear();
+  }
   void PutEventCallbacks() {
     if (invalidate_callbacks_) {
       invalidate_callbacks_(tracker.connection_handle_);
@@ -187,11 +203,9 @@ void LeAclConnection::RegisterCallbacks(LeConnectionManagementCallbacks* callbac
 }
 
 void LeAclConnection::Disconnect(DisconnectReason reason) {
-  if (com::android::bluetooth::flags::dont_send_hci_disconnect_repeatedly()) {
-    if (is_disconnecting_) {
-      log::info("Already disconnecting {}", remote_address_);
-      return;
-    }
+  if (is_disconnecting_) {
+    log::info("Already disconnecting {}", remote_address_);
+    return;
   }
 
   is_disconnecting_ = true;
@@ -218,6 +232,10 @@ void LeAclConnection::OnLeSubrateRequestStatus(CommandStatusView status) {
   auto hci_status = subrate_request_status.GetStatus();
   if (hci_status != ErrorCode::SUCCESS) {
     log::info("LeSubrateRequest status {}", ErrorCodeText(hci_status));
+    if (hci_status == ErrorCode::UNKNOWN_CONNECTION) {
+      log::warn("Link has not existed");
+      return;
+    }
     pimpl_->tracker.OnLeSubrateChange(hci_status, 0, 0, 0, 0);
   }
 }
@@ -238,6 +256,21 @@ LeConnectionManagementCallbacks* LeAclConnection::GetEventCallbacks(
   return pimpl_->GetEventCallbacks(std::move(invalidate_callbacks));
 }
 
+void LeAclConnection::OnLeConnectionUpdateStatus(CommandStatusView status) {
+  auto connection_update_status = LeConnectionUpdateStatusView::Create(status);
+  log::assert_that(connection_update_status.IsValid(),
+                   "assert failed: connection_update_status.IsValid()");
+  auto hci_status = connection_update_status.GetStatus();
+  if (hci_status != ErrorCode::SUCCESS) {
+    log::info("LeConnectionUpdate status {}", ErrorCodeText(hci_status));
+    if (hci_status == ErrorCode::UNKNOWN_CONNECTION) {
+      log::warn("Link has not existed");
+      return;
+    }
+    pimpl_->tracker.OnConnectionUpdate(hci_status, 0, 0, 0);
+  }
+}
+
 bool LeAclConnection::LeConnectionUpdate(uint16_t conn_interval_min, uint16_t conn_interval_max,
                                          uint16_t conn_latency, uint16_t supervision_timeout,
                                          uint16_t min_ce_length, uint16_t max_ce_length) {
@@ -250,7 +283,8 @@ bool LeAclConnection::LeConnectionUpdate(uint16_t conn_interval_min, uint16_t co
           LeConnectionUpdateBuilder::Create(handle_, conn_interval_min, conn_interval_max,
                                             conn_latency, supervision_timeout, min_ce_length,
                                             max_ce_length),
-          pimpl_->tracker.client_handler_->BindOnce(check_status<LeConnectionUpdateStatusView>));
+          pimpl_->tracker.client_handler_->BindOnceOn(
+              this, &LeAclConnection::OnLeConnectionUpdateStatus));
   return true;
 }
 

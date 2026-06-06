@@ -832,7 +832,10 @@ fn convert_floss_conf(filename: &str) {
                     let new_val = match key.apply_action(v.unwrap_or_default()) {
                         Ok(val) => val,
                         Err(err) => {
-                            warn!("Error converting Floss to Bluez key for adapter {}, device {}, key {}: {}", adapter_addr, device_addr, k, err);
+                            warn!(
+                                "Error converting Floss to Bluez key for adapter {}, device {}, key {}: {}",
+                                adapter_addr, device_addr, k, err
+                            );
                             continue;
                         }
                     };
@@ -850,7 +853,10 @@ fn convert_floss_conf(filename: &str) {
                     let new_val = match key.apply_action(v.unwrap_or_default()) {
                         Ok(val) => val,
                         Err(err) => {
-                            warn!("Error converting Floss to Bluez key for adapter {}, device {}, key {}: {}", adapter_addr, device_addr, k, err);
+                            warn!(
+                                "Error converting Floss to Bluez key for adapter {}, device {}, key {}: {}",
+                                adapter_addr, device_addr, k, err
+                            );
                             continue;
                         }
                     };
@@ -868,7 +874,10 @@ fn convert_floss_conf(filename: &str) {
         match fs::create_dir_all(path.clone()) {
             Ok(_) => (),
             Err(err) => {
-                error!("Error creating dirs during Floss to BlueZ device migration for adapter{}, device {}: {}", adapter_addr, device_addr, err);
+                error!(
+                    "Error creating dirs during Floss to BlueZ device migration for adapter{}, device {}: {}",
+                    adapter_addr, device_addr, err
+                );
             }
         }
         // Write info file
@@ -886,13 +895,13 @@ fn convert_floss_conf(filename: &str) {
             let pathbuf = entry.unwrap_or_default();
             let addrs = pathbuf.to_str().unwrap_or_default().split('/').collect::<Vec<&str>>();
             let device_addr: String = addrs[addrs.len() - 1].into();
-            if !devices.contains(&device_addr.to_lowercase()) {
-                if let Err(err) = fs::remove_dir_all(pathbuf) {
-                    warn!(
-                        "Error removing {} during Floss to BlueZ device migration: {}",
-                        device_addr, err
-                    );
-                }
+            if !devices.contains(&device_addr.to_lowercase())
+                && let Err(err) = fs::remove_dir_all(pathbuf)
+            {
+                warn!(
+                    "Error removing {} during Floss to BlueZ device migration: {}",
+                    device_addr, err
+                );
             }
         }
     }
@@ -1186,7 +1195,9 @@ mod tests {
         assert_eq!(conf.get(test_addr, "HidAttrMask"), Some(String::from("0")));
         assert_eq!(
             conf.get(test_addr, "HidDescriptor"),
-            Some(String::from("05010906a1018501050719e029e7150025017501950881029505050819012905910295017503910195067508150026a400050719002aa4008100c005010902a10185020901a1009510750115002501050919012910810205011601f826ff07750c95020930093181061581257f75089501093881069501050c0a38028106c0c0050c0901a1018503751095021501268c0219012a8c028160c00643ff0a0202a101851175089513150026ff000902810009029100c0"))
+            Some(String::from(
+                "05010906a1018501050719e029e7150025017501950881029505050819012905910295017503910195067508150026a400050719002aa4008100c005010902a10185020901a1009510750115002501050919012910810205011601f826ff07750c95020930093181061581257f75089501093881069501050c0a38028106c0c0050c0901a1018503751095021501268c0219012a8c028160c00643ff0a0202a101851175089513150026ff000902810009029100c0"
+            ))
         );
         assert_eq!(conf.get(test_addr, "HidVersion"), Some(String::from("273")));
         assert_eq!(conf.get(test_addr, "HidCountryCode"), Some(String::from("3")));

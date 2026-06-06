@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Дазваляе прыкладанням атрымліваць доступ да менеджэра BluetoothShare і выкарыстоўваць яго для перадачы файлаў."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Уносьце ў белы спіс прылады з Bluetooth."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Дазваляе праграме часова ўносіць у белы спіс прылады з Bluetooth, дазваляючы ім адпраўляць файлы на гэтую прыладу без пацвярджэння карыстальніка."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Дазволіць апавяшчэнні для запуску рэзервовага капіравання па Bluetooth."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Праграма Bluetooth зможа прымаць апавяшчэнні для запуску рэзервовага капіравання даных налад"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Невядомая прылада"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Невядомы"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Адкрыць"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Выдаліць са спісу"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Ачысціць"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Цяпер іграе"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Аўдыя праз Bluetooth"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Зараз іграе"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Значок праграмы"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Bluetooth-аўдыя адключана"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetooth-аўдыя"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Немагчыма перадаць файлы, большыя за 4 ГБ"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Падключыцца да Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"У рэжыме палёту Bluetooth уключаны"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Функцыя Bluetooth зноў уключана"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Вы можаце змяніць гэта ў любы час у Наладах"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Аўтаматычнае змяненне стану Bluetooth"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Даступная аўдыяплынь \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\""</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Каб пачаць праслухоўванне, падключыце прыладу LE Audio"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Слухайце аўдыяплынь \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\" на прыладзе \"<xliff:g id="DEVICE_NAME">%2$s</xliff:g>\""</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Адкрыйце спіс даступных аўдыяплыней"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Выберыце аўдыяплынь для праслухоўвання на прыладзе \"<xliff:g id="DEVICE_NAME">%1$s</xliff:g>\""</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Падключыцца"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Не ўдалося падключыцца да аўдыяплыні \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\" на прыладзе \"<xliff:g id="DEVICE_NAME">%2$s</xliff:g>\"."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Аўдыяплынь адключана з-за нізкага ўзроўню сігналу"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"Паблізу"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Невядомая плынь"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"прылады"</string>
 </resources>

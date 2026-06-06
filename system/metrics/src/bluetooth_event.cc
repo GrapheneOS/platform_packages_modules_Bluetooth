@@ -20,6 +20,7 @@
 #include "bta/include/bta_ag_api.h"
 #include "bta/include/bta_av_api.h"
 #include "bta/include/bta_hfp_api.h"
+#include "bta/include/bta_sec_api.h"
 #include "main/shim/helpers.h"
 #include "stack/include/avdt_api.h"
 #include "stack/include/btm_api_types.h"
@@ -376,41 +377,41 @@ State MapAgOpenStatusToState(tBTA_AG_STATUS status) {
 
 static State MapL2capResultToState(tL2CAP_CONN l2cap_result) {
   switch (l2cap_result) {
-    case tL2CAP_CONN::L2CAP_CONN_OK:
+    case tL2CAP_CONN::OK:
       return State::L2CAP_CONN_STATUS_OK;
-    case tL2CAP_CONN::L2CAP_CONN_PENDING:
+    case tL2CAP_CONN::PENDING:
       return State::L2CAP_CONN_STATUS_PENDING;
-    case tL2CAP_CONN::L2CAP_CONN_NO_PSM:
+    case tL2CAP_CONN::NO_PSM:
       return State::L2CAP_CONN_STATUS_NO_PSM;
-    case tL2CAP_CONN::L2CAP_CONN_SECURITY_BLOCK:
+    case tL2CAP_CONN::SECURITY_BLOCK:
       return State::L2CAP_CONN_STATUS_SECURITY_BLOCK;
-    case tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES:
+    case tL2CAP_CONN::NO_RESOURCES:
       return State::L2CAP_CONN_STATUS_NO_RESOURCES;
-    case tL2CAP_CONN::L2CAP_CONN_TIMEOUT:
+    case tL2CAP_CONN::TIMEOUT:
       return State::L2CAP_CONN_STATUS_TIMEOUT;
-    case tL2CAP_CONN::L2CAP_CONN_OTHER_ERROR:
+    case tL2CAP_CONN::OTHER_ERROR:
       return State::L2CAP_CONN_STATUS_OTHER_ERROR;
-    case tL2CAP_CONN::L2CAP_CONN_ACL_CONNECTION_FAILED:
+    case tL2CAP_CONN::ACL_CONNECTION_FAILED:
       return State::L2CAP_CONN_STATUS_ACL_CONNECTION_FAILED;
-    case tL2CAP_CONN::L2CAP_CONN_CLIENT_SECURITY_CLEARANCE_FAILED:
+    case tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED:
       return State::L2CAP_CONN_STATUS_CLIENT_SECURITY_CLEARANCE_FAILED;
-    case tL2CAP_CONN::L2CAP_CONN_NO_LINK:
+    case tL2CAP_CONN::NO_LINK:
       return State::L2CAP_CONN_STATUS_NO_LINK;
-    case tL2CAP_CONN::L2CAP_CONN_INSUFFICIENT_AUTHENTICATION:
+    case tL2CAP_CONN::INSUFFICIENT_AUTHENTICATION:
       return State::L2CAP_CONN_STATUS_INSUFFICIENT_AUTHENTICATION;
-    case tL2CAP_CONN::L2CAP_CONN_INSUFFICIENT_AUTHORIZATION:
+    case tL2CAP_CONN::INSUFFICIENT_AUTHORIZATION:
       return State::L2CAP_CONN_STATUS_INSUFFICIENT_AUTHORIZATION;
-    case tL2CAP_CONN::L2CAP_CONN_INSUFFICIENT_ENCRYP_KEY_SIZE:
+    case tL2CAP_CONN::INSUFFICIENT_ENCRYP_KEY_SIZE:
       return State::L2CAP_CONN_STATUS_INSUFFICIENT_ENCRYP_KEY_SIZE;
-    case tL2CAP_CONN::L2CAP_CONN_INSUFFICIENT_ENCRYP:
+    case tL2CAP_CONN::INSUFFICIENT_ENCRYP:
       return State::L2CAP_CONN_STATUS_INSUFFICIENT_ENCRYP;
-    case tL2CAP_CONN::L2CAP_CONN_INVALID_SOURCE_CID:
+    case tL2CAP_CONN::INVALID_SOURCE_CID:
       return State::L2CAP_CONN_STATUS_INVALID_SOURCE_CID;
-    case tL2CAP_CONN::L2CAP_CONN_SOURCE_CID_ALREADY_ALLOCATED:
+    case tL2CAP_CONN::SOURCE_CID_ALREADY_ALLOCATED:
       return State::L2CAP_CONN_STATUS_SOURCE_CID_ALREADY_ALLOCATED;
-    case tL2CAP_CONN::L2CAP_CONN_UNACCEPTABLE_PARAMETERS:
+    case tL2CAP_CONN::UNACCEPTABLE_PARAMETERS:
       return State::L2CAP_CONN_STATUS_UNACCEPTABLE_PARAMETERS;
-    case tL2CAP_CONN::L2CAP_CONN_INVALID_PARAMETERS:
+    case tL2CAP_CONN::INVALID_PARAMETERS:
       return State::L2CAP_CONN_STATUS_INVALID_PARAMETERS;
     default:
       return State::L2CAP_CONN_STATUS_UNKNOWN_ERROR;
@@ -446,6 +447,107 @@ static State MapAdditionalAvdtpErrorToState(uint16_t err_code) {
       return State::AVDT_STATUS_ERR_TIMEOUT;
     default:
       return State::AVDTP_STATUS_UNKNOWN_ERROR;
+  }
+}
+
+static State MapBtsockErrorToState(btsock_error_code_t error_code) {
+  switch (error_code) {
+    case BTSOCK_ERROR_NONE:
+      return State::SOCKET_CLOSED;
+    case BTSOCK_ERROR_CLIENT_INIT_FAILURE:
+      return State::SOCKET_CLIENT_INIT_FAILURE;
+    case BTSOCK_ERROR_CONNECTION_FAILURE:
+      return State::SOCKET_CONNECTION_FAILURE;
+    case BTSOCK_ERROR_OPEN_FAILURE:
+      return State::SOCKET_OPEN_FAILURE;
+    case BTSOCK_ERROR_OFFLOAD_SERVER_NOT_ACCEPTING:
+      return State::SOCKET_OFFLOAD_SERVER_NOT_ACCEPTING;
+    case BTSOCK_ERROR_OFFLOAD_HAL_OPEN_FAILURE:
+      return State::SOCKET_OFFLOAD_HAL_OPEN_FAILURE;
+    case BTSOCK_ERROR_SEND_TO_APP_FAILURE:
+      return State::SOCKET_SEND_TO_APP_FAILURE;
+    case BTSOCK_ERROR_RECEIVE_DATA_FAILURE:
+      return State::SOCKET_RECEIVE_DATA_FAILURE;
+    case BTSOCK_ERROR_READ_SIGNALED_FAILURE:
+      return State::SOCKET_READ_SIGNALED_FAILURE;
+    case BTSOCK_ERROR_WRITE_SIGNALED_FAILURE:
+      return State::SOCKET_WRITE_SIGNALED_FAILURE;
+    case BTSOCK_ERROR_SEND_SCN_FAILURE:
+      return State::SOCKET_SEND_SCN_FAILURE;
+    case BTSOCK_ERROR_SCN_ALLOCATION_FAILURE:
+      return State::SOCKET_SCN_ALLOCATION_FAILURE;
+    case BTSOCK_ERROR_SDP_DISCOVERY_FAILURE:
+      return State::SOCKET_SDP_DISCOVERY_FAILURE;
+    default:
+      return State::STATE_UNKNOWN;
+  }
+}
+
+static State MapPortResultToState(tPORT_RESULT result) {
+  switch (result) {
+    case PORT_SUCCESS:
+      return State::SUCCESS;
+    case PORT_ALREADY_OPENED:
+      return State::PORT_STATUS_ALREADY_OPENED;
+    case PORT_CMD_PENDING:
+      return State::PORT_STATUS_CMD_PENDING;
+    case PORT_APP_NOT_REGISTERED:
+      return State::PORT_STATUS_APP_NOT_REGISTERED;
+    case PORT_NO_MEM:
+      return State::PORT_STATUS_NO_MEM;
+    case PORT_NO_RESOURCES:
+      return State::PORT_STATUS_NO_RESOURCES;
+    case PORT_BAD_BD_ADDR:
+      return State::PORT_STATUS_BAD_BD_ADDR;
+    case PORT_BAD_HANDLE:
+      return State::PORT_STATUS_BAD_HANDLE;
+    case PORT_NOT_OPENED:
+      return State::PORT_STATUS_NOT_OPENED;
+    case PORT_LINE_ERR:
+      return State::PORT_STATUS_LINE_ERR;
+    case PORT_START_FAILED:
+      return State::PORT_STATUS_START_FAILED;
+    case PORT_PAR_NEG_FAILED:
+      return State::PORT_STATUS_PAR_NEG_FAILED;
+    case PORT_PORT_NEG_FAILED:
+      return State::PORT_STATUS_PORT_NEG_FAILED;
+    case PORT_SEC_FAILED:
+      return State::PORT_STATUS_SEC_FAILED;
+    case PORT_PEER_CONNECTION_FAILED:
+      return State::PORT_STATUS_PEER_CONNECTION_FAILED;
+    case PORT_PEER_FAILED:
+      return State::PORT_STATUS_PEER_FAILED;
+    case PORT_PEER_TIMEOUT:
+      return State::PORT_STATUS_PEER_TIMEOUT;
+    case PORT_CLOSED:
+      return State::PORT_STATUS_CLOSED;
+    case PORT_TX_FULL:
+      return State::PORT_STATUS_TX_FULL;
+    case PORT_LOCAL_CLOSED:
+      return State::PORT_STATUS_LOCAL_CLOSED;
+    case PORT_LOCAL_TIMEOUT:
+      return State::PORT_STATUS_LOCAL_TIMEOUT;
+    case PORT_TX_QUEUE_DISABLED:
+      return State::PORT_STATUS_TX_QUEUE_DISABLED;
+    case PORT_INVALID_SCN:
+      return State::PORT_STATUS_INVALID_SCN;
+    default:
+      return State::STATE_UNKNOWN;
+  }
+}
+
+static State MapPairingTypeToState(PairingAlgorithm algorithm, bool is_le) {
+  switch (algorithm) {
+    case PairingAlgorithm::SC:
+      return is_le ? State::LE_SECURE_CONNECTIONS : State::BREDR_SECURE_CONNECTIONS;
+    case PairingAlgorithm::SSP:
+      return State::BREDR_SSP;
+    case PairingAlgorithm::BREDR_LEGACY:
+      return State::BREDR_LEGACY;
+    case PairingAlgorithm::LE_LEGACY:
+      return State::LE_LEGACY;
+    default:
+      return State::STATE_UNKNOWN;
   }
 }
 
@@ -512,6 +614,10 @@ void LogLePairingFail(const RawAddress& address, uint8_t failure_reason, bool is
   LogBluetoothEvent(address,
                     is_outgoing ? EventType::SMP_PAIRING_OUTGOING : EventType::SMP_PAIRING_INCOMING,
                     MapSmpStatusCodeToState(static_cast<tSMP_STATUS>(failure_reason)));
+}
+
+void LogPairingType(const RawAddress& address, PairingAlgorithm pairing_type, bool is_le) {
+  LogBluetoothEvent(address, EventType::PAIRING_TYPE, MapPairingTypeToState(pairing_type, is_le));
 }
 
 void LogMetricLeConnectionStatus(hci::Address address, bool is_connect, hci::ErrorCode reason) {
@@ -649,6 +755,54 @@ void LogAvdtpCloseResponseSendEvent(hci::Address address) {
 void LogA2dpBtifAvStateChangeEvent(hci::Address address, uint8_t result) {
   LogBluetoothEvent(address, EventType::A2DP_BTIF_AV_STATE_CHANGE_EVT,
                     bluetooth::metrics::MapBtaAvResultToState(result));
+}
+
+void LogRfcommNativeStartEvent(hci::Address address, EventType event, int uid) {
+  LogBluetoothEvent(address, event, State::START, uid);
+}
+
+void LogRfcommNativeConnectionCompleteEvent(hci::Address address, EventType event, bool is_client,
+                                            int uid) {
+  LogBluetoothEvent(address, event, is_client ? State::SUCCESS_CONNECT : State::SUCCESS_ACCEPT,
+                    uid);
+}
+
+void LogRfcommNativeDisconnectionEvent(hci::Address address, EventType event, int uid) {
+  LogBluetoothEvent(address, event, State::STATE_DISCONNECTED, uid);
+}
+
+void LogRfcommSocketDisconnectionEvent(hci::Address address, int uid,
+                                       btsock_error_code_t error_code) {
+  LogBluetoothEvent(address, EventType::RFCOMM_SOCKET_DISCONNECTION,
+                    MapBtsockErrorToState(error_code), uid);
+}
+
+void LogRfcommPortFailureEvent(hci::Address address, EventType event, int uid,
+                               tPORT_RESULT result) {
+  LogBluetoothEvent(address, event, MapPortResultToState(result), uid);
+}
+
+void LogRfcommL2capEvent(hci::Address address, EventType event, tL2CAP_CONN l2cap_result) {
+  LogBluetoothEvent(address, event, MapL2capResultToState(l2cap_result));
+}
+
+void LogRfcommMxEvent(hci::Address address, State state) {
+  LogBluetoothEvent(address, EventType::RFCOMM_MX_EVENT, state);
+}
+
+void LogBondRepairComplete(hci::Address address, bt_bond_state_t state, uint8_t fail_reason) {
+  if (state == BT_BOND_STATE_BONDED) {
+    LogBluetoothEvent(address, EventType::BOND_REPAIR, State::SUCCESS);
+  } else {
+    State mapped_state = State::STATE_UNKNOWN;
+    if (fail_reason >= BTA_DM_AUTH_FAIL_BASE) {
+      mapped_state = MapSmpStatusCodeToState(
+              static_cast<tSMP_STATUS>(fail_reason - BTA_DM_AUTH_FAIL_BASE));
+    } else {
+      mapped_state = MapHCIStatusToState(static_cast<tHCI_STATUS>(fail_reason));
+    }
+    LogBluetoothEvent(address, EventType::BOND_REPAIR_FAIL, mapped_state);
+  }
 }
 
 }  // namespace bluetooth::metrics

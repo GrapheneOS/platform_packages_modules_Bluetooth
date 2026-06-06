@@ -35,10 +35,8 @@
 #include "device/include/device_iot_config.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
-#include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sco.h"
 #include "stack/btm/btm_sec.h"
-#include "stack/btm/internal/btm_api.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/bt_hdr.h"
@@ -80,7 +78,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
       log::warn("Failed to allocate an LCB");
       return;
     }
-    log::debug("Allocated l2cap control block for new connection state:{}",
+    log::verbose("Allocated l2cap control block for new connection state:{}",
                link_state_text(p_lcb->link_state));
     p_lcb->link_state = LST_CONNECTING;
   }
@@ -89,10 +87,8 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
     log::warn("Connection already exists handle:0x{:04x}", handle);
     return;
   } else if (p_lcb->link_state != LST_CONNECTING) {
-    log::error(
-            "Link received unexpected connection complete state:{} status:{} "
-            "handle:0x{:04x}",
-            link_state_text(p_lcb->link_state), hci_error_code_text(status), p_lcb->Handle());
+    log::error("Link received unexpected connection complete state:{} status:{} handle:0x{:04x}",
+               link_state_text(p_lcb->link_state), hci_error_code_text(status), p_lcb->Handle());
     if (status != HCI_SUCCESS) {
       log::error("Disconnecting...");
       l2c_link_hci_disc_comp(p_lcb->Handle(), status);
@@ -107,11 +103,17 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
     /* Connected OK. Change state to connected */
     p_lcb->link_state = LST_CONNECTED;
 
-    /* Get the peer information if the l2cap flow-control/rtrans is supported */
-    l2cu_send_peer_info_req(p_lcb, L2CAP_EXTENDED_FEATURES_INFO_TYPE);
+    // TODO: This interop fix is temporary. Need to remove If there is a better
+    // way to handle this
+    if (l2c_should_skip_ertm(p_bda)) {
+      log::info("candidate device for skip ertm: donot query ext features");
+    } else {
+      /* Get the peer information if the l2cap flow-control/rtrans is supported */
+      l2cu_send_peer_info_req(p_lcb, L2CAP_EXTENDED_FEATURES_INFO_TYPE);
+    }
 
     if (p_lcb->IsBonding()) {
-      log::debug("Link is dedicated bonding handle:0x{:04x}", p_lcb->Handle());
+      log::verbose("Link is dedicated bonding handle:0x{:04x}", p_lcb->Handle());
       if (l2cu_start_post_bond_timer(handle)) {
         return;
       }
@@ -158,8 +160,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
     } else /* there are any CCBs remaining */
     {
       if ((ci.hci_status == HCI_ERR_CONNECTION_EXISTS) ||
-          (com::android::bluetooth::flags::flag_handle_hci_error_controller_busy() &&
-           ci.hci_status == HCI_ERR_CONTROLLER_BUSY)) {
+           ci.hci_status == HCI_ERR_CONTROLLER_BUSY) {
         /* we are in collision situation, wait for connecttion request from
          * controller */
         p_lcb->link_state = LST_CONNECTING;
@@ -184,7 +185,7 @@ void l2c_link_sec_comp(RawAddress p_bda, tBT_TRANSPORT transport, void* p_ref_da
                        tBTM_STATUS btm_status) {
   tL2C_CCB* p_ccb;
 
-  log::debug("btm_status={}, BD_ADDR={}, transport={}", btm_status_text(btm_status), p_bda,
+  log::verbose("btm_status={}, BD_ADDR={}, transport={}", btm_status_text(btm_status), p_bda,
              bt_transport_text(transport));
 
   if (btm_status == tBTM_STATUS::BTM_SUCCESS_NO_SECURITY) {
@@ -331,6 +332,7 @@ bool l2c_link_hci_disc_comp(uint16_t handle, tHCI_REASON reason) {
    * layer above issued connect request on link that was disconnecting */
   if (p_lcb->ccb_queue.p_first_ccb != nullptr || p_lcb->p_pending_ccb) {
     log::debug("l2c_link_hci_disc_comp: Restarting pending ACL request");
+    p_lcb->idle_timeout = l2cb.idle_timeout;
     /* Release any held buffers */
     while (!list_is_empty(p_lcb->link_xmit_data_q)) {
       BT_HDR* p_buf = static_cast<BT_HDR*>(list_front(p_lcb->link_xmit_data_q));
@@ -339,11 +341,10 @@ bool l2c_link_hci_disc_comp(uint16_t handle, tHCI_REASON reason) {
     }
     /* for LE link, always drop and re-open to ensure to get LE remote feature
      */
-    if (p_lcb->transport == BT_TRANSPORT_LE) {
+    if (!com_android_bluetooth_flags_donot_reuse_lecoc_ccbs() &&
+        p_lcb->transport == BT_TRANSPORT_LE) {
       btm_acl_removed(handle);
-      if (com::android::bluetooth::flags::invalidate_hci_handle_on_acl_removal()) {
-        p_lcb->InvalidateHandle();
-      }
+      p_lcb->InvalidateHandle();
     } else {
       /* If we are going to re-use the LCB without dropping it, release all
       fixed channels
@@ -596,7 +597,7 @@ void l2c_link_adjust_allocation(void) {
     qq = qq_remainder = 1;
   }
 
-  log::debug(
+  log::verbose(
           "l2c_link_adjust_allocation  num_hipri: {}  num_lowpri: {}  low_quota: "
           "{}  round_robin_quota: {}  qq: {}",
           num_hipri_links, num_lowpri_links, low_quota, l2cb.round_robin_quota, qq);
@@ -623,10 +624,10 @@ void l2c_link_adjust_allocation(void) {
         }
       }
 
-      log::debug("l2c_link_adjust_allocation LCB {}   Priority: {}  XmitQuota: {}", yy,
+      log::verbose("l2c_link_adjust_allocation LCB {}   Priority: {}  XmitQuota: {}", yy,
                  p_lcb->acl_priority, p_lcb->link_xmit_quota);
 
-      log::debug("SentNotAcked: {}  RRUnacked: {}", p_lcb->sent_not_acked,
+      log::verbose("SentNotAcked: {}  RRUnacked: {}", p_lcb->sent_not_acked,
                  l2cb.round_robin_unacked);
 
       /* There is a special case where we have readjusted the link quotas and */
@@ -671,11 +672,9 @@ void l2c_link_adjust_chnl_allocation(void) {
 
     tL2CAP_CHNL_DATA_RATE data_rate = p_ccb->tx_data_rate + p_ccb->rx_data_rate;
     p_ccb->buff_quota = L2CAP_CBB_DEFAULT_DATA_RATE_BUFF_QUOTA * data_rate;
-    log::debug(
-            "CID:0x{:04x} FCR Mode:{} Priority:{} TxDataRate:{} RxDataRate:{} "
-            "Quota:{}",
-            p_ccb->local_cid, p_ccb->peer_cfg.fcr.mode, p_ccb->ccb_priority, p_ccb->tx_data_rate,
-            p_ccb->rx_data_rate, p_ccb->buff_quota);
+    log::verbose("CID:0x{:04x} FCR Mode:{} Priority:{} TxDataRate:{} RxDataRate:{} Quota:{}",
+                 p_ccb->local_cid, p_ccb->peer_cfg.fcr.mode, p_ccb->ccb_priority,
+                 p_ccb->tx_data_rate, p_ccb->rx_data_rate, p_ccb->buff_quota);
 
     /* quota may be change so check congestion */
     l2cu_check_channel_congestion(p_ccb);
@@ -798,7 +797,7 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
   ** have at least 1, then do a round-robin for all the LCBs
   */
   if ((p_lcb == NULL) || (p_lcb->link_xmit_quota == 0)) {
-    log::debug("Round robin");
+    log::verbose("Round robin");
     if (p_lcb == NULL) {
       p_lcb = l2cb.lcb_pool;
     } else if (!single_write) {
@@ -836,15 +835,15 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
         l2c_link_send_to_lower(p_lcb, p_buf, NULL);
       } else if (single_write) {
         /* If only doing one write, break out */
-        log::debug("single_write is true, skipping");
+        log::verbose("single_write is true, skipping");
         break;
       } else {
         /* If nothing on the link queue, check the channel queue */
         tL2C_TX_COMPLETE_CB_INFO cbi = {};
-        log::debug("Check next buffer");
+        log::verbose("Check next buffer");
         p_buf = l2cu_get_next_buffer_to_send(p_lcb, &cbi);
         if (p_buf != NULL) {
-          log::debug("Sending next buffer");
+          log::verbose("Sending next buffer");
           l2c_link_send_to_lower(p_lcb, p_buf, &cbi);
         }
       }
@@ -961,7 +960,7 @@ static void l2c_link_send_to_lower_ble(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
   l2cb.controller_le_xmit_window--;
 
   acl_send_data_packet_ble(p_lcb->remote_bd_addr, p_buf);
-  log::debug("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
+  log::verbose("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
              l2cb.controller_le_xmit_window, p_lcb->Handle(), p_lcb->link_xmit_quota,
              p_lcb->sent_not_acked, l2cb.ble_round_robin_quota, l2cb.ble_round_robin_unacked);
 }
@@ -1078,7 +1077,7 @@ tBTM_STATUS l2cu_ConnectAclForSecurity(const RawAddress& bd_addr) {
   return tBTM_STATUS::BTM_SUCCESS;
 }
 
-void l2cble_update_sec_act(const RawAddress& bd_addr, uint16_t sec_act) {
+void l2cble_update_sec_act(const RawAddress& bd_addr, tBTM_SEC_ACTION sec_act) {
   tL2C_LCB* lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
   lcb->sec_act = sec_act;
 }
@@ -1127,7 +1126,7 @@ static tL2C_CCB* l2cu_get_next_channel_in_rr(tL2C_LCB* p_lcb) {
       }
 
       if (p_ccb->p_lcb->transport == BT_TRANSPORT_LE) {
-        log::debug("Connection oriented channel");
+        log::verbose("Connection oriented channel");
         if (fixed_queue_is_empty(p_ccb->xmit_hold_q)) {
           continue;
         }

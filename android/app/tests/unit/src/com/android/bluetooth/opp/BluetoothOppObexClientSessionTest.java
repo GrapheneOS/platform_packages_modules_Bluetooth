@@ -38,12 +38,12 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.PowerManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.BluetoothObexTransport;
+import com.android.bluetooth.obex.BluetoothObexTransport;
 import com.android.obex.ClientSession;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -60,7 +60,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /** Test cases for {@link BluetoothOppObexClientSession}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppObexClientSessionTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -228,7 +228,7 @@ public class BluetoothOppObexClientSessionTest {
         synchronized (thread) {
             thread.mWaitingForRemote = true;
         }
-        thread.interrupt();
+        thread.shutdown();
         assertThat(sessionInterruptLatch.await(3_000, TimeUnit.MILLISECONDS)).isTrue();
     }
 

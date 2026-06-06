@@ -27,18 +27,21 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.database.Cursor;
 import android.net.Uri;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.CallLog;
+import android.provider.CallLog.Calls;
 import android.provider.ContactsContract;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.bluetooth.flags.Flags;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -51,8 +54,14 @@ import org.mockito.Spy;
 
 /** Test cases for {@link BluetoothPbapCallLogComposer}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapCallLogComposerTest {
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
+    @Mock Cursor mMockCursor;
+
+    @Spy BluetoothMethodProxy mPbapCallProxy = BluetoothMethodProxy.getInstance();
 
     private static final Uri CALL_LOG_URI = CallLog.Calls.CONTENT_URI;
 
@@ -64,12 +73,6 @@ public class BluetoothPbapCallLogComposerTest {
 
     private BluetoothPbapCallLogComposer mComposer;
 
-    @Spy BluetoothMethodProxy mPbapCallProxy = BluetoothMethodProxy.getInstance();
-
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-
-    @Mock Cursor mMockCursor;
-
     @Before
     public void setUp() throws Exception {
         BluetoothMethodProxy.setInstanceForTesting(mPbapCallProxy);
@@ -78,8 +81,8 @@ public class BluetoothPbapCallLogComposerTest {
                 .when(mPbapCallProxy)
                 .contentResolverQuery(any(), any(), any(), any(), any(), any());
         final int validRowCount = 5;
-        when(mMockCursor.getCount()).thenReturn(validRowCount);
-        when(mMockCursor.moveToFirst()).thenReturn(true);
+        doReturn(validRowCount).when(mMockCursor).getCount();
+        doReturn(true).when(mMockCursor).moveToFirst();
 
         mComposer =
                 new BluetoothPbapCallLogComposer(
@@ -121,7 +124,7 @@ public class BluetoothPbapCallLogComposerTest {
 
     @Test
     public void testInit_failWhenCursorRowCountIsZero() {
-        when(mMockCursor.getCount()).thenReturn(0);
+        doReturn(0).when(mMockCursor).getCount();
 
         assertThat(mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER)).isFalse();
         assertThat(mComposer.getErrorReason()).isEqualTo(FAILURE_REASON_NO_ENTRY);
@@ -130,7 +133,7 @@ public class BluetoothPbapCallLogComposerTest {
 
     @Test
     public void testInit_failWhenCursorMoveToFirstFails() {
-        when(mMockCursor.moveToFirst()).thenReturn(false);
+        doReturn(false).when(mMockCursor).moveToFirst();
 
         assertThat(mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER)).isFalse();
         assertThat(mComposer.getErrorReason()).isEqualTo(FAILURE_REASON_NO_ENTRY);
@@ -140,10 +143,27 @@ public class BluetoothPbapCallLogComposerTest {
     @Test
     public void testCreateOneEntry_success() {
         mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER);
+        doReturn(Calls.PRESENTATION_ALLOWED)
+                .when(mMockCursor)
+                .getInt(6); // NUMBER_PRESENTATION_COLUMN_INDEX
 
         assertThat(mComposer.createOneEntry(true)).isNotEmpty();
         assertThat(mComposer.getErrorReason()).isEqualTo(NO_ERROR);
         verify(mMockCursor).moveToNext();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PBAP_REJECTED_RECORD_AS_MISSED)
+    public void testCreateOneEntry_rejectedCall_flagEnabled() {
+        mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER);
+        doReturn(Calls.PRESENTATION_ALLOWED)
+                .when(mMockCursor)
+                .getInt(6); // NUMBER_PRESENTATION_COLUMN_INDEX
+        doReturn(Calls.REJECTED_TYPE).when(mMockCursor).getInt(2); // CALL_TYPE_COLUMN_INDEX
+
+        String entry = mComposer.createOneEntry(true);
+        assertThat(entry).contains(";MISSED:");
+        assertThat(mComposer.getErrorReason()).isEqualTo(NO_ERROR);
     }
 
     @Test
@@ -179,7 +199,7 @@ public class BluetoothPbapCallLogComposerTest {
     public void testGetCount_success() {
         mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER);
         final int cursorRowCount = 15;
-        when(mMockCursor.getCount()).thenReturn(cursorRowCount);
+        doReturn(cursorRowCount).when(mMockCursor).getCount();
 
         assertThat(mComposer.getCount()).isEqualTo(cursorRowCount);
     }
@@ -193,7 +213,7 @@ public class BluetoothPbapCallLogComposerTest {
     public void testIsAfterLast_success() {
         mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER);
         final boolean cursorIsAfterLast = true;
-        when(mMockCursor.isAfterLast()).thenReturn(cursorIsAfterLast);
+        doReturn(cursorIsAfterLast).when(mMockCursor).isAfterLast();
 
         assertThat(mComposer.isAfterLast()).isEqualTo(cursorIsAfterLast);
     }

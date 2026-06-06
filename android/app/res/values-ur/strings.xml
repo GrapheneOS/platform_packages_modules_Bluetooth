@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"‏ایپ کو فائلیں منتقل کرنے کیلئے BluetoothShare مینیجر تک رسائی اور اسے استعمال کرنے کی اجازت دیتا ہے۔"</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"بلوٹوتھ آلہ تک رسائی کو فہرست قبول کریں۔"</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"آلے کو عارضی طور پر ایک بلوٹوتھ آلہ کو فہرست قبول کرنے کی اجازت دیتا ہے اور اس آلہ کو صارف کی توثیق کے بغیر اس آلہ پر فائلز بھیجنے دیتا ہے۔"</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"بلوٹوتھ بیک اپ کے براڈکاسٹس کی اجازت دیں۔"</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"بلوٹوتھ ایپ کو ترتیبات کے ڈیٹا کے بیک اپ کو متحرک کرنے کے لیے براڈکاسٹس کو قبول کرنے کی اجازت دیتا ہے"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"بلوٹوتھ"</string>
     <string name="unknown_device" msgid="2317679521750821654">"نامعلوم آلہ"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"نامعلوم"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"کھولیں"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"فہرست سے صاف کریں"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"صاف کریں"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Now Playing"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"بلوٹوتھ آڈیو"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Now Playing"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"ایپلیکیشن کا آئیکن"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"بلوٹوتھ آڈیو غیر منسلک ہے"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"بلوٹوتھ آڈیو"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"‏4GB سے بڑی فائلیں منتقل نہیں کی جا سکتیں"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"بلوٹوتھ سے منسلک کریں"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"ہوائی جہاز وضع میں بلوٹوتھ آن ہے"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"بلوٹوتھ دوبارہ آن کر دیا گیا"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"آپ اسے ترتیبات میں کسی بھی وقت تبدیل کر سکتے ہیں"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"بلوٹوتھ خودکار حالت میں تبدیلی"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"‫Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"‫<xliff:g id="STREAM_NAME">%1$s</xliff:g> آڈیو سلسلہ دستیاب ہے"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"‏‫LE آڈیو"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"‏سننا شروع کرنے کے لیے ایک LE آڈیو آلہ منسلک کریں"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"اپنے <xliff:g id="DEVICE_NAME">%2$s</xliff:g> پر <xliff:g id="STREAM_NAME">%1$s</xliff:g> آڈیو سلسلہ سنیں"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"اوپن آڈیو سلسلے دستیاب ہیں"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"اپنے <xliff:g id="DEVICE_NAME">%1$s</xliff:g> پر سننے کے لیے ایک آڈیو سلسلہ منتخب کریں"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"منسلک کریں"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"آپ کے <xliff:g id="DEVICE_NAME">%2$s</xliff:g> پر <xliff:g id="STREAM_NAME">%1$s</xliff:g> آڈیو سلسلہ سے منسلک ہونے میں ناکام۔"</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"سگنل کی کم قوت کی وجہ سے آڈیو سلسلہ غیر منسلک ہو گیا"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"قریبی"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"نامعلوم سلسلہ"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"آلات"</string>
 </resources>

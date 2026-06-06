@@ -17,15 +17,13 @@
 package com.android.server.bluetooth
 
 import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_APPLICATION_DIED
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.RemoteException
 
 private const val TAG = "BleAppManager"
 
 class BleAppManager(
-    private val looper: Looper,
+    private val post: (Runnable) -> Unit,
     private val onBleAppRemoved: (Int, String) -> Unit,
 ) {
     private val bleApps = mutableMapOf<IBinder, ClientDeathRecipient>()
@@ -33,10 +31,8 @@ class BleAppManager(
     private inner class ClientDeathRecipient(val packageName: String, val token: IBinder) :
         IBinder.DeathRecipient {
         override fun binderDied() {
-            Log.w(TAG, "Binder is dead - posting the unregister of $packageName")
-            Handler(looper).post {
-                removeBleApp(ENABLE_DISABLE_REASON_APPLICATION_DIED, token, packageName)
-            }
+            Log.i(TAG, "Remote binder of $packageName is dead - posting unregister")
+            post { removeBleApp(ENABLE_DISABLE_REASON_APPLICATION_DIED, token, packageName) }
         }
 
         override fun toString() = packageName
@@ -57,7 +53,7 @@ class BleAppManager(
             return false
         }
         bleApps[token] = deathRec
-        Log.v(TAG, "$header Monitoring lifecycle")
+        Log.d(TAG, "$header Monitoring lifecycle")
         return true
     }
 
@@ -72,9 +68,10 @@ class BleAppManager(
         bleApps.remove(token)
         Log.d(TAG, "$header Lifecycle no longer monitored")
         if (isBleAppPresent()) {
-            Log.v(TAG, "$header other BLE apps are preventing an eventual shutdown $this")
+            Log.d(TAG, "$header Other apps are keeping Bluetooth ON $this")
             return
         }
+        Log.i(TAG, "$header Last app removed: Trigger callback to try to disable BLE_ON")
         onBleAppRemoved(reason, packageName)
     }
 

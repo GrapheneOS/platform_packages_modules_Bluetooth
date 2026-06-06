@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"允许应用访问蓝牙共享 (BluetoothShare) 管理器并将其用于传输文件。"</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"将蓝牙设备加入许可名单。"</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"允许该应用暂时将某个蓝牙设备加入许可名单，从而允许该设备在不经过用户确认的情况下，将文件发送到本设备。"</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"允许蓝牙备份广播。"</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"允许蓝牙应用接受广播以触发设置数据备份"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"蓝牙"</string>
     <string name="unknown_device" msgid="2317679521750821654">"未知设备"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"未知号码"</string>
@@ -112,15 +114,15 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"打开"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"从列表中清除"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"清除"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"闻曲知音"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"蓝牙音频"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"闻曲知音"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"应用图标"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"蓝牙音频已断开连接"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"蓝牙音频"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"无法传输 4GB 以上的文件"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"连接到蓝牙"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"在飞行模式下蓝牙保持开启状态"</string>
     <string name="bluetooth_enabled_apm_message" msgid="6168686193308136881">"如果您不关闭蓝牙，那么您下次进入飞行模式时设备将记住保持开启蓝牙"</string>
-    <string name="bluetooth_stays_on_title" msgid="39720820955212918">"蓝牙会一直开启"</string>
+    <string name="bluetooth_stays_on_title" msgid="39720820955212918">"蓝牙保持开启状态"</string>
     <string name="bluetooth_stays_on_message" msgid="3669663452593157737">"在飞行模式下设备将记住保持开启蓝牙。如果您不想保持开启和蓝牙，请关闭蓝牙。"</string>
     <string name="bluetooth_stays_on_message_on_watch" msgid="22414923033382368">"如果连接了其他设备，即使在飞行模式下，蓝牙也会保持开启状态。"</string>
     <string name="bluetooth_stays_on_message_due_to_watch" msgid="6174290516042701934">"如果设备与手表连接，即使在飞行模式下，蓝牙也会保持开启状态。"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"已重新开启蓝牙"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"您可以随时在“设置”中更改这项设置"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"蓝牙自动状态变更"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g>音频串流可收听"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE 音频"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"连接 LE 音频设备即可开始收听"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"在<xliff:g id="DEVICE_NAME">%2$s</xliff:g>上收听<xliff:g id="STREAM_NAME">%1$s</xliff:g>音频串流"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"有可用的开放音频串流"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"选择要在<xliff:g id="DEVICE_NAME">%1$s</xliff:g>上聆听的音频串流"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"连接"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"未能连接到<xliff:g id="DEVICE_NAME">%2$s</xliff:g>上的<xliff:g id="STREAM_NAME">%1$s</xliff:g>音频串流。"</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"信号弱，音频串流已断开连接"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"附近"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"未知音频串流"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"设备"</string>
 </resources>

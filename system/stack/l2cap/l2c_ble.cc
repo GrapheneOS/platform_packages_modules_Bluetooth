@@ -25,6 +25,7 @@
 #define LOG_TAG "l2c_ble"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #ifdef __ANDROID__
@@ -42,12 +43,8 @@
 #include "internal_include/bt_target.h"
 #include "main/shim/entry.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
-#include "stack/btm/btm_ble_sec.h"
-#include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_sec_int_types.h"
-#include "stack/btm/internal/btm_api.h"
 #include "stack/connection_manager/connection_manager.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/bt_psm_types.h"
@@ -55,11 +52,12 @@
 #include "stack/include/btm_ble_api_types.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_log_history.h"
+#include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
-#include "stack/include/l2cap_acl_interface.h"
 #include "stack/include/l2cap_controller_interface.h"
 #include "stack/include/l2cap_hci_link_interface.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_utils.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/include/main_thread.h"
 #include "stack/l2cap/l2c_int.h"
@@ -90,6 +88,15 @@ hci_role_t L2CA_GetBleConnRole(const RawAddress& bd_addr) {
   return p_lcb->LinkRole();
 }
 
+uint16_t L2CA_GetBleSubrateFactor(const RawAddress& bd_addr) {
+  tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
+  if (p_lcb == nullptr) {
+    log::error("lcb for {} is not available", bd_addr);
+    return 0;
+  }
+  return p_lcb->SubrateFactor();
+}
+
 uint16_t L2CA_GetBleConnInterval(const RawAddress& bd_addr) {
   tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
   if (p_lcb == nullptr) {
@@ -97,6 +104,40 @@ uint16_t L2CA_GetBleConnInterval(const RawAddress& bd_addr) {
     return 0;
   }
   return p_lcb->ConnInterval();
+}
+
+uint16_t L2CA_GetBlePeriphLatency(const RawAddress& bd_addr) {
+  tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
+  if (p_lcb == nullptr) {
+    log::error("lcb for {} is not available", bd_addr);
+    return 0;
+  }
+  return p_lcb->PeriphLatency();
+}
+
+uint16_t L2CA_GetBleSupervisionTimeout(const RawAddress& bd_addr) {
+  tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
+  if (p_lcb == nullptr) {
+    log::error("lcb for {} is not available", bd_addr);
+    return 0;
+  }
+  return p_lcb->SupervisionTimeout();
+}
+
+/* We are certainly connected, and we want to move forward with notifying all upper layers that this
+ * LE connection is good
+ *
+ * This function is called when link_state changes to LST_CONNECTED, and must be called only once
+ * for every LE connection.
+ */
+static void l2cble_on_certainly_connected(tL2C_LCB* p_lcb) {
+  /* send callback */
+  l2cu_process_fixed_chnl_resp(p_lcb);
+
+  if (com_android_bluetooth_flags_move_conn_mgr_callbacks()) {
+    /* Remove the direct connection */
+    connection_manager::on_connection_complete(p_lcb->remote_bd_addr);
+  }
 }
 
 /*******************************************************************************
@@ -121,8 +162,8 @@ void l2cble_notify_le_connection(const RawAddress& bda) {
     p_lcb->link_state = LST_CONNECTED;
     // TODO Move this back into acl layer
     btm_establish_continue_from_address(bda, BT_TRANSPORT_LE);
-    /* send callback */
-    l2cu_process_fixed_chnl_resp(p_lcb);
+
+    l2cble_on_certainly_connected(p_lcb);
   }
 
   /* For all channels, send the event through their FSMs */
@@ -159,13 +200,14 @@ bool l2cble_conn_comp(uint16_t handle, tHCI_ROLE role, const RawAddress& bda,
     }
     p_lcb->link_state = LST_CONNECTING;
   } else if (role == HCI_ROLE_CENTRAL && p_lcb->link_state != LST_CONNECTING) {
-    log::error(
-            "Received le acl connection as role central but not in connecting "
-            "state");
+    log::error("Received le acl connection as role central but not in connecting state");
     return false;
   }
 
   if (role == HCI_ROLE_CENTRAL) {
+    if (com_android_bluetooth_flags_le_acl_idle_timeout_fix()) {
+      p_lcb->with_active_local_clients = true;
+    }
     alarm_cancel(p_lcb->l2c_lcb_timer);
   }
 
@@ -187,22 +229,22 @@ bool l2cble_conn_comp(uint16_t handle, tHCI_ROLE role, const RawAddress& bda,
   p_lcb->min_interval = p_lcb->max_interval = conn_interval;
   p_lcb->SetConnInterval(conn_interval);
   p_lcb->timeout = conn_timeout;
+  p_lcb->SetSupervisionTimeout(conn_timeout);
   p_lcb->latency = conn_latency;
+  p_lcb->SetPeriphLatency(conn_latency);
   p_lcb->conn_update_mask = L2C_BLE_NOT_DEFAULT_PARAM;
-  if (com::android::bluetooth::flags::initial_conn_params_p1()) {
-    uint16_t min_conn_interval_aggressive = LeConnectionParameters::GetMinConnIntervalAggressive();
-    uint16_t max_conn_interval_aggressive = LeConnectionParameters::GetMaxConnIntervalAggressive();
+  uint16_t min_conn_interval_aggressive = LeConnectionParameters::GetMinConnIntervalAggressive();
+  uint16_t max_conn_interval_aggressive = LeConnectionParameters::GetMaxConnIntervalAggressive();
 
-    stack::l2cap::get_interface().L2CA_AdjustConnectionIntervals(
-            &min_conn_interval_aggressive, &max_conn_interval_aggressive, BTM_BLE_CONN_INT_MIN);
+  stack::l2cap::get_interface().L2CA_AdjustConnectionIntervals(
+          &min_conn_interval_aggressive, &max_conn_interval_aggressive, BTM_BLE_CONN_INT_MIN);
 
-    bool is_aggressive_initial_param = conn_interval <= max_conn_interval_aggressive;
-    log::info("conn_interval={}, max_conn_interval_aggressive={}, is_aggressive_initial_param={}",
-              conn_interval, max_conn_interval_aggressive, is_aggressive_initial_param);
+  bool is_aggressive_initial_param = conn_interval <= max_conn_interval_aggressive;
+  log::info("conn_interval={}, max_conn_interval_aggressive={}, is_aggressive_initial_param={}",
+            conn_interval, max_conn_interval_aggressive, is_aggressive_initial_param);
 
-    if (is_aggressive_initial_param) {
-      p_lcb->conn_update_mask |= L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
-    }
+  if (is_aggressive_initial_param) {
+    p_lcb->conn_update_mask |= L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
   }
 
   p_lcb->conn_update_blocked_by_profile_connection = false;
@@ -222,7 +264,7 @@ bool l2cble_conn_comp(uint16_t handle, tHCI_ROLE role, const RawAddress& bda,
   if (role == HCI_ROLE_PERIPHERAL) {
     if (!bluetooth::shim::GetController()->SupportsBlePeripheralInitiatedFeaturesExchange()) {
       p_lcb->link_state = LST_CONNECTED;
-      l2cu_process_fixed_chnl_resp(p_lcb);
+      l2cble_on_certainly_connected(p_lcb);
     }
   }
   return true;
@@ -311,8 +353,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
     case L2CAP_CMD_REJECT: {
       if (p + 2 > p_pkt_end) {
         log::error(
-                "invalid L2CAP_CMD_REJECT packet, not containing enough data for "
-                "`reason` field");
+                "invalid L2CAP_CMD_REJECT packet, not containing enough data for `reason` field");
         return;
       }
 
@@ -324,8 +365,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
                 .bd_addr{},
                 .hci_status{},
                 .psm{},
-                .l2cap_result =
-                        static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM),
+                .l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_PSM),
                 .l2cap_status{},
                 .remote_cid{},
                 .lcids{},
@@ -356,8 +396,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       if (p_lcb->IsLinkRoleCentral()) {
         stack::l2cap::get_interface().L2CA_AdjustConnectionIntervals(
                 &min_interval, &max_interval,
-                osi_property_get_int32("bluetooth.core.le.min_connection_interval",
-                                       BTM_BLE_CONN_INT_MIN_LIMIT));
+                bluetooth::os::GetSystemPropertyUint32("bluetooth.core.le.min_connection_interval",
+                                                       BTM_BLE_CONN_INT_MIN_LIMIT));
 
         if (min_interval < BTM_BLE_CONN_INT_MIN || min_interval > BTM_BLE_CONN_INT_MAX ||
             max_interval < BTM_BLE_CONN_INT_MIN || max_interval > BTM_BLE_CONN_INT_MAX ||
@@ -375,9 +415,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           p_lcb->latency = latency;
           p_lcb->timeout = timeout;
           p_lcb->conn_update_mask |= L2C_BLE_NEW_CONN_PARAM;
-          if (com::android::bluetooth::flags::initial_conn_params_p1()) {
-            p_lcb->conn_update_mask &= ~L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
-          }
+          p_lcb->conn_update_mask &= ~L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
 
           l2cble_start_conn_update(p_lcb);
         }
@@ -406,9 +444,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       num_of_channels = (p_pkt_end - p) / sizeof(uint16_t);
       if (num_of_channels > L2CAP_CREDIT_BASED_MAX_CIDS) {
         log::warn("L2CAP - invalid number of channels requested: {}", num_of_channels);
-        l2cu_reject_credit_based_conn_req(
-                p_lcb, id, L2CAP_CREDIT_BASED_MAX_CIDS,
-                tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS);
+        l2cu_reject_credit_based_conn_req(p_lcb, id, L2CAP_CREDIT_BASED_MAX_CIDS,
+                                          tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
         return;
       }
 
@@ -422,7 +459,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       if (p_rcb == NULL) {
         log::warn("L2CAP - rcvd conn req for unknown PSM: 0x{:04x}", con_info.psm);
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
-                                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM);
+                                          tL2CAP_LE_RESULT_CODE::NO_PSM);
         return;
       }
 
@@ -432,7 +469,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           (*p_rcb->api.pL2CA_CreditBasedCollisionInd_Cb)(p_lcb->remote_bd_addr);
         }
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
-                                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+                                          tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
         return;
       }
 
@@ -441,16 +478,15 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       if (!p_rcb->api.pL2CA_CreditBasedConnectInd_Cb) {
         log::warn("L2CAP - rcvd conn req for outgoing-only connection PSM: {}", con_info.psm);
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
-                                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM);
+                                          tL2CAP_LE_RESULT_CODE::NO_PSM);
         return;
       }
 
       /* validate the parameters */
       if (!validate_l2cap_params(mtu, mps)) {
         log::error("reject conn request");
-        l2cu_reject_credit_based_conn_req(
-                p_lcb, id, num_of_channels,
-                tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS);
+        l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
+                                          tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
         return;
       }
 
@@ -462,16 +498,14 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         if (temp_p_ccb) {
           log::warn("L2CAP - rcvd conn req for duplicated cid: 0x{:04x}", rcid);
           p_lcb->pending_ecoc_connection_cids[i] = 0;
-          p_lcb->pending_l2cap_result = static_cast<tL2CAP_CONN>(
-                  tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_SOURCE_CID_ALREADY_ALLOCATED);
+          p_lcb->pending_l2cap_le_result = tL2CAP_LE_RESULT_CODE::SOURCE_CID_ALREADY_ALLOCATED;
         } else {
           /* Allocate a ccb for this.*/
           temp_p_ccb = l2cu_allocate_ccb(p_lcb, 0, con_info.psm == BT_PSM_EATT /* is_eatt */);
           if (temp_p_ccb == NULL) {
             log::error("L2CAP - unable to allocate CCB");
             p_lcb->pending_ecoc_connection_cids[i] = 0;
-            p_lcb->pending_l2cap_result =
-                    static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+            p_lcb->pending_l2cap_le_result = tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
             continue;
           }
 
@@ -497,8 +531,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           if (!lead_cid_set) {
             p_ccb = temp_p_ccb;
             p_ccb->local_conn_cfg.mtu = L2CAP_SDU_LENGTH_LE_MAX;
-            p_ccb->local_conn_cfg.mps =
-                    bluetooth::shim::GetController()->GetLeBufferSize().le_data_packet_length_;
+            p_ccb->local_conn_cfg.mps = bluetooth::stack::l2cap::GetMaxLocalMps();
             p_lcb->pending_lead_cid = p_ccb->local_cid;
             lead_cid_set = true;
           }
@@ -507,9 +540,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       if (!lead_cid_set) {
         log::error("L2CAP - unable to allocate CCB");
-        l2cu_reject_credit_based_conn_req(
-                p_lcb, id, num_of_channels,
-                static_cast<tL2CAP_LE_RESULT_CODE>(p_lcb->pending_l2cap_result));
+        l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
+                                          p_lcb->pending_l2cap_le_result);
         return;
       }
 
@@ -536,8 +568,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       if (!p_ccb) {
         tL2C_CONN_INFO con_info{};
         log::verbose("Cannot find matching connection req");
-        con_info.l2cap_result =
-                static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_SOURCE_CID);
+        con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_SOURCE_CID);
         l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
         return;
       }
@@ -553,23 +584,17 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       /* When one of these result is sent back that means,
        * all the channels has been rejected
        */
-      if (con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM) ||
+      if (con_info.l2cap_result == static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_PSM) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION) ||
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP) ||
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHORIZATION) ||
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHORIZATION) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_UNACCEPTABLE_PARAMETERS) ||
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::UNACCEPTABLE_PARAMETERS) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS)) {
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS)) {
         log::error("L2CAP - not accepted. Status {}", con_info.l2cap_result);
         l2cble_handle_connect_rsp_neg(p_lcb, &con_info);
         return;
@@ -577,8 +602,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       /* validate the parameters */
       if (!validate_l2cap_params(mtu, mps)) {
-        con_info.l2cap_result =
-                static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS);
+        con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
         l2cble_handle_connect_rsp_neg(p_lcb, &con_info);
         return;
       }
@@ -587,10 +611,13 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
        * good*/
       num_of_channels = (p_pkt_end - p) / sizeof(uint16_t);
       if (num_of_channels != p_lcb->pending_ecoc_conn_cnt) {
-        log::error(
-                "Incorrect response.expected num of channels = {} received num of "
-                "channels = {}",
-                num_of_channels, p_lcb->pending_ecoc_conn_cnt);
+        log::error("Incorrect response.expected num of channels = {} received num of channels = {}",
+                   num_of_channels, p_lcb->pending_ecoc_conn_cnt);
+        if (com_android_bluetooth_flags_reject_invalid_eatt_channels_in_response()) {
+          con_info.l2cap_result =
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
+          l2cble_handle_connect_rsp_neg(p_lcb, &con_info);
+        }
         return;
       }
 
@@ -618,17 +645,19 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
            */
           temp_p_ccb = l2cu_find_ccb_by_remote_cid(p_lcb, rcid);
           if (temp_p_ccb != nullptr) {
-            log::error(
-                    "Already Allocated Destination cid. rcid = {} send "
-                    "peer_disc_req",
-                    rcid);
+            log::error("Already Allocated Destination cid. rcid = {} send peer_disc_req", rcid);
 
             l2cu_send_peer_disc_req(temp_p_ccb);
 
             temp_p_ccb = l2cu_find_ccb_by_cid(p_lcb, cid);
-            con_info.l2cap_result = static_cast<tL2CAP_CONN>(
-                    tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_UNACCEPTABLE_PARAMETERS);
-            l2c_csm_execute(temp_p_ccb, L2CEVT_L2CAP_CREDIT_BASED_CONNECT_RSP_NEG, &con_info);
+
+            if (temp_p_ccb != nullptr) {
+              con_info.l2cap_result =
+                      static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::UNACCEPTABLE_PARAMETERS);
+              l2c_csm_execute(temp_p_ccb, L2CEVT_L2CAP_CREDIT_BASED_CONNECT_RSP_NEG, &con_info);
+            } else {
+              log::error("L2CAP - cannot find CCB for cid: {}", cid);
+            }
             continue;
           }
         }
@@ -785,20 +814,20 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       p_ccb = l2cu_find_ccb_by_remote_cid(p_lcb, rcid);
       if (p_ccb) {
         log::warn("L2CAP - rcvd conn req for duplicated cid: 0x{:04x}", rcid);
-        l2cu_reject_ble_coc_connection(
-                p_lcb, id, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_SOURCE_CID_ALREADY_ALLOCATED);
+        l2cu_reject_ble_coc_connection(p_lcb, id,
+                                       tL2CAP_LE_RESULT_CODE::SOURCE_CID_ALREADY_ALLOCATED);
         break;
       }
 
       p_rcb = l2cu_find_ble_rcb_by_psm(con_info.psm);
       if (p_rcb == NULL) {
         log::warn("L2CAP - rcvd conn req for unknown PSM: 0x{:04x}", con_info.psm);
-        l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM);
+        l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::NO_PSM);
         break;
       } else {
         if (!p_rcb->api.pL2CA_ConnectInd_Cb) {
           log::warn("L2CAP - rcvd conn req for outgoing-only connection PSM: {}", con_info.psm);
-          l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM);
+          l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::NO_PSM);
           break;
         }
       }
@@ -807,14 +836,13 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       p_ccb = l2cu_allocate_ccb(p_lcb, 0, con_info.psm == BT_PSM_EATT /* is_eatt */);
       if (p_ccb == NULL) {
         log::error("L2CAP - unable to allocate CCB");
-        l2cu_reject_ble_coc_connection(p_lcb, id,
-                                       tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+        l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
         break;
       }
 
       /* validate the parameters */
       if (!validate_l2cap_params(mtu, mps)) {
-        l2cu_reject_ble_connection(p_ccb, id, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+        l2cu_reject_ble_connection(p_ccb, id, tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
         break;
       }
 
@@ -874,55 +902,26 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
                 p_ccb->remote_cid, p_ccb->peer_conn_cfg.mtu, p_ccb->peer_conn_cfg.mps,
                 p_ccb->peer_conn_cfg.credits, con_info.l2cap_result);
 
-        if (com::android::bluetooth::flags::check_l2c_conn_status_before_param_validation()) {
-            if (con_info.l2cap_result ==
-                static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK)) {
-                if (validate_l2cap_params(p_ccb->peer_conn_cfg.mtu, p_ccb->peer_conn_cfg.mps)) {
-                    p_ccb->tx_mps = p_ccb->peer_conn_cfg.mps;
-                    p_ccb->ble_sdu = NULL;
-                    p_ccb->ble_sdu_length = 0;
-                    p_ccb->is_first_seg = true;
-                    p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
-                    l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP, &con_info);
-                } else {
-                    con_info.l2cap_result =
-                    static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
-                    l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
-                    break;
-                }
-            } else {
-                l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
-                break;
-            }
-        } else {
-            /* validate the parameters */
-            if (p_ccb->peer_conn_cfg.mtu < L2CAP_LE_MIN_MTU ||
-               p_ccb->peer_conn_cfg.mps < L2CAP_LE_MIN_MPS ||
-               p_ccb->peer_conn_cfg.mps > L2CAP_LE_MAX_MPS) {
-               log::error("L2CAP invalid params");
-               con_info.l2cap_result =
-                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
-                l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
-              break;
-            }
-
-           p_ccb->tx_mps = p_ccb->peer_conn_cfg.mps;
-           p_ccb->ble_sdu = NULL;
-           p_ccb->ble_sdu_length = 0;
-           p_ccb->is_first_seg = true;
-           p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
-
-           if (con_info.l2cap_result ==
-            static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK)) {
-               l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP, &con_info);
-           } else {
+        if (con_info.l2cap_result == static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::CONN_OK)) {
+          if (validate_l2cap_params(p_ccb->peer_conn_cfg.mtu, p_ccb->peer_conn_cfg.mps)) {
+            p_ccb->tx_mps = p_ccb->peer_conn_cfg.mps;
+            p_ccb->ble_sdu = NULL;
+            p_ccb->ble_sdu_length = 0;
+            p_ccb->is_first_seg = true;
+            p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
+            l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP, &con_info);
+          } else {
+            con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
             l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
-           }
+            break;
+          }
+        } else {
+          l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
+          break;
         }
       } else {
         log::verbose("I DO NOT remember the connection req");
-        con_info.l2cap_result =
-                static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_SOURCE_CID);
+        con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_SOURCE_CID);
         l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
       }
     } break;
@@ -1174,8 +1173,15 @@ void l2cble_update_data_length(tL2C_LCB* p_lcb) {
     }
   }
 
-  if (tx_mtu > BTM_BLE_DATA_SIZE_MAX) {
-    tx_mtu = BTM_BLE_DATA_SIZE_MAX;
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      acl_peer_supports_ble_hdt_phy(p_lcb->Handle())) {
+    if (tx_mtu > BTM_HDT_DATA_SIZE_MAX) {
+      tx_mtu = BTM_HDT_DATA_SIZE_MAX;
+    }
+  } else {
+    if (tx_mtu > BTM_BLE_DATA_SIZE_MAX) {
+      tx_mtu = BTM_BLE_DATA_SIZE_MAX;
+    }
   }
 
   /* update TX data length if changed */
@@ -1197,8 +1203,12 @@ void l2cble_update_data_length(tL2C_LCB* p_lcb) {
  * Returns          void
  *
  ******************************************************************************/
-static bool is_legal_tx_data_len(const uint16_t& tx_data_len) {
-  return tx_data_len >= 0x001B && tx_data_len <= 0x00FB;
+static bool is_legal_tx_data_len(uint16_t handle, const uint16_t& tx_data_len) {
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      acl_peer_supports_ble_hdt_phy(handle)) {
+    return tx_data_len >= BTM_HDT_DATA_SIZE_MIN && tx_data_len <= BTM_HDT_DATA_SIZE_MAX;
+  }
+  return tx_data_len >= BTM_BLE_DATA_SIZE_MIN && tx_data_len <= BTM_BLE_DATA_SIZE_MAX;
 }
 
 void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_len,
@@ -1209,26 +1219,20 @@ void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_l
     return;
   }
 
-  if (is_legal_tx_data_len(tx_data_len)) {
+  if (is_legal_tx_data_len(handle, tx_data_len)) {
     if (p_lcb->tx_data_len != tx_data_len) {
-      log::debug(
-              "Received data length change event for device:{} tx_data_len:{} => "
-              "{}",
-              p_lcb->remote_bd_addr, p_lcb->tx_data_len, tx_data_len);
+      log::verbose("Received data length change event for device:{} tx_data_len:{} => {}",
+                   p_lcb->remote_bd_addr, p_lcb->tx_data_len, tx_data_len);
       BTM_LogHistory(kBtmLogTag, p_lcb->remote_bd_addr, "LE Data length change",
                      std::format("tx_octets:{} => {}", p_lcb->tx_data_len, tx_data_len));
       p_lcb->tx_data_len = tx_data_len;
     } else {
-      log::debug(
-              "Received duplicated data length change event for device:{} "
-              "tx_data_len:{}",
-              p_lcb->remote_bd_addr, tx_data_len);
+      log::verbose("Received duplicated data length change event for device:{} tx_data_len:{}",
+                   p_lcb->remote_bd_addr, tx_data_len);
     }
   } else {
-    log::warn(
-            "Received illegal data length change event for device:{} "
-            "tx_data_len:{}",
-            p_lcb->remote_bd_addr, tx_data_len);
+    log::warn("Received illegal data length change event for device:{} tx_data_len:{}",
+              p_lcb->remote_bd_addr, tx_data_len);
   }
   /* ignore rx_data len for now */
 }
@@ -1348,7 +1352,7 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
                             tBTM_STATUS btm_status) {
   tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bda, BT_TRANSPORT_LE);
   tL2CAP_SEC_DATA* p_buf = NULL;
-  uint8_t sec_act;
+  tBTM_SEC_ACTION sec_act;
 
   if (!p_lcb) {
     log::warn("security complete for unknown device. bda={}", bda);
@@ -1356,7 +1360,7 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
   }
 
   sec_act = p_lcb->sec_act;
-  p_lcb->sec_act = 0;
+  p_lcb->sec_act = tBTM_SEC_ACTION::OK;
 
   if (!fixed_queue_is_empty(p_lcb->le_sec_pending_q)) {
     p_buf = (tL2CAP_SEC_DATA*)fixed_queue_dequeue(p_lcb->le_sec_pending_q);
@@ -1369,8 +1373,8 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
       (*(p_buf->p_callback))(bda, BT_TRANSPORT_LE, p_buf->p_ref_data, btm_status);
       osi_free(p_buf);
     } else {
-      if (sec_act == BTM_SEC_ENCRYPT_MITM) {
-        if (BTM_IsLinkKeyAuthed(bda, transport)) {
+      if (sec_act == tBTM_SEC_ACTION::ENCRYPT_MITM) {
+        if (btm_is_link_key_authed(bda, transport)) {
           (*(p_buf->p_callback))(bda, BT_TRANSPORT_LE, p_buf->p_ref_data, btm_status);
         } else {
           log::verbose("MITM Protection Not present");
@@ -1378,7 +1382,7 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
                                  tBTM_STATUS::BTM_FAILED_ON_SECURITY);
         }
       } else {
-        log::verbose("MITM Protection not required sec_act = {}", p_lcb->sec_act);
+        log::verbose("MITM Protection not required");
 
         (*(p_buf->p_callback))(bda, BT_TRANSPORT_LE, p_buf->p_ref_data, btm_status);
       }
@@ -1422,7 +1426,7 @@ tL2CAP_LE_RESULT_CODE l2ble_sec_access_req(const RawAddress& bd_addr, uint16_t p
 
   if (!p_callback) {
     log::error("No callback function");
-    return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES;
+    return tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
   }
 
   p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
@@ -1430,14 +1434,14 @@ tL2CAP_LE_RESULT_CODE l2ble_sec_access_req(const RawAddress& bd_addr, uint16_t p
   if (!p_lcb) {
     log::error("Security check for unknown device");
     p_callback(bd_addr, BT_TRANSPORT_LE, p_ref_data, tBTM_STATUS::BTM_UNKNOWN_ADDR);
-    return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES;
+    return tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
   }
 
   tL2CAP_SEC_DATA* p_buf = (tL2CAP_SEC_DATA*)osi_malloc((uint16_t)sizeof(tL2CAP_SEC_DATA));
   if (!p_buf) {
     log::error("No resources for connection");
     p_callback(bd_addr, BT_TRANSPORT_LE, p_ref_data, tBTM_STATUS::BTM_NO_RESOURCES);
-    return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES;
+    return tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
   }
 
   p_buf->psm = psm;
@@ -1445,25 +1449,25 @@ tL2CAP_LE_RESULT_CODE l2ble_sec_access_req(const RawAddress& bd_addr, uint16_t p
   p_buf->p_callback = p_callback;
   p_buf->p_ref_data = p_ref_data;
   fixed_queue_enqueue(p_lcb->le_sec_pending_q, p_buf);
-  tBTM_STATUS result =
-          btm_ble_start_sec_check(bd_addr, psm, is_originator, &l2cble_sec_comp, p_ref_data);
+  tBTM_STATUS result = get_security_client_interface().BTM_BleStartSecCheck(
+          bd_addr, psm, is_originator, &l2cble_sec_comp, p_ref_data);
 
   switch (result) {
     case tBTM_STATUS::BTM_SUCCESS:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK;
+      return tL2CAP_LE_RESULT_CODE::CONN_OK;
     case tBTM_STATUS::BTM_ILLEGAL_VALUE:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM;
+      return tL2CAP_LE_RESULT_CODE::NO_PSM;
     case tBTM_STATUS::BTM_NOT_AUTHENTICATED:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION;
+      return tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION;
     case tBTM_STATUS::BTM_NOT_ENCRYPTED:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP;
+      return tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP;
     case tBTM_STATUS::BTM_NOT_AUTHORIZED:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHORIZATION;
+      return tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHORIZATION;
     case tBTM_STATUS::BTM_INSUFFICIENT_ENCRYPT_KEY_SIZE:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP_KEY_SIZE;
+      return tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP_KEY_SIZE;
     default:
       log::error("unexpected return value: {}", btm_status_text(result));
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS;
+      return tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS;
   }
 }
 
@@ -1479,8 +1483,8 @@ void L2CA_AdjustConnectionIntervals(uint16_t* /* min_interval */, uint16_t* max_
   phone_min_interval =
           android::sysprop::BluetoothProperties::getGapLeConnMinLimit().value_or(floor_interval);
 #else
-  phone_min_interval = (uint16_t)osi_property_get_int32("bluetooth.core.gap.le.conn.min.limit",
-                                                        (int32_t)floor_interval);
+  phone_min_interval = (uint16_t)bluetooth::os::GetSystemPropertyUint32(
+          "bluetooth.core.gap.le.conn.min.limit", (uint32_t)floor_interval);
 #endif
 
   if (GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount()) {
@@ -1502,8 +1506,7 @@ void L2CA_AdjustConnectionIntervals(uint16_t* /* min_interval */, uint16_t* max_
 }
 
 void L2CA_SetEcosystemBaseInterval(uint32_t base_interval) {
-  if (com::android::bluetooth::flags::leaudio_check_ecosystem_base_interval_support() &&
-      !bluetooth::shim::GetController()->IsSupported(
+  if (!bluetooth::shim::GetController()->IsSupported(
               bluetooth::hci::OpCode::SET_ECOSYSTEM_BASE_INTERVAL)) {
     // Command not supported! Just exit, no need to update the BLE conn parameter.
     return;

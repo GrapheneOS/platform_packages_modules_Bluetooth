@@ -16,11 +16,13 @@
 
 package com.android.bluetooth.btservice;
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.bluetooth.BluetoothDevice.BOND_BONDED;
 import static android.bluetooth.BluetoothDevice.BOND_BONDING;
 import static android.bluetooth.BluetoothDevice.BOND_NONE;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
+
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getRealDevice;
 import static com.android.bluetooth.TestUtils.mockGetBluetoothManager;
@@ -38,6 +40,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.companion.CompanionDeviceManager;
 import android.content.Intent;
@@ -45,6 +48,7 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.ParcelUuid;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -52,9 +56,10 @@ import android.platform.test.flag.junit.SetFlagsRule;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
@@ -66,18 +71,20 @@ import com.android.bluetooth.hid.HidHostService;
 import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.pbapclient.PbapClientService;
 import com.android.bluetooth.vc.VolumeControlService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
 
+import org.hamcrest.Matcher;
+import org.hamcrest.core.AllOf;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.hamcrest.MockitoHamcrest;
 
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
 import java.util.List;
@@ -85,7 +92,7 @@ import java.util.Optional;
 
 /** Test cases for {@link BondStateMachine}. */
 @MediumTest
-@RunWith(ParameterizedAndroidJunit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BondStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
@@ -93,6 +100,7 @@ public class BondStateMachineTest {
     @Mock private AdapterService mAdapterService;
     @Mock private AdapterNativeInterface mNativeInterface;
     @Mock private PackageManager mPackageManager;
+    @Mock private UserHandle mUser;
 
     @Mock HidHostService mHidHostService;
     @Mock A2dpService mA2dpService;
@@ -104,8 +112,9 @@ public class BondStateMachineTest {
     @Mock CsipSetCoordinatorService mCsipSetCoordinatorService;
     @Mock VolumeControlService mVolumeControlService;
     @Mock HapClientService mHapClientService;
+    @Mock BluetoothDeviceEventLogger mMockBondingLogger;
 
-    private static final int TEST_BOND_REASON = 0;
+    private static final int TEST_BOND_REASON = BluetoothDevice.BOND_SUCCESS;
     private static final byte[] TEST_BT_ADDR_BYTES = {00, 11, 22, 33, 44, 55};
     private static final byte[] TEST_BT_ADDR_BYTES_2 = {00, 11, 22, 33, 44, 66};
     private static final int[] DEVICE_TYPES = {
@@ -123,11 +132,11 @@ public class BondStateMachineTest {
     private BondStateMachine mStateMachine;
     private TestLooper mLooper;
     private RemoteDevices.DeviceProperties mDeviceProperties;
-    private int mVerifyCount = 0;
+    private InOrder mInOrder;
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
-        return FlagsWrapper.progressionOf(Flags.FLAG_WATCH_DEVICE_OVERRIDE_AIRPLANE_MODE);
+        return FlagsWrapper.progressionOf();
     }
 
     public BondStateMachineTest(FlagsWrapper flags) {
@@ -137,12 +146,18 @@ public class BondStateMachineTest {
     @Before
     public void setUp() throws Exception {
         mLooper = new TestLooper();
+        mInOrder = inOrder(mAdapterService);
 
         doReturn(mNativeInterface).when(mAdapterService).getNative();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
 
         mockGetBluetoothManager(mAdapterService);
         mockGetSystemService(mAdapterService, CompanionDeviceManager.class);
+        var userManager = mockGetSystemService(mAdapterService, UserManager.class);
+        doReturn(List.of(mUser)).when(userManager).getUserProfiles();
+
+        doReturn(mMockBondingLogger).when(mAdapterService).getBondingLogger();
+
         mRemoteDevices = new RemoteDevices(mAdapterService, mLooper.getLooper());
 
         var context = InstrumentationRegistry.getInstrumentation().getContext();
@@ -153,6 +168,16 @@ public class BondStateMachineTest {
         mStateMachine =
                 new BondStateMachine(
                         mAdapterService, mLooper.getLooper(), mAdapterProperties, mRemoteDevices);
+    }
+
+    @SafeVarargs
+    private void verifyIntentSent(Matcher<Intent>... matchers) {
+        mInOrder.verify(mAdapterService)
+                .sendBroadcastAsUser(
+                        MockitoHamcrest.argThat(AllOf.allOf(matchers)),
+                        eq(mUser),
+                        anyString(),
+                        any(Bundle.class));
     }
 
     @Test
@@ -167,76 +192,85 @@ public class BondStateMachineTest {
         deviceProperties1.mBondState = BOND_BONDED;
         deviceProperties2.mBondState = BOND_BONDED;
 
-        doReturn(true).when(mNativeInterface).removeBond(any(byte[].class));
-        doReturn(true)
-                .when(mNativeInterface)
-                .createBond(any(byte[].class), eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC), anyInt());
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
+        doReturn(true).when(mNativeInterface).createBond(any(), anyInt());
 
         // The removeBond() request for a bonded device should invoke the removeBondNative() call.
-        sendAndDispatchMessage(BondStateMachine.REMOVE_BOND, device1);
-        sendAndDispatchMessage(BondStateMachine.REMOVE_BOND, device2);
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device1);
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device2);
 
-        verify(mNativeInterface).removeBond(eq(TEST_BT_ADDR_BYTES));
-        verify(mNativeInterface).removeBond(eq(TEST_BT_ADDR_BYTES_2));
+        verify(mNativeInterface).removeBond(eq(device1));
+        verify(mNativeInterface).removeBond(eq(device2));
 
         mStateMachine.bondStateChangeCallback(
-                AbstractionLayer.BT_STATUS_SUCCESS, TEST_BT_ADDR_BYTES, BOND_NONE, 0);
-        syncHandler(BondStateMachine.BONDING_STATE_CHANGE);
+                AbstractionLayer.BT_STATUS_SUCCESS,
+                TEST_BT_ADDR_BYTES,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                0);
+        syncHandler(BondStateMachine.MESSAGE_BOND_STATE_CHANGE);
         mStateMachine.bondStateChangeCallback(
-                AbstractionLayer.BT_STATUS_SUCCESS, TEST_BT_ADDR_BYTES_2, BOND_NONE, 0);
-        syncHandler(BondStateMachine.BONDING_STATE_CHANGE);
+                AbstractionLayer.BT_STATUS_SUCCESS,
+                TEST_BT_ADDR_BYTES_2,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                0);
+        syncHandler(BondStateMachine.MESSAGE_BOND_STATE_CHANGE);
 
         // Try to pair these two devices again, createBondNative() should be invoked.
-        sendAndDispatchMessage(BondStateMachine.CREATE_BOND, device1);
-        sendAndDispatchMessage(BondStateMachine.CREATE_BOND, device2);
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device1);
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device2);
 
-        verify(mNativeInterface)
-                .createBond(
-                        eq(TEST_BT_ADDR_BYTES), eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC), anyInt());
-        verify(mNativeInterface)
-                .createBond(
-                        eq(TEST_BT_ADDR_BYTES_2),
-                        eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC),
-                        anyInt());
+        verify(mNativeInterface).createBond(eq(device1), anyInt());
+        verify(mNativeInterface).createBond(eq(device2), anyInt());
     }
 
     @Test
     public void testCreateBondWithLeDevice() {
-        mStateMachine.mPendingBondedDevices.clear();
+        mStateMachine.mDevicesWaitingForUuids.clear();
 
         BluetoothDevice device1 =
                 getRealDevice(
-                        Utils.getAddressStringFromByte(TEST_BT_ADDR_BYTES),
+                        Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES),
                         BluetoothDevice.ADDRESS_TYPE_PUBLIC);
         BluetoothDevice device2 =
                 getRealDevice(
-                        Utils.getAddressStringFromByte(TEST_BT_ADDR_BYTES_2),
+                        Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES_2),
                         BluetoothDevice.ADDRESS_TYPE_RANDOM);
 
         // The createBond() request for two devices with different address types.
-        sendAndDispatchMessage(BondStateMachine.CREATE_BOND, device1);
-        sendAndDispatchMessage(BondStateMachine.CREATE_BOND, device2);
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device1);
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device2);
 
-        verify(mNativeInterface)
-                .createBond(
-                        eq(TEST_BT_ADDR_BYTES), eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC), anyInt());
-        verify(mNativeInterface)
-                .createBond(
-                        eq(TEST_BT_ADDR_BYTES_2),
-                        eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                        anyInt());
+        verify(mNativeInterface).createBond(eq(device1), anyInt());
+        verify(mNativeInterface).createBond(eq(device2), anyInt());
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_PAIRING_DECOUPLED)
     public void testUuidUpdateWithPendingDevice() {
         mRemoteDevices.reset();
-        mStateMachine.mPendingBondedDevices.clear();
+        mStateMachine.mDevicesWaitingForUuids.clear();
 
         RemoteDevices.DeviceProperties pendingDeviceProperties =
                 mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2);
         BluetoothDevice pendingDevice = pendingDeviceProperties.getDevice();
         assertThat(pendingDevice).isNotNull();
-        mStateMachine.sendIntent(pendingDevice, BOND_BONDED, TEST_BOND_REASON, false);
+        mStateMachine.handleBondStateChanged(
+                pendingDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDED,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
 
         RemoteDevices.DeviceProperties testDeviceProperties =
                 mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
@@ -245,25 +279,25 @@ public class BondStateMachineTest {
         assertThat(testDevice).isNotNull();
 
         sendAndDispatchMessage(
-                BondStateMachine.BONDING_STATE_CHANGE,
+                BondStateMachine.MESSAGE_BOND_STATE_CHANGE,
                 BOND_BONDING,
                 AbstractionLayer.BT_STATUS_RMT_DEV_DOWN,
                 testDevice);
 
         pendingDeviceProperties.mUuidsBrEdr = TEST_UUIDS;
-        syncHandler(BondStateMachine.BONDING_STATE_CHANGE); // message was deferred
+        syncHandler(BondStateMachine.MESSAGE_BOND_STATE_CHANGE); // message was deferred
 
-        sendAndDispatchMessage(BondStateMachine.UUID_UPDATE, pendingDevice);
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_UUID_UPDATE, pendingDevice);
         sendAndDispatchMessage(
-                BondStateMachine.BONDING_STATE_CHANGE,
+                BondStateMachine.MESSAGE_BOND_STATE_CHANGE,
                 BOND_BONDED,
                 AbstractionLayer.BT_STATUS_SUCCESS,
                 testDevice);
 
-        syncHandler(BondStateMachine.UUID_UPDATE); // message was deferred
+        syncHandler(BondStateMachine.MESSAGE_UUID_UPDATE); // message was deferred
 
         assertThat(mLooper.nextMessage()).isNull();
-        assertThat(mStateMachine.mPendingBondedDevices).isEmpty();
+        assertThat(mStateMachine.mDevicesWaitingForUuids).isEmpty();
     }
 
     private void resetRemoteDevice(int deviceType) {
@@ -273,13 +307,12 @@ public class BondStateMachineTest {
         mDevice = mDeviceProperties.getDevice();
         assertThat(mDevice).isNotNull();
         mDeviceProperties.mDeviceType = deviceType;
-        mStateMachine.mPendingBondedDevices.clear();
+        mStateMachine.mDevicesWaitingForUuids.clear();
     }
 
     @Test
     public void testSendIntent() {
         int badBondState = 42;
-        mVerifyCount = 0;
 
         // Uuid not available, mPendingBondedDevice is empty.
         testSendIntentNoPendingDevice(
@@ -393,7 +426,6 @@ public class BondStateMachineTest {
                 BOND_BONDED, BOND_BONDED, false, BOND_BONDED, false, BOND_NONE, BOND_NONE, true);
         testSendIntentPendingDevice(
                 BOND_BONDED, badBondState, false, BOND_BONDED, false, BOND_NONE, BOND_NONE, false);
-
         testSendIntentPendingDevice(
                 BOND_NONE, BOND_NONE, true, BOND_NONE, false, BOND_NONE, BOND_NONE, false);
         testSendIntentPendingDevice(
@@ -411,10 +443,6 @@ public class BondStateMachineTest {
         testSendIntentPendingDevice(
                 BOND_BONDING, badBondState, true, BOND_BONDING, false, BOND_NONE, BOND_NONE, false);
         testSendIntentPendingDevice(
-                BOND_BONDED, BOND_NONE, true, BOND_BONDED, false, BOND_NONE, BOND_NONE, false);
-        testSendIntentPendingDevice(
-                BOND_BONDED, BOND_BONDING, true, BOND_BONDED, false, BOND_NONE, BOND_NONE, false);
-        testSendIntentPendingDevice(
                 BOND_BONDED,
                 BOND_BONDED,
                 true,
@@ -423,8 +451,6 @@ public class BondStateMachineTest {
                 BOND_BONDING,
                 BOND_BONDED,
                 false);
-        testSendIntentPendingDevice(
-                BOND_BONDED, badBondState, true, BOND_BONDED, false, BOND_NONE, BOND_NONE, false);
 
         // Uuid available, mPendingBondedDevice is empty.
         testSendIntentNoPendingDeviceWithUuid(
@@ -569,10 +595,6 @@ public class BondStateMachineTest {
         testSendIntentPendingDeviceWithUuid(
                 BOND_BONDING, badBondState, true, BOND_BONDING, false, BOND_NONE, BOND_NONE, false);
         testSendIntentPendingDeviceWithUuid(
-                BOND_BONDED, BOND_NONE, true, BOND_BONDED, false, BOND_NONE, BOND_NONE, false);
-        testSendIntentPendingDeviceWithUuid(
-                BOND_BONDED, BOND_BONDING, true, BOND_BONDED, false, BOND_NONE, BOND_NONE, false);
-        testSendIntentPendingDeviceWithUuid(
                 BOND_BONDED,
                 BOND_BONDED,
                 true,
@@ -581,13 +603,34 @@ public class BondStateMachineTest {
                 BOND_BONDING,
                 BOND_BONDED,
                 false);
-        testSendIntentPendingDeviceWithUuid(
-                BOND_BONDED, badBondState, true, BOND_BONDED, false, BOND_NONE, BOND_NONE, false);
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ADAPTER_SERVICE_PROFILES_USE_OPTIONAL)
-    public void clearProfilePriority_whenAdapterServiceProfilesUseOptionalFlagOn_callsOptional() {
+    public void handleBondStateChanged_fromBondingToNone_resetsKeyMissingCount() {
+        // Set up a device and set its initial state to BONDING
+        mDeviceProperties = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
+        mDevice = mDeviceProperties.getDevice();
+        mDeviceProperties.mBondState = BOND_BONDING;
+
+        // Trigger the state change from BONDING to NONE
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0, // pairingAlgorithm
+                0, // pairingVariant
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP, // pairingInitiator
+                TEST_BOND_REASON,
+                0); // hciReason
+
+        // Verify that the key missing count is reset. This is crucial for scenarios like
+        // autonomous repair, where a failed pairing attempt (BONDING -> NONE) should clear
+        // the bond-loss state.
+        verify(mAdapterService).updateKeyMissingCount(eq(mDevice), eq(false));
+    }
+
+    @Test
+    public void clearProfilePriority() {
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
         doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
         // Random profile intentionally left out to test empty case
@@ -608,7 +651,7 @@ public class BondStateMachineTest {
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getHapClientService();
 
-        mStateMachine.clearProfilePriority(mDevice);
+        mStateMachine.clearPermissionsAndPolicies(mDevice, BluetoothDevice.TRANSPORT_AUTO);
 
         InOrder inOrder =
                 inOrder(
@@ -640,61 +683,33 @@ public class BondStateMachineTest {
         verify(mHapClientService, never()).setConnectionPolicy(any(), anyInt());
     }
 
-    @Test
-    @DisableFlags(Flags.FLAG_ADAPTER_SERVICE_PROFILES_USE_OPTIONAL)
-    public void clearProfilePriority_whenAdapterServiceProfilesUseOptionalFlagOff_callsStatic() {
-        // The following random profiles intentionally left out to test empty case: HidHostService
-        // A2dpService PbapClientService LeAudioService CsipSetCoordinatorService
-        // VolumeControlService HapClientService
-        // Additionally, their public static setters don't exist / are private.
-        doReturn(true).when(mHeadsetService).isAvailable();
-        doReturn(true).when(mHeadsetClientService).isAvailable();
-        doReturn(true).when(mA2dpSinkService).isAvailable();
-        HeadsetService.setHeadsetService(mHeadsetService);
-        HeadsetClientService.setHeadsetClientService(mHeadsetClientService);
-        A2dpSinkService.setA2dpSinkService(mA2dpSinkService);
-
-        mStateMachine.clearProfilePriority(mDevice);
-
-        InOrder inOrder = inOrder(mHeadsetService, mHeadsetClientService, mA2dpSinkService);
-
-        inOrder.verify(mHeadsetService)
-                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-        inOrder.verify(mHeadsetClientService)
-                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-        inOrder.verify(mA2dpSinkService)
-                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-
-        verify(mHidHostService, never()).setConnectionPolicy(any(), anyInt());
-        verify(mA2dpService, never()).setConnectionPolicy(any(), anyInt());
-        verify(mPbapClientService, never()).setConnectionPolicy(any(), anyInt());
-        verify(mLeAudioService, never()).setConnectionPolicy(any(), anyInt());
-        verify(mCsipSetCoordinatorService, never()).setConnectionPolicy(any(), anyInt());
-        verify(mVolumeControlService, never()).setConnectionPolicy(any(), anyInt());
-        verify(mHapClientService, never()).setConnectionPolicy(any(), anyInt());
-
-        HeadsetService.setHeadsetService(null);
-        HeadsetClientService.setHeadsetClientService(null);
-        A2dpSinkService.setA2dpSinkService(null);
-    }
-
     private void testSendIntentCase(
             int oldState,
             int newState,
-            boolean isTriggerFromDelayMessage,
+            boolean uuidUpdate,
             int expectedNewState,
             boolean shouldBroadcast,
             int broadcastOldState,
             int broadcastNewState,
             boolean shouldDelayMessageExist) {
-        ArgumentCaptor<Intent> intentArgument = ArgumentCaptor.forClass(Intent.class);
 
         // Setup old state before start test.
         mDeviceProperties.mBondState = oldState;
 
         try {
-            mStateMachine.sendIntent(
-                    mDevice, newState, TEST_BOND_REASON, isTriggerFromDelayMessage);
+            if (uuidUpdate) {
+                mStateMachine.handlePendingUuids(mDevice);
+            } else {
+                mStateMachine.handleBondStateChanged(
+                        mDevice,
+                        BluetoothDevice.TRANSPORT_BREDR,
+                        newState,
+                        0,
+                        0,
+                        AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                        TEST_BOND_REASON,
+                        0);
+            }
         } catch (IllegalArgumentException e) {
             // Do nothing.
         }
@@ -706,39 +721,39 @@ public class BondStateMachineTest {
 
         // Check for bond state Intent status.
         if (shouldBroadcast) {
-            if (Flags.onlyBroadcastToLocalUser()) {
-                verify(mAdapterService, times(++mVerifyCount))
-                        .sendBroadcast(
-                                intentArgument.capture(), eq(BLUETOOTH_CONNECT), any(Bundle.class));
+            if (broadcastNewState == BluetoothDevice.BOND_NONE) {
+                verifyIntentSent(
+                        hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                        hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                        hasExtra(BluetoothDevice.EXTRA_BOND_STATE, broadcastNewState),
+                        hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, broadcastOldState),
+                        hasExtra(BluetoothDevice.EXTRA_UNBOND_REASON, TEST_BOND_REASON));
             } else {
-                verify(mAdapterService, times(++mVerifyCount))
-                        .sendBroadcastAsUser(
-                                intentArgument.capture(), eq(UserHandle.ALL),
-                                eq(BLUETOOTH_CONNECT), any(Bundle.class));
+                verifyIntentSent(
+                        hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                        hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                        hasExtra(BluetoothDevice.EXTRA_BOND_STATE, broadcastNewState),
+                        hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, broadcastOldState));
             }
-            verifyBondStateChangeIntent(
-                    broadcastOldState, broadcastNewState, intentArgument.getValue());
         } else {
-            verify(mAdapterService, times(mVerifyCount))
-                    .sendBroadcastAsUser(
-                            any(Intent.class),
-                            any(UserHandle.class),
-                            anyString(),
-                            any(Bundle.class));
+            mInOrder.verify(mAdapterService, never())
+                    .sendBroadcastAsUser(any(Intent.class), any(), anyString(), any(Bundle.class));
         }
 
         if (shouldDelayMessageExist) {
-            assertThat(mStateMachine.hasMessage(mStateMachine.BONDED_INTENT_DELAY)).isTrue();
-            mStateMachine.removeMessage(mStateMachine.BONDED_INTENT_DELAY);
+            assertThat(mStateMachine.hasMessage(mStateMachine.MESSAGE_SERVICE_DISCOVERY_TIMEOUT))
+                    .isTrue();
+            mStateMachine.removeMessage(mStateMachine.MESSAGE_SERVICE_DISCOVERY_TIMEOUT);
         } else {
-            assertThat(mStateMachine.hasMessage(mStateMachine.BONDED_INTENT_DELAY)).isFalse();
+            assertThat(mStateMachine.hasMessage(mStateMachine.MESSAGE_SERVICE_DISCOVERY_TIMEOUT))
+                    .isFalse();
         }
     }
 
     private void testSendIntentForAllDeviceTypes(
             int oldState,
             int newState,
-            boolean isTriggerFromDelayMessage,
+            boolean uuidUpdate,
             int expectedNewState,
             boolean shouldBroadcast,
             int broadcastOldState,
@@ -748,8 +763,12 @@ public class BondStateMachineTest {
             ParcelUuid[] uuids) {
         for (int deviceType : DEVICE_TYPES) {
             resetRemoteDevice(deviceType);
+            if (deviceType == BluetoothDevice.DEVICE_TYPE_LE) {
+                // Add audio support to validate tests.
+                mDeviceProperties.setBluetoothClass(BluetoothClass.Service.LE_AUDIO);
+            }
             if (pendingBondedDevice != null) {
-                mStateMachine.mPendingBondedDevices.add(mDevice);
+                mStateMachine.mDevicesWaitingForUuids.add(mDevice);
             }
             if (uuids != null) {
                 // Add dummy UUID for the device.
@@ -758,7 +777,7 @@ public class BondStateMachineTest {
             testSendIntentCase(
                     oldState,
                     newState,
-                    isTriggerFromDelayMessage,
+                    uuidUpdate,
                     expectedNewState,
                     shouldBroadcast,
                     broadcastOldState,
@@ -770,7 +789,7 @@ public class BondStateMachineTest {
     private void testSendIntentNoPendingDeviceWithUuid(
             int oldState,
             int newState,
-            boolean isTriggerFromDelayMessage,
+            boolean uuidUpdate,
             int expectedNewState,
             boolean shouldBroadcast,
             int broadcastOldState,
@@ -779,7 +798,7 @@ public class BondStateMachineTest {
         testSendIntentForAllDeviceTypes(
                 oldState,
                 newState,
-                isTriggerFromDelayMessage,
+                uuidUpdate,
                 expectedNewState,
                 shouldBroadcast,
                 broadcastOldState,
@@ -792,7 +811,7 @@ public class BondStateMachineTest {
     private void testSendIntentPendingDeviceWithUuid(
             int oldState,
             int newState,
-            boolean isTriggerFromDelayMessage,
+            boolean uuidUpdate,
             int expectedNewState,
             boolean shouldBroadcast,
             int broadcastOldState,
@@ -801,7 +820,7 @@ public class BondStateMachineTest {
         testSendIntentForAllDeviceTypes(
                 oldState,
                 newState,
-                isTriggerFromDelayMessage,
+                uuidUpdate,
                 expectedNewState,
                 shouldBroadcast,
                 broadcastOldState,
@@ -814,7 +833,7 @@ public class BondStateMachineTest {
     private void testSendIntentPendingDevice(
             int oldState,
             int newState,
-            boolean isTriggerFromDelayMessage,
+            boolean uuidUpdate,
             int expectedNewState,
             boolean shouldBroadcast,
             int broadcastOldState,
@@ -823,7 +842,7 @@ public class BondStateMachineTest {
         testSendIntentForAllDeviceTypes(
                 oldState,
                 newState,
-                isTriggerFromDelayMessage,
+                uuidUpdate,
                 expectedNewState,
                 shouldBroadcast,
                 broadcastOldState,
@@ -836,7 +855,7 @@ public class BondStateMachineTest {
     private void testSendIntentNoPendingDevice(
             int oldState,
             int newState,
-            boolean isTriggerFromDelayMessage,
+            boolean uuidUpdate,
             int expectedNewState,
             boolean shouldBroadcast,
             int broadcastOldState,
@@ -845,7 +864,7 @@ public class BondStateMachineTest {
         testSendIntentForAllDeviceTypes(
                 oldState,
                 newState,
-                isTriggerFromDelayMessage,
+                uuidUpdate,
                 expectedNewState,
                 shouldBroadcast,
                 broadcastOldState,
@@ -853,22 +872,6 @@ public class BondStateMachineTest {
                 shouldDelayMessageExist,
                 null,
                 null);
-    }
-
-    private void verifyBondStateChangeIntent(int oldState, int newState, Intent intent) {
-        assertThat(intent).isNotNull();
-        assertThat(intent.getAction()).isEqualTo(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
-        assertThat(intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice.class))
-                .isEqualTo(mDevice);
-        assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)).isEqualTo(newState);
-        assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1))
-                .isEqualTo(oldState);
-        if (newState == BOND_NONE) {
-            assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_UNBOND_REASON, -1))
-                    .isEqualTo(TEST_BOND_REASON);
-        } else {
-            assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_UNBOND_REASON, -1)).isEqualTo(-1);
-        }
     }
 
     private void syncHandler(int what) {
@@ -882,5 +885,276 @@ public class BondStateMachineTest {
     private void sendAndDispatchMessage(int what, int arg1, int arg2, Object obj) {
         mStateMachine.sendMessage(what, arg1, arg2, obj);
         syncHandler(what);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REMOVE_BOND_IN_IDLE_STATE)
+    public void testRemoveBondInIdleState_concurrentRequests() {
+        // Set up two devices that are bonded
+        RemoteDevices.DeviceProperties deviceProperties1 =
+                mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
+        BluetoothDevice device1 = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
+        deviceProperties1.mBondState = BOND_BONDED;
+
+        RemoteDevices.DeviceProperties deviceProperties2 =
+                mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2);
+        BluetoothDevice device2 = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES_2);
+        deviceProperties2.mBondState = BOND_BONDED;
+
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
+
+        // Send remove bond message for device 1
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device1);
+
+        // Verify native removeBond called for device 1
+        verify(mNativeInterface).removeBond(eq(device1));
+
+        // Verify we are still in StateIdle
+        assertThat(mStateMachine.getCurrentState().getName()).isEqualTo("StateIdle");
+
+        // Send remove bond message for device 2 BEFORE callback for device 1
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device2);
+
+        // Verify native removeBond called for device 2
+        verify(mNativeInterface).removeBond(eq(device2));
+        assertThat(mStateMachine.getCurrentState().getName()).isEqualTo("StateIdle");
+
+        // Now simulate callbacks
+        // Callback for device 1
+        mStateMachine.bondStateChangeCallback(
+                AbstractionLayer.BT_STATUS_SUCCESS,
+                TEST_BT_ADDR_BYTES,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                0);
+        syncHandler(BondStateMachine.MESSAGE_BOND_STATE_CHANGE);
+
+        // Callback for device 2
+        mStateMachine.bondStateChangeCallback(
+                AbstractionLayer.BT_STATUS_SUCCESS,
+                TEST_BT_ADDR_BYTES_2,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                0);
+        syncHandler(BondStateMachine.MESSAGE_BOND_STATE_CHANGE);
+
+        // Verify state remains idle
+        assertThat(mStateMachine.getCurrentState().getName()).isEqualTo("StateIdle");
+        assertThat(mRemoteDevices.getBondState(device1)).isEqualTo(BOND_NONE);
+        assertThat(mRemoteDevices.getBondState(device2)).isEqualTo(BOND_NONE);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REMOVE_BOND_IN_IDLE_STATE)
+    public void testBondStateChangeInIdleState_clearsPermissionsAndSetsReason() {
+        // Set up a device that is bonded
+        RemoteDevices.DeviceProperties deviceProperties =
+                mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
+        BluetoothDevice device = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
+        deviceProperties.mBondState = BOND_BONDED;
+
+        // Mock profile services to be present
+        doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
+        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
+        doReturn(Optional.of(mHeadsetClientService))
+                .when(mAdapterService)
+                .getHeadsetClientService();
+        doReturn(Optional.of(mA2dpSinkService)).when(mAdapterService).getA2dpSinkService();
+        doReturn(Optional.of(mPbapClientService)).when(mAdapterService).getPbapClientService();
+        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
+        doReturn(Optional.of(mCsipSetCoordinatorService))
+                .when(mAdapterService)
+                .getCsipSetCoordinatorService();
+        doReturn(Optional.of(mVolumeControlService))
+                .when(mAdapterService)
+                .getVolumeControlService();
+        doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
+
+        // Simulate native callback for bond removal success
+        mStateMachine.bondStateChangeCallback(
+                AbstractionLayer.BT_STATUS_SUCCESS,
+                TEST_BT_ADDR_BYTES,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                0);
+        syncHandler(BondStateMachine.MESSAGE_BOND_STATE_CHANGE);
+
+        // Verify permissions are cleared
+        verify(mAdapterService)
+                .setPhonebookAccessPermission(eq(device), eq(BluetoothDevice.ACCESS_UNKNOWN));
+        verify(mAdapterService)
+                .setMessageAccessPermission(eq(device), eq(BluetoothDevice.ACCESS_UNKNOWN));
+        verify(mAdapterService)
+                .setSimAccessPermission(eq(device), eq(BluetoothDevice.ACCESS_UNKNOWN));
+
+        // Verify profile policies are cleared
+        verify(mHidHostService).setConnectionPolicy(eq(device), eq(CONNECTION_POLICY_UNKNOWN));
+        verify(mA2dpService).setConnectionPolicy(eq(device), eq(CONNECTION_POLICY_UNKNOWN));
+
+        // Verify Intent was broadcast with correct reason
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_NONE),
+                hasExtra(
+                        BluetoothDevice.EXTRA_UNBOND_REASON,
+                        BluetoothDevice.UNBOND_REASON_REMOVED));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REMOVE_BOND_IN_IDLE_STATE)
+    public void testDuplicateRemoveBondRequests_doesNotBlockCreateBond() {
+        // Set up a device that is bonded
+        RemoteDevices.DeviceProperties deviceProperties =
+                mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
+        BluetoothDevice device = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
+        deviceProperties.mBondState = BOND_BONDED;
+
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
+        doReturn(true).when(mNativeInterface).createBond(any(), anyInt());
+
+        // Send first remove bond message
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device);
+        verify(mNativeInterface).removeBond(eq(device));
+
+        // Send second remove bond message (duplicate)
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device);
+        verify(mNativeInterface, times(2)).removeBond(eq(device));
+
+        // Verify state is still Idle
+        assertThat(mStateMachine.getCurrentState().getName()).isEqualTo("StateIdle");
+
+        // Now send create bond for another device.
+        // We do NOT simulate a bond state change callback for the remove operations.
+        // This simulates the "native stack does not respond" scenario.
+        RemoteDevices.DeviceProperties deviceProperties2 =
+                mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2);
+        BluetoothDevice device2 = deviceProperties2.getDevice();
+
+        sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device2);
+
+        // Verify createBond is called immediately
+        verify(mNativeInterface).createBond(eq(device2), anyInt());
+    }
+
+    @Test
+    public void testGetPairingVariant() {
+        // Verifies correct conversion for valid BR/EDR Legacy pairing variants
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_BREDR,
+                                BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY,
+                                AbstractionLayer.BT_LEGACY_PAIRING_VARIANT_PIN))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_DISPLAY_PIN);
+
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_BREDR,
+                                BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY,
+                                AbstractionLayer.BT_LEGACY_PAIRING_VARIANT_PIN_16))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_PIN_16_DIGITS);
+
+        // Verifies fallback to DISPLAY_PIN for invalid BR/EDR Legacy pairing variants
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_BREDR,
+                                BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY,
+                                999))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_DISPLAY_PIN);
+
+        // Verifies correct conversion for valid non-legacy pairing variants
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_LE,
+                                BluetoothDevice.PAIRING_ALGORITHM_LE_LEGACY,
+                                AbstractionLayer.BT_PAIRING_VARIANT_PASSKEY_CONFIRMATION))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION);
+
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_LE,
+                                BluetoothDevice.PAIRING_ALGORITHM_LE_LEGACY,
+                                AbstractionLayer.BT_PAIRING_VARIANT_CONSENT))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_CONSENT);
+
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_LE,
+                                BluetoothDevice.PAIRING_ALGORITHM_LE_LEGACY,
+                                AbstractionLayer.BT_PAIRING_VARIANT_PASSKEY_ENTRY))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_PASSKEY);
+
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_LE,
+                                BluetoothDevice.PAIRING_ALGORITHM_LE_LEGACY,
+                                AbstractionLayer.BT_PAIRING_VARIANT_PASSKEY_NOTIFICATION))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_DISPLAY_PASSKEY);
+
+        // Verifies fallback to CONSENT for invalid non-legacy pairing variants
+        assertThat(
+                        BondStateMachine.getPairingVariant(
+                                BluetoothDevice.TRANSPORT_LE,
+                                BluetoothDevice.PAIRING_ALGORITHM_LE_LEGACY,
+                                999))
+                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_CONSENT);
+    }
+
+    @Test
+    public void testGetPairingAlgorithm() {
+        // Verifies correct conversion for valid LE pairing algorithms
+        assertThat(
+                        BondStateMachine.getPairingAlgorithm(
+                                BluetoothDevice.TRANSPORT_LE,
+                                AbstractionLayer.BT_PAIRING_ALGORITHM_LE_LEGACY))
+                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_LE_LEGACY);
+
+        assertThat(
+                        BondStateMachine.getPairingAlgorithm(
+                                BluetoothDevice.TRANSPORT_LE,
+                                AbstractionLayer.BT_PAIRING_ALGORITHM_SC))
+                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_SC);
+
+        // Verifies fallback to LE_LEGACY for invalid LE pairing algorithms
+        assertThat(BondStateMachine.getPairingAlgorithm(BluetoothDevice.TRANSPORT_LE, 999))
+                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_LE_LEGACY);
+
+        // Verifies correct conversion for valid BR/EDR pairing algorithms
+        assertThat(
+                        BondStateMachine.getPairingAlgorithm(
+                                BluetoothDevice.TRANSPORT_BREDR,
+                                AbstractionLayer.BT_PAIRING_ALGORITHM_BREDR_LEGACY))
+                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY);
+
+        assertThat(
+                        BondStateMachine.getPairingAlgorithm(
+                                BluetoothDevice.TRANSPORT_BREDR,
+                                AbstractionLayer.BT_PAIRING_ALGORITHM_SSP))
+                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_BREDR_SSP);
+
+        assertThat(
+                        BondStateMachine.getPairingAlgorithm(
+                                BluetoothDevice.TRANSPORT_BREDR,
+                                AbstractionLayer.BT_PAIRING_ALGORITHM_SC))
+                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_SC);
+
+        // Verifies fallback to BREDR_LEGACY for invalid BR/EDR pairing algorithms
+        assertThat(BondStateMachine.getPairingAlgorithm(BluetoothDevice.TRANSPORT_BREDR, 999))
+                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY);
+
+        // Verifies fallback to BREDR_LEGACY for invalid transports
+        assertThat(
+                        BondStateMachine.getPairingAlgorithm(
+                                999, AbstractionLayer.BT_PAIRING_ALGORITHM_SC))
+                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY);
     }
 }

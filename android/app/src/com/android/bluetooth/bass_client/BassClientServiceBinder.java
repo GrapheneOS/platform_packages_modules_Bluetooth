@@ -32,8 +32,9 @@ import android.bluetooth.le.ScanFilter;
 import android.content.AttributionSource;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.btservice.ProfileService.IProfileServiceBinder;
+import com.android.bluetooth.PermissionUtil;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
 import java.util.Collections;
 import java.util.List;
@@ -57,13 +58,13 @@ class BassClientServiceBinder extends IBluetoothLeBroadcastAssistant.Stub
     private BassClientService getServiceAndEnforceConnect(AttributionSource source) {
         BassClientService service = mService;
 
-        if (Utils.isInstrumentationTestMode()) {
+        if (Util.isInstrumentationTestMode()) {
             return service;
         }
 
-        if (!Utils.checkServiceAvailable(service, TAG)
-                || !Utils.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Utils.checkConnectPermissionForDataDelivery(service, source, TAG)) {
+        if (!Util.checkProfileAvailable(service, TAG)
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(service, source, TAG)) {
             return null;
         }
 
@@ -76,13 +77,13 @@ class BassClientServiceBinder extends IBluetoothLeBroadcastAssistant.Stub
     private BassClientService getServiceAndEnforceScan(AttributionSource source) {
         BassClientService service = mService;
 
-        if (Utils.isInstrumentationTestMode()) {
+        if (Util.isInstrumentationTestMode()) {
             return service;
         }
 
-        if (!Utils.checkServiceAvailable(service, TAG)
-                || !Utils.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Utils.checkScanPermissionForDataDelivery(
+        if (!Util.checkProfileAvailable(service, TAG)
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceScanForDataDelivery(
                         service, source, TAG, "getServiceAndEnforceScan")) {
             return null;
         }

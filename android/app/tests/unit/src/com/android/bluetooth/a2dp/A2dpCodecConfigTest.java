@@ -16,6 +16,8 @@
 
 package com.android.bluetooth.a2dp;
 
+import static android.platform.test.flag.junit.DeviceFlagsValueProvider.createCheckFlagsRule;
+
 import static com.android.bluetooth.TestUtils.getTestDevice;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -25,7 +27,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothCodecConfig;
 import android.bluetooth.BluetoothCodecStatus;
@@ -33,11 +34,13 @@ import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.content.res.Resources;
 import android.media.AudioManager;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -50,8 +53,9 @@ import java.util.Arrays;
 
 /** Test cases for {@link A2dpCodecConfig}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class A2dpCodecConfigTest {
+    @Rule public final CheckFlagsRule mCheckFlagsRule = createCheckFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private Context mContext;
@@ -65,7 +69,7 @@ public class A2dpCodecConfigTest {
                 BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX,
                 BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX_HD,
                 BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC,
-                BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS
+                BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS,
             };
 
     // Not use the default value to make sure it reads from config
@@ -76,7 +80,6 @@ public class A2dpCodecConfigTest {
     private static final int LDAC_PRIORITY_DEFAULT = 9001;
     private static final int OPUS_PRIORITY_DEFAULT = 13001;
     private static final int PRIORITY_HIGH = 1000000;
-
     private static final BluetoothCodecConfig[] sCodecCapabilities =
             new BluetoothCodecConfig[] {
                 buildBluetoothCodecConfig(
@@ -148,7 +151,6 @@ public class A2dpCodecConfigTest {
                         0,
                         0) // Codec-specific fields
             };
-
     private static final BluetoothCodecConfig[] sDefaultCodecConfigs =
             new BluetoothCodecConfig[] {
                 buildBluetoothCodecConfig(
@@ -219,19 +221,25 @@ public class A2dpCodecConfigTest {
 
     @Before
     public void setUp() throws Exception {
-        when(mContext.getResources()).thenReturn(mResources);
-        when(mResources.getInteger(R.integer.a2dp_source_codec_priority_sbc))
-                .thenReturn(SBC_PRIORITY_DEFAULT);
-        when(mResources.getInteger(R.integer.a2dp_source_codec_priority_aac))
-                .thenReturn(AAC_PRIORITY_DEFAULT);
-        when(mResources.getInteger(R.integer.a2dp_source_codec_priority_aptx))
-                .thenReturn(APTX_PRIORITY_DEFAULT);
-        when(mResources.getInteger(R.integer.a2dp_source_codec_priority_aptx_hd))
-                .thenReturn(APTX_HD_PRIORITY_DEFAULT);
-        when(mResources.getInteger(R.integer.a2dp_source_codec_priority_ldac))
-                .thenReturn(LDAC_PRIORITY_DEFAULT);
-        when(mResources.getInteger(R.integer.a2dp_source_codec_priority_opus))
-                .thenReturn(OPUS_PRIORITY_DEFAULT);
+        doReturn(mResources).when(mContext).getResources();
+        doReturn(SBC_PRIORITY_DEFAULT)
+                .when(mResources)
+                .getInteger(R.integer.a2dp_source_codec_priority_sbc);
+        doReturn(AAC_PRIORITY_DEFAULT)
+                .when(mResources)
+                .getInteger(R.integer.a2dp_source_codec_priority_aac);
+        doReturn(APTX_PRIORITY_DEFAULT)
+                .when(mResources)
+                .getInteger(R.integer.a2dp_source_codec_priority_aptx);
+        doReturn(APTX_HD_PRIORITY_DEFAULT)
+                .when(mResources)
+                .getInteger(R.integer.a2dp_source_codec_priority_aptx_hd);
+        doReturn(LDAC_PRIORITY_DEFAULT)
+                .when(mResources)
+                .getInteger(R.integer.a2dp_source_codec_priority_ldac);
+        doReturn(OPUS_PRIORITY_DEFAULT)
+                .when(mResources)
+                .getInteger(R.integer.a2dp_source_codec_priority_opus);
 
         mA2dpCodecConfig = new A2dpCodecConfig(mContext, mA2dpNativeInterface, mAudioManager);
 
@@ -698,8 +706,10 @@ public class A2dpCodecConfigTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(
+            "com.android.bluetooth.flags.a2dp_store_optional_codecs_disabled_devices_in_native")
     public void testDisableOptionalCodecs() {
-        BluetoothCodecConfig[] codecConfigsArray = new BluetoothCodecConfig[6];
+        BluetoothCodecConfig[] codecConfigsArray = new BluetoothCodecConfig[7];
         codecConfigsArray[0] =
                 buildBluetoothCodecConfig(
                         BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC,
@@ -712,12 +722,12 @@ public class A2dpCodecConfigTest {
                         0,
                         0); // Codec-specific fields
 
-        // shouldn't invoke to native when current codec is SBC
+        // shouldn't invoke to native when current codec is SBC and priorty is HIGHEST
         mA2dpCodecConfig.disableOptionalCodecs(
                 mDevice,
                 getDefaultCodecConfigByType(
                         BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC,
-                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT));
+                        BluetoothCodecConfig.CODEC_PRIORITY_HIGHEST));
         verify(mA2dpNativeInterface, times(0)).setCodecConfigPreference(mDevice, codecConfigsArray);
 
         // should invoke to native when current codec is an optional codec
@@ -733,8 +743,10 @@ public class A2dpCodecConfigTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(
+            "com.android.bluetooth.flags.a2dp_store_optional_codecs_disabled_devices_in_native")
     public void testEnableOptionalCodecs() {
-        BluetoothCodecConfig[] codecConfigsArray = new BluetoothCodecConfig[6];
+        BluetoothCodecConfig[] codecConfigsArray = new BluetoothCodecConfig[7];
         codecConfigsArray[0] =
                 buildBluetoothCodecConfig(
                         BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC,
@@ -750,17 +762,23 @@ public class A2dpCodecConfigTest {
         // should invoke to native when current codec is SBC
         mA2dpCodecConfig.enableOptionalCodecs(
                 mDevice,
-                getDefaultCodecConfigByType(
-                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC,
-                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT));
+                new BluetoothCodecStatus(
+                        getDefaultCodecConfigByType(
+                                BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC,
+                                BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT),
+                        Arrays.asList(sCodecCapabilities),
+                        Arrays.asList(sCodecCapabilities)));
         verify(mA2dpNativeInterface).setCodecConfigPreference(mDevice, codecConfigsArray);
 
         // shouldn't invoke to native when current codec is already an optional
         for (int codecType : sOptionalCodecTypes) {
             mA2dpCodecConfig.enableOptionalCodecs(
                     mDevice,
-                    getDefaultCodecConfigByType(
-                            codecType, BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT));
+                    new BluetoothCodecStatus(
+                            getDefaultCodecConfigByType(
+                                    codecType, BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT),
+                            Arrays.asList(sCodecCapabilities),
+                            Arrays.asList(sCodecCapabilities)));
             verify(mA2dpNativeInterface).setCodecConfigPreference(mDevice, codecConfigsArray);
         }
     }
@@ -962,7 +980,6 @@ public class A2dpCodecConfigTest {
             int oldCodecType,
             int oldCodecPriority,
             boolean shouldApplyWhenAllSelectable) {
-
         BluetoothCodecConfig[] newCodecConfigsArray =
                 new BluetoothCodecConfig[] {
                     getDefaultCodecConfigByType(newCodecType, newCodecPriority)

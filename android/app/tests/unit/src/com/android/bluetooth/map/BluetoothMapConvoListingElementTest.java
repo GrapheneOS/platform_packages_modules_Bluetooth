@@ -20,10 +20,9 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.util.Xml;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.SignedLongLong;
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -39,7 +38,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /** Test cases for {@link BluetoothMapConvoListingElement}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapConvoListingElementTest {
     private static final long TEST_ID = 1111;
     private static final String TEST_NAME = "test_name";
@@ -63,7 +62,6 @@ public class BluetoothMapConvoListingElementTest {
                     2,
                     1,
                     "1111");
-
     private final BluetoothMapConvoContactElement TEST_CONTACT_ELEMENT_TWO =
             new BluetoothMapConvoContactElement(
                     "test_uci_two",
@@ -75,10 +73,8 @@ public class BluetoothMapConvoListingElementTest {
                     1,
                     2,
                     "1112");
-
     private final List<BluetoothMapConvoContactElement> TEST_CONTACTS =
             new ArrayList<>(Arrays.asList(TEST_CONTACT_ELEMENT_ONE, TEST_CONTACT_ELEMENT_TWO));
-
     private final SignedLongLong signedLongLong = new SignedLongLong(TEST_ID, 0);
 
     private BluetoothMapConvoListingElement mListingElement;

@@ -29,7 +29,6 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothMapClient;
@@ -38,6 +37,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.UserManager;
 import android.provider.Telephony.Mms;
 import android.provider.Telephony.Sms;
 import android.telephony.SubscriptionInfo;
@@ -46,10 +46,10 @@ import android.test.mock.MockContentProvider;
 import android.test.mock.MockContentResolver;
 import android.util.Log;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 import com.android.vcard.VCardConstants;
 import com.android.vcard.VCardEntry;
@@ -68,7 +68,7 @@ import java.util.Map;
 
 /** Test cases for {@link MapClientContent}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MapClientContentTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -76,6 +76,8 @@ public class MapClientContentTest {
     @Mock private MapClientContent.Callbacks mCallbacks;
     @Mock private SubscriptionManager mSubscriptionManager;
     @Mock private SubscriptionInfo mSubscription;
+    @Mock private UserManager mUserManager;
+    @Mock private Bundle mRestrictions;
 
     private static final String TAG = MapClientContentTest.class.getSimpleName();
 
@@ -110,9 +112,12 @@ public class MapClientContentTest {
 
         doReturn(mMockContentResolver).when(mAdapterService).getContentResolver();
         mockGetSystemService(mAdapterService, SubscriptionManager.class, mSubscriptionManager);
+        mockGetSystemService(mAdapterService, UserManager.class, mUserManager);
+        doReturn(mRestrictions).when(mUserManager).getUserRestrictions();
 
-        when(mSubscriptionManager.getActiveSubscriptionInfoList())
-                .thenReturn(Arrays.asList(mSubscription));
+        doReturn(Arrays.asList(mSubscription))
+                .when(mSubscriptionManager)
+                .getActiveSubscriptionInfoList();
         createTestMessages();
     }
 
@@ -400,8 +405,9 @@ public class MapClientContentTest {
         MapClientContent.clearAllContent(mAdapterService);
         verify(mSubscriptionManager, never()).removeSubscriptionInfoRecord(any(), anyInt());
 
-        when(mSubscription.getSubscriptionType())
-                .thenReturn(SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+        doReturn(SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM)
+                .when(mSubscription)
+                .getSubscriptionType();
         MapClientContent.clearAllContent(mAdapterService);
         verify(mSubscriptionManager)
                 .removeSubscriptionInfoRecord(
@@ -411,7 +417,7 @@ public class MapClientContentTest {
     /** Test to validate that cleaning content does not crash when no subscription are available. */
     @Test
     public void testCleanUpWithNoSubscriptions() {
-        when(mSubscriptionManager.getActiveSubscriptionInfoList()).thenReturn(null);
+        doReturn(null).when(mSubscriptionManager).getActiveSubscriptionInfoList();
 
         MapClientContent.clearAllContent(mAdapterService);
     }
@@ -470,6 +476,36 @@ public class MapClientContentTest {
         mMapClientContent.dump(sb);
 
         assertThat(sb.toString()).isNotNull();
+    }
+
+    /** Test that messages are not stored when SMS is disallowed for the user. */
+    @Test
+    public void testStoreMessage_whenSmsDisallowed_doesNotStoreMessage() {
+        doReturn(true).when(mRestrictions).getBoolean(UserManager.DISALLOW_SMS);
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+
+        // Attempt to store an SMS message
+        mMapClientContent.storeMessage(mTestMessage1, HANDLE_1, TIMESTAMP, MESSAGE_SEEN);
+        assertThat(mFakeSmsContentProvider.mContentValues).isEmpty();
+
+        // Attempt to store an MMS message
+        mMapClientContent.storeMessage(mTestMessage2, HANDLE_2, TIMESTAMP, MESSAGE_SEEN);
+        assertThat(mFakeMmsContentProvider.mContentValues).isEmpty();
+    }
+
+    /** Test that messages are stored when SMS is allowed for the user. */
+    @Test
+    public void testStoreMessage_whenSmsAllowed_storesMessage() {
+        doReturn(false).when(mRestrictions).getBoolean(UserManager.DISALLOW_SMS);
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+
+        // Attempt to store an SMS message
+        mMapClientContent.storeMessage(mTestMessage1, HANDLE_1, TIMESTAMP, MESSAGE_SEEN);
+        assertThat(mFakeSmsContentProvider.mContentValues).hasSize(1);
+
+        // Attempt to store an MMS message
+        mMapClientContent.storeMessage(mTestMessage2, HANDLE_2, TIMESTAMP, MESSAGE_SEEN);
+        assertThat(mFakeMmsContentProvider.mContentValues).hasSize(1);
     }
 
     void createTestMessages() {
@@ -534,12 +570,12 @@ public class MapClientContentTest {
                 String sortOrder) {
             Cursor cursor = Mockito.mock(Cursor.class);
 
-            when(cursor.moveToFirst()).thenReturn(true);
-            when(cursor.moveToNext()).thenReturn(true).thenReturn(false);
+            doReturn(true).when(cursor).moveToFirst();
+            doReturn(true).doReturn(false).when(cursor).moveToNext();
 
-            when(cursor.getLong(anyInt())).thenReturn((long) mContentValues.size());
-            when(cursor.getString(anyInt())).thenReturn(String.valueOf(mContentValues.size()));
-            when(cursor.getInt(anyInt())).thenReturn(READ);
+            doReturn((long) mContentValues.size()).when(cursor).getLong(anyInt());
+            doReturn(String.valueOf(mContentValues.size())).when(cursor).getString(anyInt());
+            doReturn(READ).when(cursor).getInt(anyInt());
             return cursor;
         }
 
@@ -575,8 +611,8 @@ public class MapClientContentTest {
                 String sortOrder) {
             // Return empty cursor
             Cursor cursor = Mockito.mock(Cursor.class);
-            when(cursor.moveToFirst()).thenReturn(false);
-            when(cursor.moveToNext()).thenReturn(false);
+            doReturn(false).when(cursor).moveToFirst();
+            doReturn(false).when(cursor).moveToNext();
             return cursor;
         }
 

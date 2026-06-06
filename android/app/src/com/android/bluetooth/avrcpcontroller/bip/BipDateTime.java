@@ -20,7 +20,7 @@ import static java.util.Objects.requireNonNull;
 
 import android.annotation.SuppressLint;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 
 import java.util.Calendar;
 import java.util.Date;
@@ -44,20 +44,22 @@ public class BipDateTime {
     private static final String TAG =
             AvrcpControllerUtils.TAG_PREFIX_AVRCP_CONTROLLER + BipDateTime.class.getSimpleName();
 
+    /*
+     * Match groups for the timestamp are numbered as follows:
+     *
+     *     YYYY MM DD T HH MM SS Z
+     *     ^^^^ ^^ ^^   ^^ ^^ ^^ ^
+     *     1    2  3    4  5  6  7
+     */
+    private static final Pattern TIMESTAMP_PATTERN =
+            Pattern.compile("(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})([Z])?");
+
     private Date mDate = null;
     private boolean mIsUtc = false;
 
     public BipDateTime(String time) {
         try {
-            /*
-             * Match groups for the timestamp are numbered as follows:
-             *
-             *     YYYY MM DD T HH MM SS Z
-             *     ^^^^ ^^ ^^   ^^ ^^ ^^ ^
-             *     1    2  3    4  5  6  7
-             */
-            Pattern p = Pattern.compile("(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})([Z])?");
-            Matcher m = p.matcher(time);
+            Matcher m = TIMESTAMP_PATTERN.matcher(time);
 
             if (m.matches()) {
                 /* Default to system default and assume it knows best what our local timezone is */
@@ -82,7 +84,6 @@ public class BipDateTime {
                 /* If the 7th group is matched then we have UTC based timestamp */
                 if (m.group(7) != null) {
                     TimeZone tz = TimeZone.getTimeZone("UTC");
-                    tz.setRawOffset(0);
                     builder.setTimeZone(tz);
                     mIsUtc = true;
                 } else {
@@ -148,9 +149,8 @@ public class BipDateTime {
         /* Note that months are numbered stating from 0 */
         if (isUtc()) {
             TimeZone utc = TimeZone.getTimeZone("UTC");
-            utc.setRawOffset(0);
             cal.setTimeZone(utc);
-            return Utils.formatSimple(
+            return Util.formatSimple(
                     "%04d%02d%02dT%02d%02d%02dZ",
                     cal.get(Calendar.YEAR),
                     cal.get(Calendar.MONTH) + 1,
@@ -160,7 +160,7 @@ public class BipDateTime {
                     cal.get(Calendar.SECOND));
         } else {
             cal.setTimeZone(TimeZone.getDefault());
-            return Utils.formatSimple(
+            return Util.formatSimple(
                     "%04d%02d%02dT%02d%02d%02d",
                     cal.get(Calendar.YEAR),
                     cal.get(Calendar.MONTH) + 1,

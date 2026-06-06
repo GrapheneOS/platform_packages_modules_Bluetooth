@@ -1,0 +1,602 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bluetooth.leaudio
+
+import android.animation.ObjectAnimator
+import android.bluetooth.BluetoothDevice
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+
+abstract class BaseRoleFragment : Fragment() {
+    protected lateinit var leAudioViewModel: LeAudioViewModel
+    protected lateinit var recyclerViewAdapter: LeAudioRecycleViewAdapter
+
+    protected abstract fun getRole(): LeAudioRecycleViewAdapter.Role
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View? {
+        return inflater.inflate(R.layout.role_fragment, container, false)
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        leAudioViewModel = ViewModelProvider(requireActivity()).get(LeAudioViewModel::class.java)
+
+        setupRecyclerViewAdapter(view)
+        setupViewModelObservers()
+
+        val fab = view.findViewById<FloatingActionButton>(R.id.fab)
+        fab.setOnClickListener {
+            leAudioViewModel.queryDevices()
+            ObjectAnimator.ofFloat(fab, "rotation", 0f, 360f).setDuration(500).start()
+        }
+    }
+
+    internal fun setupRecyclerViewAdapter(view: View) {
+        recyclerViewAdapter =
+            LeAudioRecycleViewAdapter(requireActivity() as AppCompatActivity, getRole())
+
+        // Set listeners
+        setupViewsProfileUiEventListeners()
+
+        // Generic stuff
+        val recyclerView = view.findViewById<RecyclerView>(R.id.recycler_view)
+        recyclerView.layoutManager = LinearLayoutManager(context)
+        recyclerView.adapter = recyclerViewAdapter
+        recyclerView.setHasFixedSize(true)
+    }
+
+    private fun setupViewsProfileUiEventListeners() {
+        recyclerViewAdapter.setOnLeAudioPeripheralInteractionListener(
+            object : LeAudioRecycleViewAdapter.OnLeAudioPeripheralInteractionListener {
+                override fun onStreamTypeToggled(
+                    device: LeAudioDeviceStateWrapper,
+                    streamType: Int,
+                    enabled: Boolean,
+                ) {
+                    leAudioViewModel.setPeripheralStreamTypesEnabled(
+                        device.device,
+                        streamType,
+                        enabled,
+                    )
+                }
+
+                override fun onGetEnabledStreamTypesClicked(device: LeAudioDeviceStateWrapper) {
+                    leAudioViewModel.getPeripheralEnabledStreamTypes(device.device)
+                }
+
+                override fun onDirectedAdvTargetToggled(
+                    device: LeAudioDeviceStateWrapper,
+                    isSelected: Boolean,
+                ) {
+                    leAudioViewModel.setDirectedAdvTarget(device, isSelected)
+                }
+            }
+        )
+
+        recyclerViewAdapter.setOnLeAudioInteractionListener(
+            object : LeAudioRecycleViewAdapter.OnLeAudioInteractionListener {
+                override fun onConnectClick(leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper) {
+                    Toast.makeText(
+                            context,
+                            "Connecting Le Audio to " + leAudioDeviceStateWrapper.device.toString(),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    leAudioViewModel.connectLeAudio(leAudioDeviceStateWrapper.device, true)
+                }
+
+                override fun onDisconnectClick(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper
+                ) {
+                    Toast.makeText(
+                            context,
+                            "Disconnecting Le Audio from " +
+                                leAudioDeviceStateWrapper.device.toString(),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    leAudioViewModel.connectLeAudio(leAudioDeviceStateWrapper.device, false)
+                }
+
+                override fun onStreamActionClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    groupId: Int?,
+                    contentType: Int?,
+                    action: Int?,
+                ) {
+                    leAudioViewModel.streamAction(groupId, action ?: 0, contentType)
+                }
+
+                override fun onGroupSetClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    groupId: Int?,
+                ) {
+                    leAudioViewModel.groupSet(leAudioDeviceStateWrapper.device, groupId)
+                }
+
+                override fun onGroupUnsetClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    groupId: Int?,
+                ) {
+                    leAudioViewModel.groupUnset(leAudioDeviceStateWrapper.device, groupId)
+                }
+
+                override fun onGroupDestroyClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    groupId: Int?,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onGroupSetLockClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    groupId: Int?,
+                    lock: Boolean,
+                ) {
+                    leAudioViewModel.groupSetLock(groupId, lock)
+                }
+
+                override fun onMicrophoneMuteChanged(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    mute: Boolean,
+                    isFromUser: Boolean,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+            }
+        )
+
+        recyclerViewAdapter.setOnVolumeControlInteractionListener(
+            object : LeAudioRecycleViewAdapter.OnVolumeControlInteractionListener {
+                override fun onConnectClick(leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onDisconnectClick(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onVolumeChanged(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    volume: Int,
+                    isFromUser: Boolean,
+                ) {
+                    if (isFromUser) {
+                        leAudioViewModel.setVolume(leAudioDeviceStateWrapper.device, volume)
+                    }
+                }
+
+                override fun onCheckedChanged(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    isChecked: Boolean,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputGetStateButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputGainValueChanged(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                    value: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputMuteSwitched(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                    isMuted: Boolean,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputSetGainModeButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                    isAuto: Boolean,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputGetGainPropsButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputGetTypeButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputGetStatusButton(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputGetDescriptionButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onInputSetDescriptionButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    inputId: Int,
+                    description: String,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onOutputGetGainButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    outputId: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onOutputGainOffsetGainValueChanged(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    outputId: Int,
+                    value: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onOutputGetLocationButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    outputId: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onOutputSetLocationButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    outputId: Int,
+                    location: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onOutputGetDescriptionButtonClicked(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    outputId: Int,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+
+                override fun onOutputSetDescriptionButton(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    outputId: Int,
+                    description: String,
+                ) {
+                    // Not available anymore
+                    Toast.makeText(
+                            context,
+                            "Operation not supported on this API version",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+            }
+        )
+
+        recyclerViewAdapter.setOnGattBrConnectListener(
+            object : LeAudioRecycleViewAdapter.OnGattBrListener {
+                override fun onToggleSwitch(
+                    deviceWrapper: LeAudioDeviceStateWrapper,
+                    switchState: Boolean,
+                ) {
+                    Toast.makeText(
+                            context,
+                            "Connecting GATT BR to " + deviceWrapper.device.toString(),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    leAudioViewModel.connectGattBr(context, deviceWrapper, switchState)
+                }
+            }
+        )
+
+        recyclerViewAdapter.setOnHapInteractionListener(
+            object : LeAudioRecycleViewAdapter.OnHapInteractionListener {
+                override fun onConnectClick(leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper) {
+                    Toast.makeText(
+                            context,
+                            "Connecting HAP to " + leAudioDeviceStateWrapper.device.toString(),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    leAudioViewModel.connectHap(leAudioDeviceStateWrapper.device, true)
+                }
+
+                override fun onDisconnectClick(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper
+                ) {
+                    Toast.makeText(
+                            context,
+                            "Disconnecting HAP from " + leAudioDeviceStateWrapper.device.toString(),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    leAudioViewModel.connectHap(leAudioDeviceStateWrapper.device, false)
+                }
+
+                override fun onReadPresetInfoClicked(device: BluetoothDevice, presetIndex: Int) {
+                    leAudioViewModel.hapReadPresetInfo(device, presetIndex)
+                }
+
+                override fun onSetActivePresetClicked(device: BluetoothDevice, presetIndex: Int) {
+                    leAudioViewModel.hapSetActivePreset(device, presetIndex)
+                }
+
+                override fun onSetActivePresetForGroupClicked(
+                    device: BluetoothDevice,
+                    presetIndex: Int,
+                ) {
+                    leAudioViewModel.hapSetActivePresetForGroup(device, presetIndex)
+                }
+
+                override fun onChangePresetNameClicked(
+                    device: BluetoothDevice,
+                    presetIndex: Int,
+                    name: String,
+                ) {
+                    leAudioViewModel.hapChangePresetName(device, presetIndex, name)
+                }
+
+                override fun onPreviousDevicePresetClicked(device: BluetoothDevice) {
+                    leAudioViewModel.hapPreviousDevicePreset(device)
+                }
+
+                override fun onNextDevicePresetClicked(device: BluetoothDevice) {
+                    leAudioViewModel.hapNextDevicePreset(device)
+                }
+
+                override fun onPreviousGroupPresetClicked(device: BluetoothDevice) {
+                    val groupId = leAudioViewModel.hapGetHapGroup(device)
+                    val sent = leAudioViewModel.hapPreviousGroupPreset(groupId)
+                    if (!sent)
+                        Toast.makeText(
+                                context,
+                                "Group $groupId operation failed",
+                                Toast.LENGTH_SHORT,
+                            )
+                            .show()
+                }
+
+                override fun onNextGroupPresetClicked(device: BluetoothDevice) {
+                    val groupId = leAudioViewModel.hapGetHapGroup(device)
+                    val sent = leAudioViewModel.hapNextGroupPreset(groupId)
+                    if (!sent)
+                        Toast.makeText(
+                                context,
+                                "Group $groupId operation failed",
+                                Toast.LENGTH_SHORT,
+                            )
+                            .show()
+                }
+            }
+        )
+
+        recyclerViewAdapter.setOnBassInteractionListener(
+            object : LeAudioRecycleViewAdapter.OnBassInteractionListener {
+                override fun onConnectClick(leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper) {
+                    Toast.makeText(
+                            context,
+                            "Connecting BASS to " + leAudioDeviceStateWrapper.device.toString(),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    leAudioViewModel.connectBass(leAudioDeviceStateWrapper.device, true)
+                }
+
+                override fun onDisconnectClick(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper
+                ) {
+                    Toast.makeText(
+                            context,
+                            "Disconnecting BASS from " +
+                                leAudioDeviceStateWrapper.device.toString(),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    leAudioViewModel.connectBass(leAudioDeviceStateWrapper.device, false)
+                }
+
+                override fun onReceiverSelected(
+                    leAudioDeviceStateWrapper: LeAudioDeviceStateWrapper,
+                    receiverId: Int,
+                ) {
+                    // Do nothing here, the UI is updated elsewhere and we already have the
+                    // latest state value as well
+                }
+
+                override fun onBroadcastCodeEntered(
+                    device: BluetoothDevice,
+                    receiverId: Int,
+                    broadcastCode: ByteArray,
+                ) {
+                    leAudioViewModel.setBroadcastCode(device, receiverId, broadcastCode)
+                }
+
+                override fun onStopSyncReq(device: BluetoothDevice, receiverId: Int) {
+                    // Do nothing
+                }
+
+                override fun onRemoveSourceReq(device: BluetoothDevice, receiverId: Int) {
+                    leAudioViewModel.removeBroadcastSource(device, receiverId)
+                }
+
+                override fun onStopObserving() {
+                    leAudioViewModel.stopBroadcastObserving()
+                }
+            }
+        )
+    }
+
+    private fun setupViewModelObservers() {
+        val devices = leAudioViewModel.allLeAudioDevicesLive.value
+
+        if (devices != null) recyclerViewAdapter.updateLeAudioDeviceList(devices)
+        leAudioViewModel.allLeAudioDevicesLive.observe(viewLifecycleOwner) { bluetoothDevices ->
+            recyclerViewAdapter.updateLeAudioDeviceList(bluetoothDevices)
+        }
+    }
+}

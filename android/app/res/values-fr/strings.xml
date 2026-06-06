@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Permet à l\'application d\'accéder au gestionnaire BluetoothShare et de l\'utiliser pour le transfert de fichiers."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Ajouter des appareils Bluetooth à la liste d\'autorisation"</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Permet à l\'application d\'ajouter temporairement un appareil Bluetooth à la liste d\'autorisation. Ainsi, celui-ci peut envoyer des fichiers à cet appareil sans que la confirmation de l\'utilisateur ne soit nécessaire."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Autoriser les diffusions de sauvegarde Bluetooth"</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Permet à l\'appli Bluetooth d\'accepter les diffusions pour déclencher la sauvegarde des données de paramètres"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Périphérique inconnu"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Inconnu"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Ouvrir"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Effacer de la liste"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Effacer"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"En écoute"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Audio Bluetooth"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"En écoute"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Icône de l\'application"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Audio Bluetooth déconnecté"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Audio Bluetooth"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Impossible de transférer les fichiers supérieurs à 4 Go"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Se connecter au Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Bluetooth activé en mode Avion"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Bluetooth de nouveau activé"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Modifiable à tout moment dans les paramètres"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Changement de statut automatique du Bluetooth"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Flux audio <xliff:g id="STREAM_NAME">%1$s</xliff:g> disponible"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Connectez un appareil LE Audio pour commencer à écouter"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Écoutez le flux audio <xliff:g id="STREAM_NAME">%1$s</xliff:g> sur vos <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Ouvrir les flux audio disponibles"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Sélectionnez un flux audio à écouter sur votre appareil (<xliff:g id="DEVICE_NAME">%1$s</xliff:g>)"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Connecter"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Échec de la connexion au flux audio <xliff:g id="STREAM_NAME">%1$s</xliff:g> sur vos <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Flux audio déconnecté en raison d\'un signal faible"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"À proximité"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Flux inconnu"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"appareils"</string>
 </resources>

@@ -18,6 +18,8 @@ package com.android.bluetooth.bass_client;
 
 import android.util.Log;
 
+import com.android.bluetooth.flags.Flags;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -34,15 +36,18 @@ record BaseData(Base base) {
         int mPresentationDelay;
         List<BaseSubgroup> mSubgroups = new ArrayList<>();
 
-        void print(String prefix) {
-            Log.d(TAG, prefix + "mPresentationDelay: " + mPresentationDelay + " [us]");
-            Log.d(TAG, prefix + "mSubgroups: [");
+        void dump(StringBuilder sb, String prefix) {
+            sb.append(prefix)
+                    .append("presentationDelay: ")
+                    .append(mPresentationDelay)
+                    .append(" us\n");
+            sb.append(prefix).append("subgroups: [\n");
             if (mSubgroups != null && !mSubgroups.isEmpty()) {
-                mSubgroups.forEach(subgroup -> subgroup.print(prefix + "  "));
+                mSubgroups.forEach(subgroup -> subgroup.dump(sb, prefix + "  "));
             } else {
-                Log.d(TAG, prefix + "  (empty)");
+                sb.append(prefix).append("  (empty)\n");
             }
-            Log.d(TAG, prefix + "]");
+            sb.append(prefix).append("]\n");
         }
     }
 
@@ -50,25 +55,38 @@ record BaseData(Base base) {
         long mCodecId;
         byte[] mCodecSpecificConfiguration;
         byte[] mMetadata;
+        LtvData mLtvData;
         List<BaseBis> mBises = new ArrayList<>();
 
-        void print(String prefix) {
-            Log.d(TAG, prefix + "BaseSubgroup {");
-            Log.d(TAG, prefix + "  mCodecId: " + mCodecId);
-            Log.d(
-                    TAG,
-                    prefix
-                            + "  mCodecSpecificConfiguration: "
-                            + Arrays.toString(mCodecSpecificConfiguration));
-            Log.d(TAG, prefix + "  mMetadata: " + Arrays.toString(mMetadata));
-            Log.d(TAG, prefix + "  mBises: [");
-            if (mBises != null && !mBises.isEmpty()) {
-                mBises.forEach(bis -> bis.print(prefix + "    "));
-            } else {
-                Log.d(TAG, prefix + "    (empty)");
+        void dump(StringBuilder sb, String prefix) {
+            sb.append(prefix).append("BaseSubgroup {\n");
+            sb.append(prefix).append("  codecId: ").append(mCodecId).append("\n");
+            sb.append(prefix)
+                    .append("  codecSpecificConfig: ")
+                    .append(Arrays.toString(mCodecSpecificConfiguration))
+                    .append("\n");
+            sb.append(prefix)
+                    .append("  metadata: ")
+                    .append(Arrays.toString(mMetadata))
+                    .append("\n");
+
+            if (Flags.leaudioBroadcastExtendAudioActiveState()) {
+                if (mLtvData != null) {
+                    sb.append(prefix)
+                            .append("  LtvData: ")
+                            .append(mLtvData.toString())
+                            .append("\n");
+                }
             }
-            Log.d(TAG, prefix + "  ]");
-            Log.d(TAG, prefix + "}");
+
+            sb.append(prefix).append("  bises: [\n");
+            if (mBises != null && !mBises.isEmpty()) {
+                mBises.forEach(bis -> bis.dump(sb, prefix + "    "));
+            } else {
+                sb.append(prefix).append("    (empty)\n");
+            }
+            sb.append(prefix).append("  ]\n");
+            sb.append(prefix).append("}\n");
         }
     }
 
@@ -76,15 +94,14 @@ record BaseData(Base base) {
         int mIndex;
         byte[] mCodecSpecificConfiguration;
 
-        void print(String prefix) {
-            Log.d(TAG, prefix + "BaseBis {");
-            Log.d(TAG, prefix + "  mIndex: " + mIndex);
-            Log.d(
-                    TAG,
-                    prefix
-                            + "  mCodecSpecificConfiguration: "
-                            + Arrays.toString(mCodecSpecificConfiguration));
-            Log.d(TAG, prefix + "}");
+        void dump(StringBuilder sb, String prefix) {
+            sb.append(prefix).append("BaseBis {\n");
+            sb.append(prefix).append("  index: ").append(mIndex).append("\n");
+            sb.append(prefix)
+                    .append("  codecSpecificConfig: ")
+                    .append(Arrays.toString(mCodecSpecificConfiguration))
+                    .append("\n");
+            sb.append(prefix).append("}\n");
         }
     }
 
@@ -166,6 +183,9 @@ record BaseData(Base base) {
             }
             subgroup.mMetadata = new byte[metadataLength];
             System.arraycopy(serviceData, offset, subgroup.mMetadata, 0, metadataLength);
+            if (Flags.leaudioBroadcastExtendAudioActiveState()) {
+                subgroup.mLtvData = LtvData.parse(subgroup.mMetadata);
+            }
             offset += metadataLength;
 
             // Parse level 3 BASE (bises)
@@ -223,6 +243,10 @@ record BaseData(Base base) {
     }
 
     void print() {
-        base.print("- ");
+        StringBuilder sb = new StringBuilder();
+        sb.append("BaseData {\n");
+        base.dump(sb, "  ");
+        sb.append("}");
+        Log.v(TAG, sb.toString());
     }
 }

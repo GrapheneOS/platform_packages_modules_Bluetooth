@@ -7,15 +7,13 @@ use std::sync::{Arc, Mutex};
 use std::vec::Vec;
 
 use crate::bindings::root as bindings;
-use crate::btif::{
-    ascii_to_string, ptr_to_vec, BluetoothInterface, BtStatus, RawAddress, SupportedProfiles, Uuid,
-};
-use crate::ccall;
+use crate::btif::{BluetoothInterface, BtStatus, RawAddress, Uuid, ascii_to_string, ptr_to_vec};
 use crate::topstack::get_dispatchers;
 use crate::utils::{LTCheckedPtr, LTCheckedPtrMut};
-use topshim_macros::{cb_variant, log_args};
+use bt_logger_attr::{LogRecursive, LogUseDebug};
+use topshim_macros::{cb_variant, gen_cxx_extern_trivial_tuple, log_topshim_out};
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtSdpType {
     Raw = 0,
@@ -51,7 +49,7 @@ impl From<&BtSdpRecord> for BtSdpType {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpHeaderOverlay {
     pub sdp_type: BtSdpType,
     pub uuid: Uuid,
@@ -113,7 +111,7 @@ impl From<bindings::_bluetooth_sdp_hdr_overlay> for BtSdpHeaderOverlay {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpMasRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub mas_instance_id: u32,
@@ -132,7 +130,7 @@ impl From<bindings::_bluetooth_sdp_mas_record> for BtSdpMasRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpMnsRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub supported_features: u32,
@@ -147,7 +145,7 @@ impl From<bindings::_bluetooth_sdp_mns_record> for BtSdpMnsRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpPseRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub supported_features: u32,
@@ -164,7 +162,7 @@ impl From<bindings::_bluetooth_sdp_pse_record> for BtSdpPseRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpPceRecord {
     pub hdr: BtSdpHeaderOverlay,
 }
@@ -177,7 +175,7 @@ impl From<bindings::_bluetooth_sdp_pce_record> for BtSdpPceRecord {
 
 pub type SupportedFormatsList = [u8; 15usize];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpOpsRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub supported_formats_list_len: i32,
@@ -194,7 +192,7 @@ impl From<bindings::_bluetooth_sdp_ops_record> for BtSdpOpsRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpSapRecord {
     pub hdr: BtSdpHeaderOverlay,
 }
@@ -205,7 +203,7 @@ impl From<bindings::_bluetooth_sdp_sap_record> for BtSdpSapRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpDipRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub spec_id: u16,
@@ -233,7 +231,7 @@ impl From<bindings::_bluetooth_sdp_dip_record> for BtSdpDipRecord {
 pub type SupportedScenarios = [u8; 8usize];
 pub type SupportedDependencies = [u8; 2usize];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpMpsRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub supported_scenarios_mpsd: SupportedScenarios, // LibBluetooth expects big endian data
@@ -241,8 +239,8 @@ pub struct BtSdpMpsRecord {
     pub supported_dependencies: SupportedDependencies, // LibBluetooth expects big endian data
 }
 
-impl BtSdpMpsRecord {
-    pub fn default() -> Self {
+impl Default for BtSdpMpsRecord {
+    fn default() -> Self {
         let empty_uuid = Uuid::try_from(vec![0x0, 0x0]).unwrap();
         BtSdpMpsRecord {
             hdr: BtSdpHeaderOverlay {
@@ -266,7 +264,7 @@ impl BtSdpMpsRecord {
             // - 8 Press Play on Audio Player during active call (HFP-AG_A2DP-SRC)
             // - 10 Start Audio Streaming after AVRCP Play Command (HFP-AG_A2DP-SRC)
             // - 12 Suspend Audio Streaming after AVRCP Pause/Stop (HFP-AG_A2DP-SRC)
-            supported_scenarios_mpsd: [0, 0, 0, 0, 0, 0, 0b_1_0101, 0b_0101_0101],
+            supported_scenarios_mpsd: [0, 0, 0, 0, 0, 0, 0b_0001_0101, 0b_0101_0101],
             supported_scenarios_mpmd: [0; 8],
             // LibBluetooth accepts big endian data. CrOS supports:
             // - 1 Sniff Mode During Streaming
@@ -287,7 +285,7 @@ impl From<bindings::_bluetooth_sdp_mps_record> for BtSdpMpsRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub enum BtSdpRecord {
     HeaderOverlay(BtSdpHeaderOverlay),
     MapMas(BtSdpMasRecord),
@@ -300,32 +298,40 @@ pub enum BtSdpRecord {
     Mps(BtSdpMpsRecord),
 }
 
-impl From<bindings::bluetooth_sdp_record> for BtSdpRecord {
-    fn from(item: bindings::bluetooth_sdp_record) -> Self {
-        let sdp_type = unsafe { BtSdpType::from(item.hdr.type_) };
+#[derive(Clone, Copy)]
+#[gen_cxx_extern_trivial_tuple]
+struct CxxBtSdpRecord(bindings::bluetooth_sdp_record);
 
-        match sdp_type {
-            BtSdpType::Raw => unsafe {
-                BtSdpRecord::HeaderOverlay(BtSdpHeaderOverlay::from(item.hdr))
-            },
-            BtSdpType::MapMas => unsafe { BtSdpRecord::MapMas(BtSdpMasRecord::from(item.mas)) },
-            BtSdpType::MapMns => unsafe { BtSdpRecord::MapMns(BtSdpMnsRecord::from(item.mns)) },
-            BtSdpType::PbapPse => unsafe { BtSdpRecord::PbapPse(BtSdpPseRecord::from(item.pse)) },
-            BtSdpType::PbapPce => unsafe { BtSdpRecord::PbapPce(BtSdpPceRecord::from(item.pce)) },
-            BtSdpType::OppServer => unsafe {
-                BtSdpRecord::OppServer(BtSdpOpsRecord::from(item.ops))
-            },
-            BtSdpType::SapServer => unsafe {
-                BtSdpRecord::SapServer(BtSdpSapRecord::from(item.sap))
-            },
-            BtSdpType::Dip => unsafe { BtSdpRecord::Dip(BtSdpDipRecord::from(item.dip)) },
-            BtSdpType::Mps => unsafe { BtSdpRecord::Mps(BtSdpMpsRecord::from(item.mps)) },
+impl From<CxxBtSdpRecord> for BtSdpRecord {
+    fn from(item: CxxBtSdpRecord) -> Self {
+        let i = item.0;
+
+        // SAFETY: Accessing union fields is unsafe. The C-style union
+        // `bluetooth_sdp_record` uses `hdr.type_` to indicate the valid field.
+        // We can safely access `hdr.type_` because `hdr` is a common field.
+        //
+        // Based on `sdp_type`, we access the corresponding union field.
+        // This is safe because `sdp_type` guarantees which field is active.
+        unsafe {
+            let sdp_type = BtSdpType::from(i.hdr.type_);
+            match sdp_type {
+                BtSdpType::Raw => BtSdpRecord::HeaderOverlay(BtSdpHeaderOverlay::from(i.hdr)),
+                BtSdpType::MapMas => BtSdpRecord::MapMas(BtSdpMasRecord::from(i.mas)),
+                BtSdpType::MapMns => BtSdpRecord::MapMns(BtSdpMnsRecord::from(i.mns)),
+                BtSdpType::PbapPse => BtSdpRecord::PbapPse(BtSdpPseRecord::from(i.pse)),
+                BtSdpType::PbapPce => BtSdpRecord::PbapPce(BtSdpPceRecord::from(i.pce)),
+                BtSdpType::OppServer => BtSdpRecord::OppServer(BtSdpOpsRecord::from(i.ops)),
+                BtSdpType::SapServer => BtSdpRecord::SapServer(BtSdpSapRecord::from(i.sap)),
+                BtSdpType::Dip => BtSdpRecord::Dip(BtSdpDipRecord::from(i.dip)),
+                BtSdpType::Mps => BtSdpRecord::Mps(BtSdpMpsRecord::from(i.mps)),
+            }
         }
     }
 }
 
 impl BtSdpRecord {
-    fn convert_header<'a>(hdr: &'a mut BtSdpHeaderOverlay) -> bindings::bluetooth_sdp_hdr_overlay {
+    // TODO(b/446827362): Do not directly returns structures containing pointers, which is unsafe.
+    fn convert_header(hdr: &mut BtSdpHeaderOverlay) -> bindings::bluetooth_sdp_hdr_overlay {
         let srv_name_ptr = LTCheckedPtrMut::from(&mut hdr.service_name);
         let user1_ptr = LTCheckedPtr::from(&hdr.user1_data);
         let user2_ptr = LTCheckedPtr::from(&hdr.user2_data);
@@ -345,9 +351,10 @@ impl BtSdpRecord {
     }
 
     // Get sdp record with lifetime tied to self
-    fn get_unsafe_record<'a>(&'a mut self) -> bindings::bluetooth_sdp_record {
+    // TODO(b/446827362): Do not directly returns structures containing pointers, which is unsafe.
+    fn get_unsafe_record(&mut self) -> bindings::bluetooth_sdp_record {
         match self {
-            BtSdpRecord::HeaderOverlay(ref mut hdr) => {
+            BtSdpRecord::HeaderOverlay(hdr) => {
                 bindings::bluetooth_sdp_record { hdr: BtSdpRecord::convert_header(hdr) }
             }
             BtSdpRecord::MapMas(mas) => bindings::bluetooth_sdp_record {
@@ -413,7 +420,7 @@ impl BtSdpRecord {
 
 #[derive(Debug)]
 pub enum SdpCallbacks {
-    SdpSearch(BtStatus, RawAddress, Uuid, i32, Vec<BtSdpRecord>),
+    SdpSearch(BtStatus, RawAddress, Uuid, Vec<BtSdpRecord>),
 }
 
 pub struct SdpCallbacksDispatcher {
@@ -429,78 +436,93 @@ impl Debug for SdpCallbacksDispatcher {
 type SdpCb = Arc<Mutex<SdpCallbacksDispatcher>>;
 
 cb_variant!(SdpCb, sdp_search_cb -> SdpCallbacks::SdpSearch,
-bindings::bt_status_t -> BtStatus,
-*const RawAddress, *const Uuid, i32,
-*mut bindings::bluetooth_sdp_record, {
-    let _1 = unsafe { *_1 };
-    let _2 = unsafe { *_2 };
-    let _4 = ptr_to_vec(_4, _3 as usize);
-});
+  u32 -> BtStatus, RawAddress, Uuid, i32 -> _, *const CxxBtSdpRecord, {
+      let _4: Vec<BtSdpRecord> = ptr_to_vec(_4, _3 as usize);
+  }
+);
 
-struct RawSdpWrapper {
-    pub raw: *const bindings::btsdp_interface_t,
+// Rust Sdp FFI that matches the C++ Sdp Interface defined in /topshim/sdp/sdp_shim.h
+#[cxx::bridge(namespace = "bluetooth::topshim::rust")]
+mod ffi {
+    unsafe extern "C++" {
+        include!("bluetooth/types/uuid.h");
+        include!("include/hardware/bt_sdp.h");
+        include!("topshim/sdp/sdp_shim.h");
+
+        #[namespace = ""]
+        #[cxx_name = "bluetooth_sdp_record"]
+        type BtSdpRecord = super::CxxBtSdpRecord;
+
+        #[namespace = ""]
+        type RawAddress = crate::btif::RawAddress;
+
+        #[namespace = "bluetooth"]
+        type Uuid = crate::btif::Uuid;
+
+        type BtIntf = crate::btif::ffi::BtIntf;
+
+        type SdpIntf;
+
+        fn GetSdpProfile(btif: &BtIntf) -> UniquePtr<SdpIntf>;
+
+        fn init(self: &SdpIntf) -> u32;
+        #[allow(dead_code)]
+        fn deinit(self: &SdpIntf) -> u32;
+        fn sdp_search(self: &SdpIntf, addr: RawAddress, uuid: Uuid) -> u32;
+        fn create_sdp_record(self: &SdpIntf, record: BtSdpRecord, record_handle: &mut i32) -> u32;
+        fn remove_sdp_record(self: &SdpIntf, sdp_handle: i32) -> u32;
+    }
+
+    // Callbacks from C++ to Rust. Generated by cb_variant!
+    extern "Rust" {
+        fn sdp_search_cb(
+            status: u32,
+            bd_addr: RawAddress,
+            uuid: Uuid,
+            num_records: i32,
+            records: &mut BtSdpRecord,
+        );
+    }
 }
-
-unsafe impl Send for RawSdpWrapper {}
 
 pub struct Sdp {
-    internal: RawSdpWrapper,
+    internal: cxx::UniquePtr<ffi::SdpIntf>,
     is_init: bool,
-    callbacks: Option<Box<bindings::btsdp_callbacks_t>>,
 }
 
+// SAFETY: The pointer is to a static, thread-safe interface provided by the
+// Bluetooth stack. It's safe to send this pointer across threads.
+unsafe impl Send for Sdp {}
+
 impl Sdp {
-    #[log_args]
     pub fn new(intf: &BluetoothInterface) -> Sdp {
-        let r = intf.get_profile_interface(SupportedProfiles::Sdp);
-        Sdp {
-            internal: RawSdpWrapper { raw: r as *const bindings::btsdp_interface_t },
-            is_init: false,
-            callbacks: None,
-        }
+        let sdp_intf: cxx::UniquePtr<ffi::SdpIntf> = ffi::GetSdpProfile(intf.as_btif());
+
+        Sdp { internal: sdp_intf, is_init: false }
     }
 
-    #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self.is_init
-    }
-
-    #[log_args]
     pub fn initialize(&mut self, callbacks: SdpCallbacksDispatcher) -> bool {
         if get_dispatchers().lock().unwrap().set::<SdpCb>(Arc::new(Mutex::new(callbacks))) {
             panic!("Tried to set dispatcher for SdpCallbacks but it already existed");
         }
 
-        let mut callbacks = Box::new(bindings::btsdp_callbacks_t {
-            size: 2 * 8,
-            sdp_search_cb: Some(sdp_search_cb),
-        });
-
-        let cb_ptr = LTCheckedPtrMut::from(&mut callbacks);
-
-        let init = ccall!(self, init, cb_ptr.into());
+        let init = self.internal.init();
         self.is_init = BtStatus::from(init) == BtStatus::Success;
-        self.callbacks = Some(callbacks);
-
-        return self.is_init;
+        true
     }
 
-    #[log_args]
-    pub fn sdp_search(&self, address: &mut RawAddress, uuid: &Uuid) -> BtStatus {
-        let addr_ptr = LTCheckedPtrMut::from_ref(address);
-        BtStatus::from(ccall!(self, sdp_search, addr_ptr.into(), uuid))
+    #[log_topshim_out("Sdp")]
+    pub fn sdp_search(&self, address: RawAddress, uuid: Uuid) -> BtStatus {
+        self.internal.sdp_search(address, uuid).into()
     }
 
-    #[log_args]
-    pub fn create_sdp_record(&self, record: &mut BtSdpRecord, handle: &mut i32) -> BtStatus {
-        let mut converted = record.get_unsafe_record();
-        let record_ptr = LTCheckedPtrMut::from_ref(&mut converted);
-        let handle_ptr = LTCheckedPtrMut::from_ref(handle);
-        BtStatus::from(ccall!(self, create_sdp_record, record_ptr.into(), handle_ptr.into()))
+    #[log_topshim_out("Sdp")]
+    pub fn create_sdp_record(&self, mut record: BtSdpRecord, handle: &mut i32) -> BtStatus {
+        self.internal.create_sdp_record(CxxBtSdpRecord(record.get_unsafe_record()), handle).into()
     }
 
-    #[log_args]
+    #[log_topshim_out("Sdp")]
     pub fn remove_sdp_record(&self, handle: i32) -> BtStatus {
-        BtStatus::from(ccall!(self, remove_sdp_record, handle))
+        self.internal.remove_sdp_record(handle).into()
     }
 }

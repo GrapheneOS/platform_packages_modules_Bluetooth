@@ -45,10 +45,10 @@ static_library("libbluetooth_gd") {
   sources = [
     "common/audit_log.cc",
     "common/stop_watch.cc",
-    "common/strings.cc",
     "common/utils.cc",
     "hal/link_clocker.cc",
     "hal/snoop_logger.cc",
+    "hal/snoop_logger_file.cc",
     "hal/snoop_logger_socket.cc",
     "hal/snoop_logger_socket_thread.cc",
     "hal/syscall_wrapper_impl.cc",
@@ -62,26 +62,20 @@ static_library("libbluetooth_gd") {
     "hci/acl_manager/round_robin_scheduler.cc",
     "hci/channel_sounding/cs_metrics.cc",
     "hci/controller_impl.cc",
-    "hci/distance_measurement_manager_impl.cc",
     "hci/hci_layer.cc",
     "hci/hci_metrics_logging.cc",
     "hci/le_address_manager.cc",
     "hci/le_advertising_manager_impl.cc",
     "hci/le_scanning_manager_impl.cc",
     "hci/le_scanning_reassembler.cc",
-    "hci/link_key.cc",
     "hci/msft.cc",
     "hci/remote_name_request_impl.cc",
-    "hci/uuid.cc",
     "lpp/lpp_offload_manager.cc",
-    "storage/classic_device.cc",
+    "os/rand.cc",
     "storage/config_cache.cc",
     "storage/config_cache_helper.cc",
     "storage/device.cc",
-    "storage/le_device.cc",
     "storage/legacy_config_file.cc",
-    "storage/mutation.cc",
-    "storage/mutation_entry.cc",
     "storage/storage_module.cc",
     "sysprops/sysprops_module.cc",
   ]
@@ -132,8 +126,8 @@ static_library("libbluetooth_gd_os") {
     "os/linux_generic/reactor.cc",
     "os/linux_generic/repeating_alarm.cc",
     "os/linux_generic/thread.cc",
+    "os/linux_generic/timed_mutex.cc",
     "os/linux_generic/wakelock_manager.cc",
-    "os/system_properties_common.cc",
   ]
 
   include_dirs = [ "." ]
@@ -152,13 +146,11 @@ static_library("libbluetooth_gd_os") {
   if (target_os == "chromeos") {
     sources += [
       "os/chromeos/parameter_provider.cc",
-      "os/chromeos/system_properties.cc",
       "os/chromeos/wakelock_native.cc",
     ]
   } else {
     sources += [
       "os/linux/parameter_provider.cc",
-      "os/linux/system_properties.cc",
       "os/linux/wakelock_native.cc",
     ]
   }

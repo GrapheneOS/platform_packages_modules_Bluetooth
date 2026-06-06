@@ -20,8 +20,8 @@ import static com.android.bluetooth.TestUtils.mockGetSystemService;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.os.Looper;
@@ -29,10 +29,10 @@ import android.os.UserManager;
 import android.telephony.TelephonyManager;
 import android.test.mock.MockContentResolver;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -40,7 +40,7 @@ import org.junit.runner.RunWith;
 
 /** Test cases for {@link Event}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class EventTest {
     private static final String TEST_EVENT_TYPE = "test_event_type";
     private static final long TEST_HANDLE = 1;
@@ -78,8 +78,8 @@ public class EventTest {
         BluetoothMapMasInstance mockMas = mock(BluetoothMapMasInstance.class);
 
         // Functions that get called when BluetoothMapContentObserver is created
-        when(mockUserService.isUserUnlocked()).thenReturn(true);
-        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        doReturn(true).when(mockUserService).isUserUnlocked();
+        doReturn(mockResolver).when(mockContext).getContentResolver();
         mockGetSystemService(mockContext, TelephonyManager.class);
         mockGetSystemService(mockContext, UserManager.class, mockUserService);
         mObserver = new BluetoothMapContentObserver(mockContext, null, mockMas, null, true);

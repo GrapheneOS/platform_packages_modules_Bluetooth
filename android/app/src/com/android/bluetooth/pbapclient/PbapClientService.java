@@ -22,8 +22,6 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
-import static java.util.Objects.requireNonNull;
-
 import android.accounts.Account;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
@@ -38,9 +36,8 @@ import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ConnectableProfile;
-import com.android.bluetooth.btservice.ProfileService;
-import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.profile.ConnectableProfile;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
@@ -61,8 +58,6 @@ public class PbapClientService extends ConnectableProfile {
     // MAXIMUM_DEVICES set to 10 to prevent an excessive number of simultaneous devices.
     private static final int MAXIMUM_DEVICES = 10;
 
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static PbapClientService sPbapClientService;
     private final PbapClientContactsStorage mPbapClientContactsStorage;
     private final Map<BluetoothDevice, PbapClientStateMachine> mPbapClientStateMachineMap;
     private final Handler mHandler;
@@ -94,7 +89,7 @@ public class PbapClientService extends ConnectableProfile {
     }
 
     public PbapClientService(AdapterService adapterService) {
-        super(BluetoothProfile.PBAP_CLIENT, requireNonNull(adapterService));
+        super(BluetoothProfile.PBAP_CLIENT, adapterService);
         mHandler = new Handler(Looper.getMainLooper());
         mStateMachinesLooper = null;
 
@@ -106,7 +101,6 @@ public class PbapClientService extends ConnectableProfile {
         setComponentAvailable(AUTHENTICATOR_SERVICE, true);
 
         registerSdpRecord();
-        setPbapClientService(this);
     }
 
     @VisibleForTesting
@@ -115,7 +109,7 @@ public class PbapClientService extends ConnectableProfile {
             PbapClientContactsStorage storage,
             Map<BluetoothDevice, PbapClientStateMachine> deviceMap,
             Looper looper) {
-        super(BluetoothProfile.PBAP_CLIENT, requireNonNull(adapterService));
+        super(BluetoothProfile.PBAP_CLIENT, adapterService);
 
         // This is an override unique to this constructor which belongs to tests only
         mHandler = new Handler(looper);
@@ -129,7 +123,6 @@ public class PbapClientService extends ConnectableProfile {
         mPbapClientContactsStorage.start();
 
         registerSdpRecord();
-        setPbapClientService(this);
     }
 
     public static boolean isEnabled() {
@@ -137,7 +130,7 @@ public class PbapClientService extends ConnectableProfile {
     }
 
     @Override
-    public IProfileServiceBinder initBinder() {
+    protected IProfileServiceBinder initBinder() {
         return new PbapClientServiceBinder(this);
     }
 
@@ -145,7 +138,6 @@ public class PbapClientService extends ConnectableProfile {
     public void cleanup() {
         Log.i(TAG, "cleanup()");
 
-        setPbapClientService(null);
         cleanUpSdpRecord();
 
         // Unregister SDP event handler and stop all queued messages.
@@ -170,7 +162,7 @@ public class PbapClientService extends ConnectableProfile {
      * up when we shutdown.
      */
     private void registerSdpRecord() {
-        final var nativeInterface = mAdapterService.getSdpManagerNativeInterface();
+        final var nativeInterface = getAdapterService().getSdpManagerNativeInterface();
         if (nativeInterface.isEmpty()) {
             Log.e(TAG, "SdpManagerNativeInterface is not available");
             return;
@@ -191,7 +183,7 @@ public class PbapClientService extends ConnectableProfile {
         }
         int sdpHandle = mSdpHandle;
         mSdpHandle = -1;
-        final var nativeInterface = mAdapterService.getSdpManagerNativeInterface();
+        final var nativeInterface = getAdapterService().getSdpManagerNativeInterface();
         if (nativeInterface.isEmpty()) {
             Log.e(
                     TAG,
@@ -235,7 +227,7 @@ public class PbapClientService extends ConnectableProfile {
                 }
                 stateMachine =
                         new PbapClientStateMachine(
-                                mAdapterService,
+                                getAdapterService(),
                                 device,
                                 mPbapClientContactsStorage,
                                 this,
@@ -285,7 +277,6 @@ public class PbapClientService extends ConnectableProfile {
             Log.d(TAG, "Received intent to disconnect HFP with " + device);
             Account account = mPbapClientContactsStorage.getStorageAccountForDevice(device);
             mPbapClientContactsStorage.removeCallHistory(account);
-            return;
         }
     }
 
@@ -363,50 +354,24 @@ public class PbapClientService extends ConnectableProfile {
                         + BluetoothUuid.PBAP_PSE.toString()
                         + ")");
         if (uuid.equals(BluetoothUuid.PBAP_PSE)) {
-            SdpPseRecord pseRecord = (SdpPseRecord) record;
-            if (pseRecord == null) {
-                Log.w(TAG, "Received null PSE record for device=" + device);
-                return;
-            }
-
             PbapClientStateMachine stateMachine = getDeviceStateMachine(device);
             if (stateMachine == null) {
                 Log.e(TAG, "No StateMachine found for the device=" + device.toString());
                 return;
             }
-            stateMachine.onSdpResultReceived(status, new PbapSdpRecord(device, pseRecord));
+
+            SdpPseRecord pseRecord = (SdpPseRecord) record;
+            PbapSdpRecord pbapRecord = null;
+            if (pseRecord != null) {
+                pbapRecord = new PbapSdpRecord(device, pseRecord);
+            }
+            stateMachine.onSdpResultReceived(status, pbapRecord);
         }
     }
 
     // *********************************************************************************************
     // * API methods
     // *********************************************************************************************
-
-    /** Get the singleton instance of PbapClientService, if one exists */
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized PbapClientService getPbapClientService() {
-        if (sPbapClientService == null) {
-            Log.w(TAG, "getPbapClientService(): service is null");
-            return null;
-        }
-        if (!sPbapClientService.isAvailable()) {
-            Log.w(TAG, "getPbapClientService(): service is not available");
-            return null;
-        }
-        return sPbapClientService;
-    }
-
-    /**
-     * Set the singleton instance of PbapClientService
-     *
-     * <p>This function is meant to be used by tests only.
-     */
-    @VisibleForTesting
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    static synchronized void setPbapClientService(PbapClientService instance) {
-        Log.v(TAG, "setPbapClientService(): set to: " + instance);
-        sPbapClientService = instance;
-    }
 
     /**
      * Requests a connection to the given device's PBAP Server
@@ -420,10 +385,7 @@ public class PbapClientService extends ConnectableProfile {
             throw new IllegalArgumentException("Null device");
         }
         Log.d(TAG, "connect(device=" + device.getAddress() + ")");
-        if (getConnectionPolicy(device) <= CONNECTION_POLICY_FORBIDDEN
-                || (Flags.pbapClientCheckAccessPermission()
-                        && mAdapterService.getPhonebookAccessPermission(device)
-                                != BluetoothDevice.ACCESS_ALLOWED)) {
+        if (getConnectionPolicy(device) <= CONNECTION_POLICY_FORBIDDEN) {
             return false;
         }
 
@@ -533,9 +495,7 @@ public class PbapClientService extends ConnectableProfile {
         }
         Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
 
-        if (!mAdapterService.setProfileConnectionPolicy(device, mProfileId, connectionPolicy)) {
-            return false;
-        }
+        getAdapterService().setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
         if (connectionPolicy == CONNECTION_POLICY_ALLOWED) {
             connect(device);
         } else if (connectionPolicy == CONNECTION_POLICY_FORBIDDEN) {

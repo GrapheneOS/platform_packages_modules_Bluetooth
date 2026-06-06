@@ -19,7 +19,10 @@
 
 #define LOG_TAG "bt_hf_client"
 
+#include "bta/hf_client/bta_hf_client_at.h"
+
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -31,13 +34,12 @@
 #include "bta_hf_client_api.h"
 #include "bta_hfp_api.h"
 #include "bta_sys.h"
-#include "btm_api_types.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/compat.h"
-#include "osi/include/properties.h"
 #include "power_mode.h"
 #include "stack/include/acl_api.h"
+#include "stack/include/btm_api_types.h"
 #include "stack/include/port_api.h"
 
 #define PRIVATE_CELL(number)                                        \
@@ -340,8 +342,8 @@ static void bta_hf_client_handle_error(tBTA_HF_CLIENT_CB* client_cb,
 static void bta_hf_client_handle_ring(tBTA_HF_CLIENT_CB* client_cb) {
   log::verbose("");
 
-  const bool exit_sniff_while_ring =
-          osi_property_get_bool("bluetooth.headset_client.exit_sniff_while_ring", false);
+  const bool exit_sniff_while_ring = bluetooth::os::GetSystemPropertyBool(
+          "bluetooth.headset_client.exit_sniff_while_ring", false);
 
   // Invoke mode change to active mode if feature flag is enabled and current
   // status is sniff
@@ -1334,7 +1336,7 @@ static char* bta_hf_client_parse_clcc(tBTA_HF_CLIENT_CB* client_cb, char* buffer
     }
   }
 
-  /* Skip any remaing param,as they are not defined by BT HFP spec */
+  /* Skip any remaining param, as they are not defined by BT HFP spec */
   AT_SKIP_REST(buffer);
   AT_CHECK_RN(buffer);
 
@@ -1825,7 +1827,7 @@ void bta_hf_client_send_at_bind(tBTA_HF_CLIENT_CB* client_cb, int step) {
 
   switch (step) {
     case 0:  // List HF supported indicators
-      if (osi_property_get_bool(kPropertyEnhancedDrivingIndicatorEnabled, false)) {
+      if (bluetooth::os::GetSystemPropertyBool(kPropertyEnhancedDrivingIndicatorEnabled, false)) {
         buf = "AT+BIND=1,2\r";
       } else {
         buf = "AT+BIND=2\r";
@@ -1848,7 +1850,7 @@ void bta_hf_client_send_at_bind(tBTA_HF_CLIENT_CB* client_cb, int step) {
 
 void bta_hf_client_send_at_biev(tBTA_HF_CLIENT_CB* client_cb, int indicator_id,
                                 int indicator_value) {
-  char buf[32];
+  char buf[BTA_HF_CLIENT_AT_MAX_LEN];
   tBTA_HF_CLIENT_AT_CMD cmd = BTA_HF_CLIENT_AT_BIEV;
 
   if ((client_cb->peer_features & BTA_HF_CLIENT_PEER_HF_IND) == 0) {
@@ -1863,9 +1865,13 @@ void bta_hf_client_send_at_biev(tBTA_HF_CLIENT_CB* client_cb, int indicator_id,
 
   log::verbose("");
 
-  int len = sprintf(buf, "AT+BIEV=%d,%d\r", indicator_id, indicator_value);
+  int at_len = snprintf(buf, sizeof(buf), "AT+BIEV=%d,%d\r", indicator_id, indicator_value);
+  if (at_len < 0) {
+    log::error("AT command Framing error");
+    return;
+  }
 
-  bta_hf_client_send_at(client_cb, cmd, buf, len);
+  bta_hf_client_send_at(client_cb, cmd, buf, at_len);
 }
 
 void bta_hf_client_send_at_clip(tBTA_HF_CLIENT_CB* client_cb, bool activate) {
@@ -2134,8 +2140,9 @@ void bta_hf_client_send_at_bia(tBTA_HF_CLIENT_CB* client_cb) {
 
   at_len = snprintf(buf, sizeof(buf), "AT+BIA=");
 
-  const int32_t position =
-          osi_property_get_int32("bluetooth.headset_client.disable_indicator.position", -1);
+  auto value = bluetooth::os::GetSystemPropertyUint32(
+          "bluetooth.headset_client.disable_indicator.position", UINT32_MAX);
+  const int32_t position = value > INT32_MAX ? -1 : int32_t(value);
 
   for (i = 0; i < BTA_HF_CLIENT_AT_INDICATOR_COUNT; i++) {
     int sup = client_cb->at_cb.indicator_lookup[i] == -1 ? 0 : 1;

@@ -29,12 +29,11 @@
 
 #include "btif/include/btif_hf.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/functional/bind.h>
-#include <base/functional/callback.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/enums.pb.h>
@@ -42,7 +41,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -56,15 +54,12 @@
 #include "btif/include/btif_common.h"
 #include "btif/include/btif_profile_queue.h"
 #include "btif/include/btif_util.h"
-#include "btm_api_types.h"
-#include "device/include/device_iot_conf_defs.h"
+#include "btif_status.h"
 #include "device/include/device_iot_config.h"
-#include "hardware/bluetooth.h"
 #include "include/hardware/bluetooth_headset_callbacks.h"
 #include "include/hardware/bluetooth_headset_interface.h"
 #include "include/hardware/bt_hf.h"
 #include "internal_include/bt_target.h"
-#include "main/shim/helpers.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_log_history.h"
@@ -116,7 +111,7 @@ static Callbacks* bt_hf_callbacks = nullptr;
   do {                                   \
     if (!bt_hf_callbacks) {              \
       log::warn("BTHF not initialized"); \
-      return BT_STATUS_NOT_READY;        \
+      return BtifStatus(NOT_READY);      \
     } else {                             \
       log::verbose("BTHF ok");           \
     }                                    \
@@ -379,8 +374,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
       break;
     // RFCOMM connected or failed to connect
     case BTA_AG_OPEN_EVT:
-      if (com::android::bluetooth::flags::fix_hfp_rfcomm_collision_state_machine_error() &&
-          p_data->open.status != BTA_AG_SUCCESS) {
+      if (p_data->open.status != BTA_AG_SUCCESS) {
         RawAddress current_bda = p_data->open.bd_addr;  // Get address from event data
 
         // Check if another connection to the same device is already established, both sides may
@@ -397,14 +391,12 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
 
           break;
         }
-        log::info(
-                "No other active connection found for {}. Processing "
-                "failure event.",
-                current_bda);
+        log::info("No other active connection found for {}. Processing failure event.",
+                  current_bda);
       }
 
       bt_hf_callbacks->ConnectionStateCallback(BTHF_CONNECTION_STATE_CONNECTING,
-                                               &(p_data->open.bd_addr), BTA_AG_SUCCESS);
+                                               p_data->open.bd_addr, BTA_AG_SUCCESS);
       // Check if an outgoing connection is pending
       if (btif_hf_cb[idx].is_initiator) {
         // There is an outgoing connection.
@@ -418,8 +410,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
             bluetooth::metrics::LogMetricHfpRfcommChannelFail(p_data->open.bd_addr);
             log::warn(
                     "btif_hf_cb state[{}] is not expected, possible connection "
-                    "collision, ignoring AG open failure event for the same device "
-                    "{}",
+                    "collision, ignoring AG open failure event for the same device {}",
                     p_data->open.status, p_data->open.bd_addr);
           } else {
             bluetooth::metrics::LogMetricHfpRfcommCollisionFail(p_data->open.bd_addr);
@@ -430,7 +421,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
                     "state for p_data bda.",
                     p_data->open.status, btif_hf_cb[idx].connected_bda, p_data->open.bd_addr);
             bt_hf_callbacks->ConnectionStateCallback(BTHF_CONNECTION_STATE_DISCONNECTED,
-                                                     &(p_data->open.bd_addr), p_data->open.status);
+                                                     p_data->open.bd_addr, p_data->open.status);
             bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HFP_COLLISON_AT_AG_OPEN);
           }
           break;
@@ -451,7 +442,8 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
                   "report disconnect state for btif_hf_cb bda.",
                   btif_hf_cb[idx].connected_bda, p_data->open.bd_addr);
           bt_hf_callbacks->ConnectionStateCallback(BTHF_CONNECTION_STATE_DISCONNECTED,
-                                                   &(btif_hf_cb[idx].connected_bda),
+                                                   btif_hf_cb[idx].connected_bda,
+
                                                    p_data->open.status);
           bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HFP_COLLISON_AT_CONNECTING);
           reset_control_block(&btif_hf_cb[idx]);
@@ -474,7 +466,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
         btif_hf_cb[idx].peer_feat = 0;
         clear_phone_state_multihf(&btif_hf_cb[idx]);
         bt_hf_callbacks->ConnectionStateCallback(
-                btif_hf_cb[idx].state, &btif_hf_cb[idx].connected_bda, p_data->open.status);
+                btif_hf_cb[idx].state, btif_hf_cb[idx].connected_bda, p_data->open.status);
       } else {
         if (!btif_hf_cb[idx].is_initiator) {
           // Ignore remote initiated open failures
@@ -505,24 +497,22 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
         }
 
         if (notify_required) {
-          bt_hf_callbacks->ConnectionStateCallback(btif_hf_cb[idx].state, &connected_bda,
+          bt_hf_callbacks->ConnectionStateCallback(btif_hf_cb[idx].state, connected_bda,
                                                    p_data->open.status);
         }
 
         bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HFP_SELF_INITIATED_AG_FAILED);
         btif_queue_advance();
-        if (BTM_IsBonded(connected_bda)) {
+        if (get_security_client_interface().BTM_IsBonded(connected_bda, BT_TRANSPORT_AUTO)) {
           DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(connected_bda, IOT_CONF_KEY_HFP_SLC_CONN_FAIL_COUNT);
         }
       }
       break;
     case BTA_AG_CLOSE_EVT: {
-      log::debug(
-              "SLC and RFCOMM both disconnected event:{} idx:{} "
-              "btif_hf_cb.handle:{}",
-              dump_hf_event(event), idx, btif_hf_cb[idx].handle);
+      log::debug("SLC and RFCOMM both disconnected event:{} idx:{} btif_hf_cb.handle:{}",
+                 dump_hf_event(event), idx, btif_hf_cb[idx].handle);
       RawAddress connected_bda = btif_hf_cb[idx].connected_bda;
-      bt_hf_callbacks->ConnectionStateCallback(BTHF_CONNECTION_STATE_DISCONNECTING, &connected_bda,
+      bt_hf_callbacks->ConnectionStateCallback(BTHF_CONNECTION_STATE_DISCONNECTING, connected_bda,
                                                BTA_AG_SUCCESS);
       // If AG_OPEN was received but SLC was not connected in time, then
       // AG_CLOSE may be received. We need to advance the queue here.
@@ -530,7 +520,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
                                  btif_hf_cb[idx].is_initiator;
 
       reset_control_block(&btif_hf_cb[idx]);
-      bt_hf_callbacks->ConnectionStateCallback(btif_hf_cb[idx].state, &connected_bda,
+      bt_hf_callbacks->ConnectionStateCallback(btif_hf_cb[idx].state, connected_bda,
                                                BTA_AG_SUCCESS);
       if (failed_to_setup_slc) {
         log::error("failed to setup SLC for {}", connected_bda);
@@ -554,70 +544,76 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
       log::debug("SLC connected event:{} idx:{}", dump_hf_event(event), idx);
       btif_hf_cb[idx].peer_feat = p_data->conn.peer_feat;
       btif_hf_cb[idx].state = BTHF_CONNECTION_STATE_SLC_CONNECTED;
-      bt_hf_callbacks->ConnectionStateCallback(btif_hf_cb[idx].state,
-                                               &btif_hf_cb[idx].connected_bda, BTA_AG_SUCCESS);
+      bt_hf_callbacks->ConnectionStateCallback(btif_hf_cb[idx].state, btif_hf_cb[idx].connected_bda,
+                                               BTA_AG_SUCCESS);
       if (btif_hf_cb[idx].is_initiator) {
         btif_queue_advance();
       }
       break;
 
     case BTA_AG_AUDIO_OPEN_EVT:
-      log::debug("Audio open event:{}", dump_hf_event(event));
-      bt_hf_callbacks->AudioStateCallback(BTHF_AUDIO_STATE_CONNECTED,
-                                          &btif_hf_cb[idx].connected_bda);
+      log::debug("Audio open event:{}, reason:{}", dump_hf_event(event),
+                 static_cast<int>(p_data->hdr.reason));
+      bt_hf_callbacks->AudioStateCallback(BTHF_AUDIO_STATE_CONNECTED, btif_hf_cb[idx].connected_bda,
+                                          p_data->hdr.reason);
       break;
 
     case BTA_AG_AUDIO_CLOSE_EVT:
-      log::debug("Audio close event:{}", dump_hf_event(event));
+      log::debug("Audio close event:{}, reason:{}", dump_hf_event(event),
+                 static_cast<int>(p_data->hdr.reason));
 
       DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(btif_hf_cb[idx].connected_bda,
                                          IOT_CONF_KEY_HFP_SCO_CONN_FAIL_COUNT);
 
       bt_hf_callbacks->AudioStateCallback(BTHF_AUDIO_STATE_DISCONNECTED,
-                                          &btif_hf_cb[idx].connected_bda);
+                                          btif_hf_cb[idx].connected_bda, p_data->hdr.reason);
       break;
 
     case BTA_AG_SPK_EVT:
     case BTA_AG_MIC_EVT:
-      log::debug("BTA auto-responds, silently discard event:{}", dump_hf_event(event));
+      log::debug("Mic event:{}", dump_hf_event(event));
       bt_hf_callbacks->VolumeControlCallback(
               (event == BTA_AG_SPK_EVT) ? BTHF_VOLUME_TYPE_SPK : BTHF_VOLUME_TYPE_MIC,
-              p_data->val.num, &btif_hf_cb[idx].connected_bda);
+              p_data->val.num, btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_A_EVT:
-      bt_hf_callbacks->AnswerCallCallback(&btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->AnswerCallCallback(btif_hf_cb[idx].connected_bda);
       break;
 
     /* Java needs to send OK/ERROR for these commands */
     case BTA_AG_AT_BLDN_EVT:
     case BTA_AG_AT_D_EVT:
-      bt_hf_callbacks->DialCallCallback((event == BTA_AG_AT_D_EVT) ? p_data->val.str : (char*)"",
-                                        &btif_hf_cb[idx].connected_bda);
+      if (btif_hf_cb[idx].call_setup_state == BTHF_CALL_STATE_IDLE) {
+        bt_hf_callbacks->DialCallCallback((event == BTA_AG_AT_D_EVT) ? p_data->val.str : (char*)"",
+                                          btif_hf_cb[idx].connected_bda);
+      } else {
+        send_at_result(BTA_AG_OK_ERROR, BTA_AG_ERR_OP_NOT_ALLOWED, idx);
+      }
       break;
 
     case BTA_AG_AT_CHUP_EVT:
-      bt_hf_callbacks->HangupCallCallback(&btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->HangupCallCallback(btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_CIND_EVT:
-      bt_hf_callbacks->AtCindCallback(&btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->AtCindCallback(btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_VTS_EVT:
-      bt_hf_callbacks->DtmfCmdCallback(p_data->val.str[0], &btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->DtmfCmdCallback(p_data->val.str[0], btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_BVRA_EVT:
       bt_hf_callbacks->VoiceRecognitionCallback(
               (p_data->val.num == 1) ? BTHF_VR_STATE_STARTED : BTHF_VR_STATE_STOPPED,
-              &btif_hf_cb[idx].connected_bda);
+              btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_NREC_EVT:
       bt_hf_callbacks->NoiseReductionCallback(
               (p_data->val.num == 1) ? BTHF_NREC_START : BTHF_NREC_STOP,
-              &btif_hf_cb[idx].connected_bda);
+              btif_hf_cb[idx].connected_bda);
       break;
 
     /* TODO: Add a callback for CBC */
@@ -625,26 +621,26 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
       break;
 
     case BTA_AG_AT_CKPD_EVT:
-      bt_hf_callbacks->KeyPressedCallback(&btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->KeyPressedCallback(btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_CODEC_EVT:
       log::verbose("BTA_AG_CODEC_EVT Set codec status {} codec {} 1=CVSD 2=MSBC 4=LC3",
                    p_data->val.hdr.status, p_data->val.num);
       if (p_data->val.num == BTM_SCO_CODEC_CVSD) {
-        bt_hf_callbacks->WbsCallback(BTHF_WBS_NO, &btif_hf_cb[idx].connected_bda);
+        bt_hf_callbacks->WbsCallback(BTHF_WBS_NO, btif_hf_cb[idx].connected_bda);
         bt_hf_callbacks->SwbCallback(BTHF_SWB_CODEC_LC3, BTHF_SWB_NO,
-                                     &btif_hf_cb[idx].connected_bda);
+                                     btif_hf_cb[idx].connected_bda);
       } else if (p_data->val.num == BTM_SCO_CODEC_MSBC) {
-        bt_hf_callbacks->WbsCallback(BTHF_WBS_YES, &btif_hf_cb[idx].connected_bda);
+        bt_hf_callbacks->WbsCallback(BTHF_WBS_YES, btif_hf_cb[idx].connected_bda);
         bt_hf_callbacks->SwbCallback(BTHF_SWB_CODEC_LC3, BTHF_SWB_NO,
-                                     &btif_hf_cb[idx].connected_bda);
+                                     btif_hf_cb[idx].connected_bda);
       } else if (p_data->val.num == BTM_SCO_CODEC_LC3) {
-        bt_hf_callbacks->WbsCallback(BTHF_WBS_NO, &btif_hf_cb[idx].connected_bda);
+        bt_hf_callbacks->WbsCallback(BTHF_WBS_NO, btif_hf_cb[idx].connected_bda);
         bt_hf_callbacks->SwbCallback(BTHF_SWB_CODEC_LC3, BTHF_SWB_YES,
-                                     &btif_hf_cb[idx].connected_bda);
+                                     btif_hf_cb[idx].connected_bda);
       } else {
-        bt_hf_callbacks->WbsCallback(BTHF_WBS_NONE, &btif_hf_cb[idx].connected_bda);
+        bt_hf_callbacks->WbsCallback(BTHF_WBS_NONE, btif_hf_cb[idx].connected_bda);
 
         bthf_swb_codec_t codec = BTHF_SWB_CODEC_LC3;
         bthf_swb_config_t config = BTHF_SWB_NONE;
@@ -663,30 +659,30 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
             config = BTHF_SWB_NO;
           }
         }
-        bt_hf_callbacks->SwbCallback(codec, config, &btif_hf_cb[idx].connected_bda);
+        bt_hf_callbacks->SwbCallback(codec, config, btif_hf_cb[idx].connected_bda);
       }
       break;
 
     /* Java needs to send OK/ERROR for these commands */
     case BTA_AG_AT_CHLD_EVT:
       bt_hf_callbacks->AtChldCallback((bthf_chld_type_t)atoi(p_data->val.str),
-                                      &btif_hf_cb[idx].connected_bda);
+                                      btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_CLCC_EVT:
-      bt_hf_callbacks->AtClccCallback(&btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->AtClccCallback(btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_COPS_EVT:
-      bt_hf_callbacks->AtCopsCallback(&btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->AtCopsCallback(btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_UNAT_EVT:
-      bt_hf_callbacks->UnknownAtCallback(p_data->val.str, &btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->UnknownAtCallback(p_data->val.str, btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_CNUM_EVT:
-      bt_hf_callbacks->AtCnumCallback(&btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->AtCnumCallback(btif_hf_cb[idx].connected_bda);
       break;
 
     /* TODO: Some of these commands may need to be sent to app. For now respond
@@ -718,23 +714,23 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
       /* Only CVSD is considered narrow band speech */
       bt_hf_callbacks->WbsCallback(
               (p_data->val.num == BTM_SCO_CODEC_MSBC) ? BTHF_WBS_YES : BTHF_WBS_NO,
-              &btif_hf_cb[idx].connected_bda);
+              btif_hf_cb[idx].connected_bda);
       bt_hf_callbacks->SwbCallback(
               BTHF_SWB_CODEC_LC3,
               (p_data->val.num == BTM_SCO_CODEC_LC3) ? BTHF_SWB_YES : BTHF_SWB_NO,
-              &btif_hf_cb[idx].connected_bda);
+              btif_hf_cb[idx].connected_bda);
       break;
 
     case BTA_AG_AT_BIND_EVT:
       if (p_data->val.hdr.status == BTA_AG_SUCCESS) {
-        bt_hf_callbacks->AtBindCallback(p_data->val.str, &btif_hf_cb[idx].connected_bda);
+        bt_hf_callbacks->AtBindCallback(p_data->val.str, btif_hf_cb[idx].connected_bda);
       }
       break;
 
     case BTA_AG_AT_BIEV_EVT:
       if (p_data->val.hdr.status == BTA_AG_SUCCESS) {
         bt_hf_callbacks->AtBievCallback((bthf_hf_ind_type_t)p_data->val.lidx, (int)p_data->val.num,
-                                        &btif_hf_cb[idx].connected_bda);
+                                        btif_hf_cb[idx].connected_bda);
       }
       break;
     case BTA_AG_AT_BIA_EVT:
@@ -745,7 +741,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
         bool signal = !is_nth_bit_enabled(bia_mask_out, BTA_AG_IND_SIGNAL);
         bool battery = !is_nth_bit_enabled(bia_mask_out, BTA_AG_IND_BATTCHG);
         bt_hf_callbacks->AtBiaCallback(service, roam, signal, battery,
-                                       &btif_hf_cb[idx].connected_bda);
+                                       btif_hf_cb[idx].connected_bda);
       }
       break;
 
@@ -759,13 +755,12 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
       bt_hf_callbacks->SwbCallback(
               BTHF_SWB_CODEC_VENDOR_APTX,
               p_data->val.num <= BTA_AG_SCO_APTX_SWB_SETTINGS_Q3 ? BTHF_SWB_YES : BTHF_SWB_NO,
-              &btif_hf_cb[idx].connected_bda);
+              btif_hf_cb[idx].connected_bda);
       break;
     case BTA_AG_AT_BCC_EVT:
       log::info("Calling AtBccCallback for {}", btif_hf_cb[idx].connected_bda);
-      bt_hf_callbacks->AtBccCallback(&btif_hf_cb[idx].connected_bda);
+      bt_hf_callbacks->AtBccCallback(btif_hf_cb[idx].connected_bda);
       break;
-
     default:
       log::warn("unhandled event {}", event);
       break;
@@ -783,7 +778,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
  ******************************************************************************/
 
 static void bte_hf_evt(tBTA_AG_EVT event, tBTA_AG* p_data) {
-  bt_status_t status;
+  BtStatus status = BtifStatus();
   int param_len = 0;
 
   /* TODO: BTA sends the union members and not tBTA_AG. If using
@@ -807,7 +802,7 @@ static void bte_hf_evt(tBTA_AG_EVT event, tBTA_AG* p_data) {
                                  nullptr);
 
   /* catch any failed context transfers */
-  ASSERTC(status == BT_STATUS_SUCCESS, "context transfer failed", status);
+  ASSERTC(status, "context transfer failed", status);
 }
 
 /*******************************************************************************
@@ -816,14 +811,14 @@ static void bte_hf_evt(tBTA_AG_EVT event, tBTA_AG* p_data) {
  *
  * Description     connect to headset
  *
- * Returns         bt_status_t
+ * Returns         BtStatus
  *
  ******************************************************************************/
-static bt_status_t connect_int(const RawAddress bd_addr, uint16_t /*uuid*/) {
+static BtStatus connect_int(const RawAddress bd_addr, uint16_t /*uuid*/) {
   CHECK_BTHF_INIT();
   if (is_connected(bd_addr)) {
     log::warn("device {} is already connected", bd_addr);
-    return BT_STATUS_DONE;
+    return BtifStatus(DONE);
   }
   btif_hf_cb_t* hf_cb = nullptr;
   for (int i = 0; i < btif_max_hf_clients; i++) {
@@ -842,7 +837,7 @@ static bt_status_t connect_int(const RawAddress bd_addr, uint16_t /*uuid*/) {
   if (hf_cb == nullptr) {
     log::warn("Cannot connect {}: maximum {} clients already connected", bd_addr,
               btif_max_hf_clients);
-    return BT_STATUS_BUSY;
+    return BtifStatus(BUSY);
   }
   hf_cb->state = BTHF_CONNECTION_STATE_CONNECTING;
   hf_cb->connected_bda = bd_addr;
@@ -853,7 +848,7 @@ static bt_status_t connect_int(const RawAddress bd_addr, uint16_t /*uuid*/) {
   DEVICE_IOT_CONFIG_ADDR_SET_INT(hf_cb->connected_bda, IOT_CONF_KEY_HFP_ROLE,
                                  IOT_CONF_VAL_HFP_ROLE_CLIENT);
   DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(hf_cb->connected_bda, IOT_CONF_KEY_HFP_SLC_CONN_COUNT);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
 static void UpdateCallStates(btif_hf_cb_t* control_block, int num_active, int num_held,
@@ -869,7 +864,7 @@ static void UpdateCallStates(btif_hf_cb_t* control_block, int num_active, int nu
  *
  * Description      returns true if no call is in progress
  *
- * Returns          bt_status_t
+ * Returns          BtStatus
  *
  ******************************************************************************/
 bool IsCallIdle() {
@@ -912,45 +907,44 @@ public:
     static Interface* instance = new HeadsetInterface();
     return instance;
   }
-  bt_status_t Init(Callbacks* callbacks, int max_hf_clients, bool inband_ringing_enabled) override;
-  bt_status_t Connect(RawAddress bd_addr) override;
-  bt_status_t Disconnect(const RawAddress bd_addr) override;
-  bt_status_t ConnectAudio(const RawAddress bd_addr, int disabled_codecs) override;
-  bt_status_t DisconnectAudio(const RawAddress bd_addr) override;
-  bt_status_t isNoiseReductionSupported(const RawAddress bd_addr) override;
-  bt_status_t isVoiceRecognitionSupported(const RawAddress bd_addr) override;
-  bt_status_t StartVoiceRecognition(const RawAddress bd_addr, bool sendResult) override;
-  bt_status_t StopVoiceRecognition(const RawAddress bd_addr) override;
-  bt_status_t VolumeControl(bthf_volume_type_t type, int volume, const RawAddress bd_addr) override;
-  bt_status_t DeviceStatusNotification(bthf_network_state_t ntk_state, bthf_service_type_t svc_type,
-                                       int signal, int batt_chg, const RawAddress bd_addr) override;
-  bt_status_t CopsResponse(const char* cops, const RawAddress bd_addr) override;
-  bt_status_t CindResponse(int svc, int num_active, int num_held,
-                           bthf_call_state_t call_setup_state, int signal, int roam, int batt_chg,
-                           const RawAddress bd_addr) override;
-  bt_status_t FormattedAtResponse(const char* rsp, const RawAddress bd_addr) override;
-  bt_status_t AtResponse(bthf_at_response_t response_code, int error_code,
-                         const RawAddress bd_addr) override;
-  bt_status_t ClccResponse(int index, bthf_call_direction_t dir, bthf_call_state_t state,
-                           bthf_call_mode_t mode, bthf_call_mpty_type_t mpty, const char* number,
-                           bthf_call_addrtype_t type, const RawAddress bd_addr) override;
-  bt_status_t PhoneStateChange(int num_active, int num_held, bthf_call_state_t call_setup_state,
-                               const char* number, bthf_call_addrtype_t type, const char* name,
-                               const RawAddress bd_addr) override;
+  BtStatus Init(Callbacks* callbacks, int max_hf_clients, bool inband_ringing_enabled) override;
+  BtStatus Connect(RawAddress bd_addr) override;
+  BtStatus Disconnect(const RawAddress bd_addr) override;
+  BtStatus ConnectAudio(const RawAddress bd_addr, int disabled_codecs) override;
+  BtStatus DisconnectAudio(const RawAddress bd_addr) override;
+  BtStatus isNoiseReductionSupported(const RawAddress bd_addr) override;
+  BtStatus isVoiceRecognitionSupported(const RawAddress bd_addr) override;
+  BtStatus StartVoiceRecognition(const RawAddress bd_addr, bool sendResult) override;
+  BtStatus StopVoiceRecognition(const RawAddress bd_addr) override;
+  BtStatus VolumeControl(bthf_volume_type_t type, int volume, const RawAddress bd_addr) override;
+  BtStatus DeviceStatusNotification(bthf_network_state_t ntk_state, bthf_service_type_t svc_type,
+                                    int signal, int batt_chg, const RawAddress bd_addr) override;
+  BtStatus CopsResponse(const char* cops, const RawAddress bd_addr) override;
+  BtStatus CindResponse(int svc, int num_active, int num_held, bthf_call_state_t call_setup_state,
+                        int signal, int roam, int batt_chg, const RawAddress bd_addr) override;
+  BtStatus FormattedAtResponse(const char* rsp, const RawAddress bd_addr) override;
+  BtStatus AtResponse(bthf_at_response_t response_code, int error_code,
+                      const RawAddress bd_addr) override;
+  BtStatus ClccResponse(int index, bthf_call_direction_t dir, bthf_call_state_t state,
+                        bthf_call_mode_t mode, bthf_call_mpty_type_t mpty, const char* number,
+                        bthf_call_addrtype_t type, const RawAddress bd_addr) override;
+  BtStatus PhoneStateChange(int num_active, int num_held, bthf_call_state_t call_setup_state,
+                            const char* number, bthf_call_addrtype_t type, const char* name,
+                            const RawAddress bd_addr) override;
 
-  bt_status_t EnableSwb(bthf_swb_codec_t swbCodec, bool enable, RawAddress bd_addr) override;
+  BtStatus EnableSwb(bthf_swb_codec_t swbCodec, bool enable, const RawAddress bd_addr) override;
 
   void Cleanup() override;
-  bt_status_t SetScoOffloadEnabled(bool value) override;
-  bt_status_t SetScoAllowed(bool value) override;
-  bt_status_t SendBsir(bool value, const RawAddress bd_addr) override;
-  bt_status_t SetActiveDevice(RawAddress active_device_addr) override;
-  bt_status_t SetIsScoManagedByAudio(bool value) override;
-  bt_status_t DebugDump() override;
+  BtStatus SetScoOffloadEnabled(bool value) override;
+  BtStatus SetScoAllowed(bool value) override;
+  BtStatus SendBsir(bool value, const RawAddress bd_addr) override;
+  BtStatus SetActiveDevice(RawAddress active_device_addr) override;
+  BtStatus SetIsScoManagedByAudio(bool value) override;
+  BtStatus DebugDump() override;
 };
 
-bt_status_t HeadsetInterface::Init(Callbacks* callbacks, int max_hf_clients,
-                                   bool inband_ringing_enabled) {
+BtStatus HeadsetInterface::Init(Callbacks* callbacks, int max_hf_clients,
+                                bool inband_ringing_enabled) {
   if (inband_ringing_enabled) {
     btif_hf_features |= BTA_AG_FEAT_INBAND;
   } else {
@@ -976,107 +970,107 @@ bt_status_t HeadsetInterface::Init(Callbacks* callbacks, int max_hf_clients,
     btif_enable_service(BTA_HSP_SERVICE_ID);
   }
 
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::Connect(const RawAddress bd_addr) {
+BtStatus HeadsetInterface::Connect(const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   return btif_queue_connect(UUID_SERVCLASS_AG_HANDSFREE, bd_addr, connect_int);
 }
 
-bt_status_t HeadsetInterface::Disconnect(const RawAddress bd_addr) {
+BtStatus HeadsetInterface::Disconnect(const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   BTA_AgClose(btif_hf_cb[idx].handle);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::ConnectAudio(const RawAddress bd_addr, int disabled_codecs) {
+BtStatus HeadsetInterface::ConnectAudio(const RawAddress bd_addr, int disabled_codecs) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   /* Check if SLC is connected */
   if (!IsSlcConnected(bd_addr)) {
     log::error("SLC not connected for {}", bd_addr);
-    return BT_STATUS_NOT_READY;
+    return BtifStatus(NOT_READY);
   }
   do_in_jni_thread(base::BindOnce(&Callbacks::AudioStateCallback,
                                   // Manual pointer management for now
                                   base::Unretained(bt_hf_callbacks), BTHF_AUDIO_STATE_CONNECTING,
-                                  &btif_hf_cb[idx].connected_bda));
+                                  btif_hf_cb[idx].connected_bda, NO_FAILURE));
   BTA_AgAudioOpen(btif_hf_cb[idx].handle, disabled_codecs);
 
   DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(bd_addr, IOT_CONF_KEY_HFP_SCO_CONN_COUNT);
 
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::DisconnectAudio(const RawAddress bd_addr) {
+BtStatus HeadsetInterface::DisconnectAudio(const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   BTA_AgAudioClose(btif_hf_cb[idx].handle);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::isNoiseReductionSupported(const RawAddress bd_addr) {
+BtStatus HeadsetInterface::isNoiseReductionSupported(const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!(btif_hf_cb[idx].peer_feat & BTA_AG_PEER_FEAT_ECNR)) {
-    return BT_STATUS_UNSUPPORTED;
+    return BtifStatus(UNSUPPORTED);
   }
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::isVoiceRecognitionSupported(const RawAddress bd_addr) {
+BtStatus HeadsetInterface::isVoiceRecognitionSupported(const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!(btif_hf_cb[idx].peer_feat & BTA_AG_PEER_FEAT_VREC)) {
-    return BT_STATUS_UNSUPPORTED;
+    return BtifStatus(UNSUPPORTED);
   }
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::StartVoiceRecognition(const RawAddress bd_addr, bool sendResult) {
+BtStatus HeadsetInterface::StartVoiceRecognition(const RawAddress bd_addr, bool sendResult) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_NOT_READY;
+    return BtifStatus(NOT_READY);
   }
   if (!(btif_hf_cb[idx].peer_feat & BTA_AG_PEER_FEAT_VREC)) {
     log::error("voice recognition not supported, features=0x{:x}", btif_hf_cb[idx].peer_feat);
-    return BT_STATUS_UNSUPPORTED;
+    return BtifStatus(UNSUPPORTED);
   }
   btif_hf_cb[idx].is_during_voice_recognition = true;
   if (sendResult) {
@@ -1084,59 +1078,59 @@ bt_status_t HeadsetInterface::StartVoiceRecognition(const RawAddress bd_addr, bo
     ag_res.state = true;
     BTA_AgResult(btif_hf_cb[idx].handle, BTA_AG_BVRA_RES, ag_res);
   }
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::StopVoiceRecognition(const RawAddress bd_addr) {
+BtStatus HeadsetInterface::StopVoiceRecognition(const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
 
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_NOT_READY;
+    return BtifStatus(NOT_READY);
   }
   if (!(btif_hf_cb[idx].peer_feat & BTA_AG_PEER_FEAT_VREC)) {
     log::error("voice recognition not supported, features=0x{:x}", btif_hf_cb[idx].peer_feat);
-    return BT_STATUS_UNSUPPORTED;
+    return BtifStatus(UNSUPPORTED);
   }
   btif_hf_cb[idx].is_during_voice_recognition = false;
   tBTA_AG_RES_DATA ag_res = {};
   ag_res.state = false;
   BTA_AgResult(btif_hf_cb[idx].handle, BTA_AG_BVRA_RES, ag_res);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::VolumeControl(bthf_volume_type_t type, int volume,
-                                            const RawAddress bd_addr) {
+BtStatus HeadsetInterface::VolumeControl(bthf_volume_type_t type, int volume,
+                                         const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   tBTA_AG_RES_DATA ag_res = {};
   ag_res.num = static_cast<uint16_t>(volume);
   BTA_AgResult(btif_hf_cb[idx].handle,
                (type == BTHF_VOLUME_TYPE_SPK) ? BTA_AG_SPK_RES : BTA_AG_MIC_RES, ag_res);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::DeviceStatusNotification(bthf_network_state_t ntk_state,
-                                                       bthf_service_type_t svc_type, int signal,
-                                                       int batt_chg, const RawAddress bd_addr) {
+BtStatus HeadsetInterface::DeviceStatusNotification(bthf_network_state_t ntk_state,
+                                                    bthf_service_type_t svc_type, int signal,
+                                                    int batt_chg, const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if (idx < 0 || idx > BTA_AG_MAX_NUM_CLIENTS) {
     log::warn("invalid index {} for {}", idx, bd_addr);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   const btif_hf_cb_t& control_block = btif_hf_cb[idx];
   // ok if no device is connected
@@ -1157,40 +1151,40 @@ bt_status_t HeadsetInterface::DeviceStatusNotification(bthf_network_state_t ntk_
     send_indicator_update(control_block, BTA_AG_IND_SIGNAL, signal);
     send_indicator_update(control_block, BTA_AG_IND_BATTCHG, batt_chg);
   }
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::CopsResponse(const char* cops, const RawAddress bd_addr) {
+BtStatus HeadsetInterface::CopsResponse(const char* cops, const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   tBTA_AG_RES_DATA ag_res = {};
   /* Format the response */
   snprintf(ag_res.str, sizeof(ag_res.str), "0,0,\"%.16s\"", cops);
   ag_res.ok_flag = BTA_AG_OK_DONE;
   BTA_AgResult(btif_hf_cb[idx].handle, BTA_AG_COPS_RES, ag_res);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::CindResponse(int svc, int num_active, int num_held,
-                                           bthf_call_state_t call_setup_state, int signal, int roam,
-                                           int batt_chg, const RawAddress bd_addr) {
+BtStatus HeadsetInterface::CindResponse(int svc, int num_active, int num_held,
+                                        bthf_call_state_t call_setup_state, int signal, int roam,
+                                        int batt_chg, const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   tBTA_AG_RES_DATA ag_res = {};
   // per the errata 2043, call=1 implies atleast one call is in progress
@@ -1205,57 +1199,57 @@ bt_status_t HeadsetInterface::CindResponse(int svc, int num_active, int num_held
            batt_chg,                                             /* Battery level */
            ((num_held == 0) ? 0 : ((num_active == 0) ? 2 : 1))); /* Call held */
   BTA_AgResult(btif_hf_cb[idx].handle, BTA_AG_CIND_RES, ag_res);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::FormattedAtResponse(const char* rsp, const RawAddress bd_addr) {
+BtStatus HeadsetInterface::FormattedAtResponse(const char* rsp, const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   tBTA_AG_RES_DATA ag_res = {};
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   /* Format the response and send */
   strncpy(ag_res.str, rsp, BTA_AG_AT_MAX_LEN);
   BTA_AgResult(btif_hf_cb[idx].handle, BTA_AG_UNAT_RES, ag_res);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::AtResponse(bthf_at_response_t response_code, int error_code,
-                                         const RawAddress bd_addr) {
+BtStatus HeadsetInterface::AtResponse(bthf_at_response_t response_code, int error_code,
+                                      const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   send_at_result((response_code == BTHF_AT_RESPONSE_OK) ? BTA_AG_OK_DONE : BTA_AG_OK_ERROR,
                  static_cast<uint16_t>(error_code), idx);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::ClccResponse(int index, bthf_call_direction_t dir,
-                                           bthf_call_state_t state, bthf_call_mode_t mode,
-                                           bthf_call_mpty_type_t mpty, const char* number,
-                                           bthf_call_addrtype_t type, const RawAddress bd_addr) {
+BtStatus HeadsetInterface::ClccResponse(int index, bthf_call_direction_t dir,
+                                        bthf_call_state_t state, bthf_call_mode_t mode,
+                                        bthf_call_mpty_type_t mpty, const char* number,
+                                        bthf_call_addrtype_t type, const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {}", idx);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} is not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   tBTA_AG_RES_DATA ag_res = {};
   /* Format the response */
@@ -1291,34 +1285,33 @@ bt_status_t HeadsetInterface::ClccResponse(int index, bthf_call_direction_t dir,
     }
   }
   BTA_AgResult(btif_hf_cb[idx].handle, BTA_AG_CLCC_RES, ag_res);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::PhoneStateChange(int num_active, int num_held,
-                                               bthf_call_state_t call_setup_state,
-                                               const char* number, bthf_call_addrtype_t type,
-                                               const char* name, const RawAddress bd_addr) {
+BtStatus HeadsetInterface::PhoneStateChange(int num_active, int num_held,
+                                            bthf_call_state_t call_setup_state, const char* number,
+                                            bthf_call_addrtype_t type, const char* name,
+                                            const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
 
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if (idx < 0 || idx >= BTA_AG_MAX_NUM_CLIENTS) {
     log::warn("Invalid index {} for {}", idx, bd_addr);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
 
   const btif_hf_cb_t& control_block = btif_hf_cb[idx];
   if (!IsSlcConnected(bd_addr)) {
     log::warn("SLC not connected for {}", bd_addr);
-    return BT_STATUS_NOT_READY;
+    return BtifStatus(NOT_READY);
   }
   if (call_setup_state == BTHF_CALL_STATE_DISCONNECTED) {
     // HFP spec does not handle cases when a call is being disconnected.
     // Since DISCONNECTED state must lead to IDLE state, ignoring it here.s
     log::info(
-            "Ignore call state change to DISCONNECTED, idx={}, addr={}, "
-            "num_active={}, num_held={}",
+            "Ignore call state change to DISCONNECTED, idx={}, addr={}, num_active={}, num_held={}",
             idx, bd_addr, num_active, num_held);
-    return BT_STATUS_SUCCESS;
+    return BtifStatus();
   }
   log::debug(
           "bd_addr:{} active_bda:{} num_active:{} prev_num_active:{} num_held:{} "
@@ -1327,7 +1320,7 @@ bt_status_t HeadsetInterface::PhoneStateChange(int num_active, int num_held,
           control_block.num_held, dump_hf_call_state(call_setup_state),
           dump_hf_call_state(control_block.call_setup_state));
   tBTA_AG_RES res = BTA_AG_UNKNOWN;
-  bt_status_t status = BT_STATUS_SUCCESS;
+  BtStatus status = BtifStatus();
   bool active_call_updated = false;
 
   /* if all indicators are 0, send end call and return */
@@ -1406,7 +1399,7 @@ bt_status_t HeadsetInterface::PhoneStateChange(int num_active, int num_held,
           default:
             log::error("Incorrect call state prev={}, now={}", control_block.call_setup_state,
                        call_setup_state);
-            status = BT_STATUS_PARM_INVALID;
+            status = BtifStatus(PARM_INVALID);
             break;
         }
       } break;
@@ -1487,7 +1480,7 @@ bt_status_t HeadsetInterface::PhoneStateChange(int num_active, int num_held,
       default:
         log::error("Incorrect call state prev={}, now={}", control_block.call_setup_state,
                    call_setup_state);
-        status = BT_STATUS_PARM_INVALID;
+        status = BtifStatus(PARM_INVALID);
         break;
     }
     log::verbose("Call setup state changed. res={}, audio_handle={}", res, ag_res.audio_handle);
@@ -1562,13 +1555,13 @@ bt_status_t HeadsetInterface::PhoneStateChange(int num_active, int num_held,
   return status;
 }
 
-bt_status_t HeadsetInterface::EnableSwb(bthf_swb_codec_t /*swb_codec*/, bool enable,
-                                        const RawAddress bd_addr) {
+BtStatus HeadsetInterface::EnableSwb(bthf_swb_codec_t /*swb_codec*/, bool enable,
+                                     const RawAddress bd_addr) {
   return enable_aptx_swb_codec(enable, bd_addr);
 }
 
 void HeadsetInterface::Cleanup() {
-  log::verbose("");
+  log::verbose("cleanup");
 
   btif_queue_cleanup(UUID_SERVCLASS_AG_HANDSFREE);
 
@@ -1586,43 +1579,43 @@ void HeadsetInterface::Cleanup() {
   do_in_jni_thread(base::BindOnce([]() { bt_hf_callbacks = nullptr; }));
 }
 
-bt_status_t HeadsetInterface::SetScoOffloadEnabled(bool value) {
+BtStatus HeadsetInterface::SetScoOffloadEnabled(bool value) {
   CHECK_BTHF_INIT();
   BTA_AgSetScoOffloadEnabled(value);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::SetScoAllowed(bool value) {
+BtStatus HeadsetInterface::SetScoAllowed(bool value) {
   CHECK_BTHF_INIT();
   BTA_AgSetScoAllowed(value);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::SendBsir(bool value, const RawAddress bd_addr) {
+BtStatus HeadsetInterface::SendBsir(bool value, const RawAddress bd_addr) {
   CHECK_BTHF_INIT();
   int idx = btif_hf_idx_by_bdaddr(bd_addr);
   if ((idx < 0) || (idx >= BTA_AG_MAX_NUM_CLIENTS)) {
     log::error("Invalid index {} for {}", idx, bd_addr);
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
   if (!is_connected(bd_addr)) {
     log::error("{} not connected", bd_addr);
-    return BT_STATUS_DEVICE_NOT_FOUND;
+    return BtifStatus(DEVICE_NOT_FOUND);
   }
   tBTA_AG_RES_DATA ag_result = {};
   ag_result.state = value;
   BTA_AgResult(btif_hf_cb[idx].handle, BTA_AG_INBAND_RING_RES, ag_result);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::SetActiveDevice(const RawAddress active_device_addr) {
+BtStatus HeadsetInterface::SetActiveDevice(const RawAddress active_device_addr) {
   CHECK_BTHF_INIT();
   active_bda = active_device_addr;
   BTA_AgSetActiveDevice(active_device_addr);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::DebugDump() {
+BtStatus HeadsetInterface::DebugDump() {
   CHECK_BTHF_INIT();
   tBTM_SCO_DEBUG_DUMP debug_dump = get_btm_client_interface().sco.BTM_GetScoDebugDump();
   bt_hf_callbacks->DebugDumpCallback(
@@ -1630,13 +1623,13 @@ bt_status_t HeadsetInterface::DebugDump() {
           debug_dump.pkt_loss_ratio, debug_dump.latest_data.begin_ts_raw_us,
           debug_dump.latest_data.end_ts_raw_us, debug_dump.latest_data.status_in_hex.c_str(),
           debug_dump.latest_data.status_in_binary.c_str());
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t HeadsetInterface::SetIsScoManagedByAudio(bool value) {
+BtStatus HeadsetInterface::SetIsScoManagedByAudio(bool value) {
   CHECK_BTHF_INIT();
   BTA_AgSetIsScoManagedByAudio(value);
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
 /*******************************************************************************
@@ -1645,10 +1638,10 @@ bt_status_t HeadsetInterface::SetIsScoManagedByAudio(bool value) {
  *
  * Description      Initializes/Shuts down the service
  *
- * Returns          BT_STATUS_SUCCESS on success, BT_STATUS_FAIL otherwise
+ * Returns          Success status
  *
  ******************************************************************************/
-bt_status_t ExecuteService(bool b_enable) {
+BtStatus ExecuteService(bool b_enable) {
   log::info("service starts to: {}", b_enable ? "Initialize" : "Shutdown");
   const char* service_names_raw[] = BTIF_HF_SERVICE_NAMES;
   std::vector<std::string> service_names;
@@ -1671,7 +1664,7 @@ bt_status_t ExecuteService(bool b_enable) {
     /* Disable AG */
     BTA_AgDisable();
   }
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
 /*******************************************************************************

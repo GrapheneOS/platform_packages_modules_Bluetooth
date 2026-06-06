@@ -37,7 +37,6 @@ using ::android::base::StringPrintf;
 using ::android::bluetooth::audio::BluetoothAudioSessionControl_2_1;
 using ::android::hardware::bluetooth::audio::V2_0::BitsPerSample;
 using ::android::hardware::bluetooth::audio::V2_0::ChannelMode;
-using ::android::hardware::bluetooth::audio::V2_0::PcmParameters;
 using SampleRate = ::android::hardware::bluetooth::audio::V2_0::SampleRate;
 using SampleRate_2_1 = ::android::hardware::bluetooth::audio::V2_1::SampleRate;
 using BluetoothAudioStatusHidl = ::android::hardware::bluetooth::audio::V2_0::Status;
@@ -292,12 +291,16 @@ void BluetoothAudioPortHidl::SessionChangedHandler() {
     LOG(ERROR) << __func__ << ": BluetoothAudioPort is not in use";
     return;
   }
+
   std::unique_lock<std::mutex> port_lock(cv_mutex_);
   BluetoothStreamState previous_state = state_;
+  state_ = previous_state == BluetoothStreamState::DISABLED ? BluetoothStreamState::STANDBY
+                                                            : BluetoothStreamState::DISABLED;
+
   LOG(INFO) << "session_changed_cb: session_type=" << toString(session_type_hidl_)
-            << ", cookie=" << StringPrintf("%#hx", cookie_)
-            << ", previous_state=" << previous_state;
-  state_ = BluetoothStreamState::DISABLED;
+            << ", cookie=" << StringPrintf("%#hx", cookie_) << ", previous_state=" << previous_state
+            << ", new_state=" << state_;
+
   port_lock.unlock();
   internal_cv_.notify_all();
 }

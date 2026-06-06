@@ -44,10 +44,9 @@ import android.os.Bundle;
 import android.os.HandlerThread;
 import android.os.UserManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -61,27 +60,27 @@ import org.mockito.Mock;
 import java.util.List;
 
 /** Test cases for {@link PbapClientAccountManager}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapClientAccountManagerTest {
-    private static final String ACCOUNT_TYPE = "com.android.bluetooth.pbapclient.account";
-
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-
-    private final BluetoothAdapter mAdapter = getBluetoothManager().getAdapter();
 
     @Mock private Context mMockContext;
     @Mock private HandlerThread mMockHandlerThread;
-    private TestLooper mTestLooper;
     @Mock private Resources mMockResources;
     @Mock private AccountManager mMockAccountManager;
     @Mock private UserManager mMockUserManager;
-    ArgumentCaptor<BroadcastReceiver> mReceiverCaptor =
+    @Mock private PbapClientAccountManager.Callback mMockCallback;
+
+    private static final String ACCOUNT_TYPE = "com.android.bluetooth.pbapclient.account";
+
+    private final BluetoothAdapter mAdapter = getBluetoothManager().getAdapter();
+
+    private TestLooper mTestLooper;
+    private ArgumentCaptor<BroadcastReceiver> mReceiverCaptor =
             ArgumentCaptor.forClass(BroadcastReceiver.class);
     private BroadcastReceiver mBroadcastReceiver;
-    @Mock private PbapClientAccountManager.Callback mMockCallback;
-    ArgumentCaptor<List<Account>> mFromAccountsCaptor = ArgumentCaptor.forClass(List.class);
-    ArgumentCaptor<List<Account>> mToAccountsCaptor = ArgumentCaptor.forClass(List.class);
-
+    private ArgumentCaptor<List<Account>> mFromAccountsCaptor = ArgumentCaptor.forClass(List.class);
+    private ArgumentCaptor<List<Account>> mToAccountsCaptor = ArgumentCaptor.forClass(List.class);
     private PbapClientAccountManager mAccountManager;
 
     @Before
@@ -148,7 +147,7 @@ public class PbapClientAccountManagerTest {
         startAccountManager();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onAccountsChanged(mFromAccountsCaptor.capture(), mToAccountsCaptor.capture());
         assertThat(mFromAccountsCaptor.getValue()).isNull();
         assertThat(mToAccountsCaptor.getValue()).isNotNull();
@@ -168,7 +167,7 @@ public class PbapClientAccountManagerTest {
         startAccountManager();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onAccountsChanged(mFromAccountsCaptor.capture(), mToAccountsCaptor.capture());
         List<Account> fromAccounts = mFromAccountsCaptor.getValue();
         List<Account> toAccounts = mToAccountsCaptor.getValue();
@@ -186,7 +185,7 @@ public class PbapClientAccountManagerTest {
         startAccountManager();
         mTestLooper.dispatchAll();
 
-        verify(mMockAccountManager, times(1)).getAccountVisibility(any(Account.class), anyString());
+        verify(mMockAccountManager).getAccountVisibility(any(Account.class), anyString());
     }
 
     @Test
@@ -205,7 +204,7 @@ public class PbapClientAccountManagerTest {
         sendUserUnlocked();
         mTestLooper.dispatchAll();
 
-        verify(mMockAccountManager, times(1)).getAccountVisibility(any(Account.class), anyString());
+        verify(mMockAccountManager).getAccountVisibility(any(Account.class), anyString());
     }
 
     @Test
@@ -215,7 +214,7 @@ public class PbapClientAccountManagerTest {
         sendUserUnlocked();
         mTestLooper.dispatchAll();
 
-        verify(mMockCallback, times(1))
+        verify(mMockCallback)
                 .onAccountsChanged(mFromAccountsCaptor.capture(), mToAccountsCaptor.capture());
         List<Account> fromAccounts = mFromAccountsCaptor.getValue();
         List<Account> toAccounts = mToAccountsCaptor.getValue();

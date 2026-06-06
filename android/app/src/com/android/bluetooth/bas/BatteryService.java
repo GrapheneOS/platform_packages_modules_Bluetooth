@@ -32,9 +32,10 @@ import android.os.ParcelUuid;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ConnectableProfile;
+import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -46,9 +47,6 @@ import java.util.Map;
 /** A profile service that connects to the Battery service (BAS) of BLE devices */
 public class BatteryService extends ConnectableProfile {
     private static final String TAG = BatteryService.class.getSimpleName();
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static BatteryService sBatteryService;
 
     private final Looper mLooper;
     private final Handler mHandler;
@@ -62,10 +60,9 @@ public class BatteryService extends ConnectableProfile {
 
     @VisibleForTesting
     BatteryService(AdapterService adapterService, Looper looper) {
-        super(BluetoothProfile.BATTERY, requireNonNull(adapterService));
+        super(BluetoothProfile.BATTERY, adapterService);
         mHandler = new Handler(requireNonNull(looper));
         mLooper = looper;
-        setBatteryService(this);
     }
 
     public static boolean isEnabled() {
@@ -81,8 +78,6 @@ public class BatteryService extends ConnectableProfile {
     public void cleanup() {
         Log.i(TAG, "cleanup()");
 
-        setBatteryService(null);
-
         // Destroy state machines and stop handler thread
         synchronized (mStateMachines) {
             for (BatteryStateMachine sm : mStateMachines.values()) {
@@ -93,29 +88,6 @@ public class BatteryService extends ConnectableProfile {
         }
 
         mHandler.removeCallbacksAndMessages(null);
-    }
-
-    /** Gets the BatteryService instance */
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized BatteryService getBatteryService() {
-        if (sBatteryService == null) {
-            Log.w(TAG, "getBatteryService(): service is NULL");
-            return null;
-        }
-
-        if (!sBatteryService.isAvailable()) {
-            Log.w(TAG, "getBatteryService(): service is not available");
-            return null;
-        }
-        return sBatteryService;
-    }
-
-    /** Sets the battery service instance. It should be called only for testing purpose. */
-    @VisibleForTesting
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized void setBatteryService(BatteryService instance) {
-        Log.d(TAG, "setBatteryService(): set to: " + instance);
-        sBatteryService = instance;
     }
 
     /** Connects to the battery service of the given device. */
@@ -131,8 +103,8 @@ public class BatteryService extends ConnectableProfile {
             Log.w(TAG, "Cannot connect to " + device + " : policy forbidden");
             return false;
         }
-        final ParcelUuid[] featureUuids = mAdapterService.getRemoteUuids(device);
-        if (!Utils.arrayContains(featureUuids, BluetoothUuid.BATTERY)) {
+        final ParcelUuid[] featureUuids = getAdapterService().getRemoteUuids(device);
+        if (!Util.arrayContains(featureUuids, BluetoothUuid.BATTERY)) {
             Log.e(TAG, "Cannot connect to " + device + " : Remote does not have Battery UUID");
             return false;
         }
@@ -156,8 +128,8 @@ public class BatteryService extends ConnectableProfile {
     public boolean connectIfPossible(BluetoothDevice device) {
         if (device == null
                 || getConnectionPolicy(device) == CONNECTION_POLICY_FORBIDDEN
-                || !Utils.arrayContains(
-                        mAdapterService.getRemoteUuids(device), BluetoothUuid.BATTERY)) {
+                || !Util.arrayContains(
+                        getAdapterService().getRemoteUuids(device), BluetoothUuid.BATTERY)) {
             return false;
         }
         return connect(device);
@@ -201,7 +173,7 @@ public class BatteryService extends ConnectableProfile {
     boolean canConnect(BluetoothDevice device) {
         // Check connectionPolicy and accept or reject the connection.
         int connectionPolicy = getConnectionPolicy(device);
-        int bondState = mAdapterService.getBondState(device);
+        int bondState = getAdapterService().getBondState(device);
         // Allow this connection only if the device is bonded. Any attempt to connect while
         // bonding would potentially lead to an unauthorized connection.
         if (bondState != BluetoothDevice.BOND_BONDED) {
@@ -232,7 +204,7 @@ public class BatteryService extends ConnectableProfile {
 
         // Check if the device is disconnected - if unbonded, remove the state machine
         if (toState == STATE_DISCONNECTED) {
-            int bondState = mAdapterService.getBondState(device);
+            int bondState = getAdapterService().getBondState(device);
             if (bondState == BluetoothDevice.BOND_NONE) {
                 Log.d(TAG, device + " is unbonded. Remove state machine");
                 removeStateMachine(device);
@@ -245,10 +217,7 @@ public class BatteryService extends ConnectableProfile {
         if (states == null) {
             return devices;
         }
-        final BluetoothDevice[] bondedDevices = mAdapterService.getBondedDevices();
-        if (bondedDevices == null) {
-            return devices;
-        }
+        final var bondedDevices = getAdapterService().getBondedDevices();
         synchronized (mStateMachines) {
             for (BluetoothDevice device : bondedDevices) {
                 int connectionState = STATE_DISCONNECTED;
@@ -312,7 +281,7 @@ public class BatteryService extends ConnectableProfile {
     @Override
     public boolean setConnectionPolicy(BluetoothDevice device, int connectionPolicy) {
         Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
-        mAdapterService.setProfileConnectionPolicy(device, mProfileId, connectionPolicy);
+        getAdapterService().setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
         if (connectionPolicy == CONNECTION_POLICY_ALLOWED) {
             connect(device);
         } else if (connectionPolicy == CONNECTION_POLICY_FORBIDDEN) {
@@ -323,7 +292,7 @@ public class BatteryService extends ConnectableProfile {
 
     /** Called when the battery level of the device is notified. */
     void handleBatteryChanged(BluetoothDevice device, int batteryLevel) {
-        mAdapterService.setBatteryLevel(device, batteryLevel, /* isBas= */ true);
+        getAdapterService().setBatteryLevel(device, batteryLevel, /* isBas= */ true);
     }
 
     private BatteryStateMachine getOrCreateStateMachine(BluetoothDevice device) {
@@ -341,15 +310,25 @@ public class BatteryService extends ConnectableProfile {
     }
 
     @Override
-    public void handleBondStateChanged(BluetoothDevice device, int fromState, int toState) {
-        mHandler.post(() -> bondStateChanged(device, toState));
+    public void handleBondStateChanged(
+            BluetoothDevice device, int fromState, int toState, int transport) {
+        mHandler.post(() -> bondStateChanged(device, toState, transport));
     }
 
     /** Remove state machine if the bonding for a device is removed */
-    private void bondStateChanged(BluetoothDevice device, int bondState) {
-        Log.d(TAG, "Bond state changed for device: " + device + " state: " + bondState);
+    private void bondStateChanged(BluetoothDevice device, int bondState, int transport) {
+        Log.d(
+                TAG,
+                "Bond state changed for device: "
+                        + device
+                        + " state: "
+                        + bondState
+                        + " transport: "
+                        + transport);
         // Remove state machine if the bonding for a device is removed
-        if (bondState != BluetoothDevice.BOND_NONE) {
+        if (bondState != BluetoothDevice.BOND_NONE
+                || (Flags.manageBondsByTransport()
+                        && transport == BluetoothDevice.TRANSPORT_BREDR)) {
             return;
         }
 

@@ -30,8 +30,9 @@ import android.content.AttributionSource;
 import android.os.Bundle;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.btservice.ProfileService.IProfileServiceBinder;
+import com.android.bluetooth.PermissionUtil;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,13 +58,13 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
     private HeadsetClientService getService(AttributionSource source) {
         HeadsetClientService service = mService;
 
-        if (Utils.isInstrumentationTestMode()) {
+        if (Util.isInstrumentationTestMode()) {
             return service;
         }
 
-        if (!Utils.checkServiceAvailable(service, TAG)
-                || !Utils.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Utils.checkConnectPermissionForDataDelivery(service, source, TAG)) {
+        if (!Util.checkProfileAvailable(service, TAG)
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(service, source, TAG)) {
             return null;
         }
 
@@ -274,7 +275,8 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         if (service == null) {
             return null;
         }
-        return HeadsetClientService.toLegacyCall(service.dial(device, number));
+        HfpClientCall call = service.dial(device, number);
+        return (call != null ? call.toLegacyCall() : null);
     }
 
     @Override
@@ -287,10 +289,8 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         }
 
         List<HfpClientCall> calls = service.getCurrentCalls(device);
-        if (calls != null) {
-            for (HfpClientCall call : calls) {
-                currentCalls.add(HeadsetClientService.toLegacyCall(call));
-            }
+        for (HfpClientCall call : calls) {
+            currentCalls.add(call.toLegacyCall());
         }
         return currentCalls;
     }
@@ -302,15 +302,6 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
             return false;
         }
         return service.sendDTMF(device, code);
-    }
-
-    @Override
-    public boolean getLastVoiceTagNumber(BluetoothDevice device, AttributionSource source) {
-        HeadsetClientService service = getService(source);
-        if (service == null) {
-            return false;
-        }
-        return service.getLastVoiceTagNumber(device);
     }
 
     @Override

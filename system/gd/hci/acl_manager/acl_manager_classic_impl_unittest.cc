@@ -56,9 +56,6 @@ constexpr char kRemotePublicDeviceStringB[] = "11:B2:B3:B4:B5:B6";
 constexpr uint16_t kHciHandleA = 123;
 constexpr uint16_t kHciHandleB = 456;
 
-constexpr auto kMinimumRotationTime = std::chrono::milliseconds(7 * 60 * 1000);
-constexpr auto kMaximumRotationTime = std::chrono::milliseconds(15 * 60 * 1000);
-
 const AddressWithType empty_address_with_type = hci::AddressWithType();
 
 struct {
@@ -94,7 +91,8 @@ private:
 
 class MockConnectionCallback : public ConnectionCallbacks {
 public:
-  void OnConnectSuccess(std::unique_ptr<ClassicAclConnection> connection) override {
+  void OnConnectSuccess(std::unique_ptr<ClassicAclConnection> connection,
+                        Role /* role */) override {
     // Convert to std::shared_ptr during push_back()
     connections_.push_back(std::move(connection));
     if (is_promise_set_) {
@@ -146,8 +144,12 @@ protected:
     test_controller_.reset();
     test_hci_layer_.reset();
 
-    client_handler_->Clear();
-    client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      client_handler_->ClearAndWaitUntilStopped();
+    } else {
+      client_handler_->Clear();
+      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    }
 
     delete client_handler_;
     delete thread_;
@@ -236,9 +238,9 @@ protected:
     AclManagerClassicWithCallbacksTest::SetUp();
 
     handle_ = 0x123;
-    Address::FromString("A1:A2:A3:A4:A5:A6", remote);
+    remote = Address::FromString("A1:A2:A3:A4:A5:A6").value();
 
-    acl_manager_classic_->CreateConnection(remote);
+    acl_manager_classic_->CreateConnection(remote, 0);
 
     // Wait for the connection request
     auto last_command = test_hci_layer_->GetCommand(OpCode::CREATE_CONNECTION);
@@ -328,8 +330,7 @@ protected:
             client_handler_, *test_hci_layer_, *test_acl_scheduler_, *test_rnr_,
             *test_round_robin_scheduler_);
 
-    hci::Address address;
-    Address::FromString("D0:05:04:03:02:01", address);
+    hci::Address address = Address::FromString("D0:05:04:03:02:01").value();
     hci::AddressWithType address_with_type(address, hci::AddressType::RANDOM_DEVICE_ADDRESS);
     acl_manager_classic_->RegisterCallbacks(&mock_connection_callbacks_, client_handler_);
   }
@@ -415,8 +416,8 @@ TEST_F(AclManagerClassicWithCallbacksTest, two_remote_connection_requests_ABAB) 
 }
 
 TEST_F(AclManagerClassicWithCallbacksTest, two_remote_connection_requests_ABBA) {
-  Address::FromString(kRemotePublicDeviceStringA, remote_device[0].address);
-  Address::FromString(kRemotePublicDeviceStringB, remote_device[1].address);
+  remote_device[0].address = Address::FromString(kRemotePublicDeviceStringA).value();
+  remote_device[1].address = Address::FromString(kRemotePublicDeviceStringB).value();
 
   {
     // Device A sends connection request

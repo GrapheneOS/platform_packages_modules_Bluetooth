@@ -16,16 +16,20 @@
 
 package com.android.bluetooth.hfpclient;
 
+import android.annotation.Nullable;
 import android.bluetooth.BluetoothDevice;
 import android.os.Bundle;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.call_audio.sink.DirectCall;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Interface for talking to the HeadsetClientService
@@ -42,103 +46,80 @@ public class HeadsetClientServiceInterface {
 
     HeadsetClientServiceInterface() {}
 
-    private static Optional<HeadsetClientService> getHeadsetClientService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
-                    .flatMap(AdapterService::getHeadsetClientService);
-        } else {
-            return Optional.ofNullable(HeadsetClientService.getHeadsetClientService());
-        }
-    }
-
-    private static boolean isServiceAvailable(Optional<HeadsetClientService> headsetClient) {
-        if (headsetClient.isEmpty()) {
+    private static <T> T withHeadsetClient(
+            Function<HeadsetClientService, T> action, T defaultValue) {
+        var headsetClient =
+                Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
+                        .flatMap(AdapterService::getHeadsetClientService)
+                        .orElse(null);
+        if (headsetClient == null) {
             Log.w(TAG, "HeadsetClientService is not available");
-            return false;
+            return defaultValue;
         }
-        return true;
+        return action.apply(headsetClient);
     }
 
-    public HfpClientCall dial(BluetoothDevice device, String number) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return null;
-        return headsetClient.get().dial(device, number);
+    public DirectCall dial(BluetoothDevice device, String number) {
+        return withHeadsetClient(hC -> hC.dial(device, number), null);
     }
 
     public boolean enterPrivateMode(BluetoothDevice device, int index) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return false;
-        return headsetClient.get().enterPrivateMode(device, index);
+        return withHeadsetClient(hC -> hC.enterPrivateMode(device, index), false);
     }
 
     public boolean sendDTMF(BluetoothDevice device, byte code) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return false;
-        return headsetClient.get().sendDTMF(device, code);
+        return withHeadsetClient(hC -> hC.sendDTMF(device, code), false);
     }
 
-    public boolean terminateCall(BluetoothDevice device, HfpClientCall call) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return false;
-        return headsetClient.get().terminateCall(device, call != null ? call.getUUID() : null);
+    public boolean terminateCall(BluetoothDevice device, DirectCall call) {
+        var uuid = call != null ? call.getUuid() : null;
+        return withHeadsetClient(hC -> hC.terminateCall(device, uuid), false);
     }
 
     public boolean holdCall(BluetoothDevice device) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return false;
-        return headsetClient.get().holdCall(device);
+        return withHeadsetClient(hC -> hC.holdCall(device), false);
     }
 
     public boolean acceptCall(BluetoothDevice device, int flag) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return false;
-        return headsetClient.get().acceptCall(device, flag);
+        return withHeadsetClient(hC -> hC.acceptCall(device, flag), false);
     }
 
     public boolean rejectCall(BluetoothDevice device) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return false;
-        return headsetClient.get().rejectCall(device);
+        return withHeadsetClient(hC -> hC.rejectCall(device), false);
     }
 
     public boolean connectAudio(BluetoothDevice device) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return false;
-        return headsetClient.get().connectAudio(device);
+        return withHeadsetClient(hC -> hC.connectAudio(device), false);
     }
 
     public boolean disconnectAudio(BluetoothDevice device) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return false;
-        return headsetClient.get().disconnectAudio(device);
+        return withHeadsetClient(hC -> hC.disconnectAudio(device), false);
     }
 
-    public Set<Integer> getCurrentAgFeatures(BluetoothDevice device) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return null;
-        return headsetClient.get().getCurrentAgFeatures(device);
+    public @Nullable Set<Integer> getCurrentAgFeatures(BluetoothDevice device) {
+        return withHeadsetClient(hC -> hC.getCurrentAgFeatures(device), null);
     }
 
     public Bundle getCurrentAgEvents(BluetoothDevice device) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return null;
-        return headsetClient.get().getCurrentAgEvents(device);
+        return withHeadsetClient(hC -> hC.getCurrentAgEvents(device), null);
     }
 
     public List<BluetoothDevice> getConnectedDevices() {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return null;
-        return headsetClient.get().getConnectedDevices();
+        return withHeadsetClient(hC -> hC.getConnectedDevices(), null);
     }
 
-    public List<HfpClientCall> getCurrentCalls(BluetoothDevice device) {
-        final var headsetClient = getHeadsetClientService();
-        if (!isServiceAvailable(headsetClient)) return null;
-        return headsetClient.get().getCurrentCalls(device);
+    public List<DirectCall> getCurrentCalls(BluetoothDevice device) {
+        return withHeadsetClient(
+                hC -> Collections.unmodifiableList(hC.getCurrentCalls(device)),
+                Collections.emptyList());
     }
 
     public boolean hasHfpClientEcc(BluetoothDevice device) {
         Set<Integer> features = getCurrentAgFeatures(device);
         return features != null && features.contains(HeadsetClientHalConstants.PEER_FEAT_ECC);
+    }
+
+    public int getAudioState(BluetoothDevice device) {
+        return withHeadsetClient(hC -> hC.getAudioState(device), -1);
     }
 }

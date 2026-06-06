@@ -26,7 +26,7 @@ import android.support.v4.media.MediaBrowserCompat.MediaItem;
 import android.support.v4.media.MediaDescriptionCompat;
 import android.support.v4.media.MediaMetadataCompat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.testing.EqualsTester;
 
@@ -34,10 +34,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link AvrcpItem}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public final class AvrcpItemTest {
-
-    private final BluetoothDevice mDevice = getTestDevice(97);
     private static final String UUID = "AVRCP-ITEM-TEST-UUID";
 
     // Attribute ID Values from AVRCP Specification
@@ -49,6 +47,8 @@ public final class AvrcpItemTest {
     private static final int MEDIA_ATTRIBUTE_GENRE = 0x06;
     private static final int MEDIA_ATTRIBUTE_PLAYING_TIME = 0x07;
     private static final int MEDIA_ATTRIBUTE_COVER_ART_HANDLE = 0x08;
+
+    private final BluetoothDevice mDevice = getTestDevice(97);
 
     @Test
     public void buildAvrcpItem() {

@@ -40,8 +40,6 @@ import static java.util.stream.Collectors.toList;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.bluetooth.BluetoothDevicePicker;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -57,12 +55,10 @@ import android.util.Patterns;
 import android.widget.Toast;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.btservice.MetricsLogger;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.io.File;
@@ -79,7 +75,6 @@ import java.util.regex.Pattern;
  * This class is designed to act as the entry point of handling the share intent via BT from other
  * APPs. and also make "Bluetooth" available in sharing method selection dialog.
  */
-// Next tag value for ContentProfileErrorReportUtils.report(): 11
 public class BluetoothOppLauncherActivity extends Activity {
     private static final String TAG = BluetoothOppLauncherActivity.class.getSimpleName();
 
@@ -96,11 +91,6 @@ public class BluetoothOppLauncherActivity extends Activity {
         String action = intent.getAction();
         if (action == null) {
             Log.w(TAG, " Received " + intent + " with null action");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                    0);
             finish();
             return;
         }
@@ -178,23 +168,11 @@ public class BluetoothOppLauncherActivity extends Activity {
                         return;
                     } else {
                         Log.w(TAG, "Error trying to do set text...File not created!");
-                        ContentProfileErrorReportUtils.report(
-                                BluetoothProfile.OPP,
-                                BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                                1);
                         finish();
                         return;
                     }
                 } else {
                     Log.e(TAG, "type is null; or sending file URI is null");
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.OPP,
-                            BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                            2);
                     finish();
                     return;
                 }
@@ -202,89 +180,66 @@ public class BluetoothOppLauncherActivity extends Activity {
                 final String mimeType = intent.getType();
                 final ArrayList<Uri> uris = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
                 final List<Uri> permittedUris;
-                if (mimeType != null && uris != null) {
-                    Log.v(
-                            TAG,
-                            "Get ACTION_SHARE_MULTIPLE intent: uris "
-                                    + uris
-                                    + "\n Type= "
-                                    + mimeType);
-                    if (Flags.oppCheckContentUriPermissions()) {
-                        permittedUris =
-                                uris.stream()
-                                        .filter(this::checkCallerAndSelfContentUriPermission)
-                                        .collect(toList());
-                        if (permittedUris.isEmpty()) {
-                            Log.w(TAG, "Sender has no permissions to access any uris in " + uris);
-                            finish();
-                            return;
-                        } else if (!permittedUris.equals(uris)) {
-                            List<Uri> blockedUris =
-                                    uris.stream()
-                                            .filter(not(permittedUris::contains))
-                                            .collect(toList());
-                            Log.w(
-                                    TAG,
-                                    "Sender has partial permissions to uris. "
-                                            + "Permitted uris: "
-                                            + permittedUris
-                                            + ", "
-                                            + "Blocked uris: "
-                                            + blockedUris
-                                            + ". "
-                                            + "Proceeding only with permitted uris.");
-                        } else {
-                            Log.v(TAG, "Sender has permissions to all uris in " + uris);
-                        }
-                    } else {
-                        permittedUris = uris;
-                        Log.v(TAG, "Did not check sender permissions to uris in " + uris);
-                    }
-                    new Thread(
-                                    () -> {
-                                        try {
-                                            BluetoothOppManager.getInstance(
-                                                            BluetoothOppLauncherActivity.this)
-                                                    .saveSendingFileInfo(
-                                                            mimeType,
-                                                            permittedUris,
-                                                            false /* isHandover */,
-                                                            true /* fromExternal */);
-                                            if (Flags.sendOppDevicePickerExtraIntent()) {
-                                                BluetoothOppUtility
-                                                        .grantPermissionToNearbyComponent(
-                                                                BluetoothOppLauncherActivity.this,
-                                                                uris);
-                                            }
-                                            // Done getting file info..Launch device picker
-                                            // and finish this activity
-                                            launchDevicePicker();
-                                            finish();
-                                        } catch (IllegalArgumentException exception) {
-                                            ContentProfileErrorReportUtils.report(
-                                                    BluetoothProfile.OPP,
-                                                    BluetoothProtoEnums
-                                                            .BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                                                    BluetoothStatsLog
-                                                            .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                                                    3);
-                                            showToast(exception.getMessage());
-                                            finish();
-                                        }
-                                    })
-                            .start();
-                    return;
-                } else {
+                if (mimeType == null || uris == null) {
                     Log.e(TAG, "type is null; or sending files URIs are null");
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.OPP,
-                            BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                            4);
                     finish();
                     return;
                 }
+                Log.v(
+                        TAG,
+                        "Get ACTION_SHARE_MULTIPLE intent: uris " + uris + "\n Type= " + mimeType);
+                if (!Flags.oppCheckContentUriPermissions()) {
+                    permittedUris = uris;
+                    Log.v(TAG, "Did not check sender permissions to uris in " + uris);
+                } else {
+                    permittedUris =
+                            uris.stream()
+                                    .filter(this::checkCallerAndSelfContentUriPermission)
+                                    .collect(toList());
+                    if (permittedUris.isEmpty()) {
+                        Log.w(TAG, "Sender has no permissions to access any uris in " + uris);
+                        finish();
+                        return;
+                    }
+                    if (permittedUris.equals(uris)) {
+                        Log.v(TAG, "Sender has permissions to all uris in " + uris);
+                    } else {
+                        List<Uri> blockedUris =
+                                uris.stream()
+                                        .filter(not(permittedUris::contains))
+                                        .collect(toList());
+                        Log.w(
+                                TAG,
+                                "Sender has partial permissions to uris. "
+                                        + ("Permitted uris: " + permittedUris)
+                                        + ", "
+                                        + ("Blocked uris: " + blockedUris)
+                                        + ". Proceeding only with permitted uris.");
+                    }
+                }
+                new Thread(
+                                () -> {
+                                    try {
+                                        BluetoothOppManager.getInstance(
+                                                        BluetoothOppLauncherActivity.this)
+                                                .saveSendingFileInfo(
+                                                        mimeType,
+                                                        permittedUris,
+                                                        false /* isHandover */,
+                                                        true /* fromExternal */);
+                                        BluetoothOppUtility.grantPermissionToNearbyComponent(
+                                                BluetoothOppLauncherActivity.this, uris);
+                                        // Done getting file info..Launch device picker
+                                        // and finish this activity
+                                        launchDevicePicker();
+                                        finish();
+                                    } catch (IllegalArgumentException exception) {
+                                        showToast(exception.getMessage());
+                                        finish();
+                                    }
+                                })
+                        .start();
+                return;
             }
         } else if (action.equals(Constants.ACTION_OPEN)) {
             Uri uri = getIntent().getData();
@@ -296,13 +251,8 @@ public class BluetoothOppLauncherActivity extends Activity {
             finish();
         } else {
             Log.w(TAG, "Unsupported action: " + action);
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                    5);
             // To prevent activity to finish immediately in testing mode
-            if (!Utils.isInstrumentationTestMode()) {
+            if (!Util.isInstrumentationTestMode()) {
                 finish();
             }
         }
@@ -331,7 +281,7 @@ public class BluetoothOppLauncherActivity extends Activity {
                     return cursor.getLong(sizeIndex);
                 }
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Error getting file size from URI: " + uri.toString(), e);
         }
 
@@ -413,7 +363,7 @@ public class BluetoothOppLauncherActivity extends Activity {
                     if (providerInfo != null) {
                         callingUid = providerInfo.applicationInfo.uid;
                     }
-                } catch (Exception e) {
+                } catch (RuntimeException e) {
                     Log.e(TAG, "Error resolving content provider", e);
                 }
             }
@@ -454,11 +404,8 @@ public class BluetoothOppLauncherActivity extends Activity {
             in1.putExtra(BluetoothDevicePicker.EXTRA_LAUNCH_PACKAGE, getPackageName());
             in1.putExtra(
                     BluetoothDevicePicker.EXTRA_LAUNCH_CLASS, BluetoothOppReceiver.class.getName());
-            if (Flags.sendOppDevicePickerExtraIntent()) {
-                in1.putExtra(
-                        BluetoothDevicePicker.EXTRA_DEVICE_PICKER_ORIGINAL_SEND_INTENT,
-                        getIntent());
-            }
+            in1.putExtra(
+                    BluetoothDevicePicker.EXTRA_DEVICE_PICKER_ORIGINAL_SEND_INTENT, getIntent());
             Log.v(TAG, "Launching " + BluetoothDevicePicker.ACTION_LAUNCH);
             startActivity(in1);
         }
@@ -610,25 +557,10 @@ public class BluetoothOppLauncherActivity extends Activity {
                 }
             }
         } catch (FileNotFoundException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    6);
             Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
         } catch (IOException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    7);
             Log.e(TAG, "IOException: " + e.toString());
-        } catch (Exception e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    8);
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception: " + e.toString());
         } finally {
             try {
@@ -636,11 +568,6 @@ public class BluetoothOppLauncherActivity extends Activity {
                     outStream.close();
                 }
             } catch (IOException e) {
-                ContentProfileErrorReportUtils.report(
-                        BluetoothProfile.OPP,
-                        BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                        9);
                 Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             }
         }
@@ -691,19 +618,12 @@ public class BluetoothOppLauncherActivity extends Activity {
     void sendFileInfo(String mimeType, String uriString, boolean isHandover, boolean fromExternal) {
         BluetoothOppManager manager = BluetoothOppManager.getInstance(getApplicationContext());
         try {
-            if (Flags.sendOppDevicePickerExtraIntent()) {
-                BluetoothOppUtility.grantPermissionToNearbyComponent(
-                        this, List.of(Uri.parse(uriString)));
-            }
+            BluetoothOppUtility.grantPermissionToNearbyComponent(
+                    this, List.of(Uri.parse(uriString)));
             manager.saveSendingFileInfo(mimeType, uriString, isHandover, fromExternal);
             launchDevicePicker();
             finish();
         } catch (IllegalArgumentException exception) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_LAUNCHER_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    10);
             showToast(exception.getMessage());
             finish();
         }

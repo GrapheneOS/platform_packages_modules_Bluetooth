@@ -29,8 +29,23 @@ class Controller {
 public:
   static constexpr uint64_t kDefaultEventMask = 0x3dbfffffffffffff;
   static constexpr uint64_t kDefaultEventMaskPage2 = 0x2000000;
-  static constexpr uint64_t kDefaultLeEventMask = 0x000000074d02fe7f;
+  // TODO(b/519140077): Reserved bits, check value of final spec from SIG
+  // Bit 60: HCI_Encryption_Key_Refresh_Complete [v2]
+  // Bit 61: HCI_Encryption_Change [v3]
+  static constexpr uint64_t kHdtEventMaskPage2 = 0x3000000000000000;
+  static constexpr uint64_t kDefaultLeEventMask = 0x000000077f02fe7f;
   static constexpr uint64_t kLeCSEventMask = 0x0007f80000000000;
+  // TODO(b/513494906): Update temporary assigned numbers
+  // Bit 56: LE CIS Update event. Note: This is for LE Event Mask (standard),
+  // which is distinct from LL Features bit 56 (reserved/vendor-specific).
+  // Bit 58: LE Update CIG Peripheral Request event
+  // Bit 59: LE CIS Established [v3] event
+  static constexpr uint64_t kLeIPUEventMask = 0x0D00000000000000;
+
+  // TODO(b/519140077): Reserved bits, check value of final spec from SIG
+  // Bit 57: HCI_LE_Data_Length_Change [v2]
+  // Bit 62: HCI_LE_Create_BIG_Complete [v2]
+  static constexpr uint64_t kLeHDTEventMask = 0x4200000000000000;
 
   Controller() = default;
   virtual ~Controller() = default;
@@ -48,7 +63,6 @@ public:
   virtual void RegisterCompletedMonitorAclPacketsCallback(CompletedAclPacketsCallback cb) = 0;
   virtual void UnregisterCompletedMonitorAclPacketsCallback() = 0;
 
-  virtual std::string GetLocalName() const = 0;
   virtual LocalVersionInformation GetLocalVersionInformation() const = 0;
 
   virtual bool SupportsSimplePairing() const = 0;
@@ -121,6 +135,11 @@ public:
   virtual bool SupportsBleConnectionSubrating() const = 0;
   virtual bool SupportsBleConnectionSubratingHost() const = 0;
   virtual bool SupportsBleChannelSounding() const = 0;
+  virtual bool SupportsCisTransportLatencyChangeHostSupport() const = 0;
+  virtual bool SupportsCisTransportLatencyChange() const = 0;
+  virtual bool SupportsCisParameterUpdateHostSupport() const = 0;
+  virtual bool SupportsCisParameterUpdate() const = 0;
+  virtual bool SupportsBleHighDataThroughputPhy() const = 0;
 
   virtual uint16_t GetAclPacketLength() const = 0;
 
@@ -184,9 +203,13 @@ public:
 
   virtual uint16_t GetLeSuggestedDefaultDataLength() const = 0;
 
+  virtual uint16_t GetLeSuggestedDefaultDataLengthV2() const = 0;
+
   virtual uint8_t GetLeNumberOfSupportedAdvertisingSets() const = 0;
 
   virtual uint8_t GetLePeriodicAdvertiserListSize() const = 0;
+
+  virtual uint8_t GetCisUpdateCapabilities() const = 0;
 
   // 7.4.8 Read Local Supported Codecs command v1 only returns codecs on the BR/EDR transport
   virtual std::vector<uint8_t> GetLocalSupportedBrEdrCodecIds() const = 0;
@@ -209,7 +232,12 @@ public:
     uint8_t bluetooth_quality_report_support_;
     uint32_t dynamic_audio_buffer_support_;
     uint8_t a2dp_offload_v2_support_;
+    uint8_t iso_link_feedback_support_;
     uint8_t sniff_offload_support_;
+    uint16_t big_set_channel_map_classification_support_;
+    uint16_t vendor_connection_handle_min_;
+    uint16_t vendor_connection_handle_max_;
+    uint8_t connection_proximity_threshold_support_;
   };
 
   virtual uint32_t GetDabSupportedCodecs() const = 0;
@@ -223,6 +251,23 @@ public:
   virtual bool IsSupported(OpCode op_code) const = 0;
 
   virtual bool IsRpaGenerationSupported(void) const = 0;
+
+  virtual bool IsLeHdtSupported(void) const = 0;
+
+  virtual LeMaximumDataLengthV2 GetLeMaximumDataLengthV2(uint8_t phy_selected) const = 0;
+
+  /* New Phy Parameters defined in the HCI_LE_Read_Maximum_Data_Length [v2] */
+  static constexpr uint8_t kPhySelectSize = 6;
+  static constexpr uint8_t kNoPhySelected = 0;
+  static constexpr uint8_t k1MPhy = 1;
+  static constexpr uint8_t k2MPhy = 2;
+  static constexpr uint8_t kCodedPhy = 3;
+  static constexpr uint8_t kPhyValueNotUsed = 4;
+  static constexpr uint8_t kHdtPhy = 5;
+
+  /* New Phy Parameters defined in the HCI_LE_Read_Suggested_Default_Data_Length [v2] */
+  static constexpr uint8_t kReadGFSKPhy = 0;
+  static constexpr uint8_t kReadHdtPhy = 1;
 };
 
 }  // namespace hci

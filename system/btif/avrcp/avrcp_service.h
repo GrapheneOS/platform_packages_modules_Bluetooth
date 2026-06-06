@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 
 #include <map>
@@ -23,7 +24,6 @@
 #include <mutex>
 
 #include "hardware/avrcp/avrcp.h"
-#include "osi/include/properties.h"
 #include "profile/avrcp/avrcp_sdp_service.h"
 #include "profile/avrcp/connection_handler.h"
 
@@ -120,6 +120,6 @@ private:
 }  // namespace avrcp
 }  // namespace bluetooth
 
-inline bool is_new_avrcp_enabled() {
-  return osi_property_get_bool("bluetooth.profile.avrcp.target.enabled", false);
+inline bool is_avrcp_target_enabled() {
+  return bluetooth::os::GetSystemPropertyBool("bluetooth.profile.avrcp.target.enabled", false);
 }

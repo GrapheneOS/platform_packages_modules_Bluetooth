@@ -16,6 +16,7 @@
 #include "hci/le_scanning_manager_impl.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -30,11 +31,15 @@
 #include "hci/le_periodic_sync_manager.h"
 #include "hci/le_scanning_interface.h"
 #include "hci/le_scanning_reassembler.h"
+#include "hci/msft.h"
+#include "main/shim/entry.h"
 #include "main/shim/helpers.h"
+#include "main/shim/le_scanning_manager.h"
 #include "os/handler.h"
-#include "os/system_properties.h"
 #include "stack/include/ble_hci_link_interface.h"
-#include "stack/include/btm_sec_api.h"
+#include "stack/include/btm_ble_addr.h"
+#include "stack/include/btm_client_interface.h"
+#include "stack/include/btm_log_history.h"
 
 namespace bluetooth {
 namespace hci {
@@ -52,6 +57,11 @@ constexpr uint16_t kLeScanIntervalMin = 0x0004;
 constexpr uint16_t kLeScanIntervalMax = 0x4000;
 constexpr uint16_t kDefaultLeExtendedScanInterval = 4800;
 constexpr uint16_t kLeExtendedScanIntervalMax = 0xFFFF;
+constexpr uint16_t kLeScanWindowNone = 0;
+constexpr uint16_t kLeScanIntervalNone = 0;
+constexpr uint16_t kMsPerDiscoveryUnit =
+        1280;  // Each discovery length unit is 1.28 seconds (1280ms) per Bluetooth Core Spec
+constexpr uint16_t kMsPerCsisScanUnit = 1000;
 
 constexpr uint8_t kScannableBit = 1;
 constexpr uint8_t kDirectedBit = 2;
@@ -59,8 +69,18 @@ constexpr uint8_t kScanResponseBit = 3;
 constexpr uint8_t kLegacyBit = 4;
 constexpr uint8_t kDataStatusBits = 5;
 
-constexpr uint8_t k1mPhyMask = 1;
-constexpr uint8_t kCodedPhyMask = 1 << 2;
+// Flags for keeping state information of different types of scan
+constexpr uint8_t kLeJavaScanActive = 0x10;   // 0b00010000
+constexpr uint8_t kLeDiscoveryActive = 0x20;  // 0b00100000
+constexpr uint8_t kLeCsisScanActive = 0x40;   // 0b01000000
+
+// Error codes for toggling MSFT-based scanning
+constexpr uint8_t MSFT_FILTER_ENABLE_SUCCESS = 0x00;
+constexpr uint8_t MSFT_FILTER_ENABLE_CMD_DISALLOWED = 0x0c;
+
+// BTM log tag
+// TODO(b/459944050): Delete BTM logs when scan multiplexing feature is done and logs are migrated.
+constexpr char kBtmLogTag[] = "SCAN";
 
 // system properties
 const std::string kLeRxPathLossCompProperty = "bluetooth.hardware.radio.le_rx_path_loss_comp_db";
@@ -71,6 +91,12 @@ enum class ScanApiType {
   EXTENDED = 3,
 };
 
+enum class ScanCallerType {
+  JAVA = 1,
+  DISCOVERY = 2,
+  CSIS = 3,
+};
+
 struct Scanner {
   Uuid app_uuid;
   bool in_use;
@@ -79,60 +105,60 @@ struct Scanner {
 class NullScanningCallback : public ScanningCallback {
   void OnScannerRegistered(const Uuid /* app_uuid */, ScannerId /* scanner_id */,
                            ScanningStatus /* status */) override {
-    log::info("OnScannerRegistered in NullScanningCallback");
+    log::verbose("OnScannerRegistered in NullScanningCallback");
   }
   void OnSetScannerParameterComplete(ScannerId /* scanner_id */,
                                      ScanningStatus /* status */) override {
-    log::info("OnSetScannerParameterComplete in NullScanningCallback");
+    log::verbose("OnSetScannerParameterComplete in NullScanningCallback");
   }
   void OnScanResult(uint16_t /* event_type */, uint8_t /* address_type */, Address /* address */,
                     uint8_t /* primary_phy */, uint8_t /* secondary_phy */,
                     uint8_t /* advertising_sid */, int8_t /* tx_power */, int8_t /* rssi */,
                     uint16_t /* periodic_advertising_interval */,
                     std::vector<uint8_t> /* advertising_data */) override {
-    log::info("OnScanResult in NullScanningCallback");
+    log::verbose("OnScanResult in NullScanningCallback");
   }
   void OnTrackAdvFoundLost(
           AdvertisingFilterOnFoundOnLostInfo /* on_found_on_lost_info */) override {
-    log::info("OnTrackAdvFoundLost in NullScanningCallback");
+    log::verbose("OnTrackAdvFoundLost in NullScanningCallback");
   }
-  void OnBatchScanReports(int /* client_if */, int /* status */, int /* report_format */,
+  void OnBatchScanReports(int /* app_id */, int /* status */, int /* report_format */,
                           int /* num_records */, std::vector<uint8_t> /* data */) override {
-    log::info("OnBatchScanReports in NullScanningCallback");
+    log::verbose("OnBatchScanReports in NullScanningCallback");
   }
-  void OnBatchScanThresholdCrossed(int /* client_if */) override {
-    log::info("OnBatchScanThresholdCrossed in NullScanningCallback");
+  void OnBatchScanThresholdCrossed(int /* app_id */) override {
+    log::verbose("OnBatchScanThresholdCrossed in NullScanningCallback");
   }
-  void OnTimeout() override { log::info("OnTimeout in NullScanningCallback"); }
+  void OnTimeout() override { log::verbose("OnTimeout in NullScanningCallback"); }
   void OnFilterEnable(Enable /* enable */, uint8_t /* status */) override {
-    log::info("OnFilterEnable in NullScanningCallback");
+    log::verbose("OnFilterEnable in NullScanningCallback");
   }
   void OnFilterParamSetup(uint8_t /* available_spaces */, ApcfAction /* action */,
                           uint8_t /* status */) override {
-    log::info("OnFilterParamSetup in NullScanningCallback");
+    log::verbose("OnFilterParamSetup in NullScanningCallback");
   }
   void OnFilterConfigCallback(ApcfFilterType /* filter_type */, uint8_t /* available_spaces */,
                               ApcfAction /* action */, uint8_t /* status */) override {
-    log::info("OnFilterConfigCallback in NullScanningCallback");
+    log::verbose("OnFilterConfigCallback in NullScanningCallback");
   }
   void OnPeriodicSyncStarted(int /* reg_id */, uint8_t /* status */, uint16_t /* sync_handle */,
                              uint8_t /* advertising_sid */, AddressWithType /* address_with_type */,
                              uint8_t /* phy */, uint16_t /* interval */) override {
-    log::info("OnPeriodicSyncStarted in NullScanningCallback");
+    log::verbose("OnPeriodicSyncStarted in NullScanningCallback");
   }
   void OnPeriodicSyncReport(uint16_t /* sync_handle */, int8_t /* tx_power */, int8_t /* rssi */,
                             uint8_t /* status */, std::vector<uint8_t> /* data */) override {
-    log::info("OnPeriodicSyncReport in NullScanningCallback");
+    log::verbose("OnPeriodicSyncReport in NullScanningCallback");
   }
   void OnPeriodicSyncLost(uint16_t /* sync_handle */) override {
-    log::info("OnPeriodicSyncLost in NullScanningCallback");
+    log::verbose("OnPeriodicSyncLost in NullScanningCallback");
   }
   void OnPeriodicSyncTransferred(int /* pa_source */, uint8_t /* status */,
                                  Address /* address */) override {
-    log::info("OnPeriodicSyncTransferred in NullScanningCallback");
+    log::verbose("OnPeriodicSyncTransferred in NullScanningCallback");
   }
   void OnBigInfoReport(uint16_t /* sync_handle */, bool /* encrypted */) {
-    log::info("OnBigInfoReport in NullScanningCallback");
+    log::verbose("OnBigInfoReport in NullScanningCallback");
   }
 };
 
@@ -143,11 +169,6 @@ enum class BatchScanState {
   DISABLE_CALLED = 3,
   DISABLED_STATE = 4,
 };
-
-#define BTM_BLE_BATCH_SCAN_MODE_DISABLE 0
-#define BTM_BLE_BATCH_SCAN_MODE_PASS 1
-#define BTM_BLE_BATCH_SCAN_MODE_ACTI 2
-#define BTM_BLE_BATCH_SCAN_MODE_PASS_ACTI 3
 
 struct BatchScanConfig {
   BatchScanState current_state;
@@ -169,6 +190,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     le_scanning_interface_ = hci_layer_->GetLeScanningInterface(
             handler_->BindOn(this, &LeScanningManagerImpl::impl::handle_scan_results));
     periodic_sync_manager_.Init(le_scanning_interface_, handler_);
+    scanner_ = bluetooth::shim::get_ble_scanner_instance();
     /* Check to see if the opcode is supported and C19 (support for extended advertising). */
     if (controller_->IsSupported(OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS) &&
         controller->SupportsBleExtendedAdvertising()) {
@@ -207,34 +229,19 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     batch_scan_config_.current_state = BatchScanState::DISABLED_STATE;
     batch_scan_config_.ref_value = kInvalidScannerId;
     le_rx_path_loss_comp_ = get_rx_path_loss_compensation();
+    discovery_timer_ = std::make_unique<os::Alarm>(&handler_->thread(), true);
+    csis_scan_timer_ = std::make_unique<os::Alarm>(&handler_->thread(), true);
   }
 
   ~impl() {
     stop();
     if (address_manager_registered_) {
-      if (com::android::bluetooth::flags::fix_use_after_object_destroyed()) {
-        le_address_manager_->UnregisterSync(this);
-      } else {
-        le_address_manager_->Unregister(this);
-      }
-    }
-
-    if (!com::android::bluetooth::flags::same_handler_for_all_modules()) {
-      handler_->Clear();
-      handler_->WaitUntilStopped(std::chrono::milliseconds(2000));
-      delete handler_;
+      le_address_manager_->UnregisterSync(this);
     }
   }
 
   void stop() {
-    if (com::android::bluetooth::flags::fix_event_handler_reg_and_dereg()) {
-      hci_layer_->ReleaseLeScanningInterface();
-    }
-    else {
-      for (auto subevent_code : LeScanningEvents) {
-        hci_layer_->UnregisterLeEventHandler(subevent_code);
-      }
-    }
+    hci_layer_->ReleaseLeScanningInterface();
 
     if (is_batch_scan_supported_) {
       // TODO implete vse module
@@ -248,7 +255,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   }
 
   void handle_scan_results(LeMetaEventView event) {
-    switch (event.GetSubeventCode()) {
+    auto const subevent_code = event.GetSubeventCode();
+    switch (subevent_code) {
       case SubeventCode::ADVERTISING_REPORT:
         handle_advertising_report(LeAdvertisingReportRawView::Create(event));
         break;
@@ -259,7 +267,6 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
         handle_extended_advertising_report(LeExtendedAdvertisingReportRawView::Create(event));
         break;
       case SubeventCode::PERIODIC_ADVERTISING_SYNC_ESTABLISHED:
-        LePeriodicAdvertisingSyncEstablishedView::Create(event);
         periodic_sync_manager_.HandleLePeriodicAdvertisingSyncEstablished(
                 LePeriodicAdvertisingSyncEstablishedView::Create(event));
         break;
@@ -283,7 +290,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
                 LeBigInfoAdvertisingReportView::Create(event));
         break;
       default:
-        log::fatal("Unknown advertising subevent {}", SubeventCodeText(event.GetSubeventCode()));
+        log::fatal("Unknown advertising subevent {}", SubeventCodeText(subevent_code));
     }
   }
 
@@ -311,7 +318,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
         }
       }
     }
-    log::info("Rx path loss compensation: {}", compensation);
+    log::verbose("Rx path loss compensation: {}", compensation);
     return compensation;
   }
 
@@ -338,12 +345,12 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
 
   void handle_advertising_report(LeAdvertisingReportRawView event_view) {
     if (!event_view.IsValid()) {
-      log::info("Dropping invalid advertising event");
+      log::verbose("Dropping invalid advertising event");
       return;
     }
     std::vector<LeAdvertisingResponseRaw> reports = event_view.GetResponses();
     if (reports.empty()) {
-      log::info("Zero results in advertising event");
+      log::verbose("Zero results in advertising event");
       return;
     }
 
@@ -390,13 +397,13 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
 
   void handle_extended_advertising_report(LeExtendedAdvertisingReportRawView event_view) {
     if (!event_view.IsValid()) {
-      log::info("Dropping invalid advertising event");
+      log::verbose("Dropping invalid advertising event");
       return;
     }
 
     std::vector<LeExtendedAdvertisingResponseRaw> reports = event_view.GetResponses();
     if (reports.empty()) {
-      log::info("Zero results in advertising event");
+      log::verbose("Zero results in advertising event");
       return;
     }
 
@@ -419,15 +426,13 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
                                            int8_t tx_power, int8_t rssi,
                                            uint16_t periodic_advertising_interval,
                                            const std::vector<uint8_t>& advertising_data) {
-    if (com::android::bluetooth::flags::resolve_address_for_adv_report()) {
-      RawAddress raw_address = ToRawAddress(address);
-      tBLE_ADDR_TYPE ble_addr_type = to_ble_addr_type(address_type);
+    RawAddress raw_address = ToRawAddress(address);
+    tBLE_ADDR_TYPE ble_addr_type = to_ble_addr_type(address_type);
 
-      if (ble_addr_type != BLE_ADDR_ANONYMOUS) {
-        btm_ble_process_adv_addr(raw_address, &ble_addr_type);
-        address = raw_address;
-        address_type = ble_addr_type;
-      }
+    if (ble_addr_type != BLE_ADDR_ANONYMOUS) {
+      btm_ble_process_adv_addr(raw_address, &ble_addr_type);
+      address = raw_address;
+      address_type = ble_addr_type;
     }
 
     // When using the vendor command Le Set Extended Params to
@@ -464,15 +469,17 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void configure_scan() {
+  void configure_scan(uint16_t scan_win_1m, uint32_t scan_int_1m, LeScanType scan_type,
+                      uint16_t scan_win_coded, uint32_t scan_int_coded,
+                      LeScanningFilterPolicy scan_filter_policy, uint8_t scan_phy) {
     std::vector<PhyScanParameters> parameter_vector;
 
     // The Host shall not issue set scan parameter command when scanning is enabled
-    stop_scan();
+    stop_scan(__func__);
 
     if (le_address_manager_->GetAddressPolicy() != LeAddressManager::USE_PUBLIC_ADDRESS) {
       if (controller_->IsRpaGenerationSupported()) {
-        log::info("Support RPA offload, set own address type RESOLVABLE_OR_RANDOM_ADDRESS");
+        log::verbose("Support RPA offload, set own address type RESOLVABLE_OR_RANDOM_ADDRESS");
         own_address_type_ = OwnAddressType::RESOLVABLE_OR_RANDOM_ADDRESS;
       } else {
         own_address_type_ = OwnAddressType::RANDOM_DEVICE_ADDRESS;
@@ -483,23 +490,23 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
 
     switch (api_type_) {
       case ScanApiType::EXTENDED:
-        if ((phy_ & k1mPhyMask) != 0) {
+        if ((scan_phy & k1mPhyMask) != 0) {
           PhyScanParameters phy_scan_parameters;
-          phy_scan_parameters.le_scan_window_ = window_ms_1m_;
-          phy_scan_parameters.le_scan_interval_ = interval_ms_1m_;
-          phy_scan_parameters.le_scan_type_ = le_scan_type_;
+          phy_scan_parameters.le_scan_window_ = scan_win_1m;
+          phy_scan_parameters.le_scan_interval_ = scan_int_1m;
+          phy_scan_parameters.le_scan_type_ = scan_type;
           parameter_vector.push_back(phy_scan_parameters);
         }
-        if ((phy_ & kCodedPhyMask) != 0) {
+        if ((scan_phy & kCodedPhyMask) != 0) {
           PhyScanParameters phy_scan_parameters;
-          phy_scan_parameters.le_scan_window_ = window_ms_coded_;
-          phy_scan_parameters.le_scan_interval_ = interval_ms_coded_;
-          phy_scan_parameters.le_scan_type_ = le_scan_type_;
+          phy_scan_parameters.le_scan_window_ = scan_win_coded;
+          phy_scan_parameters.le_scan_interval_ = scan_int_coded;
+          phy_scan_parameters.le_scan_type_ = scan_type;
           parameter_vector.push_back(phy_scan_parameters);
         }
         le_scanning_interface_->EnqueueCommand(
-                LeSetExtendedScanParametersBuilder::Create(own_address_type_, filter_policy_, phy_,
-                                                           parameter_vector),
+                LeSetExtendedScanParametersBuilder::Create(own_address_type_, scan_filter_policy,
+                                                           scan_phy, parameter_vector),
                 handler_->BindOnceOn(this, &impl::on_set_scan_parameter_complete));
         break;
       case ScanApiType::ANDROID_HCI:
@@ -508,8 +515,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
           return;
         }
         le_scanning_interface_->EnqueueCommand(
-                LeExtendedScanParamsBuilder::Create(le_scan_type_, interval_ms_1m_, window_ms_1m_,
-                                                    own_address_type_, filter_policy_),
+                LeExtendedScanParamsBuilder::Create(scan_type, scan_int_1m, scan_win_1m,
+                                                    own_address_type_, scan_filter_policy),
                 handler_->BindOnceOn(this, &impl::on_set_scan_parameter_complete));
 
         break;
@@ -520,8 +527,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
         }
         le_scanning_interface_->EnqueueCommand(
 
-                LeSetScanParametersBuilder::Create(le_scan_type_, interval_ms_1m_, window_ms_1m_,
-                                                   own_address_type_, filter_policy_),
+                LeSetScanParametersBuilder::Create(scan_type, scan_int_1m, scan_win_1m,
+                                                   own_address_type_, scan_filter_policy),
                 handler_->BindOnceOn(this, &impl::on_set_scan_parameter_complete));
         break;
     }
@@ -562,25 +569,232 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     if (scanners_[scanner_id].in_use) {
       scanners_[scanner_id].in_use = false;
       scanners_[scanner_id].app_uuid = Uuid::kEmpty;
-      log::debug("Unregister scanner successful, scannerId={}", scanner_id);
+      log::verbose("Unregister scanner successful, scannerId={}", scanner_id);
     } else {
       log::warn("Unregister scanner with unused scanner id");
     }
   }
 
-  void scan(bool start) {
+  bool is_java_scan_1m_low_latency() {
+    return window_ms_1m_ == kLeScanWindowLowLatency &&
+           interval_ms_1m_ == kLeScanIntervalLowLatency && is_1m_phy_configured();
+  }
+
+  bool update_start_scan(ScanCallerType callerType) {
+    bool should_start_scan = true;
+    switch (callerType) {
+      case ScanCallerType::DISCOVERY:
+      case ScanCallerType::CSIS:
+        if (!is_scan_active()) {
+          // If no scan exists, configure 1m low latency scan
+          configure_scan(kLeScanWindowLowLatency, kLeScanIntervalLowLatency, LeScanType::ACTIVE,
+                         kLeScanWindowNone, kLeScanIntervalNone, LeScanningFilterPolicy::ACCEPT_ALL,
+                         k1mPhyMask);
+        } else if ((is_scan_active(ScanCallerType::JAVA) && !is_java_scan_1m_low_latency()) &&
+                   !is_scan_active(ScanCallerType::DISCOVERY) &&
+                   !is_scan_active(ScanCallerType::CSIS)) {
+          // If only Java scan exists and is non 1m low latency, configure 1m low latency while
+          // keeping coded Java scan alive if it exists
+          configure_scan(kLeScanWindowLowLatency, kLeScanIntervalLowLatency, LeScanType::ACTIVE,
+                         window_ms_coded_, interval_ms_coded_, LeScanningFilterPolicy::ACCEPT_ALL,
+                         k1mPhyMask | phy_);
+        } else {
+          // If CSIS scan or discovery exists, just keep the 1m low latency scan going
+          should_start_scan = false;
+        }
+
+        // Mark CSIS scan or discovery as active
+        set_scan_activity(callerType);
+        log_btm_inquiry_and_observe(callerType, true);
+        break;
+      case ScanCallerType::JAVA:
+        if (!is_scan_active() ||
+            (!is_scan_active(ScanCallerType::DISCOVERY) && !is_scan_active(ScanCallerType::CSIS))) {
+          // If no scan exists or only java scan exists, configure and start Java scan
+          configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,
+                         interval_ms_coded_, filter_policy_, phy_);
+        } else if (is_coded_phy_configured()) {
+          // If CSIS scan or discovery exists, and Java scan has coded phy scan request, configure
+          // 1m low latency and coded Java scan parameters
+          configure_scan(kLeScanWindowLowLatency, kLeScanIntervalLowLatency, LeScanType::ACTIVE,
+                         window_ms_coded_, interval_ms_coded_, LeScanningFilterPolicy::ACCEPT_ALL,
+                         phy_ | k1mPhyMask);
+        } else {
+          // If CSIS scan or discovery exists, and Java scan has no coded phy scan request, no need
+          // to configure a new scan
+          should_start_scan = false;
+        }
+
+        // Mark Java scan as active
+        set_scan_activity(ScanCallerType::JAVA);
+        break;
+    }
+    return should_start_scan;
+  }
+
+  bool update_stop_scan(ScanCallerType callerType) {
+    bool should_stop_scan = false;
+    switch (callerType) {
+      case ScanCallerType::DISCOVERY:
+      case ScanCallerType::CSIS:
+        log_btm_inquiry_and_observe(callerType, false);
+        // Mark discovery or CSIS scan as inactive
+        reset_scan_activity(callerType);
+        if (!is_scan_active()) {
+          // If we only had one of discovery or CSIS scan ongoing, simply stop scan
+          should_stop_scan = true;
+        } else if (is_scan_active(ScanCallerType::JAVA) &&
+                   !is_scan_active(ScanCallerType::DISCOVERY) &&
+                   !is_scan_active(ScanCallerType::CSIS)) {
+          // If we had ongoing Java scan with one of discovery or CSIS scan, stop and restart with
+          // stored Java scan parameters
+          if (should_use_msft_filtering()) {
+            configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,
+                           interval_ms_coded_, LeScanningFilterPolicy::FILTER_ACCEPT_LIST_ONLY,
+                           phy_);
+            msft_adv_monitor_enable(/*enable=*/true, /*restart_scan=*/true);
+          } else {
+            configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,
+                           interval_ms_coded_, filter_policy_, phy_);
+            start_scan();
+          }
+        }
+        // If we had both CSIS scan and discovery ongoing, simply leave the 1m low latency scan
+        // as it is (coded Java scan as well if it exists)
+        break;
+      case ScanCallerType::JAVA:
+        // Mark Java scan as inactive
+        reset_scan_activity(ScanCallerType::JAVA);
+        if (!is_scan_active()) {
+          // If we only had Java scan ongoing, simply stop scan
+          should_stop_scan = true;
+        } else if (is_coded_phy_configured()) {
+          // If we had CSIS scan or discovery ongoing with coded Java scan, configure and start a 1m
+          // low latency scan without coded Java scan parameters
+          configure_scan(kLeScanWindowLowLatency, kLeScanIntervalLowLatency, LeScanType::ACTIVE, 0,
+                         0, LeScanningFilterPolicy::ACCEPT_ALL, k1mPhyMask);
+          start_scan();
+        }
+        // If we had CSIS scan or discovery ongoing without coded Java scan, simply leave the 1m low
+        // latency scan as it is
+        break;
+    }
+    return should_stop_scan;
+  }
+
+  void start_discovery(uint8_t duration) {
+    // If discovery is already active, reject it
+    if (is_scan_active(ScanCallerType::DISCOVERY)) {
+      log::error("LE discovery is active, can not start discovery");
+      return;
+    }
+
+    // Add an allow-all filter on index 0
+    bluetooth::shim::set_empty_filter(true);
+
+    // Start discovery
+    scan(true, ScanCallerType::DISCOVERY);
+
+    // Set timer for discovery
+    if (duration != 0) {
+      uint64_t duration_ms = duration * kMsPerDiscoveryUnit;
+      discovery_timer_->Schedule(common::BindOnce(&impl::stop_discovery, base::Unretained(this)),
+                                 std::chrono::milliseconds(duration_ms));
+    }
+  }
+
+  void stop_discovery() {
+    // If discovery is already inactive, reject it
+    if (!is_scan_active(ScanCallerType::DISCOVERY)) {
+      log::error("LE discovery is inactive, can not stop discovery");
+      return;
+    }
+    // Cancel discovery timer
+    discovery_timer_->Cancel();
+
+    // Cleanup anything remaining on index 0
+    bluetooth::shim::set_empty_filter(false);
+
+    // Stop discovery
+    scan(false, ScanCallerType::DISCOVERY);
+  }
+
+  void start_csis_scan(uint8_t duration_sec) {
+    if (is_scan_active(ScanCallerType::CSIS)) {
+      if (duration_sec == 0) {
+        if (is_csis_scan_timer_active_) {
+          csis_scan_timer_->Cancel();
+          is_csis_scan_timer_active_ = false;
+        } else {
+          log::error("Scan with no duration started twice!");
+        }
+      }
+    }
+
+    // Start Csis scan
+    scan(true, ScanCallerType::CSIS);
+
+    // Set timer for Csis scan
+    if (duration_sec != 0) {
+      uint64_t duration_ms = duration_sec * kMsPerCsisScanUnit;
+      csis_scan_timer_->Schedule(common::BindOnce(&impl::stop_csis_scan, base::Unretained(this)),
+                                 std::chrono::milliseconds(duration_ms));
+      is_csis_scan_timer_active_ = true;
+    }
+  }
+
+  void stop_csis_scan() {
+    // if Csis scan is already inactive, reject it
+    if (!is_scan_active(ScanCallerType::CSIS)) {
+      log::error("Csis scan is inactive, cannot stop Csis scan");
+    }
+    // Cancel Csis scan timer
+    csis_scan_timer_->Cancel();
+    is_csis_scan_timer_active_ = false;
+
+    // Stop Csis scan
+    scan(false, ScanCallerType::CSIS);
+  }
+
+  void scan(bool start, ScanCallerType callerType) {
     // On-resume flag should always be reset if there is an explicit start/stop call.
     scan_on_resume_ = false;
     if (start) {
-      configure_scan();
-      start_scan();
-    } else {
-      if (address_manager_registered_) {
-        le_address_manager_->Unregister(this);
-        address_manager_registered_ = false;
-        paused_ = false;
+      if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
+        // Only start scan if we need to
+        if (update_start_scan(callerType)) {
+          log_btm_scan(callerType, start);
+          if (should_use_msft_filtering()) {
+            msft_adv_monitor_enable(/*enable=*/false, /*restart_scan=*/true);
+          } else {
+            start_scan();
+          }
+        }
+      } else {
+        configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,
+                       interval_ms_coded_, filter_policy_, phy_);
+        start_scan();
       }
-      stop_scan();
+    } else {
+      bool should_stop = com_android_bluetooth_flags_migrate_btm_scan_to_gd()
+                                 ? update_stop_scan(callerType)
+                                 : true;
+      if (should_stop) {
+        if (address_manager_registered_) {
+          le_address_manager_->Unregister(this);
+          address_manager_registered_ = false;
+          paused_ = false;
+        }
+        if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
+          log_btm_scan(callerType, start);
+          stop_scan(__func__);
+          // For simplicity, disable MSFT filtered scan whenever we stop LE scanning. Defer the
+          // decision on whether or not to re-enable it for later.
+          msft_adv_monitor_enable(/*enable=*/false, /*restart_scan=*/false);
+        } else {
+          stop_scan(__func__);
+        }
+      }
     }
   }
 
@@ -619,9 +833,9 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void stop_scan() {
+  void stop_scan(std::string caller) {
     if (!is_scanning_) {
-      log::info("Scanning already stopped, return!");
+      log::verbose("Scanning already stopped, return. caller={}", caller);
       return;
     }
     is_scanning_ = false;
@@ -728,14 +942,19 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   }
 
   bool is_bonded(Address target_address) {
-    for (auto device : storage_module_->GetBondedDevices()) {
-      if (device.GetAddress() == target_address) {
-        log::debug("Addresses match!");
-        return true;
+    if (com_android_bluetooth_flags_irk_scanning_bond_check_update()) {
+      return get_security_client_interface().BTM_IsBonded(RawAddress(target_address.address),
+                                                          BT_TRANSPORT_LE);
+    } else {
+      for (auto device : storage_module_->GetBondedDevices()) {
+        if (device.GetAddress() == target_address) {
+          log::verbose("Addresses match!");
+          return true;
+        }
       }
+      log::verbose("Addresses don't match!");
+      return false;
     }
-    log::debug("Addresses don't match!");
-    return false;
   }
 
   void scan_filter_parameter_setup(ApcfAction action, uint8_t filter_index,
@@ -772,7 +991,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
         if (entry != remove_me_later_map_.end()) {
           // Don't want to remove for a bonded device
           if (!is_bonded(entry->second.GetAddress())) {
-            log::info("{} not bonded, removing from resolving list", entry->second.GetAddress());
+            log::verbose("{} not bonded, removing from resolving list", entry->second.GetAddress());
             le_address_manager_->RemoveDeviceFromResolvingList(
                     static_cast<PeerAddressType>(entry->second.GetAddressType()),
                     entry->second.GetAddress());
@@ -789,7 +1008,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
         if (entry != remove_me_later_map_.end()) {
           // Don't want to remove for a bonded device
           if (!is_bonded(entry->second.GetAddress())) {
-            log::info("{} not bonded, removing from resolving list", entry->second.GetAddress());
+            log::verbose("{} not bonded, removing from resolving list", entry->second.GetAddress());
             le_address_manager_->RemoveDeviceFromResolvingList(
                     static_cast<PeerAddressType>(entry->second.GetAddressType()),
                     entry->second.GetAddress());
@@ -866,6 +1085,20 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
 
   void update_address_filter(ApcfAction action, uint8_t filter_index, Address address,
                              ApcfApplicationAddressType address_type, std::array<uint8_t, 16> irk) {
+    AddressWithType resolved_address(address, (AddressType)address_type);
+
+    // This makes sure that if we accidentally pass a RPA for IRK scanning, we correctly
+    // convert that IRK into the Identity Address
+    if (com_android_bluetooth_flags_convert_pseudo_address_to_identity()) {
+      tBLE_BD_ADDR legacy_address = ToLegacyAddressWithType(resolved_address);
+      // If no matching identity address is found for the input address, this call will have no
+      // effect
+      btm_random_pseudo_to_identity_addr(&legacy_address.bda, &legacy_address.type);
+      // Ensure that the address type is normalized before being wrapped back
+      legacy_address.type &= ~BLE_ADDR_TYPE_ID_BIT;
+      resolved_address = ToAddressWithTypeFromLegacy(legacy_address);
+    }
+
     if (action != ApcfAction::CLEAR) {
       /*
        * The vendor command (APCF Filtering 0x0157) takes Public (0) or Random (1)
@@ -884,7 +1117,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
        */
       le_scanning_interface_->EnqueueCommand(
               LeAdvFilterBroadcasterAddressBuilder::Create(
-                      action, filter_index, address, ApcfApplicationAddressType::NOT_APPLICABLE),
+                      action, filter_index, resolved_address.GetAddress(),
+                      ApcfApplicationAddressType::NOT_APPLICABLE),
               handler_->BindOnceOn(this, &impl::on_advertising_filter_complete));
       if (!is_empty_128bit(irk)) {
         // If an entry exists for this filter index, replace data because the filter has been
@@ -894,7 +1128,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
         if (entry != remove_me_later_map_.end()) {
           // Don't want to remove for a bonded device
           if (!is_bonded(entry->second.GetAddress())) {
-            log::info("{} not bonded, removing from resolving list", entry->second.GetAddress());
+            log::verbose("{} not bonded, removing from resolving list", entry->second.GetAddress());
             le_address_manager_->RemoveDeviceFromResolvingList(
                     static_cast<PeerAddressType>(entry->second.GetAddressType()),
                     entry->second.GetAddress());
@@ -904,10 +1138,11 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
 
         // Now replace it with a new one
         std::array<uint8_t, 16> empty_irk;
-        le_address_manager_->AddDeviceToResolvingList(static_cast<PeerAddressType>(address_type),
-                                                      address, irk, empty_irk);
-        remove_me_later_map_.emplace(
-                filter_index, AddressWithType(address, static_cast<AddressType>(address_type)));
+        log::verbose("irk scan start process: add device to resolving list");
+        le_address_manager_->AddDeviceToResolvingList(
+                static_cast<PeerAddressType>(resolved_address.GetAddressType()),
+                resolved_address.GetAddress(), irk, empty_irk);
+        remove_me_later_map_.emplace(filter_index, resolved_address);
       }
     } else {
       le_scanning_interface_->EnqueueCommand(
@@ -917,7 +1152,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       if (entry != remove_me_later_map_.end()) {
         // TODO(optedoblivion): If not bonded
         le_address_manager_->RemoveDeviceFromResolvingList(
-                static_cast<PeerAddressType>(address_type), address);
+                static_cast<PeerAddressType>(resolved_address.GetAddressType()),
+                resolved_address.GetAddress());
         remove_me_later_map_.erase(filter_index);
       }
     }
@@ -1059,7 +1295,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       return;
     }
 
-    log::info(
+    log::verbose(
             "org id: {}, tds_flags: {}, tds_flags_mask: {}, transport_data size: {}, "
             "transport_data_mask size: {}, meta_data_type: {}, meta_data size: {}",
             org_id, tds_flags, tds_flags_mask, transport_data.size(), transport_data_mask.size(),
@@ -1185,6 +1421,10 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       log::warn("Batch scan is not supported");
       return;
     }
+    if (batch_scan_config_.current_state == BatchScanState::DISABLED_STATE) {
+      log::verbose("Batch scan is already disabled");
+      return;
+    }
     batch_scan_config_.current_state = BatchScanState::DISABLE_CALLED;
     batch_scan_set_scan_parameter(BatchScanMode::DISABLE, batch_scan_config_.scan_window,
                                   batch_scan_config_.scan_interval,
@@ -1256,16 +1496,15 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   }
 
   void start_sync(uint8_t sid, const AddressWithType& address_with_type, uint16_t skip,
-                  uint16_t timeout, int request_id) {
+                  uint16_t timeout, int reg_id) {
     if (!is_periodic_advertising_sync_transfer_sender_supported_) {
       log::warn("PAST sender not supported on this device");
       int status = static_cast<int>(ErrorCode::UNSUPPORTED_FEATURE_OR_PARAMETER_VALUE);
-      scanning_callbacks_->OnPeriodicSyncStarted(request_id, status, -1, sid, address_with_type, 0,
-                                                 0);
+      scanning_callbacks_->OnPeriodicSyncStarted(reg_id, status, -1, sid, address_with_type, 0, 0);
       return;
     }
     PeriodicSyncStates request{
-            .request_id = request_id,
+            .reg_id = reg_id,
             .advertiser_sid = sid,
             .address_with_type = address_with_type,
             .sync_handle = 0,
@@ -1353,8 +1592,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       scanning_callbacks_->OnTrackAdvFoundLost(on_found_on_lost_info);
       return;
     }
-    log::info("track_advertiser scanner_id {}, filter_index {}", (uint16_t)scanner_id,
-              (uint16_t)filter_index);
+    log::verbose("track_advertiser scanner_id {}, filter_index {}", (uint16_t)scanner_id,
+                 (uint16_t)filter_index);
     tracker_id_map_[filter_index] = scanner_id;
   }
 
@@ -1366,33 +1605,34 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   bool is_ad_type_filter_supported() { return is_ad_type_filter_supported_; }
 
   void on_set_scan_parameter_complete(CommandCompleteView view) {
-    switch (view.GetCommandOpCode()) {
+    auto const opcode = view.GetCommandOpCode();
+    switch (opcode) {
       case (OpCode::LE_SET_SCAN_PARAMETERS): {
         auto status_view = LeSetScanParametersCompleteView::Create(view);
         log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
         if (status_view.GetStatus() != ErrorCode::SUCCESS) {
-          log::info("Receive set scan parameter complete with error code {}",
-                    ErrorCodeText(status_view.GetStatus()));
+          log::verbose("Receive set scan parameter complete with error code {}",
+                       ErrorCodeText(status_view.GetStatus()));
         }
       } break;
       case (OpCode::LE_EXTENDED_SCAN_PARAMS): {
         auto status_view = LeExtendedScanParamsCompleteView::Create(view);
         log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
         if (status_view.GetStatus() != ErrorCode::SUCCESS) {
-          log::info("Receive extended scan parameter complete with error code {}",
-                    ErrorCodeText(status_view.GetStatus()));
+          log::verbose("Receive extended scan parameter complete with error code {}",
+                       ErrorCodeText(status_view.GetStatus()));
         }
       } break;
       case (OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS): {
         auto status_view = LeSetExtendedScanParametersCompleteView::Create(view);
         log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
         if (status_view.GetStatus() != ErrorCode::SUCCESS) {
-          log::info("Receive set extended scan parameter complete with error code {}",
-                    ErrorCodeText(status_view.GetStatus()));
+          log::verbose("Receive set extended scan parameter complete with error code {}",
+                       ErrorCodeText(status_view.GetStatus()));
         }
       } break;
       default:
-        log::fatal("Unhandled event {}", OpCodeText(view.GetCommandOpCode()));
+        log::fatal("Unhandled event {}", OpCodeText(opcode));
     }
   }
 
@@ -1401,8 +1641,9 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     auto status_view = LeAdvFilterCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
     if (status_view.GetStatus() != ErrorCode::SUCCESS) {
-      log::info("Got a Command complete {}, status {}", OpCodeText(view.GetCommandOpCode()),
-                ErrorCodeText(status_view.GetStatus()));
+      log::verbose("Got a Command complete {}, status {}",
+                   OpCodeText(status_view.GetCommandOpCode()),
+                   ErrorCodeText(status_view.GetStatus()));
     }
 
     ApcfOpcode apcf_opcode = status_view.GetApcfOpcode();
@@ -1477,7 +1718,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
                 complete_view.GetApcfAction(), (uint8_t)complete_view.GetStatus());
       } break;
       default:
-        log::warn("Unexpected event type {}", OpCodeText(view.GetCommandOpCode()));
+        log::warn("Unexpected event type {}", ApcfOpcodeText(apcf_opcode));
     }
   }
 
@@ -1489,8 +1730,13 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       return;
     }
     if (status_view.GetStatus() != ErrorCode::SUCCESS) {
-      log::warn("Got a Command complete {}, status {}", OpCodeText(view.GetCommandOpCode()),
+      log::warn("Got a Command complete {}, status {}", OpCodeText(status_view.GetCommandOpCode()),
                 ErrorCodeText(status_view.GetStatus()));
+      return;
+    }
+    if (status_view.GetApcfOpcode() != ApcfOpcode::READ_EXTENDED_FEATURES) {
+      log::error("Received unexpected apcf_opcode {}",
+                 static_cast<uint8_t>(status_view.GetApcfOpcode()));
       return;
     }
     auto complete_view = LeAdvFilterReadExtendedFeaturesCompleteView::Create(status_view);
@@ -1498,7 +1744,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     is_transport_discovery_data_filter_supported_ =
             complete_view.GetTransportDiscoveryDataFilter() == 1;
     is_ad_type_filter_supported_ = complete_view.GetAdTypeFilter() == 1;
-    log::info(
+    log::verbose(
             "set is_ad_type_filter_supported_ to {} & "
             "is_transport_discovery_data_filter_supported_ to {}",
             is_ad_type_filter_supported_, is_transport_discovery_data_filter_supported_);
@@ -1509,9 +1755,10 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
     if (status_view.GetStatus() != ErrorCode::SUCCESS) {
-      log::info("Got a Command complete {}, status {}, batch_scan_opcode {}",
-                OpCodeText(view.GetCommandOpCode()), ErrorCodeText(status_view.GetStatus()),
-                BatchScanOpcodeText(status_view.GetBatchScanOpcode()));
+      log::verbose("Got a Command complete {}, status {}, batch_scan_opcode {}",
+                   OpCodeText(status_view.GetCommandOpCode()),
+                   ErrorCodeText(status_view.GetStatus()),
+                   BatchScanOpcodeText(status_view.GetBatchScanOpcode()));
     }
   }
 
@@ -1522,8 +1769,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     auto complete_view = LeBatchScanEnableCompleteView::Create(status_view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
     if (status_view.GetStatus() != ErrorCode::SUCCESS) {
-      log::info("Got batch scan enable complete, status {}",
-                ErrorCodeText(status_view.GetStatus()));
+      log::verbose("Got batch scan enable complete, status {}",
+                   ErrorCodeText(status_view.GetStatus()));
       batch_scan_config_.current_state = BatchScanState::ERROR_STATE;
     } else {
       batch_scan_config_.current_state = BatchScanState::ENABLED_STATE;
@@ -1536,8 +1783,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
     auto complete_view = LeBatchScanSetScanParametersCompleteView::Create(status_view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
-    log::assert_that(status_view.GetStatus() == ErrorCode::SUCCESS,
-                     "assert failed: status_view.GetStatus() == ErrorCode::SUCCESS");
+    log::assert_that(complete_view.GetStatus() == ErrorCode::SUCCESS,
+                     "assert failed: complete_view.GetStatus() == ErrorCode::SUCCESS");
     batch_scan_config_.current_state = BatchScanState::DISABLED_STATE;
   }
 
@@ -1549,8 +1796,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     auto complete_view = LeBatchScanReadResultParametersCompleteRawView::Create(status_view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
     if (complete_view.GetStatus() != ErrorCode::SUCCESS) {
-      log::info("Got batch scan read result complete, status {}",
-                ErrorCodeText(status_view.GetStatus()));
+      log::verbose("Got batch scan read result complete, status {}",
+                   ErrorCodeText(complete_view.GetStatus()));
     }
     uint8_t num_of_records = complete_view.GetNumOfRecords();
     auto report_format = complete_view.GetBatchScanDataRead();
@@ -1617,9 +1864,14 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       log::warn("Unregistered!");
       return;
     }
+    if (paused_) {
+      log::verbose("Already paused");
+      ack_pause();
+      return;
+    }
     paused_ = true;
     scan_on_resume_ = is_scanning_;
-    stop_scan();
+    stop_scan(__func__);
     ack_pause();
   }
 
@@ -1636,10 +1888,157 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       // This is a workaround for b/381010390.
       // We'll eventually recover scan parameters which could be overridden by
       // btm_send_hci_set_scan_params.
-      configure_scan();
+      configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,
+                     interval_ms_coded_, filter_policy_, phy_);
       start_scan();
     }
     le_address_manager_->AckResume(this);
+  }
+
+  void set_scan_activity(ScanCallerType callerType) {
+    switch (callerType) {
+      case ScanCallerType::JAVA:
+        scan_activity_ |= kLeJavaScanActive;
+        break;
+      case ScanCallerType::DISCOVERY:
+        scan_activity_ |= kLeDiscoveryActive;
+        break;
+      case ScanCallerType::CSIS:
+        scan_activity_ |= kLeCsisScanActive;
+        break;
+    }
+  }
+
+  void reset_scan_activity(ScanCallerType callerType) {
+    switch (callerType) {
+      case ScanCallerType::JAVA:
+        scan_activity_ &= ~kLeJavaScanActive;
+        break;
+      case ScanCallerType::DISCOVERY:
+        scan_activity_ &= ~kLeDiscoveryActive;
+        break;
+      case ScanCallerType::CSIS:
+        scan_activity_ &= ~kLeCsisScanActive;
+        break;
+    }
+  }
+
+  bool is_scan_active() { return scan_activity_ != 0; }
+
+  bool is_scan_active(ScanCallerType callerType) {
+    switch (callerType) {
+      case ScanCallerType::JAVA:
+        return scan_activity_ & kLeJavaScanActive;
+      case ScanCallerType::DISCOVERY:
+        return scan_activity_ & kLeDiscoveryActive;
+      case ScanCallerType::CSIS:
+        return scan_activity_ & kLeCsisScanActive;
+    }
+  }
+
+  bool is_coded_phy_configured() { return phy_ & kCodedPhyMask; }
+  bool is_1m_phy_configured() { return phy_ & k1mPhyMask; }
+
+  void msft_adv_monitor_enable(bool enable, bool restart_scan) {
+    if (!should_use_msft_filtering()) {
+      return;
+    }
+
+    log::verbose("MSFT: {} advertisement monitor", enable ? "Enabling" : "Disabling");
+    scanner_->MsftAdvMonitorEnable(enable, base::BindOnce(&impl::msft_adv_monitor_enable_cb,
+                                                          base::Unretained(this), restart_scan));
+  }
+
+  bool should_use_msft_filtering() {
+    return !is_filter_supported_ &&
+           bluetooth::shim::GetMsftExtensionManager()->SupportsMsftExtensions();
+  }
+
+  void msft_adv_monitor_enable_cb(bool restart_scan, bool enable, uint8_t status) {
+    if (status == MSFT_FILTER_ENABLE_CMD_DISALLOWED) {
+      log::warn("MSFT: Advertisement monitor is already {}", enable ? "enabled" : "disabled");
+    } else if (status != MSFT_FILTER_ENABLE_SUCCESS) {
+      log::error("MSFT: {} advertisement monitor failed with status: {}",
+                 enable ? "Enabling" : "Disabling", status);
+      return;
+    } else {
+      log::verbose("MSFT: Advertisement monitor {}", enable ? "enabled" : "disabled");
+    }
+
+    // To retain the correct command sequencing, only re-enable LE scanning now that we know MSFT
+    // filtered scanning has been re-enabled
+    if (!restart_scan) {
+      return;
+    }
+    log::verbose("MSFT: Restarting LE scan");
+    start_scan();
+  }
+
+  // TODO(b/459944050): Delete BTM logs when scan multiplexing feature is done and logs are
+  // migrated.
+  void log_btm_scan(ScanCallerType callerType, bool start) {
+    // No need to log if we're doing Java scan
+    if (callerType == ScanCallerType::JAVA) {
+      return;
+    }
+    if (start) {
+      btm_cb.neighbor.le_legacy_scan = {
+              .start_time_ms = timestamper_in_milliseconds.GetTimestamp(),
+              .results = 0,
+      };
+      BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le legacy scan started",
+                     "Duplicates:disable");
+    } else {
+      const uint64_t duration_timestamp = timestamper_in_milliseconds.GetTimestamp() -
+                                          btm_cb.neighbor.le_legacy_scan.start_time_ms;
+      BTM_LogHistory(
+              kBtmLogTag, RawAddress::kEmpty, "Le legacy scan stopped",
+              std::format("duration_s:{:6.3f} results:{:<3}", (double)duration_timestamp / 1000.0,
+                          btm_cb.neighbor.le_legacy_scan.results));
+    }
+  }
+
+  // TODO(b/459944050): Delete BTM logs when scan multiplexing feature is done and logs are
+  // migrated.
+  void log_btm_inquiry_and_observe(ScanCallerType callerType, bool start) {
+    switch (callerType) {
+      case ScanCallerType::DISCOVERY:
+        if (start) {
+          btm_cb.neighbor.le_inquiry = {
+                  .start_time_ms = timestamper_in_milliseconds.GetTimestamp(),
+                  .results = 0,
+          };
+          BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le inquiry started");
+        } else {
+          const uint64_t duration_timestamp = timestamper_in_milliseconds.GetTimestamp() -
+                                              btm_cb.neighbor.le_inquiry.start_time_ms;
+          BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le inquiry stopped",
+                         std::format("duration_s:{:6.3f} results:{:<3}",
+                                     (double)duration_timestamp / 1000.0,
+                                     btm_cb.neighbor.le_inquiry.results));
+        }
+        break;
+      case ScanCallerType::CSIS:
+        if (start) {
+          btm_cb.neighbor.le_observe = {
+                  .start_time_ms = timestamper_in_milliseconds.GetTimestamp(),
+                  .results = 0,
+          };
+          BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le observe started",
+                         "low latency scanning enabled");
+        } else {
+          const uint64_t duration_timestamp = timestamper_in_milliseconds.GetTimestamp() -
+                                              btm_cb.neighbor.le_observe.start_time_ms;
+          BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le observe stopped",
+                         std::format("duration_s:{:6.3f} results:{:<3}",
+                                     (double)duration_timestamp / 1000.0,
+                                     btm_cb.neighbor.le_observe.results));
+        }
+        break;
+      case ScanCallerType::JAVA:
+        // No need to log if we're doing Java scan
+        break;
+    }
   }
 
   os::Handler* handler_;
@@ -1655,6 +2054,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   ScanningCallback* scanning_callbacks_ = &null_scanning_callback_;
   PeriodicSyncManager periodic_sync_manager_{&null_scanning_callback_};
   std::vector<Scanner> scanners_;
+  BleScannerInterface* scanner_;
   bool is_scanning_ = false;
   bool scan_on_resume_ = false;
   bool paused_ = false;
@@ -1664,7 +2064,10 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   bool is_batch_scan_supported_ = false;
   bool is_periodic_advertising_sync_transfer_sender_supported_ = false;
   bool is_transport_discovery_data_filter_supported_ = false;
+  bool is_csis_scan_timer_active_ = false;
 
+  std::unique_ptr<os::Alarm> discovery_timer_;
+  std::unique_ptr<os::Alarm> csis_scan_timer_;
   LeScanType le_scan_type_ = LeScanType::ACTIVE;
   uint32_t interval_ms_1m_{1000};
   uint16_t window_ms_1m_{1000};
@@ -1674,6 +2077,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   OwnAddressType own_address_type_{OwnAddressType::PUBLIC_DEVICE_ADDRESS};
   LeScanningFilterPolicy filter_policy_{LeScanningFilterPolicy::ACCEPT_ALL};
   BatchScanConfig batch_scan_config_;
+  uint8_t scan_activity_ = 0;  // LE scan activity mask
   std::map<ScannerId, std::vector<uint8_t>> batch_scan_result_cache_;
   std::unordered_map<uint8_t, ScannerId> tracker_id_map_;
   uint16_t total_num_of_advt_tracked_ = 0x00;
@@ -1691,7 +2095,7 @@ LeScanningManagerImpl::LeScanningManagerImpl(os::Handler* handler, hci::HciInter
 
 LeScanningManagerImpl::~LeScanningManagerImpl() {
   log::verbose("LeScanningManager module stopped !!");
-};
+}
 
 void LeScanningManagerImpl::RegisterScanner(Uuid app_uuid) {
   pimpl_->handler_->CallOn(pimpl_.get(), &impl::register_scanner, app_uuid);
@@ -1702,7 +2106,7 @@ void LeScanningManagerImpl::Unregister(ScannerId scanner_id) {
 }
 
 void LeScanningManagerImpl::Scan(bool start) {
-  pimpl_->handler_->CallOn(pimpl_.get(), &impl::scan, start);
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::scan, start, ScanCallerType::JAVA);
 }
 
 void LeScanningManagerImpl::SetScanParameters(LeScanType scan_type, ScannerId scanner_id_1m,
@@ -1805,6 +2209,38 @@ void LeScanningManagerImpl::RegisterScanningCallback(ScanningCallback* scanning_
 
 bool LeScanningManagerImpl::IsAdTypeFilterSupported() const {
   return pimpl_->is_ad_type_filter_supported();
+}
+
+bool LeScanningManagerImpl::Is1mPhyConfigured() const { return pimpl_->is_1m_phy_configured(); }
+
+bool LeScanningManagerImpl::IsCodedPhyConfigured() const {
+  return pimpl_->is_coded_phy_configured();
+}
+
+bool LeScanningManagerImpl::IsScanActive() const { return pimpl_->is_scan_active(); }
+
+uint32_t LeScanningManagerImpl::GetIntervalMs1m() const { return pimpl_->interval_ms_1m_; }
+
+uint16_t LeScanningManagerImpl::GetWindowMs1m() const { return pimpl_->window_ms_1m_; }
+
+uint32_t LeScanningManagerImpl::GetIntervalMsCoded() const { return pimpl_->interval_ms_coded_; }
+
+uint16_t LeScanningManagerImpl::GetWindowMsCoded() const { return pimpl_->window_ms_coded_; }
+
+void LeScanningManagerImpl::StartDiscovery(uint8_t duration) {
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::start_discovery, duration);
+}
+
+void LeScanningManagerImpl::StopDiscovery() {
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::stop_discovery);
+}
+
+void LeScanningManagerImpl::StartCsisScan(uint8_t duration_sec) {
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::start_csis_scan, duration_sec);
+}
+
+void LeScanningManagerImpl::StopCsisScan() {
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::stop_csis_scan);
 }
 
 }  // namespace hci

@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <set>
+#include <type_traits>
 
 namespace bluetooth {
 namespace avrcp {
@@ -45,6 +46,39 @@ enum class Opcode : uint8_t {
   PASS_THROUGH = 0x7c,
 };
 
+enum class RcFeature : uint8_t {
+  RC_FEAT_NONE = 0x00,            /* AVRCP 1.0 */
+  RC_FEAT_METADATA = 0x01,        /* AVRCP 1.3 */
+  RC_FEAT_ABSOLUTE_VOLUME = 0x02, /* Supports TG role and volume sync */
+  RC_FEAT_BROWSE = 0x04,          /* AVRCP 1.4 and up, with Browsing support */
+  RC_FEAT_COVERART = 0x08,        /* AVRCP 1.6 and up, with Cover Art support */
+  RC_FEAT_UNDEFINED = 0xff,       /* SDP search is not done, default value */
+};
+
+using RcFeatureType = std::underlying_type_t<RcFeature>;
+
+inline RcFeature operator|(RcFeature lhs, RcFeature rhs) {
+  return static_cast<RcFeature>(static_cast<RcFeatureType>(lhs) | static_cast<RcFeatureType>(rhs));
+}
+
+inline RcFeature operator|=(RcFeature& lhs, RcFeature rhs) {
+  lhs = lhs | rhs;
+  return lhs;
+}
+
+inline RcFeature operator&(RcFeature lhs, RcFeature rhs) {
+  return static_cast<RcFeature>(static_cast<RcFeatureType>(lhs) & static_cast<RcFeatureType>(rhs));
+}
+
+inline RcFeature operator&=(RcFeature& lhs, RcFeature rhs) {
+  lhs = lhs & rhs;
+  return lhs;
+}
+
+inline RcFeature operator~(RcFeature val) {
+  return static_cast<RcFeature>(~static_cast<RcFeatureType>(val));
+}
+
 // Found in AVRCP_v1.6.1 Section 4.5 Table 4.5
 // Searching can be done in the spec by Camel Casing the constant name
 enum class CommandPdu : uint8_t {
@@ -56,6 +90,8 @@ enum class CommandPdu : uint8_t {
   GET_ELEMENT_ATTRIBUTES = 0x20,
   GET_PLAY_STATUS = 0x30,
   REGISTER_NOTIFICATION = 0x31,
+  PACKET_CONTINUE = 0x40,
+  PACKET_CONTINUE_ABORT = 0x41,
   SET_ABSOLUTE_VOLUME = 0x50,
   SET_ADDRESSED_PLAYER = 0x60,
   PLAY_ITEM = 0x74,
@@ -63,6 +99,9 @@ enum class CommandPdu : uint8_t {
 
 enum class PacketType : uint8_t {
   SINGLE = 0x00,
+  START = 0x01,
+  CONTINUE = 0x02,
+  END = 0x03,
 };
 
 enum class Capability : uint8_t {

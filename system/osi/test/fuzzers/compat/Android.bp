@@ -15,11 +15,11 @@ cc_fuzz {
         "fuzz_compat.cc",
     ],
     shared_libs: [
-        "libbase",
         "libcutils",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_log",
         "libosi",
     ],

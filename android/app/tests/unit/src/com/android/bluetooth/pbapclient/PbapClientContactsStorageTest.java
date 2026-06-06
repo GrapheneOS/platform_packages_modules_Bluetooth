@@ -25,7 +25,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.accounts.Account;
@@ -40,9 +39,9 @@ import android.provider.ContactsContract;
 import android.test.mock.MockContentResolver;
 import android.util.SparseArray;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 import com.android.vcard.VCardConfig;
 import com.android.vcard.VCardConstants;
@@ -68,28 +67,27 @@ import java.util.List;
 
 /** Test cases for {@link PbapClientContactsStorage}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapClientContactsStorageTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
-    private static final String ACCOUNT_TYPE = "com.android.bluetooth.pbapclient.account";
+    @Mock private Context mMockContext;
+    @Mock private File mMockDirectory;
+    @Mock private PbapClientAccountManager mMockAccountManager;
+    @Mock private PbapClientContactsStorage.Callback mMockStorageCallback;
 
+    private static final String ACCOUNT_TYPE = "com.android.bluetooth.pbapclient.account";
     private static final int TEST_CONTACTS_SIZE = 200;
     private static final int DATA_PER_CONTACT = 1;
 
     private final BluetoothAdapter mAdapter = getBluetoothManager().getAdapter();
+    private final List<Account> mMockedAccounts = new ArrayList<>();
 
-    @Mock private Context mMockContext;
     private MockContentResolver mMockContentResolver;
     private FakeContactsProvider mFakeContactsProvider;
     ArgumentCaptor<ArrayList<ContentProviderOperation>> mBatchesCaptor =
             ArgumentCaptor.forClass(ArrayList.class);
-    @Mock private File mMockDirectory;
-    @Mock private PbapClientAccountManager mMockAccountManager;
-    private final List<Account> mMockedAccounts = new ArrayList<>();
-    @Mock private PbapClientContactsStorage.Callback mMockStorageCallback;
     private PbapClientContactsStorage.PbapClientAccountManagerCallback mAccountManagerCallback;
-
     private PbapClientContactsStorage mStorage;
 
     @Before
@@ -163,8 +161,8 @@ public class PbapClientContactsStorageTest {
     public void testStartStorage_withoutExistingAccounts_storageReadyWithNoAccounts() {
         startStorage(new ArrayList<Account>());
 
-        verify(mMockStorageCallback, times(1)).onStorageReady();
-        verify(mMockStorageCallback, times(1))
+        verify(mMockStorageCallback).onStorageReady();
+        verify(mMockStorageCallback)
                 .onStorageAccountsChanged(new ArrayList<Account>(), new ArrayList<Account>());
         assertThat(mStorage.isStorageReady()).isTrue();
         assertThat(mStorage.getStorageAccounts()).isEmpty();
@@ -180,11 +178,11 @@ public class PbapClientContactsStorageTest {
 
         startStorage(existingAccounts);
 
-        verify(mMockAccountManager, times(1)).removeAccount(eq(account1));
-        verify(mMockAccountManager, times(1)).removeAccount(eq(account2));
+        verify(mMockAccountManager).removeAccount(eq(account1));
+        verify(mMockAccountManager).removeAccount(eq(account2));
 
-        verify(mMockStorageCallback, times(1)).onStorageReady();
-        verify(mMockStorageCallback, times(1))
+        verify(mMockStorageCallback).onStorageReady();
+        verify(mMockStorageCallback)
                 .onStorageAccountsChanged(new ArrayList<Account>(), new ArrayList<Account>());
         assertThat(mStorage.isStorageReady()).isTrue();
         assertThat(mStorage.getStorageAccounts()).isEmpty();
@@ -543,7 +541,7 @@ public class PbapClientContactsStorageTest {
         mStorage.start();
         verify(mMockAccountManager).start();
         mAccountManagerCallback.onAccountsChanged(null, existingAccounts);
-        verify(mMockStorageCallback, times(1)).onStorageReady();
+        verify(mMockStorageCallback).onStorageReady();
         assertThat(mStorage.isStorageReady()).isTrue();
     }
 

@@ -32,7 +32,6 @@ import android.bluetooth.BluetoothHidDevice
 import android.bluetooth.BluetoothHidDeviceAppQosSettings
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothHidHost
-import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
@@ -42,17 +41,17 @@ import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTING
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.PandoraDevice
-import android.bluetooth.cts.EnableBluetoothRule
+import android.bluetooth.adapter
+import android.bluetooth.test_utils.EnableBluetoothRule
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
@@ -66,7 +65,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.InOrder
 import org.mockito.Mock
 import org.mockito.Mockito.any
@@ -75,8 +73,10 @@ import org.mockito.Mockito.eq
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
-import org.mockito.MockitoAnnotations
 import org.mockito.hamcrest.MockitoHamcrest.argThat
+import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import pandora.HIDGrpc
 import pandora.HidProto.HidServiceType
@@ -85,9 +85,17 @@ import pandora.HidProto.ServiceRequest
 /** Test cases for [BluetoothHidDevice]. */
 @RunWith(AndroidJUnit4::class)
 class HidDeviceTest {
-    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val adapter: BluetoothAdapter =
-        context.getSystemService(BluetoothManager::class.java).adapter
+    @get:Rule(order = 0) val mockitoRule = MockitoJUnit.rule()
+    @get:Rule(order = 1) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule(order = 2) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 3) val bumble = PandoraDevice()
+    @get:Rule(order = 4) val enableBluetoothRule = EnableBluetoothRule(false, true)
+
+    @Mock private lateinit var callback: BluetoothHidDevice.Callback
+    @Mock private lateinit var receiver: BroadcastReceiver
+    @Mock private lateinit var profileServiceListener: BluetoothProfile.ServiceListener
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
 
     private lateinit var hidBlockingStub: HIDGrpc.HIDBlockingStub
     private lateinit var executor: ExecutorService
@@ -126,24 +134,8 @@ class HidDeviceTest {
             BluetoothHidDeviceAppQosSettings.MAX,
         )
 
-    @Mock private lateinit var callback: BluetoothHidDevice.Callback
-    @Mock private lateinit var receiver: BroadcastReceiver
-    @Mock private lateinit var profileServiceListener: BluetoothProfile.ServiceListener
-
-    @get:Rule(order = 0)
-    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
-    @get:Rule(order = 1) val permissionRule: AdoptShellPermissionsRule = AdoptShellPermissionsRule()
-
-    @get:Rule(order = 2) val bumble: PandoraDevice = PandoraDevice()
-
-    @get:Rule(order = 3)
-    val enableBluetoothRule: EnableBluetoothRule = EnableBluetoothRule(false, true)
-
     @Before
     fun setUp() {
-        MockitoAnnotations.initMocks(this)
-
         doAnswer {
                 bumble.remoteDevice.setPairingConfirmation(true)
                 null
@@ -228,6 +220,8 @@ class HidDeviceTest {
 
         verifyRemoteDeviceConnectToHidHostService()
 
+        callback = mock<BluetoothHidDevice.Callback>()
+        inOrder = inOrder(receiver, callback)
         assertThat(hidDeviceService.registerApp(sdpSettings, null, outQos, executor, callback))
             .isTrue()
         verifyAppStatusChanged(null, true)
@@ -236,13 +230,18 @@ class HidDeviceTest {
     /**
      * Test disable HID Device role and connect a remote device to HID Host service.
      * 1. Unregister the app.
-     * 2. Register the app with a bad descriptor.
+     * 2. Bond and remove a remote device.
+     * 3. Register the app with a bad descriptor.
      */
     @Test
     fun badDescriptorHidDeviceTest() {
         assertThat(hidDeviceService.unregisterApp()).isTrue()
         verifyAppStatusChanged(null, false)
 
+        verifyRemoteDeviceBondToHidHostService()
+
+        callback = mock<BluetoothHidDevice.Callback>()
+        inOrder = inOrder(receiver, callback)
         assertThat(
                 hidDeviceService.registerApp(
                     sdpSettingsBadDescriptor,
@@ -287,8 +286,7 @@ class HidDeviceTest {
         verifyHidDeviceConnectionStateChanged(device, STATE_CONNECTING)
         verifyHidDeviceConnectionStateChanged(device, STATE_CONNECTED)
 
-        assertThat(hidDeviceService.getConnectionState(device))
-            .isEqualTo(BluetoothHidDevice.STATE_CONNECTED)
+        assertThat(hidDeviceService.getConnectionState(device)).isEqualTo(STATE_CONNECTED)
     }
 
     private fun verifyDisconnectHidDeviceService() {
@@ -296,8 +294,12 @@ class HidDeviceTest {
         verifyHidDeviceConnectionStateChanged(device, STATE_DISCONNECTING)
         verifyHidDeviceConnectionStateChanged(device, STATE_DISCONNECTED)
 
-        assertThat(hidDeviceService.getConnectionState(device))
-            .isEqualTo(BluetoothHidDevice.STATE_DISCONNECTED)
+        assertThat(hidDeviceService.getConnectionState(device)).isEqualTo(STATE_DISCONNECTED)
+    }
+
+    private fun verifyRemoteDeviceBondToHidHostService() {
+        createBond(device)
+        removeBond(device)
     }
 
     private fun verifyRemoteDeviceConnectToHidHostService() {
@@ -310,9 +312,7 @@ class HidDeviceTest {
         verifyConnectionState(device, equalTo(TRANSPORT_BREDR), equalTo(STATE_CONNECTING))
         verifyConnectionState(device, equalTo(TRANSPORT_BREDR), equalTo(STATE_CONNECTED))
         assertThat(hidService.getPreferredTransport(device)).isEqualTo(TRANSPORT_BREDR)
-        if (device.bondState == BOND_BONDED) {
-            removeBond(device)
-        }
+        removeBond(device)
     }
 
     private fun verifyConnectionState(
@@ -371,10 +371,10 @@ class HidDeviceTest {
     }
 
     private fun verifyProfileServiceConnected(profile: Int): BluetoothProfile {
-        val proxyCaptor = ArgumentCaptor.forClass(BluetoothProfile::class.java)
+        val proxyCaptor = argumentCaptor<BluetoothProfile>()
         verify(profileServiceListener, timeout(INTENT_TIMEOUT.toMillis()))
             .onServiceConnected(eq(profile), proxyCaptor.capture())
-        return proxyCaptor.value
+        return proxyCaptor.firstValue
     }
 
     companion object {

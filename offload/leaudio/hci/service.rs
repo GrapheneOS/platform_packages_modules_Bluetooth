@@ -15,6 +15,7 @@
 use android_hardware_bluetooth_offload_leaudio::{aidl, binder};
 
 use crate::arbiter::Arbiter;
+use aidl::android::hardware::bluetooth::offload::leaudio::DataDirection::DataDirection;
 use aidl::android::hardware::bluetooth::offload::leaudio::IHciProxy::{
     BnHciProxy, BpHciProxy, IHciProxy,
 };
@@ -39,7 +40,8 @@ static SERVICE: LazyLock<Service> = LazyLock::new(|| {
 #[derive(Default)]
 struct State {
     arbiter: Weak<Arbiter>,
-    streams: HashMap<u16, StreamConfiguration>,
+    tx_streams: HashMap<u16, StreamConfiguration>,
+    rx_streams: HashMap<u16, StreamConfiguration>,
     callbacks: Option<Strong<dyn IHciProxyCallbacks>>,
 }
 
@@ -51,11 +53,15 @@ impl Service {
     pub(crate) fn reset() {
         let mut state = SERVICE.state.lock().unwrap();
         if let Some(callbacks) = &state.callbacks {
-            for &handle in state.streams.keys() {
-                let _ = callbacks.stopStream(handle.into());
+            for &handle in state.tx_streams.keys() {
+                let _ = callbacks.stopStream(handle.into(), DataDirection::INPUT);
+            }
+            for &handle in state.rx_streams.keys() {
+                let _ = callbacks.stopStream(handle.into(), DataDirection::OUTPUT);
             }
         }
-        state.streams.clear();
+        state.tx_streams.clear();
+        state.rx_streams.clear();
     }
 
     pub(crate) fn set_arbiter(arbiter: Weak<Arbiter>) {
@@ -63,22 +69,46 @@ impl Service {
         state.arbiter = arbiter;
     }
 
-    pub(crate) fn start_stream(handle: u16, config: StreamConfiguration) {
+    pub(crate) fn start_stream(handle: u16, direction: DataDirection, config: StreamConfiguration) {
         let mut state = SERVICE.state.lock().unwrap();
         if let Some(callbacks) = &state.callbacks {
-            let _ = callbacks.startStream(handle.into(), &config);
+            let _ = callbacks.startStream(handle.into(), direction, &config);
         } else {
             log::warn!("Stream started without registered client");
         };
-        state.streams.insert(handle, config);
+
+        match direction {
+            DataDirection::INPUT => {
+                state.tx_streams.insert(handle, config);
+            }
+            DataDirection::OUTPUT => {
+                state.rx_streams.insert(handle, config);
+            }
+            _ => log::error!("Invalid direction"),
+        }
     }
 
-    pub(crate) fn stop_stream(handle: u16) {
+    pub(crate) fn stop_stream(handle: u16, direction: DataDirection) {
         let mut state = SERVICE.state.lock().unwrap();
-        state.streams.remove(&handle);
+        match direction {
+            DataDirection::INPUT => {
+                state.tx_streams.remove(&handle);
+            }
+            DataDirection::OUTPUT => {
+                state.rx_streams.remove(&handle);
+            }
+            _ => log::error!("Invalid direction"),
+        }
         if let Some(callbacks) = &state.callbacks {
-            let _ = callbacks.stopStream(handle.into());
+            let _ = callbacks.stopStream(handle.into(), direction);
         };
+    }
+
+    pub(crate) fn iso_data_received(handle: u16, data: &[u8]) {
+        let callbacks = SERVICE.state.lock().unwrap().callbacks.clone();
+        if let Some(callbacks) = callbacks {
+            let _ = callbacks.onIsoDataReceived(handle.into(), data);
+        }
     }
 
     pub(crate) fn link_feedback(
@@ -120,8 +150,11 @@ impl IHciProxy for HciProxy {
     fn registerCallbacks(&self, callbacks: &Strong<dyn IHciProxyCallbacks>) -> BinderResult<()> {
         let mut state = self.state.lock().unwrap();
         state.callbacks = Some(callbacks.clone());
-        for (handle, config) in &state.streams {
-            let _ = callbacks.startStream((*handle).into(), config);
+        for (handle, config) in state.tx_streams.iter() {
+            let _ = callbacks.startStream((*handle).into(), DataDirection::INPUT, config);
+        }
+        for (handle, config) in state.rx_streams.iter() {
+            let _ = callbacks.startStream((*handle).into(), DataDirection::OUTPUT, config);
         }
         Ok(())
     }
@@ -131,14 +164,17 @@ impl IHciProxy for HciProxy {
         let seqnum: u16 = seqnum.try_into().map_err(|_| ExceptionCode::ILLEGAL_ARGUMENT)?;
 
         let state = self.state.lock().unwrap();
-        if let (Some(arbiter), Some(_)) = (state.arbiter.upgrade(), state.streams.get(&handle)) {
-            assert!(
-                data.len() <= arbiter.max_buf_len(),
-                "SDU Fragmentation over HCI is not supported"
-            );
-            arbiter.push_audio(&IsoData::new(handle, seqnum, data));
-        } else {
-            log::warn!("Trashing packet received in bad state");
+        match (state.arbiter.upgrade(), state.tx_streams.get(&handle)) {
+            (Some(arbiter), Some(_)) => {
+                assert!(
+                    data.len() <= arbiter.max_buf_len(),
+                    "SDU Fragmentation over HCI is not supported"
+                );
+                arbiter.push_audio(&IsoData::new(handle, seqnum, data));
+            }
+            _ => {
+                log::warn!("Trashing packet received in bad state");
+            }
         }
 
         Ok(())

@@ -18,34 +18,31 @@ package com.android.bluetooth.map;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link BluetoothMapFolderElement}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapFolderElementTest {
     private static final boolean TEST_HAS_SMS_MMS_CONTENT = true;
     private static final boolean TEST_HAS_IM_CONTENT = true;
     private static final boolean TEST_HAS_EMAIL_CONTENT = true;
     private static final boolean TEST_IGNORE = true;
-
     private static final String TEST_SMS_MMS_FOLDER_NAME = "smsmms";
     private static final String TEST_IM_FOLDER_NAME = "im";
     private static final String TEST_EMAIL_FOLDER_NAME = "email";
     private static final String TEST_TELECOM_FOLDER_NAME = "telecom";
     private static final String TEST_MSG_FOLDER_NAME = "msg";
     private static final String TEST_PLACEHOLDER_FOLDER_NAME = "placeholder";
-
     private static final long TEST_ROOT_FOLDER_ID = 1;
     private static final long TEST_PARENT_FOLDER_ID = 2;
     private static final long TEST_FOLDER_ID = 3;
     private static final long TEST_IM_FOLDER_ID = 4;
     private static final long TEST_EMAIL_FOLDER_ID = 5;
     private static final long TEST_PLACEHOLDER_ID = 6;
-
     private static final String TEST_FOLDER_NAME = "test";
     private static final String TEST_PARENT_FOLDER_NAME = "parent";
     private static final String TEST_ROOT_FOLDER_NAME = "root";

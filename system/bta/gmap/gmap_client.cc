@@ -16,11 +16,11 @@
 
 #include "bta/le_audio/gmap_client.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/functional/bind.h>
 #include <base/functional/callback.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <stdio.h>
@@ -30,7 +30,6 @@
 #include <sstream>
 
 #include "bta_gatt_queue.h"
-#include "osi/include/properties.h"
 #include "stack/include/bt_types.h"
 
 using namespace bluetooth;
@@ -56,7 +55,7 @@ void GmapClient::DebugDump(std::stringstream &stream) {
 }
 
 bool GmapClient::IsGmapClientEnabled() {
-  bool system_prop = osi_property_get_bool("bluetooth.profile.gmap.enabled", false);
+  bool system_prop = bluetooth::os::GetSystemPropertyBool("bluetooth.profile.gmap.enabled", false);
   bool is_gmap_supported_in_software_datapath =
           android::sysprop::bluetooth::LeAudio::is_software_datapath_supported_test().value_or(
                   false);
@@ -65,8 +64,7 @@ bool GmapClient::IsGmapClientEnabled() {
           system_prop && (is_gmap_supported_in_software_datapath || is_offloader_support_gmap_);
   log::info(
           "GmapClientEnabled={}, system_prop={}, "
-          "is_gmap_supported_in_software_datapath={}, "
-          "offloader_support={}",
+          "is_gmap_supported_in_software_datapath={}, offloader_support={}",
           result, system_prop, is_gmap_supported_in_software_datapath,
           GmapClient::is_offloader_support_gmap_);
   return result;

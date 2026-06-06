@@ -21,6 +21,7 @@ import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.Hide;
 import android.annotation.RequiresNoPermission;
 import android.annotation.RequiresPermission;
 import android.annotation.SystemApi;
@@ -44,17 +45,13 @@ public final class AdvertisingSet {
     private static final String TAG = AdvertisingSet.class.getSimpleName();
 
     private final IBluetoothAdvertise mAdvertise;
+    private final AttributionSource mSource;
     private int mAdvertiserId;
-    private final AttributionSource mAttributionSource;
 
-    AdvertisingSet(
-            IBluetoothAdvertise advertise,
-            int advertiserId,
-            BluetoothAdapter bluetoothAdapter,
-            AttributionSource source) {
-        mAdvertiserId = advertiserId;
-        mAttributionSource = source;
+    AdvertisingSet(IBluetoothAdvertise advertise, int advertiserId, AttributionSource source) {
         mAdvertise = requireNonNull(advertise);
+        mSource = source;
+        mAdvertiserId = advertiserId;
     }
 
     /* package */ void setAdvertiserId(int advertiserId) {
@@ -78,11 +75,7 @@ public final class AdvertisingSet {
     public void enableAdvertising(boolean enable, int duration, int maxExtendedAdvertisingEvents) {
         try {
             mAdvertise.enableAdvertisingSet(
-                    mAdvertiserId,
-                    enable,
-                    duration,
-                    maxExtendedAdvertisingEvents,
-                    mAttributionSource);
+                    mAdvertiserId, enable, duration, maxExtendedAdvertisingEvents, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "remote exception - ", e);
         }
@@ -105,7 +98,7 @@ public final class AdvertisingSet {
     @RequiresPermission(BLUETOOTH_ADVERTISE)
     public void setAdvertisingData(AdvertiseData advertiseData) {
         try {
-            mAdvertise.setAdvertisingData(mAdvertiserId, advertiseData, mAttributionSource);
+            mAdvertise.setAdvertisingData(mAdvertiserId, advertiseData, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "remote exception - ", e);
         }
@@ -125,7 +118,7 @@ public final class AdvertisingSet {
     @RequiresPermission(BLUETOOTH_ADVERTISE)
     public void setScanResponseData(AdvertiseData scanResponse) {
         try {
-            mAdvertise.setScanResponseData(mAdvertiserId, scanResponse, mAttributionSource);
+            mAdvertise.setScanResponseData(mAdvertiserId, scanResponse, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "remote exception - ", e);
         }
@@ -149,7 +142,7 @@ public final class AdvertisingSet {
             conditional = true)
     public void setAdvertisingParameters(AdvertisingSetParameters parameters) {
         try {
-            mAdvertise.setAdvertisingParameters(mAdvertiserId, parameters, mAttributionSource);
+            mAdvertise.setAdvertisingParameters(mAdvertiserId, parameters, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "remote exception - ", e);
         }
@@ -165,8 +158,7 @@ public final class AdvertisingSet {
     @RequiresPermission(BLUETOOTH_ADVERTISE)
     public void setPeriodicAdvertisingParameters(PeriodicAdvertisingParameters parameters) {
         try {
-            mAdvertise.setPeriodicAdvertisingParameters(
-                    mAdvertiserId, parameters, mAttributionSource);
+            mAdvertise.setPeriodicAdvertisingParameters(mAdvertiserId, parameters, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "remote exception - ", e);
         }
@@ -187,7 +179,7 @@ public final class AdvertisingSet {
     @RequiresPermission(BLUETOOTH_ADVERTISE)
     public void setPeriodicAdvertisingData(AdvertiseData periodicData) {
         try {
-            mAdvertise.setPeriodicAdvertisingData(mAdvertiserId, periodicData, mAttributionSource);
+            mAdvertise.setPeriodicAdvertisingData(mAdvertiserId, periodicData, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "remote exception - ", e);
         }
@@ -204,7 +196,7 @@ public final class AdvertisingSet {
     @RequiresPermission(BLUETOOTH_ADVERTISE)
     public void setPeriodicAdvertisingEnabled(boolean enable) {
         try {
-            mAdvertise.setPeriodicAdvertisingEnable(mAdvertiserId, enable, mAttributionSource);
+            mAdvertise.setPeriodicAdvertisingEnable(mAdvertiserId, enable, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "remote exception - ", e);
         }
@@ -213,9 +205,8 @@ public final class AdvertisingSet {
     /**
      * Returns address associated with this advertising set. This method is exposed only for
      * Bluetooth PTS tests, no app or system service should ever use it.
-     *
-     * @hide
      */
+    @Hide
     @RequiresBluetoothAdvertisePermission
     @RequiresPermission(
             allOf = {
@@ -224,7 +215,7 @@ public final class AdvertisingSet {
             })
     public void getOwnAddress() {
         try {
-            mAdvertise.getOwnAddress(mAdvertiserId, mAttributionSource);
+            mAdvertise.getOwnAddress(mAdvertiserId, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "remote exception - ", e);
         }
@@ -235,9 +226,8 @@ public final class AdvertisingSet {
      *
      * <p>This corresponds to the advertising set ID used at the HCI layer, in either LE Extended
      * Advertising or Android-specific Multi-Advertising.
-     *
-     * @hide
      */
+    @Hide
     @RequiresNoPermission
     @SystemApi
     public int getAdvertiserId() {

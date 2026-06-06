@@ -18,16 +18,16 @@
 
 /******************************************************************************
  *
- *  VRCP internal header file.
+ *  AVRC internal header file.
  *
  ******************************************************************************/
 
 #ifndef AVRC_INT_H
 #define AVRC_INT_H
 
-#include "internal_include/bt_target.h"
 #include "osi/include/alarm.h"
 #include "osi/include/fixed_queue.h"
+#include "stack/avct/avct_int.h"
 #include "stack/include/avrc_api.h"
 #include "stack/include/bt_hdr.h"
 

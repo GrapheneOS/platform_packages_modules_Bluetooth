@@ -23,12 +23,12 @@
 
 #include <cstdint>
 
-#include "avct_api.h"
-#include "avrc_api.h"
-#include "avrc_defs.h"
 #include "avrc_int.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
+#include "stack/include/avct_api.h"
+#include "stack/include/avrc_api.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
 
@@ -607,15 +607,9 @@ tAVRC_STS AVRC_BldCommand(tAVRC_COMMAND* p_cmd, BT_HDR** pp_pkt) {
       status = avrc_bld_next_cmd(&p_cmd->abort, p_pkt);
       break;
     case AVRC_PDU_SET_ABSOLUTE_VOLUME: /* 0x50 */
-      if (!avrcp_absolute_volume_is_enabled()) {
-        break;
-      }
       status = avrc_bld_set_abs_volume_cmd(&p_cmd->volume, p_pkt);
       break;
     case AVRC_PDU_REGISTER_NOTIFICATION: /* 0x31 */
-      if (!avrcp_absolute_volume_is_enabled()) {
-        break;
-      }
       status = avrc_bld_register_notifn(p_pkt, p_cmd->reg_notif.event_id, p_cmd->reg_notif.param);
       break;
     case AVRC_PDU_GET_CAPABILITIES:

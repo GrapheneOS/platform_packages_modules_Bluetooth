@@ -78,10 +78,10 @@ cc_defaults {
         // Override global.go that demote the error to a warning
         "-Werror=format",
         "-Werror=reorder-init-list",
+        "-Werror=unused-variable",
         "-Wthread-safety",
     ],
-    c_std: "c99",
-    cpp_std: "c++20",
+    cpp_std: "c++23",
 }
 
 // Base configuration for Bluetooth fuzz targets.
@@ -115,6 +115,11 @@ cc_defaults {
 bluetooth_tidy_checks = [
     "-*",
     "misc-*",
+    "modernize-avoid-bind",
+
+    // Memory Safety & Bug Prevention
+    "bugprone-dangling-handle",
+    "bugprone-use-after-move",
 
     // Checks for unused and missing includes.
     // Should be enabled as an alternative to IWYU, but currently generates
@@ -147,18 +152,24 @@ java_defaults {
         javacflags: [
             "-Xep:AlmostJavadoc:ERROR",
             "-Xep:AlreadyChecked:ERROR",
+            "-Xep:AlwaysThrows:ERROR",
             "-Xep:AmbiguousMethodReference:ERROR",
             "-Xep:ArrayRecordComponent:ERROR",
+            // "-Xep:AssertSameIncompatible:ERROR",
+            // "-Xep:AssertThrowsMinimizer:ERROR", // TODO: Not yet available in AOSP
             "-Xep:AssignmentExpression:ERROR",
             "-Xep:AttemptedNegativeZero:ERROR",
             "-Xep:BadImport:ERROR",
             "-Xep:BadInstanceof:ERROR",
+            "-Xep:BuilderReturnThis:ERROR",
             "-Xep:CatchAndPrintStackTrace:ERROR",
             "-Xep:CatchFail:ERROR",
+            "-Xep:CatchingUnchecked:ERROR",
             "-Xep:CheckReturnValue:ERROR",
             "-Xep:ClassCanBeStatic:ERROR",
             "-Xep:DateFormatConstant:ERROR",
             "-Xep:DirectInvocationOnMock:ERROR",
+            // "-Xep:DuplicateAssertion:ERROR",
             "-Xep:DuplicateBranches:ERROR",
             "-Xep:EffectivelyPrivate:ERROR",
             "-Xep:EmptyBlockTag:ERROR",
@@ -168,7 +179,7 @@ java_defaults {
             "-Xep:EqualsHashCode:ERROR",
             "-Xep:EqualsIncompatibleType:ERROR",
             "-Xep:FallThrough:ERROR",
-            // "-Xep:FieldCanBeFinal:ERROR", // TODO: b/410743019 - enable this check
+            // "-Xep:FieldCanBeFinal:ERROR", // b/410928769 Disabled due to incremental build delays
             "-Xep:FieldCanBeLocal:ERROR",
             "-Xep:FieldCanBeStatic:ERROR",
             "-Xep:Finalize:ERROR",
@@ -176,10 +187,12 @@ java_defaults {
             "-Xep:FutureReturnValueIgnored:ERROR",
             "-Xep:GuardedBy:ERROR",
             "-Xep:HidingField:ERROR",
+            // "-Xep:IfChainToSwitch:ERROR",
             "-Xep:InconsistentHashCode:ERROR",
             "-Xep:IncrementInForLoopAndHeader:ERROR",
             "-Xep:InlineFormatString:ERROR",
             "-Xep:InlineMeInliner:ERROR",
+            // "-Xep:InterruptedInCatchBlock:ERROR",
             "-Xep:IntLiteralCast:ERROR",
             "-Xep:InvalidBlockTag:ERROR",
             "-Xep:InvalidInlineTag:ERROR",
@@ -214,13 +227,17 @@ java_defaults {
             // "-Xep:ObjectToString:ERROR", // Wrongfully reporting errors
             "-Xep:OperatorPrecedence:ERROR",
             "-Xep:RedundantControlFlow:ERROR",
+            // "-Xep:RefactorSwitch:ERROR",
             "-Xep:ReferenceEquality:ERROR",
             "-Xep:ReturnAtTheEndOfVoidFunction:ERROR",
             "-Xep:ReturnFromVoid:ERROR",
+            "-Xep:ReturnsNullCollection:ERROR",
+            // "-Xep:ScannerUseDelimiter:ERROR",
             "-Xep:SelfAssertion:ERROR",
             "-Xep:StatementSwitchToExpressionSwitch:ERROR",
             "-Xep:StaticAssignmentInConstructor:ERROR",
             "-Xep:StaticGuardedByInstance:ERROR",
+            // "-Xep:StaticImportPreferredForTruth:ERROR",
             "-Xep:StringCaseLocaleUsage:ERROR",
             "-Xep:StringCharset:ERROR",
             "-Xep:StringConcatToTextBlock:ERROR",
@@ -274,7 +291,6 @@ java_defaults {
             "-Xep:AndroidFrameworkEfficientParcelable:ERROR",
             "-Xep:AndroidFrameworkEfficientStrings:ERROR",
             "-Xep:AndroidFrameworkPendingIntentMutability:ERROR",
-            "-Xep:AndroidFrameworkRequiresPermission:ERROR",
             "-Xep:AndroidFrameworkRethrowFromSystem:ERROR",
             "-Xep:AndroidFrameworkTargetSdk:ERROR",
             "-Xep:AndroidHideInComments:ERROR",
@@ -287,6 +303,9 @@ java_defaults {
 
             // Does not look pertinent in our situation
             "-Xep:AndroidFrameworkEfficientXml:OFF",
+
+            // Plugin replaced by RequiresPermissionDetector lint
+            "-Xep:AndroidFrameworkRequiresPermission:OFF",
         ],
     },
 }
@@ -303,10 +322,12 @@ java_defaults {
             // "ExportedService", // TODO: b/289445022 - enable this check
             "ExtraText",
             "ExtraTranslation",
+            // "FlaggedApi", // TODO we must enforce this when fixed
             "GestureBackNavigation",
             "GuardedLogInvocation",
             "HandlerLeak",
             "InflateParams",
+            // "InlinedApi", // TODO we must enforce this
             // "InvalidPermission", // TODO: b/289445022 - enable this check
             "LabelFor",
             "MissingClass",
@@ -332,7 +353,24 @@ java_defaults {
             "VisibleForTests",
             "Wakelock",
             "WakelockTimeout",
+            "WrongConstant",
         ],
         extra_check_modules: ["BluetoothLintChecker"],
     },
+}
+
+// TODO: remove this library when internal libraries
+// are updated with qualified export include paths.
+cc_library_headers {
+    name: "libbluetooth_system_headers",
+    visibility: [
+        "//packages/modules/Bluetooth/system/rust:__subpackages__",
+    ],
+    export_include_dirs: ["system"],
+    host_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "com.android.bt",
+    ],
+    min_sdk_version: "36",
 }

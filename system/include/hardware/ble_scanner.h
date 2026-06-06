@@ -28,6 +28,9 @@
 #include "bt_gatt_client.h"
 #include "bt_gatt_types.h"
 
+constexpr uint8_t kScannerClientIdJni = 0xff;
+constexpr uint8_t kScannerClientIdLeAudio = 0x1;
+
 class AdvertisingTrackInfo {
 public:
   // For MSFT-based advertisement monitor.
@@ -62,9 +65,9 @@ public:
                             int8_t tx_power, int8_t rssi, uint16_t periodic_adv_int,
                             std::vector<uint8_t> adv_data) = 0;
   virtual void OnTrackAdvFoundLost(AdvertisingTrackInfo advertising_track_info) = 0;
-  virtual void OnBatchScanReports(int client_if, int status, int report_format, int num_records,
+  virtual void OnBatchScanReports(int app_id, int status, int report_format, int num_records,
                                   std::vector<uint8_t> data) = 0;
-  virtual void OnBatchScanThresholdCrossed(int client_if) = 0;
+  virtual void OnBatchScanThresholdCrossed(int app_id) = 0;
   virtual void OnPeriodicSyncStarted(int reg_id, uint8_t status, uint16_t sync_handle,
                                      uint8_t advertising_sid, uint8_t address_type,
                                      RawAddress address, uint8_t phy, uint16_t interval) = 0;
@@ -79,29 +82,30 @@ class BleScannerInterface {
 public:
   virtual ~BleScannerInterface() = default;
 
-  using RegisterCallback = base::Callback<void(uint8_t /* scanner_id */, uint8_t /* btm_status */)>;
+  using RegisterCallback =
+          base::OnceCallback<void(uint8_t /* scanner_id */, uint8_t /* btm_status */)>;
 
-  using Callback = base::Callback<void(uint8_t /* btm_status */)>;
+  using Callback = base::OnceCallback<void(uint8_t /* btm_status */)>;
 
-  using EnableCallback = base::Callback<void(uint8_t /* action */, uint8_t /* btm_status */)>;
+  using EnableCallback = base::OnceCallback<void(uint8_t /* action */, uint8_t /* btm_status */)>;
 
-  using FilterParamSetupCallback = base::Callback<void(
+  using FilterParamSetupCallback = base::OnceCallback<void(
           uint8_t /* avbl_space */, uint8_t /* action_type */, uint8_t /* btm_status */)>;
 
   using FilterConfigCallback =
-          base::Callback<void(uint8_t /* filt_type */, uint8_t /* avbl_space */,
-                              uint8_t /* action */, uint8_t /* btm_status */)>;
+          base::OnceCallback<void(uint8_t /* filt_type */, uint8_t /* avbl_space */,
+                                  uint8_t /* action */, uint8_t /* btm_status */)>;
 
   using MsftAdvMonitorAddCallback =
-          base::Callback<void(uint8_t /* monitor_handle */, uint8_t /* status */)>;
+          base::OnceCallback<void(uint8_t /* monitor_handle */, uint8_t /* status */)>;
 
-  using MsftAdvMonitorRemoveCallback = base::Callback<void(uint8_t /* status */)>;
+  using MsftAdvMonitorRemoveCallback = base::OnceCallback<void(uint8_t /* status */)>;
 
   using MsftAdvMonitorEnableCallback =
-          base::Callback<void(bool /* enable */, uint8_t /* status */)>;
+          base::OnceCallback<void(bool /* enable */, uint8_t /* status */)>;
 
   /** Registers a scanner with the stack */
-  virtual void RegisterScanner(const bluetooth::Uuid& app_uuid, RegisterCallback) = 0;
+  virtual void RegisterScanner(const bluetooth::Uuid& app_uuid) = 0;
 
   /** Unregister a scanner from the stack */
   virtual void Unregister(int scanner_id) = 0;
@@ -110,7 +114,7 @@ public:
   virtual void Scan(bool start) = 0;
 
   /** Setup scan filter params */
-  virtual void ScanFilterParamSetup(uint8_t client_if, uint8_t action, uint8_t filt_index,
+  virtual void ScanFilterParamSetup(uint8_t app_id, uint8_t action, uint8_t filt_index,
                                     std::unique_ptr<btgatt_filt_param_setup_t> filt_param,
                                     FilterParamSetupCallback cb) = 0;
 
@@ -142,9 +146,8 @@ public:
                                  int scan_window_coded, int scan_phy) = 0;
 
   /* Configure the batchscan storage */
-  virtual void BatchScanConfigStorage(int client_if, int batch_scan_full_max,
-                                      int batch_scan_trunc_max, int batch_scan_notify_threshold,
-                                      Callback cb) = 0;
+  virtual void BatchScanConfigStorage(int app_id, int batch_scan_full_max, int batch_scan_trunc_max,
+                                      int batch_scan_notify_threshold, Callback cb) = 0;
 
   /* Enable batchscan */
   virtual void BatchScanEnable(int scan_mode, int scan_interval, int scan_window, int addr_type,
@@ -154,20 +157,21 @@ public:
   virtual void BatchScanDisable(Callback cb) = 0;
 
   /* Read out batchscan reports */
-  virtual void BatchScanReadReports(int client_if, int scan_mode) = 0;
+  virtual void BatchScanReadReports(int app_id, int scan_mode) = 0;
 
-  virtual void StartSync(uint8_t sid, RawAddress address, uint16_t skip, uint16_t timeout,
-                         int reg_id) = 0;
+  virtual void StartSync(uint8_t sid, RawAddress address, uint8_t address_type, uint16_t skip,
+                         uint16_t timeout, int reg_id, uint8_t app_id = kScannerClientIdJni) = 0;
   virtual void StopSync(uint16_t handle) = 0;
 
   virtual void RegisterCallbacks(ScanningCallbacks* callbacks) = 0;
+  virtual void RegisterCallbacksNative(ScanningCallbacks* callbacks, uint8_t app_id) = 0;
 
   virtual void CancelCreateSync(uint8_t sid, RawAddress address) = 0;
 
   virtual void TransferSync(RawAddress address, uint16_t service_data, uint16_t sync_handle,
-                            int pa_source) = 0;
+                            int pa_source, uint8_t app_id = kScannerClientIdJni) = 0;
   virtual void TransferSetInfo(RawAddress address, uint16_t service_data, uint8_t adv_handle,
-                               int pa_source) = 0;
+                               int pa_source, uint8_t app_id = kScannerClientIdJni) = 0;
   virtual void SyncTxParameters(RawAddress addr, uint8_t mode, uint16_t skip, uint16_t timeout,
                                 int reg_id) = 0;
 };

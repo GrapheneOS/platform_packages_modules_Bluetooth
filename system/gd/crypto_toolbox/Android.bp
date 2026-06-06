@@ -15,14 +15,15 @@ cc_library {
     apex_available: ["com.android.bt"],
     min_sdk_version: "36",
     include_dirs: [
-        "packages/modules/Bluetooth/system/gd",
+        "packages/modules/Bluetooth/system",
+        "packages/modules/Bluetooth/system/types/include",
     ],
     shared_libs: [
-        "libbase",
         "libcutils",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_log",
     ],
     srcs: [

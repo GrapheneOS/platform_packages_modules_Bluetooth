@@ -2,10 +2,10 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "service_discovery_on_connected_transport"
+    name: "broadcast_uuids_from_main_looper"
     namespace: "bluetooth"
-    description: "Prefer to perform service discovery on all connected transport when transport is not specified"
-    bug: "419542108"
+    description: "Broadcast service discovery results from main looper"
+    bug: "462533972"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

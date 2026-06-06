@@ -20,11 +20,11 @@
 #include <sstream>
 #include <vector>
 
-#include "a2dp_codec_api.h"
-#include "a2dp_constants.h"
-#include "avdt_api.h"
 #include "common/message_loop_thread.h"
 #include "hardware/bt_av.h"
+#include "stack/include/a2dp_codec_api.h"
+#include "stack/include/a2dp_constants.h"
+#include "stack/include/avdt_api.h"
 
 namespace bluetooth {
 namespace audio {
@@ -51,11 +51,32 @@ enum class Status {
 /// The callbacks are always invoked from one of the binder threads.
 class StreamCallbacks {
 public:
-  virtual ~StreamCallbacks() {}
-  virtual Status StartStream(bool /*low_latency*/) const { return Status::FAILURE; }
-  virtual Status SuspendStream() const { return Status::FAILURE; }
-  virtual Status StopStream() const { return SuspendStream(); }
-  virtual Status SetLatencyMode(bool /*low_latency*/) const { return Status::FAILURE; }
+  virtual ~StreamCallbacks() = default;
+  virtual Status StartStream([[maybe_unused]] bool low_latency) const {
+    log::error("unimplemented");
+    return Status::FAILURE;
+  }
+  virtual Status SuspendStream() const {
+    log::error("unimplemented");
+    return Status::FAILURE;
+  }
+  virtual Status StopStream() const {
+    log::error("unimplemented");
+    return Status::FAILURE;
+  }
+  virtual Status SetLatencyMode([[maybe_unused]] bool low_latency) const {
+    log::error("unimplemented");
+    return Status::FAILURE;
+  }
+  virtual Status SourceMetadataChanged(
+          [[maybe_unused]] btav_a2dp_codec_audio_context_t audio_context) const {
+    log::error("unimplemented");
+    return Status::FAILURE;
+  }
+  virtual Status UpdateSinkLatency([[maybe_unused]] int64_t latency_ms) const {
+    log::error("unimplemented");
+    return Status::FAILURE;
+  }
 };
 
 struct ahal_codec_configuration {
@@ -64,6 +85,7 @@ struct ahal_codec_configuration {
   int codec_bitrate;
   uint8_t codec_specific_information_elements[AVDT_CODEC_SIZE];
   btav_a2dp_codec_config_t codec_config;
+  ::bluetooth::a2dp::CodecId codec_id;
 
   std::string ToString() const;
 };
@@ -80,7 +102,10 @@ bool is_hal_offloading();
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
-          StreamCallbacks const* strean_callbacks, bool offload_enabled);
+          StreamCallbacks const* stream_callbacks, bool offload_enabled);
+
+// Initialize BluetoothAudio HAL for decoding session
+bool init_decoder(StreamCallbacks const* stream_callbacks, bool offload_enabled);
 
 // Clean up BluetoothAudio HAL
 void cleanup();
@@ -101,11 +126,14 @@ void ack_stream_suspended(Status status);
 // Read from the FMQ of BluetoothAudio HAL
 size_t read(uint8_t* p_buf, uint32_t len);
 
+// Clear the audio FMQ.
+void flush_source();
+
 // Update A2DP delay report to BluetoothAudio HAL
 void set_remote_delay(uint16_t delay_report);
 
-// Check whether OPUS is supported
-bool is_opus_supported();
+// Query the PCM capabilities for the software encoding data path.
+btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates();
 
 // Definitions for A2DP hardware offload codec extensibility.
 namespace provider {
@@ -189,7 +217,7 @@ struct a2dp_remote_capabilities {
 std::optional<a2dp_configuration> get_a2dp_configuration(
         RawAddress peer_address, std::vector<a2dp_remote_capabilities> const& remote_seps,
         btav_a2dp_codec_config_t const& user_preferences,
-        ::bluetooth::a2dp::CodecId user_preferred_codec_id);
+        std::optional<::bluetooth::a2dp::CodecId> user_preferred_codec_id, bool is_source);
 
 // Query the codec parameters from the audio HAL.
 // The HAL is expected to parse the codec configuration

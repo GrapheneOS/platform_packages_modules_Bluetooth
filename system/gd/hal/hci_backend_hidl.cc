@@ -18,11 +18,13 @@
 #include <android/hardware/bluetooth/1.1/IBluetoothHci.h>
 #include <android/hardware/bluetooth/1.1/IBluetoothHciCallbacks.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
+#include <com_android_bluetooth_flags.h>
 
 #include "common/stop_watch.h"
+#include "common/watchdog.h"
 #include "hal/hci_backend.h"
 #include "os/alarm.h"
-#include "os/system_properties.h"
 
 using ::android::hardware::hidl_vec;
 using ::android::hardware::Return;
@@ -48,27 +50,44 @@ public:
   }
 
   Return<void> hciEventReceived(const hidl_vec<uint8_t>& packet) override {
+    std::unique_ptr<common::Watchdog> wd_ptr;
+    if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
+      wd_ptr = make_unique<common::Watchdog>(kTimeoutMs);
+    }
     callbacks_->hciEventReceived(packet);
     return Void();
   }
 
   Return<void> aclDataReceived(const hidl_vec<uint8_t>& packet) override {
+    std::unique_ptr<common::Watchdog> wd_ptr;
+    if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
+      wd_ptr = make_unique<common::Watchdog>(kTimeoutMs);
+    }
     callbacks_->aclDataReceived(packet);
     return Void();
   }
 
   Return<void> scoDataReceived(const hidl_vec<uint8_t>& data) override {
+    std::unique_ptr<common::Watchdog> wd_ptr;
+    if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
+      wd_ptr = make_unique<common::Watchdog>(kTimeoutMs);
+    }
     callbacks_->scoDataReceived(data);
     return Void();
   }
 
   Return<void> isoDataReceived(const hidl_vec<uint8_t>& data) override {
+    std::unique_ptr<common::Watchdog> wd_ptr;
+    if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
+      wd_ptr = make_unique<common::Watchdog>(kTimeoutMs);
+    }
     callbacks_->isoDataReceived(data);
     return Void();
   }
 
 private:
   std::shared_ptr<HciBackendCallbacks> callbacks_;
+  static inline const std::chrono::milliseconds kTimeoutMs{4000};
 };
 
 class HidlHci : public HciBackend {
@@ -78,6 +97,7 @@ class HidlHci : public HciBackend {
                              const android::wp<::android::hidl::base::V1_0::IBase>& /*who*/) {
       log::error("The Bluetooth HAL service died. Dumping logs and crashing in 1 second.");
       common::StopWatch::DumpStopWatchLog();
+      common::Watchdog::Dump();
       // At shutdown, sometimes the HAL service gets killed before Bluetooth.
       std::this_thread::sleep_for(std::chrono::seconds(1));
       log::fatal("The Bluetooth HAL died.");
@@ -102,15 +122,13 @@ public:
                         log::error("board_name: {}", board_name.value());
                         log::error(
                                 "Unable to get a Bluetooth service after {}ms, start "
-                                "the HAL before starting "
-                                "Bluetooth",
+                                "the HAL before starting Bluetooth",
                                 timeout_ms);
                         return;
                       }
                       log::fatal(
                               "Unable to get a Bluetooth service after {}ms, start "
-                              "the HAL before starting "
-                              "Bluetooth",
+                              "the HAL before starting Bluetooth",
                               timeout_ms);
                     },
                     timeout_ms),

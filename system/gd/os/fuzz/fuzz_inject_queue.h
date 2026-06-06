@@ -28,7 +28,10 @@ public:
   FuzzInjectQueue(IQueueEnqueue<T>* queue, Handler* handler) : handler_(handler) {
     buffer_ = new EnqueueBuffer<T>(queue);
   }
-  ~FuzzInjectQueue() { delete buffer_; }
+  ~FuzzInjectQueue() {
+    buffer_->Clear();
+    delete buffer_;
+  }
 
   void Inject(std::unique_ptr<T> data) { buffer_->Enqueue(std::move(data), handler_); }
 

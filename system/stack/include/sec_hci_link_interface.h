@@ -26,25 +26,29 @@
 // This header contains functions for HCIF-Security Management to invoke
 //
 
-void btm_create_conn_cancel_complete(uint8_t status, const RawAddress bd_addr);
-void btm_io_capabilities_req(RawAddress p);
+void btm_create_conn_cancel_complete(uint8_t status, const RawAddress& bd_addr);
+void btm_io_capabilities_req(const RawAddress& p);
 void btm_io_capabilities_rsp(const tBTM_SP_IO_RSP evt_data);
-void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress bda, uint32_t value);
+void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress& bda, uint32_t value);
 void btm_read_local_oob_complete(const tBTM_SP_LOC_OOB evt_data);
-void btm_rem_oob_req(const RawAddress bd_addr);
+void btm_rem_oob_req(const RawAddress& bd_addr);
 void btm_sec_auth_complete(uint16_t handle, tHCI_STATUS status);
 void btm_sec_disconnected(uint16_t handle, tHCI_STATUS reason, std::string);
 void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_enable,
-                            uint8_t key_size, bool from_key_refresh = false);
+                            uint8_t key_size, bool from_key_refresh = false, uint8_t mic_length = 0,
+                            uint8_t key_sched_enabled = 0, uint8_t key_sched_debug_flag = 0);
 void btm_sec_encryption_change_evt(uint16_t handle, tHCI_STATUS status, uint8_t encr_enable,
-                                   uint8_t key_size);
-void btm_sec_encryption_key_refresh_complete(uint16_t handle, tHCI_STATUS status);
+                                   uint8_t key_size, uint8_t mic_length, uint8_t key_sched_enabled,
+                                   uint8_t key_sched_debug_flag);
+void btm_sec_encryption_key_refresh_complete(uint16_t handle, tHCI_STATUS status,
+                                             uint8_t mic_length, uint8_t key_sched_enabled,
+                                             uint8_t key_sched_debug_flag);
 void btm_sec_link_key_notification(const RawAddress& p_bda, const Octet16& link_key,
                                    uint8_t key_type);
-void btm_sec_link_key_request(const RawAddress bda);
-void btm_sec_pin_code_request(const RawAddress p_bda);
-void btm_sec_rmt_host_support_feat_evt(const RawAddress bd_addr, uint8_t features_0);
+void btm_sec_link_key_request(const RawAddress& bda);
+void btm_sec_pin_code_request(const RawAddress& p_bda);
+void btm_sec_rmt_host_support_feat_evt(const RawAddress& bd_addr, uint8_t features_0);
 void btm_sec_rmt_name_request_complete(const RawAddress* bd_addr, const uint8_t* bd_name,
                                        tHCI_STATUS status);
 void btm_sec_update_clock_offset(uint16_t handle, uint16_t clock_offset);
-void btm_simple_pair_complete(const RawAddress bd_addr, uint8_t status);
+void btm_simple_pairing_complete(const RawAddress& bd_addr, uint8_t status);

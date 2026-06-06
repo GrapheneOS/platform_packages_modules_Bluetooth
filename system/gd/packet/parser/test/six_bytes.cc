@@ -18,14 +18,10 @@
 
 #include "six_bytes.h"
 
-namespace bluetooth {
-namespace packet {
-namespace parser {
-namespace test {
+#include <algorithm>
+
+namespace bluetooth::packet::parser::test {
 
 SixBytes::SixBytes(const uint8_t (&six)[6]) { std::copy(six, six + kLength, six_bytes); }
 
-}  // namespace test
-}  // namespace parser
-}  // namespace packet
-}  // namespace bluetooth
+}  // namespace bluetooth::packet::parser::test

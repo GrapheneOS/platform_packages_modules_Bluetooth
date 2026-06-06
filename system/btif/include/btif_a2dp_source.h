@@ -33,7 +33,8 @@
 // Initialize the A2DP Source module.
 // This function should be called by the BTIF state machine prior to using the
 // module.
-bool btif_a2dp_source_init(void);
+// |offload_enabled| indicates if offload is enabled
+bool btif_a2dp_source_init(bool offload_enabled);
 
 // Start the A2DP Source session.
 // This function should be called by the BTIF state machine after

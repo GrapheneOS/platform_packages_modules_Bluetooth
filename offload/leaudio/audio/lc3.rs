@@ -13,10 +13,11 @@
 // limitations under the License.
 
 use crate::codec::{AudioConfig, CodecConfig, Encode, PcmFrame};
-use std::alloc::{alloc, dealloc, Layout};
+use std::alloc::{Layout, alloc, dealloc};
 use std::cmp::min;
 use std::ffi::{c_int, c_longlong, c_uint, c_void};
 use std::ptr;
+use std::sync::Mutex;
 
 pub(crate) struct Lc3Encoder {
     instances: EncoderInstances,
@@ -149,11 +150,134 @@ impl Drop for EncoderInstances {
     }
 }
 
+pub(crate) struct Lc3Decoder {
+    instances: Mutex<DecoderInstances>,
+    frame_samples: usize,
+}
+
+impl Lc3Decoder {
+    pub fn new(config: &AudioConfig, channels: usize) -> Self {
+        assert!(Lc3Encoder::validate(config, channels).is_ok());
+
+        let lc3_config: &Lc3CConfig = config.into();
+        let hr_mode = lc3_config.hr_mode;
+        let dt_us = config.frame_duration_us as c_int;
+        let sr_hz = config.sample_rate as c_int;
+
+        Self {
+            instances: Mutex::new(DecoderInstances::new(channels, hr_mode, dt_us, sr_hz)),
+            // SAFETY: No pointers in these parameters; they were checked to ensure they won't
+            //         cause problems in the C library via the `validate` call above.
+            //         Frame samples are stored to validate the PCM stream length.
+            frame_samples: unsafe { lc3_hr_frame_samples(hr_mode, dt_us, sr_hz) } as usize,
+        }
+    }
+}
+
+impl crate::codec::Decode for Lc3Decoder {
+    fn decode(&mut self, data: &[u8], channels: usize) -> Vec<f32> {
+        let instances = self.instances.lock().unwrap();
+        let handles = &instances.handles;
+        assert_eq!(handles.len(), channels);
+
+        let mut pcm = vec![0f32; channels * self.frame_samples];
+        let frame_bytes = data.len() / channels;
+
+        for ch in 0..channels {
+            let input_frame = &data[ch * frame_bytes..(ch + 1) * frame_bytes];
+            let nbytes = input_frame.len() as c_int;
+
+            // SAFETY: The handle points to a valid decoder instance.
+            //         Input data is valid. Output PCM buffer is valid and large enough.
+            //         Stride ensures interleaved output.
+            unsafe {
+                let ret = lc3_decode(
+                    handles[ch],
+                    input_frame.as_ptr().cast(),
+                    nbytes,
+                    PcmFormat::Float,
+                    pcm[ch..].as_mut_ptr().cast(),
+                    channels as c_int,
+                );
+
+                if ret != 0 {
+                    log::trace!("LC3 decode error: {}", ret);
+                    // PLC (Packet Loss Concealment) logic could be triggered here or inside
+                    // lc3_decode if nbytes is 0 or data is corrupted. For now, we assume
+                    // lc3_decode handles basic PLC or outputs silence/noise on error.
+                }
+            }
+        }
+
+        pcm
+    }
+}
+
+struct DecoderInstances {
+    layout: Layout,
+    handles: Vec<*mut c_void>,
+}
+
+impl DecoderInstances {
+    fn new(channels: usize, hr_mode: bool, dt_us: c_int, sr_hz: c_int) -> Self {
+        let (size, align) = (
+            // SAFETY: There are no pointers in any of these parameters, and they were checked
+            //         to ensure they won't cause problems in the C library via the `validate`
+            //         call in `Lc3Decoder::new`.
+            unsafe { lc3_hr_decoder_size(hr_mode, dt_us, sr_hz) } as usize,
+            (c_longlong::BITS / 8) as usize,
+        );
+        assert_ne!(size, 0);
+
+        let layout = Layout::from_size_align(size, align).unwrap();
+        let mut handles = Vec::with_capacity(channels);
+        for _ in 0..channels {
+            // SAFETY: The C code returned valid allocable memory size.
+            let mem: *mut c_void = unsafe { alloc(layout).cast() };
+
+            // SAFETY: The allocated memory area is valid.
+            let instance = unsafe { lc3_hr_setup_decoder(hr_mode, dt_us, sr_hz, 0, mem) };
+            assert_ne!(instance, ptr::null_mut());
+
+            handles.push(instance);
+        }
+
+        Self { layout, handles }
+    }
+}
+
+// SAFETY: DecoderInstances contains raw pointers to C decoder instances.
+//         The C library functions we use are stateless with respect to the instance
+//         and can be safely moved between threads (Send).
+unsafe impl Send for DecoderInstances {}
+
+impl Drop for DecoderInstances {
+    fn drop(&mut self) {
+        for h in &self.handles {
+            // SAFETY: The handles points to memory allocated by `alloc()`
+            //         using the same layout.
+            unsafe {
+                dealloc(h.cast(), self.layout);
+            }
+        }
+    }
+}
+
 #[repr(C)]
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Lc3CConfig {
     hr_mode: bool,
     block_bytes: c_int,
+}
+
+impl Lc3CConfig {
+    pub(crate) fn block_bytes(&self) -> c_int {
+        self.block_bytes
+    }
+
+    pub fn for_test() -> Self {
+        Self { hr_mode: false, block_bytes: 120 }
+    }
 }
 
 impl<'a> From<&'a AudioConfig> for &'a Lc3CConfig {
@@ -176,7 +300,7 @@ enum PcmFormat {
 }
 
 #[rustfmt::skip]
-extern "C" {
+unsafe extern "C" {
     fn lc3_hr_frame_samples(
         hrmode: bool, dt_us: c_int, sr_hz: c_int
     ) -> c_int;
@@ -193,5 +317,19 @@ extern "C" {
     fn lc3_encode(enc: *mut c_void,
         fmt: PcmFormat, pcm: *const c_void, stride: c_int,
         nbytes: c_int, data: *mut c_void,
+    ) -> c_int;
+
+    fn lc3_hr_decoder_size(
+        hrmode: bool, dt_us: c_int, sr_hz: c_int
+    ) -> c_uint;
+
+    fn lc3_hr_setup_decoder(
+        hrmode: bool, dt_us: c_int, sr_hz: c_int, sr_pcm_hz: c_int,
+        mem: *mut c_void
+    ) -> *mut c_void;
+
+    fn lc3_decode(dec: *mut c_void,
+        data: *const c_void, nbytes: c_int,
+        fmt: PcmFormat, pcm: *mut c_void, stride: c_int
     ) -> c_int;
 }

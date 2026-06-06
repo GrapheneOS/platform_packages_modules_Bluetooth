@@ -31,18 +31,18 @@
 
 #include <cstdint>
 
-#include "avct_api.h"
-#include "avrc_api.h"
-#include "avrc_defs.h"
 #include "avrc_int.h"
-#include "sdp_status.h"
+#include "stack/include/avct_api.h"
+#include "stack/include/avrc_api.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/main_thread.h"
 #include "stack/include/sdp_api.h"
+#include "stack/include/sdp_discovery_db.h"
+#include "stack/include/sdp_status.h"
 #include "stack/include/sdpdefs.h"
-#include "stack/sdp/sdp_discovery_db.h"
 
 using namespace bluetooth;
 using namespace bluetooth::legacy::stack::sdp;
@@ -108,8 +108,8 @@ static void avrc_sdp_cback(const RawAddress& bd_addr, tSDP_STATUS status) {
  *
  *                  Input Parameters:
  *                      service_uuid: Indicates
- *                                       TG(UUID_SERVCLASS_AV_REM_CTRL_TARGET)
- *                                     r CT(UUID_SERVCLASS_AV_REMOTE_CONTROL)
+ *                                       TG (UUID_SERVCLASS_AV_REM_CTRL_TARGET)
+ *                                     or CT (UUID_SERVCLASS_AV_REMOTE_CONTROL)
  *
  *                      bd_addr:  BD address of the peer device.
  *
@@ -152,8 +152,8 @@ uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
   }
 
   Uuid uuid_list = Uuid::From16Bit(service_uuid);
-  result = get_legacy_stack_sdp_api()->service.SDP_InitDiscoveryDb(
-          p_db->p_db, p_db->db_len, 1, &uuid_list, p_db->num_attr, p_db->p_attrs);
+  result = get_legacy_stack_sdp_api()->SDP_InitDiscoveryDb(p_db->p_db, p_db->db_len, 1, &uuid_list,
+                                                           p_db->num_attr, p_db->p_attrs);
 
   if (result) {
     /* store service_uuid and discovery db pointer */
@@ -162,8 +162,8 @@ uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
     avrc_cb.find_cback = find_cback;
 
     /* perform service search */
-    result = get_legacy_stack_sdp_api()->service.SDP_ServiceSearchAttributeRequest(
-            bd_addr, p_db->p_db, avrc_sdp_cback);
+    result = get_legacy_stack_sdp_api()->SDP_ServiceSearchAttributeRequest(bd_addr, p_db->p_db,
+                                                                           avrc_sdp_cback);
 
     if (!result) {
       log::error("Failed to init SDP for peer {}", bd_addr);
@@ -181,7 +181,7 @@ uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
  *
  * Description      This function is called to build an AVRCP SDP record.
  *                  Prior to calling this function the application must
- *                  call get_legacy_stack_sdp_api()->handle.SDP_CreateRecord()
+ *                  call get_legacy_stack_sdp_api()->SDP_CreateRecord()
  *                  to create an SDP record.
  *
  *                  Input Parameters:
@@ -200,7 +200,7 @@ uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
  *                      categories:  Supported categories.
  *
  *                      sdp_handle:  SDP handle returned by
- *                      get_legacy_stack_sdp_api()->handle.SDP_CreateRecord().
+ *                      get_legacy_stack_sdp_api()->SDP_CreateRecord().
  *
  *                      browse_supported:  browse support info.
  *
@@ -244,8 +244,7 @@ uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
     class_list[1] = UUID_SERVCLASS_AV_REM_CTRL_CONTROL;
     count = 2;
   }
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddServiceClassIdList(sdp_handle, count,
-                                                                         class_list);
+  result &= get_legacy_stack_sdp_api()->SDP_AddServiceClassIdList(sdp_handle, count, class_list);
 
   uint16_t protocol_reported_version;
   /* AVRCP versions 1.3 to 1.5 report (version - 1) in the protocol
@@ -269,10 +268,10 @@ uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
     avrc_proto_desc_list[index].params[0] = protocol_reported_version;
     avrc_proto_desc_list[index].params[1] = 0;
   }
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddProtocolList(sdp_handle, AVRC_NUM_PROTO_ELEMS,
-                                                                   &avrc_proto_desc_list[0]);
+  result &= get_legacy_stack_sdp_api()->SDP_AddProtocolList(sdp_handle, AVRC_NUM_PROTO_ELEMS,
+                                                            &avrc_proto_desc_list[0]);
 
-  /* additional protocal descriptor, required only for version > 1.3 */
+  /* additional protocol descriptor, required only for version > 1.3 */
   if (profile_version > AVRC_REV_1_3) {
     int num_additional_protocols = 0;
     int i = 0;
@@ -297,10 +296,8 @@ uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
     /* Add the BIP PSM for cover art on 1.6+ target devices that support it */
     if (profile_version >= AVRC_REV_1_6 && service_uuid == UUID_SERVCLASS_AV_REM_CTRL_TARGET &&
         cover_art_psm > 0) {
-      log::verbose(
-              "Add AVRCP BIP PSM to additional protocol descriptor lists, psm: "
-              "0x{:x}",
-              cover_art_psm);
+      log::verbose("Add AVRCP BIP PSM to additional protocol descriptor lists, psm: 0x{:x}",
+                   cover_art_psm);
       num_additional_protocols++;
       avrc_add_proto_desc_lists[i].num_elems = 2;
       avrc_add_proto_desc_lists[i].list_elem[0].num_params = 1;
@@ -316,38 +313,38 @@ uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
     /* Add the additional lists if we support any */
     if (num_additional_protocols > 0) {
       log::verbose("Add {} additional protocol descriptor lists", num_additional_protocols);
-      result &= get_legacy_stack_sdp_api()->handle.SDP_AddAdditionProtoLists(
+      result &= get_legacy_stack_sdp_api()->SDP_AddAdditionProtoLists(
               sdp_handle, num_additional_protocols, avrc_add_proto_desc_lists);
     }
   }
   /* add profile descriptor list   */
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddProfileDescriptorList(
+  result &= get_legacy_stack_sdp_api()->SDP_AddProfileDescriptorList(
           sdp_handle, UUID_SERVCLASS_AV_REMOTE_CONTROL, profile_version);
 
   /* add supported categories */
   p = temp;
   UINT16_TO_BE_STREAM(p, categories);
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddAttribute(
+  result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
           sdp_handle, ATTR_ID_SUPPORTED_FEATURES, UINT_DESC_TYPE, (uint32_t)2, (uint8_t*)temp);
 
   /* add provider name */
   if (p_provider_name != NULL) {
-    result &= get_legacy_stack_sdp_api()->handle.SDP_AddAttribute(
+    result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
             sdp_handle, ATTR_ID_PROVIDER_NAME, TEXT_STR_DESC_TYPE,
             (uint32_t)(strlen(p_provider_name) + 1), (uint8_t*)p_provider_name);
   }
 
   /* add service name */
   if (p_service_name != NULL) {
-    result &= get_legacy_stack_sdp_api()->handle.SDP_AddAttribute(
+    result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
             sdp_handle, ATTR_ID_SERVICE_NAME, TEXT_STR_DESC_TYPE,
             (uint32_t)(strlen(p_service_name) + 1), (uint8_t*)p_service_name);
   }
 
   /* add browse group list */
   browse_list[0] = UUID_SERVCLASS_PUBLIC_BROWSE_GROUP;
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddUuidSequence(
-          sdp_handle, ATTR_ID_BROWSE_GROUP_LIST, 1, browse_list);
+  result &= get_legacy_stack_sdp_api()->SDP_AddUuidSequence(sdp_handle, ATTR_ID_BROWSE_GROUP_LIST,
+                                                            1, browse_list);
 
   return result ? AVRC_SUCCESS : AVRC_FAIL;
 }
@@ -367,7 +364,7 @@ uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
  *******************************************************************************/
 uint16_t AVRC_RemoveRecord(uint32_t sdp_handle) {
   log::verbose("remove AVRCP SDP record");
-  bool result = get_legacy_stack_sdp_api()->handle.SDP_DeleteRecord(sdp_handle);
+  bool result = get_legacy_stack_sdp_api()->SDP_DeleteRecord(sdp_handle);
   return result ? AVRC_SUCCESS : AVRC_FAIL;
 }
 

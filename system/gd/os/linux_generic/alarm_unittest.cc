@@ -15,7 +15,8 @@
  */
 
 #include "os/alarm.h"
-#include "os/handler.h"
+
+#include <com_android_bluetooth_flags.h>
 
 #include <future>
 #include <memory>
@@ -23,6 +24,9 @@
 #include "common/bind.h"
 #include "gtest/gtest.h"
 #include "os/fake_timer/fake_timerfd.h"
+#include "os/handler.h"
+
+using namespace std::chrono_literals;
 
 namespace bluetooth {
 namespace os {
@@ -43,7 +47,12 @@ protected:
 
   void TearDown() override {
     alarm_.reset();
-    handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
     fake_timerfd_reset();
@@ -67,18 +76,16 @@ TEST_P(AlarmTest, cancel_while_not_armed) { alarm_->Cancel(); }
 TEST_P(AlarmTest, schedule) {
   std::promise<void> promise;
   auto future = promise.get_future();
-  int delay_ms = 10;
-  alarm_->Schedule(BindOnce(&std::promise<void>::set_value, common::Unretained(&promise)),
-                   std::chrono::milliseconds(delay_ms));
+  alarm_->Schedule(BindOnce(&std::promise<void>::set_value, common::Unretained(&promise)), 10ms);
   fake_timer_advance(10);
   future.get();
   ASSERT_FALSE(future.valid());
 }
 
 TEST_P(AlarmTest, cancel_alarm) {
-  alarm_->Schedule(BindOnce([]() { FAIL() << "Should not happen"; }), std::chrono::milliseconds(3));
+  alarm_->Schedule(BindOnce([]() { FAIL() << "Should not happen"; }), 3ms);
   alarm_->Cancel();
-  std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  std::this_thread::sleep_for(5ms);
 }
 
 TEST_P(AlarmTest, cancel_alarm_from_callback) {
@@ -91,26 +98,25 @@ TEST_P(AlarmTest, cancel_alarm_from_callback) {
                              promise.set_value();
                            },
                            alarm_, std::move(promise)),
-                   std::chrono::milliseconds(1));
+                   1ms);
   fake_timer_advance(10);
   ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(1)));
   ASSERT_EQ(alarm_.use_count(), 1);
 }
 
 TEST_P(AlarmTest, schedule_while_alarm_armed) {
-  alarm_->Schedule(BindOnce([]() { FAIL() << "Should not happen"; }), std::chrono::milliseconds(1));
+  alarm_->Schedule(BindOnce([]() { FAIL() << "Should not happen"; }), 1ms);
   std::promise<void> promise;
   auto future = promise.get_future();
-  alarm_->Schedule(BindOnce(&std::promise<void>::set_value, common::Unretained(&promise)),
-                   std::chrono::milliseconds(10));
+  alarm_->Schedule(BindOnce(&std::promise<void>::set_value, common::Unretained(&promise)), 10ms);
   fake_timer_advance(10);
   future.get();
 }
 
 TEST_P(AlarmTest, delete_while_alarm_armed) {
-  alarm_->Schedule(BindOnce([]() { FAIL() << "Should not happen"; }), std::chrono::milliseconds(1));
+  alarm_->Schedule(BindOnce([]() { FAIL() << "Should not happen"; }), 1ms);
   alarm_.reset();
-  std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  std::this_thread::sleep_for(10ms);
 }
 
 class TwoAlarmTest : public AlarmTest {
@@ -139,14 +145,14 @@ TEST_P(TwoAlarmTest, schedule_from_alarm_long) {
                      std::unique_ptr<std::promise<void>> promise2) {
                     promise->set_value();
                     alarm2->Schedule(BindOnce(&std::promise<void>::set_value, std::move(promise2)),
-                                     std::chrono::milliseconds(10));
+                                     10ms);
                   },
                   alarm2, std::move(promise), std::move(promise2)),
-          std::chrono::milliseconds(1));
+          1ms);
   fake_timer_advance(10);
-  EXPECT_EQ(std::future_status::ready, future.wait_for(std::chrono::milliseconds(20)));
+  EXPECT_EQ(std::future_status::ready, future.wait_for(2s));
   fake_timer_advance(10);
-  EXPECT_EQ(std::future_status::ready, future2.wait_for(std::chrono::milliseconds(20)));
+  EXPECT_EQ(std::future_status::ready, future2.wait_for(2s));
 }
 
 INSTANTIATE_TEST_SUITE_P(

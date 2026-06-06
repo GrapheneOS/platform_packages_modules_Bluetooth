@@ -21,28 +21,28 @@
  *  Interface to AVRCP mandatory commands
  *
  ******************************************************************************/
-#include "avrc_api.h"
+#include "stack/include/avrc_api.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <string.h>
 
+#include <array>
 #include <cstdint>
 
-#include "avct_api.h"
-#include "avrc_defs.h"
 #include "avrc_int.h"
-#include "avrcp.sysprop.h"
-#include "btif/include/btif_av.h"
+#include "avrcp_controller.sysprop.h"
+#include "avrcp_target.sysprop.h"
 #include "btif/include/btif_config.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/fixed_queue.h"
-#include "osi/include/properties.h"
 #include "stack/avct/avct_defs.h"
+#include "stack/include/avct_api.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
@@ -54,26 +54,9 @@ using namespace bluetooth;
  *  Global data
  ****************************************************************************/
 
-#define AVRC_MAX_RCV_CTRL_EVT AVCT_BROWSE_UNCONG_IND_EVT
-
 #ifndef MAX
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
-
-static const uint8_t avrc_ctrl_event_map[] = {
-        AVRC_OPEN_IND_EVT,         /* AVCT_CONNECT_CFM_EVT */
-        AVRC_OPEN_IND_EVT,         /* AVCT_CONNECT_IND_EVT */
-        AVRC_CLOSE_IND_EVT,        /* AVCT_DISCONNECT_CFM_EVT */
-        AVRC_CLOSE_IND_EVT,        /* AVCT_DISCONNECT_IND_EVT */
-        AVRC_CONG_IND_EVT,         /* AVCT_CONG_IND_EVT */
-        AVRC_UNCONG_IND_EVT,       /* AVCT_UNCONG_IND_EVT */
-        AVRC_BROWSE_OPEN_IND_EVT,  /* AVCT_BROWSE_CONN_CFM_EVT   */
-        AVRC_BROWSE_OPEN_IND_EVT,  /* AVCT_BROWSE_CONN_IND_EVT   */
-        AVRC_BROWSE_CLOSE_IND_EVT, /* AVCT_BROWSE_DISCONN_CFM_EVT */
-        AVRC_BROWSE_CLOSE_IND_EVT, /* AVCT_BROWSE_DISCONN_IND_EVT */
-        AVRC_BROWSE_CONG_IND_EVT,  /* AVCT_BROWSE_CONG_IND_EVT    */
-        AVRC_BROWSE_UNCONG_IND_EVT /* AVCT_BROWSE_UNCONG_IND_EVT  */
-};
 
 /* use this unused opcode to indication no need to call the callback function */
 #define AVRC_OP_DROP 0xFE
@@ -93,16 +76,73 @@ static void avrc_start_cmd_timer(uint8_t handle, uint8_t label, uint8_t msg_mask
 
 /******************************************************************************
  *
- * Function         avrcp_absolute_volume_is_enabled
+ * Function         avrcp_controller_cover_art_enabled
  *
- * Description      Check if config support advance control (absolute volume)
+ * Description      Check if Cover Art is enabled in config
  *
- * Returns          return true if absolute_volume is enabled
+ * Returns          return true if Cover Art is enabled
  *
  *****************************************************************************/
-bool avrcp_absolute_volume_is_enabled() {
-  return android::sysprop::bluetooth::Avrcp::absolute_volume().value_or(true);
+bool avrcp_controller_cover_art_enabled() {
+  return android::sysprop::bluetooth::AvrcpController::IsCoverArtEnabled();
 }
+
+/******************************************************************************
+ *
+ * Function         avrcp_controller_browsing_enabled
+ *
+ * Description      Check if Browsing is enabled in config
+ *
+ * Returns          return true if Browsing is enabled
+ *
+ *****************************************************************************/
+bool avrcp_controller_browsing_enabled() {
+  return android::sysprop::bluetooth::AvrcpController::IsBrowsingEnabled();
+}
+
+/******************************************************************************
+ *
+ * Function         avrcp_controller_absolute_volume_enabled
+ *
+ * Description      Check if absolute volume is enabled for controller in config
+ *
+ * Returns          return true if absolute volume is enabled for controller
+ *
+ *****************************************************************************/
+bool avrcp_controller_absolute_volume_enabled() {
+  android::sysprop::bluetooth::AvrcpController::GetVolumeStrategy_values strategy =
+          android::sysprop::bluetooth::AvrcpController::GetVolumeStrategy();
+  return strategy !=
+         android::sysprop::bluetooth::AvrcpController::GetVolumeStrategy_values::RELATIVE;
+}
+
+/******************************************************************************
+ *
+ * Function         avrcp_target_absolute_volume_enabled
+ *
+ * Description      Check if absolute volume is enabled for target in config
+ *
+ * Returns          return true if absolute volume is enabled for target
+ *
+ *****************************************************************************/
+bool avrcp_target_absolute_volume_enabled() {
+  return android::sysprop::bluetooth::AvrcpTarget::IsAbsoluteVolumeEnabled();
+}
+
+static const std::array<tAVRC_EVENT, 12> avrc_ctrl_event_map = {
+        AVRC_OPEN_IND_EVT,          // tAVCT_EVENT::CONNECT_CFM
+        AVRC_OPEN_IND_EVT,          // tAVCT_EVENT::CONNECT_IND
+        AVRC_CLOSE_IND_EVT,         // tAVCT_EVENT::DISCONNECT_CFM
+        AVRC_CLOSE_IND_EVT,         // tAVCT_EVENT::DISCONNECT_IND
+        AVRC_CONG_IND_EVT,          // tAVCT_EVENT::CONG_IND
+        AVRC_UNCONG_IND_EVT,        // tAVCT_EVENT::UNCONG_IND
+        AVRC_BROWSE_OPEN_IND_EVT,   // tAVCT_EVENT::BROWSE_CONN_CFM
+        AVRC_BROWSE_OPEN_IND_EVT,   // tAVCT_EVENT::BROWSE_CONN_IND
+        AVRC_BROWSE_CLOSE_IND_EVT,  // tAVCT_EVENT::BROWSE_DISCONN_CFM
+        AVRC_BROWSE_CLOSE_IND_EVT,  // tAVCT_EVENT::BROWSE_DISCONN_IND
+        AVRC_BROWSE_CONG_IND_EVT,   // tAVCT_EVENT::BROWSE_CONG_IND
+        AVRC_BROWSE_UNCONG_IND_EVT  // tAVCT_EVENT::BROWSE_UNCONG_IND
+};
 
 /******************************************************************************
  *
@@ -114,21 +154,25 @@ bool avrcp_absolute_volume_is_enabled() {
  * Returns          Nothing.
  *
  *****************************************************************************/
-static void avrc_ctrl_cback(uint8_t handle, uint8_t event, uint16_t result,
+static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, AvctResult result,
                             const RawAddress* peer_addr) {
-  uint8_t avrc_event;
+  size_t event_idx = static_cast<size_t>(event);
+  if (event_idx >= avrc_ctrl_event_map.size()) {
+    log::warn("Received unknown avct event:{}", event);
+    return;
+  }
+  tAVRC_EVENT avrc_event = avrc_ctrl_event_map[event_idx];
 
-  if (event <= AVRC_MAX_RCV_CTRL_EVT && avrc_cb.ccb[handle].ctrl_cback) {
-    avrc_event = avrc_ctrl_event_map[event];
-    if (event == AVCT_CONNECT_CFM_EVT) {
-      if (result != 0) { /* failed */
+  if (avrc_cb.ccb[handle].ctrl_cback) {
+    if (event == tAVCT_EVENT::CONNECT_CFM) {
+      if (result != kAvctSuccess) { /* failed */
         avrc_event = AVRC_CLOSE_IND_EVT;
       }
     }
     avrc_cb.ccb[handle].ctrl_cback.Run(handle, avrc_event, result, peer_addr);
   }
 
-  if ((event == AVCT_DISCONNECT_CFM_EVT) || (event == AVCT_DISCONNECT_IND_EVT)) {
+  if ((event == tAVCT_EVENT::DISCONNECT_CFM) || (event == tAVCT_EVENT::DISCONNECT_IND)) {
     avrc_flush_cmd_q(handle);
     alarm_free(avrc_cb.ccb_int[handle].tle);
     avrc_cb.ccb_int[handle].tle = NULL;
@@ -170,8 +214,8 @@ static void avrc_process_timeout(void* data) {
 
   /* Notify app */
   if (avrc_cb.ccb[param->handle].ctrl_cback) {
-    avrc_cb.ccb[param->handle].ctrl_cback.Run(param->handle, AVRC_CMD_TIMEOUT_EVT, param->label,
-                                              NULL);
+    avrc_cb.ccb[param->handle].ctrl_cback.Run(param->handle, AVRC_CMD_TIMEOUT_EVT, kAvctResultFail,
+                                              nullptr);
   }
 
   /* If vendor command timed-out, then send next command in the queue */
@@ -203,7 +247,7 @@ void avrc_send_next_vendor_cmd(uint8_t handle) {
                  std::format_ptr(p_next_cmd), handle, next_label);
 
     /* Send the message */
-    if ((AVCT_MsgReq(handle, next_label, AVCT_CMD, p_next_cmd)) == AVCT_SUCCESS) {
+    if ((AVCT_MsgReq(handle, next_label, AVCT_CMD, p_next_cmd)) == kAvctSuccess) {
       /* Start command timer to wait for response */
       avrc_start_cmd_timer(handle, next_label, AVRC_MSG_MASK_IS_VENDOR_CMD);
       return;
@@ -327,7 +371,7 @@ static void avrc_prep_end_frag(uint8_t handle) {
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-static uint16_t avrc_send_continue_frag(uint8_t handle, uint8_t label) {
+static AvctResult avrc_send_continue_frag(uint8_t handle, uint8_t label) {
   tAVRC_FRAG_CB* p_fcb;
   BT_HDR *p_pkt_old, *p_pkt;
   uint8_t *p_old, *p_data;
@@ -758,7 +802,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
           p_data += AVRC_AVC_HDR_SIZE; /* 3 bytes: ctype, subunit*, opcode */
           msg.sub.page = (*p_data++ >> AVRC_SUB_PAGE_SHIFT) & AVRC_SUB_PAGE_MASK;
           xx = 0;
-          while (*p_data != AVRC_CMD_OPRND_PAD && xx < AVRC_SUB_TYPE_LEN) {
+          while (xx < AVRC_SUB_TYPE_LEN && *p_data != AVRC_CMD_OPRND_PAD) {
             msg.sub.subunit_type[xx] = *p_data++ >> AVRC_SUBTYPE_SHIFT;
             if (msg.sub.subunit_type[xx] == AVRC_SUB_PANEL) {
               msg.sub.panel = true;
@@ -826,7 +870,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
           }
         }
         /* If vendor response received, and did not ask for continuation */
-        /* then check queue for addition commands to send */
+        /* then check queue for additional commands to send */
         if ((cr == AVCT_RSP) && (drop_code != 2)) {
           avrc_send_next_vendor_cmd(handle);
         }
@@ -863,7 +907,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
         break;
 
       case AVRC_OP_BROWSE:
-        /* If browse response received, then check queue for addition commands
+        /* If browse response received, then check queue for additional commands
          * to send */
         if (cr == AVCT_RSP) {
           avrc_send_next_vendor_cmd(handle);
@@ -937,8 +981,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
 static BT_HDR* avrc_pass_msg(tAVRC_MSG_PASS* p_msg) {
   log::assert_that(p_msg != NULL, "assert failed: p_msg != NULL");
   log::assert_that(AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + p_msg->pass_len),
-                   "assert failed: AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + "
-                   "p_msg->pass_len)");
+                   "assert failed: AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + p_msg->pass_len)");
 
   BT_HDR* p_cmd = (BT_HDR*)osi_calloc(AVRC_CMD_BUF_SIZE);
   p_cmd->offset = AVCT_MSG_OFFSET;
@@ -979,19 +1022,15 @@ static BT_HDR* avrc_pass_msg(tAVRC_MSG_PASS* p_msg) {
  *
  *****************************************************************************/
 uint16_t AVRC_GetControlProfileVersion() {
-  char volume_disabled[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get("persist.bluetooth.disableabsvol", volume_disabled, "false");
+  uint16_t profile_version = AVRC_REV_1_4;
+  std::string avrcp_version =
+          bluetooth::os::GetSystemProperty(AVRC_CONTROL_VERSION_PROPERTY).value_or(AVRC_1_4_STRING);
 
-  uint16_t profile_version = AVRC_REV_1_3;
-  char avrcp_version[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get(AVRC_CONTROL_VERSION_PROPERTY, avrcp_version,
-                   strncmp(volume_disabled, "true", 4) == 0 ? AVRC_1_3_STRING : AVRC_1_4_STRING);
-
-  if (!strncmp(AVRC_1_6_STRING, avrcp_version, sizeof(AVRC_1_6_STRING))) {
+  if (avrcp_version == AVRC_1_6_STRING) {
     profile_version = AVRC_REV_1_6;
-  } else if (!strncmp(AVRC_1_5_STRING, avrcp_version, sizeof(AVRC_1_5_STRING))) {
+  } else if (avrcp_version == AVRC_1_5_STRING) {
     profile_version = AVRC_REV_1_5;
-  } else if (!strncmp(AVRC_1_4_STRING, avrcp_version, sizeof(AVRC_1_4_STRING))) {
+  } else if (avrcp_version == AVRC_1_4_STRING) {
     profile_version = AVRC_REV_1_4;
   }
 
@@ -1009,19 +1048,21 @@ uint16_t AVRC_GetControlProfileVersion() {
  *****************************************************************************/
 uint16_t AVRC_GetProfileVersion() {
   uint16_t profile_version = AVRC_REV_1_4;
-  char avrcp_version[PROPERTY_VALUE_MAX] = {0};
+  std::string avrcp_version;
 
-  if (!com::android::bluetooth::flags::avrcp_16_default()) {
-    osi_property_get(AVRC_VERSION_PROPERTY, avrcp_version, AVRC_1_5_STRING);
+  if (!com_android_bluetooth_flags_avrcp_16_default()) {
+    avrcp_version =
+            bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_5_STRING);
   } else {
-    osi_property_get(AVRC_VERSION_PROPERTY, avrcp_version, AVRC_1_6_STRING);
+    avrcp_version =
+            bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_6_STRING);
   }
 
-  if (!strncmp(AVRC_1_6_STRING, avrcp_version, sizeof(AVRC_1_6_STRING))) {
+  if (avrcp_version == AVRC_1_6_STRING) {
     profile_version = AVRC_REV_1_6;
-  } else if (!strncmp(AVRC_1_5_STRING, avrcp_version, sizeof(AVRC_1_5_STRING))) {
+  } else if (avrcp_version == AVRC_1_5_STRING) {
     profile_version = AVRC_REV_1_5;
-  } else if (!strncmp(AVRC_1_3_STRING, avrcp_version, sizeof(AVRC_1_3_STRING))) {
+  } else if (avrcp_version == AVRC_1_3_STRING) {
     profile_version = AVRC_REV_1_3;
   }
 
@@ -1076,7 +1117,7 @@ uint16_t AVRC_GetProfileVersion() {
  *                  the connection.
  *
  *****************************************************************************/
-uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr) {
+AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr) {
   tAVCT_CC cc = {
           .p_ctrl_cback = avrc_ctrl_cback,         /* Control callback */
           .p_msg_cback = avrc_msg_cback,           /* Message callback */
@@ -1085,8 +1126,8 @@ uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& pe
           .control = p_ccb->control,               /* Control role (Control/Target) */
   };
 
-  uint16_t status = AVCT_CreateConn(p_handle, &cc, peer_addr);
-  if (status == AVCT_SUCCESS) {
+  AvctResult status = AVCT_CreateConn(p_handle, &cc, peer_addr);
+  if (status == kAvctSuccess) {
     avrc_cb.ccb[*p_handle] = *p_ccb;
     memset(&avrc_cb.ccb_int[*p_handle], 0, sizeof(tAVRC_CONN_INT_CB));
     memset(&avrc_cb.fcb[*p_handle], 0, sizeof(tAVRC_FRAG_CB));
@@ -1118,7 +1159,7 @@ uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& pe
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_Close(uint8_t handle) {
+AvctResult AVRC_Close(uint8_t handle) {
   log::verbose("handle:{}", handle);
   avrc_flush_cmd_q(handle);
   return AVCT_RemoveConn(handle);
@@ -1138,7 +1179,7 @@ uint16_t AVRC_Close(uint8_t handle) {
  *                  the connection.
  *
  *****************************************************************************/
-uint16_t AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) {
+AvctResult AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) {
   return AVCT_CreateBrowse(handle, conn_role);
 }
 
@@ -1154,7 +1195,7 @@ uint16_t AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) {
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); }
+AvctResult AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); }
 
 /******************************************************************************
  *
@@ -1176,15 +1217,15 @@ uint16_t AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); }
  *
  *****************************************************************************/
 /* legacy and new avrcp send the different packet format for VENDOR op */
-uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
-                     bool is_new_avrcp) {
+AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
+                       bool is_new_avrcp) {
   uint8_t* p_data;
   uint8_t cr = AVCT_CMD;
   bool chk_frag = true;
   uint8_t* p_start = NULL;
   tAVRC_FRAG_CB* p_fcb;
   uint16_t len;
-  uint16_t status;
+  AvctResult status;
   uint8_t msg_mask = 0;
   uint16_t peer_mtu;
 
@@ -1193,10 +1234,6 @@ uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt
   }
 
   log::verbose("handle = {} label = {} ctype = {} len = {}", handle, label, ctype, p_pkt->len);
-  /* Handle for AVRCP fragment */
-  if (btif_av_src_sink_coexist_enabled()) {
-    is_new_avrcp = osi_property_get_bool("bluetooth.profile.avrcp.target.enabled", false);
-  }
   if (ctype >= AVRC_RSP_NOT_IMPL) {
     cr = AVCT_RSP;
   }
@@ -1328,7 +1365,7 @@ uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt
 
   /* Send the message */
   status = AVCT_MsgReq(handle, label, cr, p_pkt);
-  if ((status == AVCT_SUCCESS) && (cr == AVCT_CMD)) {
+  if ((status == kAvctSuccess) && (cr == AVCT_CMD)) {
     /* If a command was successfully sent, indicate that a response is pending
      */
     avrc_cb.ccb_int[handle].flags |= AVRC_CB_FLAGS_RSP_PENDING;
@@ -1363,9 +1400,9 @@ uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
+AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   BT_HDR* p_buf;
-  uint16_t status = AVRC_NO_RESOURCES;
+  AvctResult status = kAvctNoResources;
   if (!p_msg) {
     return AVRC_BAD_PARAM;
   }
@@ -1374,7 +1411,7 @@ uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   p_buf = avrc_pass_msg(p_msg);
   if (p_buf) {
     status = AVCT_MsgReq(handle, label, AVCT_CMD, p_buf);
-    if (status == AVCT_SUCCESS) {
+    if (status == kAvctSuccess) {
       /* Start command timer to wait for response */
       avrc_start_cmd_timer(handle, label, 0);
     }
@@ -1408,7 +1445,7 @@ uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
  *                  AVRC_BAD_HANDLE if handle is invalid.
  *
  *****************************************************************************/
-uint16_t AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
+AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   BT_HDR* p_buf;
   if (!p_msg) {
     return AVRC_BAD_PARAM;
@@ -1456,11 +1493,11 @@ void AVRC_SaveControllerVersion(const RawAddress& bdaddr, uint16_t new_version) 
   }
 }
 
-void AVRC_UpdateCcb(RawAddress* addr, uint32_t company_id) {
+void AVRC_UpdateCcb(RawAddress addr, uint32_t company_id) {
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++) {
     log::info("handle:{}, update cback:0x{:0x}", i, company_id);
     if (avrc_cb.ccb[i].company_id == company_id) {
-      avrc_cb.ccb[i].ctrl_cback.Run(i, AVRC_CLOSE_IND_EVT, 0, addr);
+      avrc_cb.ccb[i].ctrl_cback.Run(i, AVRC_CLOSE_IND_EVT, kAvctSuccess, &addr);
     }
   }
 }

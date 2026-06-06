@@ -18,13 +18,13 @@ package com.android.bluetooth.avrcpcontroller;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link BipEncoding}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BipEncodingTest {
 
     private static void testParse(
@@ -131,26 +131,6 @@ public class BipEncodingTest {
         assertThat(encoding.getProprietaryEncodingId()).isEqualTo("");
         assertThat(encoding.toString()).isEqualTo("USR-");
         assertThat(encoding.isAndroidSupported()).isFalse();
-    }
-
-    @Test(expected = ParseException.class)
-    public void testParseInvalidName_throwsException() {
-        testParse("JIF", BipEncoding.UNKNOWN, "UNKNOWN", null, false);
-    }
-
-    @Test(expected = ParseException.class)
-    public void testParseInvalidUsrEncoding_throwsException() {
-        testParse("USR", BipEncoding.UNKNOWN, "UNKNOWN", null, false);
-    }
-
-    @Test(expected = ParseException.class)
-    public void testParseNullString() {
-        testParse(null, BipEncoding.UNKNOWN, "UNKNOWN", null, false);
-    }
-
-    @Test(expected = ParseException.class)
-    public void testParseEmptyString() {
-        testParse("", BipEncoding.UNKNOWN, "UNKNOWN", null, false);
     }
 
     @Test(expected = IllegalArgumentException.class)

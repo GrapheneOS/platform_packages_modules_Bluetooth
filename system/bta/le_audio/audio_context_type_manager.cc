@@ -17,13 +17,13 @@
 #include "audio_context_type_manager.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/types/string_helpers.h>
 #include <hardware/bluetooth.h>
 
 #include <mutex>
 #include <utility>
 #include <vector>
 
-#include "common/strings.h"
 #include "le_audio_utils.h"
 
 using bluetooth::common::ToString;
@@ -63,6 +63,7 @@ public:
 
     if (encoding_metadata.empty()) {
       log::verbose("Clear encoding metadata");
+      updateVoipState();
       return;
     }
 
@@ -73,9 +74,9 @@ public:
         continue;
       }
 
-      log::info("usage={}({}), content_type={}({}), gain={:f}, tag:{}", usageToString(track.usage),
-                track.usage, contentTypeToString(track.content_type), track.content_type,
-                track.gain, entry.tags);
+      log::info("usage={}({}), content_type={}({}), gain={:f}, tag:{}",
+                   usageToString(track.usage), track.usage, contentTypeToString(track.content_type),
+                   track.content_type, track.gain, entry.tags);
 
       auto context_type = AudioContentToLeAudioContext(track.content_type, track.usage);
       if (isMetadataTagPresent(entry.tags, "VX_AOSP_SAMPLESOUND")) {
@@ -87,7 +88,7 @@ public:
       if (bluetooth::le_audio::types::kLeAudioContextAllBidir.test(context_type)) {
         /* Some of the bidirectional context needs to be allowed also by Audio Framework */
         if (!isBidirectionalControlledByAudioFramework(context_type) ||
-            isMetadataTagPresent(entry.tags, "VX_AOSP_bidirectional")) {
+            isMetadataTagPresent(entry.tags, "VX_AOSP_BIDIRECTIONAL")) {
           local_encoding_contexts_types_.sink.set(context_type);
         }
       }
@@ -147,6 +148,9 @@ public:
 
       local_decoding_context_types_.set(track_context);
     }
+    if (com_android_bluetooth_flags_leaudio_game_detector()) {
+      updateVoipState();
+    }
     printCurrentState("SetDecodingSession:");
   }
 
@@ -159,18 +163,37 @@ public:
   }
 
   void SetInCall(bool in_call) {
-    log::info("{}", in_call);
-    inCallState = in_call;
+    log::verbose("{}", in_call);
+    in_call_ = in_call;
     printCurrentState("SetInCall");
   }
 
-  bool IsInCall(void) { return inCallState; }
-  bool IsInVoip(void) { return inVoipState; }
+  bool IsInCall(void) { return in_call_; }
+  bool IsInVoip(void) { return in_voip_; }
+  bool IsInGame(void) { return in_game_; }
+  bool IsGameInBackground(void) override { return in_game_background_; }
 
-  bool IsAnyMetadataSet(void) {
-    log::info("");
-    return !(local_decoding_context_types_.none() && local_encoding_contexts_types_.sink.none() &&
-             local_encoding_contexts_types_.source.none());
+  void SetInGame(bool in_game, bool is_background) override {
+    log::verbose("in_game: {}, is_background: {}", in_game, is_background);
+    in_game_ = in_game;
+    in_game_background_ = is_background;
+    printCurrentState("SetInGame");
+  }
+
+  bool IsAnyMetadataSet(
+          uint8_t local_directions = bluetooth::le_audio::types::kLeAudioDirectionBoth) {
+    log::verbose("local_directions: {:#x}", local_directions);
+
+    if (local_directions == bluetooth::le_audio::types::kLeAudioDirectionBoth) {
+      return !(local_decoding_context_types_.none() && local_encoding_contexts_types_.sink.none() &&
+               local_encoding_contexts_types_.source.none());
+    }
+
+    if (local_directions == bluetooth::le_audio::types::kLeAudioDirectionSink) {
+      return !(local_decoding_context_types_.none() && local_encoding_contexts_types_.sink.none());
+    }
+
+    return !local_encoding_contexts_types_.source.none();
   }
 
   BidirectionalPair<bool> GetDirectionsForGivenContext(LeAudioContextType context_type,
@@ -196,8 +219,7 @@ public:
             group->GetAllSupportedSingleDirectionOnlyContextTypes(kLeAudioDirectionSource);
     log::debug(
             "context_type: {} -> remote_sink_only_context_types : {}, "
-            "remote_source_only_context_types {} "
-            "bidirectional_context {}",
+            "remote_source_only_context_types {} bidirectional_context {}",
             ToString(context_type), ToString(remote_sink_only_context_types),
             ToString(remote_source_only_context_types), ToString(bidirectional_context));
 
@@ -243,10 +265,11 @@ public:
     }
 
     log::info(
-            "inCallState: {}, local_encoding_contexts_types_.source: {}, "
-            "local_encoding_contexts_types_.sink: {}, "
+            "IsInCall: {}, IsInVoip: {}, IsInGame: {}, IsGameInBackground: {}, "
+            "local_encoding_contexts_types_.source: {}, local_encoding_contexts_types_.sink: {}, "
             "local_decoding_context_types_: {}, remote_directions: {}",
-            inCallState, ToString(local_encoding_contexts_types_.source),
+            IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
+            ToString(local_encoding_contexts_types_.source),
             ToString(local_encoding_contexts_types_.sink), ToString(local_decoding_context_types_),
             ToString(remote_directions));
 
@@ -266,9 +289,9 @@ public:
       }
     }
 
-    /* If there is no metadata set but call is happening, we can move forward. Othwerise lets return
-     * here.*/
-    if (!IsAnyMetadataSet() && !IsInCall()) {
+    /* If there is no metadata set but call or game is happening, we can move forward. Othwerise
+     * lets return here.*/
+    if (!IsAnyMetadataSet() && !IsInCall() && !IsInGame()) {
       log::error(
               "Called for group_id: {}, when HAL did not set any metadata. using Unspecified only "
               "for SINK",
@@ -279,15 +302,55 @@ public:
     }
 
     LeAudioContextType configuration_context_type = LeAudioContextType::UNINITIALIZED;
-    auto conversational_context_if_needed = AudioContexts();
+    BidirectionalPair<AudioContexts> additional_local_contexts_based_on_states = {AudioContexts(),
+                                                                                  AudioContexts()};
+    if (IsInGame()) {
+      bool add_game_context =
+              group->IsGmapEnabled() && com_android_bluetooth_flags_leaudio_game_handling_fixes();
+
+      if (in_game_background_ && group->IsIsoParameterUpdateSupported()) {
+        log::info(
+                "Game is in background and iso parameter update supported, skip adding Game Mode");
+      } else if (copy_local_encoding_ctxs.source.none() && copy_local_decoding_ctxs.none()) {
+        log::info(
+                "Adding game Mode to remote Sink as Audio Hal doesn't specify metadata during "
+                "the game mode");
+        copy_local_encoding_ctxs.source.set(LeAudioContextType::GAME);
+        additional_local_contexts_based_on_states.source.set(LeAudioContextType::GAME);
+        if (add_game_context) {
+          log::debug("For GMAP enabled devices, add also GAME to the backchannel");
+          /* For GMAP devices, ASE Source will stay in QoS Configured as long as Decoding Session
+           *  is not opened, therefore, let's assume voice back channel to be used.*/
+          copy_local_decoding_ctxs.set(LeAudioContextType::GAME);
+          additional_local_contexts_based_on_states.sink.set(LeAudioContextType::GAME);
+        }
+      } else {
+        if (copy_local_encoding_ctxs.source.any() || add_game_context) {
+          log::info("Adding game Mode to remote Sink");
+          copy_local_encoding_ctxs.source.set(LeAudioContextType::GAME);
+          additional_local_contexts_based_on_states.source.set(LeAudioContextType::GAME);
+        }
+
+        if (copy_local_decoding_ctxs.any() || add_game_context) {
+          log::info("Adding game Mode to remote Source");
+          copy_local_decoding_ctxs.set(LeAudioContextType::GAME);
+          additional_local_contexts_based_on_states.sink.set(LeAudioContextType::GAME);
+        }
+      }
+    }
+
     if (IsInCall() || IsInVoip()) {
-      conversational_context_if_needed.set(LeAudioContextType::CONVERSATIONAL);
+      additional_local_contexts_based_on_states.sink.set(LeAudioContextType::CONVERSATIONAL);
+      additional_local_contexts_based_on_states.source.set(LeAudioContextType::CONVERSATIONAL);
+
       if (!(group->IsGmapEnabled() &&
             copy_local_encoding_ctxs.source.test(LeAudioContextType::GAME))) {
         configuration_context_type = LeAudioContextType::CONVERSATIONAL;
       }
-      log::info("Adding {}, isInCall: {}, inInVoip: {}", ToString(conversational_context_if_needed),
-                IsInCall(), IsInVoip());
+
+      log::info("Adding local sink: {} source: {}, IsInCall: {}, IsInVoip: {}",
+                ToString(additional_local_contexts_based_on_states.sink),
+                ToString(additional_local_contexts_based_on_states.source), IsInCall(), IsInVoip());
     }
 
     BidirectionalPair<AudioContexts> remote_supported_contexts;
@@ -309,7 +372,7 @@ public:
     auto bidirectional_context = group->GetAllSupportedBidirectionalContextTypes();
     auto used_bidirectional_on_encoding =
             bidirectional_context &
-            (copy_local_encoding_ctxs.sink | conversational_context_if_needed);
+            (copy_local_encoding_ctxs.sink | additional_local_contexts_based_on_states.sink);
 
     /* If decoding session is started, let's check if we should replace LIVE context with another
      * one. This can happen, because metadata on the decoding sessions are limited and we need to do
@@ -343,10 +406,10 @@ public:
     /* Let's calculate expected contex types. Note, that here Local Source becomes Remote Sink  */
     expected_remote_context_types.sink &=
             (local_encoding_contexts_types_.source | adjusted_dec_context_types |
-             conversational_context_if_needed);
+             additional_local_contexts_based_on_states.source);
     expected_remote_context_types.source &=
             (local_encoding_contexts_types_.sink | adjusted_dec_context_types |
-             conversational_context_if_needed);
+             additional_local_contexts_based_on_states.sink);
 
     /* Let's check if we should replace unsupported context with UNSPECIFIED. */
     if (expected_remote_context_types.sink.none()) {
@@ -360,7 +423,7 @@ public:
     if (expected_remote_context_types.source.none() && copy_local_decoding_ctxs.any() &&
         remote_available_contexts.source.test(LeAudioContextType::UNSPECIFIED)) {
       auto decoding = local_encoding_contexts_types_.sink | adjusted_dec_context_types |
-                      conversational_context_if_needed;
+                      additional_local_contexts_based_on_states.sink;
       if (decoding.any() && !remote_supported_contexts.source.test_any(decoding)) {
         expected_remote_context_types.source.set(LeAudioContextType::UNSPECIFIED);
       }
@@ -382,10 +445,12 @@ public:
     std::stringstream stream;
 
     stream << std::format(
-            "AudioContextTypeManager: \n inCallState: {}, inVoipState: {}\n, "
-            "local_encoding_contexts_types_.source: {}, local_encoding_contexts_types_.sink: {}\n, "
-            "local_decoding_context_types_(sink): {} \n",
-            inCallState, inVoipState, ToString(local_encoding_contexts_types_.source),
+            "AudioContextTypeManager:\n IsInCall: {}, IsInVoip: {}, IsInGame: {}, "
+            "IsGameInBackground: {}\n "
+            "local_encoding_contexts_types_.source: {}\n local_encoding_contexts_types_.sink: {}\n "
+            "local_decoding_context_types_(sink): {}\n",
+            IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
+            ToString(local_encoding_contexts_types_.source),
             ToString(local_encoding_contexts_types_.sink), ToString(local_decoding_context_types_));
     dprintf(fd, "%s\n", stream.str().c_str());
   }
@@ -406,8 +471,11 @@ private:
               LeAudioContextType::SOUNDEFFECTS,
       };
 
+      log::debug("gmap_available: {}, in_game_: {}, (background: {}), in_voip_: {}", gmap_available,
+                 in_game_, in_game_background_, in_voip_);
+
       // Prioritize GMAP if available
-      if (gmap_available) {
+      if (gmap_available || (in_game_ && in_voip_)) {
         context_priority_list.push_front(LeAudioContextType::GAME);
       }
 
@@ -423,23 +491,25 @@ private:
   }
 
   void updateVoipState(void) {
-    constexpr AudioContexts possible_voip_contexts =
+    constexpr AudioContexts possible_voip_contexts_on_encoding =
             LeAudioContextType::RINGTONE | LeAudioContextType::CONVERSATIONAL;
-    if (local_encoding_contexts_types_.source.test_any(possible_voip_contexts)) {
-      if (!inCallState) {
+    if (local_encoding_contexts_types_.source.test_any(possible_voip_contexts_on_encoding) ||
+        local_decoding_context_types_.test(LeAudioContextType::CONVERSATIONAL)) {
+      if (!in_call_) {
         /* Consider VOIP call */
-        inVoipState = true;
+        in_voip_ = true;
       }
-    } else if (inVoipState) {
-      inVoipState = false;
+    } else if (in_voip_) {
+      in_voip_ = false;
     }
   }
   void printCurrentState(std::string prefix) {
     log::info(
-            "{}: inCallState: {}, inVoipState: {}, local_encoding_contexts_types_.source: {}, "
-            "local_encoding_contexts_types_.sink: {}, "
-            "local_decoding_context_types_(sink): {}",
-            prefix, inCallState, inVoipState, ToString(local_encoding_contexts_types_.source),
+            "{}: IsInCall: {}, IsInVoip: {}, IsInGame: {}, IsGameInBackground: {}, "
+            "local_encoding_contexts_types_.source: {}, "
+            "local_encoding_contexts_types_.sink: {}, local_decoding_context_types_(sink): {}",
+            prefix, IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
+            ToString(local_encoding_contexts_types_.source),
             ToString(local_encoding_contexts_types_.sink), ToString(local_decoding_context_types_));
   }
 
@@ -463,8 +533,10 @@ private:
   /* local_decoding_context_types_ -> audio context type based on the decoding session metadata */
   AudioContexts local_decoding_context_types_;
 
-  bool inCallState = false;
-  bool inVoipState = false;
+  bool in_call_ = false;
+  bool in_voip_ = false;
+  bool in_game_ = false;
+  bool in_game_background_ = false;
 };
 }  // namespace
 

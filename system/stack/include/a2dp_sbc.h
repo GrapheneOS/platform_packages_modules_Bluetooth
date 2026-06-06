@@ -24,10 +24,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "a2dp_codec_api.h"
-#include "a2dp_sbc_constants.h"
-#include "avdt_api.h"
 #include "internal_include/bt_target.h"
+#include "stack/include/a2dp_codec_api.h"
+#include "stack/include/a2dp_sbc_constants.h"
+#include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
 
 class A2dpCodecConfigSbcBase : public A2dpCodecConfig {
@@ -39,6 +39,7 @@ protected:
   tA2DP_STATUS setCodecConfig(const uint8_t* p_peer_codec_info, bool is_capability,
                               uint8_t* p_result_codec_config) override;
   bool setPeerCodecCapabilities(const uint8_t* p_peer_codec_capabilities) override;
+  int getTrackBitRate() const override;
 
 private:
   bool is_source_;  // True if local is Source
@@ -82,9 +83,6 @@ tA2DP_STATUS A2DP_IsSinkCodecSupportedSbc(const uint8_t* p_codec_info);
 // The initialized state with the codec capabilities is stored in
 // |p_codec_info|.
 void A2DP_InitDefaultCodecSbc(uint8_t* p_codec_info);
-
-// Gets the A2DP SBC codec name for a given |p_codec_info|.
-const char* A2DP_CodecNameSbc(const uint8_t* p_codec_info);
 
 // Checks whether two A2DP SBC codecs |p_codec_info_a| and |p_codec_info_b|
 // have the same type.
@@ -204,28 +202,6 @@ const tA2DP_ENCODER_INTERFACE* A2DP_GetEncoderInterfaceSbc(const uint8_t* p_code
 // supported, otherwise NULL.
 const tA2DP_DECODER_INTERFACE* A2DP_GetDecoderInterfaceSbc(const uint8_t* p_codec_info);
 
-// Adjusts the A2DP SBC codec, based on local support and Bluetooth
-// specification.
-// |p_codec_info| contains the codec information to adjust.
-// Returns true if |p_codec_info| is valid and supported, otherwise false.
-bool A2DP_AdjustCodecSbc(uint8_t* p_codec_info);
-
-// Gets the A2DP SBC Source codec index for a given |p_codec_info|.
-// Returns the corresponding |btav_a2dp_codec_index_t| on success,
-// otherwise |BTAV_A2DP_CODEC_INDEX_MAX|.
-btav_a2dp_codec_index_t A2DP_SourceCodecIndexSbc(const uint8_t* p_codec_info);
-
-// Gets the A2DP SBC Sink codec index for a given |p_codec_info|.
-// Returns the corresponding |btav_a2dp_codec_index_t| on success,
-// otherwise |BTAV_A2DP_CODEC_INDEX_MAX|.
-btav_a2dp_codec_index_t A2DP_SinkCodecIndexSbc(const uint8_t* p_codec_info);
-
-// Gets the A2DP SBC Source codec name.
-const char* A2DP_CodecIndexStrSbc(void);
-
-// Gets the A2DP SBC Sink codec name.
-const char* A2DP_CodecIndexStrSbcSink(void);
-
 // Initializes A2DP SBC Source codec information into |AvdtpSepConfig|
 // configuration entry pointed by |p_cfg|.
 bool A2DP_InitCodecConfigSbc(AvdtpSepConfig* p_cfg);
@@ -233,9 +209,5 @@ bool A2DP_InitCodecConfigSbc(AvdtpSepConfig* p_cfg);
 // Initializes A2DP SBC Sink codec information into |AvdtpSepConfig|
 // configuration entry pointed by |p_cfg|.
 bool A2DP_InitCodecConfigSbcSink(AvdtpSepConfig* p_cfg);
-
-// Get SBC bitrate
-// Returns |uint32_t| bitrate value in bits per second
-uint32_t A2DP_GetBitrateSbc();
 
 #endif  // A2DP_SBC_H

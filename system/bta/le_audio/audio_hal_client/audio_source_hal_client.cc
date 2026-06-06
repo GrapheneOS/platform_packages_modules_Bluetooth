@@ -25,7 +25,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -38,11 +37,11 @@
 #include "audio/asrc/asrc_resampler.h"
 #include "audio_hal_client.h"
 #include "audio_hal_interface/le_audio_software.h"
+#include "bt_status.h"
 #include "bta/le_audio/codec_manager.h"
 #include "common/message_loop_thread.h"
 #include "common/repeating_timer.h"
 #include "common/time_util.h"
-#include "hardware/bluetooth.h"
 #include "le_audio/broadcaster/broadcaster_types.h"
 #include "le_audio/le_audio_types.h"
 #include "osi/include/wakelock.h"
@@ -127,15 +126,20 @@ public:
   std::mutex audioSourceCallbacksMutex_;
   std::unique_ptr<bluetooth::audio::asrc::SourceAudioHalAsrc> asrc_;
 
+  // Member variables should appear before the WeakPtrFactory, to ensure
+  // that any WeakPtrs are invalidated before its members
+  // variable's destructors are executed, rendering them invalid.
   base::WeakPtrFactory<SourceImpl> weak_factory_{this};
 };
 
 bool SourceImpl::Acquire() {
   auto sink_stream_cb = bluetooth::audio::le_audio::StreamCallbacks{
-          .on_resume_ = std::bind(&SourceImpl::OnResumeReq, this, std::placeholders::_1),
-          .on_suspend_ = std::bind(&SourceImpl::OnSuspendReq, this),
-          .on_metadata_update_ = std::bind(&SourceImpl::OnMetadataUpdateReq, this,
-                                           std::placeholders::_1, std::placeholders::_2),
+          .on_resume_ = [this](bool v) { return OnResumeReq(v); },
+          .on_suspend_ = [this]() { return OnSuspendReq(); },
+          .on_metadata_update_ =
+                  [this](const source_metadata_v7_t& v, DsaMode latency_mode) {
+                    return OnMetadataUpdateReq(v, latency_mode);
+                  },
           .on_sink_metadata_update_ =
                   [](const sink_metadata_v7_t& /*sink_metadata*/) {
                     // TODO: update microphone configuration based on sink metadata
@@ -157,7 +161,7 @@ bool SourceImpl::Acquire() {
     return false;
   }
 
-  log::info("");
+  log::debug("");
   le_audio_sink_hal_state_ = HAL_STOPPED;
   return this->InitAudioSinkThread();
 }
@@ -168,7 +172,7 @@ void SourceImpl::Release() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   worker_thread_->ShutDown();
 
   if (halSinkInterface_) {
@@ -197,10 +201,10 @@ bool SourceImpl::OnResumeReq(bool /*start_media_task*/) {
     log::error("audioSourceCallbacks_ not set");
     return false;
   }
-  bt_status_t status =
+  BtStatus status =
           do_in_main_thread(base::BindOnce(&LeAudioSourceAudioHalClient::Callbacks::OnAudioResume,
                                            audioSourceCallbacks_->weak_factory_.GetWeakPtr()));
-  if (status == BT_STATUS_SUCCESS) {
+  if (status) {
     return true;
   }
 
@@ -263,8 +267,7 @@ bool SourceImpl::InitAudioSinkThread() {
 }
 
 void SourceImpl::StartAudioTicks() {
-  if (!com::android::bluetooth::flags::ref_counted_native_wakelock() ||
-      !audio_timer_.IsScheduled()) {
+  if (!audio_timer_.IsScheduled()) {
     wakelock_acquire();
   }
   asrc_ = std::make_unique<bluetooth::audio::asrc::SourceAudioHalAsrc>(
@@ -277,8 +280,7 @@ void SourceImpl::StartAudioTicks() {
 }
 
 void SourceImpl::StopAudioTicks() {
-  if (!com::android::bluetooth::flags::ref_counted_native_wakelock() ||
-      audio_timer_.IsScheduled()) {
+  if (audio_timer_.IsScheduled()) {
     audio_timer_.CancelAndWait();
     asrc_.reset(nullptr);
     wakelock_release();
@@ -297,10 +299,10 @@ bool SourceImpl::OnSuspendReq() {
     return false;
   }
 
-  bt_status_t status =
+  BtStatus status =
           do_in_main_thread(base::BindOnce(&LeAudioSourceAudioHalClient::Callbacks::OnAudioSuspend,
                                            audioSourceCallbacks_->weak_factory_.GetWeakPtr()));
-  if (status == BT_STATUS_SUCCESS) {
+  if (status) {
     return true;
   }
 
@@ -322,10 +324,10 @@ bool SourceImpl::OnMetadataUpdateReq(const source_metadata_v7_t& source_metadata
             source_metadata.tracks, source_metadata.tracks + source_metadata.track_count);
   }
 
-  bt_status_t status = do_in_main_thread(base::BindOnce(
+  BtStatus status = do_in_main_thread(base::BindOnce(
           &LeAudioSourceAudioHalClient::Callbacks::OnAudioMetadataUpdate,
           audioSourceCallbacks_->weak_factory_.GetWeakPtr(), std::move(metadata), dsa_mode));
-  if (status == BT_STATUS_SUCCESS) {
+  if (status) {
     return true;
   }
 
@@ -345,7 +347,7 @@ bool SourceImpl::Start(const LeAudioCodecConfiguration& codec_configuration,
     return false;
   }
 
-  log::info("bit rate: {}, num channels: {}, sample rate: {}, data interval: {}",
+  log::debug("bit rate: {}, num channels: {}, sample rate: {}, data interval: {}",
             codec_configuration.bits_per_sample, codec_configuration.num_channels,
             codec_configuration.sample_rate, codec_configuration.data_interval_us);
 
@@ -380,7 +382,7 @@ void SourceImpl::Stop() {
     return;
   }
 
-  log::info("");
+  log::debug("");
 
   halSinkInterface_->StopSession();
   le_audio_sink_hal_state_ = HAL_STOPPED;
@@ -400,7 +402,7 @@ void SourceImpl::ConfirmStreamingRequest() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->ConfirmStreamingRequest();
 
   if (CodecManager::GetInstance()->GetCodecLocation() != types::CodecLocation::HOST) {
@@ -417,7 +419,7 @@ void SourceImpl::SuspendedForReconfiguration() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->SuspendedForReconfiguration();
 }
 
@@ -427,7 +429,7 @@ void SourceImpl::ReconfigurationComplete() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->ReconfigurationComplete();
 }
 
@@ -437,7 +439,7 @@ void SourceImpl::StreamSuspended() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->StreamSuspended();
 }
 
@@ -447,7 +449,7 @@ void SourceImpl::CancelStreamingRequest() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->CancelStreamingRequest();
 }
 
@@ -458,7 +460,7 @@ void SourceImpl::SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCod
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->SetCodecPriority(codecId, priority);
 }
 
@@ -468,7 +470,7 @@ void SourceImpl::UpdateRemoteDelay(uint16_t remote_delay_ms) {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->SetRemoteDelay(remote_delay_ms);
 }
 
@@ -478,7 +480,7 @@ void SourceImpl::UpdateAudioConfigToHal(const ::bluetooth::le_audio::stream_conf
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->UpdateAudioConfigToHal(config);
 }
 
@@ -490,7 +492,7 @@ std::optional<broadcaster::BroadcastConfiguration> SourceImpl::GetBroadcastConfi
     return std::nullopt;
   }
 
-  log::info("");
+  log::debug("");
   return halSinkInterface_->GetBroadcastConfig(subgroup_quality, pacs);
 }
 
@@ -501,7 +503,7 @@ std::optional<::bluetooth::le_audio::types::AudioSetConfiguration> SourceImpl::G
     return std::nullopt;
   }
 
-  log::info("");
+  log::debug("");
   return halSinkInterface_->GetUnicastConfig(requirements);
 }
 
@@ -512,7 +514,7 @@ void SourceImpl::UpdateBroadcastAudioConfigToHal(
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSinkInterface_->UpdateBroadcastAudioConfigToHal(config);
 }
 }  // namespace
@@ -525,7 +527,7 @@ std::unique_ptr<LeAudioSourceAudioHalClient> LeAudioSourceAudioHalClient::Acquir
     return nullptr;
   }
 
-  log::info("");
+  log::debug("");
   return std::move(impl);
 }
 
@@ -537,7 +539,7 @@ std::unique_ptr<LeAudioSourceAudioHalClient> LeAudioSourceAudioHalClient::Acquir
     return nullptr;
   }
 
-  log::info("");
+  log::debug("");
   return std::move(impl);
 }
 

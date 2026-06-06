@@ -281,7 +281,7 @@ void ParentDef::GenMembers(std::ostream& s) const {
   // Add the parameter list.
   for (const auto& field : fields_) {
     if (field->GenBuilderMember(s)) {
-      s << "_{};";
+      s << "_{};\n";
     }
   }
 }
@@ -366,7 +366,7 @@ void ParentDef::GenSize(std::ostream& s) const {
   auto size_if_static = HeaderAndFooterSizeIfStatic();
 
   if (size_if_static.empty()) {
-    s << "size_t BitsOfHeaderAndFooter() const {";
+    s << "size_t BitsOfHeaderAndFooter() const {\n";
     s << "return 0";
     if (parent_ != nullptr) {
       if (parent_->GetDefinitionType() == Type::PACKET) {
@@ -401,27 +401,26 @@ void ParentDef::GenSize(std::ostream& s) const {
         s << " + " << field->GetBuilderSize();
       }
     }
-    s << ";";
-    s << "}\n\n";
+    s << ";\n}\n\n";
   }
 
   if (fields_.HasPayload()) {
-    s << "size_t GetPayloadSize() const {";
-    s << "if (payload_ != nullptr) {return payload_->size();}";
+    s << "size_t GetPayloadSize() const {\n";
+    s << "if (payload_ != nullptr) { return payload_->size(); }";
 
     s << "else { return size() - ";
 
     if (size_if_static.empty()) {
-      s << "(BitsOfHeaderAndFooter()) / 8;}";
+      s << "(BitsOfHeaderAndFooter()) / 8; }";
     } else {
-      s << size_if_static.bits() / 8 << ";}";
+      s << size_if_static.bits() / 8 << "; }";
     }
 
-    s << ";}\n\n";
+    s << ";\n}\n\n";
   }
 
   s << "public:";
-  s << "virtual size_t size() const override {";
+  s << "virtual size_t size() const override {\n";
 
   if (size_if_static.empty()) {
     s << "return (BitsOfHeaderAndFooter() / 8)";
@@ -441,7 +440,7 @@ void ParentDef::GenSize(std::ostream& s) const {
       }
     }
   }
-  s << ";}";
+  s << ";\n}";
 }
 
 void ParentDef::GenSerialize(std::ostream& s) const {
@@ -453,13 +452,13 @@ void ParentDef::GenSerialize(std::ostream& s) const {
   if (parent_ != nullptr || header_fields.size() != 0) {
     s << " i ";
   }
-  s << ") const {";
+  s << ") const {\n";
 
   if (parent_ != nullptr) {
     if (parent_->GetDefinitionType() == Type::PACKET) {
-      s << parent_->name_ << "Builder::SerializeHeader(i);";
+      s << parent_->name_ << "Builder::SerializeHeader(i);\n";
     } else {
-      s << parent_->name_ << "::SerializeHeader(i);";
+      s << parent_->name_ << "::SerializeHeader(i);\n";
     }
   }
 
@@ -482,70 +481,57 @@ void ParentDef::GenSerialize(std::ostream& s) const {
         ERROR(field) << __func__ << ": Can't find sized field named " << field_name;
       }
       if (sized_field->GetFieldType() == PayloadField::kFieldType) {
-        s << "size_t payload_bytes = GetPayloadSize();";
+        s << "size_t payload_bytes = GetPayloadSize();\n";
         std::string modifier = ((PayloadField*)sized_field)->size_modifier_;
         if (modifier != "") {
-          s << "payload_bytes = payload_bytes + " << modifier.substr(1) << ";";
+          s << "payload_bytes = payload_bytes + " << modifier.substr(1) << ";\n";
         }
         s << "ASSERT(payload_bytes < (static_cast<size_t>(1) << " << field->GetSize().bits()
-          << "));";
+          << "));\n";
         s << "insert(static_cast<" << field->GetDataType() << ">(payload_bytes), i,"
-          << field->GetSize().bits() << ");";
+          << field->GetSize().bits() << ");\n";
       } else if (sized_field->GetFieldType() == BodyField::kFieldType) {
-        s << field->GetName() << "_extracted_ = 0;";
-        s << "size_t local_size = " << name_ << "::size();";
+        s << field->GetName() << "_extracted_ = 0;\n";
+        s << "size_t local_size = " << name_ << "::size();\n";
 
         s << "ASSERT((size() - local_size) < (static_cast<size_t>(1) << " << field->GetSize().bits()
-          << "));";
+          << "));\n";
         s << "insert(static_cast<" << field->GetDataType() << ">(size() - local_size), i,"
-          << field->GetSize().bits() << ");";
+          << field->GetSize().bits() << ");\n";
       } else {
         if (sized_field->GetFieldType() != VectorField::kFieldType) {
           ERROR(field) << __func__ << ": Unhandled sized field type for " << field_name;
         }
         const auto& vector_name = field_name + "_";
         const VectorField* vector = (VectorField*)sized_field;
-        s << "size_t " << vector_name + "bytes = 0;";
+        s << "size_t " << vector_name + "bytes = 0;\n";
         if (vector->element_size_.empty() || vector->element_size_.has_dynamic()) {
-          s << "for (auto elem : " << vector_name << ") {";
+          s << "for (auto elem : " << vector_name << ") {\n";
           s << vector_name + "bytes += elem.size(); }";
         } else {
           s << vector_name + "bytes = ";
-          s << vector_name << ".size() * ((" << vector->element_size_ << ") / 8);";
+          s << vector_name << ".size() * ((" << vector->element_size_ << ") / 8);\n";
         }
         std::string modifier = vector->GetSizeModifier();
         if (modifier != "") {
           s << vector_name << "bytes = ";
-          s << vector_name << "bytes + " << modifier.substr(1) << ";";
+          s << vector_name << "bytes + " << modifier.substr(1) << ";\n";
         }
-        s << "ASSERT(" << vector_name + "bytes < (1 << " << field->GetSize().bits() << "));";
+        s << "ASSERT(" << vector_name + "bytes < (1 << " << field->GetSize().bits() << "));\n";
         s << "insert(" << vector_name << "bytes, i, ";
-        s << field->GetSize().bits() << ");";
+        s << field->GetSize().bits() << ");\n";
       }
-    } else if (field->GetFieldType() == ChecksumStartField::kFieldType) {
-      const auto& field_name = ((ChecksumStartField*)field)->GetStartedFieldName();
-      const auto& started_field = fields_.GetField(field_name);
-      if (started_field == nullptr) {
-        ERROR(field) << __func__ << ": Can't find checksum field named " << field_name << "("
-                     << field->GetName() << ")";
-      }
-      s << "auto shared_checksum_ptr = std::make_shared<" << started_field->GetDataType() << ">();";
-      s << "shared_checksum_ptr->Initialize();";
-      s << "i.RegisterObserver(packet::ByteObserver(";
-      s << "[shared_checksum_ptr](uint8_t byte){ shared_checksum_ptr->AddByte(byte);},";
-      s << "[shared_checksum_ptr](){ return "
-           "static_cast<uint64_t>(shared_checksum_ptr->GetChecksum());}));";
     } else if (field->GetFieldType() == PaddingField::kFieldType) {
-      s << "ASSERT(unpadded_size <= " << field->GetSize().bytes() << ");";
+      s << "ASSERT(unpadded_size <= " << field->GetSize().bytes() << ");\n";
       s << "size_t padding_bytes = ";
-      s << field->GetSize().bytes() << " - unpadded_size;";
-      s << "for (size_t padding = 0; padding < padding_bytes; padding++) {i.insert_byte(0);}";
+      s << field->GetSize().bytes() << " - unpadded_size;\n";
+      s << "for (size_t padding = 0; padding < padding_bytes; padding++) { i.insert_byte(0); }";
     } else if (field->GetFieldType() == CountField::kFieldType) {
       const auto& vector_name = ((SizeField*)field)->GetSizedFieldName() + "_";
-      s << "insert(" << vector_name << ".size(), i, " << field->GetSize().bits() << ");";
+      s << "insert(" << vector_name << ".size(), i, " << field->GetSize().bits() << ");\n";
     } else {
       if (field == padded_field) {
-        s << "size_t unpadded_size = (" << field->GetBuilderSize() << ") / 8;";
+        s << "size_t unpadded_size = (" << field->GetBuilderSize() << ") / 8;\n";
       }
       field->GenInserter(s);
     }
@@ -556,34 +542,34 @@ void ParentDef::GenSerialize(std::ostream& s) const {
   if (parent_ != nullptr || footer_fields.size() != 0) {
     s << " i ";
   }
-  s << ") const {";
+  s << ") const {\n";
 
   for (const auto& field : footer_fields) {
     field->GenInserter(s);
   }
   if (parent_ != nullptr) {
     if (parent_->GetDefinitionType() == Type::PACKET) {
-      s << parent_->name_ << "Builder::SerializeFooter(i);";
+      s << parent_->name_ << "Builder::SerializeFooter(i);\n";
     } else {
-      s << parent_->name_ << "::SerializeFooter(i);";
+      s << parent_->name_ << "::SerializeFooter(i);\n";
     }
   }
   s << "}\n\n";
 
   s << "public:";
-  s << "virtual void Serialize(BitInserter& i) const override {";
-  s << "SerializeHeader(i);";
+  s << "virtual void Serialize(BitInserter& i) const override {\n";
+  s << "SerializeHeader(i);\n";
   if (fields_.HasPayload()) {
-    s << "payload_->Serialize(i);";
+    s << "payload_->Serialize(i);\n";
   }
-  s << "SerializeFooter(i);";
+  s << "SerializeFooter(i);\n";
 
   s << "}\n";
 }
 
 void ParentDef::GenInstanceOf(std::ostream& s) const {
   if (parent_ != nullptr && parent_constraints_.size() > 0) {
-    s << "static bool IsInstance(const " << parent_->name_ << "& parent) {";
+    s << "static bool IsInstance(const " << parent_->name_ << "& parent) {\n";
     // Get the list of parent params.
     FieldList parent_params = parent_->GetParamList().GetFieldsWithoutTypes({
             PayloadField::kFieldType,
@@ -597,16 +583,16 @@ void ParentDef::GenInstanceOf(std::ostream& s) const {
         s << "if (parent." << field->GetName() << "_ != ";
         if (field->GetFieldType() == ScalarField::kFieldType) {
           s << std::get<int64_t>(constraint->second) << ")";
-          s << "{ return false;}";
+          s << "{ return false; }";
         } else if (field->GetFieldType() == EnumField::kFieldType) {
           s << std::get<std::string>(constraint->second) << ")";
-          s << "{ return false;}";
+          s << "{ return false; }";
         } else {
           ERROR(field) << "Constraints on non enum/scalar fields should be impossible.";
         }
       }
     }
-    s << "return true;}";
+    s << "return true;\n}";
   }
 }
 

@@ -17,11 +17,12 @@
 
 #include "devices.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
+#include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 #include <stdio.h>
 
@@ -38,20 +39,12 @@
 #include <string>
 #include <vector>
 
-#include "acl_api.h"
 #include "bta_gatt_api.h"
 #include "bta_gatt_queue.h"
 #include "btif/include/btif_storage.h"
-#include "btm_ble_api_types.h"
-#include "btm_iso_api.h"
-#include "btm_iso_api_types.h"
 #include "common/le_conn_params.h"
-#include "common/strings.h"
-#include "gatt_api.h"
 #include "hardware/bluetooth.h"
 #include "hci/controller.h"
-#include "hci_error_code.h"
-#include "hcidefs.h"
 #include "internal_include/bt_trace.h"
 #include "le_audio/codec_manager.h"
 #include "le_audio/le_audio_types.h"
@@ -59,12 +52,20 @@
 #include "le_audio_utils.h"
 #include "main/shim/entry.h"
 #include "osi/include/alarm.h"
-#include "osi/include/properties.h"
+#include "stack/include/acl_api.h"
+#include "stack/include/btm_ble_api_types.h"
 #include "stack/include/btm_client_interface.h"
+#include "stack/include/btm_iso_api.h"
+#include "stack/include/btm_iso_api_types.h"
+#include "stack/include/gatt_api.h"
+#include "stack/include/hci_error_code.h"
+#include "stack/include/hcidefs.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/stack_le_connection.h"
 
 using bluetooth::hci::kIsoCigPhy1M;
 using bluetooth::hci::kIsoCigPhy2M;
+using bluetooth::hci::kIsoCigPhyHdt;
 using bluetooth::le_audio::DeviceConnectState;
 using bluetooth::le_audio::SubrateState;
 using bluetooth::le_audio::types::ase;
@@ -245,8 +246,8 @@ static uint32_t PickAudioLocation(
   }
   auto const device_locations = device_audio_locations.get(direction)->value;
 
-  log::debug("strategy: {}, locations: 0x{:x}, input group locations: 0x{:x}", (int)strategy,
-             device_locations.to_ulong(), group_locations.to_ulong());
+  log::verbose("strategy: {}, locations: 0x{:x}, input group locations: 0x{:x}", (int)strategy,
+               device_locations.to_ulong(), group_locations.to_ulong());
 
   auto is_left_not_yet_assigned =
           !(group_locations.to_ulong() & codec_spec_conf::kLeAudioLocationAnyLeft);
@@ -413,9 +414,8 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
   uint8_t max_required_ase_per_dev =
           ase_configs.size() / num_of_devices + (ase_configs.size() % num_of_devices);
   int needed_ase = std::min((int)(max_required_ase_per_dev), (int)(ase_configs.size()));
-  log::debug("{}, {} {} ASE(s) required for this configuration.", address_, needed_ase,
-             direction_str);
-
+  log::verbose("{}, {} {} ASE(s) required for this configuration.", address_, needed_ase,
+               direction_str);
   for (int i = 0; i < needed_ase; ++i) {
     auto const& ase_cfg = ase_configs.at(i);
     if (utils::IsCodecUsingLtvFormat(ase_cfg.codec.id) &&
@@ -454,7 +454,9 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
      * Nothing more to do is needed here.
      */
     if (ase->state != AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
-      if (ase->state == AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED) {
+      if (ase->state == AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED ||
+          (com_android_bluetooth_flags_leaudio_fix_qos_reconfiguration() &&
+           ase->state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED)) {
         ase->reconfigure = true;
       }
 
@@ -462,9 +464,35 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
       ase->codec_config = ase_cfg.codec;
 
       /* Let's choose audio channel allocation if not set */
-      ase->codec_config.params.Add(
-              codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation,
-              PickAudioLocation(strategy, direction, audio_locations_, group_audio_locations_memo));
+      bool location_provided_in_config =
+              ase->codec_config.params.Find(codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation)
+                      .has_value();
+      uint32_t location = 0;
+
+      if (com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config()) {
+        if (location_provided_in_config) {
+          auto config = ase->codec_config.params.GetAsCoreCodecConfig();
+          group_audio_locations_memo |= config.audio_channel_allocation.value();
+          location = config.audio_channel_allocation.value();
+        } else {
+          location = PickAudioLocation(strategy, direction, audio_locations_,
+                                       group_audio_locations_memo);
+        }
+      } else {
+        location = PickAudioLocation(strategy, direction, audio_locations_,
+                                     group_audio_locations_memo);
+      }
+
+      if (location != bluetooth::le_audio::codec_spec_conf::kLeAudioLocationMonoAudio) {
+        ase->codec_config.params.Add(codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation,
+                                     location);
+      } else if (com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config()) {
+        if (location_provided_in_config) {
+          log::info(
+                  "Mono location is provided by audio hal, remove it from Codec Config operations");
+          ase->codec_config.params.Remove(codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation);
+        }
+      }
 
       /* Get default value if no requirement for specific frame blocks per sdu
        */
@@ -503,7 +531,7 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
 
 /* LeAudioDevice Class methods implementation */
 void LeAudioDevice::SetConnectionState(DeviceConnectState state) {
-  log::debug("{}, {} --> {}", address_, bluetooth::common::ToString(connection_state_),
+  log::info("{}, {} --> {}", address_, bluetooth::common::ToString(connection_state_),
              bluetooth::common::ToString(state));
   LeAudioLogHistory::Get()->AddLogHistory(kLogConnectionTag, group_id_, address_,
                                           bluetooth::common::ToString(connection_state_) + " -> ",
@@ -516,7 +544,7 @@ DeviceConnectState LeAudioDevice::GetConnectionState(void) { return connection_s
 SubrateState LeAudioDevice::GetSubrateState(void) { return subrate_state_; }
 
 void LeAudioDevice::SetSubrateState(SubrateState state) {
-  log::debug("{}, {} --> {}", address_, bluetooth::common::ToString(subrate_state_),
+  log::info("{}, {} --> {}", address_, bluetooth::common::ToString(subrate_state_),
              bluetooth::common::ToString(state));
   subrate_state_ = state;
 }
@@ -596,7 +624,7 @@ void LeAudioDevice::RegisterPACs(std::vector<struct types::acs_ac_record>* pac_d
                                  std::vector<struct types::acs_ac_record>* pac_recs) {
   /* Clear PAC database for characteristic in case if re-read, indicated */
   if (!pac_db->empty()) {
-    log::debug("{}, upgrade PACs for characteristic", address_);
+    log::verbose("{}, upgrade PACs for characteristic", address_);
     pac_db->clear();
   }
 
@@ -885,7 +913,10 @@ bool LeAudioDevice::HaveAnyUnconfiguredAses(void) {
     }
 
     if (ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_IDLE ||
-        ((ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED) && ase.reconfigure)) {
+        ((ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED ||
+          (com_android_bluetooth_flags_leaudio_fix_qos_reconfiguration() &&
+           ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED)) &&
+         ase.reconfigure)) {
       return true;
     }
 
@@ -970,45 +1001,33 @@ bool LeAudioDevice::IsReadyToCreateStream(void) {
             if (ase.direction == types::kLeAudioDirectionSink &&
                 (ase.state != AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING &&
                  ase.state != AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING)) {
-              if (com::android::bluetooth::flags::leaudio_dynamic_direction_opening()) {
-                if (ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED &&
-                    ase.expected_state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
-                  return false;
-                } else {
-                  return true;
-                }
-              } else {
-                return true;
+              if (ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED &&
+                  ase.expected_state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
+                return false;
               }
+              return true;
             }
 
             if (ase.direction == types::kLeAudioDirectionSource &&
                 ase.state != AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING) {
-              if (com::android::bluetooth::flags::leaudio_dynamic_direction_opening()) {
-                if (ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED &&
-                    ase.expected_state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
-                  return false;
-                } else {
-                  return true;
-                }
-              } else {
-                return true;
+              if (ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED &&
+                  ase.expected_state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
+                return false;
               }
+              return true;
             }
 
             is_any_direction_started = true;
             return false;
           });
 
-  if (com::android::bluetooth::flags::leaudio_dynamic_direction_opening()) {
-    /* This is actually just for testing code, but still valid check. If it turns out that
-     * device has all directions in QoS state, it could be reported as Ready To Stream which is not
-     * true. At least one direction need to be enabled per device.
-     */
-    if (is_any_active && !is_any_direction_started) {
-      log::debug("{}, has active ASEs but has no enabled direction yet.", address_);
-      return false;
-    }
+  /* This is actually just for testing code, but still valid check. If it turns out that
+   * device has all directions in QoS state, it could be reported as Ready To Stream which is not
+   * true. At least one direction need to be enabled per device.
+   */
+  if (is_any_active && !is_any_direction_started) {
+    log::debug("{}, has active ASEs but has no enabled direction yet.", address_);
+    return false;
   }
 
   return iter == ases_.end();
@@ -1118,6 +1137,12 @@ uint8_t LeAudioDevice::GetPhyBitmask(void) const {
     phy_bitfield |= kIsoCigPhy2M;
   }
 
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      get_btm_client_interface().peer.BTM_IsPhyHDTSupported(address_, BT_TRANSPORT_LE)) {
+    phy_bitfield |= kIsoCigPhyHdt;
+  }
+  log::debug("LeAudioDevice::GetPhyBitmask mask: 0x{:02x}", static_cast<int>(phy_bitfield));
+
   return phy_bitfield;
 }
 
@@ -1154,6 +1179,9 @@ void LeAudioDevice::PrintDebugState(void) {
 uint8_t LeAudioDevice::GetPreferredPhyBitmask(uint8_t preferred_phy) const {
   // Start with full local phy support
   uint8_t phy_bitmask = bluetooth::hci::kIsoCigPhy1M;
+  if (bluetooth::shim::GetController()->IsLeHdtSupported()) {
+    phy_bitmask |= bluetooth::hci::kIsoCigPhyHdt;
+  }
   if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
     phy_bitmask |= bluetooth::hci::kIsoCigPhy2M;
   }
@@ -1169,10 +1197,8 @@ uint8_t LeAudioDevice::GetPreferredPhyBitmask(uint8_t preferred_phy) const {
     phy_bitmask &= preferred_phy;
     log::debug("{},  using ASE preferred phy 0x{:02x}", address_, static_cast<int>(phy_bitmask));
   } else {
-    log::warn(
-            " {}, ASE preferred 0x{:02x} has nothing common with phy_bitfield  "
-            "0x{:02x}",
-            address_, static_cast<int>(preferred_phy), static_cast<int>(phy_bitmask));
+    log::warn(" {}, ASE preferred 0x{:02x} has nothing common with phy_bitfield  0x{:02x}",
+              address_, static_cast<int>(preferred_phy), static_cast<int>(phy_bitmask));
   }
   return phy_bitmask;
 }
@@ -1289,9 +1315,8 @@ void LeAudioDevice::DisconnectAcl(void) {
 
 void LeAudioDevice::SetAvailableContexts(BidirectionalPair<AudioContexts> contexts) {
   log::debug(
-          "{}: \n\t previous_contexts_.sink: {} \n\t previous_contexts_.source: {} "
-          " "
-          "\n\t new_contexts.sink: {} \n\t new_contexts.source: {} \n\t",
+          "{}:\n\t previous_contexts_.sink: {}\n\t previous_contexts_.source: {} "
+          " \n\t new_contexts.sink: {}\n\t new_contexts.source: {}\n\t",
           address_, avail_contexts_.sink.to_string(), avail_contexts_.source.to_string(),
           contexts.sink.to_string(), contexts.source.to_string());
 
@@ -1318,7 +1343,8 @@ void LeAudioDevice::SetMetadataToAse(struct types::ase* ase,
 bool LeAudioDevice::ActivateConfiguredAses(
         LeAudioContextType context_type,
         const BidirectionalPair<AudioContexts>& metadata_context_types,
-        BidirectionalPair<std::vector<uint8_t>> ccid_lists) {
+        BidirectionalPair<std::vector<uint8_t>> ccid_lists,
+        BidirectionalPair<bool> directions_allowed_to_activate) {
   if (conn_id_ == GATT_INVALID_CONN_ID) {
     log::warn("Device {} is not connected", address_);
     return false;
@@ -1329,7 +1355,8 @@ bool LeAudioDevice::ActivateConfiguredAses(
   log::info("Configuring device {}", address_);
   for (auto& ase : ases_) {
     if (ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED &&
-        ase.configured_for_context_type == context_type) {
+        ase.configured_for_context_type == context_type &&
+        directions_allowed_to_activate.get(ase.direction)) {
       log::info(
               "conn_id: {}, ase id {}, cis id {}, cis_handle 0x{:04x} is "
               "activated.",
@@ -1391,22 +1418,24 @@ bool LeAudioDevice::IsMetadataChanged(const BidirectionalPair<AudioContexts>& co
   return false;
 }
 
+// TODO: will remove when Flags.leaudioAllowlistRefactor() publish
 void LeAudioDevice::GetDeviceModelName(void) {
   bt_property_t prop_name;
   bt_bdname_t prop_value = {0};
   // Retrieve model name from storage
   BTIF_STORAGE_FILL_PROPERTY(&prop_name, BT_PROPERTY_REMOTE_MODEL_NUM, sizeof(bt_bdname_t),
                              &prop_value);
-  if (btif_storage_get_remote_device_property(&address_, &prop_name) == BT_STATUS_SUCCESS) {
+  if (btif_storage_get_remote_device_property(address_, &prop_name) == BT_STATUS_SUCCESS) {
     model_name_.assign((char*)prop_value.name);
   }
 }
 
+// TODO: will remove when Flags.leaudioAllowlistRefactor() publish
 void LeAudioDevice::UpdateDeviceAllowlistFlag(void) {
-  char allow_list[PROPERTY_VALUE_MAX] = {0};
   GetDeviceModelName();
-  osi_property_get(kLeAudioDeviceAllowListProp, allow_list, "");
-  if (allow_list[0] == '\0' || model_name_ == "") {
+  std::string allow_list =
+          bluetooth::os::GetSystemProperty(kLeAudioDeviceAllowListProp).value_or("");
+  if (allow_list.empty() || model_name_ == "") {
     // if device allow list is empty or no remote model name available
     // return allowlist_flag_ as default false
     return;
@@ -1458,10 +1487,6 @@ void LeAudioDevice::StartLinkQualityReports(uint16_t cis_handle) {
 }
 
 void LeAudioDevice::StartConnSubrate() {
-  if (!com::android::bluetooth::flags::leaudio_connection_subrating()) {
-    return;
-  }
-
   log::verbose(
           " Subrate flag enabled. local conrtoller - {}, {}: remote controller - {}, remote host - "
           "{}",
@@ -1509,14 +1534,29 @@ void LeAudioDevice::StartConnSubrate() {
 
   log::info(
           "{}, current_interval: {} ms, request subrating "
-          "with max subrate: {}, min subrate: {}, continuation number: {}, timeout: "
-          "{}",
+          "with max subrate: {}, min subrate: {}, continuation number: {}, timeout: {}",
           address_, 1.25 * curr_conn_interval, max_subrate, min_subrate, cont_number,
           10 * supervision_timeout);
 
   if (min_subrate > max_subrate || cont_number >= max_subrate || min_subrate > 500 ||
       max_subrate > 500) {
     log::error("Invalid subrate setting");
+    return;
+  }
+
+  if (com_android_bluetooth_flags_le_subrate_manager()) {
+    stack::l2cap::get_interface().L2CA_LockBleConnParamsForLeAudioSubrate(address_, true);
+    tGATT_STATUS status =
+            stack::leConnectionUpdateSubrateConfig(client_if_, address_, GATT_SUBRATE_MODE_LEA);
+
+    if (status != GATT_SUCCESS) {
+      stack::l2cap::get_interface().L2CA_LockBleConnParamsForLeAudioSubrate(address_, false);
+      SetSubrateState(SubrateState::DISABLED);
+      log::error("Fail to request subrate mode.");
+    } else {
+      SetSubrateState(SubrateState::PENDING_ENABLING_SUBRATE_UPDATE);
+    }
+
     return;
   }
 
@@ -1533,6 +1573,11 @@ void LeAudioDevice::StopConnSubrate() {
   }
 
   stack::l2cap::get_interface().L2CA_LockBleConnParamsForLeAudioSubrate(address_, false);
+
+  if (com_android_bluetooth_flags_le_subrate_manager()) {
+    stack::leConnectionUpdateSubrateConfig(client_if_, address_, GATT_SUBRATE_MODE_OFF);
+  }
+
   SetSubrateState(SubrateState::DISABLED);
 }
 
@@ -1646,8 +1691,7 @@ LeAudioDevice* LeAudioDevices::FindByCisConnHdl(uint8_t cig_id, uint16_t conn_hd
   return iter->get();
 }
 
-void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int gatt_if,
-                                                     tBTM_BLE_CONN_TYPE /*reconnection_mode*/,
+void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int app_id,
                                                      bool current_dev_autoconnect_flag) {
   if (!current_dev_autoconnect_flag) {
     /* If current device autoconnect flag is false, check if there is other
@@ -1679,7 +1723,7 @@ void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int gatt_if,
       dev->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);
       dev->autoconnect_flag_ = true;
       btif_storage_set_leaudio_autoconnect(dev->address_, true);
-      BTA_GATTC_Open(gatt_if, dev->address_, BTM_BLE_DIRECT_CONNECTION, false);
+      BTA_GATTC_Open(app_id, dev->address_, BTM_BLE_DIRECT_CONNECTION);
     }
   }
 }
@@ -1698,7 +1742,7 @@ void LeAudioDevices::Dump(std::stringstream& stream, int group_id) const {
   }
 }
 
-void LeAudioDevices::Cleanup(tGATT_IF client_if) {
+void LeAudioDevices::Cleanup(AppId app_id) {
   for (auto const& device : leAudioDevices_) {
     auto connection_state = device->GetConnectionState();
     if (connection_state == DeviceConnectState::DISCONNECTED ||
@@ -1707,11 +1751,11 @@ void LeAudioDevices::Cleanup(tGATT_IF client_if) {
     }
 
     // For connecting or connected device always remove background connect
-    BTA_GATTC_CancelOpen(client_if, device->address_, false);
+    BTA_GATTC_CancelOpen(app_id, device->address_, false);
 
     if (connection_state == DeviceConnectState::CONNECTING_BY_USER) {
       // When connecting by user, remove direct connect
-      BTA_GATTC_CancelOpen(client_if, device->address_, true);
+      BTA_GATTC_CancelOpen(app_id, device->address_, true);
     } else if (connection_state != DeviceConnectState::CONNECTING_AUTOCONNECT) {
       // If connected, close the connection
       BtaGattQueue::Clean(device->conn_id_);

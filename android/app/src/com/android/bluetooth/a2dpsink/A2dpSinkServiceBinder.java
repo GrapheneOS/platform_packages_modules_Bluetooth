@@ -22,13 +22,13 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
 import android.annotation.RequiresPermission;
-import android.bluetooth.BluetoothAudioConfig;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.IBluetoothA2dpSink;
 import android.content.AttributionSource;
 
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.btservice.ProfileService.IProfileServiceBinder;
+import com.android.bluetooth.PermissionUtil;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
 import java.util.Collections;
 import java.util.List;
@@ -51,37 +51,17 @@ class A2dpSinkServiceBinder extends IBluetoothA2dpSink.Stub implements IProfileS
     private A2dpSinkService getService(AttributionSource source) {
         A2dpSinkService service = mService;
 
-        if (Utils.isInstrumentationTestMode()) {
+        if (Util.isInstrumentationTestMode()) {
             return service;
         }
 
-        if (!Utils.checkServiceAvailable(service, TAG)
-                || !Utils.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Utils.checkConnectPermissionForDataDelivery(service, source, TAG)) {
+        if (!Util.checkProfileAvailable(service, TAG)
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(service, source, TAG)) {
             return null;
         }
 
         return service;
-    }
-
-    @Override
-    public boolean connect(BluetoothDevice device, AttributionSource source) {
-        A2dpSinkService service = getService(source);
-        if (service == null) {
-            return false;
-        }
-
-        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
-        return service.connect(device);
-    }
-
-    @Override
-    public boolean disconnect(BluetoothDevice device, AttributionSource source) {
-        A2dpSinkService service = getService(source);
-        if (service == null) {
-            return false;
-        }
-        return service.disconnect(device);
     }
 
     @Override
@@ -144,14 +124,5 @@ class A2dpSinkServiceBinder extends IBluetoothA2dpSink.Stub implements IProfileS
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         return service.isA2dpPlaying(device);
-    }
-
-    @Override
-    public BluetoothAudioConfig getAudioConfig(BluetoothDevice device, AttributionSource source) {
-        A2dpSinkService service = getService(source);
-        if (service == null) {
-            return null;
-        }
-        return service.getAudioConfig(device);
     }
 }

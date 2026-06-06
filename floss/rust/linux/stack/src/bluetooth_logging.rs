@@ -4,7 +4,7 @@
 //! emitted from Rust or C/C++. In order to keep log levels in sync between the
 //! two, the |BluetoothLogging| struct will configure both the Rust logging and
 //! the C/C++ logging (via topshim).
-use bt_topshim::syslog::{set_default_log_level, Level};
+use bt_topshim::syslog::{Level, set_default_log_level};
 use log::LevelFilter;
 use syslog::{BasicLogger, Error, Facility, Formatter3164};
 

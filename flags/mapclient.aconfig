@@ -23,40 +23,30 @@ flag {
 }
 
 flag {
-    name: "not_delete_locked_message"
-    namespace: "bluetooth"
-    description: "Do not delete messages if they are locked"
-    bug: "420362857"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
+  name: "message_upgrade"
+  namespace: "bluetooth"
+  description: "Use new platform APIs for sending text messages via the default messaging app"
+  bug: "480317524"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
 }
 
 flag {
-    name: "map_mime_multipart"
-    namespace: "bluetooth"
-    description: "double quote boundary when encoding header"
-    bug: "424374330"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
+  name: "map_use_new_message_api"
+  namespace: "bluetooth"
+  description: "Use new platform APIs for sending text messages via the default messaging app"
+  bug: "481155163"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
 }
 
 flag {
-    name: "map_continue_operation"
+    name: "map_fix_memory_leak_in_content_observer"
     namespace: "bluetooth"
-    description: "Continue operation for a put operation to handle large MMS."
-    bug: "422499403"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "map_client_check_access_permission"
-    namespace: "bluetooth"
-    description: "Check if message access permission is allowed before connecting"
-    bug: "428760494"
+    description: "Fix memory leak in BluetoothMapContentObserver by removing push messages properly"
+    bug: "501262607"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

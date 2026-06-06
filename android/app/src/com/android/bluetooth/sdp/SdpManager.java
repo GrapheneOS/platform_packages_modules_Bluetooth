@@ -35,7 +35,7 @@ import android.os.ParcelUuid;
 import android.os.Parcelable;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AbstractionLayer;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.internal.annotations.GuardedBy;
@@ -142,11 +142,11 @@ public class SdpManager {
         }
 
         SdpSearchInstance getSearchInstance(byte[] address, byte[] uuidBytes) {
-            String addressString = Utils.getAddressStringFromByte(address);
-            addressString = Utils.getBrEdrAddress(addressString, mAdapterService);
-            ParcelUuid uuid = Utils.byteArrayToUuid(uuidBytes)[0];
+            String addressString = Util.getAddressStringFromByte(address);
+            addressString = mAdapterService.getBrEdrAddress(addressString);
+            ParcelUuid uuid = Util.byteArrayToUuid(uuidBytes)[0];
             for (SdpSearchInstance inst : mList) {
-                String instAddressString = Utils.getBrEdrAddress(inst.getDevice(), mAdapterService);
+                String instAddressString = mAdapterService.getBrEdrAddress(inst.getDevice());
                 if (instAddressString.equals(addressString) && inst.getUuid().equals(uuid)) {
                     return inst;
                 }
@@ -155,9 +155,9 @@ public class SdpManager {
         }
 
         boolean isSearching(BluetoothDevice device, ParcelUuid uuid) {
-            String addressString = Utils.getBrEdrAddress(device, mAdapterService);
+            String addressString = mAdapterService.getBrEdrAddress(device);
             for (SdpSearchInstance inst : mList) {
-                String instAddressString = Utils.getBrEdrAddress(inst.getDevice(), mAdapterService);
+                String instAddressString = mAdapterService.getBrEdrAddress(inst.getDevice());
                 if (instAddressString != null
                         && addressString != null
                         && instAddressString.equals(addressString)
@@ -223,7 +223,6 @@ public class SdpManager {
             int supportedMessageTypes,
             String serviceName,
             boolean moreResults) {
-
         synchronized (TRACKER_LOCK) {
             SdpSearchInstance inst = mSdpSearchTracker.getSearchInstance(address, uuid);
             SdpMasRecord sdpRecord = null;
@@ -244,7 +243,7 @@ public class SdpManager {
                                 serviceName);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -277,7 +276,7 @@ public class SdpManager {
                                 serviceName);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -312,7 +311,7 @@ public class SdpManager {
                                 serviceName);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -327,7 +326,6 @@ public class SdpManager {
             String serviceName,
             byte[] formatsList,
             boolean moreResults) {
-
         synchronized (TRACKER_LOCK) {
             SdpSearchInstance inst = mSdpSearchTracker.getSearchInstance(address, uuid);
             SdpOppOpsRecord sdpRecord = null;
@@ -347,7 +345,7 @@ public class SdpManager {
                                 formatsList);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -360,7 +358,6 @@ public class SdpManager {
             int profileVersion,
             String serviceName,
             boolean moreResults) {
-
         synchronized (TRACKER_LOCK) {
             SdpSearchInstance inst = mSdpSearchTracker.getSearchInstance(address, uuid);
             SdpSapsRecord sdpRecord = null;
@@ -373,7 +370,7 @@ public class SdpManager {
                 sdpRecord = new SdpSapsRecord(rfcommChannelNumber, profileVersion, serviceName);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -409,7 +406,7 @@ public class SdpManager {
                                 primaryRecord);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -431,7 +428,7 @@ public class SdpManager {
                 sdpRecord = new SdpRecord(sizeRecord, record);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, false);
         }
     }
@@ -453,7 +450,6 @@ public class SdpManager {
     /* Caller must hold the mTrackerLock */
     @GuardedBy("TRACKER_LOCK")
     private void startSearch() {
-
         SdpSearchInstance inst = mSdpSearchTracker.getNext();
 
         if ((inst != null) && (!mSearchInProgress)) {
@@ -463,8 +459,8 @@ public class SdpManager {
             inst.startSearch(); // Trigger timeout message
 
             mNativeInterface.sdpSearch(
-                    Utils.getByteBrEdrAddress(mAdapterService, inst.getDevice()),
-                    Utils.uuidToByteArray(inst.getUuid()));
+                    mAdapterService.getByteBrEdrAddress(inst.getDevice()),
+                    Util.uuidToByteArray(inst.getUuid()));
         } else { // Else queue is empty.
             Log.d(
                     TAG,
@@ -478,7 +474,6 @@ public class SdpManager {
     /* Caller must hold the mTrackerLock */
     @GuardedBy("TRACKER_LOCK")
     private void sendSdpIntent(SdpSearchInstance inst, Parcelable record, boolean moreResults) {
-
         inst.stopSearch();
 
         mAdapterService.sendSdpSearchRecord(
@@ -496,7 +491,7 @@ public class SdpManager {
          * Keep in mind that the MAP client needs to use this as well,
          * hence to make it call-backs, the MAP client profile needs to be
          * part of the Bluetooth APK. */
-        mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Utils.getTempBroadcastBundle());
+        mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
 
         if (!moreResults) {
             // Remove the outstanding UUID request

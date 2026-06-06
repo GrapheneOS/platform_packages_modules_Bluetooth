@@ -16,13 +16,14 @@
 
 #include "os/alarm.h"
 
+#include <base/functional/bind.h>
+#include <base/functional/callback.h>
 #include <bluetooth/log.h>
 #include <sys/timerfd.h>
 #include <unistd.h>
 
 #include <cstring>
 
-#include "common/bind.h"
 #include "os/linux_generic/linux.h"
 #include "os/utils.h"
 
@@ -34,34 +35,53 @@
 
 namespace bluetooth {
 namespace os {
-using common::Closure;
-using common::OnceClosure;
 
-Alarm::Alarm(Thread* thread) : Alarm(thread, true) {}
+Alarm::Alarm(Thread* thread, std::chrono::milliseconds reactable_timeout)
+    : Alarm(thread, true, reactable_timeout) {}
 
-Alarm::Alarm(Thread* thread, bool isWakeAlarm) : thread_(thread) {
+Alarm::Alarm(Thread* thread, bool is_wake_alarm, std::chrono::milliseconds reactable_timeout)
+    : armed_time_(std::chrono::time_point<std::chrono::system_clock>::min()),
+      thread_(thread),
+      reactable_timeout_(reactable_timeout) {
   int timerfd_flag = TFD_NONBLOCK;
 
-  fd_ = TIMERFD_CREATE(isWakeAlarm ? ALARM_CLOCK : CLOCK_BOOTTIME, timerfd_flag);
+  fd_ = TIMERFD_CREATE(is_wake_alarm ? ALARM_CLOCK : CLOCK_BOOTTIME, timerfd_flag);
 
   log::assert_that(fd_ != -1, "cannot create timerfd: {}", strerror(errno));
 
   token_ = thread_->GetReactor()->Register(
-          fd_, common::Bind(&Alarm::on_fire, common::Unretained(this)), Closure());
+          fd_, base::BindRepeating(&Alarm::on_fire, base::Unretained(this)),
+          base::RepeatingClosure(),
+          // If the alarm is a wakeup alarm, also configure the reactor to keep awake for the
+          // processing of wake events. The system might go back to sleep close after
+          // the alarm handler returns. If more processing is required then a wakelock might
+          // be required.
+          is_wake_alarm);
 }
 
 Alarm::~Alarm() {
-  auto reactor = thread_->GetReactor();
-  reactor->Unregister(token_);
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto reactor = thread_->GetReactor();
+    reactor->Unregister(token_);
+    token_ = nullptr;
 
-  int close_status;
-  RUN_NO_INTR(close_status = TIMERFD_CLOSE(fd_));
-  log::assert_that(close_status != -1, "assert failed: close_status != -1");
+    int close_status;
+    RUN_NO_INTR(close_status = TIMERFD_CLOSE(fd_));
+    log::assert_that(close_status != -1, "assert failed: close_status != -1");
+  }
+
+  // If the timeout is set, wait for the reactable to be unregistered.
+  if (reactable_timeout_ != kDefaultReactableTimeout) {
+    log::assert_that(thread_->GetReactor()->WaitForUnregisteredReactable(reactable_timeout_),
+                     "assert failed: thread_->GetReactor()->WaitForUnregisteredReactable(timeout)");
+  }
 }
 
-void Alarm::Schedule(OnceClosure task, std::chrono::milliseconds delay) {
+void Alarm::Schedule(base::OnceClosure task, std::chrono::milliseconds delay) {
   std::lock_guard<std::mutex> lock(mutex_);
   long delay_ms = delay.count();
+  armed_time_ = std::chrono::system_clock::now();  // reset the armed time on every schedule
   itimerspec timer_itimerspec{{/* interval for periodic timer */},
                               {delay_ms / 1000, delay_ms % 1000 * 1000000}};
   int result = TIMERFD_SETTIME(fd_, 0, &timer_itimerspec, nullptr);
@@ -86,9 +106,9 @@ void Alarm::on_fire() {
   lock.unlock();
 
   if (bytes_read == -1) {
-    log::debug("No data to read.");
+    log::warn("No data to read.");
     if (errno == EAGAIN || errno == EWOULDBLOCK) {
-      log::debug("Alarm is already canceled or rescheduled.");
+      log::warn("Alarm is already canceled or rescheduled.");
       return;
     }
   }

@@ -44,7 +44,8 @@ typedef enum {
 // Initialize the A2DP Sink module.
 // This function should be called by the BTIF state machine prior to using the
 // module.
-bool btif_a2dp_sink_init(void);
+// |offload_enabled| indicates if offload is enabled
+bool btif_a2dp_sink_init(bool offload_enabled);
 
 // Startup the A2DP Sink module.
 // This function should be called by the BTIF state machine after

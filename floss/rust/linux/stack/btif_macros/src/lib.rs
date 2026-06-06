@@ -11,11 +11,11 @@ use std::path::Path;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::token::Comma;
-use syn::{parse_macro_input, Expr, FnArg, ItemTrait, Meta, Pat, TraitItem};
+use syn::{Expr, FnArg, ItemTrait, Meta, Pat, TraitItem};
 
 const OUTPUT_DEBUG: bool = false;
 
-fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
+fn debug_output_to_file(r#gen: &proc_macro2::TokenStream, filename: String) {
     if !OUTPUT_DEBUG {
         return;
     }
@@ -27,18 +27,18 @@ fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
         .to_string();
 
     let path = Path::new(&filepath);
-    let mut file = File::create(&path).unwrap();
-    file.write_all(gen.to_string().as_bytes()).unwrap();
+    let mut file = File::create(path).unwrap();
+    file.write_all(r#gen.to_string().as_bytes()).unwrap();
 }
 
 /// Associates a function with a btif callback message.
 #[proc_macro_attribute]
 pub fn btif_callback(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let ori_item: proc_macro2::TokenStream = item.clone().into();
-    let gen = quote! {
+    let r#gen = quote! {
         #ori_item
     };
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a dispatcher from a message to a function.
@@ -102,14 +102,13 @@ pub fn btif_callbacks_dispatcher(attr: TokenStream, item: TokenStream) -> TokenS
     let mut fn_names = quote! {};
     for attr in ast.items {
         if let TraitItem::Method(m) = attr {
-            if m.attrs.len() != 1 {
+            let Some(attr) = m
+                .attrs
+                .iter()
+                .find(|attr| attr.path.get_ident().unwrap().to_string().eq("btif_callback"))
+            else {
                 continue;
-            }
-
-            let attr = &m.attrs[0];
-            if !attr.path.get_ident().unwrap().to_string().eq("btif_callback") {
-                continue;
-            }
+            };
 
             let attr_args = attr.parse_meta().unwrap();
             let btif_callback = if let Meta::List(meta_list) = attr_args {
@@ -124,11 +123,11 @@ pub fn btif_callbacks_dispatcher(attr: TokenStream, item: TokenStream) -> TokenS
 
             let mut arg_names = quote! {};
             for input in m.sig.inputs {
-                if let FnArg::Typed(t) = input {
-                    if let Pat::Ident(i) = *t.pat {
-                        let attr_name = i.ident;
-                        arg_names = quote! { #arg_names #attr_name, };
-                    }
+                if let FnArg::Typed(t) = input
+                    && let Pat::Ident(i) = *t.pat
+                {
+                    let attr_name = i.ident;
+                    arg_names = quote! { #arg_names #attr_name, };
                 }
             }
             let method_ident = m.sig.ident;
@@ -149,7 +148,7 @@ pub fn btif_callbacks_dispatcher(attr: TokenStream, item: TokenStream) -> TokenS
 
     let ori_item = proc_macro2::TokenStream::from(item.clone());
 
-    let gen = quote! {
+    let r#gen = quote! {
         #ori_item
         pub(crate) fn #fn_ident<T: #trait_ident>(obj: &mut T, cb: #callbacks_struct_ident) {
             match cb {
@@ -161,66 +160,7 @@ pub fn btif_callbacks_dispatcher(attr: TokenStream, item: TokenStream) -> TokenS
     };
 
     // TODO: Have a simple framework to turn on/off macro-generated code debug.
-    debug_output_to_file(&gen, format!("out-{}.rs", fn_ident.to_string()));
+    debug_output_to_file(&r#gen, format!("out-{}.rs", fn_ident));
 
-    gen.into()
-}
-
-#[proc_macro_attribute]
-/// Implement a function to log the arguments of callbacks.
-///
-/// Example usage:
-/// ```ignore
-///     #[btif_callback(ExampleCallback)]
-///     fn example_callback(&self, arg: i32);
-///     ...
-///     #[log_cb_args]
-///     fn example_callback(&self, arg: i32) {
-///         // The following is generated and added by the macro:
-///         let log_string = format!("arg: {:?}", arg);
-///         log::debug!(
-///             "topshim in: {}: {}",
-///             example_function,
-///             log_string.as_str()
-///         );
-///
-///         // The rest of the function stays as is:
-///         ...
-///     }
-/// ```
-pub fn log_cb_args(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    let mut input = parse_macro_input!(item as syn::ItemFn);
-
-    let fn_name = input.sig.ident.to_string();
-    let mut args = quote! {};
-    let mut args_format_vec: Vec<String> = vec![];
-    for arg_values in &input.sig.inputs {
-        if let FnArg::Typed(ref typed) = arg_values {
-            if let Pat::Ident(pat_ident) = &*typed.pat {
-                let ident = pat_ident.ident.clone();
-
-                // Append arg value
-                args = quote! {
-                    #args format!("{:?}", &#ident),
-                };
-
-                // Expand format string for this arg
-                args_format_vec.push("{:?}".to_string());
-            }
-        }
-    }
-    let args_format = args_format_vec.join(", ");
-
-    let log_stmt = quote::quote! {
-        {
-            let log_string = format!(#args_format, #args);
-            log::debug!("topshim in: {}: {}", #fn_name, log_string.as_str());
-        }
-    };
-    input.block.stmts.insert(0, syn::parse(log_stmt.into()).unwrap());
-
-    let output = quote::quote! {
-        #input
-    };
-    output.into()
+    r#gen.into()
 }

@@ -28,18 +28,21 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/types/address.h>
+#include <com_android_bluetooth_flags.h>
 #include <string.h>
 
 #include <cstdint>
 
-#include "avdt_api.h"
 #include "avdt_defs.h"
 #include "avdt_int.h"
-#include "avdtc_api.h"
+#include "bta/include/bta_av_api.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/fixed_queue.h"
+#include "stack/include/a2dp_constants.h"
+#include "stack/include/avdt_api.h"
+#include "stack/include/avdtc_api.h"
 #include "stack/include/bt_hdr.h"
 
 using namespace bluetooth;
@@ -152,8 +155,7 @@ void avdt_ccb_chk_close(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
 void avdt_ccb_hdl_discover_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   tAVDT_SEP_INFO sep_info[AVDT_NUM_SEPS];
   AvdtpScb* p_scb = &(p_ccb->scb[0]);
-
-  log::verbose("p_ccb index={}", avdt_ccb_to_idx(p_ccb));
+  bool optional_codecs_enabled = bta_av_optional_codecs_enabled(p_ccb->peer_addr);
 
   p_data->msg.discover_rsp.p_sep_info = sep_info;
   p_data->msg.discover_rsp.num_seps = 0;
@@ -161,6 +163,13 @@ void avdt_ccb_hdl_discover_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   /* for all allocated scbs */
   for (int i = 0; i < AVDT_NUM_SEPS; i++, p_scb++) {
     if (p_scb->allocated) {
+      if (com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native()) {
+        if (!optional_codecs_enabled &&
+            bluetooth::a2dp::ParseCodecId(p_scb->stream_config.cfg.codec_info) !=
+                    bluetooth::a2dp::CodecId::SBC) {
+          continue;
+        }
+      }
       /* copy sep info */
       sep_info[p_data->msg.discover_rsp.num_seps].in_use = p_scb->in_use;
       sep_info[p_data->msg.discover_rsp.num_seps].seid = p_scb->ScbHandle();
@@ -170,6 +179,9 @@ void avdt_ccb_hdl_discover_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
       p_data->msg.discover_rsp.num_seps++;
     }
   }
+
+  log::debug("p_ccb index={}, optional_codecs_enabled={}, num_seps={}", avdt_ccb_to_idx(p_ccb),
+             optional_codecs_enabled, p_data->msg.discover_rsp.num_seps);
 
   /* send response */
   avdt_ccb_event(p_ccb, AVDT_CCB_API_DISCOVER_RSP_EVT, p_data);
@@ -213,11 +225,10 @@ void avdt_ccb_hdl_getcap_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   /* look up scb for seid sent to us */
   AvdtpScb* p_scb = avdt_scb_by_hdl(p_data->msg.single.seid);
 
-  if (p_scb == nullptr) {
+  if (p_scb == nullptr || p_scb->p_ccb != p_ccb) {
     /* not ok, send reject */
-    p_data->msg.hdr.err_code = AVDT_ERR_BAD_STATE;
-    p_data->msg.hdr.err_param = p_data->msg.single.seid;
-    avdt_msg_send_rej(p_ccb, AVDT_SIG_START, &p_data->msg);
+    p_data->msg.hdr.err_code = AVDT_ERR_SEID;
+    avdt_msg_send_rej(p_ccb, AVDT_SIG_GETCAP, &p_data->msg);
     return;
   }
 

@@ -3,7 +3,7 @@ use crate::topstack::get_dispatchers;
 
 use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex};
-use topshim_macros::{cb_variant, log_args, profile_enabled_or};
+use topshim_macros::{cb_variant, log_topshim_out, profile_enabled_or};
 
 use log::warn;
 
@@ -40,14 +40,15 @@ pub mod ffi {
     unsafe extern "C++" {
         include!("topshim/csis/csis_shim.h");
 
+        type BtIntf = crate::btif::ffi::BtIntf;
+
         type CsisClientIntf;
 
-        unsafe fn GetCsisClientProfile(btif: *const u8) -> UniquePtr<CsisClientIntf>;
+        fn GetCsisClientProfile(btif: &BtIntf) -> UniquePtr<CsisClientIntf>;
 
         fn init(self: Pin<&mut CsisClientIntf>);
         fn connect(self: Pin<&mut CsisClientIntf>, addr: RawAddress);
         fn disconnect(self: Pin<&mut CsisClientIntf>, addr: RawAddress);
-        fn lock_group(self: Pin<&mut CsisClientIntf>, group_id: i32, lock: bool);
         fn remove_device(self: Pin<&mut CsisClientIntf>, addr: RawAddress);
         fn cleanup(self: Pin<&mut CsisClientIntf>);
     }
@@ -72,6 +73,7 @@ pub mod ffi {
 
 pub type BtCsisConnectionState = ffi::BtCsisConnectionState;
 pub type BtCsisGroupLockStatus = ffi::BtCsisGroupLockStatus;
+bt_logger::impl_logger_formatter_use_debug!(BtCsisConnectionState, BtCsisGroupLockStatus);
 
 #[derive(Debug)]
 pub enum CsisClientCallbacks {
@@ -149,22 +151,14 @@ impl ToggleableProfile for CsisClient {
 }
 
 impl CsisClient {
-    #[log_args]
     pub fn new(intf: &BluetoothInterface) -> CsisClient {
-        // SAFETY: `intf.as_raw_ptr()` is a valid pointer to a `BluetoothInterface`
         let csis_if: cxx::UniquePtr<ffi::CsisClientIntf> =
-            unsafe { ffi::GetCsisClientProfile(intf.as_raw_ptr()) };
+            ffi::GetCsisClientProfile(intf.as_btif());
 
         CsisClient { internal: csis_if, is_init: false, is_enabled: false }
     }
 
-    #[log_args]
-    pub fn is_initialized(&self) -> bool {
-        self.is_init
-    }
-
     // `internal.init` is invoked during `ToggleableProfile::enable`
-    #[log_args]
     pub fn initialize(&mut self, callbacks: CsisClientCallbacksDispatcher) -> bool {
         if self.is_init {
             warn!("CsisClient has already been initialized");
@@ -180,31 +174,25 @@ impl CsisClient {
         true
     }
 
-    #[log_args]
+    #[log_topshim_out("CsisClient")]
     #[profile_enabled_or]
     pub fn cleanup(&mut self) {
         self.internal.pin_mut().cleanup();
     }
 
-    #[log_args]
+    #[log_topshim_out("CsisClient")]
     #[profile_enabled_or]
     pub fn connect(&mut self, addr: RawAddress) {
         self.internal.pin_mut().connect(addr);
     }
 
-    #[log_args]
+    #[log_topshim_out("CsisClient")]
     #[profile_enabled_or]
     pub fn disconnect(&mut self, addr: RawAddress) {
         self.internal.pin_mut().disconnect(addr);
     }
 
-    #[log_args]
-    #[profile_enabled_or]
-    pub fn lock_group(&mut self, group_id: i32, lock: bool) {
-        self.internal.pin_mut().lock_group(group_id, lock);
-    }
-
-    #[log_args]
+    #[log_topshim_out("CsisClient")]
     #[profile_enabled_or]
     pub fn remove_device(&mut self, addr: RawAddress) {
         self.internal.pin_mut().remove_device(addr);

@@ -29,22 +29,22 @@
 
 #include <cstdint>
 
-#include "bnep_api.h"
 #include "bnep_int.h"
-#include "bta/include/bta_sec_api.h"
 #include "hci/controller.h"
 #include "internal_include/bt_target.h"
-#include "l2cap_types.h"
-#include "l2cdefs.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/fixed_queue.h"
+#include "stack/include/bnep_api.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_types.h"
+#include "stack/include/l2cdefs.h"
 
 using namespace bluetooth;
 
@@ -65,7 +65,7 @@ static void bnep_config_cfm(uint16_t l2cap_cid, uint16_t result, tL2CAP_CFG_INFO
 static void bnep_disconnect_ind(uint16_t l2cap_cid, bool ack_needed);
 static void bnep_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg);
 static void bnep_congestion_ind(uint16_t lcid, bool is_congested);
-static void bnep_on_l2cap_error(uint16_t l2cap_cid, uint16_t result);
+static void bnep_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result);
 /*******************************************************************************
  *
  * Function         bnep_register_with_l2cap
@@ -94,7 +94,7 @@ tBNEP_RESULT bnep_register_with_l2cap(void) {
   /* Now, register with L2CAP */
   if (!stack::l2cap::get_interface().L2CA_RegisterWithSecurity(
               BT_PSM_BNEP, bnep_cb.reg_info, false /* enable_snoop */, nullptr, BNEP_MTU_SIZE,
-              BNEP_MTU_SIZE, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT)) {
+              BNEP_MTU_SIZE, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) {
     log::error("BNEP - Registration failed");
     return BNEP_SECURITY_FAIL;
   }
@@ -138,7 +138,7 @@ static void bnep_connect_ind(const RawAddress& bd_addr, uint16_t l2cap_cid, uint
   log::debug("BNEP - Rcvd L2CAP conn ind, CID: 0x{:x}", p_bcb->l2cap_cid);
 }
 
-static void bnep_on_l2cap_error(uint16_t l2cap_cid, uint16_t /* result */) {
+static void bnep_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN /* result */) {
   tBNEP_CONN* p_bcb = bnepu_find_bcb_by_cid(l2cap_cid);
   if (p_bcb == nullptr) {
     return;
@@ -179,7 +179,7 @@ static void bnep_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
 
   /* If the connection response contains success status, then */
   /* Transition to the next state and startup the timer.      */
-  if ((result == tL2CAP_CONN::L2CAP_CONN_OK) && (p_bcb->con_state == BNEP_STATE_CONN_START)) {
+  if ((result == tL2CAP_CONN::OK) && (p_bcb->con_state == BNEP_STATE_CONN_START)) {
     p_bcb->con_state = BNEP_STATE_CFG_SETUP;
 
     /* Start timer waiting for config results */
@@ -422,9 +422,9 @@ static void bnep_data_ind(uint16_t l2cap_cid, BT_HDR* p_buf) {
 
   switch (type) {
     case BNEP_FRAME_GENERAL_ETHERNET:
-      dst_addr = *(RawAddress*)p;
+      dst_addr = RawAddress::FromBigEndianOctets(p);
       p += BD_ADDR_LEN;
-      src_addr = *(RawAddress*)p;
+      src_addr = RawAddress::FromBigEndianOctets(p);
       p += BD_ADDR_LEN;
       BE_STREAM_TO_UINT16(protocol, p);
       rem_len -= 14;
@@ -465,14 +465,14 @@ static void bnep_data_ind(uint16_t l2cap_cid, BT_HDR* p_buf) {
       break;
 
     case BNEP_FRAME_COMPRESSED_ETHERNET_SRC_ONLY:
-      src_addr = *(RawAddress*)p;
+      src_addr = RawAddress::FromBigEndianOctets(p);
       p += BD_ADDR_LEN;
       BE_STREAM_TO_UINT16(protocol, p);
       rem_len -= 8;
       break;
 
     case BNEP_FRAME_COMPRESSED_ETHERNET_DEST_ONLY:
-      dst_addr = *(RawAddress*)p;
+      dst_addr = RawAddress::FromBigEndianOctets(p);
       p += BD_ADDR_LEN;
       BE_STREAM_TO_UINT16(protocol, p);
       rem_len -= 8;

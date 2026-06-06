@@ -33,20 +33,60 @@ public class ScanFilterTest {
     public void testIrkFilterParcelable() {
         // arrange: an IRK filter
         Parcel parcel = Parcel.obtain();
-        var filter =
-                new ScanFilter.Builder()
-                        .setDeviceAddress(
-                                "11:22:33:44:55:66",
-                                BluetoothDevice.ADDRESS_TYPE_PUBLIC,
-                                new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16})
-                        .build();
+        try {
+            var filter =
+                    new ScanFilter.Builder()
+                            .setDeviceAddress(
+                                    "11:22:33:44:55:66",
+                                    BluetoothDevice.ADDRESS_TYPE_PUBLIC,
+                                    new byte[] {
+                                        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+                                    })
+                            .build();
 
-        // act: serialize and deserialize
-        filter.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        ScanFilter filterFromParcel = ScanFilter.CREATOR.createFromParcel(parcel);
+            // act: serialize and deserialize
+            filter.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            ScanFilter filterFromParcel = ScanFilter.CREATOR.createFromParcel(parcel);
 
-        // assert: no change
-        assertThat(filterFromParcel).isEqualTo(filter);
+            // assert: no change
+            assertThat(filterFromParcel).isEqualTo(filter);
+        } finally {
+            parcel.recycle(); // Ensure memory is freed even if assertThat fails
+        }
+    }
+
+    @Test
+    public void testAdvertisingDataType_Parcelable() {
+        int adType = 0x09; // Local Name
+        ScanFilter filter = new ScanFilter.Builder().setAdvertisingDataType(adType).build();
+
+        Parcel parcel = Parcel.obtain();
+        try {
+            filter.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            ScanFilter filterFromParcel = ScanFilter.CREATOR.createFromParcel(parcel);
+
+            assertThat(filterFromParcel.getAdvertisingDataType()).isEqualTo(adType);
+            assertThat(filterFromParcel).isEqualTo(filter);
+        } finally {
+            parcel.recycle(); // Ensure memory is freed even if assertThat fails
+        }
+    }
+
+    @Test
+    public void testAdvertisingDataType_Matches() {
+        int adType = 0x09;
+        ScanFilter filter = new ScanFilter.Builder().setAdvertisingDataType(adType).build();
+
+        // Scan record with Local Name "Test"
+        // 0x05 - length
+        // 0x09 - type (Local Name)
+        // 0x54, 0x65, 0x73, 0x74 - "Test"
+        byte[] scanRecordBytes = new byte[] {0x05, 0x09, 0x54, 0x65, 0x73, 0x74};
+        ScanRecord record = ScanRecord.parseFromBytes(scanRecordBytes);
+        ScanResult result = new ScanResult(null, 0, 0, 0, 0, 0, 0, 0, record, 0);
+
+        assertThat(filter.matches(result)).isTrue();
     }
 }

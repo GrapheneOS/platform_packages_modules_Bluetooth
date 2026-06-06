@@ -24,7 +24,7 @@ import androidx.room.Query;
 import java.util.List;
 
 @Dao
-interface MetadataDao {
+public interface MetadataDao {
     /** Load all items in the database */
     @Query("SELECT * FROM metadata ORDER BY last_active_time DESC")
     List<Metadata> load();
@@ -32,12 +32,4 @@ interface MetadataDao {
     /** Create or update a Metadata in the database */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void insert(Metadata... metadata);
-
-    /** Delete a Metadata in the database */
-    @Query("DELETE FROM metadata WHERE address = :address")
-    void delete(String address);
-
-    /** Delete all Metadatas in the database */
-    @Query("DELETE FROM metadata")
-    void deleteAll();
 }

@@ -49,7 +49,7 @@ struct PeriodicSyncTransferStates {
 };
 
 struct PeriodicSyncStates {
-  int request_id;
+  int reg_id;
   uint8_t advertiser_sid;
   AddressWithType address_with_type;
   uint16_t sync_handle;
@@ -94,7 +94,7 @@ public:
 
     if (periodic_syncs_.size() >= kMaxSyncTransactions) {
       int status = static_cast<int>(ErrorCode::CONNECTION_REJECTED_LIMITED_RESOURCES);
-      callbacks_->OnPeriodicSyncStarted(request.request_id, status, 0, request.advertiser_sid,
+      callbacks_->OnPeriodicSyncStarted(request.reg_id, status, 0, request.advertiser_sid,
                                         request.address_with_type, 0, 0);
       return;
     }
@@ -240,7 +240,7 @@ public:
         AdvanceRequest();
         return;
       }
-      callbacks_->OnPeriodicSyncStarted(sync->request_id, (uint8_t)status, 0, sync->advertiser_sid,
+      callbacks_->OnPeriodicSyncStarted(sync->reg_id, (uint8_t)status, 0, sync->advertiser_sid,
                                         request.address_with_type, 0, 0);
       periodic_syncs_.erase(sync);
       AdvanceRequest();
@@ -354,7 +354,7 @@ public:
     if (periodic_sync->sync_state == PERIODIC_SYNC_STATE_PENDING) {
       periodic_sync->sync_handle = event_view.GetSyncHandle();
       periodic_sync->sync_state = PERIODIC_SYNC_STATE_ESTABLISHED;
-      callbacks_->OnPeriodicSyncStarted(periodic_sync->request_id, (uint8_t)event_view.GetStatus(),
+      callbacks_->OnPeriodicSyncStarted(periodic_sync->reg_id, (uint8_t)event_view.GetStatus(),
                                         event_view.GetSyncHandle(), event_view.GetAdvertisingSid(),
                                         address_with_type, (uint16_t)event_view.GetAdvertiserPhy(),
                                         event_view.GetPeriodicAdvertisingInterval());
@@ -429,10 +429,8 @@ public:
     uint8_t advertiser_phy = (uint8_t)event_view.GetAdvertiserPhy();
     log::debug(
             "[PAST]: status = {}, connection_handle = {}, service_data = {}, sync_handle = {}, "
-            "adv_sid "
-            "= {}, address_type = {}, address = {}, advertiser_phy = {}, "
-            "periodic_advertising_interval "
-            "= {}, clock_accuracy = {}",
+            "adv_sid = {}, address_type = {}, address = {}, advertiser_phy = {}, "
+            "periodic_advertising_interval = {}, clock_accuracy = {}",
             status, event_view.GetConnectionHandle(), event_view.GetServiceData(),
             event_view.GetSyncHandle(), event_view.GetAdvertisingSid(),
             (uint8_t)event_view.GetAdvertiserAddressType(), event_view.GetAdvertiserAddress(),
@@ -470,7 +468,7 @@ public:
       return;
     }
     int status = static_cast<int>(ErrorCode::ADVERTISING_TIMEOUT);
-    callbacks_->OnPeriodicSyncStarted(sync->request_id, status, 0, sync->advertiser_sid,
+    callbacks_->OnPeriodicSyncStarted(sync->reg_id, status, 0, sync->advertiser_sid,
                                       request.address_with_type, 0, 0);
     periodic_syncs_.erase(sync);
   }
@@ -481,10 +479,8 @@ public:
     log::assert_that(event_view.IsValid(), "assert failed: event_view.IsValid()");
     log::debug(
             "[PAST]:sync_handle {}, num_bises = {}, nse = {},iso_interval = {}, bn = {}, pto = {}, "
-            "irc "
-            "= {}, max_pdu = {} sdu_interval = {}, max_sdu = {}, phy = {}, framing = {}, "
-            "encryption  = "
-            "{}",
+            "irc = {}, max_pdu = {} sdu_interval = {}, max_sdu = {}, phy = {}, framing = {}, "
+            "encryption  = {}",
             event_view.GetSyncHandle(), event_view.GetNumBis(), event_view.GetNse(),
             event_view.GetIsoInterval(), event_view.GetBn(), event_view.GetPto(),
             event_view.GetIrc(), event_view.GetMaxPdu(), event_view.GetSduInterval(),

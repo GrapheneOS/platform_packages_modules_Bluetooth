@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"ಬ್ಲೂಟೂತ್‌ ಹಂಚಿಕೆ ನಿರ್ವಾಹಕ ಮತ್ತು ಫೈಲ್‌ಗಳ ವರ್ಗಾವಣೆಯನ್ನು ಬಳಸಲು ಆ್ಯಪ್ ಅನುಮತಿಸುತ್ತದೆ."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"ಸಮ್ಮತಿಪಟ್ಟಿ ಬ್ಲೂಟೂತ್‌ ಸಾಧನವನ್ನು ಪ್ರವೇಶಿಸಿ."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"ಬಳಕೆದಾರರ ದೃಢೀಕರಣ ಇಲ್ಲದೆ ಈ ಸಾಧನಕ್ಕೆ ಫೈಲ್‌ಗಳನ್ನು ಕಳುಹಿಸಲು ಬ್ಲೂಟೂತ್‌ ಸಾಧನವನ್ನು ತಾತ್ಕಾಲಿಕವಾಗಿ ಸಮ್ಮತಿಪಟ್ಟಿ ಮಾಡಲು ಅಪ್ಲಿಕೇಶನ್‌‌ಗೆ ಅನುಮತಿಸುತ್ತದೆ."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"ಬ್ಲೂಟೂತ್ ಬ್ಯಾಕಪ್ ಪ್ರಸಾರಗಳನ್ನು ಅನುಮತಿಸಿ."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"ಸೆಟ್ಟಿಂಗ್‌ಗಳ ಡೇಟಾ ಬ್ಯಾಕಪ್ ಅನ್ನು ಟ್ರಿಗರ್ ಮಾಡಲು ಬ್ಲೂಟೂತ್ ಆ್ಯಪ್ ಪ್ರಸಾರಗಳನ್ನು ಸ್ವೀಕರಿಸಲು ಅನುಮತಿಸುತ್ತದೆ"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"ಬ್ಲೂಟೂತ್‌"</string>
     <string name="unknown_device" msgid="2317679521750821654">"ಅಪರಿಚಿತ ಸಾಧನ"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"ಅಪರಿಚಿತ"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"ತೆರೆಯಿರಿ"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"ಪಟ್ಟಿಯಿಂದ ತೆರವುಗೊಳಿಸಿ"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"ತೆರವುಗೊಳಿಸು"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Now Playing"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"ಬ್ಲೂಟೂತ್‌ ಆಡಿಯೋ"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Now Playing"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"ಅಪ್ಲಿಕೇಶನ್‌ ಐಕಾನ್‌"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"ಬ್ಲೂಟೂತ್‌ ಆಡಿಯೋ ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದೆ"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"ಬ್ಲೂಟೂತ್‌ ಆಡಿಯೋ"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"4GB ಗಿಂತ ದೊಡ್ಡದಾದ ಫೈಲ್‌ಗಳನ್ನು ವರ್ಗಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"ಬ್ಲೂಟೂತ್‌ಗೆ ಕನೆಕ್ಟ್ ಮಾಡಿ"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"ಏರ್‌ಪ್ಲೇನ್ ಮೋಡ್‌ನಲ್ಲಿ ಬ್ಲೂಟೂತ್ ಆನ್ ಆಗಿದೆ"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"ಬ್ಲೂಟೂತ್ ಅನ್ನು ಮರಳಿ ಆನ್ ಮಾಡಲಾಗಿದೆ"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"ನೀವು ಇದನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"ಬ್ಲೂಟೂತ್ ಸ್ವಯಂಚಾಲಿತ ಸ್ಥಿತಿಯ ಬದಲಾವಣೆ"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g> ಆಡಿಯೋ ಸ್ಟ್ರೀಮ್ ಲಭ್ಯವಿದೆ"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE ಆಡಿಯೋ"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"ಕೇಳಲು ಪ್ರಾರಂಭಿಸಲು LE ಆಡಿಯೋ ಸಾಧನವನ್ನು ಕನೆಕ್ಟ್ ಮಾಡಿ"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"ನಿಮ್ಮ <xliff:g id="DEVICE_NAME">%2$s</xliff:g> ಸಾಧನದಲ್ಲಿ <xliff:g id="STREAM_NAME">%1$s</xliff:g> ಆಡಿಯೋ ಸ್ಟ್ರೀಮ್ ಅನ್ನು ಆಲಿಸಿ"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"ಲಭ್ಯವಿರುವ ಆಡಿಯೋ ಸ್ಟ್ರೀಮ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"ನಿಮ್ಮ <xliff:g id="DEVICE_NAME">%1$s</xliff:g> ನಲ್ಲಿ ಆಲಿಸಲು ಆಡಿಯೋ ಸ್ಟ್ರೀಮ್ ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"ಕನೆಕ್ಟ್ ಮಾಡಿ"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"ನಿಮ್ಮ <xliff:g id="DEVICE_NAME">%2$s</xliff:g> ಸಾಧನದಲ್ಲಿ <xliff:g id="STREAM_NAME">%1$s</xliff:g> ಆಡಿಯೋ ಸ್ಟ್ರೀಮ್‌ಗೆ ಕನೆಕ್ಟ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"ಕಡಿಮೆ ಸಿಗ್ನಲ್ ಸಾಮರ್ಥ್ಯದಿಂದಾಗಿ ಆಡಿಯೊ ಸ್ಟ್ರೀಮ್ ಡಿಸ್‌ಕನೆಕ್ಟ್ ಆಗಿದೆ"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"ಸಮೀಪದಲ್ಲಿರುವುದು"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"ಅಪರಿಚಿತ ಸ್ಟ್ರೀಮ್"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"ಸಾಧನಗಳು"</string>
 </resources>

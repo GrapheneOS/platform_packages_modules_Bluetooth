@@ -20,20 +20,21 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <map>
 #include <mutex>
 
-#include "avrc_defs.h"
 #include "avrcp_message_converter.h"
 #include "bta/include/bta_av_api.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "packet/avrcp/avrcp_packet.h"
+#include "stack/include/avrc_api.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/sdp_status.h"
@@ -60,18 +61,31 @@ ConnectionHandler* ConnectionHandler::Get() {
   return instance_;
 }
 
-static bool IsAbsoluteVolumeEnabled(const RawAddress* bdaddr) {
-  char volume_disabled[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get("persist.bluetooth.disableabsvol", volume_disabled, "false");
-  if (strncmp(volume_disabled, "true", 4) == 0) {
-    log::info("Absolute volume disabled by property");
-    return false;
-  }
+static bool IsAbsoluteVolumeAllowedByIop(RawAddress bdaddr) {
   if (interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, bdaddr)) {
     log::info("Absolute volume disabled by IOP table");
     return false;
   }
   return true;
+}
+
+static RcFeature convertToRcFeature(uint16_t features) {
+  RcFeature rc_features = RcFeature::RC_FEAT_NONE;
+
+  if ((features & BTA_AV_FEAT_ADV_CTRL) && (features & BTA_AV_FEAT_RCTG)) {
+    rc_features |= RcFeature::RC_FEAT_ABSOLUTE_VOLUME;
+  }
+  if (features & BTA_AV_FEAT_METADATA) {
+    rc_features |= RcFeature::RC_FEAT_METADATA;
+  }
+  if (features & BTA_AV_FEAT_BROWSE) {
+    rc_features |= RcFeature::RC_FEAT_BROWSE;
+  }
+  if (features & BTA_AV_FEAT_COVER_ARTWORK) {
+    rc_features |= RcFeature::RC_FEAT_COVERART;
+  }
+
+  return rc_features;
 }
 
 bool ConnectionHandler::Initialize(const ConnectionCallback& callback, AvrcpInterface* avrcp,
@@ -139,28 +153,24 @@ bool ConnectionHandler::ConnectDevice(const RawAddress& bdaddr) {
                               tSDP_STATUS status, uint16_t /*version*/, uint16_t features) {
     log::info("SDP Completed features=0x{:x}", features);
     if (status != tSDP_STATUS::SDP_SUCCESS || !(features & BTA_AV_FEAT_RCCT)) {
-      log::error(
-              "Failed to do SDP: status=0x{:x} features=0x{:x} supports "
-              "controller: {}",
-              status, features, features & BTA_AV_FEAT_RCCT);
+      log::error("Failed to do SDP: status=0x{:x} features=0x{:x} supports controller: {}", status,
+                 features, features & BTA_AV_FEAT_RCCT);
       return;
     }
 
     instance_->feature_map_[bdaddr] = features;
 
-    if (com::android::bluetooth::flags::abs_volume_sdp_conflict()) {
-      // Peer may connect avrcp during SDP. Check the connection state when
-      // SDP completed to resolve the conflict.
-      for (const auto& pair : instance_->device_map_) {
-        if (bdaddr == pair.second->GetAddress()) {
-          log::warn("Connected by peer device with address {}", bdaddr);
-          if (features & BTA_AV_FEAT_ADV_CTRL) {
-            pair.second->RegisterVolumeChanged();
-          } else if (instance_->vol_ != nullptr) {
-            instance_->vol_->DeviceConnected(pair.second->GetAddress());
-          }
-          return;
+    // Peer may connect avrcp during SDP. Check the connection state when SDP completed to resolve
+    // the conflict.
+    for (const auto& pair : instance_->device_map_) {
+      if (bdaddr == pair.second->GetAddress()) {
+        log::warn("Connected by peer device with address {}", bdaddr);
+        if (avrcp_target_absolute_volume_enabled() && features & BTA_AV_FEAT_ADV_CTRL) {
+          pair.second->RegisterVolumeChanged();
+        } else if (instance_->vol_ != nullptr) {
+          instance_->vol_->DeviceConnected(pair.second->GetAddress());
         }
+        return;
       }
     }
     instance_->AvrcpConnect(true, bdaddr);
@@ -249,9 +259,12 @@ bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
   open_cb.msg_cback = base::Bind(&ConnectionHandler::MessageCb, weak_ptr_factory_.GetWeakPtr());
   open_cb.company_id = AVRC_CO_GOOGLE;
   open_cb.conn = initiator ? AVCT_ROLE_INITIATOR : AVCT_ROLE_ACCEPTOR;
-  // TODO (apanicke): We shouldn't need RCCT to do absolute volume. The current
-  // AVRC_API requires it though.
-  open_cb.control = BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT | BTA_AV_FEAT_METADATA | AVRC_CT_PASSIVE;
+  // TODO: We shouldn't need a controller bit to do absolute volume. The current AVRC_API requires
+  // it though.
+  open_cb.control = AVRC_CT_TARGET | AVCT_PASSIVE;
+  if (avrcp_target_absolute_volume_enabled()) {
+    open_cb.control |= AVRC_CT_CONTROL;
+  }
 
   uint8_t handle = 0;
   uint16_t status = avrc_->Open(&handle, &open_cb, bdaddr);
@@ -259,11 +272,11 @@ bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
   return status == AVRC_SUCCESS;
 }
 
-void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16_t result,
+void ConnectionHandler::InitiatorControlCb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                                            const RawAddress* peer_addr) {
   DCHECK(!connection_cb_.is_null());
 
-  log::info("handle=0x{:x} result=0x{:x} addr={}", handle, result,
+  log::info("handle=0x{:x} result={} addr={}", handle, result,
             peer_addr ? peer_addr->ToRedactedStringForLogging() : "none");
 
   switch (event) {
@@ -272,9 +285,7 @@ void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16
 
       const auto& feature_iter = feature_map_.find(*peer_addr);
       if (feature_iter == feature_map_.end()) {
-        log::error(
-                "Features do not exist even though SDP should have been "
-                "done first");
+        log::error("Features do not exist even though SDP should have been done first");
         return;
       }
 
@@ -291,6 +302,7 @@ void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16
       auto&& callback =
               base::BindRepeating(&ConnectionHandler::SendMessage, base::Unretained(this), handle);
       auto&& ctrl_mtu = avrc_->GetPeerMtu(handle) - AVCT_HDR_LEN;
+      ctrl_mtu = std::min(ctrl_mtu, static_cast<size_t>(AVRC_PACKET_LEN));
       auto&& browse_mtu = avrc_->GetBrowseMtu(handle) - AVCT_HDR_LEN;
       std::shared_ptr<Device> newDevice = std::make_shared<Device>(*peer_addr, !supports_browsing,
                                                                    callback, ctrl_mtu, browse_mtu);
@@ -304,10 +316,16 @@ void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16
       if (!btif_av_src_sink_coexist_enabled() ||
           (btif_av_src_sink_coexist_enabled() &&
            btif_av_peer_is_connected_sink(newDevice->GetAddress()))) {
-        if (feature_iter->second & BTA_AV_FEAT_ADV_CTRL) {
+        if (avrcp_target_absolute_volume_enabled() && feature_iter->second & BTA_AV_FEAT_ADV_CTRL) {
           newDevice->RegisterVolumeChanged();
         } else if (instance_->vol_ != nullptr) {
           instance_->vol_->DeviceConnected(newDevice->GetAddress());
+        }
+      }
+      for (auto it = feature_map_.begin(); it != feature_map_.end(); it++) {
+        if (*peer_addr == it->first) {
+          device_map_[handle]->SetRcFeatures(convertToRcFeature(it->second));
+          break;
         }
       }
     } break;
@@ -350,11 +368,11 @@ void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16
   }
 }
 
-void ConnectionHandler::AcceptorControlCb(uint8_t handle, uint8_t event, uint16_t result,
+void ConnectionHandler::AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                                           const RawAddress* peer_addr) {
   DCHECK(!connection_cb_.is_null());
 
-  log::info("handle=0x{:x} result=0x{:x} addr={}", handle, result,
+  log::info("handle=0x{:x} result={} addr={}", handle, result,
             peer_addr ? peer_addr->ToRedactedStringForLogging() : "none");
 
   switch (event) {
@@ -378,6 +396,7 @@ void ConnectionHandler::AcceptorControlCb(uint8_t handle, uint8_t event, uint16_
       auto&& callback = base::BindRepeating(&ConnectionHandler::SendMessage,
                                             weak_ptr_factory_.GetWeakPtr(), handle);
       auto&& ctrl_mtu = avrc_->GetPeerMtu(handle) - AVCT_HDR_LEN;
+      ctrl_mtu = std::min(ctrl_mtu, static_cast<size_t>(AVRC_PACKET_LEN));
       auto&& browse_mtu = avrc_->GetBrowseMtu(handle) - AVCT_HDR_LEN;
       std::shared_ptr<Device> newDevice =
               std::make_shared<Device>(*peer_addr, false, callback, ctrl_mtu, browse_mtu);
@@ -401,7 +420,7 @@ void ConnectionHandler::AcceptorControlCb(uint8_t handle, uint8_t event, uint16_
         if (!btif_av_src_sink_coexist_enabled() ||
             (btif_av_src_sink_coexist_enabled() &&
              btif_av_peer_is_connected_sink(device->GetAddress()))) {
-          if (features & BTA_AV_FEAT_ADV_CTRL) {
+          if (avrcp_target_absolute_volume_enabled() && features & BTA_AV_FEAT_ADV_CTRL) {
             device->RegisterVolumeChanged();
           } else if (instance_->vol_ != nullptr) {
             instance_->vol_->DeviceConnected(device->GetAddress());
@@ -539,7 +558,7 @@ void ConnectionHandler::SdpCb(RawAddress bdaddr, SdpCallback cb, tSDP_DISCOVERY_
           uint16_t categories = sdp_attribute->attr_value.v.u16;
           if (categories & AVRC_SUPF_CT_CAT2) {
             log::verbose("Device {} supports advanced control", bdaddr);
-            if (IsAbsoluteVolumeEnabled(&bdaddr)) {
+            if (IsAbsoluteVolumeAllowedByIop(bdaddr)) {
               peer_features |= (BTA_AV_FEAT_ADV_CTRL);
             }
           }
@@ -547,10 +566,17 @@ void ConnectionHandler::SdpCb(RawAddress bdaddr, SdpCallback cb, tSDP_DISCOVERY_
             log::verbose("Device {} supports browsing", bdaddr);
             peer_features |= (BTA_AV_FEAT_BROWSE);
           }
+          if (peer_avrcp_version >= AVRC_REV_1_6) {
+            if ((categories & AVRC_SUPF_CT_COVER_ART_GET_IMAGE_PROP) ||
+                (categories & AVRC_SUPF_CT_COVER_ART_GET_IMAGE) ||
+                (categories & AVRC_SUPF_CT_COVER_ART_GET_THUMBNAIL)) {
+              peer_features |= (BTA_AV_FEAT_COVER_ARTWORK);
+            }
+          }
         }
       }
 
-      if (osi_property_get_bool(AVRC_DYNAMIC_AVRCP_ENABLE_PROPERTY, true)) {
+      if (bluetooth::os::GetSystemPropertyBool(AVRC_DYNAMIC_AVRCP_ENABLE_PROPERTY, true)) {
         avrc_->SaveControllerVersion(bdaddr, peer_avrcp_version);
       }
     }
@@ -578,12 +604,19 @@ void ConnectionHandler::SdpCb(RawAddress bdaddr, SdpCallback cb, tSDP_DISCOVERY_
           uint16_t categories = sdp_attribute->attr_value.v.u16;
           if (categories & AVRC_SUPF_CT_CAT2) {
             log::verbose("Device {} supports advanced control", bdaddr);
-            if (IsAbsoluteVolumeEnabled(&bdaddr)) {
+            if (IsAbsoluteVolumeAllowedByIop(bdaddr)) {
               peer_features |= (BTA_AV_FEAT_ADV_CTRL);
             }
           }
         }
       }
+    }
+  }
+
+  for (auto it = device_map_.begin(); it != device_map_.end(); it++) {
+    if (bdaddr == it->second->GetAddress()) {
+      device_map_[it->first]->SetRcFeatures(convertToRcFeature(peer_features));
+      break;
     }
   }
 
@@ -639,7 +672,7 @@ void ConnectionHandler::RegisterVolChanged(const RawAddress& bdaddr) {
   for (auto it = device_map_.begin(); it != device_map_.end(); it++) {
     if (bdaddr == it->second->GetAddress()) {
       const auto& feature_iter = feature_map_.find(bdaddr);
-      if (feature_iter->second & BTA_AV_FEAT_ADV_CTRL) {
+      if (avrcp_target_absolute_volume_enabled() && feature_iter->second & BTA_AV_FEAT_ADV_CTRL) {
         it->second->RegisterVolumeChanged();
       } else if (instance_->vol_ != nullptr) {
         instance_->vol_->DeviceConnected(bdaddr);
@@ -656,10 +689,8 @@ bool ConnectionHandler::SdpLookupAudioRole(uint16_t handle) {
   }
   auto device = device_map_[handle];
 
-  log::info(
-          "Performing SDP for AUDIO_SINK on connected device: address={}, "
-          "handle={}",
-          device->GetAddress(), handle);
+  log::info("Performing SDP for AUDIO_SINK on connected device: address={}, handle={}",
+            device->GetAddress(), handle);
 
   return device->find_sink_service(base::Bind(&ConnectionHandler::SdpLookupAudioRoleCb,
                                               weak_ptr_factory_.GetWeakPtr(), handle));

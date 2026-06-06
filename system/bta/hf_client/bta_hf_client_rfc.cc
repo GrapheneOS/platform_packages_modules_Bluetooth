@@ -25,6 +25,7 @@
  ******************************************************************************/
 
 #include <bluetooth/log.h>
+#include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/types/address.h>
 
 #include <cstddef>
@@ -53,7 +54,7 @@ using namespace bluetooth;
  * Returns          void
  *
  ******************************************************************************/
-static void bta_hf_client_port_cback(uint32_t /* code */, uint16_t port_handle) {
+static void bta_hf_client_port_cback(uint32_t /* code */, uint8_t port_handle) {
   /* ignore port events for port handles other than connected handle */
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_rfc_handle(port_handle);
   if (client_cb == NULL) {
@@ -77,7 +78,7 @@ static void bta_hf_client_port_cback(uint32_t /* code */, uint16_t port_handle) 
  * Returns          void
  *
  ******************************************************************************/
-static void bta_hf_client_mgmt_cback(const tPORT_RESULT code, uint16_t port_handle) {
+static void bta_hf_client_mgmt_cback(const tPORT_RESULT code, uint8_t port_handle) {
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_rfc_handle(port_handle);
 
   log::verbose("code = {}, port_handle = {} serv = {}", code, port_handle,
@@ -93,6 +94,9 @@ static void bta_hf_client_mgmt_cback(const tPORT_RESULT code, uint16_t port_hand
 
   if (code == PORT_SUCCESS) {
     if (client_cb && port_handle == client_cb->conn_handle) { /* out conn */
+      bluetooth::metrics::LogRfcommNativeConnectionCompleteEvent(
+              client_cb->peer_addr, bluetooth::metrics::EventType::RFCOMM_HFP_HF_CONNECTION, true,
+              0);
       p_buf->hdr.event = BTA_HF_CLIENT_RFC_OPEN_EVT;
     } else if (port_handle == bta_hf_client_cb_arr.serv_handle) {
       p_buf->hdr.event = BTA_HF_CLIENT_RFC_OPEN_EVT;
@@ -114,6 +118,9 @@ static void bta_hf_client_mgmt_cback(const tPORT_RESULT code, uint16_t port_hand
       // If allocation fails then we abort.
       if (client_cb == NULL) {
         log::error("error allocating a new handle");
+        bluetooth::metrics::LogBluetoothEvent(
+                peer_addr, bluetooth::metrics::EventType::RFCOMM_HFP_HF_CONNECTION_FAILURE,
+                bluetooth::metrics::State::RESOURCES_ALLOCATION_FAILED, 0);
         p_buf->hdr.event = BTA_HF_CLIENT_RFC_CLOSE_EVT;
         if (RFCOMM_RemoveConnection(port_handle) != PORT_SUCCESS) {
           log::warn("Unable to remote RFCOMM server connection handle:{}", port_handle);
@@ -122,7 +129,8 @@ static void bta_hf_client_mgmt_cback(const tPORT_RESULT code, uint16_t port_hand
       } else {
         // Set the connection fields for this new CB
         client_cb->conn_handle = port_handle;
-
+        bluetooth::metrics::LogRfcommNativeConnectionCompleteEvent(
+                peer_addr, bluetooth::metrics::EventType::RFCOMM_HFP_HF_CONNECTION, false, 0);
         // Since we have accepted an incoming RFCOMM connection:
         // a) Release the current server from it duties
         // b) Start a new server for more new incoming connection
@@ -136,7 +144,9 @@ static void bta_hf_client_mgmt_cback(const tPORT_RESULT code, uint16_t port_hand
     }
   } else if (client_cb != NULL && port_handle == client_cb->conn_handle) { /* code != PORT_SUC */
     log::error("closing port handle {} dev {}", port_handle, client_cb->peer_addr);
-
+    bluetooth::metrics::LogRfcommPortFailureEvent(
+            client_cb->peer_addr, bluetooth::metrics::EventType::RFCOMM_HFP_HF_CONNECTION_FAILURE,
+            0, code);
     if (RFCOMM_RemoveServer(port_handle) != PORT_SUCCESS) {
       log::warn("Unable to remote RFCOMM server connection handle:{}", port_handle);
     }
@@ -189,7 +199,7 @@ void bta_hf_client_start_server() {
   port_status = RFCOMM_CreateConnectionWithSecurity(
           UUID_SERVCLASS_HF_HANDSFREE, bta_hf_client_cb_arr.scn, true, BTA_HF_CLIENT_MTU,
           RawAddress::kAny, &(bta_hf_client_cb_arr.serv_handle), bta_hf_client_mgmt_cback,
-          BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, RfcommCfgInfo{});
+          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, RfcommCfgInfo{});
 
   log::verbose("started rfcomm server with handle {}", bta_hf_client_cb_arr.serv_handle);
 
@@ -198,7 +208,7 @@ void bta_hf_client_start_server() {
   } else {
     bta_collect_rfc_metrics_after_port_fail(static_cast<tPORT_RESULT>(port_status), false,
                                             tBTA_JV_STATUS::SUCCESS, RawAddress::kAny, 0,
-                                            BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, true, 0);
+                                            BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, true, 0);
     log::verbose("RFCOMM_CreateConnection returned error:{}", port_status);
   }
 }
@@ -243,11 +253,12 @@ void bta_hf_client_rfc_do_open(tBTA_HF_CLIENT_DATA* p_data) {
     log::error("cb not found for handle {}", p_data->hdr.layer_specific);
     return;
   }
-
+  bluetooth::metrics::LogRfcommNativeStartEvent(
+          client_cb->peer_addr, bluetooth::metrics::EventType::RFCOMM_HFP_HF_CONNECTION, 0);
   int status = RFCOMM_CreateConnectionWithSecurity(
           UUID_SERVCLASS_HF_HANDSFREE, client_cb->peer_scn, false, BTA_HF_CLIENT_MTU,
           client_cb->peer_addr, &(client_cb->conn_handle), bta_hf_client_mgmt_cback,
-          BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, RfcommCfgInfo{});
+          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, RfcommCfgInfo{});
   if (status == PORT_SUCCESS) {
     bta_hf_client_setup_port(client_cb->conn_handle);
     log::verbose("bta_hf_client_rfc_do_open : conn_handle = {}", client_cb->conn_handle);
@@ -256,7 +267,7 @@ void bta_hf_client_rfc_do_open(tBTA_HF_CLIENT_DATA* p_data) {
     bta_collect_rfc_metrics_after_port_fail(
             static_cast<tPORT_RESULT>(status), client_cb->sdp_metrics.sdp_initiated,
             client_cb->sdp_metrics.status, client_cb->peer_addr, 0,
-            BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, true,
+            BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, true,
             client_cb->sdp_metrics.sdp_start_ms - client_cb->sdp_metrics.sdp_end_ms);
     bta_hf_client_sm_execute(BTA_HF_CLIENT_RFC_CLOSE_EVT, p_data);
   }
@@ -283,6 +294,9 @@ void bta_hf_client_rfc_do_close(tBTA_HF_CLIENT_DATA* p_data) {
     if (RFCOMM_RemoveConnection(client_cb->conn_handle) != PORT_SUCCESS) {
       log::warn("Unable to remove RFCOMM connection peer:{} handle:{}", client_cb->peer_addr,
                 client_cb->conn_handle);
+    } else {
+      bluetooth::metrics::LogRfcommNativeDisconnectionEvent(
+              client_cb->peer_addr, bluetooth::metrics::EventType::RFCOMM_HFP_HF_CONNECTION, 0);
     }
   } else {
     /* Close API was called while HF Client is in Opening state.        */
@@ -294,7 +308,7 @@ void bta_hf_client_rfc_do_close(tBTA_HF_CLIENT_DATA* p_data) {
 
     /* Cancel SDP if it had been started. */
     if (client_cb->p_disc_db) {
-      (void)get_legacy_stack_sdp_api()->service.SDP_CancelServiceSearch(client_cb->p_disc_db);
+      (void)get_legacy_stack_sdp_api()->SDP_CancelServiceSearch(client_cb->p_disc_db);
       osi_free_and_reset((void**)&client_cb->p_disc_db);
     }
   }

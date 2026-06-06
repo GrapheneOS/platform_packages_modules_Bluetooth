@@ -28,15 +28,14 @@
 
 #define LOG_TAG "bt_btif_core"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/at_exit.h>
 #include <base/functional/bind.h>
 #include <base/threading/platform_thread.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
-#include <signal.h>
 #include <sys/types.h>
 
 #include <cstdint>
@@ -51,19 +50,14 @@
 #include "btif/include/btif_storage.h"
 #include "btif/include/core_callbacks.h"
 #include "btif/include/stack_manager_t.h"
-#include "common/message_loop_thread.h"
 #include "device/include/device_iot_config.h"
 #include "hci/controller.h"
-#include "internal_include/bt_target.h"
 #include "lpp/lpp_offload_interface.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
 #include "osi/include/allocator.h"
-#include "osi/include/future.h"
-#include "osi/include/properties.h"
 #include "stack/include/a2dp_api.h"
 #include "stack/include/btm_ble_api.h"
-#include "stack/include/btm_client_interface.h"
 #include "storage/config_keys.h"
 
 using bluetooth::Uuid;
@@ -72,17 +66,6 @@ using namespace bluetooth;
 /*******************************************************************************
  *  Constants & Macros
  ******************************************************************************/
-
-#ifndef BTE_DID_CONF_FILE
-// TODO(armansito): Find a better way than searching by a hardcoded path.
-#if defined(TARGET_FLOSS)
-#define BTE_DID_CONF_FILE "/var/lib/bluetooth/bt_did.conf"
-#elif defined(__ANDROID__)
-#define BTE_DID_CONF_FILE "/apex/com.android.bt/etc/bluetooth/bt_did.conf"
-#else  // !defined(__ANDROID__)
-#define BTE_DID_CONF_FILE "bt_did.conf"
-#endif  // defined(__ANDROID__)
-#endif  // BTE_DID_CONF_FILE
 
 #define CODEC_TYPE_NUMBER 32
 #define DEFAULT_BUFFER_TIME (MAX_PCM_FRAME_NUM_PER_TICK * 2)
@@ -94,43 +77,7 @@ using namespace bluetooth;
  ******************************************************************************/
 
 static tBTA_SERVICE_MASK btif_enabled_services = 0;
-
-/*
- * This variable should be set to 1, if the Bluedroid+BTIF libraries are to
- * function in DUT mode.
- *
- * To set this, the btif_init_bluetooth needs to be called with argument as 1
- */
-static uint8_t btif_dut_mode = 0;
-
-static base::AtExitManager* exit_manager;
 static uid_set_t* uid_set;
-
-/*******************************************************************************
- *
- * Function         btif_is_dut_mode
- *
- * Description      checks if BTIF is currently in DUT mode
- *
- * Returns          true if test mode, otherwise false
- *
- ******************************************************************************/
-
-bool btif_is_dut_mode() { return btif_dut_mode == 1; }
-
-/*******************************************************************************
- *
- * Function         btif_is_enabled
- *
- * Description      checks if main adapter is fully enabled
- *
- * Returns          1 if fully enabled, otherwise 0
- *
- ******************************************************************************/
-
-int btif_is_enabled(void) {
-  return (!btif_is_dut_mode()) && (stack_manager_get_interface()->get_stack_is_running());
-}
 
 void btif_init_ok() {
   btif_dm_load_ble_local_keys();
@@ -148,7 +95,6 @@ void btif_init_ok() {
  ******************************************************************************/
 bt_status_t btif_init_bluetooth() {
   log::info("entered");
-  exit_manager = new base::AtExitManager();
   jni_thread_startup();
   GetInterfaceToProfiles()->events->invoke_thread_evt_cb(ASSOCIATE_JVM);
   log::info("finished");
@@ -173,11 +119,8 @@ void btif_enable_bluetooth_evt() {
 
   std::string bdstr = local_bd_addr.ToString();
 
-  // save bd addr to iot conf file
-  device_iot_config_set_str(IOT_CONF_KEY_SECTION_ADAPTER, IOT_CONF_KEY_ADDRESS, bdstr);
-
-  char val[PROPERTY_VALUE_MAX] = "";
-  int val_size = PROPERTY_VALUE_MAX;
+  char val[32] = "";  // Needs to be large enough for a bluetooth address.
+  int val_size = 32;
   if (!btif_config_get_str(BTIF_STORAGE_SECTION_ADAPTER, BTIF_STORAGE_KEY_ADDRESS, val,
                            &val_size) ||
       strcmp(bdstr.c_str(), val) != 0) {
@@ -212,18 +155,17 @@ void btif_enable_bluetooth_evt() {
                           DI_VENDOR_ID_SOURCE_BTSIG)),
           .product = uint16_t(
                   android::sysprop::bluetooth::DeviceIDProperties::product_id().value_or(0)),
+          .version = uint16_t(
+                  android::sysprop::bluetooth::DeviceIDProperties::version().value_or(0)),
           .primary_record = true,
   };
 
-  uint32_t record_handle;
-  tBTA_STATUS status = BTA_DmSetLocalDiRecord(&record, &record_handle);
-  if (status != BTA_SUCCESS) {
-    log::error("unable to set device ID record error {}.", bta_status_text(status));
+  if (!BTA_DmSetLocalDiRecord(&record)) {
+    log::error("unable to set device ID record");
   }
 
   btif_dm_load_local_oob();
 
-  future_ready(stack_manager_get_hack_future(), FUTURE_SUCCESS);
   log::info("Bluetooth enable event completed");
 }
 
@@ -243,45 +185,8 @@ bt_status_t btif_cleanup_bluetooth() {
   GetInterfaceToProfiles()->events->invoke_thread_evt_cb(DISASSOCIATE_JVM);
   btif_queue_release();
   jni_thread_shutdown();
-  delete exit_manager;
-  exit_manager = nullptr;
-  btif_dut_mode = 0;
   log::info("finished");
   return BT_STATUS_SUCCESS;
-}
-
-/*******************************************************************************
- *
- * Function         btif_dut_mode_configure
- *
- * Description      Configure Test Mode - 'enable' to 1 puts the device in test
- *                       mode and 0 exits test mode
- *
- ******************************************************************************/
-void btif_dut_mode_configure(uint8_t enable) {
-  log::verbose("");
-
-  btif_dut_mode = enable;
-  if (enable == 1) {
-    BTA_EnableTestMode();
-  } else {
-    // Can't do in process reset anyways - just quit
-    kill(getpid(), SIGKILL);
-  }
-}
-
-/*******************************************************************************
- *
- * Function         btif_dut_mode_send
- *
- * Description     Sends a HCI Vendor specific command to the controller
- *
- ******************************************************************************/
-void btif_dut_mode_send(uint16_t opcode, uint8_t* buf, uint8_t len) {
-  log::verbose("");
-  /* For now nothing to be done. */
-  get_btm_client_interface().vendor.BTM_VendorSpecificCommand(opcode, len, buf,
-                                                              [](tBTM_VSC_CMPL*) {});
 }
 
 /*****************************************************************************
@@ -290,56 +195,7 @@ void btif_dut_mode_send(uint16_t opcode, uint8_t* buf, uint8_t len) {
  *
  ****************************************************************************/
 
-static bt_status_t btif_in_get_adapter_properties(void) {
-  static const uint32_t NUM_ADAPTER_PROPERTIES = 5;
-  bt_property_t properties[NUM_ADAPTER_PROPERTIES];
-  uint32_t num_props = 0;
-
-  RawAddress addr;
-  bt_bdname_t name;
-  uint32_t disc_timeout;
-  tBLE_BD_ADDR_SERIALIZED serialized_bonded_devices[BTM_SEC_MAX_DEVICE_RECORDS];
-  Uuid local_uuids[BT_MAX_NUM_UUIDS];
-  bt_status_t status;
-
-  /* RawAddress */
-  BTIF_STORAGE_FILL_PROPERTY(&properties[num_props], BT_PROPERTY_BDADDR, sizeof(addr), &addr);
-  status = btif_storage_get_adapter_property(&properties[num_props]);
-  // Add BT_PROPERTY_BDADDR property into list only when successful.
-  // Otherwise, skip this property entry.
-  if (status == BT_STATUS_SUCCESS) {
-    num_props++;
-  }
-
-  /* BD_NAME */
-  BTIF_STORAGE_FILL_PROPERTY(&properties[num_props], BT_PROPERTY_BDNAME, sizeof(name), &name);
-  btif_storage_get_adapter_property(&properties[num_props]);
-  num_props++;
-
-  /* DISC_TIMEOUT */
-  BTIF_STORAGE_FILL_PROPERTY(&properties[num_props], BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT,
-                             sizeof(disc_timeout), &disc_timeout);
-  btif_storage_get_adapter_property(&properties[num_props]);
-  num_props++;
-
-  /* BONDED_DEVICES */
-  BTIF_STORAGE_FILL_PROPERTY(&properties[num_props], BT_PROPERTY_ADAPTER_BONDED_DEVICES,
-                             sizeof(serialized_bonded_devices), serialized_bonded_devices);
-  btif_storage_get_adapter_property(&properties[num_props]);
-  num_props++;
-
-  /* LOCAL UUIDs */
-  BTIF_STORAGE_FILL_PROPERTY(&properties[num_props], BT_PROPERTY_UUIDS, sizeof(local_uuids),
-                             local_uuids);
-  btif_storage_get_adapter_property(&properties[num_props]);
-  num_props++;
-
-  GetInterfaceToProfiles()->events->invoke_adapter_properties_cb(BT_STATUS_SUCCESS, num_props,
-                                                                 properties);
-  return BT_STATUS_SUCCESS;
-}
-
-static bt_status_t btif_in_get_remote_device_properties(RawAddress* bd_addr) {
+static bt_status_t btif_in_get_remote_device_properties(RawAddress bd_addr) {
   bt_property_t remote_properties[10];
   uint32_t num_props = 0;
 
@@ -386,7 +242,7 @@ static bt_status_t btif_in_get_remote_device_properties(RawAddress* bd_addr) {
   num_props++;
 
   GetInterfaceToProfiles()->events->invoke_remote_device_properties_cb(
-          BT_STATUS_SUCCESS, *bd_addr, (uint8_t)addr_type, num_props, remote_properties);
+          BT_STATUS_SUCCESS, bd_addr, (uint8_t)addr_type, num_props, remote_properties);
 
   return BT_STATUS_SUCCESS;
 }
@@ -401,25 +257,11 @@ void btif_adapter_properties_evt(bt_status_t status, uint32_t num_props, bt_prop
   GetInterfaceToProfiles()->events->invoke_adapter_properties_cb(status, num_props, p_props);
 }
 
-void btif_remote_properties_evt(bt_status_t status, RawAddress* remote_addr,
+void btif_remote_properties_evt(bt_status_t status, RawAddress remote_addr,
                                 tBLE_ADDR_TYPE addr_type, uint32_t num_props,
                                 bt_property_t* p_props) {
   GetInterfaceToProfiles()->events->invoke_remote_device_properties_cb(
-          status, *remote_addr, addr_type, num_props, p_props);
-}
-
-/*******************************************************************************
- *
- * Function         btif_get_adapter_properties
- *
- * Description      Fetch all available properties (local & remote)
- *
- ******************************************************************************/
-
-void btif_get_adapter_properties(void) {
-  log::verbose("");
-
-  btif_in_get_adapter_properties();
+          status, remote_addr, addr_type, num_props, p_props);
 }
 
 /*******************************************************************************
@@ -492,6 +334,12 @@ void btif_get_adapter_property(bt_property_type_t type) {
     local_le_features.adv_filter_extended_features_mask =
             cmn_vsc_cb.adv_filter_extended_features_mask;
     local_le_features.le_channel_sounding_supported = controller->SupportsBleChannelSounding();
+    local_le_features.le_high_data_rate_throughput_supported =
+            controller->SupportsBleHighDataThroughputPhy();
+    local_le_features.le_connected_isochronous_stream_peripheral_supported =
+            controller->SupportsBleConnectedIsochronousStreamPeripheral();
+    local_le_features.le_big_set_channel_map_classification_support =
+            cmn_vsc_cb.big_set_channel_map_classification_support > 0;
 
     memcpy(prop.val, &local_le_features, prop.len);
   } else if (prop.type == BT_PROPERTY_DYNAMIC_AUDIO_BUFFER) {
@@ -534,6 +382,14 @@ void btif_get_adapter_property(bt_property_type_t type) {
             socket_offload_capabilities.le_coc_capabilities.number_of_supported_sockets;
     lpp_offload_features.number_of_supported_offloaded_rfcomm_sockets =
             socket_offload_capabilities.rfcomm_capabilities.number_of_supported_sockets;
+    if (com_android_bluetooth_flags_gatt_offload_api()) {
+      hal::GattCapabilities gatt_offload_capabilities =
+              bluetooth::shim::GetLppOffloadManager()->GetGattCapabilities();
+      lpp_offload_features.supported_offloaded_gatt_client_properties =
+              gatt_offload_capabilities.supported_gatt_client_properties;
+      lpp_offload_features.supported_offloaded_gatt_server_properties =
+              gatt_offload_capabilities.supported_gatt_server_properties;
+    }
     prop.len = sizeof(bt_lpp_offload_features_t);
     memcpy(prop.val, &lpp_offload_features, prop.len);
   } else {
@@ -617,11 +473,11 @@ void btif_get_remote_device_property(RawAddress remote_addr, bt_property_type_t 
   prop.val = (void*)buf;
   prop.len = sizeof(buf);
 
-  bt_status_t status = btif_storage_get_remote_device_property(&remote_addr, &prop);
+  bt_status_t status = btif_storage_get_remote_device_property(remote_addr, &prop);
 
   tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
   bt_property_t addr_type_prop = {BT_PROPERTY_REMOTE_ADDR_TYPE, sizeof(addr_type), &addr_type};
-  btif_storage_get_remote_device_property(&remote_addr, &addr_type_prop);
+  btif_storage_get_remote_device_property(remote_addr, &addr_type_prop);
 
   GetInterfaceToProfiles()->events->invoke_remote_device_properties_cb(status, remote_addr,
                                                                        addr_type, 1, &prop);
@@ -635,7 +491,7 @@ void btif_get_remote_device_property(RawAddress remote_addr, bt_property_type_t 
  *
  ******************************************************************************/
 void btif_get_remote_device_properties(RawAddress remote_addr) {
-  btif_in_get_remote_device_properties(&remote_addr);
+  btif_in_get_remote_device_properties(remote_addr);
 }
 
 /*******************************************************************************
@@ -647,7 +503,7 @@ void btif_get_remote_device_properties(RawAddress remote_addr) {
  *                  remote device property that can be set
  *
  ******************************************************************************/
-void btif_set_remote_device_property(RawAddress* remote_addr, bt_property_t* property) {
+void btif_set_remote_device_property(RawAddress remote_addr, bt_property_t* property) {
   btif_storage_set_remote_device_property(remote_addr, property);
 }
 
@@ -677,7 +533,7 @@ void btif_enable_service(tBTA_SERVICE_ID service_id) {
 
   log::verbose("current services:0x{:x}", btif_enabled_services);
 
-  if (btif_is_enabled()) {
+  if (stack_is_running()) {
     btif_dm_enable_service(service_id, true);
   }
 }
@@ -695,7 +551,7 @@ void btif_disable_service(tBTA_SERVICE_ID service_id) {
 
   log::verbose("Current Services:0x{:x}", btif_enabled_services);
 
-  if (btif_is_enabled()) {
+  if (stack_is_running()) {
     btif_dm_enable_service(service_id, false);
   }
 }

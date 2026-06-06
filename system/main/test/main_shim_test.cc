@@ -31,7 +31,9 @@
 #include <optional>
 #include <vector>
 
+#include "bind_helpers.h"
 #include "btif/include/btif_hh.h"
+#include "com_android_bluetooth_flags.h"
 #include "hal/hci_hal.h"
 #include "hci/acl_manager/acl_manager_classic_mock.h"
 #include "hci/acl_manager/acl_manager_le_mock.h"
@@ -60,7 +62,7 @@
 #include "os/thread.h"
 #include "packet/packet_view.h"
 #include "stack/btm/btm_int_types.h"
-#include "stack/btm/btm_sec_cb.h"
+#include "stack/btm/btm_security.h"
 #include "stack/btm/internal/btm_api.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
@@ -81,7 +83,7 @@ namespace test = bluetooth::hci::testing;
 
 tL2C_CB l2cb;
 tBTM_CB btm_cb;
-tBTM_SEC_CB btm_sec_cb;
+BtmSecurity btm_sec_cb;
 btif_hh_cb_t btif_hh_cb;
 
 namespace {
@@ -91,6 +93,23 @@ constexpr double kMaxAbsoluteError = .0000001;
 constexpr double kTicksInMs = 20479.375;
 constexpr double kTicksInSec = 20.479375;
 constexpr uint16_t kTicks = 32767;
+
+struct DataLengthChangeParam {
+  uint16_t handle;
+  uint16_t max_tx_octets;
+  uint16_t max_tx_time;
+  uint16_t max_rx_octets;
+  uint16_t max_rx_time;
+  uint8_t phys;
+};
+
+static std::promise<DataLengthChangeParam> mock_on_data_length_change_promise;
+static void mock_on_data_length_change(uint16_t handle, uint16_t max_tx_octets,
+                                       uint16_t max_tx_time, uint16_t max_rx_octets,
+                                       uint16_t max_rx_time, uint8_t phys) {
+  mock_on_data_length_change_promise.set_value(DataLengthChangeParam{
+          handle, max_tx_octets, max_tx_time, max_rx_octets, max_rx_time, phys});
+}
 
 std::map<std::string, std::promise<uint16_t>> mock_function_handle_promise_map;
 
@@ -120,8 +139,8 @@ static void mock_on_send_data_upwards(BT_HDR*) {}
 static void mock_on_packets_completed(uint16_t /*handle*/, uint16_t /*num_packets*/) {}
 
 static void mock_connection_classic_on_connected(const RawAddress& /*bda*/, uint16_t /*handle*/,
-                                                 uint8_t /*enc_mode*/, bool /*locally_initiated*/) {
-}
+                                                 uint8_t /*enc_mode*/, bool /*locally_initiated*/,
+                                                 tHCI_ROLE /*role*/) {}
 
 static void mock_connection_classic_on_failed(const RawAddress& /*bda*/, tHCI_STATUS /*status*/,
                                               bool /*locally_initiated*/) {}
@@ -199,7 +218,7 @@ const packet_fragmenter_t* packet_fragmenter_get_interface() { return nullptr; }
 
 template <typename T>
 class MockEnQueue : public os::IQueueEnqueue<T> {
-  using EnqueueCallback = base::Callback<std::unique_ptr<T>()>;
+  using EnqueueCallback = base::RepeatingCallback<std::unique_ptr<T>()>;
 
   void RegisterEnqueue(os::Handler* /*handler*/, EnqueueCallback /*callback*/) override {}
   void UnregisterEnqueue() override {}
@@ -207,7 +226,7 @@ class MockEnQueue : public os::IQueueEnqueue<T> {
 
 template <typename T>
 class MockDeQueue : public os::IQueueDequeue<T> {
-  using DequeueCallback = base::Callback<void()>;
+  using DequeueCallback = base::RepeatingCallback<void()>;
 
   void RegisterDequeue(os::Handler* /*handler*/, DequeueCallback /*callback*/) override {}
   void UnregisterDequeue() override {}
@@ -347,7 +366,12 @@ protected:
     delete test::mock_distance_measurement_manager_;
     test::mock_distance_measurement_manager_ = nullptr;
 
-    handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(std::chrono::milliseconds(2000));
+    }
     delete handler_;
     delete thread_;
 
@@ -377,8 +401,8 @@ protected:
     acl_ = MakeAcl();
 
     // Create connection
-    EXPECT_CALL(*test::mock_acl_manager_classic_, CreateConnection(_)).Times(1);
-    acl_->CreateClassicConnection(address);
+    EXPECT_CALL(*test::mock_acl_manager_classic_, CreateConnection(_, _)).Times(1);
+    acl_->CreateClassicConnection(address, 0);
 
     // Respond with a mock connection created
     auto connection = std::make_unique<MockClassicAclConnection>(address, 123);
@@ -386,7 +410,7 @@ protected:
     ASSERT_EQ(hci::Address({0x11, 0x22, 0x33, 0x44, 0x55, 0x66}), connection->GetAddress());
     raw_connection_ = connection.get();
 
-    acl_->OnConnectSuccess(std::move(connection));
+    acl_->OnConnectSuccess(std::move(connection), hci::Role::CENTRAL);
     ASSERT_EQ(nullptr, connection);
     ASSERT_NE(nullptr, raw_connection_->callbacks_);
   }
@@ -448,8 +472,8 @@ TEST_F(MainShimTest, connect_and_disconnect) {
   auto acl = MakeAcl();
 
   // Create connection
-  EXPECT_CALL(*test::mock_acl_manager_classic_, CreateConnection(_)).Times(1);
-  acl->CreateClassicConnection(address);
+  EXPECT_CALL(*test::mock_acl_manager_classic_, CreateConnection(_, _)).Times(1);
+  acl->CreateClassicConnection(address, 0);
 
   // Respond with a mock connection created
   auto connection = std::make_unique<MockClassicAclConnection>(address, 123);
@@ -457,7 +481,7 @@ TEST_F(MainShimTest, connect_and_disconnect) {
   ASSERT_EQ(hci::Address({0x11, 0x22, 0x33, 0x44, 0x55, 0x66}), connection->GetAddress());
   MockClassicAclConnection* raw_connection = connection.get();
 
-  acl->OnConnectSuccess(std::move(connection));
+  acl->OnConnectSuccess(std::move(connection), hci::Role::CENTRAL);
   ASSERT_EQ(nullptr, connection);
 
   // Specify local disconnect request
@@ -541,9 +565,9 @@ public:
                     int8_t /*tx_power*/, int8_t /*rssi*/, uint16_t /*periodic_adv_int*/,
                     std::vector<uint8_t> /*adv_data*/) override {}
   void OnTrackAdvFoundLost(AdvertisingTrackInfo /*advertising_track_info*/) override {}
-  void OnBatchScanReports(int /*client_if*/, int /*status*/, int /*report_format*/,
+  void OnBatchScanReports(int /*app_id*/, int /*status*/, int /*report_format*/,
                           int /*num_records*/, std::vector<uint8_t> /*data*/) override {}
-  void OnBatchScanThresholdCrossed(int /*client_if*/) override {}
+  void OnBatchScanThresholdCrossed(int /*app_id*/) override {}
   void OnPeriodicSyncStarted(int /*reg_id*/, uint8_t /*status*/, uint16_t /*sync_handle*/,
                              uint8_t /*advertising_sid*/, uint8_t /*address_type*/,
                              RawAddress /*address*/, uint8_t /*phy*/,
@@ -726,4 +750,300 @@ TEST(MainShimRegressionTest, OOB_In_StartAdvertisingSet) {
   bluetooth::shim::parse_gap_data(raw_data, res);
 
   ASSERT_EQ(res.size(), (size_t)0);
+}
+
+class MockScanningCallbacks : public ::ScanningCallbacks {
+public:
+  MOCK_METHOD(void, OnScannerRegistered,
+              (const bluetooth::Uuid app_uuid, uint8_t scannerId, uint8_t status), (override));
+  MOCK_METHOD(void, OnSetScannerParameterComplete, (uint8_t scannerId, uint8_t status), (override));
+  MOCK_METHOD(void, OnScanResult,
+              (uint16_t event_type, uint8_t addr_type, RawAddress bda, uint8_t primary_phy,
+               uint8_t secondary_phy, uint8_t advertising_sid, int8_t tx_power, int8_t rssi,
+               uint16_t periodic_adv_int, std::vector<uint8_t> adv_data),
+              (override));
+  MOCK_METHOD(void, OnTrackAdvFoundLost, (AdvertisingTrackInfo advertising_track_info), (override));
+  MOCK_METHOD((void), OnBatchScanReports,
+              (int app_id, int status, int report_format, int num_records,
+               std::vector<uint8_t> data),
+              (override));
+  MOCK_METHOD((void), OnBatchScanThresholdCrossed, (int app_id), (override));
+  MOCK_METHOD(void, OnPeriodicSyncStarted,
+              (int reg_id, uint8_t status, uint16_t sync_handle, uint8_t advertising_sid,
+               uint8_t address_type, RawAddress address, uint8_t phy, uint16_t interval),
+              (override));
+  MOCK_METHOD(void, OnPeriodicSyncReport,
+              (uint16_t sync_handle, int8_t tx_power, int8_t rssi, uint8_t status,
+               std::vector<uint8_t> data),
+              (override));
+  MOCK_METHOD(void, OnPeriodicSyncLost, (uint16_t sync_handle), (override));
+  MOCK_METHOD(void, OnPeriodicSyncTransferred, (int pa_source, uint8_t status, RawAddress address),
+              (override));
+  MOCK_METHOD(void, OnBigInfoReport, (uint16_t sync_handle, bool encrypted), (override));
+};
+
+TEST_F(MainShimTest, BleScannerInterfaceImpl_MultiClient_PeriodicSync_Routing) {
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_support_native_pa_callback(true);
+
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  MockScanningCallbacks mock_cb_native;
+
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+  ble->RegisterCallbacksNative(&mock_cb_native, kScannerClientIdLeAudio);
+
+  int reg_id = 100;
+  uint16_t sync_handle = 200;
+  uint8_t adv_sid = 1;
+  bluetooth::hci::Address address;
+  bluetooth::hci::AddressWithType address_with_type(
+          address, bluetooth::hci::AddressType::RANDOM_DEVICE_ADDRESS);
+  uint16_t skip = 0;
+  uint16_t timeout = 100;
+
+  // 1. StartSync called by LeAudio Client.
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, StartSync(_, _, _, _, _)).Times(1);
+  ble->StartSync(adv_sid, ToRawAddress(address), BLE_ADDR_RANDOM, skip, timeout, reg_id,
+                 kScannerClientIdLeAudio);
+
+  // 2. Verify OnPeriodicSyncStarted is routed ONLY to LeAudio Client.
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncStarted(reg_id, 0, sync_handle, _, _, _, _, _))
+          .Times(1);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncStarted(_, _, _, _, _, _, _, _)).Times(0);
+
+  // Simulate callback from GD
+  scanner_impl_as_callback->OnPeriodicSyncStarted(reg_id, 0, sync_handle, adv_sid,
+                                                  address_with_type, 0, 0);
+
+  run_all_jni_thread_task();
+
+  // 3. Verify OnPeriodicSyncReport is routed ONLY to LeAudio Client (based on sync_handle).
+  std::vector<uint8_t> data;
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncReport(sync_handle, _, _, _, _)).Times(1);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncReport(_, _, _, _, _)).Times(0);
+
+  scanner_impl_as_callback->OnPeriodicSyncReport(sync_handle, 0, 0, 0, data);
+  run_all_jni_thread_task();
+
+  // 4. Verify OnBigInfoReport is routed ONLY to LeAudio Client.
+  EXPECT_CALL(mock_cb_native, OnBigInfoReport(sync_handle, true)).Times(1);
+  EXPECT_CALL(mock_cb_jni, OnBigInfoReport(_, _)).Times(0);
+
+  scanner_impl_as_callback->OnBigInfoReport(sync_handle, true);
+  run_all_jni_thread_task();
+
+  // 5. Verify OnPeriodicSyncLost is routed ONLY to LeAudio Client and clears mapping.
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncLost(sync_handle)).Times(1);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncLost(_)).Times(0);
+
+  scanner_impl_as_callback->OnPeriodicSyncLost(sync_handle);
+  run_all_jni_thread_task();
+
+  // 6. Verify subsequent report for the same handle does NOT go to LeAudio client (mapping removed)
+  // It should be dropped (not routed to JNI either)
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncReport(sync_handle, _, _, _, _)).Times(0);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncReport(sync_handle, _, _, _, _)).Times(0);
+
+  scanner_impl_as_callback->OnPeriodicSyncReport(sync_handle, 0, 0, 0, data);
+  run_all_jni_thread_task();
+
+  // 7. Verify OnPeriodicSyncStarted FAILURE case.
+  int reg_id_fail = 101;
+  // StartSync called by LeAudio Client.
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, StartSync(_, _, _, _, _)).Times(1);
+  ble->StartSync(adv_sid, ToRawAddress(address), BLE_ADDR_RANDOM, skip, timeout, reg_id_fail,
+                 kScannerClientIdLeAudio);
+
+  // Callback with error status should still route to LeAudio Client
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncStarted(reg_id_fail, 1, _, _, _, _, _, _)).Times(1);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncStarted(_, _, _, _, _, _, _, _)).Times(0);
+
+  scanner_impl_as_callback->OnPeriodicSyncStarted(reg_id_fail, 1, 0, adv_sid, address_with_type, 0,
+                                                  0);
+  run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, past_callback_routed_to_native_initiator) {
+  // Verify that a PAST completion event is correctly routed to the native client when it
+  // initiates the transfer.
+
+  // Arrange
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_broadcast_sink_feature(true);
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  MockScanningCallbacks mock_cb_native;
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+  ble->RegisterCallbacksNative(&mock_cb_native, kScannerClientIdLeAudio);
+
+  RawAddress remote_addr = RawAddress::FromString("11:22:33:44:55:66").value();
+  int pa_source = 2;
+  uint8_t unsupported_status = 4;  // BTM_MODE_UNSUPPORTED
+
+  // Assert
+  // Since there's no real ACL connection in test, the shim will proactively report unsupported.
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncTransferred(pa_source, unsupported_status, remote_addr))
+          .Times(1);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncTransferred(_, _, _)).Times(0);
+
+  // Act
+  ble->TransferSetInfo(remote_addr, 0x1234, 1, pa_source, kScannerClientIdLeAudio);
+
+  run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, past_callback_routed_to_jni_initiator) {
+  // Verify that a PAST completion event is correctly routed back to the JNI layer when Java
+  // initiates the transfer.
+
+  // Arrange
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_broadcast_sink_feature(true);
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+
+  RawAddress remote_addr = RawAddress::FromString("AA:BB:CC:DD:EE:FF").value();
+  int pa_source = 1;
+  uint8_t unsupported_status = 4;  // BTM_MODE_UNSUPPORTED
+
+  // Assert
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncTransferred(pa_source, unsupported_status, remote_addr))
+          .Times(1);
+
+  // Act
+  ble->TransferSync(remote_addr, 0x5678, 10, pa_source, kScannerClientIdJni);
+
+  run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, past_event_with_unknown_address_is_ignored_when_multiplexing_enabled) {
+  // Verify strict routing: when the flag is on, events for unknown addresses must be ignored to
+  // prevent JNI crashes.
+
+  // Arrange
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_broadcast_sink_feature(true);
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+
+  RawAddress unknown_addr = RawAddress::FromString("00:11:22:33:44:55").value();
+
+  // Assert
+  // We expect NO callback to JNI because the address was never registered in the transfer map.
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncTransferred(_, _, _)).Times(0);
+
+  // Act
+  scanner_impl_as_callback->OnPeriodicSyncTransferred(2, 0, FromRawAddress(unknown_addr));
+  run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, callback_routed_to_native_initiator_even_if_handle_owned_by_jni) {
+  // Verify that routing priority is given to the operation initiator (native) based on the app_id
+  // passed to TransferSetInfo.
+
+  // Arrange
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_broadcast_sink_feature(true);
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  MockScanningCallbacks mock_cb_native;
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+  ble->RegisterCallbacksNative(&mock_cb_native, kScannerClientIdLeAudio);
+
+  RawAddress remote_addr = RawAddress::FromString("DE:AD:BE:EF:00:01").value();
+  uint8_t adv_handle = 5;
+  uint8_t unsupported_status = 4;  // BTM_MODE_UNSUPPORTED
+
+  // Act
+  // native initiates transfer. Even if adv_handle was previously used by JNI, the current app_id
+  // passed (kScannerClientIdLeAudio) determines the callback destination.
+  // Since there's no real ACL connection, the shim proactively reports unsupported.
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncTransferred(1, unsupported_status, remote_addr))
+          .Times(1);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncTransferred(_, _, _)).Times(0);
+
+  ble->TransferSetInfo(remote_addr, 0x0, adv_handle, 1, kScannerClientIdLeAudio);
+
+  run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, LeShimAclConnection_on_data_length_change) {
+  acl_interface.link.le.on_data_length_change = mock_on_data_length_change;
+  auto acl = MakeAcl();
+
+  hci::AddressWithType local_address(hci::Address{{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}},
+                                     hci::AddressType::RANDOM_DEVICE_ADDRESS);
+  hci::AddressWithType remote_address(hci::Address{{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}},
+                                      hci::AddressType::RANDOM_DEVICE_ADDRESS);
+
+  uint16_t handle = 0x1234;
+  auto connection = std::make_unique<MockLeAclConnection>(
+          handle, hci::acl_manager::DataAsPeripheral{local_address, std::nullopt, true},
+          remote_address);
+  // initialize all other fields in LeAclConnection to default values
+  connection->in_filter_accept_list_ = false;
+  connection->interval_ = 20;
+  connection->latency_ = 0;
+  connection->supervision_timeout_ = 200;
+
+  auto raw_connection = connection.get();
+  acl->OnLeConnectSuccess(remote_address, std::move(connection));
+  ASSERT_EQ(nullptr, connection);
+  ASSERT_NE(nullptr, raw_connection->callbacks_);
+
+  mock_on_data_length_change_promise = std::promise<DataLengthChangeParam>();
+  auto future = mock_on_data_length_change_promise.get_future();
+
+  raw_connection->callbacks_->OnDataLengthChange(251, 2120, 251, 2120, 1);
+
+  DataLengthChangeParam result = future.get();
+  ASSERT_EQ(0x1234, result.handle);
+  ASSERT_EQ(251, result.max_tx_octets);
+  ASSERT_EQ(2120, result.max_tx_time);
+  ASSERT_EQ(251, result.max_rx_octets);
+  ASSERT_EQ(2120, result.max_rx_time);
+  ASSERT_EQ(1, result.phys);
+
+  acl_interface.link.le.on_data_length_change = nullptr;
+
+  // Clean up by simulating disconnection
+  mock_connection_le_on_disconnected_promise = std::promise<uint16_t>();
+  raw_connection->callbacks_->OnDisconnection(hci::ErrorCode::SUCCESS);
+
+  acl.reset();
 }

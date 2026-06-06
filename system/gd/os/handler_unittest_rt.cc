@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <com_android_bluetooth_flags.h>
+
 #include <chrono>
 #include <future>
 
@@ -21,6 +23,8 @@
 #include "common/bind.h"
 #include "gtest/gtest.h"
 #include "os/handler.h"
+
+using namespace std::chrono_literals;
 
 /**
  * This tests the handler with a real timer.
@@ -35,7 +39,12 @@ protected:
     handler_ = new Handler(thread_);
   }
   void TearDown() override {
-    handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
   }
@@ -44,7 +53,7 @@ protected:
   Handler* handler_;
 };
 
-constexpr std::chrono::milliseconds kAllowedJitter(10);  // 10ms of jitter
+constexpr std::chrono::milliseconds kAllowedJitter(20);  // 20ms of jitter
 constexpr int kTaskIterationCount = 50;
 using TimePoint = os::boottime_clock::time_point;
 #define DURATION_TO_MS(duration) std::chrono::duration_cast<std::chrono::milliseconds>(duration)

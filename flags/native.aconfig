@@ -2,30 +2,10 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "dump_without_promise_timeout"
+    name: "jni_batch_memory_management"
     namespace: "bluetooth"
-    description: "Remove the promise timeout for the dump"
-    bug: "404703494"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "remove_hop_from_le_adv_set_term"
-    namespace: "bluetooth"
-    description: "Remove one hop from the handling of LE Advertising Set Terminated handling to be consistent with the add_hop_to_event_callback flagged change for subevent callback"
-    bug: "407893031"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "set_ptr_null_after_free"
-    namespace: "bluetooth"
-    description: "Set the alarm pointers to null after freeing them"
-    bug: "415965031"
+    description: "jni offer PushLocalFrame/PopLocalFrame to batch memory management"
+    bug: "491599972"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
@@ -46,50 +26,50 @@ flag {
 }
 
 flag {
-    name: "protect_dumpsys_during_stack_shutdown"
-    namespace: "bluetooth"
-    description: "Do not proceed with dumpsys if the stack is not running."
-    bug: "429999031"
+    name: "add_watchdog_with_timeout"
+    namespace : "bluetooth"
+    description: "Implement a watchdog mechanism with a set timeout to monitor the AIDL backend callback. If the timeout is exceeded, trigger the generation of a tombstone."
+    bug: "452756731"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "use_shared_promise_for_le_address_manager"
-    namespace: "bluetooth"
-    description: "Use shared promise for LE Address Manager."
-    bug: "432148110"
+    name: "resolve_collision_conn_discon"
+    namespace : "bluetooth"
+    description: "Resolve the collision between connection and disconnection on the same handle."
+    bug: "461368782"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "fix_event_handler_reg_and_dereg"
-    namespace: "bluetooth"
-    description: "Fix the event handler registration and deregistration."
-    bug: "433222144"
+    name: "fix_module_shutdown_sync_with_stack"
+    namespace : "bluetooth"
+    description: "Fix the module shutdown synchronization with the stack."
+    bug: "462626831"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "prevent_storage_access_without_gd_running"
-    namespace: "bluetooth"
-    description: "Prevent read and write to storage when gd is not running"
-    bug: "434749707"
+    name: "fix_classic_acl_conn_discon_race"
+    namespace : "bluetooth"
+    description: "Fix the classic ACL connection and disconnection race."
+    bug: "495775546"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "fix_use_after_object_destroyed"
-    namespace: "bluetooth"
-    description: "Fix use of object passed to handler bind after the object is destroyed."
-    bug: "433736221"
+    name: "configure_epollwakeup"
+    namespace : "bluetooth"
+    description: "Configure EPOLLWAKEUP for wakeup alarms"
+    bug: "506115235"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

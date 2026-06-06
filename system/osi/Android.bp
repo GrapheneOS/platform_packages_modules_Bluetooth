@@ -14,7 +14,6 @@ cc_defaults {
     include_dirs: [
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/stack/include",
     ],
 }
 
@@ -41,8 +40,6 @@ cc_library_static {
         "fluoride_defaults",
         "fluoride_osi_defaults",
     ],
-    // TODO(mcchou): Remove socket_utils sources after platform specific
-    // dependencies are abstracted.
     srcs: [
         ":OsiCompatSources",
         "src/alarm.cc",
@@ -50,15 +47,10 @@ cc_library_static {
         "src/config.cc",
         "src/fixed_queue.cc",
         "src/future.cc",
-        "src/hash_map_utils.cc",
         "src/list.cc",
         "src/mutex.cc",
-        "src/properties.cc",
         "src/reactor.cc",
         "src/socket.cc",
-        "src/socket_utils/socket_local_client.cc",
-        "src/socket_utils/socket_local_server.cc",
-        "src/stack_power_telemetry.cc",
         "src/thread.cc",
         "src/wakelock.cc",
 
@@ -87,8 +79,8 @@ cc_library_static {
         "libaconfig_storage_read_api_cc",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
+        "libbluetooth_sysprop",
         "libbluetooth_types",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "server_configurable_flags",
     ],
 }
@@ -111,11 +103,8 @@ cc_test {
         "test/config_test.cc",
         "test/fixed_queue_test.cc",
         "test/future_test.cc",
-        "test/hash_map_utils_test.cc",
         "test/list_test.cc",
-        "test/properties_test.cc",
         "test/reactor_test.cc",
-        "test/stack_power_telemetry_test.cc",
         "test/thread_test.cc",
         "test/wakelock_test.cc", // test internal sources only used inside the libosi
 
@@ -123,7 +112,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "liblog",
@@ -134,14 +122,15 @@ cc_test {
         "test",
     ],
     static_libs: [
-        "bluetooth_flags_c_lib",
+        "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
+        "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-common",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "libevent",
         "libgmock",
         "libosi",
@@ -152,11 +141,77 @@ cc_test {
             shared_libs: [
                 "libstatssocket",
             ],
+            sanitize: {
+                address: false, // TODO(b/481480264) - Mts can't run with asan
+            },
+        },
+        host: {
+            sanitize: {
+                address: true,
+            },
         },
     },
     sanitize: {
-        address: true,
-        cfi: false,
+        // address: See above
+        cfi: true,
+        misc_undefined: ["bounds"],
     },
     header_libs: ["libbluetooth_headers"],
+}
+
+// libosi fake library for tests
+cc_library_static {
+    name: "libosi_fake",
+    defaults: ["fluoride_osi_defaults"],
+    host_supported: true,
+    srcs: [
+        ":TestCommonMockFunctions",
+        "fake/fake_osi.cc",
+        "mock/mock_osi_*.cc",
+        "src/allocator.cc",
+        "src/compat.cc",
+    ],
+    static_libs: [
+        "libbase",
+        "libbluetooth_log",
+        "libbluetooth_types",
+        "libgmock",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+    header_libs: ["libbluetooth_headers"],
+    export_include_dirs: [
+        ".",
+        "include",
+    ],
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
+}
+
+// libosi stub library for tests
+cc_library_static {
+    name: "libosi_stub",
+    defaults: ["fluoride_osi_defaults"],
+    host_supported: true,
+    srcs: [
+        "src/allocator.cc",
+        "stub/osi.cc",
+    ],
+    static_libs: [
+        "libbase",
+        "libbluetooth_log",
+        "libbluetooth_types",
+        "libgmock",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+    header_libs: ["libbluetooth_headers"],
+    export_include_dirs: [
+        ".",
+        "include",
+    ],
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
 }

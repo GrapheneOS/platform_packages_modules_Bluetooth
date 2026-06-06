@@ -20,7 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.annotation.SuppressLint;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.testing.EqualsTester;
 
@@ -33,7 +33,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /** Test cases for {@link BipDatetime}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BipDatetimeTest {
 
     private static Date makeDate(
@@ -126,7 +126,6 @@ public class BipDatetimeTest {
     @Test
     public void testParseFromValidStringWithUtc() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        utc.setRawOffset(0);
         testParse("20000101T000000Z", makeDate(1, 1, 2000, 0, 0, 0, utc), true, "20000101T000000Z");
         testParse(
                 "20000101T060115Z", makeDate(1, 1, 2000, 6, 1, 15, utc), true, "20000101T060115Z");
@@ -205,7 +204,6 @@ public class BipDatetimeTest {
     @Test
     public void testCreateFromDateTime() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        utc.setRawOffset(0);
         // Note: All Java Date objects are stored as UTC timestamps so we expect all of these to be
         // UTC strings when formatted for BIP objects
         testCreate(makeDate(1, 1, 2000, 6, 1, 15, utc), "20000101T060115Z");
@@ -217,7 +215,6 @@ public class BipDatetimeTest {
     @Test
     public void testEquals() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        utc.setRawOffset(0);
         Date date = makeDate(1, 1, 2000, 6, 1, 15, utc);
 
         BipDateTime bipDate = new BipDateTime(date);

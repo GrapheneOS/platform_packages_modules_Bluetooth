@@ -47,10 +47,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.hardware.radio.sap.ISap;
 import android.os.Handler;
@@ -58,9 +58,9 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Message;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -76,22 +76,20 @@ import java.util.Arrays;
 
 /** Test cases for {@link SapRilReceiver}. */
 @LargeTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class SapRilReceiverTest {
+
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+
+    @Mock private Handler mServiceHandler;
+    @Mock private ISap mSapProxy;
+
+    @Spy private TestHandlerCallback mCallback = new TestHandlerCallback();
 
     private static final long TIMEOUT_MS = 1_000;
 
     private HandlerThread mHandlerThread;
     private Handler mServerMsgHandler;
-
-    @Spy private TestHandlerCallback mCallback = new TestHandlerCallback();
-
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-
-    @Mock private Handler mServiceHandler;
-
-    @Mock private ISap mSapProxy;
-
     private SapRilReceiver mReceiver;
 
     @Before
@@ -118,7 +116,7 @@ public class SapRilReceiverTest {
     @Test
     public void resetSapProxy() throws Exception {
         IBinder mockSapProxyBinder = mock(IBinder.class);
-        when(mReceiver.mSapProxy.asBinder()).thenReturn(mockSapProxyBinder);
+        doReturn(mockSapProxyBinder).when(mReceiver.mSapProxy).asBinder();
         mReceiver.resetSapProxy();
 
         assertThat(mReceiver.mSapProxy).isNull();
@@ -128,7 +126,7 @@ public class SapRilReceiverTest {
     @Test
     public void notifyShutdown() throws Exception {
         IBinder mockSapProxyBinder = mock(IBinder.class);
-        when(mReceiver.mSapProxy.asBinder()).thenReturn(mockSapProxyBinder);
+        doReturn(mockSapProxyBinder).when(mReceiver.mSapProxy).asBinder();
         mReceiver.notifyShutdown();
 
         verify(mCallback, timeout(TIMEOUT_MS)).receiveMessage(eq(SAP_RIL_SOCK_CLOSED), any());

@@ -17,6 +17,7 @@
 #include "hci/hci_layer.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -29,7 +30,6 @@
 #include "hci/class_of_device.h"
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/handler.h"
-#include "os/system_properties.h"
 #include "os/thread.h"
 #include "packet/raw_builder.h"
 
@@ -69,15 +69,15 @@ using packet::PacketView;
 using packet::RawBuilder;
 
 static std::chrono::milliseconds getHciTimeoutMs() {
-  static auto sHciTimeoutMs = std::chrono::milliseconds(bluetooth::os::GetSystemPropertyUint32Base(
+  static auto sHciTimeoutMs = std::chrono::milliseconds(bluetooth::os::GetSystemPropertyUint32(
           "bluetooth.hci.timeout_milliseconds", HciLayer::kHciTimeoutMs.count()));
   return sHciTimeoutMs;
 }
 
 static std::chrono::milliseconds getHciTimeoutRestartMs() {
   static auto sRestartHciTimeoutMs = std::chrono::milliseconds(
-          bluetooth::os::GetSystemPropertyUint32Base("bluetooth.hci.restart_timeout_milliseconds",
-                                                     HciLayer::kHciTimeoutRestartMs.count()));
+          bluetooth::os::GetSystemPropertyUint32("bluetooth.hci.restart_timeout_milliseconds",
+                                                 HciLayer::kHciTimeoutRestartMs.count()));
   return sRestartHciTimeoutMs;
 }
 
@@ -94,12 +94,17 @@ protected:
   }
 
   void TearDown() override {
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
+
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      client_handler_->ClearAndWaitUntilStopped();
+    } else {
+      client_handler_->Clear();
+      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    }
+
     hci_.reset();
     hal_.reset();
-
-    client_handler_->Clear();
-    client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
 
     delete client_handler_;
     delete thread_;
@@ -246,8 +251,7 @@ TEST_F(HciLayerTest, le_event_handler_is_invoked) {
                                client_handler_->Bind([](LeMetaEventView /* view */) {
                                  log::debug("{}", kOurLeEventHandlerWasInvoked);
                                }));
-  hci::Address remote_address;
-  Address::FromString("D0:05:04:03:02:01", remote_address);
+  hci::Address remote_address = Address::FromString("D0:05:04:03:02:01").value();
   hal_->InjectEvent(LeEnhancedConnectionCompleteBuilder::Create(
           ErrorCode::SUCCESS, 0x0041, Role::PERIPHERAL, AddressType::PUBLIC_DEVICE_ADDRESS,
           remote_address, Address::kEmpty, Address::kEmpty, 0x0024, 0x0000, 0x0011,

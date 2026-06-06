@@ -47,7 +47,8 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{spanned::Spanned, Error};
+use syn::Error;
+use syn::spanned::Spanned;
 
 pub(crate) fn derive_read(name: &syn::Ident, data: &syn::DataEnum) -> Result<TokenStream, Error> {
     let mut variants: Vec<TokenStream> = Vec::new();

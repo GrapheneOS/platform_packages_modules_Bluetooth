@@ -2,37 +2,35 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "stack_sdp_detect_nil_property_type"
+    name: "stack_sdp_detect_nil_property_type_v2"
     namespace: "bluetooth"
     description: "Check for NIL SDP property length"
     bug: "329171845"
-}
-
-flag {
-    name: "sdp_ccb_clean_up_after_l2cap_disc"
-    namespace: "bluetooth"
-    description: "Clean up SDP CCBs if upper disconnects L2CAP"
-    bug: "413457570"
     metadata {
-        purpose: PURPOSE_BUGFIX
+      purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "call_sdp_free_in_main_thread"
-    namespace: "bluetooth"
-    description: "Free SDP service in main thread instead of management thread"
-    bug: "415917037"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
+  name: "explicit_uuid_transport_api"
+  namespace: "bluetooth"
+  description: "Enables the new fetchUuids(int transport)"
+  bug: "457242678"
+  is_exported: true  # Required for @FlaggedApi
 }
 
 flag {
-    name: "sdp_reset_transport_status_if_disconnect"
+    name: "enable_service_discovery_server"
     namespace: "bluetooth"
-    description: "Reset bta_dm_discovery_cb if disconnect unexpectly"
-    bug: "430467927"
+    description: "Enables the ServiceDiscoveryServer service class and the ServiceDatabaseState attribute."
+    bug: "460011459"
+}
+
+flag {
+    name: "safe_sdp_dumpsys"
+    namespace: "bluetooth"
+    description: "Run SDP dumpsys on the main thread to prevent data races and crashes"
+    bug: "515278375"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

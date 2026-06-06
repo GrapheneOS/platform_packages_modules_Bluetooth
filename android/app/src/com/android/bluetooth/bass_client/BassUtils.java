@@ -20,78 +20,41 @@ import android.bluetooth.BluetoothUtils;
 import android.bluetooth.BluetoothUtils.TypeValueEntry;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanRecord;
-import android.bluetooth.le.ScanResult;
 import android.os.ParcelUuid;
 import android.util.Log;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /** Bass Utility functions */
 class BassUtils {
     private static final String TAG = BassUtils.class.getSimpleName();
 
+    public static final String ATTRIBUTION_TAG = "BassClient";
+
     private BassUtils() {}
 
     static boolean containUuid(List<ScanFilter> filters, ParcelUuid uuid) {
         for (ScanFilter filter : filters) {
-            if (filter.getServiceDataUuid().equals(uuid)) {
+            if (Objects.equals(filter.getServiceDataUuid(), uuid)) {
                 return true;
             }
         }
         return false;
     }
 
-    static int parseBroadcastId(byte[] broadcastIdBytes) {
-        int broadcastId;
-        broadcastId = (0x00FF0000 & (broadcastIdBytes[2] << 16));
-        broadcastId |= (0x0000FF00 & (broadcastIdBytes[1] << 8));
-        broadcastId |= (0x000000FF & broadcastIdBytes[0]);
-        return broadcastId;
-    }
-
-    static Integer getBroadcastId(ScanResult scanResult) {
-        if (scanResult == null) {
-            Log.e(TAG, "Null scan result");
-            return BassConstants.INVALID_BROADCAST_ID;
-        }
-
-        return getBroadcastId(scanResult.getScanRecord());
-    }
-
-    static Integer getBroadcastId(ScanRecord scanRecord) {
-        if (scanRecord == null) {
-            Log.e(TAG, "Null scan record");
-            return BassConstants.INVALID_BROADCAST_ID;
-        }
-
-        Map<ParcelUuid, byte[]> listOfUuids = scanRecord.getServiceData();
-        if (listOfUuids == null) {
-            Log.e(TAG, "Null service data");
-            return BassConstants.INVALID_BROADCAST_ID;
-        }
-
-        if (listOfUuids.containsKey(BassConstants.BAAS_UUID)) {
-            byte[] bId = listOfUuids.get(BassConstants.BAAS_UUID);
-            return BassUtils.parseBroadcastId(bId);
-        } else {
-            Log.e(TAG, "No broadcast Id in service data");
-        }
-
-        return BassConstants.INVALID_BROADCAST_ID;
-    }
-
     static PublicBroadcastData getPublicBroadcastData(ScanRecord scanRecord) {
         if (scanRecord == null) {
-            Log.e(TAG, "Null scan record");
+            Log.v(TAG, "Null scan record");
             return null;
         }
 
         Map<ParcelUuid, byte[]> listOfUuids = scanRecord.getServiceData();
         if (listOfUuids == null) {
-            Log.e(TAG, "Null service data");
+            Log.v(TAG, "Null service data");
             return null;
         }
 
@@ -107,7 +70,7 @@ class BassUtils {
 
     static String getBroadcastName(ScanRecord scanRecord) {
         if (scanRecord == null) {
-            Log.e(TAG, "Null scan record");
+            Log.v(TAG, "Null scan record");
             return null;
         }
         byte[] rawBytes = scanRecord.getBytes();
@@ -135,10 +98,13 @@ class BassUtils {
     }
 
     static void log(String msg) {
-        Log.d(TAG, msg);
+        Log.v(TAG, msg);
     }
 
-    static void printByteArray(byte[] array) {
-        log("Entire byte Array as string: " + Arrays.toString(array));
+    static String byteArrayToHexString(byte[] array) {
+        if (array == null) {
+            return "null";
+        }
+        return HexFormat.ofDelimiter(" ").formatHex(array);
     }
 }

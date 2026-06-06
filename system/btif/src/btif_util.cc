@@ -30,6 +30,7 @@
 
 #include "btif_util.h"
 
+#include <bluetooth/log.h>
 #include <ctype.h>
 #include <hardware/bt_av.h>
 #include <netinet/in.h>
@@ -37,7 +38,6 @@
 
 #include <string>
 
-#include "avrc_defs.h"
 #include "bta/include/bta_sec_api.h"
 #include "bta_ag_api.h"
 #include "bta_api.h"
@@ -45,6 +45,7 @@
 #include "bta_hd_api.h"
 #include "bta_hf_client_api.h"
 #include "include/macros.h"
+#include "stack/include/avrc_defs.h"
 
 /*******************************************************************************
  *  Constants & Macros
@@ -159,7 +160,7 @@ std::string dump_dm_event(uint16_t event) {
     CASE_RETURN_STRING(BTA_DM_DEV_UNPAIRED_EVT);
     CASE_RETURN_STRING(BTA_DM_ENER_INFO_READ);
     CASE_RETURN_STRING(BTA_DM_SIRK_VERIFICATION_REQ_EVT);
-    CASE_RETURN_STRING(BTA_DM_KEY_MISSING_EVT);
+    CASE_RETURN_STRING(BTA_DM_BOND_LOSS_EVT);
   }
   RETURN_UNKNOWN_TYPE_STRING(dm_event, event);
 }
@@ -381,4 +382,65 @@ std::string dump_rc_pdu(uint8_t pdu) {
     CASE_RETURN_STRING(AVRC_PDU_GENERAL_REJECT);
   }
   RETURN_UNKNOWN_TYPE_STRING(rc_pdu, pdu);
+}
+
+/**
+ * Function         compare_pairing_type_for_downgrade
+ *
+ * Description      Return true if a pairing request is a security downgrade, and should be rejected
+ *
+ * Parameters:
+ *    current_pairing_type: The current pairing type of the device (mostly retrieved from persistent
+ *    storage)
+ *    new_pairing_type: The new pairing type of the device from the pairing request.
+ *
+ ******************************************************************************/
+bool compare_pairing_type_for_downgrade(const PairingType& current_pairing_type,
+                                        const PairingType& new_pairing_type) {
+  bluetooth::log::debug(
+          "compare_pairing_type_for_downgrade: current_pairing_type: {}, new_pairing_type: {}",
+          pairing_type_text(current_pairing_type), pairing_type_text(new_pairing_type));
+
+  // Check the pairing algo downgrade.
+  if (current_pairing_type.algorithm < new_pairing_type.algorithm) {
+    return false;
+  }
+  if (current_pairing_type.algorithm > new_pairing_type.algorithm) {
+    return true;
+  }
+
+  // Now check the pairing variant (as both algorithms are the same), if it's a downgrade.
+  switch (current_pairing_type.algorithm) {
+    case PairingAlgorithm::BREDR_LEGACY: {
+      if (current_pairing_type.legacy_variant <= new_pairing_type.legacy_variant) {
+        return false;
+      }
+    } break;
+    case PairingAlgorithm::LE_LEGACY:
+      // PASSKEY_CONFIRMATION is not supported for LE_LEGACY, but below checks are sufficient, no
+      // need for separate handling.
+    case PairingAlgorithm::SSP:
+    case PairingAlgorithm::SC: {
+      PairingVariant curr_pair_var = current_pairing_type.variant;
+      PairingVariant new_pair_var = new_pairing_type.variant;
+      if (new_pair_var == curr_pair_var) {  // base case
+        return false;
+      }
+
+      // Now do all cases comparison
+      if ((curr_pair_var == PairingVariant::PASSKEY_ENTRY ||
+           curr_pair_var == PairingVariant::PASSKEY_NOTIFICATION ||
+           curr_pair_var == PairingVariant::PASSKEY_CONFIRMATION) &&
+          (new_pair_var == PairingVariant::CONSENT)) {
+        return true;  // reject, downgrade
+      }
+
+      return false;
+    } break;
+    default:
+      bluetooth::log::error("Unknown pairing algorithm: {}", current_pairing_type.algorithm);
+      break;
+  }
+
+  return true;  // reject, unhandled case
 }

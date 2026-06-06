@@ -14,7 +14,7 @@
 
 use crate::{HciHal, HciHalStatus, HciProxyCallbacks};
 
-use core::ffi::{c_int, c_void, CStr};
+use core::ffi::{CStr, c_int, c_void};
 use core::slice;
 use std::fs::File;
 use std::io::Write;
@@ -92,6 +92,7 @@ impl Ffi {
 
 impl HciHal for Ffi {
     fn initialize(&self, client: HciProxyCallbacks) {
+        log::debug!("Ffi::initialize");
         let intf = self.intf.lock().unwrap();
         self.set_client(client);
 
@@ -143,6 +144,7 @@ impl HciHal for Ffi {
     }
 
     fn close(&self) {
+        log::debug!("Ffi::close");
         let intf = self.intf.lock().unwrap();
 
         // SAFETY: The C Code has initialized the `CInterface` with a valid
@@ -154,6 +156,7 @@ impl HciHal for Ffi {
     }
 
     fn client_died(&self) {
+        log::debug!("Ffi::client_died");
         let intf = self.intf.lock().unwrap();
 
         if let Some(client_died) = intf.client_died {
@@ -208,10 +211,13 @@ impl CCallbacks {
 
         // SAFETY: The `handle` points the `RwLock<Option<T>>` wrapper object; it was allocated
         //         at the creation of the `Ffi` object and remain alive until its destruction.
-        if let Some(client) = unsafe { &*(*wrapper).read().unwrap() } {
-            f(client);
-        } else {
-            log::error!("FFI Callback called in bad state");
+        match unsafe { &*(*wrapper).read().unwrap() } {
+            Some(client) => {
+                f(client);
+            }
+            _ => {
+                log::error!("FFI Callback called in bad state");
+            }
         }
     }
 
@@ -219,6 +225,11 @@ impl CCallbacks {
     ///
     /// The C Interface requires that `handle` is a copy of the value given in `CCallbacks.handle`
     unsafe extern "C" fn initialization_complete(handle: *mut c_void, status: CStatus) {
+        log::debug!(
+            "CCallbacks::initialization_complete: handle: {:?}, status: {:?}",
+            handle,
+            status
+        );
         // SAFETY: The vendor HAL returns `handle` pointing `wrapper` object which has
         //         the same lifetime as the base `Ffi` instance.
         unsafe {

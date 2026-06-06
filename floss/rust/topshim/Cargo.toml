@@ -16,11 +16,13 @@
 [package]
 name = "bt_topshim"
 version = "0.0.1"
-edition = "2021"
+edition = "2024"
 build = "build.rs"
 
 [dependencies]
 # BT dependencies
+bt_logger = { path = "../logger" }
+bt_logger_attr = { path = "../logger/attr_macros" }
 topshim_macros = { path = "macros" }
 
 cxx = "1.0"
@@ -34,7 +36,7 @@ tokio-stream = "0.1"
 bitflags ="2.4.0"
 
 [build-dependencies]
-bindgen = "0.69.4"
+bindgen = "0.72.1"
 pkg-config = "0.3"
 
 [lib]

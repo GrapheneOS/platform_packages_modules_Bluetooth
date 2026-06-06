@@ -140,10 +140,22 @@ void FuzzHciLayer::injectAclData(std::vector<uint8_t> data) {
 
 void FuzzHciLayer::injectCommandComplete(std::vector<uint8_t> data) {
   InvokeIfValid<hci::CommandCompleteView>(std::move(on_command_complete_), data);
+  if (on_command_status_or_complete_) {
+    auto packet = hci::CommandCompleteView::FromBytes(data);
+    if (packet.IsValid()) {
+      std::move(on_command_status_or_complete_)(packet);
+    }
+  }
 }
 
 void FuzzHciLayer::injectCommandStatus(std::vector<uint8_t> data) {
   InvokeIfValid<hci::CommandStatusView>(std::move(on_command_status_), data);
+  if (on_command_status_or_complete_) {
+    auto packet = hci::CommandStatusView::FromBytes(data);
+    if (packet.IsValid()) {
+      std::move(on_command_status_or_complete_)(packet);
+    }
+  }
 }
 
 void FuzzHciLayer::injectEvent(FuzzedDataProvider& fdp) {

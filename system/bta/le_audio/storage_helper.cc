@@ -253,7 +253,7 @@ bool SerializeAses(const bluetooth::le_audio::LeAudioDevice* leAudioDevice,
   }
 
   auto num_of_ases = leAudioDevice->ases_.size();
-  log::debug("device: {}, number of ases {}", leAudioDevice->address_,
+  log::verbose("device: {}, number of ases {}", leAudioDevice->address_,
              static_cast<int>(num_of_ases));
 
   if (num_of_ases == 0 || (num_of_ases > std::numeric_limits<uint8_t>::max())) {
@@ -316,7 +316,7 @@ bool DeserializeAses(bluetooth::le_audio::LeAudioDevice* leAudioDevice,
     return false;
   }
 
-  log::debug("Loading {} Ases for device {}", num_of_ases, leAudioDevice->address_);
+  log::verbose("Loading {} Ases for device {}", num_of_ases, leAudioDevice->address_);
   /* sets entries */
   while (num_of_ases--) {
     uint16_t handle;
@@ -447,7 +447,7 @@ bool DeserializeHandles(LeAudioDevice* leAudioDevice, const std::vector<uint8_t>
   STREAM_TO_UINT16(leAudioDevice->tmap_role_hdl_, ptr);
   log::verbose("tmap_role_hdl_: 0x{:04x}", leAudioDevice->tmap_role_hdl_);
 
-  leAudioDevice->known_service_handles_ = true;
+  leAudioDevice->known_service_handles_and_capa_ = true;
   return true;
 }
 

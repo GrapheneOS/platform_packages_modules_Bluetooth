@@ -5,8 +5,8 @@
 
 # Inherit from a recent Debian version. The slim version is a smaller variant
 # meant for containers.
-# This digest is taken from the tag debian:trixie-slim (if you want to update)
-FROM debian@sha256:711e115ddeee4722199c82fb5aa189693f473a14999180ae6112ab2da5664ce5
+# This digest is taken from the tag debian:forky-slim (if you want to update)
+FROM debian@sha256:fffdae132999538f77ffea8f779902ca3d126f357f88a0f8f45510ddfc4a2cff
 
 # First install all required apt packages.
 RUN apt-get update && \
@@ -62,14 +62,14 @@ RUN apt-get update && \
 # Next install the Rust toolchain. Download the toolchain to the local folder
 # using curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs
 ADD rustup/rustup.sh /tmp
-RUN /tmp/rustup.sh -y --default-toolchain 1.84.1
+RUN /tmp/rustup.sh -y --default-toolchain 1.90.0
 
 # Add .cargo/bin to $PATH
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 # Install cargo packages required on build image.
 RUN cargo install --locked \
-    cxxbridge-cmd@1.0.94 \
+    cxxbridge-cmd@1.0.194 \
     pdl-compiler@0.1.1 \
     grpcio-compiler@0.13.0 \
     cargo-bloat@0.12.1
@@ -78,7 +78,7 @@ RUN cargo install --git https://android.googlesource.com/platform/build --rev 8f
 # Rename llvm packages. By default, they are named 11vm-ar-13, etc. which won't
 # work properly with the build.
 ADD llvm-rename.sh /tmp
-RUN /tmp/llvm-rename.sh 19
+RUN /tmp/llvm-rename.sh 21
 
 # At this point, the base container is ready. Now we need to build and install
 # both libchrome and modp-b64. If you ran this via `docker-build-image.py`, this

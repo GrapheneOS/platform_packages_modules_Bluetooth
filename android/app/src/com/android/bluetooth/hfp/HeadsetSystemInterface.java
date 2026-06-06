@@ -16,8 +16,6 @@
 
 package com.android.bluetooth.hfp;
 
-import static android.media.audio.Flags.scoManagedByAudio;
-
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothProfile;
@@ -277,7 +275,6 @@ class HeadsetSystemInterface {
         BluetoothInCallService bluetoothInCallService = getBluetoothInCallServiceInstance();
         if (bluetoothInCallService == null) {
             Log.e(TAG, "getSubscriberNumber() failed: mBluetoothInCallService is null");
-            Log.i(TAG, "Try to get phone number without mBluetoothInCallService.");
             return getNumberWithoutInCallService();
         }
         return bluetoothInCallService.getSubscriberNumber();
@@ -389,7 +386,7 @@ class HeadsetSystemInterface {
      */
     boolean isScoManagedByAudioEnabled() {
         // TODO(b/437953494) Replace with SDK check when flag is fully rolled out
-        if (scoManagedByAudio()) {
+        if (android.media.audio.Flags.amscoAvailableApi()) {
             boolean isScoManagedByAudio = mAudioManager.isScoManagedByAudio();
             Log.d(TAG, "isScoManagedByAudioEnabled state is: " + isScoManagedByAudio);
             return isScoManagedByAudio;

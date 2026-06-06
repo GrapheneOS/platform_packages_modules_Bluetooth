@@ -2,34 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "le_subrate_api"
-    namespace: "bluetooth"
-    description: "New API to control LE subrate parameters"
-    bug: "384794418"
-    is_exported: true
-}
-
-flag {
-    name: "gatt_multi_bearer_connections"
-    namespace: "bluetooth"
-    description: "Run all advertise functions on a single thread"
-    bug: "412464556"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "gatt_multi_bearer_transactions"
-    namespace: "bluetooth"
-    description: "Make transaction IDs local to a device/bearer"
-    bug: "418050422"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "tbs_gatt_no_longer_calls_framework"
     namespace: "bluetooth"
     description: "TbsGatt will avoid BluetoothGattServerProxy and use GattServer directly"
@@ -41,13 +13,7 @@ flag {
     namespace: "bluetooth"
     description: "New gatt API to offload characteristics"
     bug: "427099808"
-}
-
-flag {
-    name: "gatt_messaging_permissions"
-    namespace: "bluetooth"
-    description: "Check messaging permission for ANCS"
-    bug: "428743016"
+    is_exported: true
 }
 
 flag {
@@ -58,10 +24,140 @@ flag {
 }
 
 flag {
-    name: "br_edr_discover_gatt_services_over_gatt"
+    name: "gatt_thread"
     namespace: "bluetooth"
-    description: "Do GATT service discovery over GATT rather than SDP"
-    bug: "426086352"
+    description: "Run all gatt functions on a single thread"
+    bug: "449681465"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "send_service_changed_indication_upon_reconnection"
+    namespace: "bluetooth"
+    description: "Send service change indication upon reconnection if required"
+    bug: "459450198"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "gatt_fix_service_discovery_done_cb"
+    namespace: "bluetooth"
+    description: "Make sure to send to all the clients the service discovery done"
+    bug: "513162476"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "gatt_reg_notification_on_jni_thread"
+    namespace: "bluetooth"
+    description: "Push register notification callback on JNI thread"
+    bug: "462776109"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "gatt_return_unsupported_when_not_support_subrating"
+    namespace: "bluetooth"
+    description: "Return UNSUPPORTED Status if local or remote device not supports subrating"
+    bug: "467849306"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "gatt_service_changed_subscription"
+    namespace: "bluetooth"
+    description: "Subscribe to the GATT service changed indications on discovering GATT database"
+    bug: "468061551"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "fix_gatt_cmd_dequeue"
+    namespace: "bluetooth"
+    description: "Fixes issues related to gatt_cmd_dequeue()"
+    bug: "468220386"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "support_multiple_read_rssi"
+    namespace: "bluetooth"
+    description: "Allow multiple clients to read RSSI simultaneously"
+    bug: "481172393"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "correct_gatt_error_code"
+    namespace: "bluetooth"
+    description: "Returns correct status in onConnectionStateChange"
+    bug: "482945446"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "gatt_prevent_reconnect_hang_during_disconnect"
+    namespace: "bluetooth"
+    description: "Prevent GATT reconnect hang by checking ACL state when TCB is missing during disconnection"
+    bug: "514235318"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "fix_gatt_cl_send_next_cmd_inq_l2cap_failure"
+    namespace: "bluetooth"
+    description: "Ensure gatt_end_operation is called when L2CAP fails to send an ATT message"
+    bug: "508073693"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "fix_gatt_signed_write"
+    namespace: "bluetooth"
+    description: "Map signed writes to write commands as expected by native layer"
+    bug: "515372085"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "gatt_service_changed_cccd_persistence"
+    namespace: "bluetooth"
+    description: "Persist Service Changed CCCD value and align with spec"
+    bug: "504503162"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "gatt_op_completion_during_discovery_fix"
+    namespace: "bluetooth"
+    description: "Forward application GATT operations completion during service discovery"
+    bug: "515606249"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

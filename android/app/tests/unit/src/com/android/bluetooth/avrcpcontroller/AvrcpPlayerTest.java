@@ -20,14 +20,14 @@ import static com.android.bluetooth.TestUtils.getTestDevice;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 
 import android.bluetooth.BluetoothDevice;
 import android.net.Uri;
 import android.support.v4.media.session.PlaybackStateCompat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Rule;
@@ -36,7 +36,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 
 /** Test cases for {@link AvrcpPlayer}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class AvrcpPlayerTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -102,10 +102,12 @@ public class AvrcpPlayerTest {
 
     @Test
     public void setSupportedPlayerApplicationSettings() {
-        when(mPlayerApplicationSettings.supportsSetting(PlayerApplicationSettings.REPEAT_STATUS))
-                .thenReturn(true);
-        when(mPlayerApplicationSettings.supportsSetting(PlayerApplicationSettings.SHUFFLE_STATUS))
-                .thenReturn(true);
+        doReturn(true)
+                .when(mPlayerApplicationSettings)
+                .supportsSetting(PlayerApplicationSettings.REPEAT_STATUS);
+        doReturn(true)
+                .when(mPlayerApplicationSettings)
+                .supportsSetting(PlayerApplicationSettings.SHUFFLE_STATUS);
         AvrcpPlayer avrcpPlayer = new AvrcpPlayer.Builder().build();
         long expectedActions =
                 PlaybackStateCompat.ACTION_PREPARE
@@ -121,8 +123,7 @@ public class AvrcpPlayerTest {
     public void supportsSetting() {
         int settingType = 1;
         int settingValue = 1;
-        when(mPlayerApplicationSettings.supportsSetting(settingType, settingValue))
-                .thenReturn(true);
+        doReturn(true).when(mPlayerApplicationSettings).supportsSetting(settingType, settingValue);
         AvrcpPlayer avrcpPlayer = new AvrcpPlayer.Builder().build();
 
         avrcpPlayer.setSupportedPlayerApplicationSettings(mPlayerApplicationSettings);
@@ -152,6 +153,86 @@ public class AvrcpPlayerTest {
                 new AvrcpPlayer.Builder().setSupportedFeatures(supportedFeatures).build();
 
         assertThat(avrcpPlayer.getPlaybackState().getActions()).isEqualTo(expectedActions);
+    }
+
+    @Test
+    public void getShuffleMode_shuffleSet_returnsSetValue() {
+        doReturn(true)
+                .when(mPlayerApplicationSettings)
+                .supportsSetting(PlayerApplicationSettings.SHUFFLE_STATUS);
+        doReturn(PlaybackStateCompat.SHUFFLE_MODE_ALL)
+                .when(mPlayerApplicationSettings)
+                .getSetting(PlayerApplicationSettings.SHUFFLE_STATUS);
+
+        AvrcpPlayer player = new AvrcpPlayer.Builder().build();
+        player.setSupportedPlayerApplicationSettings(mPlayerApplicationSettings);
+        player.setCurrentPlayerApplicationSettings(mPlayerApplicationSettings);
+
+        assertThat(player.getShuffleMode()).isEqualTo(PlaybackStateCompat.SHUFFLE_MODE_ALL);
+    }
+
+    @Test
+    public void getShuffleMode_shuffleUnset_returnsNone() {
+        doReturn(true)
+                .when(mPlayerApplicationSettings)
+                .supportsSetting(eq(PlayerApplicationSettings.SHUFFLE_STATUS));
+        doReturn(/* jni_invalid */ -1)
+                .when(mPlayerApplicationSettings)
+                .getSetting(eq(PlayerApplicationSettings.SHUFFLE_STATUS));
+
+        AvrcpPlayer player = new AvrcpPlayer.Builder().build();
+        player.setSupportedPlayerApplicationSettings(mPlayerApplicationSettings);
+        player.setCurrentPlayerApplicationSettings(mPlayerApplicationSettings);
+
+        assertThat(player.getShuffleMode()).isEqualTo(PlaybackStateCompat.SHUFFLE_MODE_NONE);
+    }
+
+    @Test
+    public void getRepeatMode_repeatSet_returnsSetValue() {
+        doReturn(true)
+                .when(mPlayerApplicationSettings)
+                .supportsSetting(PlayerApplicationSettings.REPEAT_STATUS);
+        doReturn(PlaybackStateCompat.REPEAT_MODE_ALL)
+                .when(mPlayerApplicationSettings)
+                .getSetting(PlayerApplicationSettings.REPEAT_STATUS);
+
+        AvrcpPlayer player = new AvrcpPlayer.Builder().build();
+        player.setSupportedPlayerApplicationSettings(mPlayerApplicationSettings);
+        player.setCurrentPlayerApplicationSettings(mPlayerApplicationSettings);
+
+        assertThat(player.getRepeatMode()).isEqualTo(PlaybackStateCompat.REPEAT_MODE_ALL);
+    }
+
+    @Test
+    public void getRepeatMode_repeatUnset_returnsNone() {
+        doReturn(true)
+                .when(mPlayerApplicationSettings)
+                .supportsSetting(eq(PlayerApplicationSettings.REPEAT_STATUS));
+        doReturn(/* jni_invalid */ -1)
+                .when(mPlayerApplicationSettings)
+                .getSetting(eq(PlayerApplicationSettings.REPEAT_STATUS));
+
+        AvrcpPlayer player = new AvrcpPlayer.Builder().build();
+        player.setSupportedPlayerApplicationSettings(mPlayerApplicationSettings);
+        player.setCurrentPlayerApplicationSettings(mPlayerApplicationSettings);
+
+        assertThat(player.getRepeatMode()).isEqualTo(PlaybackStateCompat.REPEAT_MODE_NONE);
+    }
+
+    @Test
+    public void getShuffleAndRepeatMode_playerSettingsUnset_returnsNone() {
+        doReturn(true)
+                .when(mPlayerApplicationSettings)
+                .supportsSetting(eq(PlayerApplicationSettings.SHUFFLE_STATUS));
+        doReturn(true)
+                .when(mPlayerApplicationSettings)
+                .supportsSetting(eq(PlayerApplicationSettings.REPEAT_STATUS));
+
+        AvrcpPlayer player = new AvrcpPlayer.Builder().build();
+        player.setSupportedPlayerApplicationSettings(mPlayerApplicationSettings);
+
+        assertThat(player.getShuffleMode()).isEqualTo(PlaybackStateCompat.SHUFFLE_MODE_NONE);
+        assertThat(player.getRepeatMode()).isEqualTo(PlaybackStateCompat.REPEAT_MODE_NONE);
     }
 
     @Test

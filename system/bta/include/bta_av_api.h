@@ -29,8 +29,10 @@
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
+#include <string>
 
 #include "bta/include/bta_api.h"
+#include "stack/include/avdt_api.h"
 #include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
 
@@ -108,42 +110,108 @@ typedef uint8_t tBTA_AV_CODE;
 typedef uint8_t tBTA_AV_ERR;
 
 /* AV callback events */
-#define BTA_AV_ENABLE_EVT 0      /* AV enabled */
-#define BTA_AV_REGISTER_EVT 1    /* registered to AVDT */
-#define BTA_AV_OPEN_EVT 2        /* connection opened */
-#define BTA_AV_CLOSE_EVT 3       /* connection closed */
-#define BTA_AV_START_EVT 4       /* stream data transfer started */
-#define BTA_AV_STOP_EVT 5        /* stream data transfer stopped */
-#define BTA_AV_PROTECT_REQ_EVT 6 /* content protection request */
-#define BTA_AV_PROTECT_RSP_EVT 7 /* content protection response */
-#define BTA_AV_RC_OPEN_EVT 8     /* remote control channel open */
-#define BTA_AV_RC_CLOSE_EVT 9    /* remote control channel closed */
-#define BTA_AV_REMOTE_CMD_EVT 10 /* remote control command */
-#define BTA_AV_REMOTE_RSP_EVT 11 /* remote control response */
-#define BTA_AV_VENDOR_CMD_EVT 12 /* vendor dependent remote control command */
-#define BTA_AV_VENDOR_RSP_EVT                                              \
-  13                           /* vendor dependent remote control response \
-                                */
-#define BTA_AV_RECONFIG_EVT 14 /* reconfigure response */
-#define BTA_AV_SUSPEND_EVT 15  /* suspend response */
-#define BTA_AV_PENDING_EVT                                                      \
-  16                                    /* incoming connection pending:         \
-                                         * signal channel is open and stream is \
-                                         * not open after                       \
-                                         * BTA_AV_SIGNALLING_TIMEOUT_MS */
-#define BTA_AV_META_MSG_EVT 17          /* metadata messages */
-#define BTA_AV_REJECT_EVT 18            /* incoming connection rejected */
-#define BTA_AV_RC_FEAT_EVT 19           /* remote control channel peer supported features update */
-#define BTA_AV_SINK_MEDIA_CFG_EVT 20    /* command to configure codec */
-#define BTA_AV_SINK_MEDIA_DATA_EVT 21   /* sending data to Media Task */
-#define BTA_AV_OFFLOAD_START_RSP_EVT 22 /* a2dp offload start response */
-#define BTA_AV_RC_BROWSE_OPEN_EVT 23    /* remote control channel open */
-#define BTA_AV_RC_BROWSE_CLOSE_EVT 24   /* remote control channel closed */
-#define BTA_AV_RC_PSM_EVT 25            /* cover art psm update */
-/* Max BTA event */
-#define BTA_AV_MAX_EVT 26
+enum tBTA_AV_EVT : uint8_t {
+  BTA_AV_ENABLE_EVT = 0,              // AV enabled
+  BTA_AV_REGISTER_EVT = 1,            // registered to AVDT
+  BTA_AV_OPEN_EVT = 2,                // connection opened
+  BTA_AV_CLOSE_EVT = 3,               // connection closed
+  BTA_AV_START_EVT = 4,               // stream data transfer started
+  BTA_AV_STOP_EVT = 5,                // stream data transfer stopped
+  BTA_AV_PROTECT_REQ_EVT = 6,         // content protection request
+  BTA_AV_PROTECT_RSP_EVT = 7,         // content protection response
+  BTA_AV_RC_OPEN_EVT = 8,             // remote control channel open
+  BTA_AV_RC_CLOSE_EVT = 9,            // remote control channel closed
+  BTA_AV_REMOTE_CMD_EVT = 10,         // remote control command
+  BTA_AV_REMOTE_RSP_EVT = 11,         // remote control response
+  BTA_AV_VENDOR_CMD_EVT = 12,         // vendor dependent remote control command
+  BTA_AV_VENDOR_RSP_EVT = 13,         // vendor dependent remote control response
+  BTA_AV_RECONFIG_EVT = 14,           // reconfigure response
+  BTA_AV_SUSPEND_EVT = 15,            // suspend response
+  BTA_AV_PENDING_EVT = 16,            // incoming connection pending:
+                                      // signal channel is open and stream is
+                                      // not open after
+                                      // BTA_AV_SIGNALLING_TIMEOUT_MS
+  BTA_AV_META_MSG_EVT = 17,           // metadata messages
+  BTA_AV_REJECT_EVT = 18,             // incoming connection rejected
+  BTA_AV_RC_FEAT_EVT = 19,            // remote control channel peer supported features update
+  BTA_AV_SINK_MEDIA_CFG_EVT = 20,     // command to configure codec
+  BTA_AV_SINK_MEDIA_DATA_EVT = 21,    // sending data to Media Task
+  BTA_AV_OFFLOAD_START_RSP_EVT = 22,  // a2dp offload start response
+  BTA_AV_RC_BROWSE_OPEN_EVT = 23,     // remote control channel open
+  BTA_AV_RC_BROWSE_CLOSE_EVT = 24,    // remote control channel closed
+  BTA_AV_RC_PSM_EVT = 25,             // cover art psm update
 
-typedef uint8_t tBTA_AV_EVT;
+  /* BTIF AV events */
+  BTIF_AV_CONNECT_REQ_EVT = 26,         // connection request
+  BTIF_AV_DISCONNECT_REQ_EVT = 27,      // disconnection request
+  BTIF_AV_START_STREAM_REQ_EVT = 28,    // stream start request
+  BTIF_AV_STOP_STREAM_REQ_EVT = 29,     // stream stop request
+  BTIF_AV_SUSPEND_STREAM_REQ_EVT = 30,  // stream suspend request
+  BTIF_AV_SINK_CONFIG_REQ_EVT = 31,     // sink configuration request
+  BTIF_AV_ACL_DISCONNECTED = 32,        // ACL disconnected
+  BTIF_AV_OFFLOAD_START_REQ_EVT = 33,   // offload start request
+  BTIF_AV_AVRCP_OPEN_EVT = 34,          // AVRCP opened
+  BTIF_AV_AVRCP_CLOSE_EVT = 35,         // AVRCP closed
+  BTIF_AV_AVRCP_REMOTE_PLAY_EVT = 36,   // remote play command
+  BTIF_AV_SET_LATENCY_REQ_EVT = 37,     // latency mode request
+  BTIF_AV_RECONFIGURE_REQ_EVT = 38,     // reconfigure request
+
+  BTA_AV_INVALID_EVT = 0xff,  // invalid event
+};
+
+static inline std::string btaAvEventToString(const tBTA_AV_EVT& event) {
+  switch (event) {
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_ENABLE_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_REGISTER_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_OPEN_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_CLOSE_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_START_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_STOP_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_PROTECT_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_PROTECT_RSP_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_RC_OPEN_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_RC_CLOSE_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_REMOTE_CMD_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_REMOTE_RSP_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_VENDOR_CMD_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_VENDOR_RSP_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_RECONFIG_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_SUSPEND_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_PENDING_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_META_MSG_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_REJECT_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_RC_FEAT_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_SINK_MEDIA_CFG_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_SINK_MEDIA_DATA_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_OFFLOAD_START_RSP_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_RC_BROWSE_OPEN_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_RC_BROWSE_CLOSE_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_RC_PSM_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTA_AV_INVALID_EVT);
+
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_CONNECT_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_DISCONNECT_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_START_STREAM_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_STOP_STREAM_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_SUSPEND_STREAM_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_SINK_CONFIG_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_ACL_DISCONNECTED);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_OFFLOAD_START_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_AVRCP_OPEN_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_AVRCP_CLOSE_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_AVRCP_REMOTE_PLAY_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_SET_LATENCY_REQ_EVT);
+    CASE_RETURN_STRING(tBTA_AV_EVT::BTIF_AV_RECONFIGURE_REQ_EVT);
+
+    default:
+      RETURN_UNKNOWN_TYPE_STRING(tBTA_AV_EVT, event);
+  }
+}
+
+namespace std {
+template <>
+struct formatter<tBTA_AV_EVT> : string_formatter<tBTA_AV_EVT, &btaAvEventToString> {};
+}  // namespace std
 
 typedef enum {
   BTA_AV_CODEC_TYPE_UNKNOWN = 0x00,
@@ -166,7 +234,7 @@ typedef struct {
   tBTA_AV_HNDL hndl; /* Handle associated with the stream. */
   uint8_t app_id;    /* ID associated with call to BTA_AvRegister() */
   tBTA_AV_STATUS status;
-  uint8_t peer_sep; /* peer sep type */
+  tAVDT_TSEP peer_sep; /* peer sep type */
 } tBTA_AV_REGISTER;
 
 /* data associated with BTA_AV_OPEN_EVT */
@@ -181,7 +249,7 @@ typedef struct {
   tBTA_AV_STATUS status;
   bool starting;
   tBTA_AV_EDR edr; /* 0, if peer device does not support EDR */
-  uint8_t sep;     /*  sep type of peer device */
+  tAVDT_TSEP sep;  /*  sep type of peer device */
 } tBTA_AV_OPEN;
 
 /* data associated with BTA_AV_CLOSE_EVT */
@@ -212,6 +280,7 @@ typedef struct {
   tBTA_AV_CHNL chnl;
   tBTA_AV_HNDL hndl;
   tBTA_AV_STATUS status;
+  bool restart_output; /* true if stream restart required; false if local update only or failed */
 } tBTA_AV_RECONFIG;
 
 /* data associated with BTA_AV_PROTECT_REQ_EVT */
@@ -234,11 +303,11 @@ typedef struct {
 /* data associated with BTA_AV_RC_OPEN_EVT */
 typedef struct {
   uint8_t rc_handle;
+  RawAddress peer_addr;
   uint16_t cover_art_psm;
   tBTA_AV_FEAT peer_features;
   tBTA_AV_FEAT peer_ct_features;
   tBTA_AV_FEAT peer_tg_features;
-  RawAddress peer_addr;
   tBTA_AV_STATUS status;
 } tBTA_AV_RC_OPEN;
 
@@ -264,17 +333,17 @@ typedef struct {
 /* data associated with BTA_AV_RC_FEAT_EVT */
 typedef struct {
   uint8_t rc_handle;
+  RawAddress peer_addr;
   tBTA_AV_FEAT peer_features;
   tBTA_AV_FEAT peer_ct_features;
   tBTA_AV_FEAT peer_tg_features;
-  RawAddress peer_addr;
 } tBTA_AV_RC_FEAT;
 
 /* data associated with BTA_AV_RC_PSM_EVT */
 typedef struct {
   uint8_t rc_handle;
-  uint16_t cover_art_psm;
   RawAddress peer_addr;
+  uint16_t cover_art_psm;
 } tBTA_AV_RC_PSM;
 
 /* data associated with BTA_AV_REMOTE_CMD_EVT */
@@ -393,10 +462,8 @@ typedef struct {
   uint8_t num_evt_ids;           /* event id count in p_meta_evt_ids */
   tBTA_AV_CODE rc_pass_rsp;      /* the default response code for pass through commands */
   const uint32_t* p_meta_co_ids; /* the metadata Get Capabilities response for company id */
-  const uint8_t* p_meta_evt_ids; /* the the metadata Get Capabilities response
-                                    for event id */
-  char avrc_controller_name[BTA_SERVICE_NAME_LEN]; /* Default AVRCP controller
-                                                      name */
+  const uint8_t* p_meta_evt_ids; /* the metadata Get Capabilities response for event id */
+  char avrc_controller_name[BTA_SERVICE_NAME_LEN]; /* Default AVRCP controller name */
   char avrc_target_name[BTA_SERVICE_NAME_LEN];     /* Default AVRCP target name*/
 } tBTA_AV_CFG;
 
@@ -737,6 +804,14 @@ void bta_debug_av_dump(int fd);
  * @param peer_address the peer address
  * @param sep the peer sep
  */
-void BTA_AvSetPeerSep(const RawAddress& bdaddr, uint8_t sep);
+void BTA_AvSetPeerSep(const RawAddress& bdaddr, tAVDT_TSEP sep);
+
+/**
+ * Check if optional codecs are enabled for device.
+ *
+ * @param peer_address device address
+ * @return true if optional codecs are enabled for device
+ */
+bool bta_av_optional_codecs_enabled(const RawAddress& peer_address);
 
 #endif /* BTA_AV_API_H */

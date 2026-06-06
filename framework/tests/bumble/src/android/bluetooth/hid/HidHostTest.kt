@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package android.bluetooth.hid
 
 import android.annotation.SuppressLint
@@ -33,7 +34,6 @@ import android.bluetooth.BluetoothDevice.TRANSPORT_BREDR
 import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothHidDevice
 import android.bluetooth.BluetoothHidHost
-import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
@@ -44,24 +44,26 @@ import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTING
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.PandoraDevice
-import android.bluetooth.Utils
 import android.bluetooth.VirtualOnly
-import android.bluetooth.cts.EnableBluetoothRule
+import android.bluetooth.adapter
+import android.bluetooth.test_utils.EnableBluetoothRule
+import android.bluetooth.toAddressBytes
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.util.Log
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import com.google.common.truth.Truth.assertThat
 import com.google.protobuf.ByteString
 import com.google.protobuf.Empty
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -74,7 +76,6 @@ import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.InOrder
 import org.mockito.Mock
 import org.mockito.Mockito.any
@@ -83,36 +84,36 @@ import org.mockito.Mockito.eq
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
-import org.mockito.MockitoAnnotations
 import org.mockito.hamcrest.MockitoHamcrest.argThat
+import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.whenever
 import org.mockito.stubbing.Answer
 import pandora.HIDGrpc
 import pandora.HidProto
 import pandora.HidProto.ReportDataEvent
+import pandora.HostProto
 import pandora.SecurityProto
 
 /** Test cases for [BluetoothHidHost]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(TestParameterInjector::class)
 @VirtualOnly
 class HidHostTest {
-
-    @get:Rule(order = 0)
-    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
-    @get:Rule(order = 1) val permissionRule: AdoptShellPermissionsRule = AdoptShellPermissionsRule()
-
-    @get:Rule(order = 2) val bumble = PandoraDevice()
-
-    @get:Rule(order = 3) val enableBluetoothRule = EnableBluetoothRule(false, true)
+    @get:Rule(order = 0) val mockitoRule = MockitoJUnit.rule()
+    @get:Rule(order = 1) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule(order = 2) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 3) val bumble = PandoraDevice()
+    @get:Rule(order = 4) val enableBluetoothRule = EnableBluetoothRule(false, true)
 
     @Mock private lateinit var receiver: BroadcastReceiver
     @Mock private lateinit var profileServiceListener: BluetoothProfile.ServiceListener
 
     private lateinit var device: BluetoothDevice
     private lateinit var hidService: BluetoothHidHost
-    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val adapter: BluetoothAdapter =
-        context.getSystemService(BluetoothManager::class.java).adapter
+    private lateinit var a2dpService: BluetoothA2dp
+    private lateinit var hfpService: BluetoothHeadset
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var hidBlockingStub: HIDGrpc.HIDBlockingStub
     private var inOrder: InOrder? = null
     private var reportData = byteArrayOf()
@@ -207,15 +208,14 @@ class HidHostTest {
     @SuppressLint("MissingPermission")
     @Before
     fun setUp() {
-        MockitoAnnotations.initMocks(this)
-
-        doAnswer(intentHandler).`when`(receiver).onReceive(any(), any())
+        doAnswer(intentHandler).whenever(receiver).onReceive(any(), any())
 
         inOrder = inOrder(receiver)
 
         val filter =
             IntentFilter().apply {
                 addAction(BluetoothDevice.ACTION_FOUND)
+                addAction(BluetoothDevice.ACTION_UUID)
                 addAction(ACTION_PAIRING_REQUEST)
                 addAction(ACTION_BOND_STATE_CHANGED)
                 addAction(BluetoothHidHost.ACTION_CONNECTION_STATE_CHANGED)
@@ -232,9 +232,9 @@ class HidHostTest {
         adapter.getProfileProxy(context, profileServiceListener, BluetoothProfile.HID_HOST)
         hidService = verifyProfileServiceConnected(BluetoothProfile.HID_HOST) as BluetoothHidHost
         adapter.getProfileProxy(context, profileServiceListener, BluetoothProfile.A2DP)
-        val a2dpService = verifyProfileServiceConnected(BluetoothProfile.A2DP) as BluetoothA2dp
+        a2dpService = verifyProfileServiceConnected(BluetoothProfile.A2DP) as BluetoothA2dp
         adapter.getProfileProxy(context, profileServiceListener, BluetoothProfile.HEADSET)
-        val hfpService = verifyProfileServiceConnected(BluetoothProfile.HEADSET) as BluetoothHeadset
+        hfpService = verifyProfileServiceConnected(BluetoothProfile.HEADSET) as BluetoothHeadset
 
         hidBlockingStub = bumble.hidBlocking()
         hidBlockingStub.registerService(
@@ -259,13 +259,15 @@ class HidHostTest {
             hasExtra(EXTRA_DEVICE, device),
             hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_BREDR),
         )
-        restartSettingsApp()
+
         verifyIntentReceived(hasAction(ACTION_PAIRING_REQUEST), hasExtra(EXTRA_DEVICE, device))
         verifyIntentReceived(
             hasAction(ACTION_BOND_STATE_CHANGED),
             hasExtra(EXTRA_DEVICE, device),
             hasExtra(EXTRA_BOND_STATE, BOND_BONDED),
         )
+
+        verifyIntentReceived(hasAction(BluetoothDevice.ACTION_UUID), hasExtra(EXTRA_DEVICE, device))
 
         if (a2dpService.getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED) {
             assertThat(a2dpService.setConnectionPolicy(device, CONNECTION_POLICY_FORBIDDEN))
@@ -416,7 +418,7 @@ class HidHostTest {
         // Remove the bond on the Bumble device as well.
         // Not doing so will cause authentication failures because of the
         // incorrect link key.
-        val localAddress = ByteString.copyFrom(Utils.addressBytesFromString(adapter.address))
+        val localAddress = ByteString.copyFrom(adapter.address.toAddressBytes())
         bumble
             .securityStorageBlocking()
             .deleteBond(
@@ -424,22 +426,6 @@ class HidHostTest {
             )
 
         reconnectionFromRemoteAndVerifyDisconnectedState()
-    }
-
-    /**
-     * Test Virtual Unplug from Hid Host
-     * 1. Android creates bonding and connect the HID Device
-     * 2. Android Virtual Unplug and verifies Bonding
-     */
-    @SuppressLint("MissingPermission")
-    @Test
-    fun hidVirtualUnplugFromHidHostTest() {
-        hidService.virtualUnplug(device)
-        verifyIntentReceived(
-            hasAction(ACTION_BOND_STATE_CHANGED),
-            hasExtra(EXTRA_DEVICE, device),
-            hasExtra(EXTRA_BOND_STATE, BOND_NONE),
-        )
     }
 
     /**
@@ -457,6 +443,11 @@ class HidHostTest {
                 BluetoothHidHost.EXTRA_VIRTUAL_UNPLUG_STATUS,
                 BluetoothHidHost.VIRTUAL_UNPLUG_STATUS_SUCCESS,
             ),
+        )
+        verifyIntentReceived(
+            hasAction(ACTION_BOND_STATE_CHANGED),
+            hasExtra(EXTRA_DEVICE, device),
+            hasExtra(EXTRA_BOND_STATE, BOND_NONE),
         )
     }
 
@@ -524,7 +515,7 @@ class HidHostTest {
             hasExtra(BluetoothHidHost.EXTRA_REPORT_BUFFER_SIZE, KEYBD_RPT_SIZE + 1),
         )
         isReportUpdated!!
-            .completeOnTimeout(null, REPORT_UPDATE_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+            .completeOnTimeout(null, REPORT_UPDATE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .join()
         assertThat(reportData).isNotNull()
         assertThat(reportData.size).isGreaterThan(0)
@@ -540,7 +531,7 @@ class HidHostTest {
             hasExtra(BluetoothHidHost.EXTRA_REPORT_BUFFER_SIZE, MOUSE_RPT_SIZE + 1),
         )
         isReportUpdated!!
-            .completeOnTimeout(null, REPORT_UPDATE_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+            .completeOnTimeout(null, REPORT_UPDATE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .join()
         assertThat(reportData).isNotNull()
         assertThat(reportData.size).isGreaterThan(0)
@@ -653,24 +644,114 @@ class HidHostTest {
      */
     @SuppressLint("MissingPermission")
     @Test
-    @Throws(Exception::class)
     fun hidSendDataTest() {
-        val mHidDataEventObserver: Iterator<ReportDataEvent> =
+        val hidDataEventObserver: Iterator<ReportDataEvent> =
             hidBlockingStub
                 .withDeadlineAfter(PROTO_MODE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
                 .onSendHostData(Empty.getDefaultInstance())
 
         val future = CompletableFuture<Int?>()
-        future.completeOnTimeout(null, 50, TimeUnit.MILLISECONDS).join()
+        future.completeOnTimeout(null, 100, TimeUnit.MILLISECONDS).join()
         // Send data
         val Data = "010203040506070809"
         assertThat(hidService.sendData(device, Data)).isTrue()
 
-        if (mHidDataEventObserver.hasNext()) {
-            val hidDataEvent: ReportDataEvent = mHidDataEventObserver.next()
-            assertThat(hidDataEvent.getReportData()).isEqualTo(Data)
-            assertThat(hidDataEvent.getReportTypeValue())
-                .isEqualTo(BluetoothHidHost.REPORT_TYPE_OUTPUT)
+        if (hidDataEventObserver.hasNext()) {
+            val hidDataEvent: ReportDataEvent = hidDataEventObserver.next()
+            assertThat(hidDataEvent.reportData).isEqualTo(Data)
+            assertThat(hidDataEvent.reportTypeValue).isEqualTo(BluetoothHidHost.REPORT_TYPE_OUTPUT)
+        }
+    }
+
+    /**
+     * Prerequisite REF supports BR/EDR HID DUT and REF are bonded but not connected REF is not
+     * connectable
+     *
+     * TEST - Repair false
+     * 1. Initiate profile connections on DUT.
+     * 2. Wait for HID profile state to change to CONNECTING.
+     * 3. Remove bond.
+     * 4. Make REF connectable
+     *
+     * Expectation: No ACL established between DUT and REF
+     *
+     * TEST - Repair true
+     * 1. Initiate profile connections on DUT.
+     * 2. Wait for HID profile state to change to CONNECTING.
+     * 3. Remove bond.
+     * 4. Make REF connectable and bondable Pair with REF
+     *
+     * Expectation: HID profile should connect successful after repairing.
+     */
+    @SuppressLint("MissingPermission")
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.reset_state_when_removing_non_connected_hid_device"
+    )
+    @Test
+    fun hidRemoveBondWhenConnectionPendingTest(@TestParameter repair: Boolean) {
+        assertThat(device.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        verifyConnectionState(device, equalTo(TRANSPORT_BREDR), equalTo(STATE_DISCONNECTING))
+        verifyConnectionState(device, equalTo(TRANSPORT_BREDR), equalTo(STATE_DISCONNECTED))
+        // ACL disconnection event might come before profile disconnection, due to race.
+        verifyIntentReceivedAnyOrder(
+            hasAction(ACTION_ACL_DISCONNECTED),
+            hasExtra(EXTRA_DEVICE, device),
+            hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_BREDR),
+        )
+
+        bumble
+            .hostBlocking()
+            .setConnectabilityMode(
+                HostProto.SetConnectabilityModeRequest.newBuilder()
+                    .setMode(HostProto.ConnectabilityMode.NOT_CONNECTABLE)
+                    .build()
+            )
+
+        assertThat(device.connect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        verifyConnectionState(device, equalTo(TRANSPORT_BREDR), equalTo(STATE_CONNECTING))
+        removeBond(device)
+        // 6seconds delay for PAGE_TIMEOUT event
+        val future1 = CompletableFuture<Integer>()
+        future1.completeOnTimeout(null, 6000, TimeUnit.MILLISECONDS).join()
+        bumble
+            .hostBlocking()
+            .setConnectabilityMode(
+                HostProto.SetConnectabilityModeRequest.newBuilder()
+                    .setMode(HostProto.ConnectabilityMode.CONNECTABLE)
+                    .build()
+            )
+        if (repair) {
+            assertThat(device.createBond(TRANSPORT_BREDR)).isTrue()
+            verifyIntentReceived(
+                hasAction(ACTION_BOND_STATE_CHANGED),
+                hasExtra(EXTRA_DEVICE, device),
+                hasExtra(EXTRA_BOND_STATE, BOND_BONDING),
+            )
+            verifyIntentReceived(
+                hasAction(ACTION_ACL_CONNECTED),
+                hasExtra(EXTRA_DEVICE, device),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_BREDR),
+            )
+
+            verifyIntentReceived(hasAction(ACTION_PAIRING_REQUEST), hasExtra(EXTRA_DEVICE, device))
+            verifyIntentReceived(
+                hasAction(ACTION_BOND_STATE_CHANGED),
+                hasExtra(EXTRA_DEVICE, device),
+                hasExtra(EXTRA_BOND_STATE, BOND_BONDED),
+            )
+            if (a2dpService.getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED) {
+                assertThat(a2dpService.setConnectionPolicy(device, CONNECTION_POLICY_FORBIDDEN))
+                    .isTrue()
+            }
+            if (hfpService.getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED) {
+                assertThat(hfpService.setConnectionPolicy(device, CONNECTION_POLICY_FORBIDDEN))
+                    .isTrue()
+            }
+            assertThat(device.connect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
+            verifyConnectionState(device, equalTo(TRANSPORT_BREDR), equalTo(STATE_CONNECTING))
+            verifyConnectionState(device, equalTo(TRANSPORT_BREDR), equalTo(STATE_CONNECTED))
+        } else {
+            assertThat(device.isConnected).isFalse()
         }
     }
 
@@ -716,7 +797,7 @@ class HidHostTest {
     private fun reconnectionFromRemoteAndVerifyDisconnectedState() {
         hidBlockingStub.connectHost(Empty.getDefaultInstance())
         val future = CompletableFuture<Integer>()
-        future.completeOnTimeout(null, CONNECTION_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS).join()
+        future.completeOnTimeout(null, CONNECTION_TIMEOUT_MS, TimeUnit.MILLISECONDS).join()
         assertThat(hidService.getConnectionState(device)).isEqualTo(STATE_DISCONNECTED)
     }
 
@@ -729,20 +810,13 @@ class HidHostTest {
         // Without delay, some time HID auto reconnection
         // triggered by BluetoothAdapterService
         val future = CompletableFuture<Integer>()
-        future.completeOnTimeout(null, BT_ON_DELAY_MS.toLong(), TimeUnit.MILLISECONDS).join()
+        future.completeOnTimeout(null, BT_ON_DELAY_MS, TimeUnit.MILLISECONDS).join()
 
         adapter.enable()
         verifyIntentReceived(
             hasAction(BluetoothAdapter.ACTION_STATE_CHANGED),
             hasExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_ON),
         )
-    }
-
-    private fun restartSettingsApp() {
-        // Restart settings and system UI after ACL connection to avoid auto profile connection
-        // which leads test failure
-        Runtime.getRuntime().exec("am crash com.android.systemui").waitFor()
-        Runtime.getRuntime().exec("am crash com.android.settings").waitFor()
     }
 
     private fun removeBond(device: BluetoothDevice) {
@@ -760,11 +834,16 @@ class HidHostTest {
             .onReceive(any(Context::class.java), argThat(allOf(*matchers)))
     }
 
+    private fun verifyIntentReceivedAnyOrder(vararg matchers: Matcher<Intent>) {
+        verify(receiver, timeout(INTENT_TIMEOUT.toMillis()))
+            .onReceive(any(Context::class.java), argThat(allOf(*matchers)))
+    }
+
     private fun verifyProfileServiceConnected(profile: Int): BluetoothProfile {
-        val proxyCaptor = ArgumentCaptor.forClass(BluetoothProfile::class.java)
+        val proxyCaptor = argumentCaptor<BluetoothProfile>()
         verify(profileServiceListener, timeout(INTENT_TIMEOUT.toMillis()))
             .onServiceConnected(eq(profile), proxyCaptor.capture())
-        return proxyCaptor.value
+        return proxyCaptor.firstValue
     }
 
     companion object {
@@ -775,9 +854,9 @@ class HidHostTest {
         private const val MOUSE_RPT_ID = 2
         private const val MOUSE_RPT_SIZE = 4
         private const val INVALID_RPT_ID = 3
-        private const val CONNECTION_TIMEOUT_MS = 2_000
-        private const val BT_ON_DELAY_MS = 3000
-        private const val REPORT_UPDATE_TIMEOUT_MS = 100
+        private const val CONNECTION_TIMEOUT_MS = 2_000L
+        private const val BT_ON_DELAY_MS = 3000L
+        private const val REPORT_UPDATE_TIMEOUT_MS = 100L
         private val PROTO_MODE_TIMEOUT = Duration.ofSeconds(10)
     }
 }

@@ -16,9 +16,6 @@
 
 #pragma once
 
-#include <android/hardware/bluetooth/audio/2.1/IBluetoothAudioProvidersFactory.h>
-#include <android/hardware/bluetooth/audio/2.1/types.h>
-
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -27,13 +24,6 @@
 
 namespace bluetooth {
 namespace audio {
-
-using ::android::hardware::hidl_vec;
-
-using IBluetoothAudioProvidersFactory_2_0 =
-        ::android::hardware::bluetooth::audio::V2_0::IBluetoothAudioProvidersFactory;
-using IBluetoothAudioProvidersFactory_2_1 =
-        ::android::hardware::bluetooth::audio::V2_1::IBluetoothAudioProvidersFactory;
 
 constexpr char kFullyQualifiedInterfaceName_2_0[] =
         "android.hardware.bluetooth.audio@2.0::IBluetoothAudioProvidersFactory";
@@ -106,6 +96,8 @@ public:
   static const BluetoothAudioHalVersion VERSION_AIDL_V2;
   static const BluetoothAudioHalVersion VERSION_AIDL_V3;
   static const BluetoothAudioHalVersion VERSION_AIDL_V4;
+  static const BluetoothAudioHalVersion VERSION_AIDL_V5;
+  static const BluetoothAudioHalVersion VERSION_AIDL_V6;
 
 private:
   BluetoothAudioHalTransport mTransport = BluetoothAudioHalTransport::UNKNOWN;
@@ -118,10 +110,6 @@ public:
   static BluetoothAudioHalVersion GetHalVersion();
 
   static BluetoothAudioHalTransport GetHalTransport();
-
-  static android::sp<IBluetoothAudioProvidersFactory_2_1> GetProvidersFactory_2_1();
-
-  static android::sp<IBluetoothAudioProvidersFactory_2_0> GetProvidersFactory_2_0();
 
   HalVersionManager();
 

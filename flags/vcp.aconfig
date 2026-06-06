@@ -2,10 +2,30 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "vcp_handle_group_id_internally"
+    name: "vcp_notify_volume_on_each_device_connection"
     namespace: "bluetooth"
-    description: "Handle group id internally"
-    bug: "409519938"
+    description: "On each device connection, notify its volume to registered clients"
+    bug: "461421538"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "vcp_aics_avoid_redundant_recreation"
+    namespace: "bluetooth"
+    description: "Avoid redundant recreation of AICS descriptors in Volume Control Service"
+    bug: "504911900"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "vcp_use_stream_assistant"
+    namespace: "bluetooth"
+    description: "Route AudioManager.MODE_ASSISTANT_CONVERSATION to AudioManager.STREAM_ASSISTANT"
+    bug: "510657317"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

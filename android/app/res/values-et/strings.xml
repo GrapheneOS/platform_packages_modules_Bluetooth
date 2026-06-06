@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Võimaldab rakendusel pääseda BluetoothShare\'i haldurisse ja kasutada seda failide edastamiseks."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Bluetooth-seadmele juurdepääsu andmine."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Lubab rakendusel lisada Bluetooth-seadme ajutiselt lubatud seadmete loendisse, mis võimaldab seadmel saata faile sellesse seadmesse ilma kasutaja kinnituseta."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Lubage Bluetoothi varundamise teated."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Võimaldab Bluetoothi rakendusel teateid vastu võtta, et käivitada seadete andmete varundamine."</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Tundmatu seade"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Tundmatu"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Ava"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Eemaldage loendist"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Kustuta"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Hetkel mängimas"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetoothi heli"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Hetkel mängimas"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Rakenduse ikoon"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Bluetoothi heli ühendus on katkestatud"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetoothi heli"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Faile, mis on üle 4 GB, ei saa üle kanda"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Ühenda Bluetoothiga"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Bluetooth on lennukirežiimis sisse lülitatud"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Bluetooth on uuesti sisse lülitatud"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Saate seda igal ajal seadetes muuta"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Bluetoothi oleku automaatne muutmine"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Saadaval on <xliff:g id="STREAM_NAME">%1$s</xliff:g> helivoog"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Kuulamise alustamiseks ühendage LE Audio seade"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Kuulake helivoogu <xliff:g id="STREAM_NAME">%1$s</xliff:g> oma seadmes <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Avage saadaolevad helivood"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Valige helivoog, mida seadmes <xliff:g id="DEVICE_NAME">%1$s</xliff:g> kuulata"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Ühenda"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Seadmes <xliff:g id="DEVICE_NAME">%2$s</xliff:g> ei õnnestunud helivooga <xliff:g id="STREAM_NAME">%1$s</xliff:g> ühendust luua."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Helivoog katkes kehva signaali tõttu."</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"Läheduses"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Tundmatu voog"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"seadmed"</string>
 </resources>

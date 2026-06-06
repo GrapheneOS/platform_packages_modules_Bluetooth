@@ -17,8 +17,10 @@
 #define LOG_TAG "bt_bta_dm_sec"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
 
@@ -28,6 +30,8 @@
 #include "bta/include/bta_dm_ci.h"  // bta_dm_ci_rmt_oob
 #include "btif/include/btif_dm.h"
 #include "internal_include/bt_target.h"
+#include "stack/btm/btm_sec.h"
+#include "stack/btm/btm_sec_utils.h"
 #include "stack/include/bt_dev_class.h"
 #include "stack/include/btm_ble_sec_api_types.h"
 #include "stack/include/btm_client_interface.h"
@@ -42,108 +46,102 @@ using namespace bluetooth;
 static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data);
 static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda,
                                         tBTM_LE_EVT_DATA* p_data);
-static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, DEV_CLASS dev_class,
-                                             BD_NAME bd_name, const LinkKey& key, uint8_t key_type,
-                                             bool is_ctkd);
-static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, DEV_CLASS dev_class,
-                                    const BD_NAME bd_name, bool min_16_digit);
+static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, const BD_NAME& bd_name,
+                                             const LinkKey& key, uint8_t key_type, bool is_ctkd);
+static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
+                                    const BD_NAME& bd_name, bool min_16_digit,
+                                    PairingAlgorithm pairing_algorithm);
 static tBTM_STATUS bta_dm_sirk_verification_cback(const RawAddress& bd_addr);
-static void bta_dm_authentication_complete_cback(const RawAddress& bd_addr, DEV_CLASS dev_class,
-                                                 BD_NAME bd_name, tHCI_REASON result);
+static void bta_dm_authentication_complete_cback(const RawAddress& bd_addr, const BD_NAME& bd_name,
+                                                 tHCI_REASON result);
 static void bta_dm_ble_id_key_cback(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key);
 static void bta_dm_bond_cancel_complete_cback(tBTM_STATUS result);
 static void bta_dm_remove_sec_dev_entry(const RawAddress& remote_bd_addr);
 static void bta_dm_reset_sec_dev_pending(const RawAddress& remote_bd_addr);
+static BtIoCap bta_dm_le_iocap_from_sysprop();
 
 /* bta security callback */
-const tBTM_APPL_INFO bta_security = {
-        .p_pin_callback = &bta_dm_pin_cback,
-        .p_link_key_callback = &bta_dm_new_link_key_cback,
-        .p_auth_complete_callback = &bta_dm_authentication_complete_cback,
-        .p_bond_cancel_cmpl_callback = &bta_dm_bond_cancel_complete_cback,
-        .p_sp_callback = &bta_dm_sp_cback,
-        .p_le_callback = &bta_dm_ble_smp_cback,
-        .p_le_key_callback = &bta_dm_ble_id_key_cback,
-        .p_sirk_verification_callback = &bta_dm_sirk_verification_cback};
+static const BtmAppReg bta_security = {
+        .pin_callback = bta_dm_pin_cback,
+        .link_key_callback = bta_dm_new_link_key_cback,
+        .auth_complete_callback = bta_dm_authentication_complete_cback,
+        .bond_cancel_cmpl_callback = bta_dm_bond_cancel_complete_cback,
+        .sp_callback = bta_dm_sp_cback,
+        .le_callback = bta_dm_ble_smp_cback,
+        .le_key_callback = bta_dm_ble_id_key_cback,
+        .sirk_verification_callback = bta_dm_sirk_verification_cback};
 
 void btm_sec_on_hw_on() {
-  tBTA_DM_SEC_CBACK* temp_sec_cback = bta_dm_sec_cb.p_sec_cback;
+  tBTA_DM_SEC_CBACK temp_sec_cback = bta_dm_sec_cb.sec_cback;
   bta_dm_sec_cb = {};
-  bta_dm_sec_cb.p_sec_cback = temp_sec_cback;
+  bta_dm_sec_cb.sec_cback = std::move(temp_sec_cback);
 }
 
-void bta_dm_ble_sirk_sec_cb_register(tBTA_DM_SEC_CBACK* p_cback) {
+void bta_dm_ble_sirk_sec_cb_register(const tBTA_DM_SEC_CBACK& cback) {
   /* Save the callback to be called when a request of member validation will be
    * needed. */
-  bta_dm_sec_cb.p_sec_sirk_cback = p_cback;
+  bta_dm_sec_cb.sec_sirk_cback = cback;
 }
 
 void bta_dm_ble_sirk_confirm_device_reply(const RawAddress& bd_addr, bool accept) {
   log::debug("addr:{}", bd_addr);
-  get_btm_client_interface().security.BTM_BleSirkConfirmDeviceReply(
+  get_security_client_interface().BTM_BleSirkConfirmDeviceReply(
           bd_addr, accept ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_NOT_AUTHORIZED);
 }
 
-void bta_dm_ble_auth_cmpl_cb_register(tBTA_DM_SEC_CBACK* p_cback) {
-  bta_dm_sec_cb.p_ble_auth_cmpl_cback = p_cback;
+void bta_dm_ble_auth_cmpl_cb_register(const tBTA_DM_SEC_CBACK& cback) {
+  bta_dm_sec_cb.ble_auth_cmpl_cback = cback;
 }
 
 void bta_dm_consolidate(const RawAddress& identity_addr, const RawAddress& rpa) {
-  for (auto i = 0; i < bta_dm_cb.device_list.count; i++) {
-    if (bta_dm_cb.device_list.peer_device[i].peer_bdaddr != rpa) {
+  for (auto i = 0; i < bta_dm_cb.link_db.count; i++) {
+    if (bta_dm_cb.link_db.links[i].addr != rpa) {
       continue;
     }
 
     log::info("consolidating bda_dm_cb record {} -> {}", rpa, identity_addr);
-    bta_dm_cb.device_list.peer_device[i].peer_bdaddr = identity_addr;
+    bta_dm_cb.link_db.links[i].addr = identity_addr;
   }
 }
 
-void btm_dm_sec_init() { get_btm_client_interface().security.BTM_SecRegister(&bta_security); }
+void btm_dm_sec_init() { get_security_client_interface().BTM_SecRegister(bta_security); }
 
 /** Initialises the BT device security manager */
-void bta_dm_sec_enable(tBTA_DM_SEC_CBACK* p_sec_cback) {
-  /* make sure security callback is saved - if no callback, do not erase the
-  previous one,
-  it could be an error recovery mechanism */
-  if (p_sec_cback != NULL) {
-    bta_dm_sec_cb.p_sec_cback = p_sec_cback;
-  }
+void bta_dm_sec_enable(const tBTA_DM_SEC_CBACK& sec_cback) {
+  bta_dm_sec_cb.sec_cback = sec_cback;
 }
 
 void bta_dm_on_encryption_change(bt_encryption_change_evt encryption_change) {
-  if (bta_dm_sec_cb.p_sec_cback) {
+  if (bta_dm_sec_cb.sec_cback) {
     tBTA_DM_SEC sec_event;
     sec_event.encryption_change = encryption_change;
-    bta_dm_sec_cb.p_sec_cback(BTA_DM_ENCRYPTION_CHANGE_EVT, &sec_event);
+    bta_dm_sec_cb.sec_cback(BTA_DM_ENCRYPTION_CHANGE_EVT, &sec_event);
   }
 }
 
-void bta_dm_remote_key_missing(const RawAddress bd_addr, tBTM_KEY_MISSING_REASON reason) {
-  if (bta_dm_sec_cb.p_sec_cback) {
+void bta_dm_remote_bond_loss(const RawAddress& bd_addr, BondLossReason reason) {
+  if (bta_dm_sec_cb.sec_cback) {
     tBTA_DM_SEC sec_event;
-    sec_event.key_missing.bd_addr = bd_addr;
-    sec_event.key_missing.reason = reason;
-    bta_dm_sec_cb.p_sec_cback(BTA_DM_KEY_MISSING_EVT, &sec_event);
+    sec_event.bond_loss.bd_addr = bd_addr;
+    sec_event.bond_loss.reason = reason;
+    bta_dm_sec_cb.sec_cback(BTA_DM_BOND_LOSS_EVT, &sec_event);
   }
 }
 
 /** Bonds with peer device */
-void bta_dm_bond(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
-                 tBT_DEVICE_TYPE device_type) {
-  log::debug("Bonding with peer device:{} type:{} transport:{} type:{}", bd_addr,
-             AddressTypeText(addr_type), bt_transport_text(transport), DeviceTypeText(device_type));
+void bta_dm_bond(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport) {
+  log::debug("Bonding with peer device:{} type:{} transport:{}", bd_addr,
+             AddressTypeText(addr_type), bt_transport_text(transport));
 
-  tBTA_DM_SEC sec_event;
+  tBTM_STATUS status =
+          get_security_client_interface().BTM_SecBond(bd_addr, addr_type, transport);
 
-  tBTM_STATUS status = get_btm_client_interface().security.BTM_SecBond(bd_addr, addr_type,
-                                                                       transport, device_type);
-
-  if (bta_dm_sec_cb.p_sec_cback && (status != tBTM_STATUS::BTM_CMD_STARTED)) {
-    memset(&sec_event, 0, sizeof(tBTA_DM_SEC));
+  // TODO (b/440298497): If the link exist with the bd_addr device, disconnect it now, as per status
+  if (bta_dm_sec_cb.sec_cback && status != tBTM_STATUS::BTM_CMD_STARTED) {
+    tBTA_DM_SEC sec_event = {};
     sec_event.auth_cmpl.bd_addr = bd_addr;
     bd_name_from_char_pointer(sec_event.auth_cmpl.bd_name,
-                              get_btm_client_interface().security.BTM_SecReadDevName(bd_addr));
+                              get_security_client_interface().BTM_SecReadDevName(bd_addr));
 
     /*      taken care of by memset [above]
             sec_event.auth_cmpl.key_present = false;
@@ -156,48 +154,46 @@ void bta_dm_bond(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSP
       /* delete this device entry from Sec Dev DB */
       bta_dm_remove_sec_dev_entry(bd_addr);
     }
-    bta_dm_sec_cb.p_sec_cback(BTA_DM_AUTH_CMPL_EVT, &sec_event);
+    bta_dm_sec_cb.sec_cback(BTA_DM_AUTH_CMPL_EVT, &sec_event);
   }
 }
 
 /** Cancels bonding with a peer device */
 void bta_dm_bond_cancel(const RawAddress& bd_addr) {
-  tBTM_STATUS status;
-  tBTA_DM_SEC sec_event;
-
   log::debug("addr:{}", bd_addr);
 
-  status = get_btm_client_interface().security.BTM_SecBondCancel(bd_addr);
+  tBTM_STATUS status = get_security_client_interface().BTM_SecBondCancel(bd_addr);
 
-  if (bta_dm_sec_cb.p_sec_cback &&
+  if (bta_dm_sec_cb.sec_cback &&
       (status != tBTM_STATUS::BTM_CMD_STARTED && status != tBTM_STATUS::BTM_SUCCESS)) {
+    tBTA_DM_SEC sec_event = {};
     sec_event.bond_cancel_cmpl.result = BTA_FAILURE;
 
-    bta_dm_sec_cb.p_sec_cback(BTA_DM_BOND_CANCEL_CMPL_EVT, &sec_event);
+    bta_dm_sec_cb.sec_cback(BTA_DM_BOND_CANCEL_CMPL_EVT, &sec_event);
   }
 }
 
 /** Send the pin_reply to a request from BTM */
 void bta_dm_pin_reply(std::unique_ptr<tBTA_DM_API_PIN_REPLY> msg) {
   if (msg->accept) {
-    get_btm_client_interface().security.BTM_PINCodeReply(msg->bd_addr, tBTM_STATUS::BTM_SUCCESS,
-                                                         msg->pin_len, msg->p_pin);
+    get_security_client_interface().BTM_PINCodeReply(msg->bd_addr, tBTM_STATUS::BTM_SUCCESS,
+                                                         msg->pin_len, msg->pin_code);
   } else {
-    get_btm_client_interface().security.BTM_PINCodeReply(msg->bd_addr,
-                                                         tBTM_STATUS::BTM_NOT_AUTHORIZED, 0, NULL);
+    get_security_client_interface().BTM_PINCodeReply(
+            msg->bd_addr, tBTM_STATUS::BTM_NOT_AUTHORIZED, 0, PinCode{});
   }
 }
 
 /** Send the user confirm request reply in response to a request from BTM */
 void bta_dm_confirm(const RawAddress& bd_addr, bool accept) {
-  get_btm_client_interface().security.BTM_SecConfirmReqReply(
+  get_security_client_interface().BTM_SecConfirmReqReply(
           accept ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_NOT_AUTHORIZED, BT_TRANSPORT_BR_EDR,
           bd_addr);
 }
 
 /** respond to the OOB data request for the remote device from BTM */
 void bta_dm_ci_rmt_oob_act(std::unique_ptr<tBTA_DM_CI_RMT_OOB> msg) {
-  get_btm_client_interface().security.BTM_RemoteOobDataReply(
+  get_security_client_interface().BTM_RemoteOobDataReply(
           msg->accept ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_NOT_AUTHORIZED, msg->bd_addr,
           msg->c, msg->r);
 }
@@ -253,8 +249,8 @@ static void bta_dm_pinname_cback(const tBTM_REMOTE_DEV_NAME* p_data) {
     sec_event.key_notif.passkey = bta_dm_sec_cb.num_val; /* get PIN code numeric number */
   }
 
-  if (bta_dm_sec_cb.p_sec_cback) {
-    bta_dm_sec_cb.p_sec_cback(event, &sec_event);
+  if (bta_dm_sec_cb.sec_cback) {
+    bta_dm_sec_cb.sec_cback(event, &sec_event);
   }
 }
 
@@ -267,9 +263,10 @@ static void bta_dm_pinname_cback(const tBTM_REMOTE_DEV_NAME* p_data) {
  * Returns          void
  *
  ******************************************************************************/
-static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, DEV_CLASS dev_class,
-                                    const BD_NAME bd_name, bool min_16_digit) {
-  if (!bta_dm_sec_cb.p_sec_cback) {
+static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
+                                    const BD_NAME& bd_name, bool min_16_digit,
+                                    PairingAlgorithm pairing_algorithm) {
+  if (!bta_dm_sec_cb.sec_cback) {
     return tBTM_STATUS::BTM_NOT_AUTHORIZED;
   }
 
@@ -293,10 +290,11 @@ static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, DEV_CLASS dev_cla
                                    .dev_class = dev_class,
                                    .bd_name = "",
                                    .min_16_digit = min_16_digit,
+                                   .pairing_algorithm = pairing_algorithm,
                            }};
   bd_name_copy(sec_event.pin_req.bd_name, bd_name);
 
-  bta_dm_sec_cb.p_sec_cback(BTA_DM_PIN_REQ_EVT, &sec_event);
+  bta_dm_sec_cb.sec_cback(BTA_DM_PIN_REQ_EVT, &sec_event);
   return tBTM_STATUS::BTM_CMD_STARTED;
 }
 
@@ -309,16 +307,11 @@ static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, DEV_CLASS dev_cla
  * Returns          void
  *
  ******************************************************************************/
-static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, DEV_CLASS /* dev_class */,
-                                             BD_NAME bd_name, const LinkKey& key, uint8_t key_type,
-                                             bool is_ctkd) {
-  tBTA_DM_SEC sec_event;
-  tBTA_DM_AUTH_CMPL* p_auth_cmpl;
-  tBTA_DM_SEC_EVT event = BTA_DM_AUTH_CMPL_EVT;
+static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, const BD_NAME& bd_name,
+                                             const LinkKey& key, uint8_t key_type, bool is_ctkd) {
+  tBTA_DM_SEC sec_event = {};
 
-  memset(&sec_event, 0, sizeof(tBTA_DM_SEC));
-
-  p_auth_cmpl = &sec_event.auth_cmpl;
+  tBTA_DM_AUTH_CMPL* p_auth_cmpl = &sec_event.auth_cmpl;
 
   p_auth_cmpl->bd_addr = bd_addr;
 
@@ -332,17 +325,17 @@ static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, DEV_CLAS
   sec_event.auth_cmpl.fail_reason = HCI_SUCCESS;
 
   // Report the BR link key based on the BR/EDR address and type
-  get_btm_client_interface().peer.BTM_ReadDevInfo(bd_addr, &sec_event.auth_cmpl.dev_type,
-                                                  &sec_event.auth_cmpl.addr_type);
-  if (bta_dm_sec_cb.p_sec_cback) {
-    bta_dm_sec_cb.p_sec_cback(event, &sec_event);
+  auto dev_info = get_btm_client_interface().peer.BTM_ReadDevInfo(bd_addr);
+  sec_event.auth_cmpl.dev_type = dev_info.device_type;
+  sec_event.auth_cmpl.addr_type = dev_info.addr_type;
+
+  if (bta_dm_sec_cb.sec_cback) {
+    bta_dm_sec_cb.sec_cback(BTA_DM_AUTH_CMPL_EVT, &sec_event);
   }
 
-  // Setting remove_dev_pending flag to false, where it will avoid deleting
-  // the
-  // security device record when the ACL connection link goes down in case of
-  // reconnection.
-  if (bta_dm_cb.device_list.count) {
+  // Setting remove_dev_pending flag to false, where it will avoid deleting the security device
+  // record when the ACL connection link goes down in case of reconnection.
+  if (bta_dm_cb.link_db.count) {
     bta_dm_reset_sec_dev_pending(p_auth_cmpl->bd_addr);
   }
 
@@ -358,11 +351,10 @@ static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, DEV_CLAS
  * Returns          void
  *
  ******************************************************************************/
-static void bta_dm_authentication_complete_cback(const RawAddress& bd_addr,
-                                                 DEV_CLASS /* dev_class */, BD_NAME bd_name,
+static void bta_dm_authentication_complete_cback(const RawAddress& bd_addr, const BD_NAME& bd_name,
                                                  tHCI_REASON reason) {
   if (reason != HCI_SUCCESS) {
-    if (bta_dm_sec_cb.p_sec_cback) {
+    if (bta_dm_sec_cb.sec_cback) {
       // Build out the security event data structure
       tBTA_DM_SEC sec_event = {
               .auth_cmpl =
@@ -373,11 +365,12 @@ static void bta_dm_authentication_complete_cback(const RawAddress& bd_addr,
       bd_name_copy(sec_event.auth_cmpl.bd_name, bd_name);
 
       // Report the BR link key based on the BR/EDR address and type
-      get_btm_client_interface().peer.BTM_ReadDevInfo(bd_addr, &sec_event.auth_cmpl.dev_type,
-                                                      &sec_event.auth_cmpl.addr_type);
+      auto dev_info = get_btm_client_interface().peer.BTM_ReadDevInfo(bd_addr);
+      sec_event.auth_cmpl.dev_type = dev_info.device_type;
+      sec_event.auth_cmpl.addr_type = dev_info.addr_type;
       sec_event.auth_cmpl.fail_reason = reason;
 
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_AUTH_CMPL_EVT, &sec_event);
+      bta_dm_sec_cb.sec_cback(BTA_DM_AUTH_CMPL_EVT, &sec_event);
     }
 
     switch (reason) {
@@ -410,7 +403,7 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
   tBTA_DM_SEC_EVT pin_evt = BTA_DM_SP_KEY_NOTIF_EVT;
 
   log::verbose("event:{}", sp_evt_to_text(event));
-  if (!bta_dm_sec_cb.p_sec_cback) {
+  if (!bta_dm_sec_cb.sec_cback) {
     return tBTM_STATUS::BTM_NOT_AUTHORIZED;
   }
 
@@ -435,7 +428,7 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
       sec_event.cfm_req.rmt_auth_req = p_data->cfm_req.rmt_auth_req;
       sec_event.cfm_req.loc_io_caps = p_data->cfm_req.loc_io_caps;
       sec_event.cfm_req.rmt_io_caps = p_data->cfm_req.rmt_io_caps;
-
+      sec_event.cfm_req.pairing_algorithm = p_data->cfm_req.pairing_algorithm;
       [[fallthrough]];
     /* Passkey entry mode, mobile device with output capability is very
         unlikely to receive key request, so skip this event */
@@ -485,6 +478,7 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
       if (BTM_SP_KEY_NOTIF_EVT == event) {
         /* If the device name is not known, save bdaddr and devclass
            and initiate a name request with values from key_notif */
+        sec_event.key_notif.pairing_algorithm = p_data->key_notif.pairing_algorithm;
         if (p_data->key_notif.bd_name[0] == 0) {
           bta_dm_sec_cb.pin_evt = pin_evt;
           bta_dm_sec_cb.pin_bd_addr = p_data->key_notif.bd_addr;
@@ -503,7 +497,7 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
         }
       }
 
-      bta_dm_sec_cb.p_sec_cback(pin_evt, &sec_event);
+      bta_dm_sec_cb.sec_cback(pin_evt, &sec_event);
 
       break;
 
@@ -518,7 +512,8 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
       Octet16 c;
       Octet16 r;
       sp_rmt_result = false;
-      sp_rmt_result = btif_dm_proc_rmt_oob(p_data->rmt_oob.bd_addr, &c, &r);
+      sp_rmt_result = btif_dm_proc_rmt_oob(p_data->rmt_oob.bd_addr, &c, &r,
+                                           p_data->rmt_oob.pairing_algorithm);
       log::verbose("result={}", sp_rmt_result);
       bta_dm_ci_rmt_oob(sp_rmt_result, p_data->rmt_oob.bd_addr, c, r);
       break;
@@ -544,12 +539,12 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
  *
  ******************************************************************************/
 static void bta_dm_reset_sec_dev_pending(const RawAddress& remote_bd_addr) {
-  for (size_t i = 0; i < bta_dm_cb.device_list.count; i++) {
-    auto& dev = bta_dm_cb.device_list.peer_device[i];
-    if (dev.peer_bdaddr == remote_bd_addr) {
-      if (dev.remove_dev_pending) {
-        log::info("Clearing remove_dev_pending for {}", dev.peer_bdaddr);
-        dev.remove_dev_pending = false;
+  for (size_t i = 0; i < bta_dm_cb.link_db.count; i++) {
+    auto& link = bta_dm_cb.link_db.links[i];
+    if (link.addr == remote_bd_addr) {
+      if (link.remove_dev_pending) {
+        log::info("Clearing remove_dev_pending for {}", link.addr);
+        link.remove_dev_pending = false;
       }
       return;
     }
@@ -573,12 +568,12 @@ static void bta_dm_remove_sec_dev_entry(const RawAddress& remote_bd_addr) {
   if (get_btm_client_interface().peer.BTM_IsAclConnectionUp(remote_bd_addr, BT_TRANSPORT_LE) ||
       get_btm_client_interface().peer.BTM_IsAclConnectionUp(remote_bd_addr, BT_TRANSPORT_BR_EDR)) {
     log::debug("ACL is not down. Schedule for Dev Removal when ACL closes:{}", remote_bd_addr);
-    get_btm_client_interface().security.BTM_SecClearSecurityFlags(remote_bd_addr);
-    for (int i = 0; i < bta_dm_cb.device_list.count; i++) {
-      auto& dev = bta_dm_cb.device_list.peer_device[i];
-      if (dev.peer_bdaddr == remote_bd_addr) {
-        log::info("Setting remove_dev_pending for {}", dev.peer_bdaddr);
-        dev.remove_dev_pending = TRUE;
+    get_security_client_interface().BTM_SecClearSecurityFlags(remote_bd_addr);
+    for (int i = 0; i < bta_dm_cb.link_db.count; i++) {
+      auto& link = bta_dm_cb.link_db.links[i];
+      if (link.addr == remote_bd_addr) {
+        log::info("Setting remove_dev_pending for {}", link.addr);
+        link.remove_dev_pending = TRUE;
         break;
       }
     }
@@ -600,20 +595,16 @@ static void bta_dm_remove_sec_dev_entry(const RawAddress& remote_bd_addr) {
  *
  ******************************************************************************/
 static void bta_dm_bond_cancel_complete_cback(tBTM_STATUS result) {
-  tBTA_DM_SEC sec_event;
+  if (bta_dm_sec_cb.sec_cback) {
+    tBTA_DM_SEC sec_event = {};
+    sec_event.bond_cancel_cmpl.result =
+            (result == tBTM_STATUS::BTM_SUCCESS) ? BTA_SUCCESS : BTA_FAILURE;
 
-  if (result == tBTM_STATUS::BTM_SUCCESS) {
-    sec_event.bond_cancel_cmpl.result = BTA_SUCCESS;
-  } else {
-    sec_event.bond_cancel_cmpl.result = BTA_FAILURE;
-  }
-
-  if (bta_dm_sec_cb.p_sec_cback) {
-    bta_dm_sec_cb.p_sec_cback(BTA_DM_BOND_CANCEL_CMPL_EVT, &sec_event);
+    bta_dm_sec_cb.sec_cback(BTA_DM_BOND_CANCEL_CMPL_EVT, &sec_event);
   }
 }
 
-static void ble_io_req(const RawAddress& bd_addr, tBTM_IO_CAP* p_io_cap, tBTM_OOB_DATA* p_oob_data,
+static void ble_io_req(const RawAddress& bd_addr, BtIoCap* p_io_cap, tBTM_OOB_DATA* p_oob_data,
                        tBTM_LE_AUTH_REQ* p_auth_req, uint8_t* p_max_key_size,
                        tBTM_LE_KEY_TYPE* p_init_key, tBTM_LE_KEY_TYPE* p_resp_key) {
   /* Retrieve the properties from file system if possible */
@@ -630,19 +621,28 @@ static void ble_io_req(const RawAddress& bd_addr, tBTM_IO_CAP* p_io_cap, tBTM_OO
             bte_appl_cfg.ble_auth_req | (bte_appl_cfg.ble_auth_req & 0x04) | ((*p_auth_req) & 0x04);
   }
 
-  /* if OOB is not supported, this call-out function does not need to do
-   * anything
-   * otherwise, look for the OOB data associated with the address and set
-   * *p_oob_data accordingly.
-   * If the answer can not be obtained right away,
-   * set *p_oob_data to BTA_OOB_UNKNOWN and call bta_dm_ci_io_req() when the
-   * answer is available.
-   */
+  /* If OOB is not supported, this call-out function does not need to do anything.
+   * Otherwise, look for the OOB data associated with the address and set *p_oob_data accordingly.
+   * If the answer can not be obtained right away, set *p_oob_data to BTA_OOB_UNKNOWN and call
+   * bta_dm_ci_io_req() when the answer is available. */
 
-  btif_dm_set_oob_for_le_io_req(bd_addr, p_oob_data, p_auth_req);
+  auto auth_req = btif_dm_le_oob_auth_req(bd_addr, *p_auth_req);
+  if (auth_req.has_value()) {
+    *p_oob_data = true;
+    *p_auth_req = auth_req.value();
+  }
 
-  if (bte_appl_cfg.ble_io_cap <= 4) {
-    *p_io_cap = static_cast<tBTM_IO_CAP>(bte_appl_cfg.ble_io_cap);
+  /* Override priority order:
+  * 1. Application config
+  * 2. System property
+  * The override value must be valid in order to be applied.
+  */
+  if (bte_appl_cfg.ble_io_cap <= kBtIoCapLeMax) {
+    *p_io_cap = static_cast<BtIoCap>(bte_appl_cfg.ble_io_cap);
+  } else {
+    if (com_android_bluetooth_flags_btm_iocaps_sysprop_override()) {
+      *p_io_cap = bta_dm_le_iocap_from_sysprop();
+    }
   }
 
   if (bte_appl_cfg.ble_init_key <= BTM_BLE_INITIATOR_KEY_SIZE) {
@@ -655,6 +655,34 @@ static void ble_io_req(const RawAddress& bd_addr, tBTM_IO_CAP* p_io_cap, tBTM_OO
 
   if (bte_appl_cfg.ble_max_key_size > 7 && bte_appl_cfg.ble_max_key_size <= 16) {
     *p_max_key_size = bte_appl_cfg.ble_max_key_size;
+  }
+}
+
+/**
+ * Returns GAP IO capabilities if defined from system property, to be used for LE Pairing.
+ *
+ * For backwards compatibility, defaults to BtIoCap::KEYBOARD_DISPLAY if the system property value
+ * is invalid or undefined.
+ */
+static BtIoCap bta_dm_le_iocap_from_sysprop() {
+  std::optional<android::sysprop::bluetooth::Core::gap_io_capabilities_values> sysprop_value =
+          android::sysprop::bluetooth::Core::gap_io_capabilities();
+  if (!sysprop_value.has_value()) {
+    return BtIoCap::KEYBOARD_DISPLAY;
+  }
+  switch (sysprop_value.value()) {
+    case android::sysprop::bluetooth::Core::gap_io_capabilities_values::NONE:
+      return BtIoCap::NO_INPUT_NO_OUTPUT;
+    case android::sysprop::bluetooth::Core::gap_io_capabilities_values::DISPLAY_ONLY:
+      return BtIoCap::DISPLAY_ONLY;
+    case android::sysprop::bluetooth::Core::gap_io_capabilities_values::DISPLAY_YESNO:
+      return BtIoCap::DISPLAY_YES_NO;
+    case android::sysprop::bluetooth::Core::gap_io_capabilities_values::KEYBOARD_ONLY:
+      return BtIoCap::KEYBOARD_ONLY;
+    case android::sysprop::bluetooth::Core::gap_io_capabilities_values::KEYBOARD_DISPLAY:
+      return BtIoCap::KEYBOARD_DISPLAY;
+    default:
+      return BtIoCap::KEYBOARD_DISPLAY;
   }
 }
 
@@ -675,11 +703,11 @@ static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda
 
   log::debug("addr:{},event:{}", bda, ble_evt_to_text(event));
 
-  if (!bta_dm_sec_cb.p_sec_cback) {
+  if (!bta_dm_sec_cb.sec_cback) {
     return tBTM_STATUS::BTM_NOT_AUTHORIZED;
   }
 
-  DEV_CLASS dev_class = get_btm_client_interface().security.BTM_SecReadDevClass(bda);
+  DEV_CLASS dev_class = get_security_client_interface().BTM_SecReadDevClass(bda);
 
   switch (event) {
     case BTM_LE_IO_REQ_EVT:
@@ -692,56 +720,63 @@ static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda
     case BTM_LE_CONSENT_REQ_EVT:
       sec_event.ble_req.bd_addr = bda;
       bd_name_from_char_pointer(sec_event.ble_req.bd_name,
-                                get_btm_client_interface().security.BTM_SecReadDevName(bda));
+                                get_security_client_interface().BTM_SecReadDevName(bda));
       sec_event.ble_req.dev_class = dev_class;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_CONSENT_REQ_EVT, &sec_event);
+      sec_event.ble_req.pairing_algorithm = p_data->pairing_algorithm;
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_CONSENT_REQ_EVT, &sec_event);
       break;
 
     case BTM_LE_SEC_REQUEST_EVT:
       sec_event.ble_req.bd_addr = bda;
       bd_name_from_char_pointer(sec_event.ble_req.bd_name,
-                                get_btm_client_interface().security.BTM_SecReadDevName(bda));
+                                get_security_client_interface().BTM_SecReadDevName(bda));
       sec_event.ble_req.dev_class = dev_class;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_SEC_REQ_EVT, &sec_event);
+      sec_event.ble_req.pairing_algorithm = p_data->pairing_algorithm;
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_SEC_REQ_EVT, &sec_event);
       break;
 
     case BTM_LE_KEY_NOTIF_EVT:
       sec_event.key_notif.bd_addr = bda;
       bd_name_from_char_pointer(sec_event.key_notif.bd_name,
-                                get_btm_client_interface().security.BTM_SecReadDevName(bda));
+                                get_security_client_interface().BTM_SecReadDevName(bda));
       sec_event.key_notif.dev_class = dev_class;
       sec_event.key_notif.passkey = p_data->key_notif;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_PASSKEY_NOTIF_EVT, &sec_event);
+      sec_event.key_notif.pairing_algorithm = p_data->pairing_algorithm;
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_PASSKEY_NOTIF_EVT, &sec_event);
       break;
 
     case BTM_LE_KEY_REQ_EVT:
       sec_event.pin_req.bd_addr = bda;
       bd_name_from_char_pointer(sec_event.pin_req.bd_name,
-                                get_btm_client_interface().security.BTM_SecReadDevName(bda));
+                                get_security_client_interface().BTM_SecReadDevName(bda));
       sec_event.pin_req.dev_class = dev_class;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_PASSKEY_REQ_EVT, &sec_event);
+      sec_event.pin_req.pairing_algorithm = p_data->pairing_algorithm;
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_PASSKEY_REQ_EVT, &sec_event);
       break;
 
     case BTM_LE_OOB_REQ_EVT:
       sec_event.rmt_oob.bd_addr = bda;
       bd_name_from_char_pointer(sec_event.rmt_oob.bd_name,
-                                get_btm_client_interface().security.BTM_SecReadDevName(bda));
+                                get_security_client_interface().BTM_SecReadDevName(bda));
       sec_event.rmt_oob.dev_class = dev_class;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_OOB_REQ_EVT, &sec_event);
+      sec_event.rmt_oob.pairing_algorithm = p_data->pairing_algorithm;
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_OOB_REQ_EVT, &sec_event);
       break;
 
     case BTM_LE_NC_REQ_EVT:
       sec_event.key_notif.bd_addr = bda;
       bd_name_from_char_pointer(sec_event.key_notif.bd_name,
-                                get_btm_client_interface().security.BTM_SecReadDevName(bda));
+                                get_security_client_interface().BTM_SecReadDevName(bda));
       sec_event.key_notif.dev_class = dev_class;
       sec_event.key_notif.passkey = p_data->key_notif;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_NC_REQ_EVT, &sec_event);
+      sec_event.key_notif.pairing_algorithm = p_data->pairing_algorithm;
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_NC_REQ_EVT, &sec_event);
       break;
 
     case BTM_LE_SC_OOB_REQ_EVT:
       sec_event.rmt_oob.bd_addr = bda;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_SC_OOB_REQ_EVT, &sec_event);
+      sec_event.rmt_oob.pairing_algorithm = p_data->pairing_algorithm;
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_SC_OOB_REQ_EVT, &sec_event);
       break;
 
     case BTM_LE_SC_LOC_OOB_EVT:
@@ -749,62 +784,69 @@ static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda
       local_oob_data.local_oob_c = p_data->local_oob_data.commitment;
       local_oob_data.local_oob_r = p_data->local_oob_data.randomizer;
       sec_event.local_oob_data = local_oob_data;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_SC_CR_LOC_OOB_EVT, &sec_event);
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_SC_CR_LOC_OOB_EVT, &sec_event);
       break;
 
     case BTM_LE_KEY_EVT:
       sec_event.ble_key.bd_addr = bda;
       sec_event.ble_key.key_type = p_data->key.key_type;
       sec_event.ble_key.p_key_value = p_data->key.p_key_value;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_KEY_EVT, &sec_event);
+      bta_dm_sec_cb.sec_cback(BTA_DM_BLE_KEY_EVT, &sec_event);
       break;
 
-    case BTM_LE_COMPLT_EVT:
+    case BTM_LE_COMPLT_EVT: {
+      auto dev_info = get_btm_client_interface().peer.BTM_ReadDevInfo(bda);
       sec_event.auth_cmpl.bd_addr = bda;
-      get_btm_client_interface().peer.BTM_ReadDevInfo(bda, &sec_event.auth_cmpl.dev_type,
-                                                      &sec_event.auth_cmpl.addr_type);
+      sec_event.auth_cmpl.dev_type = dev_info.device_type;
+      sec_event.auth_cmpl.addr_type = dev_info.addr_type;
       bd_name_from_char_pointer(sec_event.auth_cmpl.bd_name,
-                                get_btm_client_interface().security.BTM_SecReadDevName(bda));
+                                get_security_client_interface().BTM_SecReadDevName(bda));
+
+      if (com_android_bluetooth_flags_incoming_ctkd_requirements()) {
+        sec_event.auth_cmpl.is_ctkd = p_data->complt.smp_over_br;
+      }
 
       if (p_data->complt.reason != SMP_SUCCESS) {
         // TODO This is not a proper use of this type
         sec_event.auth_cmpl.fail_reason = static_cast<tHCI_STATUS>(
                 BTA_DM_AUTH_CONVERT_SMP_CODE(static_cast<uint8_t>(p_data->complt.reason)));
 
-        if (BTM_IsBonded(bda) && p_data->complt.reason == SMP_CONN_TOUT &&
-            !p_data->complt.smp_over_br) {
+        if (get_security_client_interface().BTM_IsBonded(bda, BT_TRANSPORT_AUTO) &&
+            p_data->complt.reason == SMP_CONN_TOUT && !p_data->complt.smp_over_br) {
           // Bonded device failed to encrypt - to test this remove battery from
           // HID device right after connection, but before encryption is
           // established
           log::warn("bonded device disconnected when encrypting - no reason to unbond");
         } else {
           /* delete this device entry from Sec Dev DB */
-          bta_dm_remove_sec_dev_entry(bda);
+          if (!is_autonomous_repairing_supported() || !btm_is_bond_lost(bda)) {
+            // DO NOT remove the device entry from DB. Only user should have the option to remove.
+            bta_dm_remove_sec_dev_entry(bda);
+          }
         }
-
       } else {
         sec_event.auth_cmpl.success = true;
-        if (!p_data->complt.smp_over_br) {
-          GATT_ConfigServiceChangeCCC(bda, true, BT_TRANSPORT_LE);
+        if (!com_android_bluetooth_flags_gatt_service_changed_subscription() &&
+            !p_data->complt.smp_over_br) {
+          GATT_LE_ConfigServiceChangeCCC(bda, true);
         }
       }
 
-      if (bta_dm_sec_cb.p_sec_cback) {
+      if (bta_dm_sec_cb.sec_cback) {
         // bta_dm_sec_cb.p_sec_cback(BTA_DM_AUTH_CMPL_EVT, &sec_event);
-        bta_dm_sec_cb.p_sec_cback(BTA_DM_BLE_AUTH_CMPL_EVT, &sec_event);
+        bta_dm_sec_cb.sec_cback(BTA_DM_BLE_AUTH_CMPL_EVT, &sec_event);
       }
 
-      if (bta_dm_sec_cb.p_ble_auth_cmpl_cback) {
-        bta_dm_sec_cb.p_ble_auth_cmpl_cback(BTA_DM_BLE_AUTH_CMPL_EVT, &sec_event);
+      if (bta_dm_sec_cb.ble_auth_cmpl_cback) {
+        bta_dm_sec_cb.ble_auth_cmpl_cback(BTA_DM_BLE_AUTH_CMPL_EVT, &sec_event);
       }
-
-      break;
+    } break;
 
     case BTM_LE_ADDR_ASSOC_EVT:
       sec_event.proc_id_addr.pairing_bda = bda;
       sec_event.proc_id_addr.id_addr = p_data->id_addr_with_type.bda;
       sec_event.proc_id_addr.id_addr_type = p_data->id_addr_with_type.type;
-      bta_dm_sec_cb.p_sec_cback(BTA_DM_LE_ADDR_ASSOC_EVT, &sec_event);
+      bta_dm_sec_cb.sec_cback(BTA_DM_LE_ADDR_ASSOC_EVT, &sec_event);
       break;
 
     default:
@@ -826,10 +868,10 @@ static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda
 void bta_dm_encrypt_cback(RawAddress bd_addr, tBT_TRANSPORT transport, void* /* p_ref_data */,
                           tBTM_STATUS result) {
   tBTA_DM_ENCRYPT_CBACK* p_callback = nullptr;
-  tBTA_DM_PEER_DEVICE* device = find_connected_device(bd_addr, transport);
-  if (device != nullptr) {
-    p_callback = device->p_encrypt_cback;
-    device->p_encrypt_cback = nullptr;
+  BtaDmLink* p_link = find_link(bd_addr, transport);
+  if (p_link != nullptr) {
+    p_callback = p_link->p_encrypt_cback;
+    p_link->p_encrypt_cback = nullptr;
   }
 
   log::debug("Encrypted:{:c}, peer:{} transport:{} status:{} callback:{:c}",
@@ -867,24 +909,24 @@ void bta_dm_set_encryption(const RawAddress& bd_addr, tBT_TRANSPORT transport,
     return;
   }
 
-  tBTA_DM_PEER_DEVICE* device = find_connected_device(bd_addr, transport);
-  if (device == nullptr) {
+  BtaDmLink* p_link = find_link(bd_addr, transport);
+  if (p_link == nullptr) {
     log::error("Unable to find active ACL connection device:{} transport:{}", bd_addr,
                bt_transport_text(transport));
     return;
   }
 
-  if (device->p_encrypt_cback) {
+  if (p_link->p_encrypt_cback) {
     log::error("Unable to start encryption as already in progress peer:{} transport:{}", bd_addr,
                bt_transport_text(transport));
     (*p_callback)(bd_addr, transport, BTA_BUSY);
     return;
   }
 
-  if (get_btm_client_interface().security.BTM_SetEncryption(bd_addr, transport,
+  if (get_security_client_interface().BTM_SetEncryption(bd_addr, transport,
                                                             bta_dm_encrypt_cback, NULL, sec_act) ==
       tBTM_STATUS::BTM_CMD_STARTED) {
-    device->p_encrypt_cback = p_callback;
+    p_link->p_encrypt_cback = p_callback;
     log::debug("Started encryption peer:{} transport:{}", bd_addr, bt_transport_text(transport));
   } else {
     log::error("Unable to start encryption process peer:{} transport:{}", bd_addr,
@@ -906,7 +948,7 @@ static void bta_dm_ble_id_key_cback(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key
   switch (key_type) {
     case BTM_BLE_KEY_TYPE_ID:
     case BTM_BLE_KEY_TYPE_ER:
-      if (bta_dm_sec_cb.p_sec_cback) {
+      if (bta_dm_sec_cb.sec_cback) {
         tBTA_DM_SEC dm_key = {
                 .ble_id_keys = {},
         };
@@ -914,7 +956,7 @@ static void bta_dm_ble_id_key_cback(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key
 
         tBTA_DM_SEC_EVT evt = (key_type == BTM_BLE_KEY_TYPE_ID) ? BTA_DM_BLE_LOCAL_IR_EVT
                                                                 : BTA_DM_BLE_LOCAL_ER_EVT;
-        bta_dm_sec_cb.p_sec_cback(evt, &dm_key);
+        bta_dm_sec_cb.sec_cback(evt, &dm_key);
       }
       break;
 
@@ -939,9 +981,9 @@ static tBTM_STATUS bta_dm_sirk_verification_cback(const RawAddress& bd_addr) {
                                    .bd_addr = bd_addr,
                            }};
 
-  if (bta_dm_sec_cb.p_sec_sirk_cback) {
+  if (bta_dm_sec_cb.sec_sirk_cback) {
     log::debug("callback called");
-    bta_dm_sec_cb.p_sec_sirk_cback(BTA_DM_SIRK_VERIFICATION_REQ_EVT, &sec_event);
+    bta_dm_sec_cb.sec_sirk_cback(BTA_DM_SIRK_VERIFICATION_REQ_EVT, &sec_event);
     return tBTM_STATUS::BTM_CMD_STARTED;
   }
 
@@ -963,10 +1005,30 @@ static tBTM_STATUS bta_dm_sirk_verification_cback(const RawAddress& bd_addr) {
  * Parameters:
  *
  ******************************************************************************/
-void bta_dm_add_blekey(const RawAddress& bd_addr, tBTA_LE_KEY_VALUE blekey,
-                       tBTM_LE_KEY_TYPE key_type) {
-  get_btm_client_interface().security.BTM_SecAddBleKey(bd_addr, (tBTM_LE_KEY_VALUE*)&blekey,
-                                                       key_type);
+void bta_dm_add_blekey(const RawAddress& bd_addr, const PairingType& pairing_type,
+                       tBTM_LE_KEY_TYPE key_type, const tBTA_LE_KEY_VALUE& key) {
+  tBTM_LE_KEY_VALUE btm_key = {.pairing_algorithm = pairing_type.algorithm};
+  switch (key_type) {
+    case BTM_LE_KEY_PENC:
+      btm_key.penc_key = key.penc_key;
+      break;
+    case BTM_LE_KEY_PCSRK:
+      btm_key.pcsrk_key = key.pcsrk_key;
+      break;
+    case BTM_LE_KEY_PID:
+      btm_key.pid_key = key.pid_key;
+      break;
+    case BTM_LE_KEY_LENC:
+      btm_key.lenc_key = key.lenc_key;
+      break;
+    case BTM_LE_KEY_LCSRK:
+      btm_key.lcsrk_key = key.lcsrk_key;
+      break;
+    default:
+      log::error("{} Unknown key type {}", bd_addr, key_type);
+      return;
+  }
+  get_security_client_interface().BTM_SecAddBleKey(bd_addr, key_type, btm_key);
 }
 
 /*******************************************************************************
@@ -983,7 +1045,7 @@ void bta_dm_add_blekey(const RawAddress& bd_addr, tBTA_LE_KEY_VALUE blekey,
  ******************************************************************************/
 void bta_dm_add_ble_device(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                            tBT_DEVICE_TYPE dev_type) {
-  get_btm_client_interface().security.BTM_SecAddBleDevice(bd_addr, dev_type, addr_type);
+  get_security_client_interface().BTM_SecAddBleDevice(bd_addr, dev_type, addr_type);
 }
 
 /*******************************************************************************
@@ -999,14 +1061,14 @@ void bta_dm_add_ble_device(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
  *
  ******************************************************************************/
 void bta_dm_ble_passkey_reply(const RawAddress& bd_addr, bool accept, uint32_t passkey) {
-  get_btm_client_interface().security.BTM_BlePasskeyReply(
+  get_security_client_interface().BTM_BlePasskeyReply(
           bd_addr, accept ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_NOT_AUTHORIZED, passkey);
 }
 
 /** This is response to SM numeric comparison request submitted to application.
  */
 void bta_dm_ble_confirm_reply(const RawAddress& bd_addr, bool accept) {
-  get_btm_client_interface().security.BTM_SecConfirmReqReply(
+  get_security_client_interface().BTM_SecConfirmReqReply(
           accept ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_NOT_AUTHORIZED, BT_TRANSPORT_LE,
           bd_addr);
 }

@@ -121,120 +121,126 @@ TEST_F(InteropTest, test_lookup_hit) {
   module_init(&interop_module);
 
   auto test_address = RawAddress::FromString("38:2c:4a:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
 
   test_address = RawAddress::FromString("34:c7:31:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AUTO_PAIRING, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AUTO_PAIRING, test_address));
 
 #ifdef __ANDROID__
   test_address = RawAddress::FromString("9c:df:03:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
 
   test_address = RawAddress::FromString("a0:e9:db:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, test_address));
 
   test_address = RawAddress::FromString("00:0f:f6:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_KEYBOARD_REQUIRES_FIXED_PIN, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_KEYBOARD_REQUIRES_FIXED_PIN, test_address));
 
   test_address = RawAddress::FromString("00:18:91:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_2MBPS_LINK_ONLY, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_2MBPS_LINK_ONLY, test_address));
 
   test_address = RawAddress::FromString("00:12:a1:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AUTH_FOR_HID_POINTING, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AUTH_FOR_HID_POINTING, test_address));
 
   test_address = RawAddress::FromString("20:4c:10:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_SNIFF_DURING_SCO, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_SNIFF_DURING_SCO, test_address));
 
   test_address = RawAddress::FromString("00:14:09:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_INCREASE_AG_CONN_TIMEOUT, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_INCREASE_AG_CONN_TIMEOUT, test_address));
 
   test_address = RawAddress::FromString("fc:c2:de:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH, test_address));
 
   test_address = RawAddress::FromString("28:a1:83:9c:20:a8").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AAC_CODEC, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AAC_CODEC, test_address));
 
   test_address = RawAddress::FromString("28:83:35:7a:5f:23").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AAC_VBR_CODEC, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AAC_VBR_CODEC, test_address));
 
   test_address = RawAddress::FromString("b8:ad:3e:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_ENABLE_AAC_CODEC, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_ENABLE_AAC_CODEC, test_address));
 
   test_address = RawAddress::FromString("ac:fd:ce:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_PCE_SDP_AFTER_PAIRING, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_PCE_SDP_AFTER_PAIRING, test_address));
 
   test_address = RawAddress::FromString("98:7b:f3:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_HF_INDICATOR, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_HF_INDICATOR, test_address));
 
   test_address = RawAddress::FromString("04:52:c7:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MT_CALL, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MT_CALL, test_address));
 
   test_address = RawAddress::FromString("04:52:c7:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MT_CALL, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MT_CALL, test_address));
 
   test_address = RawAddress::FromString("00:08:8a:f0:1d:8a").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_CODEC_NEGOTIATION, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_CODEC_NEGOTIATION, test_address));
 
   test_address = RawAddress::FromString("a0:56:b2:4f:86:a8").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_PLAYER_APPLICATION_SETTING_CMDS, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_PLAYER_APPLICATION_SETTING_CMDS, test_address));
 
   test_address = RawAddress::FromString("a0:14:3d:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_CONNECTION_AFTER_COLLISION, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_CONNECTION_AFTER_COLLISION, test_address));
 
   test_address = RawAddress::FromString("38:2c:4a:c9:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_HID_PREF_CONN_SUP_TIMEOUT_3S, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_HID_PREF_CONN_SUP_TIMEOUT_3S, test_address));
 
   test_address = RawAddress::FromString("00:1d:86:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AVDTP_RECONFIGURE, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_AVDTP_RECONFIGURE, test_address));
 
   test_address = RawAddress::FromString("2c:dc:ad:08:91:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_AVRCP_BROWSE_OPEN_CHANNEL_COLLISION, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_AVRCP_BROWSE_OPEN_CHANNEL_COLLISION, test_address));
 
   test_address = RawAddress::FromString("10:b7:f6:03:38:b0").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_SNIFF_DURING_CALL, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_SNIFF_DURING_CALL, test_address));
 
   test_address = RawAddress::FromString("00:0e:9f:12:34:56").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_SKIP_INCOMING_STATE, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_SKIP_INCOMING_STATE, test_address));
 
   test_address = RawAddress::FromString("98:b6:e9:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_HID_HOST_LIMIT_SNIFF_INTERVAL, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_HID_HOST_LIMIT_SNIFF_INTERVAL, test_address));
 
   test_address = RawAddress::FromString("04:4e:af:a8:a0:01").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_REFRESH_ACCEPT_SIG_TIMER, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_REFRESH_ACCEPT_SIG_TIMER, test_address));
 
   test_address = RawAddress::FromString("bc:30:7e:5e:f6:27").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_NOT_UPDATE_AVRCP_PAUSED_TO_REMOTE, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_NOT_UPDATE_AVRCP_PAUSED_TO_REMOTE, test_address));
 
   test_address = RawAddress::FromString("10:4f:a8:08:91:89").value();
   EXPECT_TRUE(interop_match_addr(INTEROP_PHONE_POLICY_REDUCED_DELAY_CONNECT_OTHER_PROFILES,
-                                 &test_address));
+                                 test_address));
 
   test_address = RawAddress::FromString("00:15:83:03:38:b0").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_HFP_FAKE_INCOMING_CALL_INDICATOR, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_HFP_FAKE_INCOMING_CALL_INDICATOR, test_address));
 
   test_address = RawAddress::FromString("00:09:93:a6:c5:4d").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MO_CALL, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MO_CALL, test_address));
 
   test_address = RawAddress::FromString("48:eb:62:e6:67:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH_DURING_CONNECTION, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH_DURING_CONNECTION, test_address));
 
   test_address = RawAddress::FromString("9c:df:03:a8:a0:01").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
 
   test_address = RawAddress::FromString("d4:7a:e2:5e:f6:27").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_NAME_REQUEST, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_NAME_REQUEST, test_address));
 
   test_address = RawAddress::FromString("48:f0:7b:08:91:89").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_AVRCP_1_4_ONLY, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_AVRCP_1_4_ONLY, test_address));
 
   test_address = RawAddress::FromString("00:0a:08:03:38:b0").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_AVRCP_1_3_ONLY, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_AVRCP_1_3_ONLY, test_address));
 
   test_address = RawAddress::FromString("44:ea:d8:a6:c5:4d").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_SNIFF, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_SNIFF, test_address));
 
   test_address = RawAddress::FromString("94:b2:cc:30:c5:4d").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_SLC_SKIP_BIND_COMMAND, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_SLC_SKIP_BIND_COMMAND, test_address));
+
+  test_address = RawAddress::FromString("9c:df:03:44:02:68").value();
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_PROFILE_FALLBACK, test_address));
+
+  test_address = RawAddress::FromString("98:49:14:45:06:06").value();
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_PROFILE_FALLBACK, test_address));
 #endif
 
   module_clean_up(&interop_module);
@@ -244,78 +250,79 @@ TEST_F(InteropTest, test_lookup_miss) {
   module_init(&interop_module);
 
   auto test_address = RawAddress::FromString("00:00:00:00:00:00").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
 
   test_address = RawAddress::FromString("ff:ff:ff:ff:ff:ff").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
 
   test_address = RawAddress::FromString("42:08:15:ae:ae:ae").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
 
   test_address = RawAddress::FromString("38:2c:4a:59:67:89").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
 
   test_address = RawAddress::FromString("ff:ff:ff:ff:ff:ff").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AUTO_PAIRING, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_KEYBOARD_REQUIRES_FIXED_PIN, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_2MBPS_LINK_ONLY, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_HID_PREF_CONN_SUP_TIMEOUT_3S, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_GATTC_NO_SERVICE_CHANGED_IND, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SDP_AFTER_PAIRING, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AUTH_FOR_HID_POINTING, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_REMOVE_HID_DIG_DESCRIPTOR, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SNIFF_DURING_SCO, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_INCREASE_AG_CONN_TIMEOUT, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_CONN_PREFERRED_PARAMS, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AAC_CODEC, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AAC_VBR_CODEC, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DYNAMIC_ROLE_SWITCH, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH_POLICY, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_HFP_1_7_DENYLIST, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_ADV_PBAP_VER_1_1, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_UPDATE_HID_SSR_MAX_LAT, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AVDTP_RECONFIGURE, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_HF_INDICATOR, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_CONN_UPDATES, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MT_CALL, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_CODEC_NEGOTIATION, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_PLAYER_APPLICATION_SETTING_CMDS, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_ENABLE_AAC_CODEC, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_CONNECTION_AFTER_COLLISION, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_AVRCP_BROWSE_OPEN_CHANNEL_COLLISION, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_ADV_PBAP_VER_1_2, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_PCE_SDP_AFTER_PAIRING, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SNIFF_LINK_DURING_SCO, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SNIFF_DURING_CALL, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_HID_HOST_LIMIT_SNIFF_INTERVAL, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_REFRESH_ACCEPT_SIG_TIMER, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_SKIP_INCOMING_STATE, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_NOT_UPDATE_AVRCP_PAUSED_TO_REMOTE, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AUTO_PAIRING, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_KEYBOARD_REQUIRES_FIXED_PIN, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_2MBPS_LINK_ONLY, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_HID_PREF_CONN_SUP_TIMEOUT_3S, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_GATTC_NO_SERVICE_CHANGED_IND, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SDP_AFTER_PAIRING, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AUTH_FOR_HID_POINTING, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_REMOVE_HID_DIG_DESCRIPTOR, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SNIFF_DURING_SCO, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_INCREASE_AG_CONN_TIMEOUT, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_CONN_PREFERRED_PARAMS, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AAC_CODEC, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AAC_VBR_CODEC, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DYNAMIC_ROLE_SWITCH, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH_POLICY, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_HFP_1_7_DENYLIST, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_ADV_PBAP_VER_1_1, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_UPDATE_HID_SSR_MAX_LAT, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AVDTP_RECONFIGURE, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_HF_INDICATOR, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_CONN_UPDATES, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MT_CALL, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_CODEC_NEGOTIATION, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_PLAYER_APPLICATION_SETTING_CMDS, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_ENABLE_AAC_CODEC, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_CONNECTION_AFTER_COLLISION, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AVRCP_BROWSE_OPEN_CHANNEL_COLLISION, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_ADV_PBAP_VER_1_2, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_PCE_SDP_AFTER_PAIRING, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SNIFF_LINK_DURING_SCO, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SNIFF_DURING_CALL, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_HID_HOST_LIMIT_SNIFF_INTERVAL, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_REFRESH_ACCEPT_SIG_TIMER, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_SKIP_INCOMING_STATE, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_NOT_UPDATE_AVRCP_PAUSED_TO_REMOTE, test_address));
   EXPECT_FALSE(interop_match_addr(INTEROP_PHONE_POLICY_INCREASED_DELAY_CONNECT_OTHER_PROFILES,
-                                  &test_address));
+                                  test_address));
   EXPECT_FALSE(interop_match_addr(INTEROP_PHONE_POLICY_REDUCED_DELAY_CONNECT_OTHER_PROFILES,
-                                  &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_HFP_FAKE_INCOMING_CALL_INDICATOR, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_HFP_SEND_CALL_INDICATORS_BACK_TO_BACK, &test_address));
+                                  test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_HFP_FAKE_INCOMING_CALL_INDICATOR, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_HFP_SEND_CALL_INDICATORS_BACK_TO_BACK, test_address));
   EXPECT_FALSE(
-          interop_match_addr(INTEROP_SETUP_SCO_WITH_NO_DELAY_AFTER_SLC_DURING_CALL, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_ENABLE_PREFERRED_CONN_PARAMETER, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_RETRY_SCO_AFTER_REMOTE_REJECT_SCO, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MO_CALL, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_CHANGE_HID_VID_PID, &test_address));
-  EXPECT_FALSE(interop_match_addr(END_OF_INTEROP_LIST, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_HFP_1_8_DENYLIST, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH_DURING_CONNECTION, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_NAME_REQUEST, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_AVRCP_1_4_ONLY, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SNIFF, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AVDTP_SUSPEND, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_SLC_SKIP_BIND_COMMAND, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_AVRCP_1_3_ONLY, &test_address));
+          interop_match_addr(INTEROP_SETUP_SCO_WITH_NO_DELAY_AFTER_SLC_DURING_CALL, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_ENABLE_PREFERRED_CONN_PARAMETER, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_RETRY_SCO_AFTER_REMOTE_REJECT_SCO, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DELAY_SCO_FOR_MO_CALL, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_CHANGE_HID_VID_PID, test_address));
+  EXPECT_FALSE(interop_match_addr(END_OF_INTEROP_LIST, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_HFP_1_8_DENYLIST, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ROLE_SWITCH_DURING_CONNECTION, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_NAME_REQUEST, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AVRCP_1_4_ONLY, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_SNIFF, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_AVDTP_SUSPEND, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_SLC_SKIP_BIND_COMMAND, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AVRCP_1_3_ONLY, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_PROFILE_FALLBACK, test_address));
 
   module_clean_up(&interop_module);
 }
@@ -324,22 +331,22 @@ TEST_F(InteropTest, test_dynamic_db_clear) {
   module_init(&interop_module);
 
   auto test_address = RawAddress::FromString("11:22:33:44:55:66").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
 
-  interop_database_add(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address, 3);
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
+  interop_database_add(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address, 3);
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
 
   test_address = RawAddress::FromString("66:55:44:33:22:11").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
 
-  interop_database_add(INTEROP_AUTO_RETRY_PAIRING, &test_address, 3);
-  EXPECT_TRUE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
+  interop_database_add(INTEROP_AUTO_RETRY_PAIRING, test_address, 3);
+  EXPECT_TRUE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
 
   interop_database_clear();
 
-  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_AUTO_RETRY_PAIRING, test_address));
 
   module_clean_up(&interop_module);
 }
@@ -381,6 +388,8 @@ TEST_F(InteropTest, test_name_hit) {
           interop_match_name(INTEROP_ENABLE_PREFERRED_CONN_PARAMETER, "Microsoft Bluetooth Mouse"));
   EXPECT_TRUE(interop_match_name(INTEROP_RETRY_SCO_AFTER_REMOTE_REJECT_SCO, "HAVAL M6"));
   EXPECT_TRUE(interop_match_name(INTEROP_CHANGE_HID_VID_PID, "CK87BT"));
+  EXPECT_TRUE(interop_match_name(INTEROP_DISABLE_PROFILE_FALLBACK, "BMW 88876"));
+  EXPECT_TRUE(interop_match_name(INTEROP_DISABLE_PROFILE_FALLBACK, "myCadillac"));
 #endif
 
   module_clean_up(&interop_module);
@@ -450,6 +459,7 @@ TEST_F(InteropTest, test_name_miss) {
   EXPECT_FALSE(interop_match_name(INTEROP_DISABLE_AVDTP_SUSPEND, "TEST"));
   EXPECT_FALSE(interop_match_name(INTEROP_SLC_SKIP_BIND_COMMAND, "TEST"));
   EXPECT_FALSE(interop_match_name(INTEROP_AVRCP_1_3_ONLY, "TEST"));
+  EXPECT_FALSE(interop_match_name(INTEROP_DISABLE_PROFILE_FALLBACK, "TEST"));
 
   module_clean_up(&interop_module);
 }
@@ -458,11 +468,11 @@ TEST_F(InteropTest, test_range_hit) {
   module_init(&interop_module);
 
   auto test_address = RawAddress::FromString("00:0f:59:50:00:00").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, test_address));
   test_address = RawAddress::FromString("00:0f:59:59:12:34").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, test_address));
   test_address = RawAddress::FromString("00:0f:59:6f:ff:ff").value();
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, &test_address));
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, test_address));
 
   module_clean_up(&interop_module);
 }
@@ -471,9 +481,9 @@ TEST_F(InteropTest, test_range_miss) {
   module_init(&interop_module);
 
   auto test_address = RawAddress::FromString("00:0f:59:49:12:34").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, test_address));
   test_address = RawAddress::FromString("00:0f:59:70:12:34").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, test_address));
 
   module_clean_up(&interop_module);
 }
@@ -533,7 +543,7 @@ TEST_F(InteropTest, test_ssr_max_latency_hit) {
   auto test_address = RawAddress::FromString("00:1b:dc:70:12:34").value();
   uint16_t max_lat = 0;
 
-  EXPECT_TRUE(interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, &test_address,
+  EXPECT_TRUE(interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, test_address,
                                                       &max_lat));
   EXPECT_EQ(0x0012, max_lat);
 
@@ -546,8 +556,8 @@ TEST_F(InteropTest, test_ssr_max_latency_miss) {
   auto test_address = RawAddress::FromString("00:1b:db:70:12:34").value();
   uint16_t max_lat = 0;
 
-  EXPECT_FALSE(interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT,
-                                                       &test_address, &max_lat));
+  EXPECT_FALSE(interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, test_address,
+                                                       &max_lat));
 
   module_clean_up(&interop_module);
 }
@@ -556,13 +566,13 @@ TEST_F(InteropTest, test_dynamic_addr) {
   module_init(&interop_module);
 
   auto test_address = RawAddress::FromString("11:22:33:44:55:66").value();
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
 
-  interop_database_add_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address, 3);
-  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
+  interop_database_add_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address, 3);
+  EXPECT_TRUE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
 
-  interop_database_remove_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address);
-  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, &test_address));
+  interop_database_remove_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address);
+  EXPECT_FALSE(interop_match_addr(INTEROP_DISABLE_LE_SECURE_CONNECTIONS, test_address));
 
   module_clean_up(&interop_module);
 }
@@ -607,18 +617,18 @@ TEST_F(InteropTest, test_dynamic_addr_get_ssr_max_lat) {
   auto test_address = RawAddress::FromString("11:22:33:44:55:66").value();
   uint16_t max_lat = 0;
 
-  EXPECT_FALSE(interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT,
-                                                       &test_address, &max_lat));
-  interop_database_add_addr_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, &test_address, 0x0012);
+  EXPECT_FALSE(interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, test_address,
+                                                       &max_lat));
+  interop_database_add_addr_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, test_address, 0x0012);
 
-  interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, &test_address, &max_lat);
+  interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, test_address, &max_lat);
   EXPECT_EQ(0x0012, max_lat);
 
-  interop_database_remove_addr_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, &test_address, 0x0012);
+  interop_database_remove_addr_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, test_address, 0x0012);
 
   max_lat = 0;
-  EXPECT_FALSE(interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT,
-                                                       &test_address, &max_lat));
+  EXPECT_FALSE(interop_database_match_addr_get_max_lat(INTEROP_UPDATE_HID_SSR_MAX_LAT, test_address,
+                                                       &max_lat));
 
   EXPECT_NE(0x0012, max_lat);
 
@@ -651,23 +661,23 @@ TEST_F(InteropTest, test_dynamic_addr_get_lmp_version) {
   uint16_t lmp_sub_version = 0;
 
   EXPECT_FALSE(interop_database_match_addr_get_lmp_ver(
-          INTEROP_DISABLE_SNIFF_DURING_SCO, &test_address, &lmp_version, &lmp_sub_version));
-  interop_database_add_addr_lmp_version(INTEROP_DISABLE_SNIFF_DURING_SCO, &test_address, 0xFF,
+          INTEROP_DISABLE_SNIFF_DURING_SCO, test_address, &lmp_version, &lmp_sub_version));
+  interop_database_add_addr_lmp_version(INTEROP_DISABLE_SNIFF_DURING_SCO, test_address, 0xFF,
                                         0xFFFF);
 
   EXPECT_TRUE(interop_database_match_addr_get_lmp_ver(
-          INTEROP_DISABLE_SNIFF_DURING_SCO, &test_address, &lmp_version, &lmp_sub_version));
+          INTEROP_DISABLE_SNIFF_DURING_SCO, test_address, &lmp_version, &lmp_sub_version));
 
   EXPECT_TRUE(lmp_version == 0xFF && lmp_sub_version == 0xFFFF);
 
-  interop_database_remove_addr_lmp_version(INTEROP_DISABLE_SNIFF_DURING_SCO, &test_address, 0xFF,
+  interop_database_remove_addr_lmp_version(INTEROP_DISABLE_SNIFF_DURING_SCO, test_address, 0xFF,
                                            0xFFFF);
 
   lmp_version = 0;
   lmp_sub_version = 0;
 
   EXPECT_FALSE(interop_database_match_addr_get_lmp_ver(
-          INTEROP_DISABLE_SNIFF_DURING_SCO, &test_address, &lmp_version, &lmp_sub_version));
+          INTEROP_DISABLE_SNIFF_DURING_SCO, test_address, &lmp_version, &lmp_sub_version));
 
   EXPECT_FALSE(lmp_version == 0xFF && lmp_sub_version == 0xFFFF);
 
@@ -677,7 +687,6 @@ TEST_F(InteropTest, test_dynamic_addr_get_lmp_version) {
 TEST_F(InteropTest, test_dynamic_did_version) {
   module_init(&interop_module);
 
-  auto test_address = RawAddress::FromString("11:22:33:44:55:66").value();
   uint16_t did_version = 0xABCD;
 
   EXPECT_FALSE(interop_database_match_version(INTEROP_DISABLE_SNIFF_DURING_SCO, did_version));

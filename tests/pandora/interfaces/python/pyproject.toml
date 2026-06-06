@@ -1,0 +1,14 @@
+[build-system]
+requires = ["flit_core>=3.7.1", "grpcio-tools"]
+build-backend = "_build.backend"
+backend-path = ["."]
+
+[project]
+name = "pandora"
+version = "0.1.0"
+description = "Pandora gRPC Bluetooth test interfaces"
+requires-python = ">=3.11"
+dependencies = [
+    "grpcio",
+    "protobuf",
+]

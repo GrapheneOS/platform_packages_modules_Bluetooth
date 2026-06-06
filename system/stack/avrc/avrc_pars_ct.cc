@@ -20,10 +20,10 @@
 
 #include <cstdint>
 
-#include "avrc_api.h"
-#include "avrc_defs.h"
 #include "avrc_int.h"
 #include "osi/include/allocator.h"
+#include "stack/include/avrc_api.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_types.h"
 
 using namespace bluetooth;
@@ -66,7 +66,7 @@ static tAVRC_STS avrc_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPONSE* p
   }
   p = p_msg->p_vendor_data;
   BE_STREAM_TO_UINT8(p_result->pdu, p);
-  p++; /* skip the reserved/packe_type byte */
+  p++; /* skip the reserved/packet_type byte */
   BE_STREAM_TO_UINT16(len, p);
   log::verbose("ctype:0x{:x} pdu:0x{:x}, len:{}/0x{:x} vendor_len=0x{:x}", p_msg->hdr.ctype,
                p_result->pdu, len, len, p_msg->vendor_len);
@@ -89,9 +89,6 @@ static tAVRC_STS avrc_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPONSE* p
       /* case AVRC_PDU_ABORT_CONTINUATION_RSP:   0x41 */
 
     case AVRC_PDU_SET_ABSOLUTE_VOLUME: /* 0x50 */
-      if (!avrcp_absolute_volume_is_enabled()) {
-        break;
-      }
       if (len != 1) {
         status = AVRC_STS_INTERNAL_ERR;
       } else {
@@ -100,9 +97,6 @@ static tAVRC_STS avrc_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPONSE* p
       break;
 
     case AVRC_PDU_REGISTER_NOTIFICATION: /* 0x31 */
-      if (!avrcp_absolute_volume_is_enabled()) {
-        break;
-      }
       if (len < 1) {
         log::warn("invalid parameter length {}: must be at least 1", len);
         return AVRC_STS_INTERNAL_ERR;
@@ -223,6 +217,10 @@ static tAVRC_STS avrc_pars_browse_rsp(tAVRC_MSG_BROWSE* p_msg, tAVRC_RESPONSE* p
     log::error("length {}", p_msg->browse_len);
     return AVRC_STS_BAD_PARAM;
   }
+  if (p_msg->p_browse_data == nullptr) {
+    log::error("NULL p_browse_data");
+    return AVRC_STS_BAD_PARAM;
+  }
 
   uint8_t* p = p_msg->p_browse_data;
 
@@ -241,7 +239,7 @@ static tAVRC_STS avrc_pars_browse_rsp(tAVRC_MSG_BROWSE* p_msg, tAVRC_RESPONSE* p
 
   if (p_msg->browse_len < (pkt_len + 3)) {
     log::warn("message length {} too short: must be at least {}", p_msg->browse_len, pkt_len + 3);
-    return AVRC_STS_INTERNAL_ERR;
+    return AVRC_STS_BAD_PARAM;
   }
 
   switch (pdu) {
@@ -539,6 +537,10 @@ browse_length_error:
  ******************************************************************************/
 static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPONSE* p_result,
                                            uint8_t* /* p_buf */, uint16_t* /* buf_len */) {
+  if (p_msg->p_vendor_data == nullptr) {
+    log::error("NULL p_vendor_data");
+    return AVRC_STS_INTERNAL_ERR;
+  }
   if (p_msg->vendor_len < 4) {
     log::warn("message length {} too short: must be at least 4", p_msg->vendor_len);
     return AVRC_STS_INTERNAL_ERR;
@@ -812,6 +814,15 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPON
             goto length_error;
           }
           BE_STREAM_TO_UINT32(p_attrs[i].attr_id, p);
+          if (!AVRC_IS_VALID_MEDIA_ATTRIBUTE(p_attrs[i].attr_id)) {
+            log::warn("invalid media attribute ID: {}", p_attrs[i].attr_id);
+            for (int j = 0; j < i; j++) {
+              osi_free(p_attrs[j].name.p_str);
+            }
+            osi_free(p_attrs);
+            p_result->get_attrs.num_attrs = 0;
+            return AVRC_STS_BAD_PARAM;
+          }
           BE_STREAM_TO_UINT16(p_attrs[i].name.charset_id, p);
           BE_STREAM_TO_UINT16(p_attrs[i].name.str_len, p);
           min_len += p_attrs[i].name.str_len;

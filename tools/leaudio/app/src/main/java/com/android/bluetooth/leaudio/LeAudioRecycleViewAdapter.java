@@ -31,6 +31,7 @@ import android.animation.ObjectAnimator;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHapClient;
 import android.bluetooth.BluetoothLeAudio;
+import android.bluetooth.BluetoothLeAudioPeripheral;
 import android.bluetooth.BluetoothLeBroadcastReceiveState;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -73,19 +74,27 @@ public class LeAudioRecycleViewAdapter
         extends RecyclerView.Adapter<LeAudioRecycleViewAdapter.ViewHolder> {
     private final AppCompatActivity parent;
     private OnItemClickListener clickListener;
+    private OnLeAudioPeripheralInteractionListener leAudioPeripheralInteractionListener;
     private OnLeAudioInteractionListener leAudioInteractionListener;
     private OnVolumeControlInteractionListener volumeControlInteractionListener;
     private OnBassInteractionListener bassInteractionListener;
     private OnHapInteractionListener hapInteractionListener;
     private OnGattBrListener gattBrListener;
     private final ArrayList<LeAudioDeviceStateWrapper> devices;
+    private final Role role;
 
     private int GROUP_NODE_ADDED = 1;
     private int GROUP_NODE_REMOVED = 2;
 
-    public LeAudioRecycleViewAdapter(AppCompatActivity context) {
+    public enum Role {
+        CENTRAL,
+        PERIPHERAL
+    }
+
+    public LeAudioRecycleViewAdapter(AppCompatActivity context, Role role) {
         this.parent = context;
-        devices = new ArrayList<>();
+        this.devices = new ArrayList<>();
+        this.role = role;
     }
 
     @NonNull
@@ -158,14 +167,51 @@ public class LeAudioRecycleViewAdapter
             }
         }
 
+        if (role == Role.CENTRAL) {
+            holder.itemView.findViewById(R.id.le_audio_peripheral_layout).setVisibility(View.GONE);
+            View view3 = holder.itemView.findViewById(R.id.view3);
+            if (view3 != null) view3.setVisibility(View.GONE);
+            View view4 = holder.itemView.findViewById(R.id.view4);
+            if (view4 != null) view4.setVisibility(View.GONE);
+        } else {
+            holder.itemView.findViewById(R.id.vc_layout).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.le_audio_layout).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.bass_layout).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.hap_layout).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.vc_switch).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.le_audio_switch).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.bass_switch).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.hap_switch).setVisibility(View.GONE);
+
+            View view = holder.itemView.findViewById(R.id.view);
+            if (view != null) view.setVisibility(View.GONE);
+            View view2 = holder.itemView.findViewById(R.id.view2);
+            if (view2 != null) view2.setVisibility(View.GONE);
+            View view3 = holder.itemView.findViewById(R.id.view3);
+            if (view3 != null) view3.setVisibility(View.GONE);
+            View view4 = holder.itemView.findViewById(R.id.view4);
+            if (view4 != null) view4.setVisibility(View.GONE);
+        }
+
         // Set state observables
         setGattBrConnectionObserver(holder, leAudioDeviceStateWrapper);
         setLeAudioStateObservers(holder, leAudioDeviceStateWrapper);
+        setLeAudioPeripheralStateObservers(holder, leAudioDeviceStateWrapper);
         setVolumeControlStateObservers(holder, leAudioDeviceStateWrapper);
         setVolumeControlUiStateObservers(holder, leAudioDeviceStateWrapper);
         setBassStateObservers(holder, leAudioDeviceStateWrapper);
         setHasStateObservers(holder, leAudioDeviceStateWrapper);
         setBassUiStateObservers(holder, leAudioDeviceStateWrapper);
+
+        if (leAudioDeviceStateWrapper.isDirectedAdvTargetMutable.hasObservers())
+            leAudioDeviceStateWrapper.isDirectedAdvTargetMutable.removeObservers(this.parent);
+        leAudioDeviceStateWrapper.isDirectedAdvTargetMutable.observe(
+                this.parent,
+                is_directed_target -> {
+                    if (is_directed_target != holder.swDirectedAdvTarget.isChecked()) {
+                        holder.swDirectedAdvTarget.setChecked(is_directed_target);
+                    }
+                });
     }
 
     private void setGattBrConnectionObserver(
@@ -189,105 +235,195 @@ public class LeAudioRecycleViewAdapter
             @NonNull ViewHolder holder, LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
         LeAudioDeviceStateWrapper.LeAudioData le_audio_svc_data =
                 leAudioDeviceStateWrapper.leAudioData;
-        if (le_audio_svc_data != null) {
-            if (le_audio_svc_data.isConnectedMutable.hasObservers())
-                le_audio_svc_data.isConnectedMutable.removeObservers(this.parent);
-            le_audio_svc_data.isConnectedMutable.observe(
+        if (le_audio_svc_data == null) {
+            return;
+        }
+        if (le_audio_svc_data.isConnectedMutable.hasObservers()) {
+            le_audio_svc_data.isConnectedMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.isConnectedMutable.observe(
+                this.parent,
+                is_connected -> {
+                    // FIXME: How to prevent the callback from firing when we set this by code
+                    if (is_connected != holder.leAudioConnectionSwitch.isChecked()) {
+                        holder.leAudioConnectionSwitch.setActivated(false);
+                        holder.leAudioConnectionSwitch.setChecked(is_connected);
+                        holder.leAudioConnectionSwitch.setActivated(true);
+                    }
+
+                    if (holder.itemView.findViewById(R.id.le_audio_layout).getVisibility()
+                            != (is_connected ? View.VISIBLE : View.GONE))
+                        holder.itemView
+                                .findViewById(R.id.le_audio_layout)
+                                .setVisibility(is_connected ? View.VISIBLE : View.GONE);
+                });
+
+        holder.itemView
+                .findViewById(R.id.le_audio_layout)
+                .setVisibility(
+                        le_audio_svc_data.isConnectedMutable.getValue() != null
+                                        && le_audio_svc_data.isConnectedMutable.getValue()
+                                ? View.VISIBLE
+                                : View.GONE);
+
+        if (le_audio_svc_data.nodeStatusMutable.hasObservers()) {
+            le_audio_svc_data.nodeStatusMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.nodeStatusMutable.observe(
+                this.parent,
+                group_id_node_status_pair -> {
+                    final Integer status = group_id_node_status_pair.second;
+                    final Integer group_id = group_id_node_status_pair.first;
+
+                    if (status == GROUP_NODE_REMOVED)
+                        holder.leAudioGroupIdText.setText(
+                                ((Integer) BluetoothLeAudio.GROUP_ID_INVALID).toString());
+                    else holder.leAudioGroupIdText.setText(group_id.toString());
+                });
+
+        if (le_audio_svc_data.groupStatusMutable.hasObservers()) {
+            le_audio_svc_data.groupStatusMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.groupStatusMutable.observe(
+                this.parent,
+                group_id_node_status_pair -> {
+                    final Integer group_id = group_id_node_status_pair.first;
+                    final Integer status = group_id_node_status_pair.second.first;
+                    final Integer flags = group_id_node_status_pair.second.second;
+
+                    // If our group.. actually we shouldn't get this event if it's nor ours,
+                    // right?
+                    if (holder.leAudioGroupIdText.getText().equals(group_id.toString())) {
+                        holder.leAudioGroupStatusText.setText(
+                                status >= 0
+                                        ? this.parent.getResources()
+                                                .getStringArray(R.array.group_statuses)[status]
+                                        : this.parent.getResources().getString(R.string.unknown));
+                        holder.leAudioGroupFlagsText.setText(
+                                flags > 0
+                                        ? flags.toString()
+                                        : this.parent.getResources().getString(R.string.none));
+                    }
+                });
+
+        if (le_audio_svc_data.groupLockStateMutable.hasObservers()) {
+            le_audio_svc_data.groupLockStateMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.groupLockStateMutable.observe(
+                this.parent,
+                group_id_node_status_pair -> {
+                    final Integer group_id = group_id_node_status_pair.first;
+                    final Boolean locked = group_id_node_status_pair.second;
+
+                    // If our group.. actually we shouldn't get this event if it's nor ours,
+                    // right?
+                    if (holder.leAudioGroupIdText.getText().equals(group_id.toString())) {
+                        holder.leAudioSetLockStateText.setText(
+                                this.parent
+                                        .getResources()
+                                        .getString(
+                                                locked
+                                                        ? R.string.group_locked
+                                                        : R.string.group_unlocked));
+                    }
+                });
+
+        if (le_audio_svc_data.microphoneStateMutable.hasObservers()) {
+            le_audio_svc_data.microphoneStateMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.microphoneStateMutable.observe(
+                this.parent,
+                microphone_state -> {
+                    holder.leAudioGroupMicrophoneState.setText(
+                            this.parent.getResources()
+                                    .getStringArray(R.array.mic_states)[microphone_state]);
+                    holder.leAudioGroupMicrophoneSwitch.setActivated(false);
+                });
+    }
+
+    private void setLeAudioPeripheralStateObservers(
+            @NonNull ViewHolder holder, LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
+        LeAudioDeviceStateWrapper.LeAudioPeripheralData svc_data =
+                leAudioDeviceStateWrapper.leAudioPeripheralData;
+        if (svc_data != null) {
+            if (svc_data.isConnectedMutable.hasObservers())
+                svc_data.isConnectedMutable.removeObservers(this.parent);
+            svc_data.isConnectedMutable.observe(
                     this.parent,
                     is_connected -> {
-                        // FIXME: How to prevent the callback from firing when we set this by code
-                        if (is_connected != holder.leAudioConnectionSwitch.isChecked()) {
-                            holder.leAudioConnectionSwitch.setActivated(false);
-                            holder.leAudioConnectionSwitch.setChecked(is_connected);
-                            holder.leAudioConnectionSwitch.setActivated(true);
-                        }
-
-                        if (holder.itemView.findViewById(R.id.le_audio_layout).getVisibility()
-                                != (is_connected ? View.VISIBLE : View.GONE))
-                            holder.itemView
-                                    .findViewById(R.id.le_audio_layout)
-                                    .setVisibility(is_connected ? View.VISIBLE : View.GONE);
+                        holder.leAudioPeripheralStateText.setText(
+                                is_connected ? "CONNECTED" : "DISCONNECTED");
                     });
 
             holder.itemView
-                    .findViewById(R.id.le_audio_layout)
-                    .setVisibility(
-                            le_audio_svc_data.isConnectedMutable.getValue() != null
-                                            && le_audio_svc_data.isConnectedMutable.getValue()
-                                    ? View.VISIBLE
-                                    : View.GONE);
+                    .findViewById(R.id.le_audio_peripheral_layout)
+                    .setVisibility(View.VISIBLE);
 
-            if (le_audio_svc_data.nodeStatusMutable.hasObservers())
-                le_audio_svc_data.nodeStatusMutable.removeObservers(this.parent);
-            le_audio_svc_data.nodeStatusMutable.observe(
+            if (svc_data.activeStreamTypesMutable.hasObservers())
+                svc_data.activeStreamTypesMutable.removeObservers(this.parent);
+            svc_data.activeStreamTypesMutable.observe(
                     this.parent,
-                    group_id_node_status_pair -> {
-                        final Integer status = group_id_node_status_pair.second;
-                        final Integer group_id = group_id_node_status_pair.first;
-
-                        if (status == GROUP_NODE_REMOVED)
-                            holder.leAudioGroupIdText.setText(
-                                    ((Integer) BluetoothLeAudio.GROUP_ID_INVALID).toString());
-                        else holder.leAudioGroupIdText.setText(group_id.toString());
-                    });
-
-            if (le_audio_svc_data.groupStatusMutable.hasObservers())
-                le_audio_svc_data.groupStatusMutable.removeObservers(this.parent);
-            le_audio_svc_data.groupStatusMutable.observe(
-                    this.parent,
-                    group_id_node_status_pair -> {
-                        final Integer group_id = group_id_node_status_pair.first;
-                        final Integer status = group_id_node_status_pair.second.first;
-                        final Integer flags = group_id_node_status_pair.second.second;
-
-                        // If our group.. actually we shouldn't get this event if it's nor ours,
-                        // right?
-                        if (holder.leAudioGroupIdText.getText().equals(group_id.toString())) {
-                            holder.leAudioGroupStatusText.setText(
-                                    status >= 0
-                                            ? this.parent.getResources()
-                                                    .getStringArray(R.array.group_statuses)[status]
-                                            : this.parent
-                                                    .getResources()
-                                                    .getString(R.string.unknown));
-                            holder.leAudioGroupFlagsText.setText(
-                                    flags > 0
-                                            ? flags.toString()
-                                            : this.parent.getResources().getString(R.string.none));
+                    streamTypes -> {
+                        List<String> streams = new ArrayList<>();
+                        if (streamTypes == 0) {
+                            streams.add("None");
+                        } else {
+                            if ((streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_CALL) != 0)
+                                streams.add("Call");
+                            if ((streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA) != 0)
+                                streams.add("Media");
+                            if ((streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_GAME) != 0)
+                                streams.add("Game");
+                            if ((streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING)
+                                    != 0) streams.add("Recording");
+                            if ((streamTypes
+                                            & BluetoothLeAudioPeripheral
+                                                    .STREAM_TYPE_VOICE_ASSISTANT)
+                                    != 0) streams.add("Voice Assistant");
                         }
+                        holder.leAudioPeripheralActiveStreamsText.setText(
+                                String.join(", ", streams));
                     });
 
-            if (le_audio_svc_data.groupLockStateMutable.hasObservers())
-                le_audio_svc_data.groupLockStateMutable.removeObservers(this.parent);
-            le_audio_svc_data.groupLockStateMutable.observe(
+            if (svc_data.enabledStreamTypesMutable.hasObservers())
+                svc_data.enabledStreamTypesMutable.removeObservers(this.parent);
+            svc_data.enabledStreamTypesMutable.observe(
                     this.parent,
-                    group_id_node_status_pair -> {
-                        final Integer group_id = group_id_node_status_pair.first;
-                        final Boolean locked = group_id_node_status_pair.second;
+                    streamTypes -> {
+                        holder.cbStreamCall.setOnCheckedChangeListener(null);
+                        holder.cbStreamMedia.setOnCheckedChangeListener(null);
+                        holder.cbStreamGame.setOnCheckedChangeListener(null);
+                        holder.cbStreamRecording.setOnCheckedChangeListener(null);
+                        holder.cbStreamVoiceAssistant.setOnCheckedChangeListener(null);
 
-                        // If our group.. actually we shouldn't get this event if it's nor ours,
-                        // right?
-                        if (holder.leAudioGroupIdText.getText().equals(group_id.toString())) {
-                            holder.leAudioSetLockStateText.setText(
-                                    this.parent
-                                            .getResources()
-                                            .getString(
-                                                    locked
-                                                            ? R.string.group_locked
-                                                            : R.string.group_unlocked));
-                        }
-                    });
+                        holder.cbStreamCall.setChecked(
+                                (streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_CALL) != 0);
+                        holder.cbStreamMedia.setChecked(
+                                (streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA) != 0);
+                        holder.cbStreamGame.setChecked(
+                                (streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_GAME) != 0);
+                        holder.cbStreamRecording.setChecked(
+                                (streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING)
+                                        != 0);
+                        holder.cbStreamVoiceAssistant.setChecked(
+                                (streamTypes
+                                                & BluetoothLeAudioPeripheral
+                                                        .STREAM_TYPE_VOICE_ASSISTANT)
+                                        != 0);
 
-            if (le_audio_svc_data.microphoneStateMutable.hasObservers())
-                le_audio_svc_data.microphoneStateMutable.removeObservers(this.parent);
-            le_audio_svc_data.microphoneStateMutable.observe(
-                    this.parent,
-                    microphone_state -> {
-                        holder.leAudioGroupMicrophoneState.setText(
-                                this.parent.getResources()
-                                        .getStringArray(R.array.mic_states)[microphone_state]);
-                        holder.leAudioGroupMicrophoneSwitch.setActivated(false);
+                        holder.cbStreamCall.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                        holder.cbStreamMedia.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                        holder.cbStreamGame.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                        holder.cbStreamRecording.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                        holder.cbStreamVoiceAssistant.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
                     });
+        } else {
+            holder.itemView.findViewById(R.id.le_audio_peripheral_layout).setVisibility(View.GONE);
         }
     }
 
@@ -1002,6 +1138,11 @@ public class LeAudioRecycleViewAdapter
         this.clickListener = listener;
     }
 
+    public void setOnLeAudioPeripheralInteractionListener(
+            @Nullable OnLeAudioPeripheralInteractionListener listener) {
+        this.leAudioPeripheralInteractionListener = listener;
+    }
+
     public void setOnLeAudioInteractionListener(@Nullable OnLeAudioInteractionListener listener) {
         this.leAudioInteractionListener = listener;
     }
@@ -1025,9 +1166,29 @@ public class LeAudioRecycleViewAdapter
 
     // Device list update routine
     // -----------------------------
-    public void updateLeAudioDeviceList(@Nullable List<LeAudioDeviceStateWrapper> devices) {
+    public void updateLeAudioDeviceList(@Nullable List<LeAudioDeviceStateWrapper> deviceStates) {
         this.devices.clear();
-        this.devices.addAll(devices);
+        if (deviceStates != null) {
+            for (LeAudioDeviceStateWrapper deviceState : deviceStates) {
+                boolean shouldAdd = false;
+                if (role == Role.CENTRAL) {
+                    if (deviceState.leAudioData != null
+                            || deviceState.volumeControlData != null
+                            || deviceState.bassData != null
+                            || deviceState.hapData != null) {
+                        shouldAdd = true;
+                    }
+                } else if (role == Role.PERIPHERAL) {
+                    if (deviceState.leAudioPeripheralData != null) {
+                        shouldAdd = true;
+                    }
+                }
+
+                if (shouldAdd) {
+                    this.devices.add(deviceState);
+                }
+            }
+        }
 
         // FIXME: Is this the right way of doing it?
         for (LeAudioDeviceStateWrapper dev_state : this.devices) {
@@ -1047,6 +1208,14 @@ public class LeAudioRecycleViewAdapter
 
     public interface OnItemClickListener {
         void onItemClick(LeAudioDeviceStateWrapper leAudioDeviceStateWrapper);
+    }
+
+    public interface OnLeAudioPeripheralInteractionListener {
+        void onStreamTypeToggled(LeAudioDeviceStateWrapper device, int streamType, boolean enabled);
+
+        void onGetEnabledStreamTypesClicked(LeAudioDeviceStateWrapper device);
+
+        void onDirectedAdvTargetToggled(LeAudioDeviceStateWrapper device, boolean isSelected);
     }
 
     public interface OnLeAudioInteractionListener {
@@ -1212,6 +1381,18 @@ public class LeAudioRecycleViewAdapter
         private Switch leAudioGroupMicrophoneSwitch;
         private TextView leAudioGroupMicrophoneState;
 
+        // LeAudio Peripheral stuff
+        private TextView leAudioPeripheralStateText;
+        private TextView leAudioPeripheralActiveStreamsText;
+        private android.widget.CheckBox cbStreamCall;
+        private android.widget.CheckBox cbStreamMedia;
+        private android.widget.CheckBox cbStreamGame;
+        private android.widget.CheckBox cbStreamRecording;
+        private android.widget.CheckBox cbStreamVoiceAssistant;
+        private Button btnGetEnabledStreams;
+        private android.widget.CompoundButton.OnCheckedChangeListener peripheralStreamListener;
+        private Switch swDirectedAdvTarget;
+
         // LeAudio HAP stuff
         private Switch hapConnectionSwitch;
         private Switch gattBrConnectionSwitch;
@@ -1278,6 +1459,7 @@ public class LeAudioRecycleViewAdapter
             deviceName = itemView.findViewById(R.id.device_name);
 
             SetupLeAudioView(itemView);
+            setupLeAudioPeripheralView(itemView);
             setupVcView(itemView);
             setupHapView(itemView);
             setupGattBrView(itemView);
@@ -1293,6 +1475,67 @@ public class LeAudioRecycleViewAdapter
                     });
         }
 
+        private void setupLeAudioPeripheralView(@NonNull View itemView) {
+            leAudioPeripheralStateText = itemView.findViewById(R.id.peripheral_state_text);
+            leAudioPeripheralActiveStreamsText =
+                    itemView.findViewById(R.id.peripheral_active_streams_text);
+
+            cbStreamCall = itemView.findViewById(R.id.cb_stream_call);
+            cbStreamMedia = itemView.findViewById(R.id.cb_stream_media);
+            cbStreamGame = itemView.findViewById(R.id.cb_stream_game);
+            cbStreamRecording = itemView.findViewById(R.id.cb_stream_recording);
+            cbStreamVoiceAssistant = itemView.findViewById(R.id.cb_stream_voice_assistant);
+            btnGetEnabledStreams = itemView.findViewById(R.id.btn_get_enabled_streams);
+
+            peripheralStreamListener =
+                    (buttonView, isChecked) -> {
+                        if (leAudioPeripheralInteractionListener != null) {
+                            int streamType = 0;
+                            if (buttonView == cbStreamCall)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_CALL;
+                            else if (buttonView == cbStreamMedia)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA;
+                            else if (buttonView == cbStreamGame)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_GAME;
+                            else if (buttonView == cbStreamRecording)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING;
+                            else if (buttonView == cbStreamVoiceAssistant)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_VOICE_ASSISTANT;
+
+                            if (streamType != 0) {
+                                leAudioPeripheralInteractionListener.onStreamTypeToggled(
+                                        devices.get(ViewHolder.this.getAdapterPosition()),
+                                        streamType,
+                                        isChecked);
+                            }
+                        }
+                    };
+
+            cbStreamCall.setOnCheckedChangeListener(peripheralStreamListener);
+            cbStreamMedia.setOnCheckedChangeListener(peripheralStreamListener);
+            cbStreamGame.setOnCheckedChangeListener(peripheralStreamListener);
+            cbStreamRecording.setOnCheckedChangeListener(peripheralStreamListener);
+            cbStreamVoiceAssistant.setOnCheckedChangeListener(peripheralStreamListener);
+
+            btnGetEnabledStreams.setOnClickListener(
+                    view -> {
+                        if (leAudioPeripheralInteractionListener != null) {
+                            leAudioPeripheralInteractionListener.onGetEnabledStreamTypesClicked(
+                                    devices.get(ViewHolder.this.getAdapterPosition()));
+                        }
+                    });
+
+            swDirectedAdvTarget = itemView.findViewById(R.id.sw_directed_adv_target);
+            swDirectedAdvTarget.setOnCheckedChangeListener(
+                    (buttonView, isChecked) -> {
+                        if (!buttonView.isPressed()) return; // Only respond to user clicks
+                        if (leAudioPeripheralInteractionListener != null) {
+                            leAudioPeripheralInteractionListener.onDirectedAdvTargetToggled(
+                                    devices.get(ViewHolder.this.getAdapterPosition()), isChecked);
+                        }
+                    });
+        }
+
         private void setupGattBrView(@NonNull View itemView) {
             gattBrConnectionSwitch = itemView.findViewById(R.id.gatt_br_switch);
             gattBrConnectionSwitch.setActivated(true);
@@ -1304,6 +1547,16 @@ public class LeAudioRecycleViewAdapter
                         if (gattBrListener != null) {
                             gattBrListener.onToggleSwitch(
                                     devices.get(ViewHolder.this.getAdapterPosition()), b);
+                        }
+                    });
+
+            swDirectedAdvTarget = itemView.findViewById(R.id.sw_directed_adv_target);
+            swDirectedAdvTarget.setOnCheckedChangeListener(
+                    (buttonView, isChecked) -> {
+                        if (!buttonView.isPressed()) return; // Only respond to user clicks
+                        if (leAudioPeripheralInteractionListener != null) {
+                            leAudioPeripheralInteractionListener.onDirectedAdvTargetToggled(
+                                    devices.get(ViewHolder.this.getAdapterPosition()), isChecked);
                         }
                     });
         }

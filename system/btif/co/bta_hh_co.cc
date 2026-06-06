@@ -19,6 +19,7 @@
 #include "bta_hh_co.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
@@ -50,7 +51,6 @@
 #include "osi/include/compat.h"
 #include "osi/include/fixed_queue.h"
 #include "osi/include/osi.h"
-#include "osi/include/properties.h"
 #include "storage/config_keys.h"
 
 #define BTA_HH_NV_LOAD_MAX 16
@@ -84,7 +84,7 @@ static void uhid_set_non_blocking(int fd) {
   opts |= O_NONBLOCK;
 
   if (fcntl(fd, F_SETFL, opts) < 0) {
-    log::verbose("Setting non-blocking flag failed ({})", strerror(errno));
+    log::warn("Setting non-blocking flag failed ({})", strerror(errno));
   }
 }
 
@@ -219,7 +219,7 @@ static void uhid_delayed_ready_cback(void* data) {
   tBTA_HH_TO_UHID_EVT ev = {};
 
   // Notify the UHID thread that the timer has expired.
-  log::verbose("UHID delayed ready evt");
+  log::debug("UHID delayed ready evt");
   ev.type = BTA_HH_UHID_INBOUND_READY_EVT;
   to_uhid_thread(send_fd, &ev, 0);
 }
@@ -228,8 +228,9 @@ static void uhid_delayed_ready_cback(void* data) {
 static void uhid_ready_disconn_timeout(void* data) {
   int dev_handle = PTR_TO_INT(data);
 
-  log::verbose("UHID ready disconn timeout evt");
-  BTA_HhClose(dev_handle);
+  log::warn("dev_handle: {}", dev_handle);
+
+  BTA_HhClose(dev_handle, BTHH_ERR_TOD_UNSPT);
 }
 
 static void uhid_on_open(btif_hh_uhid_t* p_uhid) {
@@ -244,7 +245,7 @@ static void uhid_on_open(btif_hh_uhid_t* p_uhid) {
   // On some platforms delay is required, because even though UHID has indicated
   // ready, the input events might still not be processed, and therefore lost.
   // If it's not required, immediately set UHID as ready.
-  int ready_delay_ms = osi_property_get_int32(kPropertyWaitMsAfterUhidOpen, 0);
+  int ready_delay_ms = bluetooth::os::GetSystemPropertyUint32(kPropertyWaitMsAfterUhidOpen, 0);
   if (ready_delay_ms == 0) {
     uhid_set_ready(p_uhid);
     return;
@@ -286,17 +287,17 @@ static int uhid_read_outbound_event(btif_hh_uhid_t* p_uhid) {
 
   switch (ev.type) {
     case UHID_START:
-      log::verbose("UHID_START from uhid-dev\n");
+      log::info("UHID_START from uhid-dev\n");
       break;
     case UHID_STOP:
-      log::verbose("UHID_STOP from uhid-dev\n");
+      log::info("UHID_STOP from uhid-dev\n");
       break;
     case UHID_OPEN:
-      log::verbose("UHID_OPEN from uhid-dev\n");
+      log::info("UHID_OPEN from uhid-dev\n");
       uhid_on_open(p_uhid);
       break;
     case UHID_CLOSE:
-      log::verbose("UHID_CLOSE from uhid-dev\n");
+      log::info("UHID_CLOSE from uhid-dev\n");
       p_uhid->ready_for_data = false;
       if (alarm_is_scheduled(p_uhid->delayed_ready_timer)) {
         alarm_cancel(p_uhid->delayed_ready_timer);
@@ -553,7 +554,7 @@ static void uhid_start_polling(btif_hh_uhid_t* p_uhid) {
     }
 
     if (pfds[1].revents & POLLHUP) {
-      log::error("inbound fd hangup, disconnect UHID");
+      log::info("inbound fd hangup, disconnect UHID");
       break;
     }
   }
@@ -572,8 +573,8 @@ static bool uhid_configure_thread(btif_hh_uhid_t* p_uhid) {
 
   // Change the name of thread
   char thread_name[16] = {};
-  sprintf(thread_name, BT_HH_THREAD_PREFIX "%02x:%02x", p_uhid->link_spec.addrt.bda.address[4],
-          p_uhid->link_spec.addrt.bda.address[5]);
+  snprintf(thread_name, sizeof(thread_name), BT_HH_THREAD_PREFIX "%02x:%02x",
+           p_uhid->link_spec.addrt.bda.address[4], p_uhid->link_spec.addrt.bda.address[5]);
   pthread_setname_np(pthread_self(), thread_name);
   log::debug("Host hid polling thread created name:{} pid:{} fd:{}", thread_name, pid, p_uhid->fd);
 
@@ -657,7 +658,7 @@ int bta_hh_co_write(int fd, uint8_t* rpt, uint16_t len) {
   ev.type = UHID_INPUT2;
   ev.u.input2.size = len;
   if (len > sizeof(ev.u.input2.data)) {
-    log::warn("Report size greater than allowed size");
+    log::error("Report size greater than allowed size");
     return -1;
   }
   memcpy(ev.u.input2.data, rpt, len);
@@ -677,11 +678,11 @@ int bta_hh_co_write(int fd, uint8_t* rpt, uint16_t len) {
  * Returns       True if platform specific initialization is successful
  ******************************************************************************/
 bool bta_hh_co_open(uint8_t dev_handle, uint8_t sub_class, tBTA_HH_ATTR_MASK attr_mask,
-                    uint8_t app_id, tAclLinkSpec& link_spec) {
+                    uint8_t app_id, AclLinkSpec& link_spec) {
   bool new_device = false;
 
   if (dev_handle == BTA_HH_INVALID_HANDLE) {
-    log::warn("dev_handle ({}) is invalid", dev_handle);
+    log::error("dev_handle ({}) is invalid", dev_handle);
     return false;
   }
 
@@ -690,14 +691,13 @@ bool bta_hh_co_open(uint8_t dev_handle, uint8_t sub_class, tBTA_HH_ATTR_MASK att
   if (p_dev != nullptr) {
     log::info(
             "Found an existing device with the same handle dev_status={}, "
-            "device={}, attr_mask=0x{:04x}, sub_class=0x{:02x}, app_id={}, "
-            "dev_handle={}",
-            p_dev->dev_status, p_dev->link_spec, p_dev->attr_mask, p_dev->sub_class, p_dev->app_id,
+            "device={}, attr_mask=0x{:04x}, sub_class=0x{:02x}, app_id={}, dev_handle={}",
+            p_dev->state, p_dev->link_spec, p_dev->attr_mask, p_dev->sub_class, p_dev->app_id,
             dev_handle);
   } else {  // Use an empty slot
     p_dev = btif_hh_find_empty_dev();
     if (p_dev == nullptr) {
-      log::error("Too many HID devices are connected");
+      log::warn("Too many HID devices are connected");
       return false;
     }
 
@@ -722,8 +722,8 @@ bool bta_hh_co_open(uint8_t dev_handle, uint8_t sub_class, tBTA_HH_ATTR_MASK att
     btif_hh_cb.device_num++;
   }
 
-  p_dev->dev_status = BTHH_CONN_STATE_CONNECTED;
-  log::debug("Return device status {}", p_dev->dev_status);
+  p_dev->state = BTHH_CONN_STATE_CONNECTED;
+  log::debug("Return device status {}", p_dev->state);
   return true;
 }
 
@@ -739,7 +739,7 @@ bool bta_hh_co_open(uint8_t dev_handle, uint8_t sub_class, tBTA_HH_ATTR_MASK att
  * Returns       void.
  ******************************************************************************/
 void bta_hh_co_close(btif_hh_device_t* p_dev) {
-  log::info("Closing device handle={}, status={}, address={}", p_dev->dev_handle, p_dev->dev_status,
+  log::info("Closing device handle={}, status={}, address={}", p_dev->dev_handle, p_dev->state,
             p_dev->link_spec);
 
   if (p_dev->internal_send_fd >= 0) {
@@ -805,10 +805,8 @@ void bta_hh_co_send_hid_info(btif_hh_device_t* p_dev, const char* dev_name, uint
     return;
   }
 
-  log::info(
-          "vendor_id = 0x{:04x}, product_id = 0x{:04x}, version= "
-          "0x{:04x},ctry_code=0x{:02x}",
-          vendor_id, product_id, version, ctry_code);
+  log::info("vendor_id = 0x{:04x}, product_id = 0x{:04x}, version= 0x{:04x},ctry_code=0x{:02x}",
+            vendor_id, product_id, version, ctry_code);
 
   // Create and send hid descriptor to kernel
   ev.type = UHID_CREATE2;
@@ -835,7 +833,7 @@ void bta_hh_co_send_hid_info(btif_hh_device_t* p_dev, const char* dev_name, uint
   size_t mlen = uhid_calc_msg_len(&ev, dscp_len);
   to_uhid.type = BTA_HH_UHID_INBOUND_DSCP_EVT;
   if (!to_uhid_thread(p_dev->internal_send_fd, &to_uhid, mlen)) {
-    log::warn("Error: failed to send DSCP");
+    log::error("Error: failed to send DSCP");
     if (p_dev->internal_send_fd >= 0) {
       // Detach the uhid thread. It will exit by itself upon receiving hangup.
       pthread_detach(p_dev->hh_poll_thread_id);
@@ -935,7 +933,7 @@ void bta_hh_co_get_rpt_rsp(uint8_t dev_handle, uint8_t status, const uint8_t* p_
  * Returns          void.
  *
  ******************************************************************************/
-void bta_hh_le_co_rpt_info(const tAclLinkSpec& link_spec, tBTA_HH_RPT_CACHE_ENTRY* p_entry,
+void bta_hh_le_co_rpt_info(const AclLinkSpec& link_spec, tBTA_HH_RPT_CACHE_ENTRY* p_entry,
                            uint8_t /* app_id */) {
   unsigned idx = 0;
 
@@ -973,7 +971,7 @@ void bta_hh_le_co_rpt_info(const tAclLinkSpec& link_spec, tBTA_HH_RPT_CACHE_ENTR
  * Returns          the cached report array
  *
  ******************************************************************************/
-tBTA_HH_RPT_CACHE_ENTRY* bta_hh_le_co_cache_load(const tAclLinkSpec& link_spec, uint8_t* p_num_rpt,
+tBTA_HH_RPT_CACHE_ENTRY* bta_hh_le_co_cache_load(const AclLinkSpec& link_spec, uint8_t* p_num_rpt,
                                                  uint8_t app_id) {
   std::string addrstr = link_spec.addrt.bda.ToString();
   const char* bdstr = addrstr.c_str();
@@ -1014,7 +1012,7 @@ tBTA_HH_RPT_CACHE_ENTRY* bta_hh_le_co_cache_load(const tAclLinkSpec& link_spec, 
  * Returns          none
  *
  ******************************************************************************/
-void bta_hh_le_co_reset_rpt_cache(const tAclLinkSpec& link_spec, uint8_t /* app_id */) {
+void bta_hh_le_co_reset_rpt_cache(const AclLinkSpec& link_spec, uint8_t /* app_id */) {
   std::string addrstr = link_spec.addrt.bda.ToString();
   const char* bdstr = addrstr.c_str();
 

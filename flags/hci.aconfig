@@ -2,30 +2,30 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "dont_send_hci_disconnect_repeatedly"
+    name: "discard_unknown_acl_packet"
     namespace: "bluetooth"
-    description: "Prevent BT from sending repeated HCI disconnect command"
-    bug: "381175628"
+    description: "Fix retry_unknown_acl to properly discard invalid ACL packets"
+    bug: "472652734"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "add_hop_to_event_callback"
+    name: "hci_le_read_all_supported_features"
     namespace: "bluetooth"
-    description: "Add an additional hop to event callback"
-    bug: "406123458"
+    description: "LE Read All Supported Features command support"
+    bug: "517929277"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "acl_fix_in_and_out_connection_reqs"
+    name: "improve_hci_event_response_handling"
     namespace: "bluetooth"
-    description: "Fix ACL scheduler when incoming and outgoing request occur simultaneously"
-    bug: "419027922"
+    description: "Break full timeout into 1 second alarms and keep retrying till timeout"
+    bug: "506955725"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

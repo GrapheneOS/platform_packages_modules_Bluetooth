@@ -9,17 +9,29 @@ android_app {
         "bluetooth_lint_rules",
     ],
     min_sdk_version: "36",
+    target_sdk_version: "36",
     srcs: ["src/**/*.kt"],
     manifest: "AndroidManifest.xml",
 
     static_libs: [
-        "androidx-constraintlayout_constraintlayout",
-        "androidx.activity_activity",
-        "androidx.appcompat_appcompat",
+        "androidx.activity_activity-compose",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.material3_material3",
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.ui_ui",
+        "androidx.compose.ui_ui-tooling-preview",
         "androidx.core_core-ktx",
-        "androidx.lifecycle_lifecycle-extensions",
         "com.google.android.material_material",
     ],
 
+    // ScanningApp is a demo/QA debugging tool and does not need release-grade
+    // optimizations. Disabling optimization speeds up local build cycles.
+    optimize: {
+        enabled: false,
+    },
+
     platform_apis: true,
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }

@@ -27,27 +27,34 @@
 #include "hci/hci_layer.h"
 #include "os/fuzz/dev_null_queue.h"
 #include "os/fuzz/fuzz_inject_queue.h"
+#include "packet/bit_inserter.h"
 
 namespace bluetooth {
 namespace hci {
 namespace fuzz {
 
+class FuzzHciLayer;
+
 template <typename T>
 class FuzzCommandInterface : public CommandInterface<T> {
 public:
-  void EnqueueCommand(
-          std::unique_ptr<T> /* command */,
-          common::ContextualOnceCallback<void(hci::CommandCompleteView)> /* on_complete */)
-          override {}
+  explicit FuzzCommandInterface(FuzzHciLayer* hci) : hci_(hci) {}
 
   void EnqueueCommand(
-          std::unique_ptr<T> /* command */,
-          common::ContextualOnceCallback<void(hci::CommandStatusView)> /* on_status */) override {}
+          std::unique_ptr<T> command,
+          common::ContextualOnceCallback<void(hci::CommandCompleteView)> on_complete) override;
 
   void EnqueueCommand(
-          std::unique_ptr<T> /* command */,
-          common::ContextualOnceCallback<
-                  void(hci::CommandStatusOrCompleteView)> /* on_status_or_complete */) override {}
+          std::unique_ptr<T> command,
+          common::ContextualOnceCallback<void(hci::CommandStatusView)> on_status) override;
+
+  void EnqueueCommand(
+          std::unique_ptr<T> command,
+          common::ContextualOnceCallback<void(hci::CommandStatusOrCompleteView)>
+                  on_status_or_complete) override;
+
+private:
+  FuzzHciLayer* hci_;
 };
 
 class FuzzHciLayer : public HciLayer {
@@ -60,20 +67,57 @@ public:
   void TurnOffAutoReply() { auto_reply_fdp = nullptr; }
 
   void EnqueueCommand(
-          std::unique_ptr<hci::CommandBuilder> /* command */,
+          std::unique_ptr<hci::CommandBuilder> command,
           common::ContextualOnceCallback<void(hci::CommandCompleteView)> on_complete) override {
     on_command_complete_ = std::move(on_complete);
     if (auto_reply_fdp != nullptr) {
-      injectCommandComplete(bluetooth::fuzz::GetArbitraryBytes(auto_reply_fdp));
+      std::shared_ptr<std::vector<uint8_t>> bytes = std::make_shared<std::vector<uint8_t>>();
+      packet::BitInserter bi(*bytes);
+      command->Serialize(bi);
+      auto cmd_view = CommandView::Create(packet::PacketView<packet::kLittleEndian>(bytes));
+      uint16_t opcode = static_cast<uint16_t>(cmd_view.GetOpCode());
+
+      std::vector<uint8_t> auto_reply_data(65, 0);
+      auto_reply_data[3] = static_cast<uint8_t>(opcode & 0xff);
+      auto_reply_data[4] = static_cast<uint8_t>((opcode >> 8) & 0xff);
+      injectCommandComplete(auto_reply_data);
     }
   }
 
   void EnqueueCommand(
-          std::unique_ptr<CommandBuilder> /* command */,
+          std::unique_ptr<CommandBuilder> command,
           common::ContextualOnceCallback<void(hci::CommandStatusView)> on_status) override {
     on_command_status_ = std::move(on_status);
     if (auto_reply_fdp != nullptr) {
-      injectCommandStatus(bluetooth::fuzz::GetArbitraryBytes(auto_reply_fdp));
+      std::shared_ptr<std::vector<uint8_t>> bytes = std::make_shared<std::vector<uint8_t>>();
+      packet::BitInserter bi(*bytes);
+      command->Serialize(bi);
+      auto cmd_view = CommandView::Create(packet::PacketView<packet::kLittleEndian>(bytes));
+      uint16_t opcode = static_cast<uint16_t>(cmd_view.GetOpCode());
+
+      std::vector<uint8_t> auto_reply_data(65, 0);
+      auto_reply_data[4] = static_cast<uint8_t>(opcode & 0xff);
+      auto_reply_data[5] = static_cast<uint8_t>((opcode >> 8) & 0xff);
+      injectCommandStatus(auto_reply_data);
+    }
+  }
+
+  void EnqueueCommand(
+          std::unique_ptr<CommandBuilder> command,
+          common::ContextualOnceCallback<void(hci::CommandStatusOrCompleteView)>
+                  on_status_or_complete) override {
+    on_command_status_or_complete_ = std::move(on_status_or_complete);
+    if (auto_reply_fdp != nullptr) {
+      std::shared_ptr<std::vector<uint8_t>> bytes = std::make_shared<std::vector<uint8_t>>();
+      packet::BitInserter bi(*bytes);
+      command->Serialize(bi);
+      auto cmd_view = CommandView::Create(packet::PacketView<packet::kLittleEndian>(bytes));
+      uint16_t opcode = static_cast<uint16_t>(cmd_view.GetOpCode());
+
+      std::vector<uint8_t> auto_reply_data(65, 0);
+      auto_reply_data[3] = static_cast<uint8_t>(opcode & 0xff);
+      auto_reply_data[4] = static_cast<uint8_t>((opcode >> 8) & 0xff);
+      injectCommandComplete(auto_reply_data);
     }
   }
 
@@ -113,6 +157,14 @@ public:
       le_event_handlers_.erase(it);
     }
   }
+
+  void SetVendorAclHandleRange(uint16_t /* min */, uint16_t /* max */) override {}
+
+  void RegisterVendorSpecificAclHandler(
+          common::ContextualCallback<void(uint16_t, std::vector<uint8_t>)> /* handler */) override {
+  }
+
+  void UnregisterVendorSpecificAclHandler() override {}
 
   hci::SecurityInterface* GetSecurityInterface(
           common::ContextualCallback<void(hci::EventView)> event_handler) override;
@@ -191,17 +243,19 @@ private:
   os::fuzz::DevNullQueue<AclBuilder>* acl_dev_null_;
   os::fuzz::FuzzInjectQueue<AclView>* acl_inject_;
 
-  FuzzCommandInterface<AclCommandBuilder> acl_connection_interface_{};
-  FuzzCommandInterface<AclCommandBuilder> le_acl_connection_interface_{};
-  FuzzCommandInterface<SecurityCommandBuilder> security_interface_{};
-  FuzzCommandInterface<LeSecurityCommandBuilder> le_security_interface_{};
-  FuzzCommandInterface<LeAdvertisingCommandBuilder> le_advertising_interface_{};
-  FuzzCommandInterface<LeScanningCommandBuilder> le_scanning_interface_{};
-  FuzzCommandInterface<LeIsoCommandBuilder> le_iso_interface_{};
-  FuzzCommandInterface<DistanceMeasurementCommandBuilder> distance_measurement_interface_{};
+  FuzzCommandInterface<AclCommandBuilder> acl_connection_interface_{this};
+  FuzzCommandInterface<AclCommandBuilder> le_acl_connection_interface_{this};
+  FuzzCommandInterface<SecurityCommandBuilder> security_interface_{this};
+  FuzzCommandInterface<LeSecurityCommandBuilder> le_security_interface_{this};
+  FuzzCommandInterface<LeAdvertisingCommandBuilder> le_advertising_interface_{this};
+  FuzzCommandInterface<LeScanningCommandBuilder> le_scanning_interface_{this};
+  FuzzCommandInterface<LeIsoCommandBuilder> le_iso_interface_{this};
+  FuzzCommandInterface<DistanceMeasurementCommandBuilder> distance_measurement_interface_{this};
 
   common::ContextualOnceCallback<void(hci::CommandCompleteView)> on_command_complete_;
   common::ContextualOnceCallback<void(hci::CommandStatusView)> on_command_status_;
+  common::ContextualOnceCallback<void(hci::CommandStatusOrCompleteView)>
+          on_command_status_or_complete_;
 
   std::map<hci::EventCode, common::ContextualCallback<void(hci::EventView)>> event_handlers_;
   std::map<hci::SubeventCode, common::ContextualCallback<void(hci::LeMetaEventView)>>
@@ -217,6 +271,28 @@ private:
   common::ContextualCallback<void(hci::LeMetaEventView)> le_scanning_event_handler_;
   common::ContextualCallback<void(hci::LeMetaEventView)> le_iso_event_handler_;
 };
+
+template <typename T>
+inline void FuzzCommandInterface<T>::EnqueueCommand(
+        std::unique_ptr<T> command,
+        common::ContextualOnceCallback<void(hci::CommandCompleteView)> on_complete) {
+  hci_->EnqueueCommand(std::move(command), std::move(on_complete));
+}
+
+template <typename T>
+inline void FuzzCommandInterface<T>::EnqueueCommand(
+        std::unique_ptr<T> command,
+        common::ContextualOnceCallback<void(hci::CommandStatusView)> on_status) {
+  hci_->EnqueueCommand(std::move(command), std::move(on_status));
+}
+
+template <typename T>
+inline void FuzzCommandInterface<T>::EnqueueCommand(
+        std::unique_ptr<T> command,
+        common::ContextualOnceCallback<void(hci::CommandStatusOrCompleteView)>
+                on_status_or_complete) {
+  hci_->EnqueueCommand(std::move(command), std::move(on_status_or_complete));
+}
 
 }  // namespace fuzz
 }  // namespace hci

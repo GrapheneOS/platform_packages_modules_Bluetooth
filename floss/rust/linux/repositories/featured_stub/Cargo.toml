@@ -2,4 +2,4 @@
 name = "featured"
 version = "0.1.0"
 authors = ["The ChromiumOS Authors"]
-edition = "2021"
+edition = "2024"

@@ -1,0 +1,138 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bluetooth.broadcastsink
+
+import android.bluetooth.IBluetoothLeBroadcastSinkCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanSettings
+import android.content.AttributionSource
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SmallTest
+import com.android.bluetooth.flags.Flags
+import com.android.tests.bluetooth.MockitoRule
+import com.google.common.truth.Truth.assertThat
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mock
+import org.mockito.Mockito.doReturn
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+
+/** Test cases for [BroadcastSinkServiceBinder]. */
+@SmallTest
+@RunWith(AndroidJUnit4::class)
+@EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SINK_FEATURE)
+class BroadcastSinkServiceBinderTest {
+
+    @get:Rule val setFlagsRule = SetFlagsRule()
+    @get:Rule val mockitoRule = MockitoRule()
+
+    @Mock private lateinit var service: BroadcastSinkService
+    @Mock private lateinit var source: AttributionSource
+
+    private lateinit var binder: BroadcastSinkServiceBinder
+
+    @Before
+    fun setUp() {
+        doReturn(true).whenever(service).isAvailable
+        binder = BroadcastSinkServiceBinder(service)
+    }
+
+    @Test
+    fun cleanUp() {
+        binder.cleanup()
+    }
+
+    @Test
+    fun registerCallback() {
+        val cb = mock<IBluetoothLeBroadcastSinkCallback>()
+        binder.registerCallback(cb, source)
+        verify(service).registerCallback(cb)
+    }
+
+    @Test
+    fun registerCallback_afterCleanup_doNothing() {
+        binder.cleanup()
+        binder.registerCallback(mock(), source)
+        verify(service, never()).registerCallback(anyOrNull())
+    }
+
+    @Test
+    fun unregisterCallback() {
+        val cb = mock<IBluetoothLeBroadcastSinkCallback>()
+        binder.unregisterCallback(cb, source)
+        verify(service).unregisterCallback(cb)
+    }
+
+    @Test
+    fun unregisterCallback_afterCleanup_doNothing() {
+        binder.cleanup()
+        binder.unregisterCallback(mock(), source)
+        verify(service, never()).unregisterCallback(anyOrNull())
+    }
+
+    @Test
+    fun startSearchingForSources() {
+        val filters: List<ScanFilter> = emptyList()
+        val scanSettings = mock<ScanSettings>()
+        binder.startSearchingForSources(filters, scanSettings, source)
+        verify(service).startSearchingForSources(filters, scanSettings, source)
+    }
+
+    @Test
+    fun startSearchingForSources_afterCleanup_doNothing() {
+        binder.cleanup()
+        binder.startSearchingForSources(emptyList(), null, source)
+        verify(service, never()).startSearchingForSources(anyOrNull(), anyOrNull(), anyOrNull())
+    }
+
+    @Test
+    fun stopSearchingForSources() {
+        binder.stopSearchingForSources(source)
+        verify(service).stopSearchingForSources(source)
+    }
+
+    @Test
+    fun stopSearchingForSources_afterCleanup_doNothing() {
+        binder.cleanup()
+        binder.stopSearchingForSources(source)
+        verify(service, never()).stopSearchingForSources(anyOrNull())
+    }
+
+    @Test
+    fun isAnySearchInProgress() {
+        doReturn(true).whenever(service).isAnySearchInProgress()
+        assertThat(binder.isAnySearchInProgress(source)).isTrue()
+
+        doReturn(false).whenever(service).isAnySearchInProgress()
+        assertThat(binder.isAnySearchInProgress(source)).isFalse()
+    }
+
+    @Test
+    fun isAnySearchInProgress_afterCleanup_doNothing() {
+        binder.cleanup()
+        assertThat(binder.isAnySearchInProgress(source)).isFalse()
+        verify(service, never()).isAnySearchInProgress()
+    }
+}

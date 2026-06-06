@@ -21,8 +21,11 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <optional>
 #include <string>
+
+#include "consteval_helpers.h"
 
 /** Bluetooth Address */
 class RawAddress final {
@@ -32,6 +35,28 @@ public:
   RawAddress() = default;
   constexpr RawAddress(std::array<uint8_t, 6> const& address) : address(address) {}
 
+  // Consteval constructor to create an address from the string representation with format
+  // xx:xx:xx:xx:xx:xx. Invalid input values will trigger compile time errors.
+  consteval RawAddress(const char (&s)[18]) {
+    using bluetooth::consteval_assert;
+    using bluetooth::hex_to_byte;
+    using bluetooth::is_hex_char;
+
+    consteval_assert(s[17] == '\0', "expected nul termination");
+    for (size_t i = 0; i < 17; i++) {
+      if (i % 3 == 2) {
+        consteval_assert(s[i] == ':', "expected colon separator");
+      } else {
+        consteval_assert(is_hex_char(s[i]), "expected alphanumerical character");
+      }
+    }
+
+    address = {
+            hex_to_byte(s[0], s[1]),  hex_to_byte(s[3], s[4]),   hex_to_byte(s[6], s[7]),
+            hex_to_byte(s[9], s[10]), hex_to_byte(s[12], s[13]), hex_to_byte(s[15], s[16]),
+    };
+  }
+
   bool operator<(const RawAddress& rhs) const { return address < rhs.address; }
   bool operator==(const RawAddress& rhs) const { return address == rhs.address; }
   bool operator>(const RawAddress& rhs) const { return rhs < *this; }
@@ -40,6 +65,15 @@ public:
   bool operator!=(const RawAddress& rhs) const { return !(*this == rhs); }
 
   bool IsEmpty() const { return *this == kEmpty; }
+
+  // Returns true if the address is a resolvable private address.
+  bool IsRpa() const { return (address[0] & 0xc0) == 0x40; }
+
+  // The IEEE has specified that the most significant bit of the most
+  // significant byte is used to determine a multicast address.
+  // If it's a 1, that means multicast, 0 means unicast.
+  // This is used for BNEP routing.
+  bool IsMulticast() const { return (address[0] & 0x01) != 0; }
 
   // Return a string representation in the form of
   // hexadecimal string separated by colon (:), e.g.,
@@ -51,14 +85,28 @@ public:
   // leftmost 4 bytes masked with "xx", e.g., "xx:xx:xx:xx:ab:cd".
   std::string ToRedactedStringForLogging() const;
 
+  // Returns a 64-bit integer representation of the address in big-endian order.
+  uint64_t ToUint64() const;
+
+  // Creates a RawAddress from a 64-bit integer representation.
+  static RawAddress FromUint64(uint64_t addr);
+
   // Converts |string| to RawAddress and places it in |to|. If |from| does
   // not represent a Bluetooth address, |to| is not modified and this function
   // returns false. Otherwise, it returns true.
   static std::optional<RawAddress> FromString(const std::string& from);
 
-  // Copies |from| raw Bluetooth address octets to the local object.
-  // Returns the number of copied octets - should be always RawAddress::kLength
-  size_t FromOctets(const uint8_t* from);
+  // Copies |from| big-endian raw Bluetooth address octets to the local object.
+  static RawAddress FromBigEndianOctets(const uint8_t* from);
+
+  // Copies the big-endian raw Bluetooth address octets to |to|.
+  void ToBigEndianOctets(uint8_t* to) const;
+
+  // Copies |from| little-endian raw Bluetooth address octets to the local object.
+  static RawAddress FromLittleEndianOctets(const uint8_t* from);
+
+  // Copies the little-endian raw Bluetooth address octets to |to|.
+  void ToLittleEndianOctets(uint8_t* to) const;
 
   static bool IsValidAddress(const std::string& address);
 
@@ -67,35 +115,14 @@ public:
   static const RawAddress kAny;    // FF:FF:FF:FF:FF:FF
 };
 
+namespace std {
 template <>
-struct std::hash<RawAddress> {
+struct hash<RawAddress> {
   std::size_t operator()(const RawAddress& val) const {
-    static_assert(sizeof(uint64_t) >= RawAddress::kLength);
-    uint64_t int_addr = 0;
-    memcpy(reinterpret_cast<uint8_t*>(&int_addr), val.address.data(), RawAddress::kLength);
-    return std::hash<uint64_t>{}(int_addr);
+    return std::hash<uint64_t>{}(val.ToUint64());
   }
 };
 
-#define BD_ADDR_LEN 6 /* Device address length */
-
-inline void BDADDR_TO_STREAM(uint8_t*& p, const RawAddress& a) {
-  for (int ijk = 0; ijk < BD_ADDR_LEN; ijk++) {
-    *(p)++ = a.address[BD_ADDR_LEN - 1 - ijk];
-  }
-}
-
-inline void STREAM_TO_BDADDR(RawAddress& a, const uint8_t*& p) {
-  uint8_t* pbda = a.address.data() + BD_ADDR_LEN - 1;
-  for (int ijk = 0; ijk < BD_ADDR_LEN; ijk++) {
-    *pbda-- = *(p)++;
-  }
-}
-
-#if __has_include(<bluetooth/log.h>)
-#include <bluetooth/log.h>
-
-namespace std {
 template <>
 struct formatter<RawAddress> : formatter<std::string> {
   template <class Context>
@@ -105,5 +132,3 @@ struct formatter<RawAddress> : formatter<std::string> {
   }
 };
 }  // namespace std
-
-#endif  // __has_include(<bluetooth/log.h>)

@@ -21,7 +21,37 @@ use crate::lc3::{Lc3CConfig, Lc3Encoder};
 #[cfg(feature = "opus")]
 use crate::opus::{OpusCConfig, OpusEncoder};
 
-pub(crate) use crate::streamer::AudioConfig;
+#[derive(Clone, Copy)]
+pub(crate) struct AudioConfig {
+    pub bitdepth: usize,
+    pub sample_rate: u32,
+    pub frame_duration_us: u32,
+    pub codec: CodecConfig,
+}
+
+impl AudioConfig {
+    pub(crate) fn from(config: &crate::ffi::CAudioConfig) -> Self {
+        Self {
+            bitdepth: config.bitdepth as usize,
+            sample_rate: config.sample_rate as u32,
+            frame_duration_us: config.frame_duration_us as u32,
+            codec: CodecConfig::from(&config.codec_type, &config.codec_config),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn dummy_for_test() -> Self {
+        Self {
+            bitdepth: 16,
+            sample_rate: 48000,
+            frame_duration_us: 10000,
+            #[cfg(feature = "lc3")]
+            codec: CodecConfig::Lc3(crate::lc3::Lc3CConfig::for_test()),
+            #[cfg(not(feature = "lc3"))]
+            codec: CodecConfig::Opus(crate::opus::OpusCConfig::for_test()),
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub enum CodecConfig {
@@ -74,6 +104,19 @@ pub fn new_encoder(config: &AudioConfig, channels: usize, max_enc_bytes: usize) 
 
 pub trait Encode {
     fn encode(&self, pcm: &PcmFrame) -> Vec<u8>;
+}
+
+pub fn new_decoder(config: &AudioConfig, channels: usize) -> Box<dyn Decode> {
+    match config.codec {
+        #[cfg(feature = "lc3")]
+        CodecConfig::Lc3(..) => Box::new(crate::lc3::Lc3Decoder::new(config, channels)),
+        #[cfg(feature = "opus")]
+        CodecConfig::Opus(..) => unimplemented!("Opus decoder not implemented"),
+    }
+}
+
+pub trait Decode: Send + Sync {
+    fn decode(&mut self, data: &[u8], channels: usize) -> Vec<f32>;
 }
 
 pub struct PcmFrame<'a> {

@@ -63,8 +63,8 @@ typedef struct {
 
 typedef struct {
   RawAddress bd_addr;
-  tBTM_KEY_MISSING_REASON reason;
-} tBTA_DM_KEY_MISSING;
+  BondLossReason reason;
+} tBTA_DM_BOND_LOSS;
 
 namespace std {
 template <>

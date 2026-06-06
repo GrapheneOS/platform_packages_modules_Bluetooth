@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <com_android_bluetooth_flags.h>
+
 #include <future>
 
 #include "benchmark/benchmark.h"
@@ -36,8 +38,12 @@ protected:
   }
 
   void TearDown(State& st) override {
-    handler_->Clear();
-    handler_->WaitUntilStopped(std::chrono::milliseconds(1000));
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(std::chrono::milliseconds(1000));
+    }
     handler_ = nullptr;
     thread_->Stop();
     thread_ = nullptr;

@@ -10,25 +10,6 @@ use std::os::raw::c_char;
 /// which forces the compiler to check and fail when the wrapper lives longer than the data.
 ///
 /// Example 1:
-///     Get the pointer with from_ref(), and pass the pointer into() a C function.
-///     ```
-///     // let addr: RawAddress;
-///     let addr_ptr = LTCheckedPtr::from_ref(&addr);
-///     // The pointer type would be `*const RawAddress`.
-///     ccall!(self, foo, addr_ptr.into());
-///     ```
-///
-/// Example 2:
-///     Get the pointer from() an array-like type, such as slice, Vec, and String.
-///     Cast and pass the pointer into a C function with cast_into().
-///     ```
-///     // let profile: Vec<u8>;
-///     let profile_ptr = LTCheckedPtr::from(&profile);
-///     // The pointer type would be `*const c_char`.
-///     ccall!(self, bar, profile_ptr.cast_into::<c_char>());
-///     ```
-///
-/// Example 3:
 ///     Get the pointer from() a Box or Option, and pass the pointer into() a C function.
 ///     ```
 ///     // let uuid: Option<Uuid>;
@@ -48,21 +29,9 @@ impl<T> LTCheckedPtr<'static, T> {
     }
 }
 
-impl<'a, T> LTCheckedPtr<'a, T> {
-    /// Constructs a lifetime-checked constant pointer from a reference.
-    pub(crate) fn from_ref(val: &'a T) -> Self {
-        Self { ptr: val, _covariant: PhantomData }
-    }
-
-    /// Returns the casted raw constant pointer.
-    pub(crate) fn cast_into<CT>(self) -> *const CT {
-        self.ptr as *const CT
-    }
-}
-
-impl<'a, T> Into<*const T> for LTCheckedPtr<'a, T> {
-    fn into(self) -> *const T {
-        self.ptr
+impl<T> From<LTCheckedPtr<'_, T>> for *const T {
+    fn from(val: LTCheckedPtr<'_, T>) -> Self {
+        val.ptr
     }
 }
 
@@ -93,7 +62,7 @@ impl<'a> From<&'a CString> for LTCheckedPtr<'a, c_char> {
 impl<'a, T> From<&'a Option<T>> for LTCheckedPtr<'a, T> {
     fn from(val: &'a Option<T>) -> Self {
         match val {
-            Some(ref v) => Self { ptr: v, _covariant: PhantomData },
+            Some(v) => Self { ptr: v, _covariant: PhantomData },
             None => LTCheckedPtr::null(),
         }
     }
@@ -111,15 +80,6 @@ impl<'a, T> From<&'a Box<T>> for LTCheckedPtr<'a, T> {
 /// which forces the compiler to check and fail when the wrapper lives longer than the data.
 ///
 /// Example 1:
-///     Get the pointer with from_ref(), and pass the pointer into() a C function.
-///     ```
-///     // let mut record: bluetooth_sdp_record;
-///     let record_ptr = LTCheckedPtrMut::from_ref(&mut report);
-///     // The pointer type would be `*mut bluetooth_sdp_record`.
-///     ccall!(self, foo, record_ptr.into());
-///     ```
-///
-/// Example 2:
 ///     Get the pointer from() an array-like type, such as slice, Vec, and String.
 ///     Cast and pass the pointer into a C function with cast_into().
 ///     ```
@@ -129,7 +89,7 @@ impl<'a, T> From<&'a Box<T>> for LTCheckedPtr<'a, T> {
 ///     ccall!(self, bar, report_ptr.cast_into::<c_char>());
 ///     ```
 ///
-/// Example 3:
+/// Example 2:
 ///     Get the pointer from() a Box or Option, and pass the pointer into() a C function.
 ///     ```
 ///     // let mut callbacks: Box<bt_callbacks_t>;
@@ -150,20 +110,15 @@ impl<T> LTCheckedPtrMut<'static, T> {
 }
 
 impl<'a, T> LTCheckedPtrMut<'a, T> {
-    /// Constructs a lifetime-checked mutable pointer from a reference.
-    pub(crate) fn from_ref(val: &'a mut T) -> Self {
-        Self { ptr: val, _covariant: PhantomData }
-    }
-
     /// Returns the casted raw mutable pointer.
     pub(crate) fn cast_into<CT>(self) -> *mut CT {
         self.ptr as *mut CT
     }
 }
 
-impl<'a, T> Into<*mut T> for LTCheckedPtrMut<'a, T> {
-    fn into(self) -> *mut T {
-        self.ptr
+impl<T> From<LTCheckedPtrMut<'_, T>> for *mut T {
+    fn from(val: LTCheckedPtrMut<'_, T>) -> Self {
+        val.ptr
     }
 }
 
@@ -188,7 +143,7 @@ impl<'a> From<&'a mut String> for LTCheckedPtrMut<'a, u8> {
 impl<'a, T> From<&'a mut Option<T>> for LTCheckedPtrMut<'a, T> {
     fn from(val: &'a mut Option<T>) -> Self {
         match val {
-            Some(ref mut v) => Self { ptr: v, _covariant: PhantomData },
+            Some(v) => Self { ptr: v, _covariant: PhantomData },
             None => LTCheckedPtrMut::null(),
         }
     }

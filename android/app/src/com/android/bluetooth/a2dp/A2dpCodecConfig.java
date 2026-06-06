@@ -21,6 +21,7 @@ import static java.util.Objects.requireNonNull;
 import android.bluetooth.BluetoothCodecConfig;
 import android.bluetooth.BluetoothCodecConfig.CodecPriority;
 import android.bluetooth.BluetoothCodecStatus;
+import android.bluetooth.BluetoothCodecType;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.content.res.Resources;
@@ -30,6 +31,8 @@ import android.os.SystemProperties;
 import android.util.Log;
 
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
+import com.android.modules.utils.build.SdkLevel;
 
 import java.util.List;
 import java.util.Objects;
@@ -56,6 +59,8 @@ class A2dpCodecConfig {
             BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT;
     private @CodecPriority int mA2dpSourceCodecPriorityOpus =
             BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT;
+    private @CodecPriority int mA2dpSourceCodecPriorityLhdcv5 =
+            BluetoothCodecConfig.CODEC_PRIORITY_DISABLED;
 
     private BluetoothCodecConfig[] mCodecConfigOffloading = new BluetoothCodecConfig[0];
 
@@ -115,13 +120,37 @@ class A2dpCodecConfig {
         mA2dpNativeInterface.setCodecConfigPreference(device, codecConfigArray);
     }
 
-    void enableOptionalCodecs(BluetoothDevice device, BluetoothCodecConfig currentCodecConfig) {
-        if (currentCodecConfig != null && !currentCodecConfig.isMandatoryCodec()) {
+    void enableOptionalCodecs(BluetoothDevice device, BluetoothCodecStatus currentCodecStatus) {
+        if (Flags.a2dpStoreOptionalCodecsDisabledDevicesInNative()) {
+            throw new IllegalStateException("a2dpStoreOptionalCodecsDisabledDevicesInNative");
+        }
+        if (currentCodecStatus != null && !currentCodecStatus.getCodecConfig().isMandatoryCodec()) {
             Log.i(
                     TAG,
                     "enableOptionalCodecs: already using optional codec "
-                            + BluetoothCodecConfig.getCodecName(currentCodecConfig.getCodecType()));
-            return;
+                            + BluetoothCodecConfig.getCodecName(
+                                    currentCodecStatus.getCodecConfig().getCodecType()));
+            if (!Flags.synchronizeCodecPreferencesAndPriority()) {
+                return;
+            }
+
+            // Check if the priority of the mandatory codec is set to default.
+            for (BluetoothCodecConfig codecConfig :
+                    currentCodecStatus.getCodecsSelectableCapabilities()) {
+                if (codecConfig.isMandatoryCodec()
+                        && codecConfig.getCodecPriority()
+                                != BluetoothCodecConfig.CODEC_PRIORITY_HIGHEST) {
+                    Log.i(
+                            TAG,
+                            "enableOptionalCodecs: mandatory codec priority already set to"
+                                    + " default.");
+                    return;
+                }
+            }
+            Log.i(
+                    TAG,
+                    "enableOptionalCodecs: incorrect mandatory codec priority, set codec"
+                            + " again");
         }
 
         BluetoothCodecConfig[] codecConfigArray = assignCodecConfigPriorities();
@@ -141,9 +170,28 @@ class A2dpCodecConfig {
     }
 
     void disableOptionalCodecs(BluetoothDevice device, BluetoothCodecConfig currentCodecConfig) {
+        if (Flags.a2dpStoreOptionalCodecsDisabledDevicesInNative()) {
+            throw new IllegalStateException("a2dpStoreOptionalCodecsDisabledDevicesInNative");
+        }
         if (currentCodecConfig != null && currentCodecConfig.isMandatoryCodec()) {
             Log.i(TAG, "disableOptionalCodecs: already using mandatory codec.");
-            return;
+            if (!Flags.synchronizeCodecPreferencesAndPriority()) {
+                return;
+            }
+
+            // Check if the mandatory codec has the highest priority
+            if (currentCodecConfig.getCodecPriority()
+                    == BluetoothCodecConfig.CODEC_PRIORITY_HIGHEST) {
+                Log.i(
+                        TAG,
+                        "disableOptionalCodecs: mandatory codec priority already set to"
+                                + " highest.");
+                return;
+            }
+            Log.i(
+                    TAG,
+                    "disableOptionalCodecs: incorrect mandatory codec priority, set codec"
+                            + " again");
         }
 
         BluetoothCodecConfig[] codecConfigArray = assignCodecConfigPriorities();
@@ -251,7 +299,10 @@ class A2dpCodecConfig {
         }
 
         try {
-            value = resources.getInteger(R.integer.a2dp_source_codec_priority_opus);
+            value =
+                    SystemProperties.getInt(
+                            "bluetooth.a2dp.source.opus_priority.config",
+                            resources.getInteger(R.integer.a2dp_source_codec_priority_opus));
         } catch (NotFoundException e) {
             value = BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT;
         }
@@ -260,8 +311,25 @@ class A2dpCodecConfig {
             mA2dpSourceCodecPriorityOpus = value;
         }
 
+        // LHDCv5 codec is not supported on Android 16 Baklava, the audio framework
+        // will not recognize the codec type and default to SBC as default
+        // configuration, which is often offloaded. This configuration can be overridden
+        // by setting the system property for LHDCv5 codec priority, e.g. in case SBC
+        // is not offloaded on the platform.
+        value =
+                SystemProperties.getInt(
+                        "bluetooth.a2dp.source.lhdcv5_priority.config",
+                        SdkLevel.isAtLeastC()
+                                ? 5002
+                                : BluetoothCodecConfig.CODEC_PRIORITY_DISABLED);
+
+        if ((value >= BluetoothCodecConfig.CODEC_PRIORITY_DISABLED)
+                && (value < BluetoothCodecConfig.CODEC_PRIORITY_HIGHEST)) {
+            mA2dpSourceCodecPriorityLhdcv5 = value;
+        }
+
         BluetoothCodecConfig codecConfig;
-        BluetoothCodecConfig[] codecConfigArray = new BluetoothCodecConfig[6];
+        BluetoothCodecConfig[] codecConfigArray = new BluetoothCodecConfig[7];
         codecConfig =
                 new BluetoothCodecConfig.Builder()
                         .setCodecType(BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC)
@@ -298,12 +366,23 @@ class A2dpCodecConfig {
                         .setCodecPriority(mA2dpSourceCodecPriorityOpus)
                         .build();
         codecConfigArray[5] = codecConfig;
+        codecConfig =
+                new BluetoothCodecConfig.Builder()
+                        .setExtendedCodecType(
+                                new BluetoothCodecType(
+                                        7, BluetoothCodecType.CODEC_ID_LHDCV5, "LHDCV5"))
+                        .setCodecPriority(mA2dpSourceCodecPriorityLhdcv5)
+                        .build();
+        codecConfigArray[6] = codecConfig;
 
         return codecConfigArray;
     }
 
     public void switchCodecByBufferSize(
             BluetoothDevice device, boolean isLowLatency, int currentCodecType) {
+        if (Flags.a2dpHandleSaReconfigInNative()) {
+            throw new IllegalStateException("Reconfig is in native");
+        }
         if ((isLowLatency && currentCodecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS)
                 || (!isLowLatency
                         && currentCodecType != BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS)) {

@@ -17,11 +17,11 @@
 #pragma once
 
 #include <bluetooth/types/address.h>
+#include <hardware/bt_csis.h>
 
 #include <memory>
 
-#include "include/hardware/bt_csis.h"
-#include "rust/cxx.h"
+#include "topshim/btif/btif_shim.h"
 
 namespace bluetooth {
 namespace topshim {
@@ -34,7 +34,6 @@ public:
   void init(/*CsisClientCallbacks* callbacks*/);
   void connect(RawAddress addr);
   void disconnect(RawAddress addr);
-  void lock_group(int group_id, bool lock);
   void remove_device(RawAddress addr);
   void cleanup();
 
@@ -42,7 +41,7 @@ private:
   csis::CsisClientInterface* intf_;
 };
 
-std::unique_ptr<CsisClientIntf> GetCsisClientProfile(const unsigned char* btif);
+std::unique_ptr<CsisClientIntf> GetCsisClientProfile(const BtIntf& intf);
 
 }  // namespace rust
 }  // namespace topshim

@@ -68,6 +68,8 @@ object Log {
     fun timeToStringWithZone(timestamp: Long) =
         DATE_TIME_FORMATTER.format(Instant.ofEpochMilli(timestamp))
 
+    @JvmStatic fun timeToStringWithZone(time: Instant) = DATE_TIME_FORMATTER.format(time)
+
     @JvmStatic
     fun address(address: String?): String {
         return when {

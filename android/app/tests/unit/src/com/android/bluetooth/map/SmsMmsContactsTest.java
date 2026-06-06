@@ -24,10 +24,10 @@ import static org.mockito.Mockito.doReturn;
 import android.content.ContentResolver;
 import android.database.MatrixCursor;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -40,20 +40,20 @@ import org.mockito.Spy;
 
 /** Test cases for {@link SmsMmsContacts}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class SmsMmsContactsTest {
-    private static final long TEST_ID = 1;
-    private static final String TEST_NAME = "test_name";
-    private static final String TEST_PHONE_NUMBER = "111-1111-1111";
-    private static final String TEST_PHONE = "test_phone";
-    private static final String TEST_CONTACT_NAME_FILTER = "test_contact_name_filter";
-
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private ContentResolver mResolver;
     @Spy private BluetoothMethodProxy mMapMethodProxy = BluetoothMethodProxy.getInstance();
 
     private SmsMmsContacts mContacts;
+
+    private static final long TEST_ID = 1;
+    private static final String TEST_NAME = "test_name";
+    private static final String TEST_PHONE_NUMBER = "111-1111-1111";
+    private static final String TEST_PHONE = "test_phone";
+    private static final String TEST_CONTACT_NAME_FILTER = "test_contact_name_filter";
 
     @Before
     public void setUp() throws Exception {

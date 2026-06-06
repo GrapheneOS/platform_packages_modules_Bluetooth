@@ -36,15 +36,6 @@
 #include "osi/include/compat.h"
 #include "osi/include/config.h"
 
-enum ConfigSource device_iot_config_source = NOT_LOADED;
-
-int device_iot_config_devices_loaded = -1;
-char device_iot_config_time_created[TIME_STRING_LENGTH];
-
-std::mutex config_lock;  // protects operations on |config|.
-std::unique_ptr<config_t> config;
-alarm_t* config_timer;
-
 using namespace bluetooth;
 
 bool device_iot_config_has_section(const std::string& section) {
@@ -310,26 +301,6 @@ void device_iot_config_flush(void) {
   log::verbose("evt={}", event);
   alarm_cancel(config_timer);
   device_iot_config_write(event, NULL);
-}
-
-bool device_iot_config_clear(void) {
-  log::assert_that(config != NULL, "assert failed: config != NULL");
-  log::assert_that(config_timer != NULL, "assert failed: config_timer != NULL");
-
-  log::info("");
-  alarm_cancel(config_timer);
-
-  std::unique_lock<std::mutex> lock(config_lock);
-  config.reset();
-
-  config = config_new_empty();
-  if (config == NULL) {
-    return false;
-  }
-
-  bool ret = config_save(*config, IOT_CONFIG_FILE_PATH);
-  device_iot_config_source = RESET;
-  return ret;
 }
 
 void device_debug_iot_config_dump(int fd) {

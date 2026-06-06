@@ -69,6 +69,7 @@ cc_library {
         "src/metric_id_manager.cc",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_types",
@@ -76,7 +77,6 @@ cc_library {
         "libchrome",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     target: {
@@ -104,6 +104,7 @@ cc_library {
     host_supported: true,
     defaults: [
         "bluetooth_cflags",
+        "bluetooth_tidy",
     ],
     export_include_dirs: [
         "include",
@@ -130,6 +131,7 @@ cc_library {
         "src/metric_id_manager.cc",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_types",
@@ -139,13 +141,16 @@ cc_library {
         "libgtest",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }
 
 cc_test {
     name: "libbluetooth_metrics_test",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     include_dirs: [
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/gd",
@@ -156,10 +161,10 @@ cc_test {
         "test/metric_id_manager_unittest.cc",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libchrome",

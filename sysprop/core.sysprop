@@ -2,8 +2,34 @@ module: "android.sysprop.bluetooth.Core"
 owner: Platform
 
 prop {
+    api_name: "PersistLogTagBluetooth"
+    type: String
+    scope: Public
+    access: Readonly
+    prop_name: "persist.log.tag.bluetooth"
+}
+
+prop {
+    api_name: "LogTagBluetooth"
+    type: String
+    scope: Public
+    access: ReadWrite
+    prop_name: "log.tag.bluetooth"
+}
+
+prop {
+    api_name: "IsPtsModeEnabled"
+    type: Boolean
+    default_value: "false"
+    scope: Public
+    access: Readonly
+    prop_name: "persist.bluetooth.pts"
+}
+
+prop {
     api_name: "getLeVendorCapabilitiesEnabled"
     type: Boolean
+    default_value: "true"
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.core.le.vendor_capabilities.enabled"
@@ -12,17 +38,10 @@ prop {
 prop {
     api_name: "le_rpa_offload"
     type: Boolean
+    default_value: "false"
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.core.le.rpa_offload"
-}
-
-prop {
-    api_name: "isMsftHciExtEnabled"
-    type: Boolean
-    scope: Internal
-    access: Readonly
-    prop_name: "bluetooth.core.le.use_msft_hci_ext"
 }
 
 prop {
@@ -95,6 +114,17 @@ prop {
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.core.le.inquiry_scan_window"
+}
+
+# IO Capabilities supported during pairing
+# Set by vendors overlay, read during pairing
+prop {
+    api_name: "gap_io_capabilities"
+    type: Enum
+    scope: Internal
+    access: Readonly
+    enum_values: "display_only|display_yesno|keyboard_only|keyboard_display|none"
+    prop_name: "bluetooth.core.gap.io_capabilities"
 }
 
 # Whether LE Connection with initiating with only LE 1M PHY.
@@ -177,4 +207,48 @@ prop {
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.core.classic.page_timeout"
+}
+
+# This is used to set the default preferred role for incoming BR/EDR connections.
+# The default perferred role is central.
+prop {
+    api_name: "getClassicPreferredRole"
+    type: Enum
+    scope: Internal
+    access: Readonly
+    enum_values: "central|peripheral"
+    prop_name: "bluetooth.core.classic.preferred_role"
+}
+
+# BR/EDR Sniff mode activity configuration
+prop {
+    api_name: "getClassicSniffMaxIntervals"
+    type: UIntList
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.classic.sniff_max_intervals"
+}
+
+prop {
+    api_name: "getClassicSniffMinIntervals"
+    type: UIntList
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.classic.sniff_min_intervals"
+}
+
+prop {
+    api_name: "getClassicSniffAttempts"
+    type: UIntList
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.classic.sniff_attempts"
+}
+
+prop {
+    api_name: "getClassicSniffTimeouts"
+    type: UIntList
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.classic.sniff_timeouts"
 }

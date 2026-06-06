@@ -15,14 +15,10 @@
 
 package com.android.bluetooth.map;
 
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.util.Log;
 import android.util.Xml;
 
-import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.Util;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -36,7 +32,6 @@ import java.util.HashMap;
 import java.util.Locale;
 
 /** Class to contain a single folder element representation. */
-// Next tag value for ContentProfileErrorReportUtils.report(): 3
 public class BluetoothMapFolderElement implements Comparable<BluetoothMapFolderElement> {
     private static final String TAG = BluetoothMapFolderElement.class.getSimpleName();
 
@@ -235,7 +230,7 @@ public class BluetoothMapFolderElement implements Comparable<BluetoothMapFolderE
      * @return the added folder element.
      */
     public BluetoothMapFolderElement addEmailFolder(String name, long emailFolderId) {
-        Log.v(TAG, "addEmailFolder() id = " + emailFolderId);
+        Log.d(TAG, "addEmailFolder() id = " + emailFolderId);
         BluetoothMapFolderElement newFolder = addFolder(name);
         newFolder.setFolderId(emailFolderId);
         newFolder.setHasEmailContent(true);
@@ -292,27 +287,12 @@ public class BluetoothMapFolderElement implements Comparable<BluetoothMapFolderE
             xmlMsgElement.endTag(null, "folder-listing");
             xmlMsgElement.endDocument();
         } catch (IllegalArgumentException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.MAP,
-                    BluetoothProtoEnums.BLUETOOTH_MAP_FOLDER_ELEMENT,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    0);
             Log.w(TAG, e);
             throw new IllegalArgumentException("error encoding folderElement");
         } catch (IllegalStateException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.MAP,
-                    BluetoothProtoEnums.BLUETOOTH_MAP_FOLDER_ELEMENT,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    1);
             Log.w(TAG, e);
             throw new IllegalArgumentException("error encoding folderElement");
         } catch (IOException e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.MAP,
-                    BluetoothProtoEnums.BLUETOOTH_MAP_FOLDER_ELEMENT,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    2);
             Log.w(TAG, e);
             throw new IllegalArgumentException("error encoding folderElement");
         }
@@ -347,7 +327,7 @@ public class BluetoothMapFolderElement implements Comparable<BluetoothMapFolderE
                 String name = parser.getName();
                 if (!name.equalsIgnoreCase("folder-listing")) {
                     Log.w(TAG, "Unknown XML tag: " + name);
-                    Utils.skipCurrentTag(parser);
+                    Util.skipCurrentTag(parser);
                 }
                 readFolders(parser);
             }
@@ -374,7 +354,7 @@ public class BluetoothMapFolderElement implements Comparable<BluetoothMapFolderE
             String name = parser.getName();
             if (!name.trim().equalsIgnoreCase("folder")) {
                 Log.w(TAG, "Unknown XML tag: " + name);
-                Utils.skipCurrentTag(parser);
+                Util.skipCurrentTag(parser);
                 continue;
             }
             int count = parser.getAttributeCount();

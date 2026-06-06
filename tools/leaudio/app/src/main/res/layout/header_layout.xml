@@ -74,12 +74,27 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
+
         <Switch
             android:id="@+id/gatt_br_switch"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingHorizontal="5dp"
             android:text="Gatt over BR:" />
+
+        <Space
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_weight="3"
+        />
+
+        <Switch
+            android:id="@+id/sw_directed_adv_target"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="5dp"
+            android:text="Directed Adv Target"
+        />
     </LinearLayout>
 
 </LinearLayout>

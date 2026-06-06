@@ -157,14 +157,14 @@ extern struct bta_av_co_audio_open bta_av_co_audio_open;
 struct bta_av_co_audio_setconfig {
   std::function<void(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                      const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                     const uint8_t* p_protect_info, uint8_t t_local_sep, uint8_t avdt_handle)>
+                     const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep, uint8_t avdt_handle)>
           body{[](tBTA_AV_HNDL /* bta_av_handle */, const RawAddress& /* peer_address */,
                   const uint8_t* /* p_codec_info */, uint8_t /* seid */, uint8_t /* num_protect */,
-                  const uint8_t* /* p_protect_info */, uint8_t /* t_local_sep */,
+                  const uint8_t* /* p_protect_info */, tAVDT_TSEP /* t_local_sep */,
                   uint8_t /* avdt_handle */) {}};
   void operator()(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                   const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                  const uint8_t* p_protect_info, uint8_t t_local_sep, uint8_t avdt_handle) {
+                  const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep, uint8_t avdt_handle) {
     body(bta_av_handle, peer_address, p_codec_info, seid, num_protect, p_protect_info, t_local_sep,
          avdt_handle);
   }
@@ -200,18 +200,6 @@ struct bta_av_co_audio_start {
   }
 };
 extern struct bta_av_co_audio_start bta_av_co_audio_start;
-
-// Name: bta_av_co_audio_stop
-// Params: tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address
-// Return: void
-struct bta_av_co_audio_stop {
-  std::function<void(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address)> body{
-          [](tBTA_AV_HNDL /* bta_av_handle */, const RawAddress& /* peer_address */) {}};
-  void operator()(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address) {
-    body(bta_av_handle, peer_address);
-  }
-};
-extern struct bta_av_co_audio_stop bta_av_co_audio_stop;
 
 // Name: bta_av_co_audio_update_mtu
 // Params: tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address, uint16_t
@@ -273,18 +261,26 @@ struct bta_av_co_get_scmst_info {
   btav_a2dp_scmst_info_t operator()(const RawAddress& peer_address) { return body(peer_address); }
 };
 extern struct bta_av_co_get_scmst_info bta_av_co_get_scmst_info;
-
 // Name: bta_av_co_init
-// Params: const std::vector<btav_a2dp_codec_config_t>& codec_priorities
+// Params: const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+// std::vector<btav_a2dp_codec_info_t>* supported_codecs,
+// btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates
 // Return: void
 struct bta_av_co_init {
   std::function<void(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+                     btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                     std::vector<RawAddress> optional_codecs_disabled_devices,
                      std::vector<btav_a2dp_codec_info_t>* supported_codecs)>
           body{[](const std::vector<btav_a2dp_codec_config_t>& /* codec_priorities */,
+                  btav_a2dp_codec_sample_rate_t /* supported_pcm_sample_rates */,
+                  std::vector<RawAddress> /* optional_codecs_disabled_devices */,
                   std::vector<btav_a2dp_codec_info_t>* /* supported_codecs */) {}};
   void operator()(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+                  btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                  std::vector<RawAddress> optional_codecs_disabled_devices,
                   std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
-    body(codec_priorities, supported_codecs);
+    body(codec_priorities, supported_pcm_sample_rates, optional_codecs_disabled_devices,
+         supported_codecs);
   }
 };
 extern struct bta_av_co_init bta_av_co_init;

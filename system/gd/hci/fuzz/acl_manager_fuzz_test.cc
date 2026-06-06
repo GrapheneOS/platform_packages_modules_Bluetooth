@@ -18,6 +18,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <chrono>
+
 #include "fuzz/helpers.h"
 #include "hci/acl_manager/acl_manager_classic_impl.h"
 #include "hci/acl_manager/acl_manager_le_impl.h"
@@ -52,11 +54,17 @@ constexpr int32_t kMinTimeAdvanced = 0;
  */
 constexpr int32_t kMaxTotalTimeAdvanced = 3000;
 
+static Thread* thread_ = nullptr;
+
+extern "C" int LLVMFuzzerInitialize(int* /* argc */, char*** /* argv */) {
+  thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
+  return 0;
+}
+
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   FuzzedDataProvider dataProvider(data, size);
 
-  Thread thread_ = Thread("test_thread", Thread::Priority::NORMAL);
-  Handler client_handler_ = Handler(&thread_);
+  Handler client_handler_ = Handler(thread_);
 
   std::unique_ptr<FuzzHciLayer> fuzzHci = std::make_unique<FuzzHciLayer>(&client_handler_);
   fuzzHci->TurnOnAutoReply(&dataProvider);
@@ -110,8 +118,14 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
 
   fuzzHci.reset();
 
-  client_handler_.Clear();
-  client_handler_.WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    client_handler_.ClearAndWaitUntilStopped();
+  } else {
+    client_handler_.Clear();
+    client_handler_.WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+  }
+
+  thread_->GetReactor()->WaitForIdle(std::chrono::milliseconds(100));
 
   fake_timerfd_reset();
   return 0;

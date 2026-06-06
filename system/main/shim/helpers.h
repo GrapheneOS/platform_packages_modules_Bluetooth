@@ -45,6 +45,17 @@ inline RawAddress ToRawAddress(const hci::Address& address) {
   return ret;
 }
 
+inline hci::Address FromRawAddress(const RawAddress& address) {
+  hci::Address ret;
+  ret.address[0] = address.address[5];
+  ret.address[1] = address.address[4];
+  ret.address[2] = address.address[3];
+  ret.address[3] = address.address[2];
+  ret.address[4] = address.address[1];
+  ret.address[5] = address.address[0];
+  return ret;
+}
+
 inline hci::AddressWithType ToAddressWithType(const RawAddress& legacy_address,
                                               const tBLE_ADDR_TYPE& legacy_type) {
   hci::Address address = legacy_address;
@@ -114,17 +125,6 @@ inline BT_HDR* MakeLegacyBtHdrPacket(
 }
 
 inline tHCI_ROLE ToLegacyRole(hci::Role role) { return to_hci_role(static_cast<uint8_t>(role)); }
-
-inline hci::Role ToHciRole(const hci_role_t& role) {
-  switch (role) {
-    case HCI_ROLE_CENTRAL:
-      return hci::Role::CENTRAL;
-    case HCI_ROLE_PERIPHERAL:
-      return hci::Role::PERIPHERAL;
-    default:
-      log::fatal("Unable to determine legacy role:{}", role);
-  }
-}
 
 inline tHCI_STATUS ToLegacyHciErrorCode(const hci::ErrorCode& reason) {
   switch (reason) {
@@ -232,26 +232,4 @@ inline DEV_CLASS ToDevClass(const hci::ClassOfDevice& cod) {
   return dc;
 }
 
-namespace debug {
-
-inline void DumpBtHdr(const BT_HDR* p_buf, const char* token) {
-  uint16_t len = p_buf->len;
-  char buf[255];
-  const uint8_t* data = p_buf->data + p_buf->offset;
-  int cnt = 0;
-  while (len > 0) {
-    memset(buf, 0, sizeof(buf));
-    char* pbuf = buf;
-    pbuf += sprintf(pbuf, "len:%5u %5d: ", p_buf->len, cnt);
-    for (int j = 0; j < 16; j++, --len, data++, cnt++) {
-      if (len == 0) {
-        break;
-      }
-      pbuf += sprintf(pbuf, "0x%02x ", *data);
-    }
-    log::debug("{} {}", token, buf);
-  }
-}
-
-}  // namespace debug
 }  // namespace bluetooth

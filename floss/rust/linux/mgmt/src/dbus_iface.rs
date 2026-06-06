@@ -1,7 +1,7 @@
 //! D-Bus proxy implementations of the APIs.
 
-use btstack::suspend::{ISuspend, ISuspendCallback, SuspendType};
 use btstack::RPCProxy;
+use btstack::suspend::{ISuspend, ISuspendCallback, SuspendType};
 use dbus::nonblock::SyncConnection;
 use dbus_macros::{dbus_method, generate_dbus_exporter, generate_dbus_interface_client};
 use dbus_projection::prelude::*;
@@ -44,7 +44,7 @@ impl SuspendDBus {
 
 #[generate_dbus_interface_client(SuspendDBusRPC)]
 impl ISuspend for SuspendDBus {
-    #[dbus_method("RegisterCallback", DBusLog::Disable)]
+    #[dbus_method("RegisterCallback", Logger::Disable)]
     fn register_callback(&mut self, callback: Box<dyn ISuspendCallback + Send>) -> bool {
         dbus_generated!()
     }

@@ -16,6 +16,7 @@
 
 #include "hci/acl_manager/classic_acl_connection.h"
 
+#include <base/functional/callback.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <com_android_bluetooth_flags.h>
@@ -40,6 +41,9 @@ public:
     // If callbacks were registered, they should have been delivered.
     log::assert_that(client_callbacks_ == nullptr || queued_callbacks_.empty(),
                      "assert failed: client_callbacks_ == nullptr || queued_callbacks_.empty()");
+    if (client_callbacks_ != nullptr) {
+      client_callbacks_ = nullptr;
+    }
   }
   void RegisterCallbacks(ConnectionManagementCallbacks* callbacks, os::Handler* handler) {
     client_handler_ = handler;
@@ -51,13 +55,22 @@ public:
     }
   }
 
-#define SAVE_OR_CALL(f, ...)                                                                       \
-  if (client_handler_ == nullptr) {                                                                \
-    queued_callbacks_.emplace_back(common::BindOnce(&ConnectionManagementCallbacks::f,             \
-                                                    common::Unretained(this), ##__VA_ARGS__));     \
-  } else {                                                                                         \
-    client_handler_->Post(common::BindOnce(&ConnectionManagementCallbacks::f,                      \
-                                           common::Unretained(client_callbacks_), ##__VA_ARGS__)); \
+#define SAVE_OR_CALL(f, ...)                                                                   \
+  if (client_handler_ == nullptr) {                                                            \
+    queued_callbacks_.emplace_back(common::BindOnce(&ConnectionManagementCallbacks::f,         \
+                                                    common::Unretained(this), ##__VA_ARGS__)); \
+  } else {                                                                                     \
+    client_handler_->Post(common::BindOnce(                                                    \
+            [](ConnectionManagementCallbacks** cb_ptr, base::OnceClosure task) {               \
+              if (*cb_ptr == nullptr) {                                                        \
+                log::warn("Dropping callback because connection is dead");                     \
+              } else {                                                                         \
+                std::move(task).Run();                                                         \
+              }                                                                                \
+            },                                                                                 \
+            &client_callbacks_,                                                                \
+            common::BindOnce(&ConnectionManagementCallbacks::f,                                \
+                             common::Unretained(client_callbacks_), ##__VA_ARGS__)));          \
   }
 
   void OnConnectionPacketTypeChanged(uint16_t packet_type) override {
@@ -310,7 +323,7 @@ public:
   AclConnectionInterface* acl_connection_interface_;
   os::Handler* client_handler_ = nullptr;
   ConnectionManagementCallbacks* client_callbacks_ = nullptr;
-  std::list<common::OnceClosure> queued_callbacks_;
+  std::list<base::OnceClosure> queued_callbacks_;
   Address address_;
   uint16_t connection_handle_;
 };
@@ -369,11 +382,9 @@ void ClassicAclConnection::RegisterCallbacks(ConnectionManagementCallbacks* call
 }
 
 bool ClassicAclConnection::Disconnect(DisconnectReason reason) {
-  if (com::android::bluetooth::flags::dont_send_hci_disconnect_repeatedly()) {
-    if (is_disconnecting_) {
-      log::info("Already disconnecting {}", address_);
-      return true;
-    }
+  if (is_disconnecting_) {
+    log::info("Already disconnecting {}", address_);
+    return true;
   }
 
   is_disconnecting_ = true;

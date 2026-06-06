@@ -1,5 +1,9 @@
 cc_library {
     name: "libbluetooth_log",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     host_supported: true,
     min_sdk_version: "36",
     apex_available: ["com.android.bt"],
@@ -7,8 +11,10 @@ cc_library {
         "include",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
+    ],
+    static_libs: [
+        "libbase",
     ],
     srcs: [
         "src/vlog_android.cc",
@@ -34,17 +40,21 @@ cc_library {
 cc_test {
     name: "libbluetooth_log_test",
     test_suites: ["general-tests"],
-    defaults: ["mts_defaults"],
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+        "mts_defaults",
+    ],
     host_supported: true,
     srcs: [
         "src/truncating_buffer_test.cc",
         "src/vlog_test.cc",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_log",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }

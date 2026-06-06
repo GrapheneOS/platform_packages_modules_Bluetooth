@@ -4,7 +4,7 @@
 //! and traits onto D-Bus.
 extern crate proc_macro;
 
-use quote::{format_ident, quote, ToTokens};
+use quote::{ToTokens, format_ident, quote};
 
 use std::fs::File;
 use std::io::Write;
@@ -13,13 +13,15 @@ use std::path::Path;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::token::Comma;
-use syn::{Expr, FnArg, ImplItem, ItemImpl, ItemStruct, Meta, NestedMeta, Pat, ReturnType, Type};
+use syn::{
+    Expr, FnArg, ImplItem, ItemImpl, ItemStruct, Lit, Meta, NestedMeta, Pat, ReturnType, Type,
+};
 
 use crate::proc_macro::TokenStream;
 
 const OUTPUT_DEBUG: bool = false;
 
-fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
+fn debug_output_to_file(r#gen: &proc_macro2::TokenStream, filename: String) {
     if !OUTPUT_DEBUG {
         return;
     }
@@ -32,29 +34,40 @@ fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
 
     let path = Path::new(&filepath);
     let mut file = File::create(path).unwrap();
-    file.write_all(gen.to_string().as_bytes()).unwrap();
+    file.write_all(r#gen.to_string().as_bytes()).unwrap();
 }
 
 /// Marks a method to be projected to a D-Bus method and specifies the D-Bus method name.
 ///
 /// Example:
-///   `#[dbus_method("GetAdapterFoo")]`
-///   `#[dbus_method("RegisterFoo", DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Info))`
+/// ```
+/// use bt_logger::{Logger, LoggerOptions};
+///
+/// #[dbus_method("GetAdapterFoo")]
+/// fn get_adapter_foo(&mut self) {
+///     dbus_generated!()
+/// }
+///
+/// #[dbus_method("RegisterFoo", Logger::Enable(LoggerOptions::LogAll, log::Level::Info))]
+/// fn register_foo(&mut self) {
+///     dbus_generated!()
+/// }
+/// ```
 ///
 /// # Args
 ///
 /// `dbus_method_name`: String. The D-Bus method name.
-/// `dbus_logging`: enum DBusLog, optional. Whether to enable logging and the log verbosity.
-///                 Note that log is disabled by default for outgoing dbus messages, but enabled
-///                 by default with verbose level for incoming messages.
+/// `dbus_logging`: enum bt_logger::Logger, optional. Whether to enable logging and the log
+///                 verbosity. Note that log is disabled by default for outgoing dbus messages, but
+///                 enabled by default with verbose level for incoming messages.
 #[proc_macro_attribute]
 pub fn dbus_method(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let ori_item: proc_macro2::TokenStream = item.clone().into();
-    let gen = quote! {
+    let r#gen = quote! {
         #[allow(unused_variables)]
         #ori_item
     };
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a function to export a Rust object to D-Bus. The result will provide an IFaceToken
@@ -150,8 +163,9 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
             let dbus_logging = if meta_list.nested.len() > 1 {
                 meta_list.nested[1].clone()
             } else {
-                let token =
-                    quote! { DBusLog::Enable(DBusLogOptions::LogAll, DBusLogVerbosity::Verbose) };
+                let token = quote! {
+                    bt_logger::Logger::Enable(bt_logger::LoggerOptions::LogAll, log::Level::Debug)
+                };
                 syn::parse2::<NestedMeta>(token).unwrap()
             };
 
@@ -210,10 +224,7 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
                             let #ident = #ident.unwrap();
                         };
 
-                        args_debug = quote! {
-                            #args_debug
-                            <#arg_type as DBusArg>::log(&#ident),
-                        };
+                        args_debug.extend(quote! { bt_logger::LazyLoggerArg(&#ident), });
 
                         if !args_debug_format.is_empty() {
                             args_debug_format.push_str(", ");
@@ -236,9 +247,23 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
                 output_names = quote! { "out", };
             }
 
+            let Lit::Str(dbus_iface_name_str) = &dbus_iface_name.lit else {
+                panic!("Interface name must be a string");
+            };
+            let NestedMeta::Lit(Lit::Str(dbus_method_name_str)) = &dbus_method_name else {
+                panic!("DBus method name must be a string");
+            };
+            let tag = format!(
+                "dbus in: {}: {}",
+                dbus_iface_name_str.value(),
+                dbus_method_name_str.value()
+            );
             let debug = quote! {
-                let args_formatted = format!(#args_debug_format, #args_debug);
-                DBusLog::log(#dbus_logging, "dbus in", #dbus_iface_name, #dbus_method_name, args_formatted.as_str());
+                bt_logger::Logger::log(
+                    #dbus_logging,
+                    #tag,
+                    format_args!(#args_debug_format, #args_debug),
+                );
             };
 
             let method_call = match mixin_name {
@@ -284,7 +309,7 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
         Some(_) => quote! {},
     };
 
-    let gen = quote! {
+    let r#gen = quote! {
         #ori_item
 
         pub fn #fn_ident #type_t(
@@ -298,9 +323,9 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
         }
     };
 
-    debug_output_to_file(&gen, format!("out-{}.rs", fn_ident));
+    debug_output_to_file(&r#gen, format!("out-{}.rs", fn_ident));
 
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a client implementation of a D-Bus interface.
@@ -338,24 +363,29 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
     // Iterate on every methods of a trait impl
     for item in ast.items {
         if let ImplItem::Method(method) = item {
-            // Find the #[dbus_method] attribute
+            // Find the #[dbus_method] attribute and keep others for later use
+            let mut attrs = quote! {};
             let mut dbus_method_attr = None;
             for attr in &method.attrs {
-                if attr.path.get_ident().unwrap().to_string().eq("dbus_method") {
+                if attr.path.is_ident("dbus_method") {
                     dbus_method_attr = Some(attr);
-                    break;
+                } else {
+                    attrs = quote! {
+                        #attrs
+                        #attr
+                    };
                 }
             }
 
             // If the method is not marked with #[dbus_method], just copy the original method body.
-            if dbus_method_attr.is_none() {
+            let Some(dbus_method_attr) = dbus_method_attr else {
                 methods = quote! {
                     #methods
 
                     #method
                 };
                 continue;
-            }
+            };
 
             // For RPC-friendly method, copy the original signature but add public, async, and wrap
             // the return with Result.
@@ -371,11 +401,12 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
                 }
             };
             let rpc_sig = quote! {
+                #attrs
                 pub #rpc_sig
             };
 
             let dbus_method_name =
-                if let Meta::List(meta_list) = dbus_method_attr.unwrap().parse_meta().unwrap() {
+                if let Meta::List(meta_list) = dbus_method_attr.parse_meta().unwrap() {
                     Some(meta_list.nested[0].clone())
                 } else {
                     None
@@ -392,7 +423,7 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
             // Iterate on every parameter of a method to build a tuple, e.g.
             // `(param1, param2, param3)`
             for input in &method.sig.inputs {
-                if let FnArg::Typed(ref typed) = input {
+                if let FnArg::Typed(typed) = input {
                     let arg_type = &typed.ty;
                     if let Pat::Ident(pat_ident) = &*typed.pat {
                         let ident = pat_ident.ident.clone();
@@ -530,7 +561,7 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
     };
 
     // The final generated code.
-    let gen = quote! {
+    let r#gen = quote! {
         impl #trait_path for #struct_path {
             #methods
         }
@@ -539,7 +570,7 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
     };
 
     debug_output_to_file(
-        &gen,
+        &r#gen,
         std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap())
             .join(format!("out-{}.rs", struct_path.path.get_ident().unwrap()))
             .to_str()
@@ -547,7 +578,7 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
             .to_string(),
     );
 
-    gen.into()
+    r#gen.into()
 }
 
 fn copy_without_attributes(item: &TokenStream) -> TokenStream {
@@ -556,11 +587,11 @@ fn copy_without_attributes(item: &TokenStream) -> TokenStream {
         field.attrs.clear();
     }
 
-    let gen = quote! {
+    let r#gen = quote! {
         #ast
     };
 
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a DBusArg implementation to transform Rust plain structs to a D-Bus data structure.
@@ -618,9 +649,6 @@ pub fn dbus_propmap(attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut field_idents = quote! {};
 
     let mut insert_map_fields = quote! {};
-
-    let mut log_format = String::new();
-    let mut log_args = quote! {};
 
     for field in ast.fields {
         let Some(field_ident) = field.ident else { continue };
@@ -682,28 +710,9 @@ pub fn dbus_propmap(attr: TokenStream, item: TokenStream) -> TokenStream {
             let field_data__ = DBusArg::to_dbus(data__.#field_ident)?;
             map__.insert(String::from(#field_str), dbus::arg::Variant(Box::new(field_data__)));
         };
-
-        if !log_format.is_empty() {
-            log_format.push_str(", ");
-        }
-        log_format.push_str(field_str.as_str());
-        log_format.push_str(": {}");
-
-        log_args = quote! {
-            #log_args
-            <#field_type as DBusArg>::log(&data__.#field_ident),
-        };
     }
 
-    // Give an example type: struct BluetoothDevice { address: RawAddress, name: String }
-    // At this point the |log_format| would be: "address: {}, name: {}"
-    // Now, wrap it with curly braces and prepend the structure name so it becomes:
-    //     "BluetoothDevice { address: {}, name: {} }"
-    log_format.insert_str(0, " {{ ");
-    log_format.push_str(" }}");
-    log_format.insert_str(0, struct_ident.to_string().as_str());
-
-    let gen = quote! {
+    let r#gen = quote! {
         #[allow(dead_code)]
         #ori_item
 
@@ -728,16 +737,12 @@ pub fn dbus_propmap(attr: TokenStream, item: TokenStream) -> TokenStream {
                 #insert_map_fields
                 return Ok(map__);
             }
-
-            fn log(data__: &#struct_ident) -> String {
-                format!(#log_format, #log_args)
-            }
         }
     };
 
-    debug_output_to_file(&gen, format!("out-{}.rs", struct_ident));
+    debug_output_to_file(&r#gen, format!("out-{}.rs", struct_ident));
 
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a DBusArg implementation of a Remote RPC proxy object.
@@ -806,7 +811,7 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
             let dbus_logging = if meta_list.nested.len() > 1 {
                 meta_list.nested[1].clone()
             } else {
-                let token = quote! { DBusLog::Disable };
+                let token = quote! { bt_logger::Logger::Disable };
                 syn::parse2::<NestedMeta>(token).unwrap()
             };
 
@@ -817,31 +822,38 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
             let mut args_debug_format = String::new();
 
             for input in method.sig.inputs {
-                if let FnArg::Typed(ref typed) = input {
-                    let arg_type = &typed.ty;
-                    if let Pat::Ident(pat_ident) = &*typed.pat {
-                        let ident = pat_ident.ident.clone();
+                if let FnArg::Typed(typed) = &input
+                    && let Pat::Ident(pat_ident) = &*typed.pat
+                {
+                    let ident = pat_ident.ident.clone();
 
-                        method_args = quote! {
-                            #method_args DBusArg::to_dbus(#ident).unwrap(),
-                        };
+                    method_args.extend(quote! { DBusArg::to_dbus(#ident).unwrap(), });
+                    args_debug.extend(quote! { bt_logger::LazyLoggerArg(&#ident), });
 
-                        args_debug = quote! {
-                            #args_debug
-                            <#arg_type as DBusArg>::log(&#ident),
-                        };
-
-                        if !args_debug_format.is_empty() {
-                            args_debug_format.push_str(", ");
-                        }
-                        args_debug_format.push_str("|{}|");
+                    if !args_debug_format.is_empty() {
+                        args_debug_format.push_str(", ");
                     }
+                    args_debug_format.push_str("|{}|");
                 }
             }
 
+            let Lit::Str(dbus_iface_name_str) = &dbus_iface_name.lit else {
+                panic!("Interface name must be a string");
+            };
+            let NestedMeta::Lit(Lit::Str(dbus_method_name_str)) = &dbus_method_name else {
+                panic!("DBus method name must be a string");
+            };
+            let tag = format!(
+                "dbus out: {}: {}",
+                dbus_iface_name_str.value(),
+                dbus_method_name_str.value()
+            );
             let debug = quote! {
-                let args_formatted = format!(#args_debug_format, #args_debug);
-                DBusLog::log(#dbus_logging, "dbus out", #dbus_iface_name, #dbus_method_name, args_formatted.as_str());
+                bt_logger::Logger::log(
+                    #dbus_logging,
+                    #tag,
+                    format_args!(#args_debug_format, #args_debug),
+                );
             };
 
             method_impls = quote! {
@@ -926,7 +938,7 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
     }
 
-    let gen = quote! {
+    let r#gen = quote! {
         #ori_item
 
         impl RPCProxy for #self_ty {}
@@ -1002,16 +1014,12 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
                 // This impl represents a remote DBus object, so `to_dbus` does not make sense.
                 panic!("not implemented");
             }
-
-            fn log(_data: &Box<dyn #trait_ + Send>) -> String {
-                format!("Box<dyn>")
-            }
         }
     };
 
-    debug_output_to_file(&gen, format!("out-{}.rs", struct_ident));
+    debug_output_to_file(&r#gen, format!("out-{}.rs", struct_ident));
 
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates the definition of `DBusArg` trait required for D-Bus projection.
@@ -1022,7 +1030,7 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// `DBusArg` trait definition.
 #[proc_macro]
 pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
-    let gen = quote! {
+    let r#gen = quote! {
         use dbus::arg::RefArg;
         use dbus::nonblock::SyncConnection;
         use dbus::strings::BusName;
@@ -1241,8 +1249,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
                 Self: Sized;
 
             fn to_dbus(x: Self) -> Result<Self::DBusType, Box<dyn Error>>;
-
-            fn log(x: &Self) -> String;
         }
 
         // Types that implement dbus::arg::Append do not need any conversion.
@@ -1272,10 +1278,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
             fn to_dbus(data: T) -> Result<T, Box<dyn Error>> {
                 return Ok(data);
             }
-
-            fn log(data: &T) -> String {
-                format!("{:?}", data)
-            }
         }
 
         // Represent i8 as D-Bus's i16, since D-Bus only has unsigned type for BYTE.
@@ -1295,10 +1297,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
 
             fn to_dbus(data: std::fs::File) -> Result<std::fs::File, Box<dyn Error>> {
                 return Ok(data);
-            }
-
-            fn log(data: &std::fs::File) -> String {
-                format!("{:?}", data)
             }
         }
 
@@ -1331,17 +1329,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
                     list.push(t);
                 }
                 Ok(list)
-            }
-
-            fn log(data: &Vec<T>) -> String {
-                format!(
-                    "[{}]",
-                    data
-                        .iter()
-                        .map(|d| <T as DBusArg>::log(d))
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
             }
         }
 
@@ -1404,14 +1391,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
 
                 Ok(props)
             }
-
-            fn log(data: &Option<T>) -> String {
-                if let Some(d) = data.as_ref() {
-                    format!("Some({})", <T as DBusArg>::log(d))
-                } else {
-                    String::from("None")
-                }
-            }
         }
 
         impl<K: Eq + Hash + DBusArg, V: DBusArg> DBusArg for std::collections::HashMap<K, V>
@@ -1462,24 +1441,10 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
                 }
                 Ok(map)
             }
-
-            fn log(data: &std::collections::HashMap<K, V>) -> String {
-                format!(
-                    "{{{}}}",
-                    data.iter()
-                        .map(|(k, v)| format!(
-                            "{}: {}",
-                            <K as DBusArg>::log(k),
-                            <V as DBusArg>::log(v),
-                        ))
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
-            }
         }
     };
 
-    debug_output_to_file(&gen, "out-generate_dbus_arg.rs".into());
+    debug_output_to_file(&r#gen, "out-generate_dbus_arg.rs".into());
 
-    gen.into()
+    r#gen.into()
 }

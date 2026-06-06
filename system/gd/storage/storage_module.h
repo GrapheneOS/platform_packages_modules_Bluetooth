@@ -28,7 +28,6 @@
 #include "os/handler.h"
 #include "storage/config_cache.h"
 #include "storage/device.h"
-#include "storage/mutation.h"
 
 namespace bluetooth {
 
@@ -50,8 +49,6 @@ class StorageModule {
 public:
   static const std::string kInfoSection;
   static const std::string kFileSourceProperty;
-  static const std::string kTimeCreatedProperty;
-  static const std::string kTimeCreatedFormat;
 
   static const std::string kAdapterSection;
 
@@ -128,10 +125,6 @@ public:
   // Get a list of bonded devices from config
   std::vector<Device> GetBondedDevices();
 
-  // Modify the underlying config by starting a mutation. All entries in the mutation will be
-  // applied atomically when Commit() is called. User should never touch ConfigCache() directly.
-  Mutation Modify();
-
 protected:
   friend shim::BtifConfigInterface;
   friend hci::acl_manager::AclManagerLeImpl;
@@ -145,8 +138,6 @@ protected:
   // In some cases, one may want to save the config immediately to disk. Call this method with
   // caution as it runs immediately on the calling thread
   void SaveImmediately();
-  // remove all content in this config cache, restore it to the state after the explicit constructor
-  void Clear();
 
   void SetProperty(std::string section, std::string property, std::string value);
 

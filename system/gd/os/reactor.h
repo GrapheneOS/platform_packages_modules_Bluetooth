@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <base/functional/callback.h>
 #include <sys/epoll.h>
 
 #include <atomic>
@@ -26,7 +27,6 @@
 #include <mutex>
 #include <thread>
 
-#include "common/callback.h"
 #include "os/utils.h"
 
 namespace bluetooth {
@@ -63,8 +63,10 @@ public:
 
   // Register a reactable fd to this reactor. Returns a pointer to a Reactable. Caller must use this
   // object to unregister or modify registration. Ownership of the memory space is NOT transferred
-  // to user.
-  Reactable* Register(int fd, common::Closure on_read_ready, common::Closure on_write_ready);
+  // to user. `wakeup` configures if the system should be kept awake during the handling of an
+  // event.
+  Reactable* Register(int fd, base::RepeatingClosure on_read_ready,
+                      base::RepeatingClosure on_write_ready, bool wakeup = false);
 
   // Unregister a reactable from this reactor
   void Unregister(Reactable* reactable);

@@ -24,7 +24,7 @@ import android.bluetooth.client.map.utils.ObexAppParameters;
 
 import android.util.Log;
 
-import com.android.bluetooth.ObexAppParameters;
+import com.android.bluetooth.obex.ObexAppParameters;
 import com.android.obex.ClientSession;
 import com.android.obex.HeaderSet;
 import com.android.obex.ResponseCodes;
@@ -32,7 +32,6 @@ import com.android.obex.ResponseCodes;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 
 class RequestGetMessage extends Request {
@@ -43,7 +42,6 @@ class RequestGetMessage extends Request {
     private Bmessage mBmessage;
 
     RequestGetMessage(String handle, MasClient.CharsetType charset, boolean attachment) {
-
         mHeaderSet.setHeader(HeaderSet.NAME, handle);
 
         mHeaderSet.setHeader(HeaderSet.TYPE, TYPE);
@@ -77,16 +75,7 @@ class RequestGetMessage extends Request {
         // Convert the input stream using UTF-8 since the attributes in the payload are all encoded
         // according to it. The actual message body may need to be transcoded depending on
         // charset/encoding defined for body-content.
-        String bmsg;
-        try {
-            bmsg = baos.toString(StandardCharsets.UTF_8.name());
-        } catch (UnsupportedEncodingException ex) {
-            Log.e(
-                    TAG,
-                    "Coudn't decode the bmessage with UTF-8. Something must be really messed up.");
-            return;
-        }
-
+        final String bmsg = baos.toString(StandardCharsets.UTF_8);
         mBmessage = BmessageParser.createBmessage(bmsg);
 
         if (mBmessage == null) {

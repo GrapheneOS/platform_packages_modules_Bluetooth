@@ -17,6 +17,7 @@
 #include "storage/storage_module.h"
 
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -49,7 +50,7 @@ using bluetooth::storage::StorageModule;
 
 using namespace std::chrono_literals;
 
-static const std::chrono::milliseconds kTestConfigSaveDelay = std::chrono::milliseconds(100);
+static const std::chrono::milliseconds kTestConfigSaveDelay = 100ms;
 static const size_t kTestTempDevicesCapacity = 10;
 
 class StorageModuleTest : public testing::Test {
@@ -67,12 +68,15 @@ protected:
 
   void TearDown() override {
     DeleteConfigFiles();
-    handler_->Clear();
-    handler_->WaitUntilStopped(200ms);
-    thread_->Stop();
-    storage_.reset();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(200ms);
+    }
     delete handler_;
     delete thread_;
+    storage_.reset();
     handler_ = nullptr;
     thread_ = nullptr;
   }
@@ -118,21 +122,6 @@ protected:
   std::filesystem::path temp_dir_;
   std::filesystem::path temp_config_;
 };
-
-TEST_F(StorageModuleTest, empty_config_no_op_test) {
-  storage_ = std::unique_ptr<StorageModule>(
-          new StorageModule(handler_, temp_config_.string(), kTestConfigSaveDelay,
-                            kTestTempDevicesCapacity, false, false));
-  storage_.reset();
-
-  // Verify states after test
-  ASSERT_TRUE(std::filesystem::exists(temp_config_));
-
-  // Verify config after test
-  auto config = LegacyConfigFile::FromPath(temp_config_.string()).Read(kTestTempDevicesCapacity);
-  ASSERT_TRUE(config);
-  ASSERT_TRUE(config->HasSection(StorageModule::kInfoSection));
-}
 
 static const std::string kReadTestConfig =
         "[Info]\n"
@@ -273,7 +262,7 @@ TEST_F(StorageModuleTest, changed_config_causes_a_write) {
   // Change a property
   SetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME, "foo");
 
-  ASSERT_TRUE(WaitForReactorIdle(std::chrono::milliseconds(1)));
+  ASSERT_TRUE(WaitForReactorIdle(1ms));
 
   // Tear down
   storage_.reset();
@@ -281,13 +270,13 @@ TEST_F(StorageModuleTest, changed_config_causes_a_write) {
   ASSERT_TRUE(std::filesystem::exists(temp_config_));
 }
 
-TEST_F(StorageModuleTest, no_config_causes_a_write) {
+TEST_F(StorageModuleTest, startModule_onEmptyConfig_noWriteOnDisk) {
   storage_ = std::unique_ptr<StorageModule>(
           new StorageModule(handler_, temp_config_.string(), kTestConfigSaveDelay,
                             kTestTempDevicesCapacity, false, false));
   storage_.reset();
 
-  ASSERT_TRUE(std::filesystem::exists(temp_config_));
+  ASSERT_FALSE(std::filesystem::exists(temp_config_));
 }
 
 }  // namespace bluetooth::storage

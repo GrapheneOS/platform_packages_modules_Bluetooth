@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Permite à app aceder ao gestor BluetoothShare e utilizá-lo para transferir ficheiros."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Colocar na lista de autorizações o acesso do dispositivo Bluetooth."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Permite que a app coloque temporariamente um dispositivo Bluetooth na lista de autorizações, permitindo que esse dispositivo envie ficheiros para este dispositivo sem a confirmação do utilizador."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Permita as transmissões de cópias de segurança do Bluetooth."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Permite que a app Bluetooth aceite transmissões para acionar a cópia de segurança dos dados de definições"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Dispositivo desconhecido"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Desconhecido"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Abrir"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Limpar da lista"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Limpar"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"A tocar"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Áudio Bluetooth"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"A tocar"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Ícone de app"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Áudio Bluetooth desligado"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Áudio Bluetooth"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Não é possível transferir os ficheiros com mais de 4 GB."</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Ligar ao Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Bluetooth ativado no modo de avião"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"O Bluetooth está novamente ativado"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Pode alterar isto em qualquer altura nas Definições"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Alteração de estado automática do Bluetooth"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Stream de áudio do dispositivo <xliff:g id="STREAM_NAME">%1$s</xliff:g> disponível"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Ligue um dispositivo LE Audio para começar a ouvir"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Ouça a stream de áudio do dispositivo <xliff:g id="STREAM_NAME">%1$s</xliff:g> no seu <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Streams de áudio abertas disponíveis"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Selecione uma stream de áudio para ouvir no dispositivo <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Ligar"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Falha ao ligar à stream de áudio do dispositivo <xliff:g id="STREAM_NAME">%1$s</xliff:g> no seu <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Stream de áudio desligada devido à fraca intensidade do sinal"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"Perto"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Stream desconhecida"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"dispositivos"</string>
 </resources>

@@ -42,7 +42,7 @@ TEST_F(GattTest, GattServerRegister) {
   // Registers gatt server.
   bluetooth::Uuid gatt_server_uuid = bluetooth::Uuid::From128BitBE(
           bluetooth::os::GenerateRandom<bluetooth::Uuid::kNumBytes128>());
-  gatt_server_interface()->register_server(gatt_server_uuid, false);
+  gatt_server_interface()->register_server(gatt_server_uuid, "test_server", false);
   semaphore_wait(register_server_callback_sem_);
   EXPECT_TRUE(status() == BT_STATUS_SUCCESS) << "Error registering GATT server app callback.";
 
@@ -54,7 +54,7 @@ TEST_F(GattTest, GattServerBuild) {
   // Registers gatt server.
   bluetooth::Uuid gatt_server_uuid = bluetooth::Uuid::From128BitBE(
           bluetooth::os::GenerateRandom<bluetooth::Uuid::kNumBytes128>());
-  gatt_server_interface()->register_server(gatt_server_uuid, false);
+  gatt_server_interface()->register_server(gatt_server_uuid, "test_server", false);
   semaphore_wait(register_server_callback_sem_);
   EXPECT_TRUE(status() == BT_STATUS_SUCCESS) << "Error registering GATT server app callback.";
 
@@ -71,7 +71,7 @@ TEST_F(GattTest, GattServerBuild) {
           bluetooth::os::GenerateRandom<bluetooth::Uuid::kNumBytes128>());
 
   // Adds service.
-  int server_if = server_interface_id();
+  int app_id = server_interface_id();
 
   std::vector<btgatt_db_element_t> service = {{
                                                       .uuid = srvc_uuid,
@@ -89,28 +89,21 @@ TEST_F(GattTest, GattServerBuild) {
                                                       .permissions = 0x01,
                                               }};
 
-  gatt_server_interface()->add_service(server_if, service.data(), service.size());
+  gatt_server_interface()->add_service(app_id, service.data(), service.size());
   semaphore_wait(service_added_callback_sem_);
   EXPECT_TRUE(status() == BT_STATUS_SUCCESS) << "Error adding service.";
-  EXPECT_TRUE(server_interface_id() == server_if) << "Wrong server_if added.";
+  EXPECT_TRUE(server_interface_id() == app_id) << "Wrong app_id added.";
   int service_handle_added = service_handle();
 
-  // Stops server.
-  gatt_server_interface()->stop_service(server_if, service_handle());
-  semaphore_wait(service_stopped_callback_sem_);
-  EXPECT_TRUE(status() == BT_STATUS_SUCCESS) << "Error stopping server.";
-  EXPECT_TRUE(service_handle() == service_handle_added) << "Wrong service handle stopped.";
-  EXPECT_TRUE(server_interface_id() == server_if) << "Wrong server_if stopped.";
-
   // Deletes service.
-  gatt_server_interface()->delete_service(server_if, service_handle());
+  gatt_server_interface()->delete_service(app_id, service_handle());
   semaphore_wait(service_deleted_callback_sem_);
   EXPECT_TRUE(status() == BT_STATUS_SUCCESS) << "Error deleting service.";
   EXPECT_TRUE(service_handle() == service_handle_added) << "Wrong service handle deleted.";
-  EXPECT_TRUE(server_interface_id() == server_if) << "Wrong server_if deleted.";
+  EXPECT_TRUE(server_interface_id() == app_id) << "Wrong app_id deleted.";
 
   // Unregisters gatt server. No callback is expected.
-  gatt_server_interface()->unregister_server(server_if);
+  gatt_server_interface()->unregister_server(app_id);
 }
 
 }  // namespace bttest

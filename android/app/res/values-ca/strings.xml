@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Permet que l\'aplicació accedeixi al gestor d\'ús compartit de Bluetooth i que l\'utilitzi per transferir fitxers."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Afegeix l\'accés al dispositiu Bluetooth a la llista de permesos."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Permet que l\'aplicació col·loqui temporalment en una llista de permesos un dispositiu Bluetooth, cosa que permet que el dispositiu enviï fitxers a aquest dispositiu sense la confirmació de l\'usuari."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Permet les difusions de la còpia de seguretat de Bluetooth."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Permet que l\'aplicació Bluetooth accepti difusions per activar la còpia de seguretat de les dades de configuració"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Dispositiu desconegut"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Desconegut"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Obre"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Esborra de la llista"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Esborra"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Reproducció actual"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Àudio per Bluetooth"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Està sonant"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Icona d\'aplicació"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Àudio per Bluetooth desconnectat"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Àudio per Bluetooth"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"No es poden transferir fitxers més grans de 4 GB"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Connecta el Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"El Bluetooth està activat en mode d\'avió"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"El Bluetooth s\'ha tornat a activar"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Pots canviar-ho en qualsevol moment a Configuració"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Canvi d\'estat automàtic del Bluetooth"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Hi ha un flux d\'àudio de <xliff:g id="STREAM_NAME">%1$s</xliff:g> disponible"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Connecta un dispositiu LE Audio per començar a escoltar"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Escolta el flux d\'àudio de <xliff:g id="STREAM_NAME">%1$s</xliff:g> al teu dispositiu <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Obre els fluxos d\'àudio disponibles"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Selecciona un flux d\'àudio per escoltar-lo al teu dispositiu <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Connecta"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"No s\'ha pogut connectar al flux d\'àudio de <xliff:g id="STREAM_NAME">%1$s</xliff:g> al teu dispositiu <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"El flux d\'àudio s\'ha desconnectat a causa de la baixa intensitat del senyal"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"A prop"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Flux desconegut"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"dispositius"</string>
 </resources>

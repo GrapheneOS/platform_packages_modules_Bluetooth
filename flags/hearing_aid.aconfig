@@ -2,8 +2,21 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "asha_omit_gatt_after_svc_changed"
+    name: "asha_retry_reconnect_when_in_set"
     namespace: "bluetooth"
-    description: "When Service Changed event was received, do not perform GATT operations on outdated handles"
-    bug: "419703276"
+    description: "When one of the hearing aids in set connects and the other fails, retry reconnect"
+    bug: "452898614"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "asha_connect_coc_after_audio_start"
+    namespace: "bluetooth"
+    description: "Report device as active before CoC is connected and connect CoC when audio starts"
+    bug: "502804745"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }

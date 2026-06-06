@@ -175,7 +175,7 @@ tPAN_RESULT PAN_SetRole(uint8_t role, std::string p_user_name, std::string p_nap
     p_desc = PAN_NAP_DEFAULT_DESCRIPTION;
 
     if (pan_cb.pan_nap_sdp_handle != 0) {
-      if (!get_legacy_stack_sdp_api()->handle.SDP_DeleteRecord(pan_cb.pan_nap_sdp_handle)) {
+      if (!get_legacy_stack_sdp_api()->SDP_DeleteRecord(pan_cb.pan_nap_sdp_handle)) {
         log::warn("Unable to delete SDP record handle:{}", pan_cb.pan_nap_sdp_handle);
       }
     }
@@ -187,7 +187,7 @@ tPAN_RESULT PAN_SetRole(uint8_t role, std::string p_user_name, std::string p_nap
   } else if (pan_cb.role & PAN_ROLE_NAP_SERVER) {
     /* If the NAP role is already active and now being cleared delete the record */
     if (pan_cb.pan_nap_sdp_handle != 0) {
-      if (!get_legacy_stack_sdp_api()->handle.SDP_DeleteRecord(pan_cb.pan_nap_sdp_handle)) {
+      if (!get_legacy_stack_sdp_api()->SDP_DeleteRecord(pan_cb.pan_nap_sdp_handle)) {
         log::warn("Unable to delete SDP record handle:{}", pan_cb.pan_nap_sdp_handle);
       }
       pan_cb.pan_nap_sdp_handle = 0;
@@ -205,7 +205,7 @@ tPAN_RESULT PAN_SetRole(uint8_t role, std::string p_user_name, std::string p_nap
     /* Registering for PANU service with SDP */
     p_desc = PAN_PANU_DEFAULT_DESCRIPTION;
     if (pan_cb.pan_user_sdp_handle != 0) {
-      if (!get_legacy_stack_sdp_api()->handle.SDP_DeleteRecord(pan_cb.pan_user_sdp_handle)) {
+      if (!get_legacy_stack_sdp_api()->SDP_DeleteRecord(pan_cb.pan_user_sdp_handle)) {
         log::warn("Unable to delete SDP record handle:{}", pan_cb.pan_user_sdp_handle);
       }
     }
@@ -217,7 +217,7 @@ tPAN_RESULT PAN_SetRole(uint8_t role, std::string p_user_name, std::string p_nap
   } else if (pan_cb.role & PAN_ROLE_CLIENT) {
     /* If the PANU role is already active and now being cleared delete the record */
     if (pan_cb.pan_user_sdp_handle != 0) {
-      if (get_legacy_stack_sdp_api()->handle.SDP_DeleteRecord(pan_cb.pan_user_sdp_handle)) {
+      if (get_legacy_stack_sdp_api()->SDP_DeleteRecord(pan_cb.pan_user_sdp_handle)) {
         log::warn("Unable to delete SDP record handle:{}", pan_cb.pan_user_sdp_handle);
       }
       pan_cb.pan_user_sdp_handle = 0;
@@ -441,7 +441,7 @@ tPAN_RESULT PAN_WriteBuf(uint16_t handle, const RawAddress& dst, const RawAddres
   }
 
   /* Check if it is broadcast or multicast packet */
-  if (dst.address[0] & 0x01) {
+  if (dst.IsMulticast()) {
     uint8_t* data = reinterpret_cast<uint8_t*>(p_buf) + sizeof(BT_HDR) + p_buf->offset;
     for (i = 0; i < MAX_PAN_CONNS; ++i) {
       if (pan_cb.pcb[i].con_state == PAN_STATE_CONNECTED) {
@@ -563,9 +563,7 @@ void PAN_Dumpsys(int fd) {
     LOG_DUMPSYS(fd, "    tx_packets:%-5lu tx_octets:%-8lu tx_errors:%-5lu tx_drops:%-5lu",
                 (unsigned long)pcb->write.packets, (unsigned long)pcb->write.octets,
                 (unsigned long)pcb->write.errors, (unsigned long)pcb->write.drops);
-    LOG_DUMPSYS(fd,
-                "    src_uuid:0x%04x[prev:0x%04x] dst_uuid:0x%04x[prev:0x%04x] "
-                "bad_pkts:%hu",
+    LOG_DUMPSYS(fd, "    src_uuid:0x%04x[prev:0x%04x] dst_uuid:0x%04x[prev:0x%04x] bad_pkts:%hu",
                 pcb->src_uuid, pcb->dst_uuid, pcb->prv_src_uuid, pcb->prv_dst_uuid,
                 pcb->bad_pkts_rcvd);
   }

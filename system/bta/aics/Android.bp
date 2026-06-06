@@ -16,10 +16,10 @@ cc_library {
     ],
     static_libs: [
         "bluetooth_constants-cpp",
-    ],
-    shared_libs: [
         "libbase",
         "libbluetooth_log",
+    ],
+    shared_libs: [
         "liblog",
     ],
     header_libs: ["aics_headers"],

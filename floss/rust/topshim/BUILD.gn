@@ -22,14 +22,19 @@ config("rust_topshim_config") {
 
 cxxbridge_header("btif_bridge_header") {
   sources = [
+    "src/btif.rs",
     "src/controller.rs",
     "src/metrics.rs",
+    "src/sysprop.rs",
     "src/profiles/a2dp.rs",
     "src/profiles/avrcp.rs",
     "src/profiles/csis.rs",
     "src/profiles/gatt.rs",
     "src/profiles/hfp.rs",
+    "src/profiles/hid_host.rs",
     "src/profiles/le_audio.rs",
+    "src/profiles/sdp.rs",
+    "src/profiles/socket.rs",
     "src/profiles/vc.rs",
   ]
   all_dependent_configs = [ ":rust_topshim_config" ]
@@ -38,14 +43,19 @@ cxxbridge_header("btif_bridge_header") {
 
 cxxbridge_cc("btif_bridge_code") {
   sources = [
+    "src/btif.rs",
     "src/controller.rs",
     "src/metrics.rs",
+    "src/sysprop.rs",
     "src/profiles/a2dp.rs",
     "src/profiles/avrcp.rs",
     "src/profiles/csis.rs",
     "src/profiles/gatt.rs",
     "src/profiles/hfp.rs",
+    "src/profiles/hid_host.rs",
     "src/profiles/le_audio.rs",
+    "src/profiles/sdp.rs",
+    "src/profiles/socket.rs",
     "src/profiles/vc.rs",
   ]
   deps = [
@@ -63,15 +73,19 @@ cxxbridge_cc("btif_bridge_code") {
 source_set("btif_cxx_bridge_code") {
   sources = [
     "btav/btav_shim.cc",
-    "btav_sink/btav_sink_shim.cc",
+    "btif/btif_shim.cc",
     "controller/controller_shim.cc",
     "csis/csis_shim.cc",
     "gatt/gatt_ble_advertiser_shim.cc",
     "gatt/gatt_ble_scanner_shim.cc",
     "gatt/gatt_shim.cc",
     "hfp/hfp_shim.cc",
+    "hh/hh_shim.cc",
     "le_audio/le_audio_shim.cc",
     "metrics/metrics_shim.cc",
+    "sdp/sdp_shim.cc",
+    "socket/socket_shim.cc",
+    "sysprop/sysprop_shim.cc",
     "vc/vc_shim.cc",
   ]
 

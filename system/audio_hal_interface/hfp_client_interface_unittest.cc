@@ -33,23 +33,38 @@ using testing::Test;
 
 using bluetooth::audio::hfp::HfpClientInterface;
 
+namespace {
 bool sink_client_read_called = false;
 bool source_client_write_called = false;
+bool stream_started_called = false;
+bool stream_suspended_called = false;
+bluetooth::audio::aidl::BluetoothAudioCtrlAck stream_started_ack;
+bool update_audio_config_called = false;
+bool start_session_called = false;
+bool end_session_called = false;
+}  // namespace
 
 namespace bluetooth::audio {
+namespace {
+BluetoothAudioHalTransport hal_transport_ = BluetoothAudioHalTransport::AIDL;
+BluetoothAudioHalVersion hal_version_ = BluetoothAudioHalVersion::VERSION_AIDL_V4;
+}  // namespace
+
 const BluetoothAudioHalVersion BluetoothAudioHalVersion::VERSION_AIDL_V4 =
         BluetoothAudioHalVersion(BluetoothAudioHalTransport::AIDL, 4, 0);
 
 BluetoothAudioHalTransport HalVersionManager::GetHalTransport() {
-  return BluetoothAudioHalTransport::AIDL;
+  return bluetooth::audio::hal_transport_;
 }
 BluetoothAudioHalVersion HalVersionManager::GetHalVersion() {
-  return BluetoothAudioHalVersion::VERSION_AIDL_V4;
+  return bluetooth::audio::hal_version_;
 }
 
 namespace aidl {
-BluetoothAudioClientInterface::BluetoothAudioClientInterface(IBluetoothTransportInstance* instance)
-    : provider_(nullptr),
+BluetoothAudioClientInterface::BluetoothAudioClientInterface(
+        IBluetoothTransportInstance* instance, common::MessageLoopThread* message_loop)
+    : death_handler_thread_(message_loop),
+      provider_(nullptr),
       provider_factory_(nullptr),
       session_started_(false),
       data_mq_(nullptr),
@@ -57,8 +72,8 @@ BluetoothAudioClientInterface::BluetoothAudioClientInterface(IBluetoothTransport
       latency_modes_({LatencyMode::FREE}) {}
 
 BluetoothAudioSinkClientInterface::BluetoothAudioSinkClientInterface(
-        IBluetoothSinkTransportInstance* sink)
-    : BluetoothAudioClientInterface{sink}, sink_(sink) {}
+        IBluetoothSinkTransportInstance* sink, common::MessageLoopThread* message_loop)
+    : BluetoothAudioClientInterface{sink, message_loop}, sink_(sink) {}
 BluetoothAudioSinkClientInterface::~BluetoothAudioSinkClientInterface() {}
 
 size_t BluetoothAudioSinkClientInterface::ReadAudioData(uint8_t* /*p_buf*/, uint32_t len) {
@@ -67,8 +82,8 @@ size_t BluetoothAudioSinkClientInterface::ReadAudioData(uint8_t* /*p_buf*/, uint
 }
 
 BluetoothAudioSourceClientInterface::BluetoothAudioSourceClientInterface(
-        IBluetoothSourceTransportInstance* source)
-    : BluetoothAudioClientInterface{source}, source_(source) {}
+        IBluetoothSourceTransportInstance* source, common::MessageLoopThread* message_loop)
+    : BluetoothAudioClientInterface{source, message_loop}, source_(source) {}
 BluetoothAudioSourceClientInterface::~BluetoothAudioSourceClientInterface() {}
 
 size_t BluetoothAudioSourceClientInterface::WriteAudioData(const uint8_t* /*p_buf*/, uint32_t len) {
@@ -86,16 +101,28 @@ bool BluetoothAudioClientInterface::SetAllowedLatencyModes(
 void BluetoothAudioClientInterface::FlushAudioData() {}
 
 bool BluetoothAudioClientInterface::UpdateAudioConfig(const AudioConfiguration& /*audio_config*/) {
-  return false;
+  update_audio_config_called = true;
+  return true;
 }
 
-int BluetoothAudioClientInterface::StartSession() { return -EINVAL; }
+int BluetoothAudioClientInterface::StartSession() {
+  start_session_called = true;
+  return 0;
+}
 
-void BluetoothAudioClientInterface::StreamStarted(const BluetoothAudioCtrlAck& /*ack*/) {}
+void BluetoothAudioClientInterface::StreamStarted(const BluetoothAudioCtrlAck& ack) {
+  stream_started_called = true;
+  stream_started_ack = ack;
+}
 
-int BluetoothAudioClientInterface::EndSession() { return -EINVAL; }
+int BluetoothAudioClientInterface::EndSession() {
+  end_session_called = true;
+  return 0;
+}
 
-void BluetoothAudioClientInterface::StreamSuspended(const BluetoothAudioCtrlAck& /*ack*/) {}
+void BluetoothAudioClientInterface::StreamSuspended(const BluetoothAudioCtrlAck& /*ack*/) {
+  stream_suspended_called = true;
+}
 
 std::vector<AudioCapabilities> BluetoothAudioClientInterface::GetAudioCapabilities(
         SessionType /*session_type*/) {
@@ -129,6 +156,8 @@ namespace hfp {
 
 static bool encoding_transport_is_stream_active_ret;
 static bool decoding_transport_is_stream_active_ret;
+static uint8_t hfp_encoding_transport_pending_cmd = HFP_CTRL_CMD_NONE;
+static uint8_t hfp_decoding_transport_pending_cmd = HFP_CTRL_CMD_NONE;
 
 HfpTransport::HfpTransport() {}
 BluetoothAudioCtrlAck HfpTransport::StartRequest() {
@@ -177,8 +206,10 @@ void HfpDecodingTransport::SourceMetadataChanged(const source_metadata_v7_t& /*s
 void HfpDecodingTransport::SinkMetadataChanged(const sink_metadata_v7_t& /*sink_metadata*/) {}
 void HfpDecodingTransport::ResetPresentationPosition() {}
 void HfpDecodingTransport::LogBytesWritten(size_t /*bytes_written*/) {}
-uint8_t HfpDecodingTransport::GetPendingCmd() const { return HFP_CTRL_CMD_NONE; }
-void HfpDecodingTransport::ResetPendingCmd() {}
+uint8_t HfpDecodingTransport::GetPendingCmd() const { return hfp_decoding_transport_pending_cmd; }
+void HfpDecodingTransport::ResetPendingCmd() {
+  hfp_decoding_transport_pending_cmd = HFP_CTRL_CMD_NONE;
+}
 void HfpDecodingTransport::StopRequest() {}
 bool HfpDecodingTransport::IsStreamActive() { return decoding_transport_is_stream_active_ret; }
 
@@ -203,8 +234,10 @@ void HfpEncodingTransport::SourceMetadataChanged(const source_metadata_v7_t& /*s
 void HfpEncodingTransport::SinkMetadataChanged(const sink_metadata_v7_t& /*sink_metadata*/) {}
 void HfpEncodingTransport::ResetPresentationPosition() {}
 void HfpEncodingTransport::LogBytesRead(size_t /*bytes_written*/) {}
-uint8_t HfpEncodingTransport::GetPendingCmd() const { return HFP_CTRL_CMD_NONE; }
-void HfpEncodingTransport::ResetPendingCmd() {}
+uint8_t HfpEncodingTransport::GetPendingCmd() const { return hfp_encoding_transport_pending_cmd; }
+void HfpEncodingTransport::ResetPendingCmd() {
+  hfp_encoding_transport_pending_cmd = HFP_CTRL_CMD_NONE;
+}
 bool HfpEncodingTransport::IsStreamActive() { return encoding_transport_is_stream_active_ret; }
 
 }  // namespace hfp
@@ -226,15 +259,27 @@ static void init_message_loop_thread() {
     bluetooth::log::warn("Unable to set real time scheduling");
   }
 
-  if (!com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
+  if (!com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
     if (message_loop_thread.message_loop() == nullptr) {
       FAIL() << "unable to get message loop.";
     }
   }
 }
 
-static void cleanup_message_loop_thread() {
-  message_loop_thread.ShutDown();
+static void cleanup_message_loop_thread() { message_loop_thread.ShutDown(); }
+
+void SetHalVersion(bluetooth::audio::BluetoothAudioHalTransport transport, int major, int minor) {
+  bluetooth::audio::hal_transport_ = transport;
+  bluetooth::audio::hal_version_ =
+          bluetooth::audio::BluetoothAudioHalVersion(transport, major, minor);
+}
+
+void SetEncodingPendingCmd(uint8_t cmd) {
+  bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd = cmd;
+}
+
+void SetDecodingPendingCmd(uint8_t cmd) {
+  bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd = cmd;
 }
 
 class HfpClientInterfaceTest : public Test {
@@ -243,8 +288,16 @@ protected:
     init_message_loop_thread();
     sink_client_read_called = false;
     source_client_write_called = false;
+    stream_started_called = false;
+    stream_suspended_called = false;
+    update_audio_config_called = false;
+    start_session_called = false;
+    end_session_called = false;
     bluetooth::audio::aidl::hfp::encoding_transport_is_stream_active_ret = true;
     bluetooth::audio::aidl::hfp::decoding_transport_is_stream_active_ret = true;
+    SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+    SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+    SetHalVersion(bluetooth::audio::BluetoothAudioHalTransport::AIDL, 4, 0);
   }
 
   virtual void TearDown() override { cleanup_message_loop_thread(); }
@@ -309,4 +362,441 @@ TEST_F(HfpClientInterfaceTest, InitDecodeInterfaceAndWriteWhenStreamInactive) {
 
   HfpClientInterface::Get()->ReleaseDecode(decode_);
 }
+
+TEST_F(HfpClientInterfaceTest, GetEncodeTwice) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+  ASSERT_EQ(nullptr, HfpClientInterface::Get()->GetEncode(&message_loop_thread));
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, ReleaseWrongEncode) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+  auto fake_encode = new HfpClientInterface::Encode();
+  ASSERT_FALSE(HfpClientInterface::Get()->ReleaseEncode(fake_encode));
+  delete fake_encode;
+  ASSERT_TRUE(HfpClientInterface::Get()->ReleaseEncode(encode_));
+}
+
+TEST_F(HfpClientInterfaceTest, GetDecodeTwice) {
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+  ASSERT_EQ(nullptr, HfpClientInterface::Get()->GetDecode(&message_loop_thread));
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, ReleaseWrongDecode) {
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+  auto fake_decode = new HfpClientInterface::Decode();
+  ASSERT_FALSE(HfpClientInterface::Get()->ReleaseDecode(fake_decode));
+  delete fake_decode;
+  ASSERT_TRUE(HfpClientInterface::Get()->ReleaseDecode(decode_));
+}
+
+TEST_F(HfpClientInterfaceTest, GetOffloadTwice) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+  ASSERT_EQ(nullptr, HfpClientInterface::Get()->GetOffload(&message_loop_thread));
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, ReleaseWrongOffload) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+  auto fake_offload = new HfpClientInterface::Offload();
+  ASSERT_FALSE(HfpClientInterface::Get()->ReleaseOffload(fake_offload));
+  delete fake_offload;
+  ASSERT_TRUE(HfpClientInterface::Get()->ReleaseOffload(offload_));
+}
+
+TEST_F(HfpClientInterfaceTest, EncodeStartSession) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+
+  encode_->StartSession();
+  ASSERT_TRUE(update_audio_config_called);
+  ASSERT_TRUE(start_session_called);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, EncodeStopSession) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+
+  encode_->StopSession();
+  ASSERT_TRUE(end_session_called);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, EncodeUpdateAudioConfigToHalPcm) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+
+  ::hfp::pcm_config pcm_config = {.sample_rate_hz = 16000};
+  encode_->UpdateAudioConfigToHal(pcm_config);
+  ASSERT_TRUE(update_audio_config_called);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, EncodeUpdateAudioConfigToHalOffload) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+
+  ::hfp::offload_config offload_config = {};
+  encode_->UpdateAudioConfigToHal(offload_config);
+  // Should do nothing and log a warning.
+  ASSERT_FALSE(update_audio_config_called);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, EncodeConfirmStreamingRequest) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_NONE
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+  encode_->ConfirmStreamingRequest();
+  ASSERT_FALSE(stream_started_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_START
+  stream_started_called = false;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+  encode_->ConfirmStreamingRequest();
+  ASSERT_TRUE(stream_started_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, EncodeCancelStreamingRequest) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_START
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+  encode_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_started_called);
+  ASSERT_EQ(stream_started_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::FAILURE);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_NONE
+  stream_started_called = false;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+  encode_->CancelStreamingRequest();
+  ASSERT_FALSE(stream_suspended_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND
+  stream_suspended_called = false;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  encode_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeStartSession) {
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+
+  decode_->StartSession();
+  ASSERT_TRUE(update_audio_config_called);
+  ASSERT_TRUE(start_session_called);
+
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeStopSession) {
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+
+  decode_->StopSession();
+  ASSERT_TRUE(end_session_called);
+
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeStartSessionUsesDecodeTransport) {
+  // Get both encode and decode interfaces to ensure both transport instances are active.
+  HfpClientInterface::Encode* encode = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode);
+  HfpClientInterface::Decode* decode = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode);
+
+  // Set a pending command on both transports to verify the correct one is used.
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+  SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+
+  // When starting a decode session, it should reset the pending command on the
+  // decode transport. The bug was that it incorrectly used the encode transport.
+  decode->StartSession();
+  ASSERT_TRUE(start_session_called);
+
+  // Verify that the decode transport's command was reset, and the encode's was
+  // not.
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode);
+  HfpClientInterface::Get()->ReleaseDecode(decode);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeUpdateAudioConfigToHalPcm) {
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+
+  ::hfp::pcm_config pcm_config = {.sample_rate_hz = 16000};
+  decode_->UpdateAudioConfigToHal(pcm_config);
+  ASSERT_TRUE(update_audio_config_called);
+
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeUpdateAudioConfigToHalOffload) {
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+
+  ::hfp::offload_config offload_config = {};
+  decode_->UpdateAudioConfigToHal(offload_config);
+  // Should do nothing and log a warning.
+  ASSERT_FALSE(update_audio_config_called);
+
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeConfirmStreamingRequest) {
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_NONE
+  SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+  decode_->ConfirmStreamingRequest();
+  ASSERT_FALSE(stream_started_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_START
+  stream_started_called = false;
+  SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+  decode_->ConfirmStreamingRequest();
+  ASSERT_TRUE(stream_started_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeCancelStreamingRequest) {
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_START
+  SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+  decode_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_started_called);
+  ASSERT_EQ(stream_started_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::FAILURE);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_NONE
+  stream_started_called = false;
+  SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+  decode_->CancelStreamingRequest();
+  ASSERT_FALSE(stream_suspended_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND
+  stream_suspended_called = false;
+  SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  decode_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadStartSession) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  offload_->StartSession();
+  ASSERT_TRUE(update_audio_config_called);
+  ASSERT_TRUE(start_session_called);
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadStopSession) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  offload_->StopSession();
+  ASSERT_TRUE(end_session_called);
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadUpdateAudioConfigToHalOffload) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  ::hfp::offload_config offload_config = {};
+  offload_->UpdateAudioConfigToHal(offload_config);
+  ASSERT_TRUE(update_audio_config_called);
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadUpdateAudioConfigToHalPcm) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  ::hfp::pcm_config pcm_config = {};
+  offload_->UpdateAudioConfigToHal(pcm_config);
+  // Should do nothing and log a warning.
+  ASSERT_FALSE(update_audio_config_called);
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadConfirmStreamingRequest) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_START
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+  offload_->ConfirmStreamingRequest();
+  ASSERT_TRUE(stream_started_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_NONE
+  stream_started_called = false;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+  offload_->ConfirmStreamingRequest();
+  ASSERT_FALSE(stream_started_called);
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadCancelStreamingRequest) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_START
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_START);
+  offload_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_started_called);
+  ASSERT_EQ(stream_started_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::FAILURE);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_NONE
+  stream_started_called = false;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+  offload_->CancelStreamingRequest();
+  ASSERT_FALSE(stream_suspended_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND
+  stream_suspended_called = false;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  offload_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadGetHfpScoConfig) {
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  auto config = offload_->GetHfpScoConfig();
+  ASSERT_TRUE(config.empty());
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, GetInterfacesWithUnsupportedHalVersion) {
+  SetHalVersion(bluetooth::audio::BluetoothAudioHalTransport::AIDL, 3, 0);
+  ASSERT_EQ(nullptr, HfpClientInterface::Get());
+}
+
+TEST_F(HfpClientInterfaceTest, UnsupportedHalVersion) {
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  // Set an unsupported version
+  SetHalVersion(bluetooth::audio::BluetoothAudioHalTransport::AIDL, 3, 0);
+
+  // Test Encode methods
+  uint8_t data[10] = {1};
+  encode_->StartSession();
+  ASSERT_FALSE(start_session_called);
+  encode_->StopSession();
+  ASSERT_FALSE(end_session_called);
+  ASSERT_EQ(0u, encode_->Read(data, 10));
+  ::hfp::pcm_config pcm_config = {};
+  encode_->UpdateAudioConfigToHal(pcm_config);
+  ASSERT_FALSE(update_audio_config_called);
+
+  // Test Decode methods
+  decode_->StartSession();
+  ASSERT_FALSE(start_session_called);
+  decode_->StopSession();
+  ASSERT_FALSE(end_session_called);
+  ASSERT_EQ(0u, decode_->Write(data, 10));
+  decode_->UpdateAudioConfigToHal(pcm_config);
+  ASSERT_FALSE(update_audio_config_called);
+
+  // Test Offload methods
+  offload_->StartSession();
+  ASSERT_FALSE(start_session_called);
+  offload_->StopSession();
+  ASSERT_FALSE(end_session_called);
+  ::hfp::offload_config offload_config = {};
+  offload_->UpdateAudioConfigToHal(offload_config);
+  ASSERT_FALSE(update_audio_config_called);
+
+  // Restore supported version for cleanup
+  SetHalVersion(bluetooth::audio::BluetoothAudioHalTransport::AIDL, 4, 0);
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
 }  // namespace

@@ -20,6 +20,7 @@
 #include "le_audio_software_hidl.h"
 
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 
 namespace bluetooth {
 namespace audio {
@@ -31,8 +32,8 @@ using ::android::hardware::bluetooth::audio::V2_0::ChannelMode;
 using ::bluetooth::audio::hidl::SampleRate_2_1;
 using ::bluetooth::audio::hidl::SessionType;
 using ::bluetooth::audio::hidl::SessionType_2_1;
-
-using ::bluetooth::audio::le_audio::StartRequestState;
+using ::bluetooth::audio::le_audio::BluetoothRequest;
+using ::bluetooth::audio::le_audio::BluetoothRequestState;
 using ::bluetooth::le_audio::DsaMode;
 
 /**
@@ -99,31 +100,36 @@ LeAudioTransport::LeAudioTransport(void (*flush)(void), StreamCallbacks stream_c
       total_bytes_processed_(0),
       data_position_({}),
       pcm_config_(std::move(pcm_config)),
-      start_request_state_(StartRequestState::IDLE) {}
+      start_request_state_(BluetoothRequestState::IDLE) {}
 
 BluetoothAudioCtrlAck LeAudioTransport::StartRequest() {
-  SetStartRequestState(StartRequestState::PENDING_BEFORE_RESUME);
+  SetBluetoothRequestState(BluetoothRequest::RESUME, BluetoothRequestState::PENDING_BEFORE_REQUEST);
   if (stream_cb_.on_resume_(true)) {
     std::lock_guard<std::mutex> guard(start_request_state_mutex_);
-    if (start_request_state_ == StartRequestState::CONFIRMED) {
+    if (start_request_state_ == BluetoothRequestState::CONFIRMED) {
       log::info("Start completed.");
-      SetStartRequestState(StartRequestState::IDLE);
+      SetBluetoothRequestStateUnsafe(BluetoothRequest::RESUME, BluetoothRequestState::IDLE);
       return BluetoothAudioCtrlAck::SUCCESS_FINISHED;
     }
 
-    if (start_request_state_ == StartRequestState::CANCELED) {
+    if (start_request_state_ == BluetoothRequestState::CANCELED) {
       log::info("Start request failed.");
-      SetStartRequestState(StartRequestState::IDLE);
+      SetBluetoothRequestStateUnsafe(BluetoothRequest::RESUME, BluetoothRequestState::IDLE);
       return BluetoothAudioCtrlAck::FAILURE;
     }
 
     log::info("Start pending.");
-    SetStartRequestState(StartRequestState::PENDING_AFTER_RESUME);
+    SetBluetoothRequestStateUnsafe(BluetoothRequest::RESUME,
+                                   BluetoothRequestState::PENDING_AFTER_REQUEST);
     return BluetoothAudioCtrlAck::PENDING;
   }
 
   log::error("Start request failed.");
-  SetStartRequestState(StartRequestState::IDLE);
+  if (com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix()) {
+    SetBluetoothRequestState(BluetoothRequest::RESUME, BluetoothRequestState::IDLE);
+  } else {
+    SetBluetoothRequestStateUnsafe(BluetoothRequest::RESUME, BluetoothRequestState::IDLE);
+  }
   return BluetoothAudioCtrlAck::FAILURE;
 }
 
@@ -187,7 +193,11 @@ void LeAudioTransport::MetadataChanged(const source_metadata_t& source_metadata)
   const source_metadata_v7_t source_metadata_v7 = {.track_count = tracks_vec.size(),
                                                    .tracks = tracks_vec.data()};
 
-  stream_cb_.on_metadata_update_(source_metadata_v7, DsaMode::DISABLED);
+  if (stream_cb_.on_metadata_update_) {
+    stream_cb_.on_metadata_update_(source_metadata_v7, DsaMode::DISABLED);
+  } else {
+    log::warn("on_metadata_update_ is not set");
+  }
 }
 
 void LeAudioTransport::ResetPresentationPosition() {
@@ -221,25 +231,91 @@ void LeAudioTransport::LeAudioSetSelectedHalPcmConfig(uint32_t sample_rate_hz, u
 }
 
 bool LeAudioTransport::IsRequestCompletedAfterUpdate(
-        const std::function<std::pair<StartRequestState, bool>(StartRequestState)>& lambda) {
-  std::lock_guard<std::mutex> guard(start_request_state_mutex_);
-  auto result = lambda(start_request_state_);
-  auto new_state = std::get<0>(result);
-  if (new_state != start_request_state_) {
-    start_request_state_ = new_state;
+        const std::function<std::pair<BluetoothRequestState, bool>(BluetoothRequestState)>& lambda,
+        BluetoothRequest request) {
+  std::pair<BluetoothRequestState, bool> result = {};
+  BluetoothRequestState new_state = BluetoothRequestState::IDLE;
+
+  switch (request) {
+    case BluetoothRequest::RESUME: {
+      std::lock_guard<std::mutex> guard(start_request_state_mutex_);
+      result = lambda(start_request_state_);
+      new_state = std::get<0>(result);
+      if (new_state != start_request_state_) {
+        start_request_state_ = new_state;
+      }
+    } break;
   }
 
   auto ret = std::get<1>(result);
-  log::verbose("new state: {}, return: {}", static_cast<int>(start_request_state_.load()), ret);
+  log::verbose("new state: {}, return {}", new_state, ret);
+
   return ret;
 }
 
-StartRequestState LeAudioTransport::GetStartRequestState(void) { return start_request_state_; }
-void LeAudioTransport::ClearStartRequestState(void) {
-  start_request_state_ = StartRequestState::IDLE;
+BluetoothRequestState LeAudioTransport::GetBluetoothRequestState(BluetoothRequest request) {
+  if (!com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix()) {
+    return GetBluetoothRequestStateUnsafe(request);
+  }
+  switch (request) {
+    case BluetoothRequest::RESUME: {
+      std::lock_guard<std::mutex> guard(start_request_state_mutex_);
+      return start_request_state_;
+    } break;
+  }
 }
-void LeAudioTransport::SetStartRequestState(StartRequestState state) {
-  start_request_state_ = state;
+
+BluetoothRequestState LeAudioTransport::GetBluetoothRequestStateUnsafe(BluetoothRequest request) {
+  switch (request) {
+    case BluetoothRequest::RESUME: {
+      return start_request_state_;
+    } break;
+  }
+}
+
+void LeAudioTransport::ClearBluetoothRequestState(BluetoothRequest request) {
+  if (!com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix()) {
+    ClearBluetoothRequestStateUnsafe(request);
+    return;
+  }
+  switch (request) {
+    case BluetoothRequest::RESUME: {
+      std::lock_guard<std::mutex> guard(start_request_state_mutex_);
+      start_request_state_ = BluetoothRequestState::IDLE;
+    } break;
+  }
+}
+
+void LeAudioTransport::ClearBluetoothRequestStateUnsafe(BluetoothRequest request) {
+  switch (request) {
+    case BluetoothRequest::RESUME: {
+      start_request_state_ = BluetoothRequestState::IDLE;
+    } break;
+  }
+}
+
+void LeAudioTransport::SetBluetoothRequestState(BluetoothRequest request,
+                                                BluetoothRequestState state) {
+  if (!com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix()) {
+    SetBluetoothRequestStateUnsafe(request, state);
+    return;
+  }
+
+  switch (request) {
+    case BluetoothRequest::RESUME: {
+      std::lock_guard<std::mutex> guard(start_request_state_mutex_);
+      start_request_state_ = state;
+    } break;
+  }
+}
+
+void LeAudioTransport::SetBluetoothRequestStateUnsafe(BluetoothRequest request,
+                                                      BluetoothRequestState state) {
+  switch (request) {
+    case BluetoothRequest::RESUME: {
+      start_request_state_ = state;
+    } break;
+  }
 }
 
 void flush_sink() {
@@ -300,16 +376,24 @@ void LeAudioSinkTransport::LeAudioSetSelectedHalPcmConfig(uint32_t sample_rate_h
 }
 
 bool LeAudioSinkTransport::IsRequestCompletedAfterUpdate(
-        const std::function<std::pair<StartRequestState, bool>(StartRequestState)>& lambda) {
-  return transport_->IsRequestCompletedAfterUpdate(lambda);
+        const std::function<std::pair<BluetoothRequestState, bool>(BluetoothRequestState)>& lambda,
+        BluetoothRequest request) {
+  return transport_->IsRequestCompletedAfterUpdate(lambda, request);
 }
 
-StartRequestState LeAudioSinkTransport::GetStartRequestState(void) {
-  return transport_->GetStartRequestState();
+BluetoothRequestState LeAudioSinkTransport::GetBluetoothRequestState(BluetoothRequest request) {
+  return transport_->GetBluetoothRequestState(request);
 }
-void LeAudioSinkTransport::ClearStartRequestState(void) { transport_->ClearStartRequestState(); }
-void LeAudioSinkTransport::SetStartRequestState(StartRequestState state) {
-  transport_->SetStartRequestState(state);
+void LeAudioSinkTransport::ClearBluetoothRequestState(BluetoothRequest request) {
+  transport_->ClearBluetoothRequestState(request);
+}
+void LeAudioSinkTransport::SetBluetoothRequestState(BluetoothRequest request,
+                                                    BluetoothRequestState state) {
+  transport_->SetBluetoothRequestState(request, state);
+}
+void LeAudioSinkTransport::SetBluetoothRequestStateUnsafe(BluetoothRequest request,
+                                                          BluetoothRequestState state) {
+  transport_->SetBluetoothRequestStateUnsafe(request, state);
 }
 
 void flush_source() {
@@ -374,15 +458,24 @@ void LeAudioSourceTransport::LeAudioSetSelectedHalPcmConfig(uint32_t sample_rate
 }
 
 bool LeAudioSourceTransport::IsRequestCompletedAfterUpdate(
-        const std::function<std::pair<StartRequestState, bool>(StartRequestState)>& lambda) {
-  return transport_->IsRequestCompletedAfterUpdate(lambda);
+        const std::function<std::pair<BluetoothRequestState, bool>(BluetoothRequestState)>& lambda,
+        BluetoothRequest request) {
+  return transport_->IsRequestCompletedAfterUpdate(lambda, request);
 }
-StartRequestState LeAudioSourceTransport::GetStartRequestState(void) {
-  return transport_->GetStartRequestState();
+
+BluetoothRequestState LeAudioSourceTransport::GetBluetoothRequestState(BluetoothRequest request) {
+  return transport_->GetBluetoothRequestState(request);
 }
-void LeAudioSourceTransport::ClearStartRequestState(void) { transport_->ClearStartRequestState(); }
-void LeAudioSourceTransport::SetStartRequestState(StartRequestState state) {
-  transport_->SetStartRequestState(state);
+void LeAudioSourceTransport::ClearBluetoothRequestState(BluetoothRequest request) {
+  transport_->ClearBluetoothRequestState(request);
+}
+void LeAudioSourceTransport::SetBluetoothRequestState(BluetoothRequest request,
+                                                      BluetoothRequestState state) {
+  transport_->SetBluetoothRequestState(request, state);
+}
+void LeAudioSourceTransport::SetBluetoothRequestStateUnsafe(BluetoothRequest request,
+                                                            BluetoothRequestState state) {
+  transport_->SetBluetoothRequestStateUnsafe(request, state);
 }
 }  // namespace le_audio
 }  // namespace hidl

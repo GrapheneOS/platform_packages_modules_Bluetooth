@@ -27,9 +27,7 @@
 using bluetooth::Uuid;
 
 TEST(BtifStorageTest, test_uuid_split_multiple) {
-  const char* s1 =
-          "e39c6285-867f-4b1d-9db0-35fbd9aebf22 "
-          "e39c6285-867f-4b1d-9db0-35fbd9aebf23";
+  const char* s1 = "e39c6285-867f-4b1d-9db0-35fbd9aebf22 e39c6285-867f-4b1d-9db0-35fbd9aebf23";
   const uint8_t u1[] = {0xe3, 0x9c, 0x62, 0x85, 0x86, 0x7f, 0x4b, 0x1d,
                         0x9d, 0xb0, 0x35, 0xfb, 0xd9, 0xae, 0xbf, 0x22};
   const uint8_t u2[] = {0xe3, 0x9c, 0x62, 0x85, 0x86, 0x7f, 0x4b, 0x1d,
@@ -43,25 +41,9 @@ TEST(BtifStorageTest, test_uuid_split_multiple) {
 }
 
 TEST(BtifStorageTest, test_uuid_split_partial) {
-  const char* s1 =
-          "e39c6285-867f-4b1d-9db0-35fbd9aebf22 "
-          "e39c6285-867f-4b1d-9db0-35fbd9aebf23";
+  const char* s1 = "e39c6285-867f-4b1d-9db0-35fbd9aebf22 e39c6285-867f-4b1d-9db0-35fbd9aebf23";
 
   Uuid uuids[2];
   size_t num_uuids = btif_split_uuids_string(s1, uuids, 1);
   EXPECT_EQ(num_uuids, 1u);
-}
-
-RawAddress kRawAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
-
-TEST(BtifStorageTest, test_btif_storage_reset_irk) {
-  if (com::android::bluetooth::flags::btsec_cycle_irks()) {
-    btif_storage_add_bonded_device(&kRawAddress, SAMPLE_LTK, 0, 0);
-
-    ASSERT_EQ(0, get_func_call_count("BTA_DmBleResetId"));
-
-    btif_storage_remove_bonded_device(&kRawAddress);
-
-    ASSERT_EQ(1, get_func_call_count("BTA_DmBleResetId"));
-  }
 }

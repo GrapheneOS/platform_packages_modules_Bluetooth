@@ -18,6 +18,7 @@
 #include "btif_sock_l2cap.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <sys/ioctl.h>
@@ -36,9 +37,9 @@
 #include "btif/include/btif_sock_thread.h"
 #include "btif/include/btif_sock_util.h"
 #include "btif/include/btif_uid.h"
+#include "btif_status.h"
 #include "common/time_util.h"
 #include "gd/os/rand.h"
-#include "include/hardware/bluetooth.h"
 #include "internal_include/bt_target.h"
 #include "lpp/lpp_offload_interface.h"
 #include "main/shim/entry.h"
@@ -47,6 +48,7 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/l2cdefs.h"
+#include "stack/l2cap/l2c_int.h"
 
 using namespace bluetooth;
 
@@ -85,19 +87,19 @@ typedef struct l2cap_socket {
   int64_t tx_bytes;
   // Cumulative number of bytes received on this socket
   int64_t rx_bytes;
-  uint16_t local_cid;   // The local CID
-  uint16_t remote_cid;  // The remote CID
-  Uuid conn_uuid;       // The connection uuid
-  uint64_t socket_id;   // Socket ID in connected state
-  btsock_data_path_t data_path;  // socket data path
-  char socket_name[128];         // descriptive socket name
-  uint64_t hub_id;               // ID of the hub to which the end point belongs
-  uint64_t endpoint_id;          // ID of the hub end point
-  bool is_accepting;             // is app accepting on server socket?
+  uint16_t local_cid;                 // The local CID
+  uint16_t remote_cid;                // The remote CID
+  uint64_t socket_id;                 // Socket ID in connected state
+  btsock_data_path_t data_path;       // socket data path
+  char socket_name[128];              // descriptive socket name
+  uint64_t hub_id;                    // ID of the hub to which the end point belongs
+  uint64_t endpoint_id;               // ID of the hub end point
+  bool is_accepting;                  // is app accepting on server socket?
   uint64_t connection_start_time_ms;  // Timestamp when the connection state started
+  uint8_t lecoc_fixed_psm_slots;      // Range of LE PSM channels at the end of valid PSM range
 } l2cap_socket;
 
-static void btsock_l2cap_server_listen(l2cap_socket* sock);
+static void btsock_l2cap_server_listen(l2cap_socket* sock, bool is_assigned_psm);
 static uint64_t btif_l2cap_sock_generate_socket_id();
 static void on_cl_l2cap_psm_connect_offload_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock);
 static void on_srv_l2cap_psm_connect_offload_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock);
@@ -227,20 +229,6 @@ static l2cap_socket* btsock_l2cap_find_by_id_l(uint32_t id) {
   return sock;
 }
 
-/* only call with std::mutex taken */
-static l2cap_socket* btsock_l2cap_find_by_conn_uuid_l(Uuid& conn_uuid) {
-  l2cap_socket* sock = socks;
-
-  while (sock) {
-    if (sock->conn_uuid == conn_uuid) {
-      return sock;
-    }
-    sock = sock->next;
-  }
-
-  return nullptr;
-}
-
 static void btsock_l2cap_free_l(l2cap_socket* sock, btsock_error_code_t error_code) {
   uint8_t* buf;
   l2cap_socket* t = socks;
@@ -356,7 +344,6 @@ static l2cap_socket* btsock_l2cap_alloc_l(const char* name, const RawAddress* ad
   sock->handle = 0;
   sock->server_psm_sent = false;
   sock->app_uid = -1;
-  sock->conn_uuid = Uuid::kEmpty;
   sock->socket_id = 0;
   sock->data_path = BTSOCK_DATA_PATH_NO_OFFLOAD;
   sock->hub_id = 0;
@@ -410,21 +397,21 @@ fail_sockpair:
   return NULL;
 }
 
-bt_status_t btsock_l2cap_init(int handle, uid_set_t* set) {
+BtStatus btsock_l2cap_init(int handle, uid_set_t* set) {
   std::unique_lock<std::mutex> lock(state_lock);
   pth = handle;
   socks = NULL;
   uid_set = set;
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t btsock_l2cap_cleanup() {
+BtStatus btsock_l2cap_cleanup() {
   std::unique_lock<std::mutex> lock(state_lock);
   pth = -1;
   while (socks) {
     btsock_l2cap_free_l(socks, BTSOCK_ERROR_NONE);
   }
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
 static inline bool send_app_psm_or_chan_l(l2cap_socket* sock) {
@@ -443,42 +430,23 @@ static bool send_app_err_code(l2cap_socket* sock, tBTA_JV_L2CAP_REASON code) {
   return sock_send_all(sock->our_fd, (const uint8_t*)&code, sizeof(code)) == sizeof(code);
 }
 
-static uint64_t uuid_lsb(const Uuid& uuid) {
-  uint64_t lsb = 0;
-
-  auto uu = uuid.To128BitBE();
-  for (int i = 8; i <= 15; i++) {
-    lsb <<= 8;
-    lsb |= uu[i];
-  }
-
-  return lsb;
-}
-
-static uint64_t uuid_msb(const Uuid& uuid) {
-  uint64_t msb = 0;
-
-  auto uu = uuid.To128BitBE();
-  for (int i = 0; i <= 7; i++) {
-    msb <<= 8;
-    msb |= uu[i];
-  }
-
-  return msb;
-}
-
 static bool send_app_connect_signal(int fd, const RawAddress* addr, int channel, int status,
                                     int send_fd, uint16_t rx_mtu, uint16_t tx_mtu,
-                                    const Uuid& conn_uuid, uint64_t socket_id) {
+                                    uint64_t socket_id) {
   sock_connect_signal_t cs;
   cs.size = sizeof(cs);
-  cs.bd_addr = *addr;
+  RawAddress pseudo_addr =
+          get_btm_client_interface().peer.BTM_GetConnectedTransportAddress(*addr).first;
+  if (pseudo_addr != RawAddress::kEmpty) {
+    cs.bd_addr = pseudo_addr;
+  } else {
+    log::info("BTM_GetConnectedTransportAddress returned empty pseudo addr, using public addr");
+    cs.bd_addr = *addr;
+  }
   cs.channel = channel;
   cs.status = status;
   cs.max_rx_packet_size = rx_mtu;
   cs.max_tx_packet_size = tx_mtu;
-  cs.conn_uuid_lsb = uuid_lsb(conn_uuid);
-  cs.conn_uuid_msb = uuid_msb(conn_uuid);
   cs.socket_id = socket_id;
   if (send_fd != -1) {
     if (sock_send_fd(fd, (const uint8_t*)&cs, sizeof(cs), send_fd) == sizeof(cs)) {
@@ -523,7 +491,7 @@ static void on_srv_l2cap_listen_started(tBTA_JV_L2CAP_START* p_start, uint32_t i
   if (!sock->server_psm_sent) {
     if (!send_app_psm_or_chan_l(sock)) {
       // closed
-      log::info("Unable to send socket to application socket_id:{}", sock->id);
+      log::error("Unable to send socket to application socket_id:{}", sock->id);
       btsock_l2cap_free_l(sock, BTSOCK_ERROR_SEND_TO_APP_FAILURE);
     } else {
       sock->server_psm_sent = true;
@@ -550,8 +518,7 @@ static void on_cl_l2cap_init(tBTA_JV_L2CAP_CL_INIT* p_init, uint32_t id) {
   sock->handle = p_init->handle;
 }
 
-static void clone_server_socket_to_accepted_socket(tBTA_JV_L2CAP_OPEN* p_open,
-                                                   l2cap_socket* sock,
+static void clone_server_socket_to_accepted_socket(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock,
                                                    l2cap_socket* accept_rs) {
   accept_rs->connected = true;
   accept_rs->security = sock->security;
@@ -564,9 +531,6 @@ static void clone_server_socket_to_accepted_socket(tBTA_JV_L2CAP_OPEN* p_open,
   accept_rs->rx_mtu = sock->rx_mtu;
   accept_rs->local_cid = p_open->local_cid;
   accept_rs->remote_cid = p_open->remote_cid;
-  // TODO(b/342012881) Remove connection uuid when offload socket API is landed.
-  Uuid uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-  accept_rs->conn_uuid = uuid;
   accept_rs->socket_id = btif_l2cap_sock_generate_socket_id();
   accept_rs->data_path = sock->data_path;
   strncpy(accept_rs->socket_name, sock->socket_name, sizeof(accept_rs->socket_name) - 1);
@@ -575,12 +539,7 @@ static void clone_server_socket_to_accepted_socket(tBTA_JV_L2CAP_OPEN* p_open,
   accept_rs->endpoint_id = sock->endpoint_id;
 }
 
-/**
- * Here we allocate a new sock instance to mimic the BluetoothSocket. The socket
- * will be a clone of the sock representing the BluetoothServerSocket.
- */
-static void on_srv_l2cap_psm_connect_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock) {
-  // state_lock taken by caller
+static l2cap_socket* prepare_server_socket(l2cap_socket* sock, tBTA_JV_L2CAP_OPEN* p_open) {
   l2cap_socket* accept_rs = btsock_l2cap_alloc_l(sock->name, &p_open->rem_bda, false, 0);
   clone_server_socket_to_accepted_socket(p_open, sock, accept_rs);
 
@@ -602,36 +561,25 @@ static void on_srv_l2cap_psm_connect_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket*
           accept_rs->channel, 0, 0, accept_rs->name, 0, BTSOCK_ERROR_NONE, accept_rs->data_path);
   accept_rs->connection_start_time_ms = common::time_gettimeofday_us() / 1000;
 
-  // start monitor the socket
-  btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_EXCEPTION, sock->id);
-  btsock_thread_add_fd(pth, accept_rs->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, accept_rs->id);
-  send_app_connect_signal(sock->our_fd, &accept_rs->addr, sock->channel, 0, accept_rs->app_fd,
-                          sock->rx_mtu, p_open->tx_mtu, accept_rs->conn_uuid, accept_rs->socket_id);
-  accept_rs->app_fd = -1;  // The fd is closed after sent to app in send_app_connect_signal()
-  // But for some reason we still leak a FD - either the server socket
-  // one or the accept socket one.
-  btsock_l2cap_server_listen(sock);
-  // start monitoring the socketpair to get call back when app is accepting on server socket
-  btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
+  return accept_rs;
 }
 
-static void on_cl_l2cap_psm_connect_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock) {
+static void prepare_client_socket(l2cap_socket* sock, tBTA_JV_L2CAP_OPEN* p_open) {
   sock->addr = p_open->rem_bda;
   sock->tx_mtu = p_open->tx_mtu;
   sock->local_cid = p_open->local_cid;
   sock->remote_cid = p_open->remote_cid;
-  // TODO(b/342012881) Remove connection uuid when offload socket API is landed.
-  Uuid uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-  sock->conn_uuid = uuid;
   sock->socket_id = btif_l2cap_sock_generate_socket_id();
+}
 
+static void notify_app_connected(l2cap_socket* sock, int tx_mtu) {
   if (!send_app_psm_or_chan_l(sock)) {
     log::error("Unable to send l2cap socket to application socket_id:{}", sock->id);
     return;
   }
 
   if (!send_app_connect_signal(sock->our_fd, &sock->addr, sock->channel, 0, -1, sock->rx_mtu,
-                               p_open->tx_mtu, sock->conn_uuid, sock->socket_id)) {
+                               tx_mtu, sock->socket_id)) {
     log::error("Unable to connect l2cap socket to application socket_id:{}", sock->id);
     return;
   }
@@ -648,10 +596,37 @@ static void on_cl_l2cap_psm_connect_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* 
           0, 0, sock->name, 0, BTSOCK_ERROR_NONE, sock->data_path);
   sock->connection_start_time_ms = common::time_gettimeofday_us() / 1000;
 
-  // start monitoring the socketpair to get call back when app writing data
-  btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
   log::info("Connected l2cap socket socket_id:{}", sock->id);
   sock->connected = true;
+}
+
+/**
+ * Here we allocate a new sock instance to mimic the BluetoothSocket. The socket
+ * will be a clone of the sock representing the BluetoothServerSocket.
+ */
+static void on_srv_l2cap_psm_connect_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock) {
+  // state_lock taken by caller
+  l2cap_socket* accept_rs = prepare_server_socket(sock, p_open);
+
+  // start monitor the socket
+  btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_EXCEPTION, sock->id);
+  btsock_thread_add_fd(pth, accept_rs->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, accept_rs->id);
+  send_app_connect_signal(sock->our_fd, &accept_rs->addr, sock->channel, 0, accept_rs->app_fd,
+                          sock->rx_mtu, p_open->tx_mtu, accept_rs->socket_id);
+  accept_rs->app_fd = -1;  // The fd is closed after sent to app in send_app_connect_signal()
+  // But for some reason we still leak a FD - either the server socket
+  // one or the accept socket one.
+  btsock_l2cap_server_listen(sock, true);
+  // start monitoring the socketpair to get call back when app is accepting on server socket
+  btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
+}
+
+static void on_cl_l2cap_psm_connect_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock) {
+  prepare_client_socket(sock, p_open);
+  notify_app_connected(sock, p_open->tx_mtu);
+
+  // start monitoring the socketpair to get call back when app writing data
+  btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
 }
 
 static void on_l2cap_connect(tBTA_JV* p_data, uint32_t id) {
@@ -681,12 +656,10 @@ static void on_l2cap_connect(tBTA_JV* p_data, uint32_t id) {
       }
     }
     // Update data length to get better throughput on CoC
-    if (com::android::bluetooth::flags::set_max_data_length_for_lecoc()) {
-      if (get_btm_client_interface().ble.BTM_SetBleDataLength(
-                  le_open->rem_bda, BTM_BLE_DATA_SIZE_MAX,
-                  /*is_privileged_client*/ false) != tBTM_STATUS::BTM_SUCCESS) {
-        log::info("Unable to set ble data length:{}", BTM_BLE_DATA_SIZE_MAX);
-      }
+    if (get_btm_client_interface().ble.BTM_SetBleDataLength(
+                le_open->rem_bda, BTM_BLE_DATA_SIZE_MAX,
+                /*is_privileged_client*/ false) != tBTM_STATUS::BTM_SUCCESS) {
+      log::warn("Unable to set ble data length:{}", BTM_BLE_DATA_SIZE_MAX);
     }
   } else {
     log::error("Unable to open socket after receiving connection socket_id:{}", sock->id);
@@ -864,19 +837,41 @@ void on_l2cap_psm_assigned(int id, int psm) {
   }
 
   sock->channel = psm;
-
-  btsock_l2cap_server_listen(sock);
+  btsock_l2cap_server_listen(sock, true);
 }
 
-static void btsock_l2cap_server_listen(l2cap_socket* sock) {
+static bool is_psm_in_fixed_range(int psm, int lecoc_fixed_psm_slots) {
+  if (psm >= (LE_DYNAMIC_PSM_END - lecoc_fixed_psm_slots) && psm < LE_DYNAMIC_PSM_END) {
+    return true;
+  }
+  return false;
+}
+
+static void btsock_l2cap_server_listen(l2cap_socket* sock, bool is_assigned_psm) {
   tBTA_JV_CONN_TYPE connection_type =
           sock->is_le_coc ? tBTA_JV_CONN_TYPE::L2CAP_LE : tBTA_JV_CONN_TYPE::L2CAP;
-
-  /* If we have a channel specified in the request, just start the server,
-   * else we request a PSM and start the server after we receive a PSM. */
-  if (sock->channel <= 0) {
-    BTA_JvGetChannelId(connection_type, sock->id, 0);
-    return;
+  log::info("fixed psm range : {}", sock->lecoc_fixed_psm_slots);
+  if (sock->is_le_coc) {
+    if (sock->channel <= 0) {
+      BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
+      log::info("channel is less than ZERO");
+      return;
+    }
+    uint8_t psm = sock->channel & 0xFF;
+    if (!is_psm_in_fixed_range(psm, sock->lecoc_fixed_psm_slots) && !is_assigned_psm) {
+      log::info("Getting psm allocated for LECoC: {}", psm);
+      BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
+      return;
+    } else {
+      log::info("request to host server with fixed psm: {}", psm);
+    }
+  } else {
+    /* If we have a channel specified in the request, just start the server,
+      * else we request a PSM and start the server after we receive a PSM. */
+    if (sock->channel <= 0) {
+      BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
+      return;
+    }
   }
 
   /* Setup ETM settings: mtu will be set below */
@@ -889,6 +884,9 @@ static void btsock_l2cap_server_listen(l2cap_socket* sock) {
     cfg->init_credit_present = true;
     cfg->init_credit = 0;
   }
+
+  cfg->lecoc_fixed_psm_slots = sock->lecoc_fixed_psm_slots;
+  cfg->lecoc_assigned_psm = is_assigned_psm;
 
   std::unique_ptr<tL2CAP_ERTM_INFO> ertm_info;
   if (!sock->is_le_coc) {
@@ -926,13 +924,13 @@ static bool btsock_l2cap_get_offload_mtu(uint16_t* rx_mtu, uint16_t app_max_rx_p
   return true;
 }
 
-static bt_status_t btsock_l2cap_listen_or_connect(const char* name, const RawAddress* addr,
-                                                  int channel, int* sock_fd, int flags, char listen,
-                                                  int app_uid, btsock_data_path_t data_path,
-                                                  const char* socket_name, uint64_t hub_id,
-                                                  uint64_t endpoint_id, int max_rx_packet_size) {
+static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddress* addr,
+                                               int channel, int* sock_fd, int flags, char listen,
+                                               int app_uid, btsock_data_path_t data_path,
+                                               const char* socket_name, uint64_t hub_id,
+                                               uint64_t endpoint_id, int max_rx_packet_size) {
   if (!is_inited()) {
-    return BT_STATUS_NOT_READY;
+    return BtifStatus(NOT_READY);
   }
 
   bool is_le_coc = (flags & BTSOCK_FLAG_LE_COC) != 0;
@@ -940,11 +938,10 @@ static bt_status_t btsock_l2cap_listen_or_connect(const char* name, const RawAdd
   if (is_le_coc) {
     if (listen) {
       if (flags & BTSOCK_FLAG_NO_SDP) {
-        /* For LE COC server; set channel to zero so that it will be assigned */
-        channel = 0;
+        //do nothing
       } else if (channel <= 0) {
         log::error("type BTSOCK_L2CAP_LE: invalid channel={}", channel);
-        return BT_STATUS_SOCKET_ERROR;
+        return BtifStatus(SOCKET_ERROR);
       }
     } else {
       // Ensure device is in inquiry database during L2CAP CoC connection
@@ -954,7 +951,7 @@ static bt_status_t btsock_l2cap_listen_or_connect(const char* name, const RawAdd
 
   if (!sock_fd) {
     log::info("Invalid socket descriptor");
-    return BT_STATUS_PARM_INVALID;
+    return BtifStatus(PARM_INVALID);
   }
 
   // TODO: This is kind of bad to lock here, but it is needed for the current
@@ -962,15 +959,24 @@ static bt_status_t btsock_l2cap_listen_or_connect(const char* name, const RawAdd
   std::unique_lock<std::mutex> lock(state_lock);
   l2cap_socket* sock = btsock_l2cap_alloc_l(name, addr, listen, flags);
   if (!sock) {
-    return BT_STATUS_NOMEM;
+    return BtifStatus(NOMEM);
   }
 
   sock->channel = channel;
   sock->app_uid = app_uid;
   sock->is_le_coc = is_le_coc;
+  sock->lecoc_fixed_psm_slots = android::sysprop::bluetooth::Ble::lecoc_fixed_psm_slots();
+  log::info("fixed psm range : {}", sock->lecoc_fixed_psm_slots);
+  if (sock->lecoc_fixed_psm_slots < LECOC_FIXED_PSM_RANGE_MIN ||
+      sock->lecoc_fixed_psm_slots > LECOC_FIXED_PSM_RANGE_MAX) {
+    // limit this to FIXED_PSM_SLOTS_DEFAULT
+    sock->lecoc_fixed_psm_slots = LECOC_FIXED_PSM_SLOTS_DEFAULT;
+    log::info("corrected fixed psm slots : {}", sock->lecoc_fixed_psm_slots);
+  }
+
   if (data_path == BTSOCK_DATA_PATH_HARDWARE_OFFLOAD) {
     if (!btsock_l2cap_get_offload_mtu(&sock->rx_mtu, static_cast<uint16_t>(max_rx_packet_size))) {
-      return BT_STATUS_UNSUPPORTED;
+      return BtifStatus(UNSUPPORTED);
     }
   } else {
     sock->rx_mtu = is_le_coc ? L2CAP_SDU_LENGTH_LE_MAX : L2CAP_SDU_LENGTH_MAX;
@@ -985,7 +991,7 @@ static bt_status_t btsock_l2cap_listen_or_connect(const char* name, const RawAdd
 
   /* "role" is never initialized in rfcomm code */
   if (listen) {
-    btsock_l2cap_server_listen(sock);
+    btsock_l2cap_server_listen(sock, false);
     // start monitoring the socketpair to get call back when app is accepting on server socket
     btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
   } else {
@@ -1021,20 +1027,20 @@ static bt_status_t btsock_l2cap_listen_or_connect(const char* name, const RawAdd
    * apparently do not work */
   btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_EXCEPTION, sock->id);
 
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
-bt_status_t btsock_l2cap_listen(const char* name, int channel, int* sock_fd, int flags, int app_uid,
-                                btsock_data_path_t data_path, const char* socket_name,
-                                uint64_t hub_id, uint64_t endpoint_id, int max_rx_packet_size) {
+BtStatus btsock_l2cap_listen(const char* name, int channel, int* sock_fd, int flags, int app_uid,
+                             btsock_data_path_t data_path, const char* socket_name, uint64_t hub_id,
+                             uint64_t endpoint_id, int max_rx_packet_size) {
   return btsock_l2cap_listen_or_connect(name, NULL, channel, sock_fd, flags, 1, app_uid, data_path,
                                         socket_name, hub_id, endpoint_id, max_rx_packet_size);
 }
 
-bt_status_t btsock_l2cap_connect(const RawAddress* bd_addr, int channel, int* sock_fd, int flags,
-                                 int app_uid, btsock_data_path_t data_path, const char* socket_name,
-                                 uint64_t hub_id, uint64_t endpoint_id, int max_rx_packet_size) {
-  return btsock_l2cap_listen_or_connect(NULL, bd_addr, channel, sock_fd, flags, 0, app_uid,
+BtStatus btsock_l2cap_connect(RawAddress bd_addr, int channel, int* sock_fd, int flags, int app_uid,
+                              btsock_data_path_t data_path, const char* socket_name,
+                              uint64_t hub_id, uint64_t endpoint_id, int max_rx_packet_size) {
+  return btsock_l2cap_listen_or_connect(NULL, &bd_addr, channel, sock_fd, flags, 0, app_uid,
                                         data_path, socket_name, hub_id, endpoint_id,
                                         max_rx_packet_size);
 }
@@ -1108,7 +1114,7 @@ static bool btsock_l2cap_read_signaled_on_connected_socket(int fd, int flags, ui
     if (count > sock->tx_mtu) {
       /* This can't happen thanks to check in BluetoothSocket.java but leave
        * this in case this socket is ever used anywhere else*/
-      log::error("recv more than MTU. Data will be lost: {}", count);
+      log::info("recv more than MTU. Data will be lost: {}", count);
       count = sock->tx_mtu;
     }
 
@@ -1129,6 +1135,7 @@ static bool btsock_l2cap_read_signaled_on_listen_socket(int fd, int /* flags */,
                                                         uint32_t /* user_id */,
                                                         l2cap_socket* sock) {
   int size = 0;
+
   bool ioctl_success = ioctl(sock->our_fd, FIONREAD, &size) == 0;
   if (ioctl_success && size) {
     sock_accept_signal_t accept_signal = {};
@@ -1186,12 +1193,9 @@ void btsock_l2cap_signaled(int fd, int flags, uint32_t user_id) {
   }
 }
 
-bt_status_t btsock_l2cap_disconnect(const RawAddress* bd_addr) {
-  if (!bd_addr) {
-    return BT_STATUS_PARM_INVALID;
-  }
+BtStatus btsock_l2cap_disconnect(RawAddress bd_addr) {
   if (!is_inited()) {
-    return BT_STATUS_NOT_READY;
+    return BtifStatus(NOT_READY);
   }
 
   std::unique_lock<std::mutex> lock(state_lock);
@@ -1199,39 +1203,13 @@ bt_status_t btsock_l2cap_disconnect(const RawAddress* bd_addr) {
 
   while (sock) {
     l2cap_socket* next = sock->next;
-    if (sock->addr == *bd_addr) {
+    if (sock->addr == bd_addr) {
       btsock_l2cap_free_l(sock, BTSOCK_ERROR_NONE);
     }
     sock = next;
   }
 
-  return BT_STATUS_SUCCESS;
-}
-
-bt_status_t btsock_l2cap_get_l2cap_local_cid(Uuid& conn_uuid, uint16_t* cid) {
-  l2cap_socket* sock;
-
-  std::unique_lock<std::mutex> lock(state_lock);
-  sock = btsock_l2cap_find_by_conn_uuid_l(conn_uuid);
-  if (!sock) {
-    log::error("Unable to find l2cap socket with conn_uuid:{}", conn_uuid.ToString());
-    return BT_STATUS_SOCKET_ERROR;
-  }
-  *cid = sock->local_cid;
-  return BT_STATUS_SUCCESS;
-}
-
-bt_status_t btsock_l2cap_get_l2cap_remote_cid(Uuid& conn_uuid, uint16_t* cid) {
-  l2cap_socket* sock;
-
-  std::unique_lock<std::mutex> lock(state_lock);
-  sock = btsock_l2cap_find_by_conn_uuid_l(conn_uuid);
-  if (!sock) {
-    log::error("Unable to find l2cap socket with conn_uuid:{}", conn_uuid.ToString());
-    return BT_STATUS_SOCKET_ERROR;
-  }
-  *cid = sock->remote_cid;
-  return BT_STATUS_SUCCESS;
+  return BtifStatus();
 }
 
 // TODO(b/380189525): Replace the randomized socket ID with static counter when we don't have
@@ -1280,34 +1258,11 @@ void on_btsocket_l2cap_opened_complete(uint64_t socket_id, bool success) {
   // If the socket was accepted from listen socket, use listen_fd.
   if (sock->listen_fd != -1) {
     send_app_connect_signal(sock->listen_fd, &sock->addr, sock->channel, 0, sock->app_fd,
-                            sock->rx_mtu, sock->tx_mtu, sock->conn_uuid, sock->socket_id);
+                            sock->rx_mtu, sock->tx_mtu, sock->socket_id);
     // The fd is closed after sent to app in send_app_connect_signal()
     sock->app_fd = -1;
   } else {
-    if (!send_app_psm_or_chan_l(sock)) {
-      log::error("Unable to send l2cap socket to application socket_id:{}", sock->id);
-      return;
-    }
-    if (!send_app_connect_signal(sock->our_fd, &sock->addr, sock->channel, 0, -1, sock->rx_mtu,
-                                 sock->tx_mtu, sock->conn_uuid, sock->socket_id)) {
-      log::error("Unable to connect l2cap socket to application socket_id:{}", sock->id);
-      return;
-    }
-
-    log::info(
-            "Connected to L2CAP connection for device: {}, channel: {}, app_uid: {}, id: {}, "
-            "is_le: {}, socket_id: {}, rx_mtu: {}",
-            sock->addr, sock->channel, sock->app_uid, sock->id, sock->is_le_coc, sock->socket_id,
-            sock->rx_mtu);
-    btif_sock_connection_logger(
-            sock->addr, sock->id, sock->is_le_coc ? BTSOCK_L2CAP_LE : BTSOCK_L2CAP,
-            SOCKET_CONNECTION_STATE_CONNECTED,
-            sock->server ? SOCKET_ROLE_LISTEN : SOCKET_ROLE_CONNECTION, sock->app_uid,
-            sock->channel, 0, 0, sock->name, 0, BTSOCK_ERROR_NONE, sock->data_path);
-    sock->connection_start_time_ms = common::time_gettimeofday_us() / 1000;
-
-    log::info("Connected l2cap socket socket_id:{}", sock->id);
-    sock->connected = true;
+    notify_app_connected(sock, sock->tx_mtu);
   }
 }
 
@@ -1325,26 +1280,7 @@ void on_btsocket_l2cap_close(uint64_t socket_id) {
 }
 
 static void on_cl_l2cap_psm_connect_offload_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock) {
-  sock->addr = p_open->rem_bda;
-  sock->tx_mtu = p_open->tx_mtu;
-  sock->local_cid = p_open->local_cid;
-  sock->remote_cid = p_open->remote_cid;
-  // TODO(b/342012881) Remove connection uuid when offload socket API is landed.
-  Uuid uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-  sock->conn_uuid = uuid;
-  sock->socket_id = btif_l2cap_sock_generate_socket_id();
-
-  log::info(
-          "Connected to L2CAP connection for device: {}, channel: {}, app_uid: {}, "
-          "id: {}, is_le: {}, socket_id: {}, rx_mtu: {}",
-          sock->addr, sock->channel, sock->app_uid, sock->id, sock->is_le_coc, sock->socket_id,
-          sock->rx_mtu);
-  btif_sock_connection_logger(
-          sock->addr, sock->id, sock->is_le_coc ? BTSOCK_L2CAP_LE : BTSOCK_L2CAP,
-          SOCKET_CONNECTION_STATE_CONNECTED,
-          sock->server ? SOCKET_ROLE_LISTEN : SOCKET_ROLE_CONNECTION, sock->app_uid, sock->channel,
-          0, 0, sock->name, 0, BTSOCK_ERROR_NONE, sock->data_path);
-  sock->connection_start_time_ms = common::time_gettimeofday_us() / 1000;
+  prepare_client_socket(sock, p_open);
 
   bluetooth::hal::SocketContext socket_context = {
           .socket_id = sock->socket_id,
@@ -1365,34 +1301,13 @@ static void on_cl_l2cap_psm_connect_offload_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_
   log::info(
           "L2CAP socket opened successful. Will send connect signal in "
           "on_btsocket_l2cap_opened_complete() asynchronously.");
-  if (com::android::bluetooth::flags::monitor_read_flag_on_offloaded_socket()) {
-    btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
-  }
+  btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
 }
 
 static void on_srv_l2cap_psm_connect_offload_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap_socket* sock) {
   // std::mutex locked by caller
-  l2cap_socket* accept_rs = btsock_l2cap_alloc_l(sock->name, &p_open->rem_bda, false, 0);
-  clone_server_socket_to_accepted_socket(p_open, sock, accept_rs);
+  l2cap_socket* accept_rs = prepare_server_socket(sock, p_open);
   accept_rs->listen_fd = sock->our_fd;
-
-  /* Swap IDs to hand over the GAP connection to the accepted socket, and start
-     a new server on the newly create socket ID. */
-  uint32_t new_listen_id = accept_rs->id;
-  accept_rs->id = sock->id;
-  sock->id = new_listen_id;
-
-  log::info(
-          "Connected to L2CAP connection for device: {}, channel: {}, app_uid: {}, "
-          "id: {}, is_le: {}, socket_id: {}, rx_mtu: {}",
-          accept_rs->addr, accept_rs->channel, accept_rs->app_uid, accept_rs->id,
-          accept_rs->is_le_coc, accept_rs->socket_id, accept_rs->rx_mtu);
-  btif_sock_connection_logger(
-          accept_rs->addr, accept_rs->id, accept_rs->is_le_coc ? BTSOCK_L2CAP_LE : BTSOCK_L2CAP,
-          SOCKET_CONNECTION_STATE_CONNECTED,
-          accept_rs->server ? SOCKET_ROLE_LISTEN : SOCKET_ROLE_CONNECTION, accept_rs->app_uid,
-          accept_rs->channel, 0, 0, accept_rs->name, 0, BTSOCK_ERROR_NONE, accept_rs->data_path);
-  accept_rs->connection_start_time_ms = common::time_gettimeofday_us() / 1000;
 
   bluetooth::hal::SocketContext socket_context = {
           .socket_id = accept_rs->socket_id,
@@ -1413,13 +1328,11 @@ static void on_srv_l2cap_psm_connect_offload_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap
     btsock_l2cap_free_l(accept_rs, BTSOCK_ERROR_OFFLOAD_HAL_OPEN_FAILURE);
   } else {
     log::info("L2CAP socket opened successful. Will send connect signal in async callback.");
-    if (com::android::bluetooth::flags::monitor_read_flag_on_offloaded_socket()) {
-      btsock_thread_add_fd(pth, accept_rs->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, accept_rs->id);
-    }
+    btsock_thread_add_fd(pth, accept_rs->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, accept_rs->id);
   }
   // start monitor the socket
   btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_EXCEPTION, sock->id);
-  btsock_l2cap_server_listen(sock);
+  btsock_l2cap_server_listen(sock, true);
   // start monitoring the socketpair to get call back when app is accepting on server socket
   btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
 }

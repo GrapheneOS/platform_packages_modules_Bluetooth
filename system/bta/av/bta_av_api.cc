@@ -35,8 +35,6 @@
 #include <cstdint>
 #include <cstring>
 
-#include "avdt_api.h"
-#include "avrc_defs.h"
 #include "bta/av/bta_av_int.h"
 #include "bta_api.h"
 #include "bta_sys.h"
@@ -44,6 +42,8 @@
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
 #include "osi/include/compat.h"
+#include "stack/include/avdt_api.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
 
@@ -173,12 +173,12 @@ void BTA_AvOpen(const RawAddress& bd_addr, tBTA_AV_HNDL handle, bool use_rc, uin
   if (btif_av_src_sink_coexist_enabled()) {
     if (p_buf->uuid == AVDT_TSEP_SRC) {
       p_buf->uuid = UUID_SERVCLASS_AUDIO_SOURCE;
-      p_buf->incoming = TRUE;
+      p_buf->is_peer_initiated = true;
     } else if (p_buf->uuid == AVDT_TSEP_SNK) {
       p_buf->uuid = UUID_SERVCLASS_AUDIO_SINK;
-      p_buf->incoming = TRUE;
+      p_buf->is_peer_initiated = true;
     } else {
-      p_buf->incoming = FALSE;
+      p_buf->is_peer_initiated = false;
     }
   }
 
@@ -632,7 +632,7 @@ void BTA_AvSetLatency(tBTA_AV_HNDL handle, bool is_low_latency) {
  * Returns          void
  *
  ******************************************************************************/
-void BTA_AvSetPeerSep(const RawAddress& bdaddr, uint8_t sep) {
+void BTA_AvSetPeerSep(const RawAddress& bdaddr, tAVDT_TSEP sep) {
   tBTA_AV_API_PEER_SEP* p_buf = (tBTA_AV_API_PEER_SEP*)osi_malloc(sizeof(tBTA_AV_API_PEER_SEP));
 
   p_buf->hdr.event = BTA_AV_API_PEER_SEP_EVT;

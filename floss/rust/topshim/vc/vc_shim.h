@@ -17,11 +17,12 @@
 #pragma once
 
 #include <bluetooth/types/address.h>
+#include <hardware/bt_vcp_controller.h>
 
 #include <memory>
 
-#include "include/hardware/bt_vc.h"
 #include "rust/cxx.h"
+#include "topshim/btif/btif_shim.h"
 
 namespace bluetooth {
 namespace topshim {
@@ -29,7 +30,7 @@ namespace rust {
 
 class VolumeControlIntf {
 public:
-  VolumeControlIntf(vc::VolumeControlInterface* intf) : intf_(intf) {}
+  VolumeControlIntf(vcp::VolumeControllerInterface* intf) : intf_(intf) {}
 
   void init(/*VolumeControlCallbacks* callbacks*/);
   void cleanup();
@@ -37,20 +38,12 @@ public:
   void disconnect(RawAddress addr);
   void remove_device(RawAddress addr);
   void set_volume(int group_id, uint8_t volume);
-  void mute(RawAddress addr);
-  void unmute(RawAddress addr);
-  void get_ext_audio_out_volume_offset(RawAddress addr, uint8_t ext_output_id);
-  void set_ext_audio_out_volume_offset(RawAddress addr, uint8_t ext_output_id, int16_t offset_val);
-  void get_ext_audio_out_location(RawAddress addr, uint8_t ext_output_id);
-  void set_ext_audio_out_location(RawAddress addr, uint8_t ext_output_id, uint32_t location);
-  void get_ext_audio_out_description(RawAddress addr, uint8_t ext_output_id);
-  void set_ext_audio_out_description(RawAddress addr, uint8_t ext_output_id, const char* descr);
 
 private:
-  vc::VolumeControlInterface* intf_;
+  vcp::VolumeControllerInterface* intf_;
 };
 
-std::unique_ptr<VolumeControlIntf> GetVolumeControlProfile(const unsigned char* btif);
+std::unique_ptr<VolumeControlIntf> GetVolumeControlProfile(const BtIntf& intf);
 
 }  // namespace rust
 }  // namespace topshim

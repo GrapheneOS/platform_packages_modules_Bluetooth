@@ -21,7 +21,6 @@ import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
@@ -48,25 +47,24 @@ import android.os.Looper;
 import android.os.ParcelUuid;
 import android.os.RemoteCallbackList;
 import android.sysprop.BluetoothProperties;
+import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ConnectableProfile;
-import com.android.bluetooth.btservice.ServiceFactory;
-import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 
 import libcore.util.SneakyThrow;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -86,14 +84,12 @@ public class HapClientService extends ConnectableProfile {
     private static final int MAX_HEARING_ACCESS_STATE_MACHINES = 10;
     private static final int SM_THREAD_JOIN_TIMEOUT_MS = 1000;
 
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static HapClientService sHapClient;
-
     private final Map<BluetoothDevice, HapClientStateMachine> mStateMachines =
             new ConcurrentHashMap<>();
     private final Map<BluetoothDevice, Integer> mDeviceCurrentPresetMap = new HashMap<>();
     private final Map<BluetoothDevice, Integer> mDeviceFeaturesMap = new HashMap<>();
     private final Map<BluetoothDevice, List<BluetoothHapPresetInfo>> mPresetsMap = new HashMap<>();
+    private final ActiveDeviceManager mActiveDeviceManager;
     private final Handler mHandler;
     private final Looper mStateMachinesLooper;
     private final HandlerThread mStateMachinesThread;
@@ -103,51 +99,29 @@ public class HapClientService extends ConnectableProfile {
     @GuardedBy("mCallbacks")
     final RemoteCallbackList<IBluetoothHapClientCallback> mCallbacks = new RemoteCallbackList<>();
 
-    // TODO(b/422543753) Delete on flag cleanup
-    @VisibleForTesting ServiceFactory mFactory = new ServiceFactory();
-
-    @VisibleForTesting
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    static synchronized void setHapClient(HapClientService instance) {
-        Log.d(TAG, "setHapClient(): set to: " + instance);
-        sHapClient = instance;
-    }
-
-    /**
-     * Get the HapClientService instance
-     *
-     * @return HapClientService instance
-     */
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized HapClientService getHapClientService() {
-        if (sHapClient == null) {
-            Log.w(TAG, "getHapClientService(): service is NULL");
-            return null;
-        }
-
-        if (!sHapClient.isAvailable()) {
-            Log.w(TAG, "getHapClientService(): service is not available");
-            return null;
-        }
-        return sHapClient;
-    }
-
-    public HapClientService(AdapterService adapterService) {
-        this(adapterService, Flags.hapOnMainLooper() ? Looper.getMainLooper() : null, null);
+    public HapClientService(
+            AdapterService adapterService, ActiveDeviceManager activeDeviceManager) {
+        this(
+                adapterService,
+                activeDeviceManager,
+                Flags.hapOnMainLooper() ? Looper.getMainLooper() : null,
+                null);
     }
 
     @VisibleForTesting
     HapClientService(
             AdapterService adapterService,
+            ActiveDeviceManager activeDeviceManager,
             Looper looper,
             HapClientNativeInterface nativeInterface) {
-        super(BluetoothProfile.HAP_CLIENT, requireNonNull(adapterService));
+        super(BluetoothProfile.HAP_CLIENT, adapterService);
+        mActiveDeviceManager = activeDeviceManager;
         mNativeInterface =
                 requireNonNullElseGet(
                         nativeInterface,
                         () ->
                                 new HapClientNativeInterface(
-                                        new HapClientNativeCallback(adapterService, this)));
+                                        new HapClientNativeCallback(getAdapterService(), this)));
 
         if (Flags.hapOnMainLooper()) {
             mStateMachinesLooper = requireNonNull(looper);
@@ -168,18 +142,6 @@ public class HapClientService extends ConnectableProfile {
 
         // Initialize native interface
         mNativeInterface.init();
-
-        // Mark service as started
-        setHapClient(this);
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<CsipSetCoordinatorService> getCsipSetCoordinatorService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getCsipSetCoordinatorService();
-        } else {
-            return Optional.ofNullable(mFactory.getCsipSetCoordinatorService());
-        }
     }
 
     public void syncPost(Consumer<HapClientService> consumer) {
@@ -192,7 +154,7 @@ public class HapClientService extends ConnectableProfile {
     }
 
     public void post(Consumer<HapClientService> consumer) {
-        Utils.enforceMainLooperIsNotUsed();
+        Util.enforceMainLooperIsNotUsed();
 
         mHandler.post(
                 () -> {
@@ -206,10 +168,10 @@ public class HapClientService extends ConnectableProfile {
     }
 
     public <T> T syncPost(Function<HapClientService, T> function, T defaultValue) {
-        Utils.enforceMainLooperIsNotUsed();
+        Util.enforceMainLooperIsNotUsed();
 
         FutureTask<T> task =
-                new FutureTask(
+                new FutureTask<>(
                         () -> {
                             // Service can become unavailable while the message is being posted
                             if (!isAvailable()) {
@@ -235,7 +197,7 @@ public class HapClientService extends ConnectableProfile {
             return;
         }
         // inline below once flag is rollout
-        Utils.enforceMainLooperIsUsed();
+        Util.enforceMainLooperIsUsed();
     }
 
     public static boolean isEnabled() {
@@ -250,14 +212,6 @@ public class HapClientService extends ConnectableProfile {
     @Override
     public void cleanup() {
         Log.i(TAG, "cleanup()");
-
-        if (sHapClient == null) {
-            Log.w(TAG, "cleanup() called before initialization");
-            return;
-        }
-
-        // Marks service as stopped
-        setHapClient(null);
 
         // Destroy state machines and stop handler thread
         synchronized (mStateMachines) {
@@ -293,21 +247,31 @@ public class HapClientService extends ConnectableProfile {
     }
 
     @Override
-    public void handleBondStateChanged(BluetoothDevice device, int fromState, int toState) {
-        if (Flags.hapOnMainLooper() && Flags.bondStateMachineLooper()) {
-            bondStateChanged(device, toState);
+    public void handleBondStateChanged(
+            BluetoothDevice device, int fromState, int toState, int transport) {
+        if (Flags.hapOnMainLooper()) {
+            bondStateChanged(device, toState, transport);
         } else {
-            mHandler.post(() -> bondStateChanged(device, toState));
+            mHandler.post(() -> bondStateChanged(device, toState, transport));
         }
     }
 
     @VisibleForTesting
-    void bondStateChanged(BluetoothDevice device, int bondState) {
+    void bondStateChanged(BluetoothDevice device, int bondState, int transport) {
         enforceMainLooperIsUsed();
-        Log.d(TAG, "Bond state changed for device: " + device + " state: " + bondState);
+        Log.d(
+                TAG,
+                "Bond state changed for device: "
+                        + device
+                        + " state: "
+                        + bondState
+                        + " transport: "
+                        + transport);
 
         // Remove state machine if the bonding for a device is removed
-        if (bondState != BluetoothDevice.BOND_NONE) {
+        if (bondState != BluetoothDevice.BOND_NONE
+                || (Flags.manageBondsByTransport()
+                        && transport == BluetoothDevice.TRANSPORT_BREDR)) {
             return;
         }
 
@@ -350,14 +314,11 @@ public class HapClientService extends ConnectableProfile {
         if (states == null) {
             return devices;
         }
-        final BluetoothDevice[] bondedDevices = mAdapterService.getBondedDevices();
-        if (bondedDevices == null) {
-            return devices;
-        }
+        final var bondedDevices = getAdapterService().getBondedDevices();
         synchronized (mStateMachines) {
             for (BluetoothDevice device : bondedDevices) {
-                final ParcelUuid[] featureUuids = mAdapterService.getRemoteUuids(device);
-                if (!Utils.arrayContains(featureUuids, BluetoothUuid.HAS)) {
+                final ParcelUuid[] featureUuids = getAdapterService().getRemoteUuids(device);
+                if (!Util.arrayContains(featureUuids, BluetoothUuid.HAS)) {
                     continue;
                 }
                 int connectionState = STATE_DISCONNECTED;
@@ -437,40 +398,11 @@ public class HapClientService extends ConnectableProfile {
     public boolean setConnectionPolicy(BluetoothDevice device, int connectionPolicy) {
         enforceMainLooperIsUsed();
         Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
-        mAdapterService.setProfileConnectionPolicy(device, mProfileId, connectionPolicy);
+        getAdapterService().setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
         if (connectionPolicy == CONNECTION_POLICY_ALLOWED) {
             connect(device);
         } else if (connectionPolicy == CONNECTION_POLICY_FORBIDDEN) {
             disconnect(device);
-        }
-        return true;
-    }
-
-    /** Check whether it can connect to a peer device. */
-    @Override
-    public boolean okToConnect(BluetoothDevice device) {
-        enforceMainLooperIsUsed();
-        if (Flags.validateConnectionPolicyBeforeAcceptingConnection()) {
-            return super.okToConnect(device);
-        }
-        // Check if this is an incoming connection in Quiet mode.
-        if (mAdapterService.isQuietModeEnabled()) {
-            Log.e(TAG, "okToConnect: cannot connect to " + device + " : quiet mode enabled");
-            return false;
-        }
-        // Check connection policy and accept or reject the connection.
-        int connectionPolicy = getConnectionPolicy(device);
-        int bondState = mAdapterService.getBondState(device);
-        // Allow this connection only if the device is bonded. Any attempt to connect while
-        // bonding would potentially lead to an unauthorized connection.
-        if (bondState != BluetoothDevice.BOND_BONDED) {
-            Log.w(TAG, "okToConnect: return false, bondState=" + bondState);
-            return false;
-        } else if (connectionPolicy != CONNECTION_POLICY_UNKNOWN
-                && connectionPolicy != CONNECTION_POLICY_ALLOWED) {
-            // Otherwise, reject the connection if connectionPolicy is not valid.
-            Log.w(TAG, "okToConnect: return false, connectionPolicy=" + connectionPolicy);
-            return false;
         }
         return true;
     }
@@ -491,40 +423,31 @@ public class HapClientService extends ConnectableProfile {
 
         // Check if the device is disconnected - if unbond, remove the state machine
         if (toState == STATE_DISCONNECTED) {
-            int bondState = mAdapterService.getBondState(device);
+            int bondState = getAdapterService().getBondState(device);
             if (bondState == BluetoothDevice.BOND_NONE) {
                 Log.d(TAG, device + " is unbond. Remove state machine");
                 removeStateMachine(device);
             }
         }
-        ActiveDeviceManager adManager = mAdapterService.getActiveDeviceManager();
-        if (adManager != null) {
-            adManager.profileConnectionStateChanged(mProfileId, device, fromState, toState);
-        }
+        mActiveDeviceManager.profileConnectionStateChanged(
+                getProfileId(), device, fromState, toState);
+        getAdapterService()
+                .updateProfileConnectionAdapterProperties(
+                        device, getProfileId(), toState, fromState);
     }
 
     @Override
     public boolean connect(BluetoothDevice device) {
         enforceMainLooperIsUsed();
         Log.d(TAG, "connect(): " + device);
-        if (Flags.validateConnectionPolicyBeforeAcceptingConnection()) {
-            requireNonNull(device);
+        requireNonNull(device);
 
-            if (!okToConnect(device)) {
-                return false;
-            }
-        } else {
-            if (device == null) {
-                return false;
-            }
-
-            if (getConnectionPolicy(device) == CONNECTION_POLICY_FORBIDDEN) {
-                return false;
-            }
+        if (!okToConnect(device)) {
+            return false;
         }
 
-        final ParcelUuid[] featureUuids = mAdapterService.getRemoteUuids(device);
-        if (!Utils.arrayContains(featureUuids, BluetoothUuid.HAS)) {
+        final ParcelUuid[] featureUuids = getAdapterService().getRemoteUuids(device);
+        if (!Util.arrayContains(featureUuids, BluetoothUuid.HAS)) {
             Log.e(
                     TAG,
                     "Cannot connect to "
@@ -603,7 +526,7 @@ public class HapClientService extends ConnectableProfile {
     }
 
     int getHapGroup(BluetoothDevice device) {
-        final var csipSetCoordinator = getCsipSetCoordinatorService();
+        final var csipSetCoordinator = getAdapterService().getCsipSetCoordinatorService();
         if (csipSetCoordinator.isPresent()) {
             final Map<Integer, ParcelUuid> groups =
                     csipSetCoordinator.get().getGroupUuidMapByDevice(device);
@@ -690,7 +613,7 @@ public class HapClientService extends ConnectableProfile {
             return null;
         }
 
-        if (Utils.isPtsTestMode()) {
+        if (Core.IsPtsModeEnabled()) {
             // Force sending over the air command. Returned result is not affected.
             mNativeInterface.getPresetInfo(device, presetIndex);
         }
@@ -702,7 +625,7 @@ public class HapClientService extends ConnectableProfile {
     }
 
     List<BluetoothHapPresetInfo> getAllPresetInfo(BluetoothDevice device) {
-        if (Utils.isPtsTestMode()) {
+        if (Core.IsPtsModeEnabled()) {
             // Force sending over the air command. Returned result is not affected.
             mNativeInterface.getAllPresetInfo(device);
         }
@@ -771,7 +694,8 @@ public class HapClientService extends ConnectableProfile {
             return false;
         }
 
-        return getCsipSetCoordinatorService()
+        return getAdapterService()
+                .getCsipSetCoordinatorService()
                 .map(csipClient -> csipClient.getAllGroupIds(BluetoothUuid.CAP).contains(groupId))
                 .orElse(false);
     }
@@ -819,10 +743,12 @@ public class HapClientService extends ConnectableProfile {
                     PRESET_INFO_REASON_PRESET_AVAILABILITY_CHANGED,
                     PRESET_INFO_REASON_PRESET_INFO_REQUEST_RESPONSE -> {
 
-                // Remove all updated presets from existing list and add them back
+                // Remove updated presets from the list and add the new one while keeping order
                 List<BluetoothHapPresetInfo> unchangedPresets = getFilteredPresets(device, presets);
                 List<BluetoothHapPresetInfo> finalPresets =
-                        Stream.concat(unchangedPresets.stream(), presets.stream()).toList();
+                        Stream.concat(unchangedPresets.stream(), presets.stream())
+                                .sorted(Comparator.comparingInt(BluetoothHapPresetInfo::getIndex))
+                                .toList();
 
                 mPresetsMap.put(device, finalPresets);
             }
@@ -853,7 +779,8 @@ public class HapClientService extends ConnectableProfile {
             return emptyList();
         }
 
-        return getCsipSetCoordinatorService()
+        return getAdapterService()
+                .getCsipSetCoordinatorService()
                 .map(csipClient -> csipClient.getGroupDevicesOrdered(groupId))
                 .orElse(emptyList());
     }

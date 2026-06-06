@@ -20,6 +20,7 @@
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
+#include <com_android_bluetooth_flags.h>
 #include <string.h>
 
 #include <array>
@@ -27,12 +28,14 @@
 
 #include "gap_api.h"
 #include "gap_int.h"
-#include "gatt_api.h"
 #include "hardware/bt_gatt_types.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_status.h"
+#include "stack/include/gatt_api.h"
+#include "stack/include/stack_app.h"
+#include "stack/include/stack_le_connection.h"
 
 using bluetooth::Uuid;
 using namespace bluetooth;
@@ -59,17 +62,40 @@ typedef struct {
   tGAP_BLE_ATTR_VALUE attr_value;
 } tGAP_ATTR;
 
-static void server_attr_request_cback(tCONN_ID, uint32_t, tGATTS_REQ_TYPE, tGATTS_DATA*);
-static void client_connect_cback(tGATT_IF, const RawAddress&, tCONN_ID, bool, tGATT_DISCONN_REASON,
+static void client_connect_cback(AppId, const RawAddress&, tCONN_ID, bool, tGATT_DISCONN_REASON,
                                  tBT_TRANSPORT);
 static void client_cmpl_cback(tCONN_ID, tGATTC_OPTYPE, tGATT_STATUS, tGATT_CL_COMPLETE*);
 
-tGATT_CBACK gap_cback = {
+static void gap_read_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,
+                                                        const RawAddress& remote_bda,
+                                                        uint16_t handle, uint16_t offset,
+                                                        bool is_long);
+static void gap_write_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,
+                                                         const RawAddress& remote_bda,
+                                                         uint16_t handle, uint16_t offset,
+                                                         bool need_rsp, bool is_prep,
+                                                         uint8_t* value, uint16_t len);
+static void gap_exec_write_cback(tCONN_ID conn_id, uint32_t trans_id, const RawAddress& remote_bda,
+                                 tGATT_EXEC_FLAG exec_write);
+static void gap_mtu_changed_cback(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu);
+static void gap_conf_cback(tCONN_ID conn_id, uint32_t trans_id, const RawAddress& remote_bda);
+
+static stack::tGATT_REQ_CBACK gap_req_cback = {
+        .read_characteristic_cb = gap_read_characteristic_or_descriptor_cback,
+        .read_descriptor_cb = gap_read_characteristic_or_descriptor_cback,
+        .write_characteristic_cb = gap_write_characteristic_or_descriptor_cback,
+        .write_descriptor_cb = gap_write_characteristic_or_descriptor_cback,
+        .exec_write_cb = gap_exec_write_cback,
+        .mtu_changed_cb = gap_mtu_changed_cback,
+        .conf_cb = gap_conf_cback,
+};
+
+stack::AppCallbacks gap_cback = {
         .p_conn_cb = client_connect_cback,
         .p_cmpl_cb = client_cmpl_cback,
         .p_disc_res_cb = nullptr,
         .p_disc_cmpl_cb = nullptr,
-        .p_req_cb = server_attr_request_cback,
+        .p_req_cb = &gap_req_cback,
         .p_enc_cmpl_cb = nullptr,
         .p_congestion_cb = nullptr,
         .p_phy_update_cb = nullptr,
@@ -83,7 +109,7 @@ constexpr int GAP_MAX_CHAR_NUM = 4;
 std::vector<tGAP_CLCB> gap_clcbs;
 /* LE GAP attribute database */
 std::array<tGAP_ATTR, GAP_MAX_CHAR_NUM> gatt_attr;
-tGATT_IF gatt_if;
+AppId app_id;
 
 /** returns LCB with matching bd address, or nullptr */
 static tGAP_CLCB* find_clcb_by_bd_addr(const RawAddress& bda) {
@@ -188,73 +214,53 @@ static tGATT_STATUS read_attr_value(uint16_t handle, tGATT_VALUE* p_value, bool 
   return GATT_NOT_FOUND;
 }
 
-/** GAP Attributes Database Read/Read Blob Request process */
-static tGATT_STATUS proc_read(tGATTS_REQ_TYPE, tGATT_READ_REQ* p_data, tGATTS_RSP* p_rsp) {
-  if (p_data->is_long) {
-    p_rsp->attr_value.offset = p_data->offset;
+static void gap_read_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,
+                                                        const RawAddress& /*remote_bda*/,
+                                                        uint16_t handle, uint16_t offset,
+                                                        bool is_long) {
+  tGATTS_RSP rsp_msg{};
+  if (is_long) {
+    rsp_msg.attr_value.offset = offset;
   }
-
-  p_rsp->attr_value.handle = p_data->handle;
-
-  return read_attr_value(p_data->handle, &p_rsp->attr_value, p_data->is_long);
+  rsp_msg.attr_value.handle = handle;
+  tGATT_STATUS status = read_attr_value(handle, &rsp_msg.attr_value, is_long);
+  if (GATTS_SendRsp(conn_id, trans_id, status, &rsp_msg)) {
+    log::warn("Unable to send GATT server response conn_id:{}", conn_id);
+  }
 }
 
-/** GAP ATT server process a write request */
-static tGATT_STATUS proc_write_req(tGATTS_REQ_TYPE, tGATT_WRITE_REQ* p_data) {
-  for (const auto& db_addr : gatt_attr) {
-    if (p_data->handle == db_addr.handle) {
-      return GATT_WRITE_NOT_PERMIT;
-    }
-  }
-
-  return GATT_NOT_FOUND;
-}
-
-/** GAP ATT server attribute access request callback */
-static void server_attr_request_cback(tCONN_ID conn_id, uint32_t trans_id, tGATTS_REQ_TYPE type,
-                                      tGATTS_DATA* p_data) {
-  tGATT_STATUS status = GATT_INVALID_PDU;
-  bool ignore = false;
-
-  tGATTS_RSP rsp_msg;
-  memset(&rsp_msg, 0, sizeof(tGATTS_RSP));
-
-  switch (type) {
-    case GATTS_REQ_TYPE_READ_CHARACTERISTIC:
-    case GATTS_REQ_TYPE_READ_DESCRIPTOR:
-      status = proc_read(type, &p_data->read_req, &rsp_msg);
-      break;
-
-    case GATTS_REQ_TYPE_WRITE_CHARACTERISTIC:
-    case GATTS_REQ_TYPE_WRITE_DESCRIPTOR:
-      if (!p_data->write_req.need_rsp) {
-        ignore = true;
+static void gap_write_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,
+                                                         const RawAddress& /*remote_bda*/,
+                                                         uint16_t handle, uint16_t /*offset*/,
+                                                         bool need_rsp, bool /*is_prep*/,
+                                                         uint8_t* /*value*/, uint16_t /*len*/) {
+  if (need_rsp) {
+    tGATT_STATUS status = GATT_NOT_FOUND;
+    for (const auto& db_addr : gatt_attr) {
+      if (handle == db_addr.handle) {
+        status = GATT_WRITE_NOT_PERMIT;
+        break;
       }
-
-      status = proc_write_req(type, &p_data->write_req);
-      break;
-
-    case GATTS_REQ_TYPE_WRITE_EXEC:
-      ignore = true;
-      log::verbose("Ignore GATTS_REQ_TYPE_WRITE_EXEC");
-      break;
-
-    case GATTS_REQ_TYPE_MTU:
-      log::verbose("Get MTU exchange new mtu size: {}", p_data->mtu);
-      ignore = true;
-      break;
-
-    default:
-      log::verbose("Unknown/unexpected LE GAP ATT request: 0x{:02x}", type);
-      break;
-  }
-
-  if (!ignore) {
-    if (GATTS_SendRsp(conn_id, trans_id, status, &rsp_msg) != GATT_SUCCESS) {
-      log::warn("Unable to send GATT ervier response conn_id:{}", conn_id);
+    }
+    tGATTS_RSP rsp_msg{};
+    if (GATTS_SendRsp(conn_id, trans_id, status, &rsp_msg)) {
+      log::warn("Unable to send GATT server response conn_id:{}", conn_id);
     }
   }
 }
+
+static void gap_exec_write_cback(tCONN_ID /*conn_id*/, uint32_t /*trans_id*/,
+                                 const RawAddress& /*remote_bda*/, tGATT_EXEC_FLAG /*exec_write*/) {
+  log::verbose("Ignore GATTS_REQ_TYPE_WRITE_EXEC");
+}
+
+static void gap_mtu_changed_cback(tCONN_ID /*conn_id*/, const RawAddress& /*remote_bda*/,
+                                  uint16_t mtu) {
+  log::verbose("Get MTU exchange new mtu size: {}", mtu);
+}
+
+static void gap_conf_cback(tCONN_ID /*conn_id*/, uint32_t /*trans_id*/,
+                           const RawAddress& /*remote_bda*/) {}
 
 /**
  * Utility function to send a read request for GAP characteristics.
@@ -276,7 +282,7 @@ static bool send_cl_read_request(tGAP_CLCB& clcb) {
   param.service.uuid = Uuid::From16Bit(uuid);
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   if (GATTC_Read(clcb.conn_id, GATT_READ_BY_TYPE, &param) == GATT_SUCCESS) {
     clcb.cl_op_uuid = uuid;
@@ -309,7 +315,7 @@ static void cl_op_cmpl(tGAP_CLCB& clcb, bool status, uint16_t len, uint8_t* p_na
 }
 
 /** Client connection callback */
-static void client_connect_cback(tGATT_IF, const RawAddress& bda, tCONN_ID conn_id, bool connected,
+static void client_connect_cback(AppId, const RawAddress& bda, tCONN_ID conn_id, bool connected,
                                  tGATT_DISCONN_REASON /* reason */, tBT_TRANSPORT) {
   tGAP_CLCB* p_clcb = find_clcb_by_bd_addr(bda);
   if (p_clcb == NULL) {
@@ -367,13 +373,13 @@ static void client_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS s
       STREAM_TO_UINT16(latency, pp);
       STREAM_TO_UINT16(tout, pp);
 
-      get_btm_client_interface().ble.BTM_BleSetPrefConnParams(p_clcb->bda, min, max, latency, tout);
+      get_btm_client_interface().ble.BTM_BleSetPpcp(p_clcb->bda, min, max, latency, tout);
       /* release the connection here */
       cl_op_cmpl(*p_clcb, true, 0, NULL);
       break;
 
     case GATT_UUID_GAP_DEVICE_NAME:
-      len = (uint16_t)strlen((char*)pp);
+      len = (uint16_t)strnlen((char*)pp, sizeof(p_data->att_value.value));
       if (len > GAP_CHAR_DEV_NAME_SIZE) {
         len = GAP_CHAR_DEV_NAME_SIZE;
       }
@@ -405,11 +411,12 @@ static bool accept_client_operation(const RawAddress& peer_bda, uint16_t uuid,
     p_clcb = clcb_alloc(peer_bda);
   }
 
-  if (GATT_GetConnIdIfConnected(gatt_if, peer_bda, &p_clcb->conn_id, BT_TRANSPORT_LE)) {
+  if (GATT_GetConnIdIfConnected(app_id, peer_bda, &p_clcb->conn_id, BT_TRANSPORT_LE)) {
     p_clcb->connected = true;
   }
 
-  if (!GATT_Connect(gatt_if, p_clcb->bda, BTM_BLE_DIRECT_CONNECTION, BT_TRANSPORT_LE, true)) {
+  if (!stack::leConnectionConnect(app_id, p_clcb->bda, BLE_ADDR_PUBLIC, BTM_BLE_OPPORTUNISTIC,
+                                  false, com_android_bluetooth_flags_gatt_conn_settings())) {
     return false;
   }
 
@@ -441,9 +448,7 @@ void gap_attr_db_init(void) {
   Uuid app_uuid = Uuid::From128BitBE(tmp);
   gatt_attr.fill({});
 
-  gatt_if = GATT_Register(app_uuid, "Gap", &gap_cback, false);
-
-  GATT_StartIf(gatt_if);
+  app_id = stack::appRegister(app_uuid, "Gap", &gap_cback, false);
 
   Uuid svc_uuid = Uuid::From16Bit(UUID_SERVCLASS_GAP_SERVER);
   Uuid name_uuid = Uuid::From16Bit(GATT_UUID_GAP_DEVICE_NAME);
@@ -476,9 +481,9 @@ void gap_attr_db_init(void) {
   };
 
   /* Add a GAP service */
-  if (GATTS_AddService(gatt_if, service, sizeof(service) / sizeof(btgatt_db_element_t)) !=
+  if (GATTS_AddService(app_id, service, sizeof(service) / sizeof(btgatt_db_element_t)) !=
       GATT_SERVICE_STARTED) {
-    log::warn("Unable to add GATT services gatt_if:{}", gatt_if);
+    log::warn("Unable to add GATT services app_id:{}", app_id);
   }
 
   gatt_attr[0].uuid = GATT_UUID_GAP_DEVICE_NAME;
@@ -599,7 +604,7 @@ bool GAP_BleCancelReadPeerDevName(const RawAddress& peer_bda) {
   }
 
   if (!p_clcb->connected) {
-    if (!GATT_CancelConnect(gatt_if, peer_bda, true)) {
+    if (!stack::leConnectionCancelConnect(app_id, peer_bda, true)) {
       log::error("Cannot cancel where No connection id");
       return false;
     }

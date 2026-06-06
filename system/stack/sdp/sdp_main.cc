@@ -34,6 +34,7 @@
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cdefs.h"
+#include "stack/include/sdp_api.h"
 #include "stack/include/sdp_status.h"
 #include "stack/sdp/sdpint.h"
 
@@ -73,7 +74,7 @@ static void sdp_connect_ind(const RawAddress& bd_addr, uint16_t l2cap_cid, uint1
   p_ccb->connection_id = l2cap_cid;
 }
 
-static void sdp_on_l2cap_error(uint16_t l2cap_cid, uint16_t /* result */) {
+static void sdp_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN /* result */) {
   tCONN_CB* p_ccb = sdpu_find_ccb_by_cid(l2cap_cid);
   if (p_ccb == nullptr) {
     log::warn("SDP - Received l2cap error for unknown CID 0x{:x}", l2cap_cid);
@@ -105,7 +106,7 @@ static void sdp_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
 
   /* If the connection response contains success status, then */
   /* Transition to the next state and startup the timer.      */
-  if ((result == tL2CAP_CONN::L2CAP_CONN_OK) && (p_ccb->con_state == tSDP_STATE::CONN_SETUP)) {
+  if ((result == tL2CAP_CONN::OK) && (p_ccb->con_state == tSDP_STATE::CONN_SETUP)) {
     p_ccb->con_state = tSDP_STATE::CFG_SETUP;
   } else {
     log::error("invoked with non OK status");
@@ -328,8 +329,7 @@ void sdp_disconnect(tCONN_CB* p_ccb, tSDP_REASON reason) {
       if (!stack::l2cap::get_interface().L2CA_DisconnectReq(ccb.connection_id)) {
         log::warn("Unable to disconnect L2CAP peer:{} cid:{}", ccb.device_address,
                   ccb.connection_id);
-      } else if (com::android::bluetooth::flags::sdp_ccb_clean_up_after_l2cap_disc() &&
-                 ccb.con_state == tSDP_STATE::CONN_PEND) {
+      } else if (ccb.con_state == tSDP_STATE::CONN_PEND) {
         /* If we successfully disconnect L2CAP, and there are no CCBs for that CID that are
          * connected, clean up all CCBs */
         tCONN_CB* o_ccb = sdpu_find_ccb_by_cid(ccb.connection_id);
@@ -360,7 +360,7 @@ void sdp_disconnect(tCONN_CB* p_ccb, tSDP_REASON reason) {
  * Returns          void
  *
  ******************************************************************************/
-static void sdp_disconnect_cfm(uint16_t l2cap_cid, uint16_t /* result */) {
+static void sdp_disconnect_cfm(uint16_t l2cap_cid, tL2CAP_CONN /* result */) {
   /* Find CCB based on CID */
   tCONN_CB* p_ccb = sdpu_find_ccb_by_cid(l2cap_cid);
   if (p_ccb == NULL) {
@@ -447,6 +447,10 @@ void sdp_init(void) {
                                                                true /* enable_snoop */, &ertm_info,
                                                                SDP_MTU_SIZE, 0, BTM_SEC_NONE)) {
     log::error("SDP Registration failed");
+  }
+
+  if (com_android_bluetooth_flags_enable_service_discovery_server()) {
+    sdp_register_sdp_discovery_server_records();
   }
 }
 

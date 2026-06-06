@@ -17,6 +17,7 @@
 #pragma once
 
 #include <android/hardware/bluetooth/audio/2.1/IBluetoothAudioProvider.h>
+#include <android/hardware/bluetooth/audio/2.1/IBluetoothAudioProvidersFactory.h>
 #include <android/hardware/bluetooth/audio/2.1/types.h>
 #include <bluetooth/log.h>
 #include <fmq/MessageQueue.h>
@@ -42,6 +43,10 @@ using IBluetoothAudioProvider =
         ::android::hardware::bluetooth::audio::V2_0::IBluetoothAudioProvider;
 using IBluetoothAudioProvider_2_1 =
         ::android::hardware::bluetooth::audio::V2_1::IBluetoothAudioProvider;
+using IBluetoothAudioProvidersFactory_2_0 =
+        ::android::hardware::bluetooth::audio::V2_0::IBluetoothAudioProvidersFactory;
+using IBluetoothAudioProvidersFactory_2_1 =
+        ::android::hardware::bluetooth::audio::V2_1::IBluetoothAudioProvidersFactory;
 using PcmParameters = ::android::hardware::bluetooth::audio::V2_0::PcmParameters;
 using PcmParameters_2_1 = ::android::hardware::bluetooth::audio::V2_1::PcmParameters;
 using SampleRate = ::android::hardware::bluetooth::audio::V2_0::SampleRate;
@@ -218,6 +223,9 @@ protected:
   android::sp<BluetoothAudioDeathRecipient> death_recipient_;
 
 private:
+  static android::sp<IBluetoothAudioProvidersFactory_2_0> GetProvidersFactory_2_0();
+  static android::sp<IBluetoothAudioProvidersFactory_2_1> GetProvidersFactory_2_1();
+
   IBluetoothTransportInstance* transport_;
   std::vector<AudioCapabilities> capabilities_;
   std::vector<AudioCapabilities_2_1> capabilities_2_1_;

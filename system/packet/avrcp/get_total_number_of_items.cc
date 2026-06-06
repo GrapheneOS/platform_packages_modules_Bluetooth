@@ -16,7 +16,7 @@
 
 #include "get_total_number_of_items.h"
 
-#include <base/sys_byteorder.h>
+#include <bit>
 
 namespace bluetooth {
 namespace avrcp {
@@ -54,8 +54,8 @@ bool GetTotalNumberOfItemsResponseBuilder::Serialize(
   if (status_ != Status::NO_ERROR) {
     return true;
   }
-  AddPayloadOctets2(pkt, base::ByteSwap(uid_counter_));
-  AddPayloadOctets4(pkt, base::ByteSwap(num_items_in_folder_));
+  AddPayloadOctets2(pkt, std::byteswap(uid_counter_));
+  AddPayloadOctets4(pkt, std::byteswap(num_items_in_folder_));
   return true;
 }
 

@@ -1,15 +1,14 @@
 use crate::battery_provider_manager::BatteryProviderManager;
 use crate::callbacks::Callbacks;
-use crate::uuid;
-use crate::Message;
-use crate::RPCProxy;
+use crate::{Message, RPCProxy, uuid};
+use bt_logger_attr::LogRecursive;
 use bt_topshim::btif::RawAddress;
 use itertools::Itertools;
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::Sender;
 
 /// The primary representation of battery information for internal passing and external calls.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, LogRecursive)]
 pub struct BatterySet {
     /// Address of the remote device.
     pub address: RawAddress,
@@ -22,7 +21,7 @@ pub struct BatterySet {
 }
 
 /// Describes an individual battery measurement, possibly one of many for a given device.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, LogRecursive)]
 pub struct Battery {
     /// Battery charge percentage between 0 and 100. For protocols that use 0-5 this will be that
     /// number multiplied by 20.
@@ -40,6 +39,12 @@ pub struct Batteries(Vec<BatterySet>);
 pub trait IBatteryManagerCallback: RPCProxy {
     /// Invoked whenever battery information associated with the given remote changes.
     fn on_battery_info_updated(&mut self, remote_address: RawAddress, battery_set: BatterySet);
+}
+
+impl bt_logger::LoggerFormatter for Box<dyn IBatteryManagerCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBatteryManagerCallback>")
+    }
 }
 
 /// Central point for getting battery information that might be sourced from numerous systems.

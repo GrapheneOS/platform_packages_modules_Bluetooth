@@ -18,7 +18,7 @@ package com.android.bluetooth.audio_util;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 
 import android.content.ContentResolver;
 import android.content.Context;
@@ -33,11 +33,11 @@ import android.os.Bundle;
 import android.test.mock.MockContentProvider;
 import android.test.mock.MockContentResolver;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.tests.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -50,7 +50,7 @@ import org.mockito.Mock;
 import java.io.InputStream;
 
 /** Test cases for {@link Image}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class ImageTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -58,20 +58,16 @@ public class ImageTest {
 
     private final Resources mTestResources = TestUtils.getTestApplicationResources();
 
-    private MockContentResolver mTestContentResolver;
-
     private static final String TEST_AUTHORITY = "com.android.bluetooth.avrcp.test";
     private static final Uri TEST_CONTENT_URI =
             new Uri.Builder()
                     .scheme(ContentResolver.SCHEME_CONTENT)
                     .authority(TEST_AUTHORITY)
                     .build();
-
     private static final String IMAGE_HANDLE_1 = "0000001";
     private static final Uri IMAGE_URI_1 =
             TEST_CONTENT_URI.buildUpon().appendQueryParameter("handle", IMAGE_HANDLE_1).build();
     private static final String IMAGE_STRING_1 = IMAGE_URI_1.toString();
-
     private static final String IMAGE_HANDLE_SECURITY_ERROR = "sec_error";
     private static final Uri IMAGE_URI_SECURITY_ERROR =
             TEST_CONTENT_URI
@@ -79,7 +75,8 @@ public class ImageTest {
                     .appendQueryParameter("handle", IMAGE_HANDLE_SECURITY_ERROR)
                     .build();
 
-    private Bitmap mTestBitmap = null;
+    private MockContentResolver mTestContentResolver;
+    private Bitmap mTestBitmap;
 
     @Before
     public void setUp() throws Exception {
@@ -101,7 +98,7 @@ public class ImageTest {
                     }
                 });
 
-        when(mMockContext.getContentResolver()).thenReturn(mTestContentResolver);
+        doReturn(mTestContentResolver).when(mMockContext).getContentResolver();
         Util.UriImagesSupport.sValue = true;
     }
 

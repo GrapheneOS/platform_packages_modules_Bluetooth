@@ -19,10 +19,13 @@
 
 #pragma once
 
+#include <memory>
+#include <mutex>
+
+#include "osi/include/alarm.h"
 #include "osi/include/config.h"
 
 #define PROPERTY_ENABLE_LOGGING "persist.bluetooth.device_iot_config.enablelogging"
-#define PROPERTY_FACTORY_RESET "persist.bluetooth.factoryreset"
 
 #define INFO_SECTION "Info"
 #define VERSION_KEY "Version"
@@ -63,6 +66,15 @@ struct future_t;
 
 typedef bool (*compare_func)(const entry_t& first, const entry_t& second);
 
+inline enum ConfigSource device_iot_config_source = NOT_LOADED;
+
+inline int device_iot_config_devices_loaded = -1;
+inline char device_iot_config_time_created[TIME_STRING_LENGTH];
+
+inline std::mutex config_lock;  // protects operations on |config|.
+inline std::unique_ptr<config_t> config;
+inline alarm_t* config_timer;
+
 // config_lock is used by the callee in the following methods
 future_t* device_iot_config_module_init(void);
 future_t* device_iot_config_module_start_up(void);
@@ -80,5 +92,3 @@ void device_iot_config_restrict_device_num(config_t& config);
 bool device_iot_config_compare_key(const entry_t& first, const entry_t& second);
 void device_iot_config_timer_save_cb(void* /* data */);
 void device_iot_config_set_modified_time();
-bool device_iot_config_is_factory_reset(void);
-void device_iot_config_delete_files(void);

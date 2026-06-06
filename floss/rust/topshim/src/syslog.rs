@@ -4,12 +4,13 @@
 //! to filter out logs before they go to syslog. This module provides Rust apis
 //! to tune log levels for syslog.
 
+use bt_logger_attr::LogUseDebug;
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::cast::ToPrimitive;
 use std::ffi::CString;
 use std::os::raw::c_char;
 
-#[derive(FromPrimitive, ToPrimitive, Debug, Clone, Copy, PartialEq)]
+#[derive(FromPrimitive, ToPrimitive, Debug, Clone, Copy, PartialEq, Default, LogUseDebug)]
 #[repr(u8)]
 /// Android framework log priority levels.
 /// They are defined in system/logging/liblog/include/android/log.h by
@@ -17,6 +18,7 @@ use std::os::raw::c_char;
 pub enum Level {
     Verbose = 2,
     Debug = 3,
+    #[default]
     Info = 4,
     Warn = 5,
     Error = 6,
@@ -35,14 +37,8 @@ impl From<Level> for u8 {
     }
 }
 
-impl Default for Level {
-    fn default() -> Self {
-        Level::Info
-    }
-}
-
 // Defined in syslog linkage. See |vlog_syslog.cc|.
-extern "C" {
+unsafe extern "C" {
     fn SetLogLevelForTag(tag: *const c_char, level: u8);
     fn SetDefaultLogLevel(level: u8);
 }

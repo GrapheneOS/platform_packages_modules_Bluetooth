@@ -153,8 +153,14 @@ protected:
   }
 
   void TearDown() override {
-    handler_->Clear();
-    delete connection_;
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+      delete connection_;
+    } else {
+      handler_->Clear();
+      delete connection_;
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
   }
@@ -163,6 +169,58 @@ protected:
     log::assert_that(thread_ != nullptr, "assert failed: thread_ != nullptr");
     log::assert_that(thread_->GetReactor()->WaitForIdle(2s),
                      "assert failed: thread_->GetReactor()->WaitForIdle(2s)");
+  }
+
+  void verify_subrate_request_and_respond(ErrorCode status_code) {
+    connection_->LeSubrateRequest(kIntervalMin, kIntervalMax, kLatency, kContinuationNumber,
+                                  kTimeout);
+
+    auto command = CreateAclCommandView<LeSubrateRequestView>(
+            le_acl_connection_interface_.DequeueCommandBytes());
+    ASSERT_TRUE(command.IsValid());
+    ASSERT_EQ(kIntervalMin, command.GetSubrateMin());
+    ASSERT_EQ(kIntervalMax, command.GetSubrateMax());
+    ASSERT_EQ(kLatency, command.GetMaxLatency());
+    ASSERT_EQ(kContinuationNumber, command.GetContinuationNumber());
+    ASSERT_EQ(kTimeout, command.GetSupervisionTimeout());
+
+    auto status_builder = LeSubrateRequestStatusBuilder::Create(status_code, 0x01);
+    hci::EventView event = hci::EventView::Create(GetPacketView(std::move(status_builder)));
+    hci::CommandStatusView command_status = hci::CommandStatusView::Create(event);
+    auto on_status = le_acl_connection_interface_.DequeueStatusCallback();
+    on_status(std::move(command_status));
+    sync_handler();
+  }
+
+  void verify_connection_update_request_and_respond(ErrorCode status_code) {
+
+    uint16_t min_interval = 0x0020;
+    uint16_t max_interval = 0x0040;
+    uint16_t latency = 0x0000;
+    uint16_t timeout = 0x0100;
+
+    bool success = connection_->LeConnectionUpdate(min_interval, max_interval,
+                                                   latency, timeout, 0, 0);
+    ASSERT_TRUE(success);
+    ASSERT_FALSE(le_acl_connection_interface_.IsPacketQueueEmpty());
+
+    auto acl_command_view = CreateCommandView<hci::AclCommandView>(
+        le_acl_connection_interface_.DequeueCommandBytes());
+    auto mgmt_command_view = hci::LeConnectionManagementCommandView::Create(acl_command_view);
+    auto command = hci::LeConnectionUpdateView::Create(mgmt_command_view);
+    ASSERT_TRUE(command.IsValid());
+    ASSERT_EQ(min_interval, command.GetConnIntervalMin());
+    ASSERT_EQ(max_interval, command.GetConnIntervalMax());
+    ASSERT_EQ(latency, command.GetConnLatency());
+    ASSERT_EQ(timeout, command.GetSupervisionTimeout());
+
+    auto status_builder = LeConnectionUpdateStatusBuilder::Create(status_code, 0x01);
+    hci::EventView event = hci::EventView::Create(GetPacketView(std::move(status_builder)));
+    hci::CommandStatusView command_status = hci::CommandStatusView::Create(event);
+
+    auto on_status = le_acl_connection_interface_.DequeueStatusCallback();
+    on_status(std::move(command_status));
+    sync_handler();
   }
 
   AddressWithType address_1 = AddressWithType(Address{{0x11, 0x22, 0x33, 0x44, 0x55, 0x66}},
@@ -183,49 +241,41 @@ TEST_F(LeAclConnectionTest, simple) {
 }
 
 TEST_F(LeAclConnectionTest, LeSubrateRequest_success) {
-  connection_->LeSubrateRequest(kIntervalMin, kIntervalMax, kLatency, kContinuationNumber,
-                                kTimeout);
-
-  auto command = CreateAclCommandView<LeSubrateRequestView>(
-          le_acl_connection_interface_.DequeueCommandBytes());
-  ASSERT_TRUE(command.IsValid());
-  ASSERT_EQ(kIntervalMin, command.GetSubrateMin());
-  ASSERT_EQ(kIntervalMax, command.GetSubrateMax());
-  ASSERT_EQ(kLatency, command.GetMaxLatency());
-  ASSERT_EQ(kContinuationNumber, command.GetContinuationNumber());
-  ASSERT_EQ(kTimeout, command.GetSupervisionTimeout());
-
   EXPECT_CALL(callbacks_, OnLeSubrateChange).Times(0);
-
-  auto status_builder = LeSubrateRequestStatusBuilder::Create(ErrorCode::SUCCESS, 0x01);
-  hci::EventView event = hci::EventView::Create(GetPacketView(std::move(status_builder)));
-  hci::CommandStatusView command_status = hci::CommandStatusView::Create(event);
-  auto on_status = le_acl_connection_interface_.DequeueStatusCallback();
-  on_status(command_status);
-  sync_handler();
+  verify_subrate_request_and_respond(ErrorCode::SUCCESS);
 }
 
 TEST_F(LeAclConnectionTest, LeSubrateRequest_error) {
   EXPECT_CALL(callbacks_, OnLeSubrateChange(ErrorCode::UNKNOWN_HCI_COMMAND, 0, 0, 0, 0));
+  verify_subrate_request_and_respond(ErrorCode::UNKNOWN_HCI_COMMAND);
+}
 
-  connection_->LeSubrateRequest(kIntervalMin, kIntervalMax, kLatency, kContinuationNumber,
-                                kTimeout);
+TEST_F(LeAclConnectionTest, LeSubrateRequest_unknownConnectionError) {
+  // Arrange
+  // Expect OnLeSubrateChange to NOT be called when the error is UNKNOWN_CONNECTION.
+  EXPECT_CALL(callbacks_, OnLeSubrateChange).Times(0);
 
-  auto command = CreateAclCommandView<LeSubrateRequestView>(
-          le_acl_connection_interface_.DequeueCommandBytes());
-  ASSERT_TRUE(command.IsValid());
-  ASSERT_EQ(kIntervalMin, command.GetSubrateMin());
-  ASSERT_EQ(kIntervalMax, command.GetSubrateMax());
-  ASSERT_EQ(kLatency, command.GetMaxLatency());
-  ASSERT_EQ(kContinuationNumber, command.GetContinuationNumber());
-  ASSERT_EQ(kTimeout, command.GetSupervisionTimeout());
+  // Act & Assert
+  verify_subrate_request_and_respond(ErrorCode::UNKNOWN_CONNECTION);
+}
 
-  auto status_builder = LeSubrateRequestStatusBuilder::Create(ErrorCode::UNKNOWN_HCI_COMMAND, 0x01);
-  hci::EventView event = hci::EventView::Create(GetPacketView(std::move(status_builder)));
-  hci::CommandStatusView command_status = hci::CommandStatusView::Create(event);
-  auto on_status = le_acl_connection_interface_.DequeueStatusCallback();
-  on_status(std::move(command_status));
-  sync_handler();
+TEST_F(LeAclConnectionTest, LeConnectionUpdate_success) {
+  EXPECT_CALL(callbacks_, OnConnectionUpdate).Times(0);
+  verify_connection_update_request_and_respond(ErrorCode::SUCCESS);
+}
+
+TEST_F(LeAclConnectionTest, LeConnectionUpdate_error) {
+  EXPECT_CALL(callbacks_, OnConnectionUpdate(ErrorCode::COMMAND_DISALLOWED, 0, 0, 0));
+  verify_connection_update_request_and_respond(ErrorCode::COMMAND_DISALLOWED);
+}
+
+TEST_F(LeAclConnectionTest, LeConnectionUpdate_unknownConnectionError) {
+  // Arrange
+  // Expect OnConnectionUpdate to NOT be called when the error is UNKNOWN_CONNECTION.
+  EXPECT_CALL(callbacks_, OnConnectionUpdate).Times(0);
+
+  // Act & Assert
+  verify_connection_update_request_and_respond(ErrorCode::UNKNOWN_CONNECTION);
 }
 
 }  // namespace

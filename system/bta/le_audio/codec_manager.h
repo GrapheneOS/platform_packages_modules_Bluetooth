@@ -54,6 +54,29 @@ struct ProviderInfo {
     _aidl_os << "}";
     return _aidl_os.str();
   }
+
+  // Codec capabilities
+  struct CentralCodecInfo {
+    le_audio::types::LeAudioCodecId codec_id;
+    struct configuration {
+      int sample_freq;
+      int frame_duration;
+      int channel_count;
+      int bits_per_sample;
+    };
+    std::vector<struct configuration> supported_configs;
+
+    inline std::string toString() const {
+      std::ostringstream _aidl_os;
+      _aidl_os << "CodecInfo{";
+      _aidl_os << "codec_id: " << codec_id;
+      _aidl_os << "supported_configs size: " << supported_configs.size();
+      _aidl_os << "}";
+      return _aidl_os.str();
+    }
+  };
+  std::vector<CentralCodecInfo> encoding_codec_configs;
+  std::vector<CentralCodecInfo> decoding_codec_configs;
 };
 
 class CodecManager {
@@ -74,6 +97,9 @@ public:
       uint8_t target_latency = types::kTargetLatencyUndefined;
       uint8_t target_Phy = types::kTargetPhyUndefined;
       types::LeAudioLtvMap params;
+      std::optional<le_audio::types::LeAudioCodecId> codec_id;
+      std::optional<std::vector<uint8_t>> vendor_codec_specific_conf;
+      types::LeAudioLtvMap metadata;
     };
 
     std::optional<std::vector<DeviceDirectionRequirements>> sink_requirements;
@@ -108,6 +134,7 @@ public:
           const std::vector<bluetooth::le_audio::btle_audio_codec_config_t>& offloading_preference);
   void Stop(void);
   virtual types::CodecLocation GetCodecLocation(void) const;
+  virtual types::CodecLocation GetBroadcastSinkCodecLocation(void) const;
   virtual std::optional<ProviderInfo> GetCodecConfigProviderInfo(void) const;
   virtual bool IsDualBiDirSwbSupported(void) const;
   virtual bool UpdateCisConfiguration(const std::vector<struct types::cis>& cises,
@@ -123,7 +150,8 @@ public:
           const types::BidirectionalPair<stream_parameters>& stream_params,
           std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
           uint8_t directions_to_update = (bluetooth::le_audio::types::kLeAudioDirectionSink |
-                                          bluetooth::le_audio::types::kLeAudioDirectionSource));
+                                          bluetooth::le_audio::types::kLeAudioDirectionSource),
+          bool force_update = false);
   virtual std::unique_ptr<::bluetooth::le_audio::types::AudioSetConfiguration> GetCodecConfig(
           const UnicastConfigurationRequirements& requirements,
           UnicastConfigurationProvider provider);

@@ -27,11 +27,11 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.tests.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.After;
 import org.junit.Before;
@@ -41,13 +41,13 @@ import org.junit.runner.RunWith;
 import java.io.InputStream;
 
 /** Test cases for {@link AvrcpCoverArtStorage}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public final class AvrcpCoverArtStorageTest {
-
     private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
     private final Resources mTestResources = TestUtils.getTestApplicationResources();
     private final BluetoothDevice mDevice1 = getTestDevice(56);
     private final BluetoothDevice mDevice2 = getTestDevice(57);
+
     private Bitmap mImage1;
     private Bitmap mImage2;
     private AvrcpCoverArtStorage mAvrcpCoverArtStorage;

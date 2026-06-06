@@ -18,20 +18,21 @@ package com.android.bluetooth.pbap;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.content.res.Resources;
 import android.database.Cursor;
 import android.provider.ContactsContract;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.pbap.BluetoothPbapVcardManager.ContactCursorFilter;
 import com.android.bluetooth.pbap.BluetoothPbapVcardManager.PropertySelector;
 import com.android.bluetooth.pbap.BluetoothPbapVcardManager.VCardFilter;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -44,7 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Test cases for {@link BluetoothPbapVcardManagerNestedClasses}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapVcardManagerNestedClassesTest {
 
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
@@ -55,7 +56,7 @@ public class BluetoothPbapVcardManagerNestedClassesTest {
 
     @Before
     public void setUp() throws Exception {
-        when(mContext.getResources()).thenReturn(mResources);
+        doReturn(mResources).when(mContext).getResources();
     }
 
     @Test
@@ -177,22 +178,34 @@ public class BluetoothPbapVcardManagerNestedClassesTest {
     public void ContactCursorFilter_filterByOffset() {
         Cursor contactCursor = mock(Cursor.class);
         int contactIdColumn = 5;
-        when(contactCursor.getColumnIndex(ContactsContract.Data.CONTACT_ID))
-                .thenReturn(contactIdColumn);
+        doReturn(contactIdColumn)
+                .when(contactCursor)
+                .getColumnIndex(ContactsContract.Data.CONTACT_ID);
+
+        int contactStarredColumn = 9;
+        doReturn(contactStarredColumn)
+                .when(contactCursor)
+                .getColumnIndex(ContactsContract.CommonDataKinds.Phone.STARRED);
 
         long[] contactIds = new long[] {1001, 1001, 1002, 1002, 1003, 1003, 1004};
+        long[] contactStarreds = new long[] {1, 1, 0, 0, 1, 1, 0};
         AtomicInteger currentPos = new AtomicInteger(-1);
-        when(contactCursor.moveToNext())
-                .thenAnswer(
+        doAnswer(
                         invocation -> {
                             if (currentPos.get() < contactIds.length - 1) {
                                 currentPos.incrementAndGet();
                                 return true;
                             }
                             return false;
-                        });
-        when(contactCursor.getLong(contactIdColumn))
-                .thenAnswer(invocation -> contactIds[currentPos.get()]);
+                        })
+                .when(contactCursor)
+                .moveToNext();
+        doAnswer(invocation -> contactIds[currentPos.get()])
+                .when(contactCursor)
+                .getLong(contactIdColumn);
+        doAnswer(invocation -> contactStarreds[currentPos.get()])
+                .when(contactCursor)
+                .getLong(contactStarredColumn);
 
         int offset = 3;
         Cursor resultCursor = ContactCursorFilter.filterByOffset(contactCursor, offset);
@@ -200,28 +213,41 @@ public class BluetoothPbapVcardManagerNestedClassesTest {
         // Should return cursor containing [1003]
         assertThat(resultCursor.getCount()).isEqualTo(1);
         assertThat(getContactsIdFromCursor(resultCursor, 0)).isEqualTo(1003);
+        assertThat(getContactsStarredFromCursor(resultCursor, 0)).isEqualTo(1);
     }
 
     @Test
     public void ContactCursorFilter_filterByRange() {
         Cursor contactCursor = mock(Cursor.class);
         int contactIdColumn = 5;
-        when(contactCursor.getColumnIndex(ContactsContract.Data.CONTACT_ID))
-                .thenReturn(contactIdColumn);
+        doReturn(contactIdColumn)
+                .when(contactCursor)
+                .getColumnIndex(ContactsContract.Data.CONTACT_ID);
+
+        int contactStarredColumn = 9;
+        doReturn(contactStarredColumn)
+                .when(contactCursor)
+                .getColumnIndex(ContactsContract.CommonDataKinds.Phone.STARRED);
 
         long[] contactIds = new long[] {1001, 1001, 1002, 1002, 1003, 1003, 1004};
+        long[] contactStarreds = new long[] {1, 1, 0, 0, 1, 1, 0};
         AtomicInteger currentPos = new AtomicInteger(-1);
-        when(contactCursor.moveToNext())
-                .thenAnswer(
+        doAnswer(
                         invocation -> {
                             if (currentPos.get() < contactIds.length - 1) {
                                 currentPos.incrementAndGet();
                                 return true;
                             }
                             return false;
-                        });
-        when(contactCursor.getLong(contactIdColumn))
-                .thenAnswer(invocation -> contactIds[currentPos.get()]);
+                        })
+                .when(contactCursor)
+                .moveToNext();
+        doAnswer(invocation -> contactIds[currentPos.get()])
+                .when(contactCursor)
+                .getLong(contactIdColumn);
+        doAnswer(invocation -> contactStarreds[currentPos.get()])
+                .when(contactCursor)
+                .getLong(contactStarredColumn);
 
         int startPoint = 2;
         int endPoint = 4;
@@ -233,10 +259,20 @@ public class BluetoothPbapVcardManagerNestedClassesTest {
         assertThat(getContactsIdFromCursor(resultCursor, 0)).isEqualTo(1002);
         assertThat(getContactsIdFromCursor(resultCursor, 1)).isEqualTo(1003);
         assertThat(getContactsIdFromCursor(resultCursor, 2)).isEqualTo(1004);
+
+        assertThat(getContactsStarredFromCursor(resultCursor, 0)).isEqualTo(0);
+        assertThat(getContactsStarredFromCursor(resultCursor, 1)).isEqualTo(1);
+        assertThat(getContactsStarredFromCursor(resultCursor, 2)).isEqualTo(0);
     }
 
     private static long getContactsIdFromCursor(Cursor cursor, int position) {
         int index = cursor.getColumnIndex(ContactsContract.Data.CONTACT_ID);
+        cursor.moveToPosition(position);
+        return cursor.getLong(index);
+    }
+
+    private static long getContactsStarredFromCursor(Cursor cursor, int position) {
+        int index = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.STARRED);
         cursor.moveToPosition(position);
         return cursor.getLong(index);
     }

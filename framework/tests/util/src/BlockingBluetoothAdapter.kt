@@ -55,8 +55,9 @@ private const val TAG = "BlockingBluetoothAdapter"
 private const val BLE_SCAN_ALWAYS_AVAILABLE = "ble_scan_always_enabled"
 
 object BlockingBluetoothAdapter {
-    private val context = InstrumentationRegistry.getInstrumentation().getContext()
-    @JvmStatic val adapter = context.getSystemService(BluetoothManager::class.java).getAdapter()
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    @JvmStatic val manager = context.getSystemService(BluetoothManager::class.java)
+    @JvmStatic val adapter = manager.adapter
 
     private val state = AdapterStateListener(context, adapter)
 
@@ -76,15 +77,15 @@ object BlockingBluetoothAdapter {
         if (toggleScanSetting) {
             Log.d(TAG, "Allowing the scan to be perform while Bluetooth is OFF")
             Settings.Global.putInt(context.contentResolver, BLE_SCAN_ALWAYS_AVAILABLE, 1)
-            for (i in 1..10) {
-                if (adapter.isBleScanAlwaysAvailable()) {
+            for (i in 1..20) {
+                if (adapter.isBleScanAlwaysAvailable) {
                     break
                 }
-                Log.d(TAG, "Ble scan not yet available... Sleeping 50 ms $i/10")
-                Thread.sleep(50)
+                Log.d(TAG, "Ble scan not yet available... Sleeping 100 ms $i/20")
+                Thread.sleep(100)
             }
-            if (!adapter.isBleScanAlwaysAvailable()) {
-                throw IllegalStateException("Could not enable BLE scan")
+            if (!adapter.isBleScanAlwaysAvailable) {
+                Log.w(TAG, "No BLE_SCAN_ALWAYS_AVAILABLE propagation. Test may fail")
             }
         }
         Log.d(TAG, "Call to enableBLE")
@@ -155,7 +156,7 @@ private class AdapterStateListener(context: Context, private val adapter: Blueto
     private val STATE_BLE_TURNING_OFF = 16 // BluetoothAdapter.STATE_BLE_TURNING_OFF
 
     val adapterStateFlow =
-        callbackFlow<Intent> {
+        callbackFlow {
                 val broadcastReceiver =
                     object : BroadcastReceiver() {
                         override fun onReceive(context: Context, intent: Intent) {
@@ -184,13 +185,11 @@ private class AdapterStateListener(context: Context, private val adapter: Blueto
 
     fun eq(state: Int): Boolean = state == get()
 
-    override fun toString(): String {
-        return nameForState(get())
-    }
+    override fun toString() = nameForState(get())
 
     // Cts cannot use BluetoothAdapter.nameForState prior to T, some module test on R
-    private fun nameForState(state: Int): String {
-        return when (state) {
+    private fun nameForState(state: Int) =
+        when (state) {
             STATE_OFF -> "OFF"
             STATE_TURNING_ON -> "TURNING_ON"
             STATE_ON -> "ON"
@@ -200,7 +199,6 @@ private class AdapterStateListener(context: Context, private val adapter: Blueto
             STATE_BLE_TURNING_OFF -> "BLE_TURNING_OFF"
             else -> "?!?!? ($state) ?!?!? "
         }
-    }
 
     fun waitForStateWithTimeout(timeout: Duration, state: Int): Boolean = runBlocking {
         withTimeoutOrNull(timeout) { adapterStateFlow.filter { it == state }.first() } != null

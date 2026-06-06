@@ -43,7 +43,7 @@ constexpr uint8_t CAPABILITY_CSIS = 0x04;
 constexpr uint8_t CAPABILITY_RESERVED = 0xF8;
 
 // Number of retry for phy update. This targets to reduce phy update collision.
-const static uint8_t kPhyUpdateRetryLimit = 5;
+static const uint8_t kPhyUpdateRetryLimit = 5;
 
 /** Implementations of HearingAid will also implement this interface */
 class HearingAidAudioReceiver {
@@ -106,6 +106,15 @@ typedef enum {
   COMPLETED  // Connection Update is completed successfully
 } connection_update_status_t;
 
+struct ReadOnlyProperties {
+  uint8_t capabilities;
+  uint64_t hi_sync_id;
+  uint16_t render_delay;
+  uint16_t preparation_delay;
+  uint16_t supported_codecs;
+};
+
+// Connection context for a remote HA capable device.
 struct HearingDevice {
   RawAddress address;
   /*TODO: rename to stale_storage after continue_queued_command_after_discovery is released*/
@@ -142,11 +151,9 @@ struct HearingDevice {
   uint16_t volume_handle = 0;
   uint16_t read_psm_handle = 0;
 
-  uint8_t capabilities;
-  uint64_t hi_sync_id;
-  uint16_t render_delay;
-  uint16_t preparation_delay;
-  uint16_t codecs;
+  ReadOnlyProperties read_only_properties;
+
+  std::optional<uint16_t> psm;
 
   AudioStats audio_stats;
   /* Keep tracks of whether the "Start Cmd" has been send to this device. When
@@ -168,11 +175,10 @@ struct HearingDevice {
   int phy_update_retry_remain;
 
   /*TODO: remove characteristic handles after continue_queued_command_after_discovery is released */
-  HearingDevice(const RawAddress& address, uint8_t capabilities, uint16_t codecs,
+  HearingDevice(const RawAddress& address, ReadOnlyProperties read_only_properties,
                 uint16_t audio_control_point_handle, uint16_t audio_status_handle,
                 uint16_t audio_status_ccc_handle, uint16_t service_changed_ccc_handle,
-                uint16_t volume_handle, uint16_t read_psm_handle, uint64_t hiSyncId,
-                uint16_t render_delay, uint16_t preparation_delay)
+                uint16_t volume_handle, uint16_t read_psm_handle)
       : address(address),
         first_connection(
                 false),  // TODO: remove after continue_queued_command_after_discovery is released
@@ -190,11 +196,7 @@ struct HearingDevice {
         service_changed_ccc_handle(service_changed_ccc_handle),
         volume_handle(volume_handle),
         read_psm_handle(read_psm_handle),
-        capabilities(capabilities),
-        hi_sync_id(hiSyncId),
-        render_delay(render_delay),
-        preparation_delay(preparation_delay),
-        codecs(codecs),
+        read_only_properties(read_only_properties),
         playback_started(false),
         command_acked(false),
         read_rssi_count(0),
@@ -217,11 +219,7 @@ struct HearingDevice {
         audio_status_ccc_handle(0),
         service_changed_ccc_handle(0),
         read_psm_handle(0),
-        capabilities(0),
-        hi_sync_id(0),
-        render_delay(0),
-        preparation_delay(0),
-        codecs(0),
+        read_only_properties({0, 0, 0, 0, 0}),
         playback_started(false),
         command_acked(false),
         read_rssi_count(0),
@@ -232,14 +230,19 @@ struct HearingDevice {
 
   /* return true if this device represents left Hearing Aid. Returned value is
    * valid only after capabilities are discovered */
-  bool isLeft() const { return !(capabilities & CAPABILITY_SIDE); }
+  bool isLeft() const { return !(read_only_properties.capabilities & CAPABILITY_SIDE); }
+
+  // Audio Control Point operations.
+
+  void WriteStartCommand(uint8_t codec, uint8_t audiotype, int8_t volume, int8_t otherstate);
+  void WriteStopCommand();
 };
 
 class HearingAid {
 public:
   virtual ~HearingAid() = default;
 
-  static void Initialize(bluetooth::asha::HearingAidCallbacks* callbacks, base::Closure initCb);
+  static void Initialize(bluetooth::asha::HearingAidCallbacks* callbacks);
   static void CleanUp();
   static bool IsHearingAidRunning();
   static void DebugDump(int fd);

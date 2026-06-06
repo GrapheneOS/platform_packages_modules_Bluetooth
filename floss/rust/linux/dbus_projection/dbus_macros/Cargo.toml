@@ -1,12 +1,13 @@
 [package]
 name = "dbus_macros"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 
 [lib]
 proc-macro = true
 
 [dependencies]
+bt_logger = { path = "../../../logger" }
 syn = { version = "1.0.58", features = ['default', 'full'] }
 quote = "1.0"
 proc-macro2 = "1.0"

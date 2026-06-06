@@ -1,18 +1,21 @@
 # Reviewers for /system
 
+aarthibc@google.com
+aliceypkuo@google.com
 bhaktha@google.com
 eruffieux@google.com
 henrichataing@google.com
 jpawlowski@google.com
+klhyun@google.com
 okamil@google.com
-poahlo@google.com
 rongxuan@google.com
 rwt@google.com
+shimiwei@google.com
 ssrinivaz@google.com
 wescande@google.com
 
 # Reviewers for Channel Sounding related files
-per-file /bta/ras/*=file:/OWNERS_channel_sounding
-per-file /gd/hal/ranging_hal*=file:/OWNERS_channel_sounding
-per-file /gd/hci/distance_measurement_*=file:/OWNERS_channel_sounding
-per-file /main/shim/distance_measurement_manager*=file:/OWNERS_channel_sounding
+per-file bta/ras/*=file:/OWNERS_channel_sounding
+per-file gd/hal/ranging_hal*=file:/OWNERS_channel_sounding
+per-file gd/hci/distance_measurement_*=file:/OWNERS_channel_sounding
+per-file main/shim/distance_measurement_manager*=file:/OWNERS_channel_sounding

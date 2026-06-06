@@ -1,10 +1,11 @@
 [package]
 name = "btadapterd"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 build = "build.rs"
 
 [dependencies]
+bt_logger = { path = "../../logger" }
 bt_topshim = { path = "../../topshim" }
 btstack = { path = "../stack" }
 clap = "2.33.3"
@@ -15,8 +16,9 @@ dbus = "0.9.2"
 dbus-crossroads = "0.4.0"
 dbus-tokio = "0.7.6"
 futures = "0.3.13"
+libc = "0.2"
 log = "0.4.14"
-nix = "0.23"
+nix = "0.29"
 num-traits = "0.2"
 tokio = { version = "1", features = ['bytes', 'fs', 'io-util', 'libc', 'macros', 'mio', 'net', 'rt', 'rt-multi-thread', 'sync', 'time', 'tokio-macros'] }
 

@@ -2,29 +2,114 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "support_passive_scanning"
+    name: "treat_empty_filters_as_unfiltered"
     namespace: "bluetooth"
+    description: "Treat scans with all-fields-empty filters as unfiltered"
+    bug: "461650493"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "any_empty_filter_means_unfiltered"
+    namespace: "bluetooth"
+    description: "A scan is treated as unfiltered if any single filter in the list is empty"
+    bug: "507764599"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "support_native_pa_callback"
+    namespace: "bluetooth"
+    description: "Support native pa callback"
+    bug: "462892602"
+}
+
+flag {
+    name: "scan_allowance_throttling_enabled"
+    namespace: "bluetooth"
+    description: "The flag enables scan throttling using allowance."
+    bug: "478996075"
+}
+
+flag {
+    name: "early_reject_unauthorized_scans"
+    namespace: "bluetooth"
+    description: "Implements early validation for BLE scans to prevent unnecessary radio usage; ensures scans are immediately rejected if location requirements are not met"
+    bug: "491962438"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "check_scan_hardware_resources_availability_in_binder"
+    namespace: "bluetooth"
+    description: "Check for scan hardware resources availability in binder instead of Framework as we cannot trust the code in the framework"
+    bug: "497584056"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "scan_result_without_scan_response"
+    namespace: "bluetooth"
+    description: "Dispatch scan results when timeout without scan response"
+    bug: "492331540"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "batch_scan_uses_on_alarm_listener"
+    namespace: "bluetooth"
+    description: "Replace BroadcastReceiver with OnAlarmListener for LE batch scans to simplify windowing logic"
+    bug: "503452212"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "skip_internal_scanner_death_recipient"
+    namespace: "bluetooth"
+    description: "Skips Binder death recipient registration ( linkToDeath ) for internal scanner clients"
+    bug: "516166588"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "enforce_correct_package_in_scan_binder"
+    namespace: "bluetooth"
+    description: "Enforces package ownership verification in the binder layer for LE scanning to prevent background thread crashes"
+    bug: "507238988"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "enforce_non_null_worksource"
     is_exported: true
-    description: "Support passive scannign by delivering adv packet w/o scan response"
-    bug: "414501027"
-}
-
-flag {
-    name: "upgrade_le_scan_only_screen_on"
     namespace: "bluetooth"
-    description: "Allow to upgrade LE scan only when screen is on"
-    bug: "438277701"
+    description: "Enforce null validation for WorkSource in BluetoothLeScanner.startScanFromSource"
+    bug: "513108367"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "stop_le_scan_system_suspend"
+    name: "remove_scan_filter_builder_exception"
+    is_exported: true
     namespace: "bluetooth"
-    description: "Stop all LE scanners if the system is suspended"
-    bug: "438826539"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
+    description: "API change to remove exception from ScanFilter.Builder"
+    bug: "515874053"
 }

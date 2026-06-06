@@ -19,14 +19,10 @@ package android.bluetooth;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGattService;
 
-/**
- * Callback definitions for interacting with BLE / GATT
- * @hide
- */
+/** Callback definitions for interacting with BLE / GATT */
+@JavaPassthrough(annotation="@android.annotation.Hide")
 oneway interface IBluetoothGattServerCallback {
     void onServerRegistered(in int status);
-    void onServerConnectionState(in int status,
-                                 in boolean connected, in BluetoothDevice device);
     void onServiceAdded(in int status, in BluetoothGattService service);
     void onCharacteristicReadRequest(in BluetoothDevice device, in int transId, in int offset,
                                      in boolean isLong, in int handle);
@@ -42,9 +38,5 @@ oneway interface IBluetoothGattServerCallback {
     void onExecuteWrite(in BluetoothDevice device, in int transId, in boolean execWrite);
     void onNotificationSent(in BluetoothDevice device, in int status);
     void onMtuChanged(in BluetoothDevice device, in int mtu);
-    void onPhyUpdate(in BluetoothDevice device, in int txPhy, in int rxPhy, in int status);
-    void onPhyRead(in BluetoothDevice device, in int txPhy, in int rxPhy, in int status);
-    void onConnectionUpdated(in BluetoothDevice device, in int interval, in int latency,
-                             in int timeout, in int status);
-    void onSubrateChange(in BluetoothDevice device, in int subrateMode, in int status);
+    void onCharacteristicsUnoffloaded(in BluetoothDevice device, in int sessionId, in int status);
 }

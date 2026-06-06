@@ -15,20 +15,12 @@
 
 package com.android.bluetooth.map;
 
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.text.util.Rfc822Token;
 import android.text.util.Rfc822Tokenizer;
 import android.util.Base64;
 import android.util.Log;
 
-import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
-import com.android.bluetooth.flags.Flags;
-
-import java.io.UnsupportedEncodingException;
 import java.nio.charset.Charset;
-import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -39,7 +31,6 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-// Next tag value for ContentProfileErrorReportUtils.report(): 8
 public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
     private static final Pattern NEW_LINE = Pattern.compile("\r\n");
     private static final Pattern TWO_NEW_LINE = Pattern.compile("\r\n\r\n");
@@ -62,39 +53,17 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                                             * jpeg data or the text.getBytes("utf-8") */
 
         public String getDataAsString() {
-            String charset = mCharsetName;
             // Figure out if we support the charset, else fall back to UTF-8, as this is what
             // the MAP specification suggest to use, and is compatible with US-ASCII.
-            if (charset == null) {
-                charset = "UTF-8";
-            } else {
-                charset = charset.toUpperCase(Locale.ROOT);
+            Charset cs = StandardCharsets.UTF_8;
+            if (mCharsetName != null) {
                 try {
-                    if (!Charset.isSupported(charset)) {
-                        charset = "UTF-8";
-                    }
-                } catch (IllegalCharsetNameException e) {
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.MAP,
-                            BluetoothProtoEnums.BLUETOOTH_MAP_BMESSAGE_MIME,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                            0);
-                    Log.w(TAG, "Received unknown charset: " + charset + " - using UTF-8.");
-                    charset = "UTF-8";
+                    cs = Charset.forName(mCharsetName.toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    Log.w(TAG, "Received unknown charset: " + mCharsetName + " - using UTF-8.");
                 }
             }
-            try {
-                return new String(mData, charset);
-            } catch (UnsupportedEncodingException e) {
-                ContentProfileErrorReportUtils.report(
-                        BluetoothProfile.MAP,
-                        BluetoothProtoEnums.BLUETOOTH_MAP_BMESSAGE_MIME,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                        1);
-                /* This cannot happen unless Charset.isSupported() is out of sync with String */
-                return new String(mData, StandardCharsets.UTF_8);
-            }
+            return new String(mData, cs);
         }
 
         public void encode(StringBuilder sb, String boundaryTag, boolean last) {
@@ -482,17 +451,11 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                 sb.append("Message-Id: ").append(mMessageId).append("\r\n");
             }
             if (mContentType != null) {
-                if (Flags.mapMimeMultipart()) {
-                    sb.append("Content-Type: multipart/mixed; boundary=\"")
-                            .append(getBoundary())
-                            .append("\"\r\n");
-                } else {
-                    sb.append("Content-Type: ")
-                            .append(mContentType)
-                            .append("; boundary=")
-                            .append(getBoundary())
-                            .append("\r\n");
-                }
+                sb.append("Content-Type: ")
+                        .append(mContentType)
+                        .append("; boundary=")
+                        .append(getBoundary())
+                        .append("\r\n");
             }
         }
         // If no headers exists, we still need two CRLF, hence keep it out of the if above.
@@ -580,7 +543,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
 
         for (int i = 0, c = headers.length; i < c; i++) {
             header = headers[i];
-            Log.d(TAG, "Header[" + i + "]: " + header);
+            Log.v(TAG, "Header[" + i + "]: " + header);
             /* We need to figure out if any headers are present, in cases where devices do
              * not follow the e-mail RFCs.
              * Skip empty lines, and then parse headers until a non-header line is found,
@@ -648,7 +611,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                                 && (mBoundary.charAt(mBoundary.length() - 1) == '\"')) {
                             mBoundary = mBoundary.substring(1, mBoundary.length() - 1);
                         }
-                        Log.d(TAG, "Boundary tag=" + mBoundary);
+                        Log.v(TAG, "Boundary tag=" + mBoundary);
                     } else if (contentTypeParts[j].contains("charset")) {
                         mCharset = CHARSET_PATTERN.split(contentTypeParts[j], 2)[1].trim();
                     }
@@ -657,11 +620,6 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                 mMyEncoding = headerValue;
             } else {
                 Log.w(TAG, "Skipping unknown header: " + headerType + " (" + header + ")");
-                ContentProfileErrorReportUtils.report(
-                        BluetoothProfile.MAP,
-                        BluetoothProtoEnums.BLUETOOTH_MAP_BMESSAGE_MIME,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                        3);
             }
         }
         return null;
@@ -674,7 +632,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
         String body;
 
         String[] headers = NEW_LINE.split(parts[0]);
-        Log.d(TAG, "parseMimePart: headers count=" + headers.length);
+        Log.v(TAG, "parseMimePart: headers count=" + headers.length);
 
         if (parts.length != 2) {
             body = partStr;
@@ -690,15 +648,9 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                 String[] headerParts = COLON.split(header, 2);
                 if (headerParts.length != 2) {
                     Log.w(TAG, "part-Header not formatted correctly: ");
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.MAP,
-                            BluetoothProtoEnums.BLUETOOTH_MAP_BMESSAGE_MIME,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                            4);
                     continue;
                 }
-                Log.d(TAG, "parseMimePart: header=" + header);
+                Log.v(TAG, "parseMimePart: header=" + header);
                 String headerType = headerParts[0].toUpperCase(Locale.ROOT);
                 String headerValue = headerParts[1].trim();
                 if (headerType.contains("CONTENT-TYPE")) {
@@ -725,12 +677,6 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                     newPart.mContentDisposition = headerValue;
                 } else {
                     Log.w(TAG, "Skipping unknown part-header: " + headerType + " (" + header + ")");
-                    ContentProfileErrorReportUtils.report(
-                            BluetoothProfile.MAP,
-                            BluetoothProtoEnums.BLUETOOTH_MAP_BMESSAGE_MIME,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                            5);
                 }
             }
             body = parts[1];
@@ -767,11 +713,6 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
         // Check for null String, otherwise NPE will cause BT to crash
         if (message == null) {
             Log.e(TAG, "parseMime called with a NULL message, terminating early");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.MAP,
-                    BluetoothProtoEnums.BLUETOOTH_MAP_BMESSAGE_MIME,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    7);
             return;
         }
 
@@ -797,7 +738,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
             // If we have some text not being a header, add it to the message body.
             if (remaining != null) {
                 messageBody = remaining + messageParts[1];
-                Log.d(TAG, "parseMime remaining=" + remaining);
+                Log.v(TAG, "parseMime remaining=" + remaining);
             } else {
                 messageBody = messageParts[1];
             }

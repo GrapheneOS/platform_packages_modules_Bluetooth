@@ -31,7 +31,6 @@
 
 #include <cstdint>
 
-#include "bta/include/bta_sec_api.h"
 #include "btif/include/btif_av.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
@@ -41,6 +40,7 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/btm_sec_api_types.h"
 #include "stack/include/l2cap_interface.h"
 
 using namespace bluetooth;
@@ -89,7 +89,7 @@ const tAVCT_BCB_ACTION avct_bcb_action[] = {
  * Description      Reassemble incoming message.
  *
  *
- * Returns          Pointer to reassembled message;  NULL if no message
+ * Returns          Pointer to reassembled message;  nullptr if no message
  *                  available.
  *
  ******************************************************************************/
@@ -125,17 +125,17 @@ static BT_HDR* avct_bcb_msg_asmbl(tAVCT_BCB* /* p_bcb */, BT_HDR* p_buf) {
  *
  ******************************************************************************/
 void avct_bcb_chnl_open(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
-  uint16_t result = AVCT_RESULT_FAIL;
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
   /* call l2cap connect req */
   p_bcb->ch_state = AVCT_CH_CONN;
   p_bcb->ch_lcid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
-    BT_PSM_AVCTP_BROWSE, p_lcb->peer_addr, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT);
+          BT_PSM_AVCTP_BROWSE, p_lcb->peer_addr, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT);
   if (p_bcb->ch_lcid == 0) {
     /* if connect req failed, send ourselves close event */
-    tAVCT_LCB_EVT avct_lcb_evt;
-    avct_lcb_evt.result = result;
+    tAVCT_LCB_EVT avct_lcb_evt = {
+            .result = tL2CAP_CONN::OTHER_ERROR,
+    };
     avct_bcb_event(p_bcb, AVCT_LCB_LL_CLOSE_EVT, &avct_lcb_evt);
   }
 }
@@ -151,9 +151,12 @@ void avct_bcb_chnl_open(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
  *
  ******************************************************************************/
 void avct_bcb_unbind_disc(tAVCT_BCB* /* p_bcb */, tAVCT_LCB_EVT* p_data) {
-  p_data->p_ccb->p_bcb = NULL;
-  (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), AVCT_BROWSE_DISCONN_CFM_EVT, 0,
-                                    NULL);
+  p_data->p_ccb->p_bcb = nullptr;
+  if (p_data->p_ccb->p_lcb == nullptr) {
+    p_data->p_ccb->allocated = 0;
+  }
+  (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), tAVCT_EVENT::BROWSE_DISCONN_CFM,
+                                    kAvctSuccess, nullptr);
 }
 
 /*******************************************************************************
@@ -174,7 +177,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   tAVCT_CCB* p_ccb_bind = nullptr;
 
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (!p_ccb->allocated) {
       continue;
     }
@@ -182,16 +185,16 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
     /* if ccb allocated and bound to this bcb send connect confirm event */
     if (p_ccb->p_bcb == p_bcb) {
       p_ccb_bind = p_ccb;
-      p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_CONN_CFM_EVT, 0,
+      p_ccb->cc.p_ctrl_cback(idx, tAVCT_EVENT::BROWSE_CONN_CFM, kAvctSuccess,
                              &p_ccb->p_lcb->peer_addr);
-    } else if ((p_ccb->p_bcb == NULL) && (p_ccb->p_lcb != NULL) &&
+    } else if ((p_ccb->p_bcb == nullptr) && (p_ccb->p_lcb != nullptr) &&
                p_bcb->peer_addr == p_ccb->p_lcb->peer_addr) {
       /* if unbound acceptor and lcb allocated and bd_addr are the same for bcb
          and lcb */
       /* bind bcb to ccb and send connect ind event */
       p_ccb_bind = p_ccb;
       p_ccb->p_bcb = p_bcb;
-      p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_CONN_IND_EVT, 0,
+      p_ccb->cc.p_ctrl_cback(idx, tAVCT_EVENT::BROWSE_CONN_IND, kAvctSuccess,
                              &p_ccb->p_lcb->peer_addr);
     }
   }
@@ -217,7 +220,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
           .cr = (uint8_t)((p_bcb->p_tx_msg->layer_specific & 0xFF00) >> 8),
   };
   p_bcb->p_tx_msg->layer_specific = AVCT_DATA_BROWSE;
-  p_bcb->p_tx_msg = NULL;
+  p_bcb->p_tx_msg = nullptr;
 
   /* send msg event to bcb */
   tAVCT_LCB_EVT avct_lcb_evt = {
@@ -231,7 +234,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
  * Function         avct_bcb_open_fail
  *
  * Description      L2CAP channel open attempt failed.  Mark the ccbs
- *                  as NULL bcb.
+ *                  as nullptr bcb.
  *
  *
  * Returns          Nothing.
@@ -240,9 +243,9 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
 void avct_bcb_open_fail(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
 
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
-      p_ccb->p_bcb = NULL;
+      p_ccb->p_bcb = nullptr;
     }
   }
 }
@@ -262,16 +265,16 @@ void avct_bcb_close_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
       if (p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
-        (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_DISCONN_CFM_EVT, 0,
+        (*p_ccb->cc.p_ctrl_cback)(idx, tAVCT_EVENT::BROWSE_DISCONN_CFM, kAvctSuccess,
                                   &p_lcb->peer_addr);
       } else {
-        (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_DISCONN_IND_EVT, 0,
+        (*p_ccb->cc.p_ctrl_cback)(idx, tAVCT_EVENT::BROWSE_DISCONN_IND, kAvctSuccess,
                                   &p_lcb->peer_addr);
       }
-      p_ccb->p_bcb = NULL;
+      p_ccb->p_bcb = nullptr;
     }
   }
 }
@@ -294,16 +297,17 @@ void avct_bcb_close_cfm(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   p_bcb->allocated = 0;
 
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
       /* if this ccb initiated close send disconnect cfm otherwise ind */
-      uint8_t event = ch_close ? AVCT_BROWSE_DISCONN_CFM_EVT : AVCT_BROWSE_DISCONN_IND_EVT;
+      tAVCT_EVENT event =
+              ch_close ? tAVCT_EVENT::BROWSE_DISCONN_CFM : tAVCT_EVENT::BROWSE_DISCONN_IND;
       tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
       p_ccb->p_bcb = nullptr;
       if (p_ccb->p_lcb == nullptr) {
-        avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, NULL);
+        avct_ccb_dealloc(p_ccb);
       }
-      (*p_cback)(avct_ccb_to_idx(p_ccb), event, p_data->result, &p_bcb->peer_addr);
+      (*p_cback)(idx, event, l2cap_to_avct_result(p_data->result), &p_bcb->peer_addr);
     }
   }
 }
@@ -321,8 +325,8 @@ void avct_bcb_close_cfm(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
 void avct_bcb_bind_conn(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
   p_data->p_ccb->p_bcb = p_bcb;
-  (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), AVCT_BROWSE_CONN_CFM_EVT, 0,
-                                    &p_lcb->peer_addr);
+  (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), tAVCT_EVENT::BROWSE_CONN_CFM,
+                                    kAvctSuccess, &p_lcb->peer_addr);
 }
 
 /*******************************************************************************
@@ -358,7 +362,7 @@ void avct_bcb_chk_disc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avct_bcb_chnl_disc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
-  avct_l2c_br_disconnect(p_bcb->ch_lcid, 0);
+  avct_l2c_br_disconnect(p_bcb->ch_lcid);
 }
 
 /*******************************************************************************
@@ -373,9 +377,9 @@ void avct_bcb_chnl_disc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
  *
  ******************************************************************************/
 void avct_bcb_bind_fail(tAVCT_BCB* /* p_bcb */, tAVCT_LCB_EVT* p_data) {
-  p_data->p_ccb->p_bcb = NULL;
-  (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), AVCT_BROWSE_CONN_CFM_EVT,
-                                    AVCT_RESULT_FAIL, NULL);
+  p_data->p_ccb->p_bcb = nullptr;
+  (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), tAVCT_EVENT::BROWSE_CONN_CFM,
+                                    kAvctResultFail, nullptr);
 }
 
 /*******************************************************************************
@@ -393,12 +397,13 @@ void avct_bcb_cong_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
   /* set event */
-  uint8_t event = (p_data->cong) ? AVCT_BROWSE_CONG_IND_EVT : AVCT_BROWSE_UNCONG_IND_EVT;
+  tAVCT_EVENT event =
+          (p_data->cong) ? tAVCT_EVENT::BROWSE_CONG_IND : tAVCT_EVENT::BROWSE_UNCONG_IND;
 
   /* send event to all ccbs on this lcb */
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
-      (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), event, 0, &p_lcb->peer_addr);
+      (*p_ccb->cc.p_ctrl_cback)(idx, event, kAvctSuccess, &p_lcb->peer_addr);
     }
   }
 }
@@ -417,7 +422,7 @@ void avct_bcb_discard_msg(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   osi_free_and_reset((void**)&p_bcb->p_tx_msg);
 
   /* if control channel is up, save the message and open the browsing channel */
-  if (p_data->ul_msg.p_ccb->p_lcb == NULL) {
+  if (p_data->ul_msg.p_ccb->p_lcb == nullptr) {
     osi_free_and_reset((void**)&p_data->ul_msg.p_buf);
     return;
   }
@@ -518,8 +523,8 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb;
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
-  if ((p_data == NULL) || (p_data->p_buf == NULL)) {
-    log::warn("p_data is NULL, returning!");
+  if ((p_data == nullptr) || (p_data->p_buf == nullptr)) {
+    log::warn("p_data is nullptr, returning!");
     return;
   }
 
@@ -531,7 +536,7 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   /* reassemble message; if no message available (we received a fragment) return
    */
   p_data->p_buf = avct_bcb_msg_asmbl(p_bcb, p_data->p_buf);
-  if (p_data->p_buf == NULL) {
+  if (p_data->p_buf == nullptr) {
     return;
   }
 
@@ -611,10 +616,10 @@ void avct_bcb_dealloc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
 
   log::verbose("BCB allocated:{}", p_bcb->allocated);
 
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     /* if ccb allocated and */
     if ((p_ccb->allocated) && (p_ccb->p_bcb == p_bcb)) {
-      p_ccb->p_bcb = NULL;
+      p_ccb->p_bcb = nullptr;
       log::verbose("used by ccb idx:{}", idx);
       break;
     }
@@ -678,12 +683,12 @@ uint8_t avct_bcb_get_last_ccb_index(tAVCT_BCB* p_bcb, tAVCT_CCB* p_ccb_last) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   uint8_t idx = 0;
 
-  for (int i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
       if (p_ccb != p_ccb_last) {
         return 0;
       }
-      idx = (uint8_t)(i + 1);
+      idx = i + 1;
     }
   }
   return idx;
@@ -696,7 +701,7 @@ uint8_t avct_bcb_get_last_ccb_index(tAVCT_BCB* p_bcb, tAVCT_CCB* p_ccb_last) {
  * Description      Find the BCB associated with the L2CAP LCID
  *
  *
- * Returns          pointer to the lcb, or NULL if none found.
+ * Returns          pointer to the lcb, or nullptr if none found.
  *
  ******************************************************************************/
 tAVCT_BCB* avct_bcb_by_lcid(uint16_t lcid) {

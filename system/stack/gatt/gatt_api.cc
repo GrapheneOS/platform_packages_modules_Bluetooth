@@ -29,6 +29,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
@@ -37,19 +38,15 @@
 #include <string>
 
 #include "internal_include/bt_target.h"
-#include "internal_include/stack_config.h"
-#include "main/shim/helpers.h"
-#include "os/system_properties.h"
 #include "osi/include/allocator.h"
 #include "stack/arbiter/acl_arbiter.h"
 #include "stack/btm/btm_dev.h"
-#include "stack/connection_manager/connection_manager.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/ais_api.h"
 #include "stack/include/bt_hdr.h"
+#include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_client_interface.h"
-#include "stack/include/l2cap_acl_interface.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/include/sdp_api.h"
@@ -76,26 +73,11 @@ static tGATT_HDL_LIST_ELEM& gatt_add_an_item_to_list(uint16_t s_handle) {
   return *rit;
 }
 
-static tGATT_IF GATT_FindNextFreeClRcbId();
-
 /*****************************************************************************
  *
  *                  GATT SERVER API
  *
  *****************************************************************************/
-/*******************************************************************************
- *
- * Function         GATTS_NVRegister
- *
- * Description      Application manager calls this function to register for
- *                  NV save callback function.  There can be one and only one
- *                  NV save callback function.
- *
- * Parameter        p_cb_info : callback information
- *
- * Returns          true if registered OK, else false
- *
- ******************************************************************************/
 bool GATTS_NVRegister(tGATT_APPL_INFO* p_cb_info) {
   bool status = false;
   if (p_cb_info) {
@@ -172,25 +154,10 @@ static void gatt_update_for_database_change() {
   }
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_AddService
- *
- * Description      This function is called to add GATT service.
- *
- * Parameter        gatt_if : application if
- *                  service : pseudo-representation of service and it's content
- *                  count   : size of service
- *
- * Returns          on success GATT_SERVICE_STARTED is returned, and
- *                  attribute_handle field inside service elements are filled.
- *                  on error error status is returned.
- *
- ******************************************************************************/
-tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, int count) {
+tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int count) {
   uint16_t s_hdl = 0;
   bool save_hdl = false;
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   bool is_pri = (service->type == BTGATT_DB_PRIMARY_SERVICE) ? true : false;
   Uuid svc_uuid = service->uuid;
@@ -198,7 +165,7 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
   log::info("");
 
   if (!p_reg) {
-    log::error("Invalid gatt_if={}", gatt_if);
+    log::error("Invalid app_id={}", app_id);
     return GATT_INTERNAL_ERROR;
   }
 
@@ -229,7 +196,7 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
   }
 
   /* check for space */
-  if (num_handles > (0xFFFF - s_hdl + 1)) {
+  if (num_handles >= (0xFFFF - s_hdl + 1)) {
     log::error("no handles, s_hdl={} needed={}", s_hdl, num_handles);
     return GATT_INTERNAL_ERROR;
   }
@@ -271,10 +238,7 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
       }
 
       if (is_gatt_attr_type(uuid)) {
-        log::error(
-                "attempt to add characteristic with UUID equal to GATT Attribute "
-                "Type {}",
-                uuid);
+        log::error("attempt to add characteristic with UUID equal to GATT Attribute Type {}", uuid);
         return GATT_INTERNAL_ERROR;
       }
 
@@ -288,10 +252,7 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
 
     } else if (el->type == BTGATT_DB_DESCRIPTOR) {
       if (is_gatt_attr_type(uuid)) {
-        log::error(
-                "attempt to add descriptor with UUID equal to GATT Attribute Type "
-                "{}",
-                uuid);
+        log::error("attempt to add descriptor with UUID equal to GATT Attribute Type {}", uuid);
         return GATT_INTERNAL_ERROR;
       }
 
@@ -325,7 +286,7 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
   auto rit = lst_ptr->emplace(it);
 
   tGATT_SRV_LIST_ELEM& elem = *rit;
-  elem.gatt_if = gatt_if;
+  elem.app_id = app_id;
   elem.s_hdl = list.asgn_range.s_handle;
   elem.e_hdl = list.asgn_range.e_handle;
   elem.p_db = &list.svc_db;
@@ -357,59 +318,44 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
                elem.e_hdl, elem.type, elem.sdp_handle);
 
   gatt_update_for_database_change();
-  gatt_proc_srv_chg();
+  gatt_proc_srv_chg(s_hdl);
 
   return GATT_SERVICE_STARTED;
 }
 
-static bool is_active_service(const Uuid& app_uuid128, Uuid* p_svc_uuid, uint16_t start_handle) {
+static bool is_active_service(const Uuid& app_uuid128, uint16_t start_handle) {
   for (auto& info : *gatt_cb.srv_list_info) {
     Uuid* p_this_uuid = gatts_get_service_uuid(info.p_db);
 
-    if (p_this_uuid && app_uuid128 == info.app_uuid && *p_svc_uuid == *p_this_uuid &&
-        (start_handle == info.s_hdl)) {
-      log::error("Active Service Found: {}", *p_svc_uuid);
+    if (p_this_uuid && app_uuid128 == info.app_uuid && (start_handle == info.s_hdl)) {
+      log::error("Active Service Found with handle {}", start_handle);
       return true;
     }
   }
   return false;
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_DeleteService
- *
- * Description      This function is called to delete a service.
- *
- * Parameter        gatt_if       : application interface
- *                  p_svc_uuid    : service UUID
- *                  start_handle  : start handle of the service
- *
- * Returns          true if the operation succeeded, false if the handle block
- *                  was not found.
- *
- ******************************************************************************/
-bool GATTS_DeleteService(tGATT_IF gatt_if, Uuid* p_svc_uuid, uint16_t svc_inst) {
+bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst) {
   log::verbose("");
 
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (p_reg == NULL) {
     log::error("Application not found");
     return false;
   }
 
-  auto it = gatt_find_hdl_buffer_by_app_id(p_reg->app_uuid128, p_svc_uuid, svc_inst);
+  auto it = gatt_find_hdl_buffer_by_app_id(p_reg->app_uuid128, svc_inst);
   if (it == gatt_cb.hdl_list_info->end()) {
     log::error("No Service found");
     return false;
   }
 
-  if (is_active_service(p_reg->app_uuid128, p_svc_uuid, svc_inst)) {
+  if (is_active_service(p_reg->app_uuid128, svc_inst)) {
     GATTS_StopService(it->asgn_range.s_handle);
   }
 
   gatt_update_for_database_change();
-  gatt_proc_srv_chg();
+  gatt_proc_srv_chg(svc_inst);
 
   log::verbose("released handles s_hdl=0x{:x}, e_hdl=0x{:x}", it->asgn_range.s_handle,
                it->asgn_range.e_handle);
@@ -423,17 +369,6 @@ bool GATTS_DeleteService(tGATT_IF gatt_if, Uuid* p_svc_uuid, uint16_t svc_inst) 
   return true;
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_StopService
- *
- * Description      This function is called to stop a service
- *
- * Parameter         service_handle : this is the start handle of a service
- *
- * Returns          None.
- *
- ******************************************************************************/
 void GATTS_StopService(uint16_t service_handle) {
   log::info("service = 0x{:x}", service_handle);
 
@@ -444,7 +379,7 @@ void GATTS_StopService(uint16_t service_handle) {
   }
 
   if (it->sdp_handle) {
-    if (!get_legacy_stack_sdp_api()->handle.SDP_DeleteRecord(it->sdp_handle)) {
+    if (!get_legacy_stack_sdp_api()->SDP_DeleteRecord(it->sdp_handle)) {
       log::warn("Unable to delete record handle:{}", it->sdp_handle);
     }
   }
@@ -452,37 +387,28 @@ void GATTS_StopService(uint16_t service_handle) {
   gatt_cb.srv_list_info->erase(it);
   gatt_update_last_srv_info();
 }
-/*******************************************************************************
- *
- * Function         GATTs_HandleValueIndication
- *
- * Description      This function sends a handle value indication to a client.
- *
- * Parameter        conn_id: connection identifier.
- *                  attr_handle: Attribute handle of this handle value
- *                               indication.
- *                  val_len: Length of the indicated attribute value.
- *                  p_val: Pointer to the indicated attribute value data.
- *
- * Returns          GATT_SUCCESS if successfully sent or queued; otherwise error
- *                  code.
- *
- ******************************************************************************/
+
 tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle, uint16_t val_len,
                                          uint8_t* p_val) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 
   log::verbose("");
   if ((p_reg == NULL) || (p_tcb == NULL)) {
     log::error("Unknown  conn_id=0x{:x}", conn_id);
-    return GATT_ILLEGAL_PARAMETER;
+    return GATT_ERROR;
   }
 
   if (!GATT_HANDLE_IS_VALID(attr_handle)) {
     return GATT_ILLEGAL_PARAMETER;
+  }
+
+  if (val_len > GATT_MAX_ATTR_LEN) {
+    log::warn("value too long, trimming conn_id=0x{:x}, attr_handle=0x{:x}, val_len = {}", conn_id,
+              attr_handle, val_len);
+    return GATT_ERROR;
   }
 
   tGATT_VALUE indication;
@@ -490,7 +416,7 @@ tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle,
   indication.handle = attr_handle;
   indication.len = val_len;
   memcpy(indication.value, p_val, val_len);
-  indication.auth_req = GATT_AUTH_REQ_NONE;
+  indication.auth_req = tGATT_AUTH_REQ::NONE;
 
   uint16_t* indicate_handle_p = NULL;
   uint16_t cid;
@@ -550,27 +476,13 @@ static tGATT_STATUS GATTS_HandleMultipleValueNotification(
   return attp_send_sr_msg(*p_tcb, cid, p_buf);
 }
 #endif
-/*******************************************************************************
- *
- * Function         GATTS_HandleValueNotification
- *
- * Description      This function sends a handle value notification to a client.
- *
- * Parameter        conn_id: connection identifier.
- *                  attr_handle: Attribute handle of this handle value
- *                               indication.
- *                  val_len: Length of the indicated attribute value.
- *                  p_val: Pointer to the indicated attribute value data.
- *
- * Returns          GATT_SUCCESS if successfully sent; otherwise error code.
- *
- ******************************************************************************/
+
 tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handle, uint16_t val_len,
                                            uint8_t* p_val) {
   tGATT_VALUE notif;
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 #if (GATT_UPPER_TESTER_MULT_VARIABLE_LENGTH_NOTIF == TRUE)
   static uint8_t cached_tcb_idx = 0xFF;
@@ -582,11 +494,17 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
 
   if ((p_reg == NULL) || (p_tcb == NULL)) {
     log::error("Unknown  conn_id: {}", conn_id);
-    return GATT_ILLEGAL_PARAMETER;
+    return GATT_ERROR;
   }
 
   if (!GATT_HANDLE_IS_VALID(attr_handle)) {
     return GATT_ILLEGAL_PARAMETER;
+  }
+
+  if (val_len > GATT_MAX_ATTR_LEN) {
+    log::warn("value too long, conn_id=0x{:x}, attr_handle=0x{:x}, val_len = {}", conn_id,
+              attr_handle, val_len);
+    return GATT_ERROR;
   }
 
 #if (GATT_UPPER_TESTER_MULT_VARIABLE_LENGTH_NOTIF == TRUE)
@@ -601,7 +519,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
       p_gatt_notif->len = val_len;
       std::copy(p_val, p_val + val_len, p_gatt_notif->value);
 
-      notif.auth_req = GATT_AUTH_REQ_NONE;
+      notif.auth_req = tGATT_AUTH_REQ::NONE;
 
       cached_tcb_idx = tcb_idx;
       return GATT_SUCCESS;
@@ -616,7 +534,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
       p_gatt_notif->len = val_len;
       std::copy(p_val, p_val + val_len, p_gatt_notif->value);
 
-      notif.auth_req = GATT_AUTH_REQ_NONE;
+      notif.auth_req = tGATT_AUTH_REQ::NONE;
 
       return GATTS_HandleMultipleValueNotification(p_tcb, gatt_notif_vector);
     }
@@ -629,7 +547,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
   notif.handle = attr_handle;
   notif.len = val_len;
   memcpy(notif.value, p_val, val_len);
-  notif.auth_req = GATT_AUTH_REQ_NONE;
+  notif.auth_req = tGATT_AUTH_REQ::NONE;
 
   tGATT_STATUS cmd_sent;
   tGATT_SR_MSG gatt_sr_msg;
@@ -647,25 +565,11 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
   return cmd_sent;
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_SendRsp
- *
- * Description      This function sends the server response to client.
- *
- * Parameter        conn_id: connection identifier.
- *                  trans_id: transaction id
- *                  status: response status
- *                  p_msg: pointer to message parameters structure.
- *
- * Returns          GATT_SUCCESS if successfully sent; otherwise error code.
- *
- ******************************************************************************/
 tGATT_STATUS GATTS_SendRsp(tCONN_ID conn_id, uint32_t trans_id, tGATT_STATUS status,
                            tGATTS_RSP* p_msg) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 
   log::verbose("conn_id=0x{:x}, trans_id=0x{:x}, status=0x{:x}", conn_id, trans_id,
@@ -684,8 +588,34 @@ tGATT_STATUS GATTS_SendRsp(tCONN_ID conn_id, uint32_t trans_id, tGATT_STATUS sta
   }
 
   /* Process App response */
-  return gatt_sr_process_app_rsp(*p_tcb, gatt_if, trans_id, sr_res_p->op_code, status, p_msg,
+  return gatt_sr_process_app_rsp(*p_tcb, app_id, trans_id, sr_res_p->op_code, status, p_msg,
                                  sr_res_p);
+}
+
+void GATTS_OffloadCharacteristics(tCONN_ID conn_id, btgatt_db_element_t* service,
+                                  size_t elements_count, uint64_t endpoint_id, uint64_t hub_id,
+                                  int uid, std::string attribution_tag,
+                                  std::promise<btgatt_offload_result_t> promise) {
+  gatt_offload_characteristics(conn_id, /* is_server */ true, service, elements_count, endpoint_id,
+                               hub_id, uid, std::move(attribution_tag), std::move(promise));
+}
+
+void GATTS_UnoffloadCharacteristics(tCONN_ID conn_id, uint16_t session_id) {
+  log::info("conn_id: {}, session_id: {}", conn_id, session_id);
+  gatt_unoffload_session(conn_id, session_id);
+}
+
+std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t start_handle) {
+  auto end_it = gatt_cb.hdl_list_info->end();
+  for (auto it = gatt_cb.hdl_list_info->begin(); it != end_it; ++it) {
+    if (it->asgn_range.s_handle != start_handle) {
+      continue;
+    }
+    return it->asgn_range.svc_uuid;
+  }
+
+  // No match found
+  return std::nullopt;
 }
 
 /******************************************************************************/
@@ -698,30 +628,16 @@ tGATT_STATUS GATTS_SendRsp(tCONN_ID conn_id, uint32_t trans_id, tGATT_STATUS sta
 /*                                                                            */
 /******************************************************************************/
 
-/*******************************************************************************
- *
- * Function         GATTC_ConfigureMTU
- *
- * Description      This function is called to configure the ATT MTU size.
- *
- * Parameters       conn_id: connection identifier.
- *                  mtu    - attribute MTU size..
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   if ((p_tcb == NULL) || (p_reg == NULL) || (mtu < GATT_DEF_BLE_MTU_SIZE) ||
       (mtu > GATT_MAX_MTU_SIZE)) {
-    log::warn(
-            "Unable to configure ATT mtu size illegal parameter conn_id:{} mtu:{} "
-            "tcb:{} reg:{}",
-            conn_id, mtu, (p_tcb == nullptr) ? "BAD" : "ok", (p_reg == nullptr) ? "BAD" : "ok");
+    log::warn("Unable to configure ATT mtu size illegal parameter conn_id:{} mtu:{} tcb:{} reg:{}",
+              conn_id, mtu, (p_tcb == nullptr) ? "BAD" : "ok", (p_reg == nullptr) ? "BAD" : "ok");
     return GATT_ILLEGAL_PARAMETER;
   }
 
@@ -752,38 +668,12 @@ tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
             mtu);
 
   auto result = attp_send_cl_msg(*p_clcb->p_tcb, p_clcb, GATT_REQ_MTU, &gatt_cl_msg);
-  if (result == GATT_SUCCESS) {
+  if (result == GATT_SUCCESS || result == GATT_CMD_STARTED) {
     p_clcb->p_tcb->pending_user_mtu_exchange_value = mtu;
   }
   return result;
 }
 
-/******************************************************************************
- *
- * Function         GATTC_TryMtuRequest
- *
- * Description      This function shall be called before calling
- *                  GATTC_ConfigureMTU in order to check if operation is
- *                  available to do.
- *
- * Parameters        remote_bda : peer device address. (input)
- *                   transport  : physical transport of the GATT connection
- *                                 (BR/EDR or LE) (input)
- *                   conn_id    : connection id  (input)
- *                   current_mtu: current mtu on the link (output)
- *
- * Returns          tGATTC_TryMtuRequestResult:
- *                  - MTU_EXCHANGE_NOT_DONE_YET: There was no MTU Exchange
- *                      procedure on the link. User can call GATTC_ConfigureMTU
- *                      now.
- *                  - MTU_EXCHANGE_NOT_ALLOWED : Not allowed for BR/EDR or if
- *                      link does not exist
- *                  - MTU_EXCHANGE_ALREADY_DONE: MTU Exchange is done. MTU
- *                      should be taken from current_mtu
- *                  - MTU_EXCHANGE_IN_PROGRESS : Other use is doing MTU
- *                      Exchange. Conn_id is stored for result.
- *
- ******************************************************************************/
 tGATTC_TryMtuRequestResult GATTC_TryMtuRequest(const RawAddress& remote_bda,
                                                tBT_TRANSPORT transport, tCONN_ID conn_id,
                                                uint16_t* current_mtu) {
@@ -820,19 +710,6 @@ tGATTC_TryMtuRequestResult GATTC_TryMtuRequest(const RawAddress& remote_bda,
   return MTU_EXCHANGE_ALREADY_DONE;
 }
 
-/*******************************************************************************
- * Function         GATTC_UpdateUserAttMtuIfNeeded
- *
- * Description      This function to be called when user requested MTU after
- *                  MTU Exchange has been already done. This will update data
- *                  length in the controller.
- *
- * Parameters        remote_bda : peer device address. (input)
- *                   transport  : physical transport of the GATT connection
- *                                 (BR/EDR or LE) (input)
- *                   user_mtu: user request mtu
- *
- ******************************************************************************/
 void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT transport,
                                     uint16_t user_mtu) {
   log::info("{}, mtu={}", remote_bda, user_mtu);
@@ -874,28 +751,12 @@ std::list<tCONN_ID> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
   return result;
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_Discover
- *
- * Description      This function is called to do a discovery procedure on ATT
- *                  server.
- *
- * Parameters       conn_id: connection identifier.
- *                  disc_type:discovery type.
- *                  start_handle and end_handle: range of handles for discovery
- *                  uuid: uuid to discovery. set to Uuid::kEmpty for requests
- *                        that don't need it
- *
- * Returns          GATT_SUCCESS if command received/sent successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_t start_handle,
                             uint16_t end_handle, const Uuid& uuid) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   if ((p_tcb == NULL) || (p_reg == NULL) || (disc_type >= GATT_DISC_MAX)) {
     log::error("Illegal param: disc_type={} conn_id=0x{:x}", disc_type, conn_id);
@@ -905,19 +766,15 @@ tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_
   if (!GATT_HANDLE_IS_VALID(start_handle) || !GATT_HANDLE_IS_VALID(end_handle) ||
       /* search by type does not have a valid UUID param */
       (disc_type == GATT_DISC_SRVC_BY_UUID && uuid.IsEmpty())) {
-    log::warn(
-            "Illegal parameter conn_id=0x{:x}, disc_type={}, s_handle=0x{:x}, "
-            "e_handle=0x{:x}",
-            conn_id, disc_type, start_handle, end_handle);
+    log::warn("Illegal parameter conn_id=0x{:x}, disc_type={}, s_handle=0x{:x}, e_handle=0x{:x}",
+              conn_id, disc_type, start_handle, end_handle);
     return GATT_ILLEGAL_PARAMETER;
   }
 
   tGATT_CLCB* p_clcb = gatt_clcb_alloc(conn_id);
   if (!p_clcb) {
-    log::warn(
-            "No resources conn_id=0x{:x}, disc_type={}, s_handle=0x{:x}, "
-            "e_handle=0x{:x}",
-            conn_id, disc_type, start_handle, end_handle);
+    log::warn("No resources conn_id=0x{:x}, disc_type={}, s_handle=0x{:x}, e_handle=0x{:x}",
+              conn_id, disc_type, start_handle, end_handle);
     return GATT_NO_RESOURCES;
   }
 
@@ -939,25 +796,11 @@ tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_
   return GATTC_Discover(conn_id, disc_type, start_handle, end_handle, Uuid::kEmpty);
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_Read
- *
- * Description      This function is called to read the value of an attribute
- *                  from the server.
- *
- * Parameters       conn_id: connection identifier.
- *                  type    - attribute read type.
- *                  p_read  - read operation parameters.
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM* p_read) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 #if (GATT_UPPER_TESTER_MULT_VARIABLE_LENGTH_READ == TRUE)
   static uint16_t cached_read_handle;
   static int cached_tcb_idx = -1;
@@ -994,6 +837,10 @@ tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM
       p_clcb->s_handle = 0;
       /* copy multiple handles in CB */
       tGATT_READ_MULTI* p_read_multi = (tGATT_READ_MULTI*)osi_malloc(sizeof(tGATT_READ_MULTI));
+      if (!p_read_multi) {
+        log::error("Unable to allocate read multiple buffer");
+        return GATT_NO_RESOURCES;
+      }
       p_clcb->p_attr_buf = (uint8_t*)p_read_multi;
       memcpy(p_read_multi, &p_read->read_multiple, sizeof(tGATT_READ_MULTI));
       break;
@@ -1046,25 +893,11 @@ tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM
   return GATT_SUCCESS;
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_Write
- *
- * Description      This function is called to write the value of an attribute
- *                  to the server.
- *
- * Parameters       conn_id: connection identifier.
- *                  type    - attribute write type.
- *                  p_write  - write operation parameters.
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_Write(tCONN_ID conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p_write) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   if ((p_tcb == NULL) || (p_reg == NULL) || (p_write == NULL) ||
       ((type != GATT_WRITE) && (type != GATT_WRITE_PREPARE) && (type != GATT_WRITE_NO_RSP))) {
@@ -1096,25 +929,11 @@ tGATT_STATUS GATTC_Write(tCONN_ID conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p
   return GATT_SUCCESS;
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_ExecuteWrite
- *
- * Description      This function is called to send an Execute write request to
- *                  the server.
- *
- * Parameters       conn_id: connection identifier.
- *                  is_execute - to execute or cancel the prepared write
- *                               request(s)
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   log::verbose("conn_id=0x{:x}, is_execute={}", conn_id, is_execute);
 
@@ -1134,19 +953,6 @@ tGATT_STATUS GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
   return GATT_SUCCESS;
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_SendHandleValueConfirm
- *
- * Description      This function is called to send a handle value confirmation
- *                  as response to a handle value notification from server.
- *
- * Parameters       conn_id: connection identifier.
- *                  cid: channel id.
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_SendHandleValueConfirm(tCONN_ID conn_id, uint16_t cid) {
   log::info("conn_id=0x{:04x} , cid=0x{:04x}", conn_id, cid);
 
@@ -1171,412 +977,114 @@ tGATT_STATUS GATTC_SendHandleValueConfirm(tCONN_ID conn_id, uint16_t cid) {
   return attp_send_cl_confirmation_msg(*p_tcb, cid);
 }
 
+void GATTC_OffloadCharacteristics(tCONN_ID conn_id, btgatt_db_element_t* service,
+                                  size_t elements_count, uint64_t endpoint_id, uint64_t hub_id,
+                                  int uid, std::string attribution_tag,
+                                  std::promise<btgatt_offload_result_t> promise) {
+  gatt_offload_characteristics(conn_id, /* is_server */ false, service, elements_count, endpoint_id,
+                               hub_id, uid, std::move(attribution_tag), std::move(promise));
+}
+
+void GATTC_UnoffloadCharacteristics(tCONN_ID conn_id, uint16_t session_id) {
+  log::info("conn_id: {}, session_id: {}", conn_id, session_id);
+  gatt_unoffload_session(conn_id, session_id);
+}
+
+void GATTC_InformNotificationHandle(const RawAddress& remote_bda, uint16_t handle) {
+  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, BT_TRANSPORT_LE);
+  if (!p_tcb) {
+    log::info("Unknown remote_bda: {}", remote_bda);
+    return;
+  }
+  gattc_inform_notification_handle(p_tcb, handle);
+}
+
+void GATTC_InformServiceChangedIndication(const RawAddress& remote_bda) {
+  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, BT_TRANSPORT_LE);
+  if (!p_tcb) {
+    log::info("Unknown remote_bda: {}", remote_bda);
+    return;
+  }
+  gattc_offload_handle_service_changed_indication(p_tcb);
+}
+
+void GATTC_SetDefaultMtu(const RawAddress& remote_bda) {
+  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, BT_TRANSPORT_LE);
+  if (!p_tcb) {
+    log::info("Unknown remote_bda: {}", remote_bda);
+    return;
+  }
+
+  for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
+    if (!p_reg->in_use) {
+      continue;
+    }
+    auto mtu_pref = p_reg->auto_mtu_enabled.find(remote_bda);
+    if (mtu_pref != p_reg->auto_mtu_enabled.cend() && mtu_pref->second) {
+      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
+      tGATT_STATUS status = GATTC_ConfigureMTU(conn_id, gatt_get_local_mtu());
+      log::verbose("set default MTU for the app: {}, status: {}", p_reg->app_id, status);
+      break;
+    }
+  }
+}
+
 /******************************************************************************/
 /*                                                                            */
 /*                  GATT  APIs                                                */
 /*                                                                            */
 /******************************************************************************/
-/*******************************************************************************
- *
- * Function         GATT_SetIdleTimeout
- *
- * Description      This function (common to both client and server) sets the
- *                  idle timeout for a transport connection
- *
- * Parameter        bd_addr:   target device bd address.
- *                  idle_tout: timeout value in seconds.
- *                  transport: transport option.
- *                  is_active: whether we should use this as a signal that an
- *                             active client now exists (which changes link
- *                             timeout logic, see
- *                             t_l2c_linkcb.with_active_local_clients for
- *                             details).
- *
- * Returns          void
- *
- ******************************************************************************/
-void GATT_SetIdleTimeout(const RawAddress& bd_addr, uint16_t idle_tout, tBT_TRANSPORT transport,
-                         bool is_active) {
-  bool status = false;
 
-  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, transport);
-  if (p_tcb != nullptr) {
-    status = stack::l2cap::get_interface().L2CA_SetLeGattTimeout(bd_addr, idle_tout);
-
-    if (is_active) {
-      status &= stack::l2cap::get_interface().L2CA_MarkLeLinkAsActive(bd_addr);
-    }
-
-    if (idle_tout == GATT_LINK_IDLE_TIMEOUT_WHEN_NO_APP) {
-      if (!stack::l2cap::get_interface().L2CA_SetIdleTimeoutByBdAddr(
-                  p_tcb->peer_bda, GATT_LINK_IDLE_TIMEOUT_WHEN_NO_APP, BT_TRANSPORT_LE)) {
-        log::warn("Unable to set L2CAP link idle timeout peer:{} transport:{}", p_tcb->peer_bda,
-                  bt_transport_text(transport));
-      }
-    }
-  }
-
-  log::info("idle_timeout={}, is_active={}, status={} (1-OK 0-not performed)", idle_tout, is_active,
-            status);
-}
-
-/*******************************************************************************
- *
- * Function         GATT_Register
- *
- * Description      This function is called to register an  application
- *                  with GATT
- *
- * Parameter        p_app_uuid128: Application UUID
- *                  p_cb_info: callback functions.
- *                  eatt_support: indicate eatt support.
- *
- * Returns          0 for error, otherwise the index of the client registered
- *                  with GATT
- *
- ******************************************************************************/
-tGATT_IF GATT_Register(const Uuid& app_uuid128, const std::string& name, tGATT_CBACK* p_cb_info,
-                       bool eatt_support) {
-  for (auto& [gatt_if, p_reg] : gatt_cb.cl_rcb_map) {
-    if (p_reg->app_uuid128 == app_uuid128) {
-      log::error("Application already registered, uuid={}", app_uuid128.ToString());
-      return 0;
-    }
-  }
-
-  if (stack_config_get_interface()->get_pts_use_eatt_for_all_services()) {
-    log::info("PTS: Force to use EATT for servers");
-    eatt_support = true;
-  }
-
-  if (gatt_cb.cl_rcb_map.size() >= GATT_IF_MAX) {
-    log::error("Unable to register GATT client, MAX client reached: {}", gatt_cb.cl_rcb_map.size());
-    return 0;
-  }
-
-  tGATT_IF gatt_if = GATT_FindNextFreeClRcbId();
-  if (gatt_if == GATT_IF_INVALID) {
-    return gatt_if;
-  }
-
-  auto [it, ret] = gatt_cb.cl_rcb_map.emplace(gatt_if, std::make_unique<tGATT_REG>());
-  tGATT_REG* p_reg = it->second.get();
-  p_reg->app_uuid128 = app_uuid128;
-  p_reg->gatt_if = gatt_if;
-  p_reg->app_cb = *p_cb_info;
-  p_reg->in_use = true;
-  p_reg->eatt_support = eatt_support;
-  p_reg->name = name;
-  log::info("Allocated name:{} uuid:{} gatt_if:{} eatt_support:{}", name, app_uuid128.ToString(),
-            p_reg->gatt_if, eatt_support);
-
-  return gatt_if;
-}
-
-static tGATT_IF GATT_FindNextFreeClRcbId() {
-  tGATT_IF gatt_if = gatt_cb.last_gatt_if;
-  for (int i = 0; i < GATT_IF_MAX; i++) {
-    if (++gatt_if > GATT_IF_MAX) {
-      gatt_if = static_cast<tGATT_IF>(1);
-    }
-    if (!gatt_cb.cl_rcb_map.contains(gatt_if)) {
-      gatt_cb.last_gatt_if = gatt_if;
-      return gatt_if;
-    }
-  }
-  log::error("Unable to register GATT client, MAX client reached: {}", gatt_cb.cl_rcb_map.size());
-
-  return GATT_IF_INVALID;
-}
-
-/*******************************************************************************
- *
- * Function         GATT_Deregister
- *
- * Description      This function deregistered the application from GATT.
- *
- * Parameters       gatt_if: application interface.
- *
- * Returns          None.
- *
- ******************************************************************************/
-void GATT_Deregister(tGATT_IF gatt_if) {
-  log::info("gatt_if={}", gatt_if);
-
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
-  /* Index 0 is GAP and is never deregistered */
-  if ((gatt_if == 0) || (p_reg == NULL)) {
-    log::error("Unable to deregister client with invalid gatt_if={}", gatt_if);
-    return;
-  }
-
-  /* stop all services  */
-  /* todo an application can not be deregistered if its services is also used by
-    other application
-    deregistration need to be performed in an orderly fashion
-    no check for now */
-  for (auto it = gatt_cb.srv_list_info->begin(); it != gatt_cb.srv_list_info->end();) {
-    if (it->gatt_if == gatt_if) {
-      GATTS_StopService(it++->s_hdl);
-    } else {
-      ++it;
-    }
-  }
-
-  /* free all services db buffers if owned by this application */
-  gatt_free_srvc_db_buffer_app_id(p_reg->app_uuid128);
-
-  /* When an application deregisters, check remove the link associated with the
-   * app */
-  tGATT_TCB* p_tcb;
-  int i;
-  for (i = 0, p_tcb = gatt_cb.tcb; i < GATT_MAX_PHY_CHANNEL; i++, p_tcb++) {
-    if (!p_tcb->in_use) {
-      continue;
-    }
-
-    if (gatt_get_ch_state(p_tcb) != GATT_CH_CLOSE) {
-      gatt_update_app_use_link_flag(gatt_if, p_tcb, false, true);
-    }
-
-    for (auto clcb_it = gatt_cb.clcb_queue.begin(); clcb_it != gatt_cb.clcb_queue.end();) {
-      if ((clcb_it->p_reg->gatt_if == gatt_if) && (clcb_it->p_tcb->tcb_idx == p_tcb->tcb_idx)) {
-        alarm_cancel(clcb_it->gatt_rsp_timer_ent);
-        gatt_clcb_invalidate(p_tcb, &(*clcb_it));
-        clcb_it = gatt_cb.clcb_queue.erase(clcb_it);
-      } else {
-        clcb_it++;
-      }
-    }
-  }
-
-  connection_manager::on_app_deregistered(gatt_if);
-
-  gatt_cb.cl_rcb_map.erase(gatt_if);
-}
-
-/*******************************************************************************
- *
- * Function         GATT_StartIf
- *
- * Description      This function is called after registration to start
- *                  receiving callbacks for registered interface.  Function may
- *                  call back with connection status and queued notifications
- *
- * Parameter        gatt_if: application interface.
- *
- * Returns          None.
- *
- ******************************************************************************/
-void GATT_StartIf(tGATT_IF gatt_if) {
-  tGATT_REG* p_reg;
-  tGATT_TCB* p_tcb;
-  RawAddress bda = {};
-  uint8_t start_idx, found_idx;
-  tCONN_ID conn_id;
-  tBT_TRANSPORT transport;
-
-  log::debug("Starting GATT interface gatt_if_:{}", gatt_if);
-
-  p_reg = gatt_get_regcb(gatt_if);
-  if (p_reg != NULL) {
-    start_idx = 0;
-    while (gatt_find_the_connected_bda(start_idx, bda, &found_idx, &transport)) {
-      p_tcb = gatt_find_tcb_by_addr(bda, transport);
-      log::info("GATT interface {} already has connected device {}", gatt_if, bda);
-      if (p_reg->app_cb.p_conn_cb && p_tcb) {
-        conn_id = gatt_create_conn_id(p_tcb->tcb_idx, gatt_if);
-        log::info("Invoking callback with connection id {}", conn_id);
-        (*p_reg->app_cb.p_conn_cb)(gatt_if, bda, conn_id, true, GATT_CONN_OK, transport);
-      } else {
-        log::info("Skipping callback as none is registered");
-      }
-      start_idx = ++found_idx;
-    }
-  }
-}
-
-/*******************************************************************************
- *
- * Function         GATT_Connect
- *
- * Description      This function initiate a connection to a remote device on
- *                  GATT channel.
- *
- * Parameters       gatt_if: application interface
- *                  bd_addr: peer device address.
- *                  connection_type: is a direct connection or a background
- *                  auto connection or targeted announcements
- *
- * Returns          true if connection started; false if connection start
- *                  failure.
- *
- ******************************************************************************/
-bool GATT_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
-                  tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport, bool opportunistic,
-                  uint8_t initiating_phys, uint16_t preferred_mtu, bool prefer_relax_mode) {
+bool GATT_BR_Connect(AppId app_id, const RawAddress& bd_addr) {
   /* Make sure app is registered */
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (!p_reg) {
-    log::error("Unable to find registered app gatt_if={}", gatt_if);
-    return false;
-  }
-
-  bool is_direct = (connection_type == BTM_BLE_DIRECT_CONNECTION);
-
-  if (!is_direct && transport != BT_TRANSPORT_LE) {
-    log::warn("Unsupported transport for background connection gatt_if={}", gatt_if);
+    log::error("Unable to find registered app app_id={}", app_id);
     return false;
   }
 
   if (bd_addr == RawAddress::kEmpty) {
-    log::error("Unsupported empty address, gatt_if={}", gatt_if);
+    log::error("Unsupported empty address, app_id={}", app_id);
     return false;
   }
 
-  if (opportunistic) {
-    log::info("Registered for opportunistic connection gatt_if={}", gatt_if);
+  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, BT_TRANSPORT_BR_EDR);
+  if (p_tcb != NULL) {
+    uint8_t st = gatt_get_ch_state(p_tcb);
+    if (st == GATT_CH_CLOSING) {
+      log::info("Must finish disconnection before new connection");
+      /* need to complete the closing first */
+      return false;
+    }
+    log::debug("Already connected, reusing BR/EDR app_id={} address={}", app_id, bd_addr);
+    gatt_update_app_use_link_flag(p_reg->app_id, p_tcb, true, false);
     return true;
   }
 
-  bool ret = false;
-  if (is_direct) {
-    log::debug("Starting direct connect gatt_if={} address={} transport={} prefer_relax_mode={}",
-               gatt_if, bd_addr, transport, prefer_relax_mode);
-    bool tcb_exist = !!gatt_find_tcb_by_addr(bd_addr, transport);
-
-    if (tcb_exist || transport == BT_TRANSPORT_BR_EDR) {
-      /* Consider to remove gatt_act_connect at all */
-      ret = gatt_act_connect(p_reg, bd_addr, addr_type, transport, initiating_phys);
-    } else {
-      log::verbose("Connecting without tcb to: {}", bd_addr);
-      bool has_direct_conn = connection_manager::is_direct_connection(bd_addr);
-      ret = connection_manager::direct_connect_add(gatt_if, bd_addr, addr_type, prefer_relax_mode);
-      if (!has_direct_conn && ret) {
-        bluetooth::metrics::LogMetricLeConnectionLifecycle(bd_addr, true /* is_connect */,
-                                                           true /* is_direct */);
-      }
-    }
-  } else {
-    log::debug("Starting background connect gatt_if={} address={}", gatt_if, bd_addr);
-    bluetooth::metrics::LogMetricLeConnectionLifecycle(bd_addr, true /* is_connect */, is_direct);
-    if (!BTM_Sec_AddressKnown(bd_addr)) {
-      //  RPA can rotate, causing address to "expire" in the background
-      //  connection list. RPA is allowed for direct connect, as such request
-      //  times out after 30 seconds
-      log::warn("Unable to add RPA {} to background connection gatt_if={}", bd_addr, gatt_if);
-      ret = false;
-    } else {
-      log::debug("Adding to background connect to device:{}", bd_addr);
-      if (connection_type == BTM_BLE_BKG_CONNECT_ALLOW_LIST) {
-        ret = connection_manager::background_connect_add(gatt_if, bd_addr);
-      } else {
-        ret = connection_manager::background_connect_targeted_announcement_add(gatt_if, bd_addr);
-      }
-    }
-  }
-
-  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, transport);
-  // background connections don't necessarily create tcb
-  if (p_tcb && ret) {
-    gatt_update_app_use_link_flag(p_reg->gatt_if, p_tcb, true, !is_direct);
-  } else {
-    if (p_tcb == nullptr) {
-      log::debug("p_tcb is null");
-    }
-    if (!ret) {
-      log::debug("Previous step returned false");
-    }
-  }
-
-  if (ret) {
-    // Save the current MTU preference for this app
-    p_reg->mtu_prefs.erase(bd_addr);
-    if (preferred_mtu > GATT_DEF_BLE_MTU_SIZE) {
-      log::verbose("Saving MTU preference from app {} for {}", gatt_if, bd_addr);
-      p_reg->mtu_prefs.insert({bd_addr, preferred_mtu});
-    }
-  }
-
-  return ret;
-}
-
-bool GATT_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr, tBTM_BLE_CONN_TYPE connection_type,
-                  tBT_TRANSPORT transport, bool opportunistic) {
-  return GATT_Connect(gatt_if, bd_addr, BLE_ADDR_PUBLIC, connection_type, transport, opportunistic,
-                      LE_PHY_1M, 0, false);
-}
-
-/*******************************************************************************
- *
- * Function         GATT_CancelConnect
- *
- * Description      This function terminates the connection initiation to a
- *                  remote device on GATT channel.
- *
- * Parameters       gatt_if: client interface. If 0 used as unconditionally
- *                           disconnect, typically used for direct connection
- *                           cancellation.
- *                  bd_addr: peer device address.
- *
- * Returns          true if the connection started; false otherwise.
- *
- ******************************************************************************/
-bool GATT_CancelConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, bool is_direct) {
-  log::info("gatt_if:{}, address: {}, direct:{}", gatt_if, bd_addr, is_direct);
-
-  tGATT_REG* p_reg;
-  if (gatt_if) {
-    p_reg = gatt_get_regcb(gatt_if);
-    if (!p_reg) {
-      log::error("gatt_if={} is not registered", gatt_if);
-      return false;
-    }
-
-    if (is_direct) {
-      return gatt_cancel_open(gatt_if, bd_addr);
-    } else {
-      return gatt_auto_connect_dev_remove(p_reg->gatt_if, bd_addr);
-    }
-  }
-
-  log::verbose("unconditional");
-
-  /* only LE connection can be cancelled */
-  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, BT_TRANSPORT_LE);
-  if (p_tcb && !p_tcb->app_hold_link.empty()) {
-    for (auto it = p_tcb->app_hold_link.begin(); it != p_tcb->app_hold_link.end();) {
-      auto next = std::next(it);
-      // gatt_cancel_open modifies the app_hold_link.
-      gatt_cancel_open(*it, bd_addr);
-
-      it = next;
-    }
-  }
-
-  if (!connection_manager::remove_unconditional(bd_addr)) {
-    log::error("no app associated with the bg device for unconditional removal");
+  log::debug("Starting BR/EDR connection app_id={} address={}", app_id, bd_addr);
+  p_tcb = gatt_allocate_tcb_by_bdaddr(bd_addr, BT_TRANSPORT_BR_EDR);
+  if (!p_tcb) {
+    log::error("Max TCB for app_id [ {}] reached.", p_reg->app_id);
     return false;
   }
 
+  gatt_set_ch_state(p_tcb, GATT_CH_CONN);
+  p_tcb->att_lcid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(BT_PSM_ATT, bd_addr,
+                                                                              BTM_SEC_NONE);
+  if (p_tcb->att_lcid == 0) {
+    log::error("gatt_connect failed");
+    fixed_queue_free(p_tcb->pending_ind_q, NULL);
+    alarm_free(p_tcb->conf_timer);
+    alarm_free(p_tcb->ind_ack_timer);
+    *p_tcb = tGATT_TCB();
+    return false;
+  }
+
+  gatt_update_app_use_link_flag(p_reg->app_id, p_tcb, true, false);
   return true;
 }
 
-/*******************************************************************************
- *
- * Function         GATT_Disconnect
- *
- * Description      This function disconnects the GATT channel for this
- *                  registered application.
- *
- * Parameters       conn_id: connection identifier.
- *
- * Returns          GATT_SUCCESS if disconnected.
- *
- ******************************************************************************/
 tGATT_STATUS GATT_Disconnect(tCONN_ID conn_id) {
-  log::info("conn_id={}", conn_id);
-
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
   if (!p_tcb) {
@@ -1584,35 +1092,23 @@ tGATT_STATUS GATT_Disconnect(tCONN_ID conn_id) {
     return GATT_ILLEGAL_PARAMETER;
   }
 
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
-  gatt_update_app_use_link_flag(gatt_if, p_tcb, false, true);
+  AppId app_id = gatt_get_app_id(conn_id);
+
+  log::info("app_id={}, remote_bda={}, transport={}", app_id, p_tcb->peer_bda, p_tcb->transport);
+
+  gatt_update_app_use_link_flag(app_id, p_tcb, false, true);
 
   if (p_tcb->transport == BT_TRANSPORT_LE && p_tcb->app_hold_link.empty()) {
     bluetooth::metrics::LogMetricLeConnectionLifecycle(p_tcb->peer_bda, false /* is_connect */,
                                                        false /* is_direct */);
   }
-
   return GATT_SUCCESS;
 }
 
-/*******************************************************************************
- *
- * Function         GATT_GetConnectionInfor
- *
- * Description      This function uses conn_id to find its associated BD address
- *                  and application interface
- *
- * Parameters        conn_id: connection id  (input)
- *                   p_gatt_if: application interface (output)
- *                   bd_addr: peer device address. (output)
- *
- * Returns          true the logical link information is found for conn_id
- *
- ******************************************************************************/
-bool GATT_GetConnectionInfor(tCONN_ID conn_id, tGATT_IF* p_gatt_if, RawAddress& bd_addr,
+bool GATT_GetConnectionInfor(tCONN_ID conn_id, AppId* p_app_id, RawAddress& bd_addr,
                              tBT_TRANSPORT* p_transport) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  AppId app_id = gatt_get_app_id(conn_id);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 
@@ -1623,34 +1119,19 @@ bool GATT_GetConnectionInfor(tCONN_ID conn_id, tGATT_IF* p_gatt_if, RawAddress& 
   }
 
   bd_addr = p_tcb->peer_bda;
-  *p_gatt_if = gatt_if;
+  *p_app_id = app_id;
   *p_transport = p_tcb->transport;
   return true;
 }
 
-/*******************************************************************************
- *
- * Function         GATT_GetConnIdIfConnected
- *
- * Description      This function finds the conn_id if the logical link for BD
- *                  address and application interface is connected
- *
- * Parameters        gatt_if: application interface (input)
- *                   bd_addr: peer device address. (input)
- *                   p_conn_id: connection id  (output)
- *                   transport: transport option
- *
- * Returns          true the logical link is connected
- *
- ******************************************************************************/
-bool GATT_GetConnIdIfConnected(tGATT_IF gatt_if, const RawAddress& bd_addr, tCONN_ID* p_conn_id,
+bool GATT_GetConnIdIfConnected(AppId app_id, const RawAddress& bd_addr, tCONN_ID* p_conn_id,
                                tBT_TRANSPORT transport) {
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, transport);
   bool status = false;
 
   if (p_reg && p_tcb && (gatt_get_ch_state(p_tcb) == GATT_CH_OPEN)) {
-    *p_conn_id = gatt_create_conn_id(p_tcb->tcb_idx, gatt_if);
+    *p_conn_id = gatt_create_conn_id(p_tcb->tcb_idx, app_id);
     status = true;
   }
 
@@ -1664,13 +1145,15 @@ static void gatt_bonded_check_add_address(const RawAddress& bda) {
   }
 }
 
+namespace bluetooth::legacy::testing {
 std::optional<bool> OVERRIDE_GATT_LOAD_BONDED = std::nullopt;
+}  // namespace bluetooth::legacy::testing
 
 static bool gatt_load_bonded_is_enabled() {
   static const bool sGATT_LOAD_BONDED =
           bluetooth::os::GetSystemPropertyBool("bluetooth.gatt.load_bonded.enabled", false);
-  if (OVERRIDE_GATT_LOAD_BONDED.has_value()) {
-    return OVERRIDE_GATT_LOAD_BONDED.value();
+  if (bluetooth::legacy::testing::OVERRIDE_GATT_LOAD_BONDED.has_value()) {
+    return bluetooth::legacy::testing::OVERRIDE_GATT_LOAD_BONDED.value();
   }
   return sGATT_LOAD_BONDED;
 }
@@ -1688,14 +1171,14 @@ void gatt_load_bonded(void) {
   if (!load_bonded) {
     return;
   }
-  for (tBTM_SEC_DEV_REC* p_dev_rec : btm_get_sec_dev_rec()) {
-    if (p_dev_rec->sec_rec.is_link_key_known()) {
-      log::verbose("Add bonded BR/EDR transport {}", p_dev_rec->bd_addr);
-      gatt_bonded_check_add_address(p_dev_rec->bd_addr);
+  for (BtmDevice* p_device : btm_get_sec_dev_rec()) {
+    if (p_device->sec_rec.is_link_key_known()) {
+      log::verbose("Add bonded BR/EDR transport {}", p_device->bd_addr);
+      gatt_bonded_check_add_address(p_device->bd_addr);
     }
-    if (p_dev_rec->sec_rec.is_le_link_key_known()) {
-      log::verbose("Add bonded BLE {}", p_dev_rec->ble.pseudo_addr);
-      gatt_bonded_check_add_address(p_dev_rec->ble.pseudo_addr);
+    if (p_device->sec_rec.is_le_link_key_known()) {
+      log::verbose("Add bonded BLE {}", p_device->ble.pseudo_addr);
+      gatt_bonded_check_add_address(p_device->ble.pseudo_addr);
     }
   }
 }

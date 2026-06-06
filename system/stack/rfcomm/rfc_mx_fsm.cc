@@ -24,6 +24,7 @@
  ******************************************************************************/
 
 #include <bluetooth/log.h>
+#include <bluetooth/metrics/bluetooth_event.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
@@ -45,13 +46,13 @@ using namespace bluetooth;
 /******************************************************************************/
 /*            L O C A L    F U N C T I O N     P R O T O T Y P E S            */
 /******************************************************************************/
-static void rfc_mx_sm_state_idle(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data);
-static void rfc_mx_sm_state_wait_conn_cnf(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data);
-static void rfc_mx_sm_state_configure(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data);
-static void rfc_mx_sm_sabme_wait_ua(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data);
-static void rfc_mx_sm_state_wait_sabme(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data);
-static void rfc_mx_sm_state_connected(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data);
-static void rfc_mx_sm_state_disc_wait_ua(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data);
+static void rfc_mx_sm_state_idle(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data);
+static void rfc_mx_sm_state_wait_conn_cnf(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data);
+static void rfc_mx_sm_state_configure(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data);
+static void rfc_mx_sm_sabme_wait_ua(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data);
+static void rfc_mx_sm_state_wait_sabme(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data);
+static void rfc_mx_sm_state_connected(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data);
+static void rfc_mx_sm_state_disc_wait_ua(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data);
 
 static void rfc_mx_conf_ind(tRFC_MCB* p_mcb, tL2CAP_CFG_INFO* p_cfg);
 static void rfc_mx_conf_cnf(tRFC_MCB* p_mcb, uint16_t result);
@@ -70,7 +71,7 @@ static void rfc_mx_handle_invalid_collision(tRFC_MCB* p_mcb);
  * Returns          void
  *
  ******************************************************************************/
-void rfc_mx_sm_execute(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data) {
+void rfc_mx_sm_execute(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data) {
   log::assert_that(p_mcb != nullptr, "NULL mcb for event {}", event);
 
   log::info("RFCOMM peer:{} event:{} state:{}", p_mcb->bd_addr, rfcomm_mx_event_text(event),
@@ -122,7 +123,7 @@ void rfc_mx_sm_execute(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data) {
  * Returns          void
  *
  ******************************************************************************/
-void rfc_mx_sm_state_idle(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_data */) {
+void rfc_mx_sm_state_idle(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* /* p_data */) {
   switch (event) {
     case RFC_MX_EVENT_START_REQ: {
       /* Initialize L2CAP MTU */
@@ -131,6 +132,8 @@ void rfc_mx_sm_state_idle(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_data 
       uint16_t lcid = stack::l2cap::get_interface().L2CA_ConnectReq(BT_PSM_RFCOMM, p_mcb->bd_addr);
       if (lcid == 0) {
         log::error("failed to open L2CAP channel for {}", p_mcb->bd_addr);
+        bluetooth::metrics::LogRfcommMxEvent(
+                p_mcb->bd_addr, bluetooth::metrics::State::L2CAP_CONNECT_REQUEST_FAILED);
         rfc_save_lcid_mcb(nullptr, p_mcb->lcid);
         p_mcb->lcid = 0;
         PORT_StartCnf(p_mcb, RFCOMM_ERROR);
@@ -200,7 +203,7 @@ void rfc_mx_sm_state_idle(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_data 
  * Returns          void
  *
  ******************************************************************************/
-void rfc_mx_sm_state_wait_conn_cnf(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data) {
+void rfc_mx_sm_state_wait_conn_cnf(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data) {
   switch (event) {
     case RFC_MX_EVENT_START_REQ:
       log::error("Mx error state:{} event:{}", rfcomm_mx_state_text(p_mcb->state),
@@ -230,30 +233,14 @@ void rfc_mx_sm_state_wait_conn_cnf(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p
       return;
 
     case RFC_MX_EVENT_TIMEOUT:
+      bluetooth::metrics::LogRfcommMxEvent(
+              p_mcb->bd_addr, bluetooth::metrics::State::RFCOMM_MX_WAIT_CONN_CNF_TIMEOUT);
       p_mcb->state = RFC_MX_STATE_IDLE;
       if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
-        log::warn("Unable to send L2CAP disonnect request peer:{} cid:{}", p_mcb->bd_addr,
+        log::warn("Unable to send L2CAP disconnect request peer:{} cid:{}", p_mcb->bd_addr,
                   p_mcb->lcid);
       }
-
-      /* we gave up outgoing connection request then try peer's request */
-      if (p_mcb->pending_lcid) {
-        log::verbose("RFCOMM MX retry as acceptor in collision case - evt:{} in state:{}",
-                     rfcomm_mx_event_text(event), rfcomm_mx_state_text(p_mcb->state));
-
-        rfc_save_lcid_mcb(nullptr, p_mcb->lcid);
-        p_mcb->lcid = p_mcb->pending_lcid;
-        rfc_save_lcid_mcb(p_mcb, p_mcb->lcid);
-
-        p_mcb->is_initiator = false;
-
-        /* update direction bit */
-        rfc_mx_swap_directions(p_mcb);
-
-        rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONN_IND, nullptr);
-      } else {
-        PORT_CloseInd(p_mcb);
-      }
+      PORT_CloseInd(p_mcb);
       return;
 
     case RFC_MX_EVENT_COLLISION:
@@ -286,12 +273,13 @@ void rfc_mx_sm_state_wait_conn_cnf(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p
  * Returns          void
  *
  ******************************************************************************/
-void rfc_mx_sm_state_configure(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data) {
+void rfc_mx_sm_state_configure(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data) {
   switch (event) {
     case RFC_MX_EVENT_START_REQ:
     case RFC_MX_EVENT_CONN_CNF:
 
-      log::error("Mx error state {} event {}", p_mcb->state, event);
+      log::error("Mx error state {} event {}", rfcomm_mx_state_text(p_mcb->state),
+                 rfcomm_mx_event_text(event));
       return;
 
     case RFC_MX_EVENT_CONF_IND:
@@ -309,16 +297,17 @@ void rfc_mx_sm_state_configure(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_dat
 
     case RFC_MX_EVENT_TIMEOUT:
       log::error("L2CAP configuration timeout for {}", p_mcb->bd_addr);
+      bluetooth::metrics::LogRfcommMxEvent(
+              p_mcb->bd_addr, bluetooth::metrics::State::RFCOMM_MX_L2CAP_CONFIG_TIMEOUT);
       p_mcb->state = RFC_MX_STATE_IDLE;
       if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
-        log::warn("Unable to send L2CAP disconnect request peer:{} cid:{}", p_mcb->bd_addr,
+        log::warn("Unable to send L2CAP disconnect request peer:{} cid:0x{:x}", p_mcb->bd_addr,
                   p_mcb->lcid);
       }
 
       PORT_StartCnf(p_mcb, RFCOMM_ERROR);
 
-      if (com::android::bluetooth::flags::rfcomm_fix_mux_collision_handling() &&
-          p_mcb->collision_outgoing_lcid) {
+      if (p_mcb->collision_outgoing_lcid) {
         log::info("Collision case: Incoming conn timeout, restarting outgoing connection");
         rfc_mx_retry_with_cached_lcid(p_mcb);
       }
@@ -346,7 +335,7 @@ void rfc_mx_sm_state_configure(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_dat
  * Returns          void
  *
  ******************************************************************************/
-void rfc_mx_sm_sabme_wait_ua(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_data */) {
+void rfc_mx_sm_sabme_wait_ua(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* /* p_data */) {
   switch (event) {
     case RFC_MX_EVENT_START_REQ:
     case RFC_MX_EVENT_CONN_CNF:
@@ -379,15 +368,19 @@ void rfc_mx_sm_sabme_wait_ua(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_da
       return;
 
     case RFC_MX_EVENT_DM:
+      bluetooth::metrics::LogRfcommMxEvent(p_mcb->bd_addr,
+                                           bluetooth::metrics::State::PEER_REJECTED);
       rfc_timer_stop(p_mcb);
       [[fallthrough]];
 
     case RFC_MX_EVENT_CONF_IND: /* workaround: we don't support reconfig */
     case RFC_MX_EVENT_CONF_CNF: /* workaround: we don't support reconfig */
     case RFC_MX_EVENT_TIMEOUT:
+      bluetooth::metrics::LogRfcommMxEvent(
+              p_mcb->bd_addr, bluetooth::metrics::State::RFCOMM_MX_SABME_WAIT_UA_TIMEOUT);
       p_mcb->state = RFC_MX_STATE_IDLE;
       if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
-        log::warn("Unable to send L2CAP disonnect request peer:{} cid:{}", p_mcb->bd_addr,
+        log::warn("Unable to send L2CAP disconnect request peer:{} cid:{}", p_mcb->bd_addr,
                   p_mcb->lcid);
       }
 
@@ -416,7 +409,7 @@ void rfc_mx_sm_sabme_wait_ua(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_da
  * Returns          void
  *
  ******************************************************************************/
-void rfc_mx_sm_state_wait_sabme(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data) {
+void rfc_mx_sm_state_wait_sabme(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data) {
   switch (event) {
     case RFC_MX_EVENT_DISC_IND:
       p_mcb->state = RFC_MX_STATE_IDLE;
@@ -424,40 +417,25 @@ void rfc_mx_sm_state_wait_sabme(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_da
       return;
 
     case RFC_MX_EVENT_SABME:
-      if (p_mcb->pending_lcid) {
-        // Channel collision case - at this point we gave up as initiator
-        // and are trying again as acceptor
-        p_mcb->pending_lcid = 0;
-
-        rfc_send_ua(p_mcb, RFCOMM_MX_DLCI);
-
-        rfc_timer_stop(p_mcb);
-        p_mcb->state = RFC_MX_STATE_CONNECTED;
-        p_mcb->peer_ready = true;
-
-        /* MX channel collision has been resolved, continue to open ports */
-        PORT_StartCnf(p_mcb, RFCOMM_SUCCESS);
-      } else {
-        rfc_timer_stop(p_mcb);
-        PORT_StartInd(p_mcb);
-      }
+      rfc_timer_stop(p_mcb);
+      PORT_StartInd(p_mcb);
       return;
 
     case RFC_MX_EVENT_START_RSP:
       if (*((uint16_t*)p_data) != RFCOMM_SUCCESS) {
+        bluetooth::metrics::LogRfcommMxEvent(p_mcb->bd_addr,
+                                             bluetooth::metrics::State::HOST_REJECTED);
         rfc_send_dm(p_mcb, RFCOMM_MX_DLCI, true);
       } else {
         rfc_send_ua(p_mcb, RFCOMM_MX_DLCI);
 
         p_mcb->state = RFC_MX_STATE_CONNECTED;
         p_mcb->peer_ready = true;
-        if (com::android::bluetooth::flags::rfcomm_fix_mux_collision_handling()) {
-          // If this was a collision case, cached lcid no longer needed
-          p_mcb->collision_outgoing_lcid = 0;
-          p_mcb->collision_outgoing_conn_cnf = false;
-          p_mcb->collision_outgoing_cfg_complete = false;
-          p_mcb->collision_cfg_info = {};
-        }
+        // If this was a collision case, cached lcid no longer needed
+        p_mcb->collision_outgoing_lcid = 0;
+        p_mcb->collision_outgoing_conn_cnf = false;
+        p_mcb->collision_outgoing_cfg_complete = false;
+        p_mcb->collision_cfg_info = {};
         PORT_StartCnf(p_mcb, RFCOMM_SUCCESS);
       }
       return;
@@ -465,15 +443,16 @@ void rfc_mx_sm_state_wait_sabme(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_da
     case RFC_MX_EVENT_CONF_IND: /* workaround: we don't support reconfig */
     case RFC_MX_EVENT_CONF_CNF: /* workaround: we don't support reconfig */
     case RFC_MX_EVENT_TIMEOUT:
+      bluetooth::metrics::LogRfcommMxEvent(p_mcb->bd_addr,
+                                           bluetooth::metrics::State::RFCOMM_MX_WAIT_SABME_TIMEOUT);
       p_mcb->state = RFC_MX_STATE_IDLE;
 
-      if (com::android::bluetooth::flags::rfcomm_fix_mux_collision_handling() &&
-          p_mcb->collision_outgoing_lcid) {
+      if (p_mcb->collision_outgoing_lcid) {
         log::info("Collision case: Incoming conn timeout, restarting outgoing connection");
         rfc_mx_retry_with_cached_lcid(p_mcb);
       } else {
         if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
-          log::warn("Unable to send L2CAP disonnect request peer:{} cid:{}", p_mcb->bd_addr,
+          log::warn("Unable to send L2CAP disconnect request peer:{} cid:0x{:x}", p_mcb->bd_addr,
                     p_mcb->lcid);
         }
         PORT_CloseInd(p_mcb);
@@ -502,7 +481,7 @@ void rfc_mx_sm_state_wait_sabme(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_da
  * Returns          void
  *
  ******************************************************************************/
-void rfc_mx_sm_state_connected(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_data */) {
+void rfc_mx_sm_state_connected(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* /* p_data */) {
   switch (event) {
     case RFC_MX_EVENT_TIMEOUT:
     case RFC_MX_EVENT_CLOSE_REQ:
@@ -522,7 +501,7 @@ void rfc_mx_sm_state_connected(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_
       rfc_send_ua(p_mcb, RFCOMM_MX_DLCI);
       if (p_mcb->is_initiator) {
         if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
-          log::warn("Unable to send L2CAP disconnect request peer:{} cid:{}", p_mcb->bd_addr,
+          log::warn("Unable to send L2CAP disconnect request peer:{} cid:0x{:x}", p_mcb->bd_addr,
                     p_mcb->lcid);
         }
       }
@@ -552,7 +531,7 @@ void rfc_mx_sm_state_connected(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* /* p_
  * Returns          void
  *
  ******************************************************************************/
-void rfc_mx_sm_state_disc_wait_ua(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_data) {
+void rfc_mx_sm_state_disc_wait_ua(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p_data) {
   BT_HDR* p_buf;
   switch (event) {
     case RFC_MX_EVENT_UA:
@@ -568,6 +547,8 @@ void rfc_mx_sm_state_disc_wait_ua(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_
         uint16_t lcid =
                 stack::l2cap::get_interface().L2CA_ConnectReq(BT_PSM_RFCOMM, p_mcb->bd_addr);
         if (lcid == 0) {
+          bluetooth::metrics::LogRfcommMxEvent(
+                  p_mcb->bd_addr, bluetooth::metrics::State::L2CAP_CONNECT_REQUEST_FAILED);
           rfc_save_lcid_mcb(nullptr, p_mcb->lcid);
           p_mcb->lcid = 0;
           PORT_StartCnf(p_mcb, RFCOMM_ERROR);
@@ -629,15 +610,14 @@ void rfc_mx_sm_state_disc_wait_ua(tRFC_MCB* p_mcb, tRFC_MX_EVENT event, void* p_
                rfcomm_mx_state_text(p_mcb->state));
 }
 
-void rfc_on_l2cap_error(uint16_t lcid, uint16_t result) {
+void rfc_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result) {
   tRFC_MCB* p_mcb = rfc_find_lcid_mcb(lcid);
   if (p_mcb == nullptr) {
-    if (!com::android::bluetooth::flags::rfcomm_fix_mux_collision_handling()) {
-      return;
-    }
     for (auto& [cid, mcb] : rfc_lcid_mcb) {
       if (mcb != nullptr && mcb->collision_outgoing_lcid == lcid) {
         // outgoing connection failed - clear cache (and continue with incoming connection)
+        bluetooth::metrics::LogRfcommMxEvent(
+                mcb->bd_addr, bluetooth::metrics::State::COLLISION_RETRY_AS_ACCEPTOR);
         mcb->collision_outgoing_lcid = 0;
         mcb->collision_outgoing_conn_cnf = false;
         mcb->collision_outgoing_cfg_complete = false;
@@ -648,49 +628,46 @@ void rfc_on_l2cap_error(uint16_t lcid, uint16_t result) {
     return;
   }
 
-  if (static_cast<uint16_t>(result) & L2CAP_CONN_INTERNAL_MASK) {
-    /* if peer rejects our connect request but peer's connect request is pending
-     */
-    if (p_mcb->pending_lcid) {
-      log::verbose("RFCOMM_ConnectCnf retry as acceptor on pending LCID(0x{:x})",
-                   p_mcb->pending_lcid);
+  bluetooth::metrics::LogRfcommL2capEvent(
+          p_mcb->bd_addr, bluetooth::metrics::EventType::RFCOMM_ON_L2CAP_ERROR, result);
 
-      /* remove mcb from mapping table */
-      rfc_save_lcid_mcb(nullptr, p_mcb->lcid);
+  switch (result) {
+    case tL2CAP_CONN::OK:
+    case tL2CAP_CONN::PENDING:
+    case tL2CAP_CONN::NO_PSM:
+    case tL2CAP_CONN::SECURITY_BLOCK:
+    case tL2CAP_CONN::NO_RESOURCES:
+    case tL2CAP_CONN::TIMEOUT:
+      break;
 
-      p_mcb->lcid = p_mcb->pending_lcid;
-      p_mcb->is_initiator = false;
-      p_mcb->state = RFC_MX_STATE_IDLE;
+    case tL2CAP_CONN::OTHER_ERROR:
+    case tL2CAP_CONN::ACL_CONNECTION_FAILED:
+    case tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED:
+    case tL2CAP_CONN::NO_LINK:
+    case tL2CAP_CONN::INSUFFICIENT_AUTHENTICATION:
+    case tL2CAP_CONN::INSUFFICIENT_AUTHORIZATION:
+    case tL2CAP_CONN::INSUFFICIENT_ENCRYP_KEY_SIZE:
+    case tL2CAP_CONN::INSUFFICIENT_ENCRYP:
+    case tL2CAP_CONN::INVALID_SOURCE_CID:
+    case tL2CAP_CONN::SOURCE_CID_ALREADY_ALLOCATED:
+    case tL2CAP_CONN::UNACCEPTABLE_PARAMETERS:
+    case tL2CAP_CONN::INVALID_PARAMETERS:
+      p_mcb->lcid = lcid;
+      rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONN_CNF, &result);
+      break;
 
-      /* store mcb into mapping table */
-      rfc_save_lcid_mcb(p_mcb, p_mcb->lcid);
-
-      /* update direction bit */
-      rfc_mx_swap_directions(p_mcb);
-      rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONN_IND, nullptr);
-      if (p_mcb->pending_configure_complete) {
-        log::info("Configuration of the pending connection was completed");
-        p_mcb->pending_configure_complete = false;
-        uintptr_t result_as_ptr = static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_OK);
-        rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONF_IND, &p_mcb->pending_cfg_info);
-        rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONF_CNF, (void*)result_as_ptr);
+    case tL2CAP_CONN::CFG_FAILED_NO_REASON: {
+      log::error("failed to configure L2CAP for {}", p_mcb->bd_addr);
+      if (p_mcb->is_initiator) {
+        log::error("disconnect L2CAP due to config failure for {}", p_mcb->bd_addr);
+        PORT_StartCnf(p_mcb, static_cast<uint16_t>(result));
+        if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
+          log::warn("Unable to send L2CAP disconnect request peer:{} cid:0x{:x}", p_mcb->bd_addr,
+                    p_mcb->lcid);
+        }
       }
-      return;
+      rfc_release_multiplexer_channel(p_mcb);
     }
-
-    p_mcb->lcid = lcid;
-    rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONN_CNF, &result);
-  } else if (result == static_cast<uint16_t>(tL2CAP_CFG_RESULT::L2CAP_CFG_FAILED_NO_REASON)) {
-    log::error("failed to configure L2CAP for {}", p_mcb->bd_addr);
-    if (p_mcb->is_initiator) {
-      log::error("disconnect L2CAP due to config failure for {}", p_mcb->bd_addr);
-      PORT_StartCnf(p_mcb, static_cast<uint16_t>(result));
-      if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
-        log::warn("Unable to send L2CAP disconnect request peer:{} cid:{}", p_mcb->bd_addr,
-                  p_mcb->lcid);
-      }
-    }
-    rfc_release_multiplexer_channel(p_mcb);
   }
 }
 
@@ -753,6 +730,9 @@ static void rfc_mx_retry_with_cached_lcid(tRFC_MCB* p_mcb) {
               p_mcb->lcid);
   }
 
+  bluetooth::metrics::LogRfcommMxEvent(p_mcb->bd_addr,
+                                       bluetooth::metrics::State::COLLISION_RETRY_AS_INITIATOR);
+
   rfc_save_lcid_mcb(nullptr, p_mcb->lcid);
   p_mcb->lcid = p_mcb->collision_outgoing_lcid;
   /* store mcb into mapping table */
@@ -770,7 +750,7 @@ static void rfc_mx_retry_with_cached_lcid(tRFC_MCB* p_mcb) {
   if (p_mcb->collision_outgoing_cfg_complete) {
     p_mcb->collision_outgoing_cfg_complete = false;
     rfc_mx_conf_ind(p_mcb, &p_mcb->collision_cfg_info);
-    rfc_mx_conf_cnf(p_mcb, static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_OK));
+    rfc_mx_conf_cnf(p_mcb, static_cast<uint16_t>(tL2CAP_CONN::OK));
   }
 }
 
@@ -819,10 +799,11 @@ static void rfc_mx_swap_directions(tRFC_MCB* p_mcb) {
  *
  ******************************************************************************/
 static void rfc_mx_handle_invalid_collision(tRFC_MCB* p_mcb) {
-  log::warn("we cannot accept connection request from peer at this state.  lcid:{}", p_mcb->lcid);
+  log::warn("we cannot accept connection request from peer at this state.  lcid:0x{:x}",
+            p_mcb->lcid);
   /* don't update lcid - disconnect instead */
   if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
-    log::warn("Unable to disconnect L2CAP cid:{}", p_mcb->lcid);
+    log::warn("Unable to disconnect L2CAP cid:0x{:x}", p_mcb->lcid);
   }
 
   /* set p_mcb to pre-collision values */

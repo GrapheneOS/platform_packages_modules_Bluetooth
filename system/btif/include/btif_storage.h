@@ -19,8 +19,10 @@
 #ifndef SYSTEM_BTIF_INCLUDE_BTIF_STORAGE_H_
 #define SYSTEM_BTIF_INCLUDE_BTIF_STORAGE_H_
 
+#include <bluetooth/types/acl_link_spec.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
+#include <bluetooth/types/bt_octets.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
 #include <hardware/bluetooth.h>
@@ -28,9 +30,6 @@
 #include <string>
 
 #include "internal_include/bt_target.h"
-#include "stack/include/bt_device_type.h"
-#include "stack/include/bt_octets.h"
-#include "stack/include/btm_sec_api_types.h"
 
 /*******************************************************************************
  *  Constants & Macros
@@ -55,22 +54,32 @@
 
 /*******************************************************************************
  *
- * Function         btif_in_fetch_bonded_devices
+ * Function         btif_in_fetch_bonded_device
  *
- * Description      Helper function to fetch the bonded devices
- *                  from NVRAM
+ * Description      Helper function to fetch the bonded device from NVRAM
  *
  * Returns          BT_STATUS_SUCCESS if successful, BT_STATUS_FAIL otherwise
  *
  ******************************************************************************/
 bt_status_t btif_in_fetch_bonded_device(const std::string& bdstr);
 
+/*******************************************************************************
+ *
+ * Function         btif_in_load_bonded_device
+ *
+ * Description      Helper function to load the bonded device from NVRAM, and add it to the BTA.
+ *
+ * Returns          None
+ *
+ ******************************************************************************/
+void btif_in_load_bonded_device(const RawAddress& addr, bool add);
+
 typedef struct {
   uint32_t num_devices;
   tBLE_BD_ADDR devices[BTM_SEC_MAX_DEVICE_RECORDS];
 } btif_bonded_devices_t;
 
-bt_status_t btif_in_fetch_bonded_ble_device(const std::string& remote_bd_addr, int add,
+bt_status_t btif_in_fetch_bonded_ble_device(const std::string& addr, int add,
                                             btif_bonded_devices_t* p_bonded_devices);
 
 /*******************************************************************************
@@ -114,7 +123,7 @@ bt_status_t btif_storage_set_adapter_property(bt_property_t* property);
  *                  BT_STATUS_FAIL otherwise
  *
  ******************************************************************************/
-bt_status_t btif_storage_get_remote_device_property(const RawAddress* remote_bd_addr,
+bt_status_t btif_storage_get_remote_device_property(const RawAddress& addr,
                                                     bt_property_t* property);
 
 /*******************************************************************************
@@ -128,7 +137,7 @@ bt_status_t btif_storage_get_remote_device_property(const RawAddress* remote_bd_
  *                  BT_STATUS_FAIL otherwise
  *
  ******************************************************************************/
-bt_status_t btif_storage_set_remote_device_property(const RawAddress* remote_bd_addr,
+bt_status_t btif_storage_set_remote_device_property(const RawAddress& addr,
                                                     bt_property_t* property);
 
 /*******************************************************************************
@@ -143,12 +152,12 @@ bt_status_t btif_storage_set_remote_device_property(const RawAddress* remote_bd_
  *                  BT_STATUS_FAIL otherwise
  *
  ******************************************************************************/
-bt_status_t btif_storage_add_remote_device(const RawAddress* remote_bd_addr,
-                                           uint32_t num_properties, bt_property_t* properties);
+bt_status_t btif_storage_add_remote_device(const RawAddress& addr, uint32_t num_properties,
+                                           bt_property_t* properties);
 
 /*******************************************************************************
  *
- * Function         btif_storage_add_bonded_device
+ * Function         btif_storage_add_bredr_keys
  *
  * Description      BTIF storage API - Adds the newly bonded device to NVRAM
  *                  along with the link-key, Key type and Pin key length
@@ -157,8 +166,9 @@ bt_status_t btif_storage_add_remote_device(const RawAddress* remote_bd_addr,
  *                  BT_STATUS_FAIL otherwise
  *
  ******************************************************************************/
-bt_status_t btif_storage_add_bonded_device(RawAddress* remote_bd_addr, LinkKey link_key,
-                                           uint8_t key_type, uint8_t pin_length);
+bt_status_t btif_storage_add_bredr_keys(const RawAddress& addr, const PairingType& pairing_type,
+                                        const LinkKey& link_key, uint8_t key_type,
+                                        uint8_t pin_length);
 
 /*******************************************************************************
  *
@@ -170,7 +180,7 @@ bt_status_t btif_storage_add_bonded_device(RawAddress* remote_bd_addr, LinkKey l
  *                  BT_STATUS_FAIL otherwise
  *
  ******************************************************************************/
-bt_status_t btif_storage_remove_bonded_device(const RawAddress* remote_bd_addr);
+bt_status_t btif_storage_remove_bonded_device(const RawAddress& addr);
 
 /*******************************************************************************
  *
@@ -213,7 +223,7 @@ bt_status_t btif_storage_load_bonded_devices(void);
  *
  ******************************************************************************/
 
-bt_status_t btif_storage_add_hid_device_info(const tAclLinkSpec& link_spec, uint16_t attr_mask,
+bt_status_t btif_storage_add_hid_device_info(const AclLinkSpec& link_spec, uint16_t attr_mask,
                                              uint8_t sub_class, uint8_t app_id, uint16_t vendor_id,
                                              uint16_t product_id, uint16_t version,
                                              uint8_t ctry_code, uint16_t ssr_max_latency,
@@ -243,7 +253,7 @@ bt_status_t btif_storage_load_bonded_hid_info(void);
  *                  BT_STATUS_FAIL otherwise
  *
  ******************************************************************************/
-bt_status_t btif_storage_remove_hid_info(const tAclLinkSpec& link_spec);
+bt_status_t btif_storage_remove_hid_info(const AclLinkSpec& link_spec);
 
 /** Loads information about bonded hearing aid devices */
 void btif_storage_load_bonded_hearing_aids();
@@ -269,6 +279,12 @@ void btif_storage_set_gatt_sr_supp_feat(const RawAddress& addr, uint8_t feat);
 /** Gets information about GATT server supported features */
 uint8_t btif_storage_get_sr_supp_feat(const RawAddress& bd_addr);
 
+/** Stores information about GATT Service Changed CCCD */
+void btif_storage_set_gatt_srv_chg_cccd(const RawAddress& bd_addr, uint16_t cccd);
+
+/** Gets information about GATT Service Changed CCCD */
+uint16_t btif_storage_get_gatt_srv_chg_cccd(const RawAddress& bd_addr);
+
 /** Store last server database hash for remote client */
 void btif_storage_set_gatt_cl_db_hash(const RawAddress& bd_addr, Octet16 hash);
 
@@ -278,10 +294,13 @@ Octet16 btif_storage_get_gatt_cl_db_hash(const RawAddress& bd_addr);
 /** Remove last server database hash for remote client */
 void btif_storage_remove_gatt_cl_db_hash(const RawAddress& bd_addr);
 
+namespace bluetooth::asha {
+struct ReadOnlyProperties;
+}
+
 /** Get the hearing aid device properties. */
-bool btif_storage_get_hearing_aid_prop(const RawAddress& address, uint8_t* capabilities,
-                                       uint64_t* hi_sync_id, uint16_t* render_delay,
-                                       uint16_t* preparation_delay, uint16_t* codecs);
+bool btif_storage_get_hearing_aid_prop(const RawAddress& address,
+                                       bluetooth::asha::ReadOnlyProperties* properties);
 
 /** Store Le Audio device autoconnect flag */
 void btif_storage_set_leaudio_autoconnect(const RawAddress& addr, bool autoconnect);
@@ -336,7 +355,7 @@ void btif_storage_set_leaudio_has_acceptlist(const RawAddress& address, bool add
  *                  false otherwise
  *
  ******************************************************************************/
-bool btif_storage_is_restricted_device(const RawAddress* remote_bd_addr);
+bool btif_storage_is_restricted_device(const RawAddress& addr);
 
 /*******************************************************************************
  *
@@ -349,20 +368,34 @@ bool btif_storage_is_restricted_device(const RawAddress* remote_bd_addr);
  ******************************************************************************/
 void btif_storage_prune_devices();
 
-bt_status_t btif_storage_add_ble_bonding_key(RawAddress* remote_bd_addr, const uint8_t* key,
-                                             uint8_t key_type, uint8_t key_length);
-bt_status_t btif_storage_get_ble_bonding_key(const RawAddress& remote_bd_addr, uint8_t key_type,
-                                             uint8_t* key_value, int key_length);
+bt_status_t btif_storage_set_remote_host_sc_support(const RawAddress& addr, bool supported);
+std::optional<bool> btif_storage_get_remote_host_sc_support(const RawAddress& addr);
+bt_status_t btif_storage_set_remote_controller_sc_support(const RawAddress& addr, bool supported);
+std::optional<bool> btif_storage_get_remote_controller_sc_support(const RawAddress& addr);
 
+bt_status_t btif_storage_add_ble_keys(const RawAddress& addr, const uint8_t* key_value,
+                                      uint8_t key_type, uint8_t key_length);
+bt_status_t btif_storage_get_ble_bonding_key(const RawAddress& addr, uint8_t key_type,
+                                             uint8_t* key_value, int key_length);
+bt_status_t btif_storage_set_ble_pairing_type(const RawAddress& addr,
+                                              const PairingType& pairing_type);
+std::optional<PairingType> btif_storage_get_ble_pairing_type(const RawAddress& bd_addr);
+std::optional<PairingType> btif_storage_get_bredr_pairing_type(const RawAddress& bd_addr);
 bt_status_t btif_storage_add_ble_local_key(const Octet16& key, uint8_t key_type);
-bt_status_t btif_storage_remove_ble_bonding_keys(const RawAddress* remote_bd_addr);
+bt_status_t btif_storage_remove_ble_bonding_keys(const RawAddress& addr);
 bt_status_t btif_storage_get_ble_local_key(uint8_t key_type, Octet16* key_value);
 
-bt_status_t btif_storage_get_remote_addr_type(const RawAddress* remote_bd_addr,
-                                              tBLE_ADDR_TYPE* addr_type);
+bt_status_t btif_storage_get_remote_addr_type(const RawAddress& addr, tBLE_ADDR_TYPE* addr_type);
 
-bt_status_t btif_storage_set_remote_addr_type(const RawAddress* remote_bd_addr,
-                                              tBLE_ADDR_TYPE addr_type);
+bt_status_t btif_storage_set_remote_addr_type(const RawAddress& addr, tBLE_ADDR_TYPE addr_type);
+
+bt_status_t btif_storage_set_ble_ppcp(const RawAddress& addr, uint16_t min_conn_int,
+                                      uint16_t max_conn_int, uint16_t peripheral_latency,
+                                      uint16_t supervision_tout);
+
+bt_status_t btif_storage_get_ble_ppcp(const RawAddress& addr, uint16_t* min_conn_int,
+                                      uint16_t* max_conn_int, uint16_t* peripheral_latency,
+                                      uint16_t* supervision_tout);
 
 void btif_storage_add_groups(const RawAddress& addr);
 void btif_storage_load_bonded_groups(void);
@@ -371,40 +404,6 @@ void btif_storage_remove_groups(const RawAddress& address);
 void btif_storage_update_csis_info(const RawAddress& addr);
 void btif_storage_load_bonded_csis_devices();
 void btif_storage_remove_csis_device(const RawAddress& address);
-
-/*******************************************************************************
- * Function         btif_storage_load_hidd
- *
- * Description      Loads hidd bonded device and "plugs" it into hidd
- *
- * Returns          BT_STATUS_SUCCESS if successful, BT_STATUS_FAIL otherwise
- *
- ******************************************************************************/
-bt_status_t btif_storage_load_hidd(void);
-
-/*******************************************************************************
- *
- * Function         btif_storage_set_hidd
- *
- * Description      Stores hidd bonded device info in nvram.
- *
- * Returns          BT_STATUS_SUCCESS
- *
- ******************************************************************************/
-
-bt_status_t btif_storage_set_hidd(const RawAddress& remote_bd_addr);
-
-/*******************************************************************************
- *
- * Function         btif_storage_remove_hidd
- *
- * Description      Removes hidd bonded device info from nvram
- *
- * Returns          BT_STATUS_SUCCESS
- *
- ******************************************************************************/
-
-bt_status_t btif_storage_remove_hidd(RawAddress* remote_bd_addr);
 
 // Gets the device name for a given Bluetooth address |bd_addr|.
 // The device name (if found) is stored in |name|.
@@ -434,7 +433,7 @@ bool btif_storage_get_cod(const RawAddress& bd_addr, uint32_t* cod);
  *
  ******************************************************************************/
 
-bt_status_t btif_storage_set_hid_connection_policy(const tAclLinkSpec& link_spec,
+bt_status_t btif_storage_set_hid_connection_policy(const AclLinkSpec& link_spec,
                                                    bool reconnect_allowed);
 
 /*******************************************************************************
@@ -447,7 +446,7 @@ bt_status_t btif_storage_set_hid_connection_policy(const tAclLinkSpec& link_spec
  *
  ******************************************************************************/
 
-bt_status_t btif_storage_get_hid_connection_policy(const tAclLinkSpec& link_spec,
+bt_status_t btif_storage_get_hid_connection_policy(const AclLinkSpec& link_spec,
                                                    bool* reconnect_allowed);
 
 /*******************************************************************************

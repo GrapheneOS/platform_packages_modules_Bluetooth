@@ -24,18 +24,21 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeTrue;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doReturn;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.telephony.SmsManager;
 import android.telephony.SmsMessage;
 import android.telephony.TelephonyManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.map.BluetoothMapSmsPdu.SmsPdu;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -50,11 +53,12 @@ import java.util.List;
 
 /** Test cases for {@link BluetoothMapSmsPdu}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapSmsPduTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private Context mContext;
+    @Mock private SmsManager mSmsManager;
     @Mock private TelephonyManager mTelephonyManager;
     @Mock private BluetoothMapService mMapService;
 
@@ -75,6 +79,8 @@ public class BluetoothMapSmsPduTest {
                 InstrumentationRegistry.getInstrumentation().getContext().getPackageManager();
         assumeTrue(packageManager.hasSystemFeature(FEATURE_TELEPHONY_MESSAGING));
         mockGetSystemService(mContext, TelephonyManager.class, mTelephonyManager);
+        mockGetSystemService(mContext, SmsManager.class, mSmsManager);
+        doCallRealMethod().when(mSmsManager).divideMessage(anyString());
 
         int[] ted = SmsMessage.calculateLength((CharSequence) TEST_TEXT, false);
         TEST_ENCODING = ted[3];
@@ -109,7 +115,7 @@ public class BluetoothMapSmsPduTest {
 
     @Test
     public void getSubmitPdus_withTypeGSM_whenMsgCountIsMoreThanOne() throws Exception {
-        when(mTelephonyManager.getCurrentPhoneType()).thenReturn(TelephonyManager.PHONE_TYPE_GSM);
+        doReturn(TelephonyManager.PHONE_TYPE_GSM).when(mTelephonyManager).getCurrentPhoneType();
 
         List<SmsPdu> pdus =
                 BluetoothMapSmsPdu.getSubmitPdus(mContext, TEST_TEXT_WITH_TWO_SMS_PARTS, null);
@@ -136,7 +142,7 @@ public class BluetoothMapSmsPduTest {
 
     @Test
     public void getSubmitPdus_withTypeCDMA() throws Exception {
-        when(mTelephonyManager.getCurrentPhoneType()).thenReturn(TelephonyManager.PHONE_TYPE_CDMA);
+        doReturn(TelephonyManager.PHONE_TYPE_CDMA).when(mTelephonyManager).getCurrentPhoneType();
 
         List<SmsPdu> pdus = BluetoothMapSmsPdu.getSubmitPdus(mContext, TEST_TEXT, null);
 
@@ -160,7 +166,7 @@ public class BluetoothMapSmsPduTest {
 
     @Test
     public void getDeliverPdus_withTypeGSM() throws Exception {
-        when(mTelephonyManager.getCurrentPhoneType()).thenReturn(TelephonyManager.PHONE_TYPE_GSM);
+        doReturn(TelephonyManager.PHONE_TYPE_GSM).when(mTelephonyManager).getCurrentPhoneType();
 
         List<SmsPdu> pdus =
                 BluetoothMapSmsPdu.getDeliverPdus(
@@ -187,7 +193,7 @@ public class BluetoothMapSmsPduTest {
 
     @Test
     public void getDeliverPdus_withTypeCDMA() throws Exception {
-        when(mTelephonyManager.getCurrentPhoneType()).thenReturn(TelephonyManager.PHONE_TYPE_CDMA);
+        doReturn(TelephonyManager.PHONE_TYPE_CDMA).when(mTelephonyManager).getCurrentPhoneType();
 
         List<SmsPdu> pdus =
                 BluetoothMapSmsPdu.getDeliverPdus(

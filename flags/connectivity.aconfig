@@ -2,31 +2,19 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "idempotent_direct_connect_add"
+    name: "skip_auto_connect_for_iop_devices"
     namespace: "bluetooth"
-    description: "Make direct_connect_add idempotent"
-    bug: "409239278"
+    description: "Skip auto connect for devices that match the IOP disable auto connect list"
+    bug: "501268944"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "fix_race_in_orphaned_acls"
+    name: "add_force_disconnect_api"
     namespace: "bluetooth"
-    description: "Fix race in CheckForOrphanedAclConnections"
-    bug: "436611420"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "allow_rearm_if_suspend_scan_params_used"
-    namespace: "bluetooth"
-    description: "When suspend scan params are used, allow re-arm connection even if device is in accept list"
-    bug: "435261884"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
+    description: "Adds a new API to BluetoothDevice to force ACL disconnection"
+    bug: "509417232"
+    is_exported: true
 }

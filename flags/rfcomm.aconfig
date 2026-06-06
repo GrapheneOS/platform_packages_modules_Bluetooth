@@ -2,50 +2,20 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "indicate_rfcomm_connection_complete_after_msc"
+    name: "hfp_collision_fix_rfcomm_port_rx_buf_critical_error"
     namespace: "bluetooth"
-    description: "Indicate RFCOMM connection complete after sending Modem Status Command"
-    bug: "393594567"
+    description: "fix RFCOMM port RX_BUF_CRITICAL error issue caused by HFP collision"
+    bug: "451453504"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "rfcomm_fix_mux_collision_handling"
+    name: "release_port_instead_mux_when_timeout_after_closed"
     namespace: "bluetooth"
-    description: "Properly handle incoming connections while connecting"
-    bug: "399420482"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "donot_collide_with_closed_port"
-    namespace: "bluetooth"
-    description: "Modify PORT_isCollisionDetected to report false when found port is CLOSED"
-    bug: "406250389"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "rfcomm_fix_bta_ag_rfc_acp_open_error"
-    namespace: "bluetooth"
-    description: "Properly handle bta_ag_rfc_acp_open when check connection fail"
-    bug: "417997444"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "release_port_in_bta_ag_rfc_fail_before_reset_context"
-    namespace: "bluetooth"
-    description: "relase rfcomm port before reset context"
-    bug: "419817851"
+    description: "Release port instead of release mux when timeout after port closed"
+    bug: "474236480"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

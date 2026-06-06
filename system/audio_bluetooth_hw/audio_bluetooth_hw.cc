@@ -206,7 +206,12 @@ static struct hw_module_methods_t hal_module_methods = {
         .open = adev_open,
 };
 
-struct audio_module HAL_MODULE_INFO_SYM = {
+// HAL_MODULE_INFO_SYM (HMI) must be explicitly exported with default visibility
+// so that the Android HAL loader (libhardware) can dynamically locate it using
+// dlsym. A prior extern declaration is provided to satisfy clang-tidy's
+// misc-use-internal-linkage check.
+extern struct audio_module HAL_MODULE_INFO_SYM;
+__attribute__((visibility("default"))) struct audio_module HAL_MODULE_INFO_SYM = {
         .common =
                 {
                         .tag = HARDWARE_MODULE_TAG,

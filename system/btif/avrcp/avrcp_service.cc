@@ -55,9 +55,8 @@
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/main_thread.h"
 #include "stack/include/sdp_api.h"
-#include "stack/include/sdp_callback.h"
+#include "stack/include/sdp_discovery_db.h"
 #include "stack/include/sdpdefs.h"
-#include "stack/sdp/sdp_discovery_db.h"
 
 using bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api;
 using namespace bluetooth::avrcp;
@@ -144,24 +143,24 @@ static class SdpInterfaceImpl : public SdpInterface {
 public:
   bool InitDiscoveryDb(tSDP_DISCOVERY_DB* a, uint32_t b, uint16_t c, const bluetooth::Uuid* d,
                        uint16_t e, uint16_t* f) override {
-    return get_legacy_stack_sdp_api()->service.SDP_InitDiscoveryDb(a, b, c, d, e, f);
+    return get_legacy_stack_sdp_api()->SDP_InitDiscoveryDb(a, b, c, d, e, f);
   }
 
   bool ServiceSearchAttributeRequest(const RawAddress& a, tSDP_DISCOVERY_DB* b,
                                      tSDP_DISC_CMPL_CB* c) override {
-    return get_legacy_stack_sdp_api()->service.SDP_ServiceSearchAttributeRequest(a, b, c);
+    return get_legacy_stack_sdp_api()->SDP_ServiceSearchAttributeRequest(a, b, c);
   }
 
   tSDP_DISC_REC* FindServiceInDb(tSDP_DISCOVERY_DB* a, uint16_t b, t_sdp_disc_rec* c) override {
-    return get_legacy_stack_sdp_api()->db.SDP_FindServiceInDb(a, b, c);
+    return get_legacy_stack_sdp_api()->SDP_FindServiceInDb(a, b, c);
   }
 
   tSDP_DISC_ATTR* FindAttributeInRec(t_sdp_disc_rec* a, uint16_t b) override {
-    return get_legacy_stack_sdp_api()->record.SDP_FindAttributeInRec(a, b);
+    return get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(a, b);
   }
 
   bool FindProfileVersionInRec(t_sdp_disc_rec* a, uint16_t b, uint16_t* c) override {
-    return get_legacy_stack_sdp_api()->record.SDP_FindProfileVersionInRec(a, b, c);
+    return get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(a, b, c);
   }
 } sdp_interface_;
 
@@ -172,111 +171,112 @@ public:
   explicit MediaInterfaceWrapper(MediaInterface* cb) : wrapped_(cb) {}
 
   void SendKeyEvent(const RawAddress& bdaddr, uint8_t key, KeyState state) override {
-    do_in_jni_thread(base::Bind(&MediaInterface::SendKeyEvent, base::Unretained(wrapped_), bdaddr,
-                                key, state));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::SendKeyEvent, base::Unretained(wrapped_),
+                                    bdaddr, key, state));
   }
 
-  void GetSongInfo(SongInfoCallback info_cb) override {
+  void GetSongInfo(std::string media_id, SongInfoCallback info_cb) override {
     auto cb_lambda = [](SongInfoCallback cb, SongInfo data) {
-      do_in_main_thread(base::BindOnce(cb, data));
+      do_in_main_thread(base::BindOnce(std::move(cb), data));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, info_cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(info_cb));
 
-    do_in_jni_thread(
-            base::Bind(&MediaInterface::GetSongInfo, base::Unretained(wrapped_), bound_cb));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::GetSongInfo, base::Unretained(wrapped_),
+                                    media_id, std::move(bound_cb)));
   }
 
   void GetPlayStatus(PlayStatusCallback status_cb) override {
     auto cb_lambda = [](PlayStatusCallback cb, PlayStatus status) {
-      do_in_main_thread(base::BindOnce(cb, status));
+      do_in_main_thread(base::BindOnce(std::move(cb), status));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, status_cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(status_cb));
 
-    do_in_jni_thread(
-            base::Bind(&MediaInterface::GetPlayStatus, base::Unretained(wrapped_), bound_cb));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::GetPlayStatus, base::Unretained(wrapped_),
+                                    std::move(bound_cb)));
   }
 
   void GetNowPlayingList(NowPlayingCallback now_playing_cb) override {
     auto cb_lambda = [](NowPlayingCallback cb, std::string curr_media_id,
                         std::vector<SongInfo> song_list) {
-      do_in_main_thread(base::BindOnce(cb, curr_media_id, std::move(song_list)));
+      do_in_main_thread(
+              base::BindOnce(std::move(cb), std::move(curr_media_id), std::move(song_list)));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, now_playing_cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(now_playing_cb));
 
-    do_in_jni_thread(
-            base::Bind(&MediaInterface::GetNowPlayingList, base::Unretained(wrapped_), bound_cb));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::GetNowPlayingList, base::Unretained(wrapped_),
+                                    std::move(bound_cb)));
   }
 
   void GetMediaPlayerList(MediaListCallback list_cb) override {
     auto cb_lambda = [](MediaListCallback cb, uint16_t curr_player,
                         std::vector<MediaPlayerInfo> player_list) {
-      do_in_main_thread(base::BindOnce(cb, curr_player, std::move(player_list)));
+      do_in_main_thread(base::BindOnce(std::move(cb), curr_player, std::move(player_list)));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, list_cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(list_cb));
 
-    do_in_jni_thread(
-            base::Bind(&MediaInterface::GetMediaPlayerList, base::Unretained(wrapped_), bound_cb));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::GetMediaPlayerList, base::Unretained(wrapped_),
+                                    std::move(bound_cb)));
   }
 
   void GetFolderItems(uint16_t player_id, std::string media_id,
                       FolderItemsCallback folder_cb) override {
     auto cb_lambda = [](FolderItemsCallback cb, std::vector<ListItem> item_list) {
-      do_in_main_thread(base::BindOnce(cb, std::move(item_list)));
+      do_in_main_thread(base::BindOnce(std::move(cb), std::move(item_list)));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, folder_cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(folder_cb));
 
-    do_in_jni_thread(base::Bind(&MediaInterface::GetFolderItems, base::Unretained(wrapped_),
-                                player_id, media_id, bound_cb));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::GetFolderItems, base::Unretained(wrapped_),
+                                    player_id, media_id, std::move(bound_cb)));
   }
 
   void GetAddressedPlayer(GetAddressedPlayerCallback addressed_cb) override {
     auto cb_lambda = [](GetAddressedPlayerCallback cb, uint16_t addressed_player) {
-      do_in_main_thread(base::BindOnce(cb, addressed_player));
+      do_in_main_thread(base::BindOnce(std::move(cb), addressed_player));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, addressed_cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(addressed_cb));
 
-    do_in_jni_thread(
-            base::Bind(&MediaInterface::GetAddressedPlayer, base::Unretained(wrapped_), bound_cb));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::GetAddressedPlayer, base::Unretained(wrapped_),
+                                    std::move(bound_cb)));
   }
 
   void SetBrowsedPlayer(uint16_t player_id, std::string current_path,
                         SetBrowsedPlayerCallback browse_cb) override {
     auto cb_lambda = [](SetBrowsedPlayerCallback cb, bool success, std::string root_id,
                         uint32_t num_items) {
-      do_in_main_thread(base::BindOnce(cb, success, root_id, num_items));
+      do_in_main_thread(base::BindOnce(std::move(cb), success, root_id, num_items));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, browse_cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(browse_cb));
 
-    do_in_jni_thread(base::Bind(&MediaInterface::SetBrowsedPlayer, base::Unretained(wrapped_),
-                                player_id, current_path, bound_cb));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::SetBrowsedPlayer, base::Unretained(wrapped_),
+                                    player_id, current_path, std::move(bound_cb)));
   }
 
   void SetAddressedPlayer(uint16_t player_id, SetAddressedPlayerCallback addressed_cb) override {
     auto cb_lambda = [](SetAddressedPlayerCallback cb, uint16_t new_player) {
-      do_in_main_thread(base::BindOnce(cb, new_player));
+      do_in_main_thread(base::BindOnce(std::move(cb), new_player));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, addressed_cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(addressed_cb));
 
-    do_in_jni_thread(base::Bind(&MediaInterface::SetAddressedPlayer, base::Unretained(wrapped_),
-                                player_id, bound_cb));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::SetAddressedPlayer, base::Unretained(wrapped_),
+                                    player_id, std::move(bound_cb)));
   }
 
   void PlayItem(uint16_t player_id, bool now_playing, std::string media_id) override {
-    do_in_jni_thread(base::Bind(&MediaInterface::PlayItem, base::Unretained(wrapped_), player_id,
-                                now_playing, media_id));
+    do_in_jni_thread(base::BindOnce(&MediaInterface::PlayItem, base::Unretained(wrapped_),
+                                    player_id, now_playing, media_id));
   }
 
   void SetActiveDevice(const RawAddress& address) override {
     do_in_jni_thread(
-            base::Bind(&MediaInterface::SetActiveDevice, base::Unretained(wrapped_), address));
+            base::BindOnce(&MediaInterface::SetActiveDevice, base::Unretained(wrapped_), address));
   }
 
   void RegisterUpdateCallback(MediaCallbacks* callback) override {
@@ -298,31 +298,32 @@ public:
   explicit VolumeInterfaceWrapper(VolumeInterface* interface) : wrapped_(interface) {}
 
   void DeviceConnected(const RawAddress& bdaddr) override {
-    do_in_jni_thread(base::Bind(static_cast<void (VolumeInterface::*)(const RawAddress&)>(
-                                        &VolumeInterface::DeviceConnected),
-                                base::Unretained(wrapped_), bdaddr));
+    do_in_jni_thread(base::BindOnce(static_cast<void (VolumeInterface::*)(const RawAddress&)>(
+                                            &VolumeInterface::DeviceConnected),
+                                    base::Unretained(wrapped_), bdaddr));
   }
 
   void DeviceConnected(const RawAddress& bdaddr, VolumeChangedCb cb) override {
     auto cb_lambda = [](VolumeChangedCb cb, int8_t volume) {
-      do_in_main_thread(base::BindOnce(cb, volume));
+      do_in_main_thread(base::BindOnce(std::move(cb), volume));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, cb);
+    auto bound_cb = base::BindRepeating(cb_lambda, std::move(cb));
 
-    do_in_jni_thread(
-            base::Bind(static_cast<void (VolumeInterface::*)(const RawAddress&, VolumeChangedCb)>(
-                               &VolumeInterface::DeviceConnected),
-                       base::Unretained(wrapped_), bdaddr, bound_cb));
+    do_in_jni_thread(base::BindOnce(
+            static_cast<void (VolumeInterface::*)(const RawAddress&, VolumeChangedCb)>(
+                    &VolumeInterface::DeviceConnected),
+            base::Unretained(wrapped_), bdaddr, std::move(bound_cb)));
   }
 
   void DeviceDisconnected(const RawAddress& bdaddr) override {
-    do_in_jni_thread(
-            base::Bind(&VolumeInterface::DeviceDisconnected, base::Unretained(wrapped_), bdaddr));
+    do_in_jni_thread(base::BindOnce(&VolumeInterface::DeviceDisconnected,
+                                    base::Unretained(wrapped_), bdaddr));
   }
 
   void SetVolume(int8_t volume) override {
-    do_in_jni_thread(base::Bind(&VolumeInterface::SetVolume, base::Unretained(wrapped_), volume));
+    do_in_jni_thread(
+            base::BindOnce(&VolumeInterface::SetVolume, base::Unretained(wrapped_), volume));
   }
 
 private:
@@ -337,55 +338,55 @@ public:
       : wrapped_(interface) {}
 
   void ListPlayerSettings(ListPlayerSettingsCallback cb) override {
-    auto cb_lambda = [](const ListPlayerSettingsCallback& cb,
-                        std::vector<PlayerAttribute> attributes) {
-      do_in_main_thread(base::BindOnce(cb, std::move(attributes)));
+    auto cb_lambda = [](ListPlayerSettingsCallback cb, std::vector<PlayerAttribute> attributes) {
+      do_in_main_thread(base::BindOnce(std::move(cb), std::move(attributes)));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(cb));
 
-    do_in_jni_thread(base::Bind(&PlayerSettingsInterface::ListPlayerSettings,
-                                base::Unretained(wrapped_), bound_cb));
+    do_in_jni_thread(base::BindOnce(&PlayerSettingsInterface::ListPlayerSettings,
+                                    base::Unretained(wrapped_), std::move(bound_cb)));
   }
 
   void ListPlayerSettingValues(PlayerAttribute setting,
                                ListPlayerSettingValuesCallback cb) override {
-    auto cb_lambda = [](const ListPlayerSettingValuesCallback& cb, PlayerAttribute setting,
+    auto cb_lambda = [](ListPlayerSettingValuesCallback cb, PlayerAttribute setting,
                         std::vector<uint8_t> values) {
-      do_in_main_thread(base::BindOnce(cb, setting, std::move(values)));
+      do_in_main_thread(base::BindOnce(std::move(cb), setting, std::move(values)));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(cb));
 
-    do_in_jni_thread(base::Bind(&PlayerSettingsInterface::ListPlayerSettingValues,
-                                base::Unretained(wrapped_), setting, bound_cb));
+    do_in_jni_thread(base::BindOnce(&PlayerSettingsInterface::ListPlayerSettingValues,
+                                    base::Unretained(wrapped_), setting, std::move(bound_cb)));
   }
 
   void GetCurrentPlayerSettingValue(std::vector<PlayerAttribute> attributes,
                                     GetCurrentPlayerSettingValueCallback cb) override {
-    auto cb_lambda = [](const GetCurrentPlayerSettingValueCallback& cb,
+    auto cb_lambda = [](GetCurrentPlayerSettingValueCallback cb,
                         std::vector<PlayerAttribute> attributes, std::vector<uint8_t> values) {
-      do_in_main_thread(base::BindOnce(cb, std::move(attributes), std::move(values)));
+      do_in_main_thread(base::BindOnce(std::move(cb), std::move(attributes), std::move(values)));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(cb));
 
-    do_in_jni_thread(base::Bind(&PlayerSettingsInterface::GetCurrentPlayerSettingValue,
-                                base::Unretained(wrapped_), std::move(attributes), bound_cb));
+    do_in_jni_thread(base::BindOnce(&PlayerSettingsInterface::GetCurrentPlayerSettingValue,
+                                    base::Unretained(wrapped_), std::move(attributes),
+                                    std::move(bound_cb)));
   }
 
   void SetPlayerSettings(std::vector<PlayerAttribute> attributes, std::vector<uint8_t> values,
                          SetPlayerSettingValueCallback cb) override {
     log::info("");
-    auto cb_lambda = [](const SetPlayerSettingValueCallback& cb, bool success) {
-      do_in_main_thread(base::BindOnce(cb, success));
+    auto cb_lambda = [](SetPlayerSettingValueCallback cb, bool success) {
+      do_in_main_thread(base::BindOnce(std::move(cb), success));
     };
 
-    auto bound_cb = base::Bind(cb_lambda, cb);
+    auto bound_cb = base::BindOnce(cb_lambda, std::move(cb));
 
-    do_in_jni_thread(base::Bind(&PlayerSettingsInterface::SetPlayerSettings,
-                                base::Unretained(wrapped_), std::move(attributes),
-                                std::move(values), bound_cb));
+    do_in_jni_thread(base::BindOnce(&PlayerSettingsInterface::SetPlayerSettings,
+                                    base::Unretained(wrapped_), std::move(attributes),
+                                    std::move(values), std::move(bound_cb)));
   }
 
 private:
@@ -409,15 +410,18 @@ void AvrcpService::Init(MediaInterface* media_interface, VolumeInterface* volume
                                               0};
   avrcp_sdp_service->AddRecord(target_add_record_request, target_sdp_request_id_);
   log::verbose("Target request id {}", target_sdp_request_id_);
-  AvrcpSdpRecord control_add_record_request = {UUID_SERVCLASS_AV_REMOTE_CONTROL,
-                                               "AV Remote Control",
-                                               "",
-                                               AVRCP_SUPF_TG_CT,
-                                               false,
-                                               avrcp_interface_.GetAvrcpControlVersion(),
-                                               0};
-  avrcp_sdp_service->AddRecord(control_add_record_request, control_sdp_request_id_);
-  log::verbose("Control request id {}", control_sdp_request_id_);
+
+  if (avrcp_target_absolute_volume_enabled()) {
+    AvrcpSdpRecord control_add_record_request = {UUID_SERVCLASS_AV_REMOTE_CONTROL,
+                                                 "AV Remote Control",
+                                                 "",
+                                                 AVRCP_SUPF_TG_CT,
+                                                 false,
+                                                 avrcp_interface_.GetAvrcpControlVersion(),
+                                                 0};
+    avrcp_sdp_service->AddRecord(control_add_record_request, control_sdp_request_id_);
+    log::verbose("Control request id {}", control_sdp_request_id_);
+  }
 
   media_interface_ = new MediaInterfaceWrapper(media_interface);
   media_interface->RegisterUpdateCallback(instance_);
@@ -481,15 +485,14 @@ void AvrcpService::RegisterBipServer(int psm) {
   log::info("AVRCP Target Service has registered a BIP OBEX server, psm={}", psm);
 
   const std::shared_ptr<AvrcpSdpService>& avrcp_sdp_service = AvrcpSdpService::Get();
-  avrcp_sdp_service->EnableCovertArt(UUID_SERVCLASS_AV_REM_CTRL_TARGET, psm,
-                                     target_sdp_request_id_);
+  avrcp_sdp_service->EnableCoverArt(UUID_SERVCLASS_AV_REM_CTRL_TARGET, psm, target_sdp_request_id_);
 }
 
 void AvrcpService::UnregisterBipServer() {
   log::info("AVRCP Target Service has unregistered a BIP OBEX server");
 
   const std::shared_ptr<AvrcpSdpService>& avrcp_sdp_service = AvrcpSdpService::Get();
-  avrcp_sdp_service->DisableCovertArt(UUID_SERVCLASS_AV_REM_CTRL_TARGET, target_sdp_request_id_);
+  avrcp_sdp_service->DisableCoverArt(UUID_SERVCLASS_AV_REM_CTRL_TARGET, target_sdp_request_id_);
 }
 
 AvrcpService* AvrcpService::Get() {
@@ -702,6 +705,9 @@ void AvrcpService::DebugDump(int fd) {
 
   auto device_list = handler->GetListOfDevices();
   dprintf(fd, "\nAVRCP Target Native Service: %zu devices\n", device_list.size());
+
+  dprintf(fd, "  Absolute Volume Enabled: %s\n\n",
+          avrcp_target_absolute_volume_enabled() ? "true" : "false");
 
   std::stringstream stream;
   for (const auto& device : device_list) {

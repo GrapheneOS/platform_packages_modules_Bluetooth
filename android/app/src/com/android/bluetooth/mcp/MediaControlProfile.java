@@ -30,10 +30,11 @@ import android.media.session.PlaybackState;
 import android.os.Looper;
 import android.os.ParcelUuid;
 import android.os.SystemClock;
+import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.audio_util.MediaData;
 import com.android.bluetooth.audio_util.MediaPlayerList;
 import com.android.bluetooth.audio_util.MediaPlayerWrapper;
@@ -147,7 +148,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     }
 
     private void onCurrentPlayerQueueUpdated() {
-        Log.d(TAG, "onCurrentPlayerQueueUpdated: not implemented");
+        Log.v(TAG, "onCurrentPlayerQueueUpdated: not implemented");
 
         /* TODO: Implement once we have the Object Transfer Service */
         if (mCurrentData.queue == null) return;
@@ -157,8 +158,9 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     void onCurrentPlayerStateUpdated(boolean stateChanged, boolean metadataChanged) {
         Map<PlayerStateField, Object> state_map = new HashMap<>();
 
+        String playerName = getCurrentPlayerName();
+        Log.v(TAG, "onCurrentPlayerStateUpdated: current player is " + playerName);
         if (mMediaPlayerList.getActivePlayer() != mLastActivePlayer) {
-            String playerName = getCurrentPlayerName();
             if (playerName != null) {
                 state_map.put(PlayerStateField.PLAYER_NAME, playerName);
             }
@@ -167,6 +169,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if (stateChanged) {
             if (mCurrentData.state != null) {
                 MediaState playback_state = playerState2McsState(mCurrentData.state.getState());
+                Log.v(TAG, "onCurrentPlayerStateUpdated: media state is " + playback_state);
                 state_map.put(PlayerStateField.PLAYBACK_STATE, playback_state);
 
                 if ((mCurrentData.state.getActions() & BASE_PLAYER_ACTION_SET)
@@ -403,10 +406,10 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
                         + Request.Opcodes.toString(request.opcode()));
         Request.Results status = Request.Results.COMMAND_CANNOT_BE_COMPLETED;
 
-        if (!Utils.isPtsTestMode()
+        if (!Core.IsPtsModeEnabled()
                 && mMediaPlayerList.getActivePlayer() == null
                 && request.opcode() == Request.Opcodes.PLAY) {
-            Log.d(TAG, "Player is not active. GMCS send media key for PLAY");
+            Log.v(TAG, "Player is not active. GMCS send media key for PLAY");
             mMediaPlayerList.sendMediaKeyEvent(BluetoothAvrcp.PASSTHROUGH_ID_PLAY, true);
             mMediaPlayerList.sendMediaKeyEvent(BluetoothAvrcp.PASSTHROUGH_ID_PLAY, false);
             return;
@@ -594,7 +597,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     }
 
     private void processPendingPlayerStateRequest() {
-        Log.d(TAG, "GMCS processPendingPlayerStateRequest");
+        Log.v(TAG, "GMCS processPendingPlayerStateRequest");
 
         Map<PlayerStateField, Object> handled_request_map = new HashMap<>();
 
@@ -886,14 +889,20 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
 
     List<ParcelUuid> getNotificationSubscriptions(int ccid, BluetoothDevice device) {
         // TODO: Support multiple MCS instances
-        if (isGenericMediaService(ccid)) {
-            byte[] gmcs_cccd =
-                    mAdapterService.getMetadata(device, BluetoothDevice.METADATA_GMCS_CCCD);
-            if ((gmcs_cccd != null) && (gmcs_cccd.length != 0)) {
-                return Arrays.asList(Utils.byteArrayToUuid(gmcs_cccd));
-            }
+        if (!isGenericMediaService(ccid)) {
+            Log.v(
+                    TAG,
+                    "getNotificationSubscriptions: ccid: " + ccid + ", is not GMCS for " + device);
+            return Collections.emptyList();
         }
-        return Collections.emptyList();
+
+        byte[] gmcs_cccd = mAdapterService.getMetadata(device, BluetoothDevice.METADATA_GMCS_CCCD);
+        if ((gmcs_cccd == null) || (gmcs_cccd.length == 0)) {
+            Log.v(TAG, "getNotificationSubscriptions: no CCC for " + device);
+            return Collections.emptyList();
+        }
+
+        return Arrays.asList(Util.byteArrayToUuid(gmcs_cccd));
     }
 
     void setNotificationSubscription(
@@ -908,7 +917,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if ((gmcs_cccd == null) || (gmcs_cccd.length == 0)) {
             uuidList = new ArrayList<>();
         } else {
-            uuidList = new ArrayList<>(Arrays.asList(Utils.byteArrayToUuid(gmcs_cccd)));
+            uuidList = new ArrayList<>(Arrays.asList(Util.byteArrayToUuid(gmcs_cccd)));
         }
 
         boolean updateDb = false;
@@ -928,7 +937,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if (!mAdapterService.setMetadata(
                 device,
                 BluetoothDevice.METADATA_GMCS_CCCD,
-                Utils.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
+                Util.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
             Log.e(
                     TAG,
                     "Can't set CCCD for GMCS characteristic UUID: "
@@ -938,7 +947,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     }
 
     public void dump(StringBuilder sb) {
-        sb.append("Media Control Service instance list:\n");
+        sb.append("  Media Control Service instance list:\n");
         for (MediaControlGattServiceInterface svc : mServiceMap.values()) {
             svc.dump(sb);
             sb.append("\n");

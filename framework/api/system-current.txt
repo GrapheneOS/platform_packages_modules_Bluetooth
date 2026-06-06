@@ -1,4 +1,5 @@
-// Signature format: 2.0
+// Signature format: 6.0
+// - style=java
 package android.bluetooth {
 
   public class AudioInputControl {
@@ -121,7 +122,8 @@ package android.bluetooth {
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getMostRecentlyConnectedDevices();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getOffloadedTransportDiscoveryDataScanSupported();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.os.Bundle getPreferredAudioProfiles(@NonNull android.bluetooth.BluetoothDevice);
-    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<java.lang.Integer> getSupportedProfiles();
+    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") @Nullable @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public android.bluetooth.GattOffloadCapabilities getSupportedGattOffloadCapabilities();
+    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<Integer> getSupportedProfiles();
     method @NonNull @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public java.util.List<android.os.ParcelUuid> getUuidsList();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public boolean isAutoOnEnabled();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public boolean isAutoOnSupported();
@@ -133,7 +135,8 @@ package android.bluetooth {
     method @NonNull public static String nameForState(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int notifyActiveDeviceChangeApplied(@NonNull android.bluetooth.BluetoothDevice);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean registerBluetoothConnectionCallback(@NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.BluetoothConnectionCallback);
-    method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public void registerBluetoothHciVendorSpecificCallback(@NonNull java.util.Set<java.lang.Integer>, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.BluetoothHciVendorSpecificCallback);
+    method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public void registerBluetoothHciVendorSpecificCallback(@NonNull java.util.Set<Integer>, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.BluetoothHciVendorSpecificCallback);
+    method @FlaggedApi("com.android.bluetooth.flags.report_vendor_events_from_acl") @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public void registerBluetoothHciVendorSpecificCallback(@NonNull java.util.Set<Integer>, @NonNull java.util.Set<Integer>, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.BluetoothHciVendorSpecificCallback);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int registerBluetoothQualityReportReadyCallback(@NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.BluetoothQualityReportReadyCallback);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int registerPreferredAudioProfilesChangedCallback(@NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.PreferredAudioProfilesChangedCallback);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.MODIFY_PHONE_STATE}) public boolean removeActiveDevice(int);
@@ -180,6 +183,7 @@ package android.bluetooth {
   }
 
   public static interface BluetoothAdapter.BluetoothHciVendorSpecificCallback {
+    method @FlaggedApi("com.android.bluetooth.flags.report_vendor_events_from_acl") public default void onAclEvent(@IntRange(from=1, to=4095) int, @NonNull byte[]);
     method public void onCommandComplete(@IntRange(from=0, to=1023) int, @NonNull byte[]);
     method public void onCommandStatus(@IntRange(from=0, to=1023) int, @IntRange(from=0, to=255) int);
     method public void onEvent(@IntRange(from=0, to=254) int, @NonNull byte[]);
@@ -222,13 +226,14 @@ package android.bluetooth {
 
   public final class BluetoothCodecType implements android.os.Parcelable {
     ctor public BluetoothCodecType(int, long, @NonNull String);
+    method @FlaggedApi("com.android.bluetooth.flags.a2dp_create_codec_type_from_id_api") @Nullable public static android.bluetooth.BluetoothCodecType createFromId(long);
     method @Nullable public static android.bluetooth.BluetoothCodecType createFromType(int);
   }
 
-  public final class BluetoothCsipSetCoordinator implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
-    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<java.lang.Integer> getAllGroupIds(@Nullable android.os.ParcelUuid);
+  public final class BluetoothCsipSetCoordinator implements AutoCloseable android.bluetooth.BluetoothProfile {
+    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<Integer> getAllGroupIds(@Nullable android.os.ParcelUuid);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getConnectionPolicy(@Nullable android.bluetooth.BluetoothDevice);
-    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.Map<java.lang.Integer,android.os.ParcelUuid> getGroupUuidMapByDevice(@Nullable android.bluetooth.BluetoothDevice);
+    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.Map<Integer, android.os.ParcelUuid> getGroupUuidMapByDevice(@Nullable android.bluetooth.BluetoothDevice);
     method @Nullable @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.UUID lockGroup(int, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothCsipSetCoordinator.ClientLockCallback);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setConnectionPolicy(@Nullable android.bluetooth.BluetoothDevice, int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean unlockGroup(@NonNull java.util.UUID);
@@ -244,11 +249,7 @@ package android.bluetooth {
 
   public final class BluetoothDevice implements android.os.Parcelable {
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean canBondWithoutDialog();
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean cancelBondProcess();
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.MODIFY_PHONE_STATE}) public int connect();
-    method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean createBond(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean createBondOutOfBand(int, @Nullable android.bluetooth.OobData, @Nullable android.bluetooth.OobData);
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int disconnect();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}, conditional=true) public boolean fetchUuidsWithSdp(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getActiveAudioDevicePolicy();
     method @NonNull public String getAnonymizedAddress();
@@ -265,20 +266,20 @@ package android.bluetooth {
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean isConnected();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean isEncrypted();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean isInSilenceMode();
-    method @FlaggedApi("com.android.bluetooth.flags.metadata_api_microphone_for_call_enabled") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean isMicrophonePreferredForCalls();
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean isMicrophonePreferredForCalls();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int isRequestAudioPolicyAsSinkSupported();
     method public void prepareToEnterProcess(@NonNull android.content.AttributionSource);
-    method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean removeBond();
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}, conditional=true) public boolean removeBond();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int requestAudioPolicyAsSink(@NonNull android.bluetooth.BluetoothSinkAudioPolicy);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int setActiveAudioDevicePolicy(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setLowLatencyAudioAllowed(boolean);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setMessageAccessPermission(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setMetadata(int, @NonNull byte[]);
-    method @FlaggedApi("com.android.bluetooth.flags.metadata_api_microphone_for_call_enabled") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int setMicrophonePreferredForCalls(boolean);
-    method @FlaggedApi("com.android.bluetooth.flags.prioritized_in_ear_routing") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int setOnHead(boolean);
-    method @FlaggedApi("com.android.bluetooth.flags.prioritized_in_ear_routing") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int setOnHeadDetectionEnabled(boolean);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int setMicrophonePreferredForCalls(boolean);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int setOnHead(boolean);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int setOnHeadDetectionEnabled(boolean);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setPhonebookAccessPermission(int);
-    method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean setPin(@NonNull String);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}, conditional=true) public boolean setPin(@NonNull String);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setSilenceMode(boolean);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setSimAccessPermission(int);
     field public static final int ACCESS_ALLOWED = 1; // 0x1
@@ -290,7 +291,7 @@ package android.bluetooth {
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_CONNECTION_ACCESS_REQUEST = "android.bluetooth.device.action.CONNECTION_ACCESS_REQUEST";
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_PAIRING_CANCEL = "android.bluetooth.device.action.PAIRING_CANCEL";
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_SILENCE_MODE_CHANGED = "android.bluetooth.device.action.SILENCE_MODE_CHANGED";
-    field @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public static final String ACTION_SWITCH_BUFFER_SIZE = "android.bluetooth.device.action.SWITCH_BUFFER_SIZE";
+    field @Deprecated @FlaggedApi("com.android.bluetooth.flags.a2dp_action_switch_buffer_size_deprecation") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public static final String ACTION_SWITCH_BUFFER_SIZE = "android.bluetooth.device.action.SWITCH_BUFFER_SIZE";
     field public static final int ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_ACTIVE_UPON_CONNECTION = 1; // 0x1
     field public static final int ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION = 2; // 0x2
     field public static final int ACTIVE_AUDIO_DEVICE_POLICY_DEFAULT = 0; // 0x0
@@ -298,11 +299,11 @@ package android.bluetooth {
     field public static final int BATTERY_LEVEL_UNKNOWN = -1; // 0xffffffff
     field public static final int CONNECTION_ACCESS_NO = 2; // 0x2
     field public static final int CONNECTION_ACCESS_YES = 1; // 0x1
-    field @FlaggedApi("com.android.bluetooth.flags.support_metadata_device_types_apis") public static final String DEVICE_TYPE_CARKIT = "Carkit";
+    field public static final String DEVICE_TYPE_CARKIT = "Carkit";
     field public static final String DEVICE_TYPE_DEFAULT = "Default";
-    field @FlaggedApi("com.android.bluetooth.flags.support_metadata_device_types_apis") public static final String DEVICE_TYPE_HEADSET = "Headset";
-    field @FlaggedApi("com.android.bluetooth.flags.support_metadata_device_types_apis") public static final String DEVICE_TYPE_HEARING_AID = "HearingAid";
-    field @FlaggedApi("com.android.bluetooth.flags.support_metadata_device_types_apis") public static final String DEVICE_TYPE_SPEAKER = "Speaker";
+    field public static final String DEVICE_TYPE_HEADSET = "Headset";
+    field public static final String DEVICE_TYPE_HEARING_AID = "HearingAid";
+    field public static final String DEVICE_TYPE_SPEAKER = "Speaker";
     field public static final String DEVICE_TYPE_STYLUS = "Stylus";
     field public static final String DEVICE_TYPE_UNTETHERED_HEADSET = "Untethered Headset";
     field public static final String DEVICE_TYPE_WATCH = "Watch";
@@ -310,7 +311,7 @@ package android.bluetooth {
     field public static final String EXTRA_ALWAYS_ALLOWED = "android.bluetooth.device.extra.ALWAYS_ALLOWED";
     field public static final String EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL";
     field public static final String EXTRA_CONNECTION_ACCESS_RESULT = "android.bluetooth.device.extra.CONNECTION_ACCESS_RESULT";
-    field public static final String EXTRA_LOW_LATENCY_BUFFER_SIZE = "android.bluetooth.device.extra.LOW_LATENCY_BUFFER_SIZE";
+    field @Deprecated @FlaggedApi("com.android.bluetooth.flags.a2dp_action_switch_buffer_size_deprecation") public static final String EXTRA_LOW_LATENCY_BUFFER_SIZE = "android.bluetooth.device.extra.LOW_LATENCY_BUFFER_SIZE";
     field public static final String EXTRA_PAIRING_INITIATOR = "android.bluetooth.device.extra.PAIRING_INITIATOR";
     field public static final int EXTRA_PAIRING_INITIATOR_BACKGROUND = 2; // 0x2
     field public static final int EXTRA_PAIRING_INITIATOR_FOREGROUND = 1; // 0x1
@@ -342,7 +343,7 @@ package android.bluetooth {
     field public static final int METADATA_UNTETHERED_RIGHT_CHARGING = 14; // 0xe
     field public static final int METADATA_UNTETHERED_RIGHT_ICON = 8; // 0x8
     field public static final int METADATA_UNTETHERED_RIGHT_LOW_BATTERY_THRESHOLD = 22; // 0x16
-    field @FlaggedApi("com.android.bluetooth.flags.support_zoomed_in_icon_metadata") public static final int METADATA_ZOOMED_IN_ICON = 30; // 0x1e
+    field public static final int METADATA_ZOOMED_IN_ICON = 30; // 0x1e
     field public static final int PAIRING_VARIANT_CONSENT = 3; // 0x3
     field public static final int PAIRING_VARIANT_DISPLAY_PASSKEY = 4; // 0x4
     field public static final int PAIRING_VARIANT_DISPLAY_PIN = 5; // 0x5
@@ -379,7 +380,25 @@ package android.bluetooth {
     field public static final int FILTER_TYPE_TRANSFER = 2; // 0x2
   }
 
-  public final class BluetoothHapClient implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothGatt implements android.bluetooth.BluetoothProfile {
+    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int offloadCharacteristics(@NonNull android.bluetooth.BluetoothGattService, @NonNull java.util.List<android.bluetooth.BluetoothGattCharacteristic>, long, long);
+  }
+
+  public abstract class BluetoothGattCallback {
+    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsOffloaded(@NonNull android.bluetooth.BluetoothGatt, @Nullable android.bluetooth.GattOffloadSession, int);
+    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsUnoffloaded(@NonNull android.bluetooth.BluetoothGatt, int, int);
+  }
+
+  public final class BluetoothGattServer implements android.bluetooth.BluetoothProfile {
+    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int offloadCharacteristics(@NonNull android.bluetooth.BluetoothDevice, @NonNull android.bluetooth.BluetoothGattService, @NonNull java.util.List<android.bluetooth.BluetoothGattCharacteristic>, long, long);
+  }
+
+  public abstract class BluetoothGattServerCallback {
+    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsOffloaded(@NonNull android.bluetooth.BluetoothDevice, @NonNull android.bluetooth.GattOffloadSession, int);
+    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsUnoffloaded(@NonNull android.bluetooth.BluetoothDevice, int, int);
+  }
+
+  public final class BluetoothHapClient implements AutoCloseable android.bluetooth.BluetoothProfile {
     method public void close();
     method protected void finalize();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getActivePresetIndex(@NonNull android.bluetooth.BluetoothDevice);
@@ -435,22 +454,22 @@ package android.bluetooth {
   }
 
   public final class BluetoothHeadset implements android.bluetooth.BluetoothProfile {
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.MODIFY_PHONE_STATE}) public boolean connect(android.bluetooth.BluetoothDevice);
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int connectAudio();
-    method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean disconnect(android.bluetooth.BluetoothDevice);
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int disconnectAudio();
+    method @FlaggedApi("com.android.bluetooth.flags.enforce_bluetooth_privileged_for_headset") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.MODIFY_PHONE_STATE, android.Manifest.permission.BLUETOOTH_PRIVILEGED}, conditional=true) public boolean connect(android.bluetooth.BluetoothDevice);
+    method @Deprecated @FlaggedApi("com.android.bluetooth.flags.deprecate_connect_audio") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int connectAudio();
+    method @FlaggedApi("com.android.bluetooth.flags.enforce_bluetooth_privileged_for_headset") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}, conditional=true) public boolean disconnect(android.bluetooth.BluetoothDevice);
+    method @Deprecated @FlaggedApi("com.android.bluetooth.flags.deprecate_connect_audio") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int disconnectAudio();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getAudioRouteAllowed();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getAudioState(@NonNull android.bluetooth.BluetoothDevice);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getConnectionPolicy(@NonNull android.bluetooth.BluetoothDevice);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean isInbandRingingEnabled();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int setAudioRouteAllowed(boolean);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.MODIFY_PHONE_STATE}) public boolean setConnectionPolicy(@NonNull android.bluetooth.BluetoothDevice, int);
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.MODIFY_PHONE_STATE, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean startScoUsingVirtualVoiceCall();
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.MODIFY_PHONE_STATE, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean stopScoUsingVirtualVoiceCall();
+    method @Deprecated @FlaggedApi("com.android.bluetooth.flags.deprecate_connect_audio") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.MODIFY_PHONE_STATE, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean startScoUsingVirtualVoiceCall();
+    method @Deprecated @FlaggedApi("com.android.bluetooth.flags.deprecate_connect_audio") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.MODIFY_PHONE_STATE, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean stopScoUsingVirtualVoiceCall();
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_ACTIVE_DEVICE_CHANGED = "android.bluetooth.headset.profile.action.ACTIVE_DEVICE_CHANGED";
   }
 
-  public final class BluetoothHeadsetClient implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothHeadsetClient implements AutoCloseable android.bluetooth.BluetoothProfile {
     method public void close();
     method protected void finalize();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getConnectedDevices();
@@ -519,14 +538,14 @@ package android.bluetooth {
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_CONNECTION_STATE_CHANGED = "android.bluetooth.input.profile.action.CONNECTION_STATE_CHANGED";
   }
 
-  public final class BluetoothLeAudio implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothLeAudio implements AutoCloseable android.bluetooth.BluetoothProfile {
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getAudioLocation(@NonNull android.bluetooth.BluetoothDevice);
-    method @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_api_manage_primary_group") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getBroadcastToUnicastFallbackGroup();
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getBroadcastToUnicastFallbackGroup();
     method @Nullable @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.bluetooth.BluetoothLeAudioCodecStatus getCodecStatus(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getConnectionPolicy(@Nullable android.bluetooth.BluetoothDevice);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean isInbandRingtoneEnabled(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void registerCallback(@NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothLeAudio.Callback);
-    method @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_api_manage_primary_group") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void setBroadcastToUnicastFallbackGroup(int);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void setBroadcastToUnicastFallbackGroup(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void setCodecConfigPreference(int, @NonNull android.bluetooth.BluetoothLeAudioCodecConfig, @NonNull android.bluetooth.BluetoothLeAudioCodecConfig);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setConnectionPolicy(@NonNull android.bluetooth.BluetoothDevice, int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void setVolume(@IntRange(from=0, to=255) int);
@@ -545,11 +564,11 @@ package android.bluetooth {
     field public static final int AUDIO_LOCATION_FRONT_RIGHT = 2; // 0x2
     field public static final int AUDIO_LOCATION_FRONT_RIGHT_OF_CENTER = 128; // 0x80
     field public static final int AUDIO_LOCATION_FRONT_RIGHT_WIDE = 33554432; // 0x2000000
-    field @Deprecated @FlaggedApi("com.android.bluetooth.flags.leaudio_mono_location_errata_api") public static final int AUDIO_LOCATION_INVALID = 0; // 0x0
+    field @Deprecated public static final int AUDIO_LOCATION_INVALID = 0; // 0x0
     field public static final int AUDIO_LOCATION_LEFT_SURROUND = 67108864; // 0x4000000
     field public static final int AUDIO_LOCATION_LOW_FREQ_EFFECTS_ONE = 8; // 0x8
     field public static final int AUDIO_LOCATION_LOW_FREQ_EFFECTS_TWO = 512; // 0x200
-    field @FlaggedApi("com.android.bluetooth.flags.leaudio_mono_location_errata_api") public static final int AUDIO_LOCATION_MONO = 0; // 0x0
+    field public static final int AUDIO_LOCATION_MONO = 0; // 0x0
     field public static final int AUDIO_LOCATION_RIGHT_SURROUND = 134217728; // 0x8000000
     field public static final int AUDIO_LOCATION_SIDE_LEFT = 1024; // 0x400
     field public static final int AUDIO_LOCATION_SIDE_RIGHT = 2048; // 0x800
@@ -562,14 +581,14 @@ package android.bluetooth {
     field public static final int AUDIO_LOCATION_TOP_FRONT_RIGHT = 8192; // 0x2000
     field public static final int AUDIO_LOCATION_TOP_SIDE_LEFT = 262144; // 0x40000
     field public static final int AUDIO_LOCATION_TOP_SIDE_RIGHT = 524288; // 0x80000
-    field @FlaggedApi("com.android.bluetooth.flags.leaudio_mono_location_errata_api") public static final int AUDIO_LOCATION_UNKNOWN = -2147483648; // 0x80000000
+    field public static final int AUDIO_LOCATION_UNKNOWN = -2147483648; // 0x80000000
     field public static final String EXTRA_LE_AUDIO_GROUP_ID = "android.bluetooth.extra.LE_AUDIO_GROUP_ID";
     field public static final int GROUP_STREAM_STATUS_IDLE = 0; // 0x0
     field public static final int GROUP_STREAM_STATUS_STREAMING = 1; // 0x1
   }
 
   public static interface BluetoothLeAudio.Callback {
-    method @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_api_manage_primary_group") public default void onBroadcastToUnicastFallbackGroupChanged(int);
+    method public default void onBroadcastToUnicastFallbackGroupChanged(int);
     method public void onCodecConfigChanged(int, @NonNull android.bluetooth.BluetoothLeAudioCodecStatus);
     method public void onGroupNodeAdded(@NonNull android.bluetooth.BluetoothDevice, int);
     method public void onGroupNodeRemoved(@NonNull android.bluetooth.BluetoothDevice, int);
@@ -617,7 +636,28 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.BluetoothLeAudioContentMetadata.Builder setProgramInfo(@Nullable String);
   }
 
-  public final class BluetoothLeBroadcast implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  @FlaggedApi("com.android.bluetooth.flags.leaudio_peripheral_feature") public final class BluetoothLeAudioPeripheral implements AutoCloseable android.bluetooth.BluetoothProfile {
+    method public void close();
+    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getConnectedDevices();
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getConnectionState(@Nullable android.bluetooth.BluetoothDevice);
+    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getDevicesMatchingConnectionStates(@Nullable int[]);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getEnabledStreamTypes(@NonNull android.bluetooth.BluetoothDevice);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void registerCallback(@NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothLeAudioPeripheral.Callback);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void setStreamTypesEnabled(@NonNull android.bluetooth.BluetoothDevice, int, boolean);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void unregisterCallback(@NonNull android.bluetooth.BluetoothLeAudioPeripheral.Callback);
+    field public static final int STREAM_TYPE_CALL = 1; // 0x1
+    field public static final int STREAM_TYPE_GAME = 4; // 0x4
+    field public static final int STREAM_TYPE_MEDIA = 2; // 0x2
+    field public static final int STREAM_TYPE_NONE = 0; // 0x0
+    field public static final int STREAM_TYPE_RECORDING = 8; // 0x8
+    field public static final int STREAM_TYPE_VOICE_ASSISTANT = 16; // 0x10
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.leaudio_peripheral_feature") public static interface BluetoothLeAudioPeripheral.Callback {
+    method public default void onStreamTypesChanged(@NonNull android.bluetooth.BluetoothDevice, int);
+  }
+
+  public final class BluetoothLeBroadcast implements AutoCloseable android.bluetooth.BluetoothProfile {
     method public void close();
     method protected void finalize();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothLeBroadcastMetadata> getAllBroadcastMetadata();
@@ -649,7 +689,7 @@ package android.bluetooth {
     method public void onPlaybackStopped(int, int);
   }
 
-  public final class BluetoothLeBroadcastAssistant implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothLeBroadcastAssistant implements AutoCloseable android.bluetooth.BluetoothProfile {
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void addSource(@NonNull android.bluetooth.BluetoothDevice, @NonNull android.bluetooth.BluetoothLeBroadcastMetadata, boolean);
     method public void close();
     method protected void finalize();
@@ -659,7 +699,7 @@ package android.bluetooth {
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getConnectionState(@NonNull android.bluetooth.BluetoothDevice);
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getDevicesMatchingConnectionStates(@NonNull int[]);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getMaximumSourceCapacity(@NonNull android.bluetooth.BluetoothDevice);
-    method @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_api_get_local_metadata") @Nullable @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.bluetooth.BluetoothLeBroadcastMetadata getSourceMetadata(@NonNull android.bluetooth.BluetoothDevice, @IntRange(from=0, to=255) int);
+    method @Nullable @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.bluetooth.BluetoothLeBroadcastMetadata getSourceMetadata(@NonNull android.bluetooth.BluetoothDevice, @IntRange(from=0, to=255) int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean isSearchInProgress();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void modifySource(@NonNull android.bluetooth.BluetoothDevice, int, @NonNull android.bluetooth.BluetoothLeBroadcastMetadata);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void registerCallback(@NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothLeBroadcastAssistant.Callback);
@@ -754,7 +794,7 @@ package android.bluetooth {
     method public int describeContents();
     method @Nullable public byte[] getBadCode();
     method public int getBigEncryptionState();
-    method @NonNull public java.util.List<java.lang.Long> getBisSyncState();
+    method @NonNull public java.util.List<Long> getBisSyncState();
     method public int getBroadcastId();
     method public int getNumSubgroups();
     method public int getPaSyncState();
@@ -778,6 +818,7 @@ package android.bluetooth {
 
   public final class BluetoothLeBroadcastSettings implements android.os.Parcelable {
     method public int describeContents();
+    method @FlaggedApi("com.android.bluetooth.flags.leaudio_auracast_live_mic_feature") public int getAudioRecordingSessionId();
     method @Nullable public byte[] getBroadcastCode();
     method @Nullable public String getBroadcastName();
     method @Nullable public android.bluetooth.BluetoothLeAudioContentMetadata getPublicBroadcastMetadata();
@@ -793,10 +834,41 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder addSubgroupSettings(@NonNull android.bluetooth.BluetoothLeBroadcastSubgroupSettings);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings build();
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder clearSubgroupSettings();
+    method @FlaggedApi("com.android.bluetooth.flags.leaudio_auracast_live_mic_feature") @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setAudioRecordingSessionId(int);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setBroadcastCode(@Nullable byte[]);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setBroadcastName(@Nullable String);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setPublicBroadcast(boolean);
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setPublicBroadcastMetadata(@Nullable android.bluetooth.BluetoothLeAudioContentMetadata);
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public final class BluetoothLeBroadcastSinkSettings {
+    method @Nullable public byte[] getBroadcastCode();
+    method public int getBroadcastId();
+    method public long getSelectedChannels();
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public static final class BluetoothLeBroadcastSinkSettings.Builder {
+    ctor public BluetoothLeBroadcastSinkSettings.Builder();
+    ctor public BluetoothLeBroadcastSinkSettings.Builder(@NonNull android.bluetooth.BluetoothLeBroadcastSinkSettings);
+    method @NonNull public android.bluetooth.BluetoothLeBroadcastSinkSettings build();
+    method @NonNull public android.bluetooth.BluetoothLeBroadcastSinkSettings.Builder setBroadcastCode(@Nullable byte[]);
+    method @NonNull public android.bluetooth.BluetoothLeBroadcastSinkSettings.Builder setBroadcastId(int);
+    method @NonNull public android.bluetooth.BluetoothLeBroadcastSinkSettings.Builder setSelectedChannels(long);
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public final class BluetoothLeBroadcastSinkSyncStatus {
+    method public int getBigSyncState();
+    method public int getBroadcastId();
+    method public long getChannelSyncStates();
+    method public int getPaSyncState();
+    field public static final int SINK_BIG_STATE_IDLE = 0; // 0x0
+    field public static final int SINK_BIG_STATE_LEAVING = 3; // 0x3
+    field public static final int SINK_BIG_STATE_SYNCED = 2; // 0x2
+    field public static final int SINK_BIG_STATE_SYNCING = 1; // 0x1
+    field public static final int SINK_BIG_STATE_UPDATING = 4; // 0x4
+    field public static final int SINK_PA_STATE_IDLE = 0; // 0x0
+    field public static final int SINK_PA_STATE_SYNCED = 2; // 0x2
+    field public static final int SINK_PA_STATE_SYNCING = 1; // 0x1
   }
 
   public final class BluetoothLeBroadcastSubgroup implements android.os.Parcelable {
@@ -839,7 +911,7 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSubgroupSettings.Builder setPreferredQuality(int);
   }
 
-  public final class BluetoothMap implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothMap implements AutoCloseable android.bluetooth.BluetoothProfile {
     method public void close();
     method protected void finalize();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getConnectedDevices();
@@ -850,7 +922,7 @@ package android.bluetooth {
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_CONNECTION_STATE_CHANGED = "android.bluetooth.map.profile.action.CONNECTION_STATE_CHANGED";
   }
 
-  public final class BluetoothMapClient implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothMapClient implements AutoCloseable android.bluetooth.BluetoothProfile {
     method public void close();
     method protected void finalize();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getConnectedDevices();
@@ -891,7 +963,7 @@ package android.bluetooth {
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_CONNECTION_STATE_CHANGED = "android.bluetooth.pbap.profile.action.CONNECTION_STATE_CHANGED";
   }
 
-  public final class BluetoothPbapClient implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothPbapClient implements AutoCloseable android.bluetooth.BluetoothProfile {
     method public void close();
     method protected void finalize();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getConnectedDevices();
@@ -914,6 +986,8 @@ package android.bluetooth {
     field public static final int HID_HOST = 4; // 0x4
     field public static final int LE_AUDIO_BROADCAST = 26; // 0x1a
     field public static final int LE_AUDIO_BROADCAST_ASSISTANT = 29; // 0x1d
+    field @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public static final int LE_AUDIO_BROADCAST_SINK = 37; // 0x25
+    field @FlaggedApi("com.android.bluetooth.flags.leaudio_peripheral_feature") public static final int LE_AUDIO_PERIPHERAL = 33; // 0x21
     field public static final int MAP = 9; // 0x9
     field public static final int MAP_CLIENT = 18; // 0x12
     field public static final int OPP = 20; // 0x14
@@ -942,9 +1016,10 @@ package android.bluetooth {
     field public static final int QUALITY_REPORT_ID_A2DP_CHOPPY = 3; // 0x3
     field public static final int QUALITY_REPORT_ID_APPROACH_LSTO = 2; // 0x2
     field public static final int QUALITY_REPORT_ID_CONN_FAIL = 8; // 0x8
-    field @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public static final int QUALITY_REPORT_ID_ENERGY_MONITOR = 6; // 0x6
+    field public static final int QUALITY_REPORT_ID_ENERGY_MONITOR = 6; // 0x6
+    field @FlaggedApi("com.android.bluetooth.flags.bluetooth_quality_report_v8") public static final int QUALITY_REPORT_ID_LEA_CHOPPY = 7; // 0x7
     field public static final int QUALITY_REPORT_ID_MONITOR = 1; // 0x1
-    field @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public static final int QUALITY_REPORT_ID_RF_STATS = 9; // 0x9
+    field public static final int QUALITY_REPORT_ID_RF_STATS = 9; // 0x9
     field public static final int QUALITY_REPORT_ID_SCO_CHOPPY = 4; // 0x4
   }
 
@@ -953,10 +1028,10 @@ package android.bluetooth {
     method public int describeContents();
     method public int getAfhSelectUnidealChannelCount();
     method public int getCalFailedItemCount();
-    method @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public int getCoexInfoMask();
+    method public int getCoexInfoMask();
     method public int getConnectionHandle();
     method public int getConnectionRole();
-    method @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public long getCrcErrorPackets();
+    method public long getCrcErrorPackets();
     method public long getFlowOffCount();
     method public long getLastFlowOnTimestamp();
     method public long getLastTxAckTimestamp();
@@ -968,14 +1043,14 @@ package android.bluetooth {
     method public long getPiconetClock();
     method public long getRetransmissionCount();
     method public int getRssi();
-    method @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public long getRxDupPackets();
-    method @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public long getRxUnRecvPackets();
+    method public long getRxDupPackets();
+    method public long getRxUnRecvPackets();
     method public int getSnr();
-    method @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public long getTxFlushPackets();
-    method @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public long getTxLastSubeventPackets();
+    method public long getTxFlushPackets();
+    method public long getTxLastSubeventPackets();
     method public int getTxPowerLevel();
-    method @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public long getTxTotalPackets();
-    method @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public long getTxUnackPackets();
+    method public long getTxTotalPackets();
+    method public long getTxUnackPackets();
     method public long getUnderflowCount();
     method public int getUnusedAfhChannelCount();
     method @Nullable public static String packetTypeToString(int);
@@ -998,7 +1073,7 @@ package android.bluetooth {
     field @NonNull public static final android.os.Parcelable.Creator<android.bluetooth.BluetoothQualityReport.BqrConnectFail> CREATOR;
   }
 
-  @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public static final class BluetoothQualityReport.BqrEnergyMonitor implements android.os.Parcelable {
+  public static final class BluetoothQualityReport.BqrEnergyMonitor implements android.os.Parcelable {
     method public int describeContents();
     method public long getActiveStateEnterCount();
     method public long getActiveStateTotalTimeMillis();
@@ -1026,7 +1101,7 @@ package android.bluetooth {
     field @NonNull public static final android.os.Parcelable.Creator<android.bluetooth.BluetoothQualityReport.BqrEnergyMonitor> CREATOR;
   }
 
-  @FlaggedApi("com.android.bluetooth.flags.support_bluetooth_quality_report_v6") public static final class BluetoothQualityReport.BqrRfStats implements android.os.Parcelable {
+  public static final class BluetoothQualityReport.BqrRfStats implements android.os.Parcelable {
     method public int describeContents();
     method public int getExtensionInfo();
     method public long getPacketsWithRssi50To55dBm();
@@ -1118,7 +1193,7 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.BluetoothQualityReport.Builder setRemoteName(@Nullable String);
   }
 
-  public final class BluetoothSap implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothSap implements AutoCloseable android.bluetooth.BluetoothProfile {
     method public void close();
     method protected void finalize();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public java.util.List<android.bluetooth.BluetoothDevice> getConnectedDevices();
@@ -1151,8 +1226,6 @@ package android.bluetooth {
   }
 
   public final class BluetoothSocket implements java.io.Closeable {
-    method @FlaggedApi("com.android.bluetooth.flags.bt_socket_api_l2cap_cid") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getL2capLocalChannelId() throws java.io.IOException;
-    method @FlaggedApi("com.android.bluetooth.flags.bt_socket_api_l2cap_cid") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getL2capRemoteChannelId() throws java.io.IOException;
     method public long getSocketId() throws java.io.IOException;
   }
 
@@ -1188,6 +1261,18 @@ package android.bluetooth {
     field public static final int ERROR_CSIP_GROUP_LOCKED_BY_OTHER = 1208; // 0x4b8
     field public static final int ERROR_CSIP_INVALID_GROUP_ID = 1207; // 0x4b7
     field public static final int ERROR_CSIP_LOCKED_GROUP_MEMBER_LOST = 1209; // 0x4b9
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_ADAPTER_SUSPEND = 1110; // 0x456
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_BAD_PARAMETERS = 1109; // 0x455
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_CONNECTION_ALREADY_EXISTS = 1108; // 0x454
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_LOCAL = 1102; // 0x44e
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_LOCAL_REQUEST = 1100; // 0x44c
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_REMOTE = 1103; // 0x44f
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_REMOTE_REQUEST = 1101; // 0x44d
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_RESOURCE_LIMIT_REACHED = 1107; // 0x453
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_SECURITY = 1105; // 0x451
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_SYSTEM_POLICY = 1106; // 0x452
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_TIMEOUT = 1104; // 0x450
+    field @FlaggedApi("com.android.bluetooth.flags.add_new_local_disconnect_reason") public static final int ERROR_DISCONNECT_REASON_USER_REQUEST = 1111; // 0x457
     field public static final int ERROR_DISTANCE_MEASUREMENT_INTERNAL = 1301; // 0x515
     field public static final int ERROR_HAP_INVALID_PRESET_INDEX = 1211; // 0x4bb
     field public static final int ERROR_HAP_PRESET_NAME_TOO_LONG = 1210; // 0x4ba
@@ -1265,7 +1350,7 @@ package android.bluetooth {
     field @NonNull public static final android.os.ParcelUuid VOLUME_CONTROL;
   }
 
-  public final class BluetoothVolumeControl implements java.lang.AutoCloseable android.bluetooth.BluetoothProfile {
+  public final class BluetoothVolumeControl implements AutoCloseable android.bluetooth.BluetoothProfile {
     method public void close();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) protected void finalize();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.AudioInputControl> getAudioInputControlServices(@NonNull android.bluetooth.BluetoothDevice);
@@ -1309,6 +1394,34 @@ package android.bluetooth {
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field public static final int BUFFER_CODEC_MAX_NUM = 32; // 0x20
     field @NonNull public static final android.os.Parcelable.Creator<android.bluetooth.BufferConstraints> CREATOR;
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public final class GattOffloadCapabilities {
+    method public int getSupportedClientProperties();
+    method public int getSupportedServerProperties();
+    method public boolean isClientOffloadSupported();
+    method public boolean isServerOffloadSupported();
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public final class GattOffloadSession implements AutoCloseable {
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void close();
+    method public long getEndpointId();
+    method @NonNull public java.util.List<android.bluetooth.BluetoothGattCharacteristic> getGattCharacteristics();
+    method @NonNull public android.bluetooth.BluetoothGattService getGattService();
+    method public long getHubId();
+    method public int getSessionId();
+    field public static final int OFFLOAD_SESSION_ID_UNKNOWN = 0; // 0x0
+    field public static final int STATUS_CHARACTERISTIC_BUSY = 132; // 0x84
+    field public static final int STATUS_DATABASE_OUT_OF_SYNC = 18; // 0x12
+    field public static final int STATUS_DUPLICATE_SESSION = 144; // 0x90
+    field public static final int STATUS_FAILURE = 257; // 0x101
+    field public static final int STATUS_HAL_ERROR = 129; // 0x81
+    field public static final int STATUS_ILLEGAL_PARAMETER = 135; // 0x87
+    field public static final int STATUS_INSUFFICIENT_SECURITY = 5; // 0x5
+    field public static final int STATUS_INVALID_CONNECTION = 1; // 0x1
+    field public static final int STATUS_REQUEST_TIMEOUT = 133; // 0x85
+    field public static final int STATUS_SERVICE_UNAVAILABLE = 130; // 0x82
+    field public static final int STATUS_SUCCESS = 0; // 0x0
   }
 
   public final class OobData implements android.os.Parcelable {
@@ -1362,7 +1475,7 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.OobData.LeBuilder setRandomizerHash(@NonNull byte[]);
   }
 
-  public final class UidTraffic implements java.lang.Cloneable android.os.Parcelable {
+  public final class UidTraffic implements Cloneable android.os.Parcelable {
     method public android.bluetooth.UidTraffic clone();
     method public int describeContents();
     method public long getRxBytes();
@@ -1390,10 +1503,10 @@ package android.bluetooth.le {
 
   public final class AdvertisingSetParameters implements android.os.Parcelable {
     method public int getOwnAddressType();
-    method @FlaggedApi("com.android.bluetooth.flags.directed_advertising_api") @Nullable public String getPeerAddress();
-    method @FlaggedApi("com.android.bluetooth.flags.directed_advertising_api") public int getPeerAddressType();
-    method @FlaggedApi("com.android.bluetooth.flags.directed_advertising_api") public boolean isDirected();
-    method @FlaggedApi("com.android.bluetooth.flags.directed_advertising_api") public boolean isHighDutyCycle();
+    method @Nullable public String getPeerAddress();
+    method public int getPeerAddressType();
+    method public boolean isDirected();
+    method public boolean isHighDutyCycle();
     field public static final int ADDRESS_TYPE_DEFAULT = -1; // 0xffffffff
     field public static final int ADDRESS_TYPE_PUBLIC = 0; // 0x0
     field public static final int ADDRESS_TYPE_RANDOM = 1; // 0x1
@@ -1401,11 +1514,11 @@ package android.bluetooth.le {
   }
 
   public static final class AdvertisingSetParameters.Builder {
-    method @FlaggedApi("com.android.bluetooth.flags.directed_advertising_api") @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setDirected(boolean);
-    method @FlaggedApi("com.android.bluetooth.flags.directed_advertising_api") @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setHighDutyCycle(boolean);
+    method @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setDirected(boolean);
+    method @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setHighDutyCycle(boolean);
     method @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setOwnAddressType(int);
-    method @FlaggedApi("com.android.bluetooth.flags.directed_advertising_api") @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setPeerAddress(@NonNull String);
-    method @FlaggedApi("com.android.bluetooth.flags.directed_advertising_api") @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setPeerAddressType(int);
+    method @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setPeerAddress(@NonNull String);
+    method @NonNull public android.bluetooth.le.AdvertisingSetParameters.Builder setPeerAddressType(int);
   }
 
   public final class BluetoothLeAdvertiser {
@@ -1413,8 +1526,8 @@ package android.bluetooth.le {
   }
 
   public final class BluetoothLeScanner {
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.UPDATE_DEVICE_STATS}) public void startScanFromSource(android.os.WorkSource, android.bluetooth.le.ScanCallback);
-    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.UPDATE_DEVICE_STATS}) public void startScanFromSource(java.util.List<android.bluetooth.le.ScanFilter>, android.bluetooth.le.ScanSettings, android.os.WorkSource, android.bluetooth.le.ScanCallback);
+    method @FlaggedApi("com.android.bluetooth.flags.enforce_non_null_worksource") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.UPDATE_DEVICE_STATS}, conditional=true) public void startScanFromSource(@NonNull android.os.WorkSource, @NonNull android.bluetooth.le.ScanCallback);
+    method @FlaggedApi("com.android.bluetooth.flags.enforce_non_null_worksource") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.UPDATE_DEVICE_STATS}, conditional=true) public void startScanFromSource(@Nullable java.util.List<android.bluetooth.le.ScanFilter>, @NonNull android.bluetooth.le.ScanSettings, @NonNull android.os.WorkSource, @NonNull android.bluetooth.le.ScanCallback);
   }
 
   public final class ChannelSoundingParams implements android.os.Parcelable {
@@ -1446,17 +1559,17 @@ package android.bluetooth.le {
   }
 
   public final class DistanceMeasurementManager {
-    method @Deprecated @FlaggedApi("com.android.bluetooth.flags.channel_sounding_25q2_apis") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getChannelSoundingMaxSupportedSecurityLevel(@NonNull android.bluetooth.BluetoothDevice);
-    method @FlaggedApi("com.android.bluetooth.flags.channel_sounding_25q2_apis") @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.Set<java.lang.Integer> getChannelSoundingSupportedSecurityLevels();
-    method @Deprecated @FlaggedApi("com.android.bluetooth.flags.channel_sounding_25q2_apis") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getLocalChannelSoundingMaxSupportedSecurityLevel();
+    method @Deprecated @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getChannelSoundingMaxSupportedSecurityLevel(@NonNull android.bluetooth.BluetoothDevice);
+    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.Set<Integer> getChannelSoundingSupportedSecurityLevels();
+    method @Deprecated @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getLocalChannelSoundingMaxSupportedSecurityLevel();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.le.DistanceMeasurementMethod> getSupportedMethods();
     method @Nullable @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.os.CancellationSignal startMeasurementSession(@NonNull android.bluetooth.le.DistanceMeasurementParams, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.le.DistanceMeasurementSession.Callback);
   }
 
   public final class DistanceMeasurementMethod implements android.os.Parcelable {
     method public int describeContents();
-    method @Deprecated @FlaggedApi("com.android.bluetooth.flags.channel_sounding_25q2_apis") public double getId();
-    method @FlaggedApi("com.android.bluetooth.flags.channel_sounding_25q2_apis") public int getMethodId();
+    method @Deprecated public double getId();
+    method public int getMethodId();
     method public boolean isAltitudeAngleSupported();
     method public boolean isAzimuthAngleSupported();
     method public void writeToParcel(android.os.Parcel, int);
@@ -1508,11 +1621,15 @@ package android.bluetooth.le {
     method public double getErrorAltitudeAngle();
     method public double getErrorAzimuthAngle();
     method @FloatRange(from=0.0) public double getErrorMeters();
-    method @FlaggedApi("com.android.bluetooth.flags.channel_sounding_25q2_apis") public long getMeasurementTimestampNanos();
+    method public long getMeasurementTimestampNanos();
+    method @FlaggedApi("com.android.bluetooth.flags.include_power_and_rssi_in_distance_measurement_result") public int getRemoteTxPowerDbm();
     method public double getResultMeters();
+    method @FlaggedApi("com.android.bluetooth.flags.include_power_and_rssi_in_distance_measurement_result") public int getRssiDbm();
     method public double getVelocityMetersPerSecond();
     method public void writeToParcel(android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.bluetooth.le.DistanceMeasurementResult> CREATOR;
+    field @FlaggedApi("com.android.bluetooth.flags.include_power_and_rssi_in_distance_measurement_result") public static final int INVALID_RSSI_DBM = 127; // 0x7f
+    field @FlaggedApi("com.android.bluetooth.flags.include_power_and_rssi_in_distance_measurement_result") public static final int INVALID_TX_POWER_DBM = 127; // 0x7f
     field public static final int NADM_ATTACK_IS_EXTREMELY_LIKELY = 6; // 0x6
     field public static final int NADM_ATTACK_IS_EXTREMELY_UNLIKELY = 0; // 0x0
     field public static final int NADM_ATTACK_IS_LIKELY = 4; // 0x4
@@ -1533,7 +1650,9 @@ package android.bluetooth.le {
     method @NonNull public android.bluetooth.le.DistanceMeasurementResult.Builder setDetectedAttackLevel(int);
     method @NonNull public android.bluetooth.le.DistanceMeasurementResult.Builder setErrorAltitudeAngle(@FloatRange(from=0.0, to=180.0) double);
     method @NonNull public android.bluetooth.le.DistanceMeasurementResult.Builder setErrorAzimuthAngle(@FloatRange(from=0.0, to=360.0) double);
-    method @FlaggedApi("com.android.bluetooth.flags.channel_sounding_25q2_apis") @NonNull public android.bluetooth.le.DistanceMeasurementResult.Builder setMeasurementTimestampNanos(long);
+    method @NonNull public android.bluetooth.le.DistanceMeasurementResult.Builder setMeasurementTimestampNanos(long);
+    method @FlaggedApi("com.android.bluetooth.flags.include_power_and_rssi_in_distance_measurement_result") @NonNull public android.bluetooth.le.DistanceMeasurementResult.Builder setRemoteTxPowerDbm(@IntRange(from=0xffffff81, to=127) int);
+    method @FlaggedApi("com.android.bluetooth.flags.include_power_and_rssi_in_distance_measurement_result") @NonNull public android.bluetooth.le.DistanceMeasurementResult.Builder setRssiDbm(@IntRange(from=0xffffff81, to=127) int);
     method @NonNull public android.bluetooth.le.DistanceMeasurementResult.Builder setVelocityMetersPerSecond(double);
   }
 
@@ -1567,7 +1686,7 @@ package android.bluetooth.le {
   public static final class ScanFilter.Builder {
     method @NonNull public android.bluetooth.le.ScanFilter.Builder setDeviceAddress(@NonNull String, int);
     method @NonNull public android.bluetooth.le.ScanFilter.Builder setDeviceAddress(@NonNull String, int, @NonNull byte[]);
-    method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.bluetooth.le.ScanFilter.Builder setTransportBlockFilter(@NonNull android.bluetooth.le.TransportBlockFilter);
+    method @FlaggedApi("com.android.bluetooth.flags.remove_scan_filter_builder_exception") @NonNull public android.bluetooth.le.ScanFilter.Builder setTransportBlockFilter(@NonNull android.bluetooth.le.TransportBlockFilter);
     field public static final int LEN_IRK_OCTETS = 16; // 0x10
   }
 

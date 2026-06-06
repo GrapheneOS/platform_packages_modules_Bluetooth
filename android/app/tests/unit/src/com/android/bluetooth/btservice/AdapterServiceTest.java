@@ -16,20 +16,15 @@
 
 package com.android.bluetooth.btservice;
 
-import static android.bluetooth.BluetoothAdapter.STATE_BLE_ON;
-import static android.bluetooth.BluetoothAdapter.STATE_BLE_TURNING_OFF;
-import static android.bluetooth.BluetoothAdapter.STATE_BLE_TURNING_ON;
-import static android.bluetooth.BluetoothAdapter.STATE_OFF;
-import static android.bluetooth.BluetoothAdapter.STATE_ON;
-import static android.bluetooth.BluetoothAdapter.STATE_TURNING_OFF;
-import static android.bluetooth.BluetoothAdapter.STATE_TURNING_ON;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
-import static com.android.bluetooth.TestUtils.getBluetoothManager;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
+
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
 
@@ -45,10 +40,8 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.app.ActivityManager;
 import android.app.AlarmManager;
@@ -58,16 +51,21 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothStatusCodes;
+import android.bluetooth.BluetoothUuid;
 import android.bluetooth.IBluetoothCallback;
+import android.bluetooth.IBluetoothConnectionCallback;
+import android.bluetooth.State;
 import android.companion.CompanionDeviceManager;
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
 import android.content.res.Resources;
 import android.hardware.devicestate.DeviceStateManager;
 import android.hardware.display.DisplayManager;
+import android.location.LocationManager;
 import android.media.AudioManager;
 import android.os.BatteryStatsManager;
 import android.os.Binder;
@@ -75,8 +73,10 @@ import android.os.Bundle;
 import android.os.IpcDataCache;
 import android.os.Looper;
 import android.os.Message;
+import android.os.ParcelUuid;
 import android.os.PowerManager;
 import android.os.RemoteException;
+import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.permission.PermissionManager;
@@ -84,7 +84,6 @@ import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.Settings;
-import android.sysprop.BluetoothProperties;
 import android.test.mock.MockContentProvider;
 import android.test.mock.MockContentResolver;
 import android.util.Log;
@@ -92,49 +91,57 @@ import android.util.Log;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bluetooth.R;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.gatt.AdvertiseManagerNativeInterface;
 import com.android.bluetooth.gatt.DistanceMeasurementNativeInterface;
 import com.android.bluetooth.gatt.GattNativeInterface;
 import com.android.bluetooth.le_audio.LeAudioService;
+import com.android.bluetooth.le_scan.PeriodicAdvertisingSyncNativeInterface;
 import com.android.bluetooth.le_scan.PeriodicScanNativeInterface;
 import com.android.bluetooth.le_scan.ScanNativeInterface;
+import com.android.bluetooth.metrics.MetricsLogger;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.sdp.SdpManagerNativeInterface;
-import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
-import com.android.tests.bluetooth.StaticMockitoRule;
+import com.android.tests.bluetooth.MockitoRule;
 
+import org.hamcrest.Matcher;
+import org.hamcrest.core.AllOf;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
+import java.io.File;
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Test cases for {@link AdapterService}. */
 @MediumTest
-@RunWith(ParameterizedAndroidJunit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class AdapterServiceTest {
-    private static final String TAG = AdapterServiceTest.class.getSimpleName();
-
-    @Rule
-    public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(BluetoothProperties.class);
-
     @Rule public final SetFlagsRule mSetFlagsRule;
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
-    @Mock private Context mMockContext;
+    @Mock private Context mContext;
     @Mock private AdapterNativeInterface mNativeInterface;
     @Mock private BluetoothKeystoreNativeInterface mKeystoreNativeInterface;
     @Mock private BluetoothQualityReportNativeInterface mQualityNativeInterface;
@@ -147,15 +154,19 @@ public class AdapterServiceTest {
 
     @Mock private ApplicationInfo mMockApplicationInfo;
     @Mock private Resources mMockResources;
-    @Mock private ProfileService mMockGattService;
+    @Mock private ProfileService mGattService;
     @Mock private ProfileService mMockService1;
     @Mock private ProfileService mMockService2;
     @Mock private IBluetoothCallback mIBluetoothCallback;
+    @Mock private IBluetoothConnectionCallback mConnectionCallback;
     @Mock private Binder mBinder;
     @Mock private MetricsLogger mMockMetricsLogger;
     @Mock private ScanNativeInterface mScanNativeInterface;
-    @Mock private PeriodicScanNativeInterface mPeriodicScanNativeInterface;
-    @Mock private JniCallbacks mJniCallbacks;
+    @Mock private PeriodicScanNativeInterface mLegacyPeriodicScanNativeInterface;
+    @Mock private PeriodicAdvertisingSyncNativeInterface mPaSyncNativeInterface;
+    @Mock private AdapterNativeCallback mNativeCallback;
+
+    private static final String TAG = AdapterServiceTest.class.getSimpleName();
 
     private static final String TEST_BT_ADDR_1 = "00:11:22:33:44:55";
     private static final String TEST_BT_ADDR_2 = "00:11:22:33:44:66";
@@ -167,24 +178,17 @@ public class AdapterServiceTest {
     private final BluetoothDevice mDevice1 = getTestDevice(0);
     private final BluetoothDevice mDevice2 = getTestDevice(2);
 
-    // SystemService that are not mocked
-    private BluetoothManager mBluetoothManager;
-    private DeviceStateManager mDeviceStateManager;
-    private DisplayManager mDisplayManager;
-    private PowerManager mPowerManager;
-    private PermissionManager mPermissionManager;
-
-    private static final int CONTEXT_SWITCH_MS = 100;
-
     private PackageManager mMockPackageManager;
     private MockContentResolver mMockContentResolver;
     private TestLooper mLooper;
 
-    private MockAdapterService mAdapterService;
+    private MockAdapterService mAdapter;
 
     private static class MockAdapterService extends AdapterService {
         private final LeAudioService mTestLeAudio;
         int mSetProfileServiceStateCounter = 0;
+        int mSendUuidsInternalCounter = 0;
+        final Map<BluetoothDevice, Integer> mConnectionStateOverlay = new HashMap<>();
 
         MockAdapterService(
                 Looper looper,
@@ -194,7 +198,8 @@ public class AdapterServiceTest {
                 BluetoothQualityReportNativeInterface bluetoothQualityReportNativeInterface,
                 BluetoothHciVendorSpecificNativeInterface bluetoothHciVendorSpecificNativeInterface,
                 ScanNativeInterface scanNativeInterface,
-                PeriodicScanNativeInterface periodicScanNativeInterface,
+                PeriodicScanNativeInterface legacyPeriodicScanNativeInterface,
+                PeriodicAdvertisingSyncNativeInterface paSyncNativeInterface,
                 GattNativeInterface gattNativeInterface,
                 AdvertiseManagerNativeInterface advertiseManagerNativeInterface,
                 DistanceMeasurementNativeInterface distanceMeasurementNativeInterface,
@@ -208,7 +213,8 @@ public class AdapterServiceTest {
                     bluetoothQualityReportNativeInterface,
                     bluetoothHciVendorSpecificNativeInterface,
                     scanNativeInterface,
-                    periodicScanNativeInterface,
+                    legacyPeriodicScanNativeInterface,
+                    paSyncNativeInterface,
                     gattNativeInterface,
                     advertiseManagerNativeInterface,
                     distanceMeasurementNativeInterface,
@@ -224,6 +230,20 @@ public class AdapterServiceTest {
         @Override
         void setProfileServiceState(int profileId, int state) {
             mSetProfileServiceStateCounter++;
+        }
+
+        @Override
+        void sendUuidsInternal(BluetoothDevice device, ParcelUuid[] uuids) {
+            mSendUuidsInternalCounter++;
+            super.sendUuidsInternal(device, uuids);
+        }
+
+        @Override
+        public int getConnectionState(BluetoothDevice device) {
+            if (mConnectionStateOverlay.containsKey(device)) {
+                return mConnectionStateOverlay.get(device);
+            }
+            return super.getConnectionState(device);
         }
     }
 
@@ -243,37 +263,35 @@ public class AdapterServiceTest {
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
         return FlagsWrapper.progressionOf(
-                Flags.FLAG_WATCH_DEVICE_OVERRIDE_AIRPLANE_MODE,
-                Flags.FLAG_BOND_STATE_MACHINE_LOOPER,
-                Flags.FLAG_ON_TO_BLE_ON_VIA_OFF);
+                Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON,
+                Flags.FLAG_ADAPTER_DISPATCH_BREDR_STARTED);
     }
 
     public AdapterServiceTest(FlagsWrapper flags) {
         mSetFlagsRule = new SetFlagsRule(flags.getFlags());
     }
 
-    // Don't use @Before because the setUp and the test would be running on different thread. This
-    // creates issues with the TestLooper, as it overrides Looper.myLooper for the current thread
-    // only.
-    private void initTest() {
+    @Before
+    public void setUp() {
         Log.e(TAG, "setUp()");
         IpcDataCache.setCacheTestMode(true);
 
-        doReturn(mJniCallbacks).when(mNativeInterface).getCallbacks();
+        doReturn(mNativeCallback).when(mNativeInterface).getCallbacks();
         doReturn(true).when(mMockLeAudioService).isAvailable();
         doReturn(CONNECTION_POLICY_ALLOWED).when(mMockLeAudioService).getConnectionPolicy(any());
 
         mLooper = new TestLooper();
-        mAdapterService =
+        mAdapter =
                 new MockAdapterService(
                         mLooper.getLooper(),
-                        mMockContext,
+                        mContext,
                         mNativeInterface,
                         mKeystoreNativeInterface,
                         mQualityNativeInterface,
                         mHciVendorSpecificNativeInterface,
                         mScanNativeInterface,
-                        mPeriodicScanNativeInterface,
+                        mLegacyPeriodicScanNativeInterface,
+                        mPaSyncNativeInterface,
                         mGattNativeInterface,
                         mAdvertiseNativeInterface,
                         mDistanceNativeInterface,
@@ -300,60 +318,70 @@ public class AdapterServiceTest {
                     }
                 });
 
-        when(mMockContext.getCacheDir()).thenReturn(context.getCacheDir());
-        when(mMockContext.getUser()).thenReturn(context.getUser());
-        when(mMockContext.getPackageName()).thenReturn(context.getPackageName());
-        when(mMockContext.getApplicationInfo()).thenReturn(mMockApplicationInfo);
-        when(mMockContext.getContentResolver()).thenReturn(mMockContentResolver);
-        when(mMockContext.getApplicationContext()).thenReturn(mMockContext);
-        when(mMockContext.createContextAsUser(UserHandle.SYSTEM, /* flags= */ 0))
-                .thenReturn(mMockContext);
-        when(mMockContext.getResources()).thenReturn(mMockResources);
-        when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
+        doReturn(mTempFolder.getRoot()).when(mContext).getFilesDir();
+        doAnswer(it -> new File(mTempFolder.getRoot(), it.getArgument(0)))
+                .when(mContext)
+                .getDatabasePath(anyString());
 
-        mBluetoothManager = getBluetoothManager();
-        mDeviceStateManager = context.getSystemService(DeviceStateManager.class);
-        mDisplayManager = context.getSystemService(DisplayManager.class);
-        mPermissionManager = context.getSystemService(PermissionManager.class);
-        mPowerManager = context.getSystemService(PowerManager.class);
+        doReturn(mContext).when(mContext).createDeviceProtectedStorageContext();
+        doReturn(context.getCacheDir()).when(mContext).getCacheDir();
+        doReturn(context.getUser()).when(mContext).getUser();
+        doReturn(context.getPackageName()).when(mContext).getPackageName();
+        doReturn(mMockApplicationInfo).when(mContext).getApplicationInfo();
+        doReturn(mMockContentResolver).when(mContext).getContentResolver();
+        doReturn(mContext).when(mContext).getApplicationContext();
+        doReturn(mContext).when(mContext).createContextAsUser(UserHandle.SYSTEM, /* flags= */ 0);
+        doReturn(mMockResources).when(mContext).getResources();
+        doReturn(mMockPackageManager).when(mContext).getPackageManager();
+        doReturn(context.getString(R.string.exposure_notification_package))
+                .when(mMockResources)
+                .getString(R.string.exposure_notification_package);
 
-        mockGetSystemService(mMockContext, AlarmManager.class);
-        mockGetSystemService(mMockContext, AppOpsManager.class);
-        mockGetSystemService(mMockContext, AudioManager.class);
-        mockGetSystemService(mMockContext, ActivityManager.class);
-        DevicePolicyManager dpm = mockGetSystemService(mMockContext, DevicePolicyManager.class);
+        mockGetSystemService(mContext, AlarmManager.class);
+        mockGetSystemService(mContext, AppOpsManager.class);
+        mockGetSystemService(mContext, AudioManager.class);
+        mockGetSystemService(mContext, ActivityManager.class);
+        mockGetSystemService(mContext, LocationManager.class);
+        DevicePolicyManager dpm = mockGetSystemService(mContext, DevicePolicyManager.class);
         doReturn(false).when(dpm).isCommonCriteriaModeEnabled(any());
-        mockGetSystemService(mMockContext, UserManager.class);
-        mockGetSystemService(mMockContext, BatteryStatsManager.class);
-        mockGetSystemService(mMockContext, BluetoothManager.class, mBluetoothManager);
-        mockGetSystemService(mMockContext, CompanionDeviceManager.class);
-        mockGetSystemService(mMockContext, DeviceStateManager.class, mDeviceStateManager);
-        mockGetSystemService(mMockContext, DisplayManager.class, mDisplayManager);
-        mockGetSystemService(mMockContext, PermissionManager.class, mPermissionManager);
-        mockGetSystemService(mMockContext, PowerManager.class, mPowerManager);
+        mockGetSystemService(mContext, UserManager.class);
+        mockGetSystemService(mContext, BatteryStatsManager.class);
+        mockGetSystemService(mContext, CompanionDeviceManager.class);
 
-        when(mMockContext.getSharedPreferences(anyString(), anyInt()))
-                .thenReturn(
-                        context.getSharedPreferences(
-                                "AdapterServiceTestPrefs", Context.MODE_PRIVATE));
+        // SystemService that are not mocked
+        mockGetSystemService(mContext, BluetoothManager.class, TestUtils.getBluetoothManager());
+        var deviceStateManager = context.getSystemService(DeviceStateManager.class);
+        mockGetSystemService(mContext, DeviceStateManager.class, deviceStateManager);
+        var displayManager = context.getSystemService(DisplayManager.class);
+        mockGetSystemService(mContext, DisplayManager.class, displayManager);
+        var permissionManager = context.getSystemService(PermissionManager.class);
+        mockGetSystemService(mContext, PermissionManager.class, permissionManager);
+        var powerManager = context.getSystemService(PowerManager.class);
+        mockGetSystemService(mContext, PowerManager.class, powerManager);
+
+        doReturn(context.getSharedPreferences("AdapterServiceTestPrefs", Context.MODE_PRIVATE))
+                .when(mContext)
+                .getSharedPreferences(anyString(), anyInt());
 
         doAnswer(
                         invocation -> {
                             Object[] args = invocation.getArguments();
                             return context.getDatabasePath((String) args[0]);
                         })
-                .when(mMockContext)
+                .when(mContext)
                 .getDatabasePath(anyString());
 
-        when(mIBluetoothCallback.asBinder()).thenReturn(mBinder);
+        doReturn(mBinder).when(mIBluetoothCallback).asBinder();
+        doReturn(mBinder).when(mConnectionCallback).asBinder();
 
         configureEnabledProfiles();
 
-        Config.init(mMockContext);
+        mAdapter.onCreate();
+        mAdapter.init();
         MetricsLogger.setInstanceForTesting(mMockMetricsLogger);
-        mAdapterService.onCreate();
         mLooper.dispatchAll();
-        mAdapterService.registerRemoteCallback(mIBluetoothCallback);
+        mAdapter.registerRemoteCallback(mIBluetoothCallback);
+        mAdapter.getBluetoothConnectionCallbacks().register(mConnectionCallback);
     }
 
     @After
@@ -383,217 +411,146 @@ public class AdapterServiceTest {
         }
     }
 
-    private void verifyStateChange(int prevState, int currState, int timeoutMs) {
-        try {
-            verify(mIBluetoothCallback, timeout(timeoutMs))
-                    .onBluetoothStateChange(prevState, currState);
-        } catch (RemoteException e) {
-            // the mocked onBluetoothStateChange doesn't throw RemoteException
-        }
-    }
-
-    private static void verifyStateChange(IBluetoothCallback cb, int prevState, int currState) {
-        try {
-            verify(cb).onBluetoothStateChange(prevState, currState);
-        } catch (RemoteException e) {
-            // the mocked onBluetoothStateChange doesn't throw RemoteException
-        }
-    }
-
     private List<ProfileService> listOfMockServices() {
         return Flags.onlyStartScanDuringBleOn()
-                ? List.of(mMockGattService, mMockService1, mMockService2)
+                ? List.of(mGattService, mMockService1, mMockService2)
                 : List.of(mMockService1, mMockService2);
     }
 
-    static void offToBleOn(
-            TestLooper looper,
-            ProfileService gattService,
-            AdapterService adapter,
-            Context ctx,
-            IBluetoothCallback callback,
-            AdapterNativeInterface nativeInterface) {
-        adapter.offToBleOn(false, "default");
-        TestUtils.syncHandler(looper, 0); // `init` need to be run first
-        if (Flags.adapterSuspendMgmt()) {
-            TestUtils.syncHandler(looper, -2); // Init AdapterSuspendStateMachine
-        }
-        TestUtils.syncHandler(looper, AdapterState.BLE_TURN_ON);
-        verifyStateChange(callback, STATE_OFF, STATE_BLE_TURNING_ON);
+    private static boolean isAdapterSuspendFeatureEnabled() {
+        if (!Flags.adapterSuspendMgmt()) return false;
+        return SystemProperties.getBoolean(AdapterSuspend.BLUETOOTH_SUSPEND_DISCONNECT_ACL, false)
+                || SystemProperties.getBoolean(
+                        AdapterSuspend.BLUETOOTH_SUSPEND_SCAN_MODE_NONE, false)
+                || SystemProperties.getBoolean(AdapterSuspend.BLUETOOTH_SUSPEND_STOP_LE_SCAN, false)
+                || SystemProperties.getBoolean(
+                        AdapterSuspend.BLUETOOTH_SUSPEND_PAUSE_ADVERTISEMENT, false);
+    }
 
-        if (Flags.adapterSuspendMgmt()) {
+    void offToBleOn() {
+        mAdapter.offToBleOn();
+        syncHandler(0); // `init` need to be run first
+        if (isAdapterSuspendFeatureEnabled()) {
+            syncHandler(-2); // Init AdapterSuspendStateMachine
+        }
+        syncHandler(AdapterState.BLE_TURN_ON);
+
+        syncHandler(-2); // Init DiscoveryStateMachine
+
+        if (isAdapterSuspendFeatureEnabled()) {
             // Called after callbacks are registered in DeviceStateManager
-            TestUtils.syncHandler(looper, 0); // notifySupportedDeviceStateChanged
-            TestUtils.syncHandler(looper, 0); // notifyDeviceStateChanged
+            syncHandler(0); // notifySupportedDeviceStateChanged
+            syncHandler(0); // notifyDeviceStateChanged
         }
 
         if (!Flags.onlyStartScanDuringBleOn()) {
-            TestUtils.syncHandler(looper, MESSAGE_PROFILE_SERVICE_REGISTERED);
-            TestUtils.syncHandler(looper, MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+            syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
+            syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         }
 
-        verify(nativeInterface).enable();
-        adapter.stateChangeCallback(AbstractionLayer.BT_STATE_ON);
-        TestUtils.syncHandler(looper, AdapterState.BLE_STARTED);
-        verifyStateChange(callback, STATE_BLE_TURNING_ON, STATE_BLE_ON);
-        assertThat(adapter.getState()).isEqualTo(STATE_BLE_ON);
+        verify(mNativeInterface).enable(any());
+        syncHandler(AdapterState.BLE_STARTED);
+        verifyStateChange(State.BLE_TURNING_ON, State.BLE_ON);
+        assertThat(mAdapter.getState()).isEqualTo(State.BLE_ON);
     }
 
-    static void onToBleOn(
-            TestLooper looper,
-            MockAdapterService adapter,
-            Context ctx,
-            IBluetoothCallback callback,
-            boolean onlyGatt,
-            List<ProfileService> services) {
-        adapter.onToBleOn();
-        TestUtils.syncHandler(looper, AdapterState.USER_TURN_OFF);
-        verifyStateChange(callback, STATE_ON, STATE_TURNING_OFF);
+    void onToOff(boolean onlyGatt) {
+        mAdapter.onToBleOn();
+        syncHandler(AdapterState.USER_TURN_OFF);
 
         if (!onlyGatt) {
+            List<ProfileService> services = listOfMockServices();
             // Stop (if Flags.onlyStartScanDuringBleOn GATT), PBAP, and PAN services
-            assertThat(adapter.mSetProfileServiceStateCounter).isEqualTo(services.size() * 2);
+            assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(services.size() * 2);
 
             for (ProfileService service : services) {
-                adapter.onProfileServiceStateChanged(service, STATE_OFF);
-                TestUtils.syncHandler(looper, MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+                mAdapter.onProfileServiceStateChanged(service, State.OFF);
+                syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
             }
         }
 
-        TestUtils.syncHandler(looper, AdapterState.BREDR_STOPPED);
-        verifyStateChange(callback, STATE_TURNING_OFF, STATE_BLE_ON);
+        syncHandler(AdapterState.BREDR_STOPPED);
+        verifyStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
 
-        assertThat(adapter.getState()).isEqualTo(STATE_BLE_ON);
+        assertThat(mAdapter.getState()).isEqualTo(State.BLE_TURNING_OFF);
     }
 
     void doEnable(boolean onlyGatt) {
-        doEnable(
-                mLooper,
-                mMockGattService,
-                mAdapterService,
-                mMockContext,
-                onlyGatt,
-                listOfMockServices(),
-                mNativeInterface);
-    }
-
-    // Method is re-used in other AdapterService*Test
-    static void doEnable(
-            TestLooper looper,
-            ProfileService gattService,
-            MockAdapterService adapter,
-            Context ctx,
-            boolean onlyGatt,
-            List<ProfileService> services,
-            AdapterNativeInterface nativeInterface) {
         Log.e(TAG, "doEnable() start");
 
-        IBluetoothCallback callback = mock(IBluetoothCallback.class);
-        Binder binder = mock(Binder.class);
-        doReturn(binder).when(callback).asBinder();
-        adapter.registerRemoteCallback(callback);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
-        assertThat(adapter.getState()).isEqualTo(STATE_OFF);
+        offToBleOn();
 
-        offToBleOn(looper, gattService, adapter, ctx, callback, nativeInterface);
-
-        adapter.bleOnToOn();
-        TestUtils.syncHandler(looper, AdapterState.USER_TURN_ON);
-        verifyStateChange(callback, STATE_BLE_ON, STATE_TURNING_ON);
+        mAdapter.bleOnToOn(false);
+        syncHandler(AdapterState.USER_TURN_ON);
 
         if (!onlyGatt) {
+            List<ProfileService> services = listOfMockServices();
             // Start Mock (if Flags.onlyStartScanDuringBleOn GATT), PBAP, and PAN services
-            assertThat(adapter.mSetProfileServiceStateCounter).isEqualTo(services.size());
+            assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(services.size());
 
             for (ProfileService service : services) {
-                adapter.addProfile(service);
-                TestUtils.syncHandler(looper, MESSAGE_PROFILE_SERVICE_REGISTERED);
+                mAdapter.addProfile(service);
+                syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
             }
             // Keep in 2 separate loop to first add the services and then eventually trigger the
             // ON transition during the callback
             for (ProfileService service : services) {
-                adapter.onProfileServiceStateChanged(service, STATE_ON);
-                TestUtils.syncHandler(looper, MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+                mAdapter.onProfileServiceStateChanged(service, State.ON);
+                syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
             }
         }
-        TestUtils.syncHandler(looper, AdapterState.BREDR_STARTED);
-        verifyStateChange(callback, STATE_TURNING_ON, STATE_ON);
+        if (!Flags.adapterDispatchBredrStarted()) {
+            syncHandler(AdapterState.BREDR_STARTED);
+        }
+        verifyStateChange(State.TURNING_ON, State.ON);
 
-        assertThat(adapter.getState()).isEqualTo(STATE_ON);
-        adapter.unregisterRemoteCallback(callback);
+        assertThat(mAdapter.getState()).isEqualTo(State.ON);
         Log.e(TAG, "doEnable() complete success");
     }
 
-    void doDisable(boolean onlyGatt) {
-        doDisable(
-                mLooper,
-                mAdapterService,
-                mMockContext,
-                onlyGatt,
-                listOfMockServices(),
-                mNativeInterface);
-    }
-
-    private static void doDisable(
-            TestLooper looper,
-            MockAdapterService adapter,
-            Context ctx,
-            boolean onlyGatt,
-            List<ProfileService> services,
-            AdapterNativeInterface nativeInterface) {
+    private void doDisable(boolean onlyGatt) {
         Log.e(TAG, "doDisable() start");
-        IBluetoothCallback callback = mock(IBluetoothCallback.class);
-        Binder binder = mock(Binder.class);
-        doReturn(binder).when(callback).asBinder();
-        adapter.registerRemoteCallback(callback);
+        assertThat(mAdapter.getState()).isEqualTo(State.ON);
 
-        assertThat(adapter.getState()).isEqualTo(STATE_ON);
-
-        onToBleOn(looper, adapter, ctx, callback, onlyGatt, services);
-
-        adapter.bleOnToOff();
-        TestUtils.syncHandler(looper, AdapterState.BLE_TURN_OFF);
-        verifyStateChange(callback, STATE_BLE_ON, STATE_BLE_TURNING_OFF);
+        onToOff(onlyGatt);
 
         if (!Flags.onlyStartScanDuringBleOn()) {
-            TestUtils.syncHandler(looper, MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
-            TestUtils.syncHandler(looper, MESSAGE_PROFILE_SERVICE_UNREGISTERED);
+            syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+            syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
         }
 
-        verify(nativeInterface).disable();
-        adapter.stateChangeCallback(AbstractionLayer.BT_STATE_OFF);
-        TestUtils.syncHandler(looper, AdapterState.BLE_STOPPED);
+        verify(mNativeInterface).disable();
+        syncHandler(AdapterState.BLE_STOPPED);
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
-        TestUtils.syncHandler(looper, -1);
-        verifyStateChange(callback, STATE_BLE_TURNING_OFF, STATE_OFF);
+        syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
+        verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
 
-        assertThat(adapter.getState()).isEqualTo(STATE_OFF);
-        adapter.unregisterRemoteCallback(callback);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
         Log.e(TAG, "doDisable() complete success");
     }
 
     /** Test: Turn Bluetooth on. Check whether the AdapterService gets started. */
     @Test
     public void testEnable() {
-        initTest();
         doEnable(false);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     public void enableCleanup() {
-        initTest();
         doEnable(false);
         assertThat(mLooper.nextMessage()).isNull();
 
-        mAdapterService.cleanup();
-        mAdapterService.unregisterRemoteCallback(mIBluetoothCallback);
+        mAdapter.cleanup();
+        mAdapter.unregisterRemoteCallback(mIBluetoothCallback);
     }
 
     @Test
     public void enable_isCorrectScanMode() {
-        initTest();
         final int expectedScanMode = BluetoothAdapter.SCAN_MODE_CONNECTABLE;
         final int halExpectedScanMode = AdapterService.convertScanModeToHal(expectedScanMode);
 
@@ -602,14 +559,13 @@ public class AdapterServiceTest {
         doEnable(false);
 
         verify(mNativeInterface).setScanMode(eq(halExpectedScanMode));
-        assertThat(mAdapterService.getScanMode()).isEqualTo(expectedScanMode);
+        assertThat(mAdapter.getScanMode()).isEqualTo(expectedScanMode);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     /** Test: Turn Bluetooth on/off. Check whether the AdapterService gets started and stopped. */
     @Test
     public void testEnableDisable() {
-        initTest();
         doEnable(false);
         doDisable(false);
         assertThat(mLooper.nextMessage()).isNull();
@@ -622,15 +578,14 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testEnableDisableOnlyGatt() {
-        initTest();
         Context mockContext = mock(Context.class);
         Resources mockResources = mock(Resources.class);
 
-        when(mockContext.getApplicationInfo()).thenReturn(mMockApplicationInfo);
-        when(mockContext.getContentResolver()).thenReturn(mMockContentResolver);
-        when(mockContext.getApplicationContext()).thenReturn(mockContext);
-        when(mockContext.getResources()).thenReturn(mockResources);
-        when(mockContext.getPackageManager()).thenReturn(mMockPackageManager);
+        doReturn(mMockApplicationInfo).when(mockContext).getApplicationInfo();
+        doReturn(mMockContentResolver).when(mockContext).getContentResolver();
+        doReturn(mockContext).when(mockContext).getApplicationContext();
+        doReturn(mockResources).when(mockContext).getResources();
+        doReturn(mMockPackageManager).when(mockContext).getPackageManager();
 
         // Config is set to PBAP, PAN and GATT by default. Turn off PAN and PBAP.
         Config.setProfileEnabled(BluetoothProfile.PAN, false);
@@ -646,22 +601,22 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testGattStartTimeout() {
-        initTest();
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_OFF);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
-        mAdapterService.offToBleOn(false, "default");
+        mAdapter.offToBleOn();
         syncHandler(0); // `init` need to be run first
-        if (Flags.adapterSuspendMgmt()) {
+        if (isAdapterSuspendFeatureEnabled()) {
             syncHandler(-2); // Init AdapterSuspendStateMachine
         }
         syncHandler(AdapterState.BLE_TURN_ON);
-        verifyStateChange(STATE_OFF, STATE_BLE_TURNING_ON);
-        assertThat(mAdapterService.getBluetoothGatt()).isNotNull();
-        if (Flags.adapterSuspendMgmt()) {
+        assertThat(mAdapter.getBluetoothGatt()).isNotNull();
+        if (isAdapterSuspendFeatureEnabled()) {
             // Called after callbacks are registered in DeviceStateManager
             syncHandler(0); // notifySupportedDeviceStateChanged
             syncHandler(0); // notifyDeviceStateChanged
         }
+
+        syncHandler(-2); // Init DiscoveryStateMachine
         syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
 
         // Fetch next message and never process it to simulate a timeout.
@@ -671,23 +626,23 @@ public class AdapterServiceTest {
         syncHandler(AdapterState.BLE_START_TIMEOUT);
 
         // After the timeout, the state transitions to BLE_TURNING_OFF
-        verifyStateChange(STATE_BLE_TURNING_ON, STATE_BLE_TURNING_OFF);
-        assertThat(mAdapterService.getBluetoothGatt()).isNull();
+        verifyStateChange(State.BLE_TURNING_ON, State.BLE_TURNING_OFF);
+        assertThat(mAdapter.getBluetoothGatt()).isNull();
 
         // The shutdown sequence for GATT profile posts these messages
         syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
 
         // Simulate the native stack confirming shutdown
-        mAdapterService.stateChangeCallback(AbstractionLayer.BT_STATE_OFF);
         syncHandler(AdapterState.BLE_STOPPED);
 
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
 
-        verifyStateChange(STATE_BLE_TURNING_OFF, STATE_OFF);
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_OFF);
+        verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
@@ -695,44 +650,33 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testGattStopTimeout() {
-        initTest();
         doEnable(false);
 
-        onToBleOn(
-                mLooper,
-                mAdapterService,
-                mMockContext,
-                mIBluetoothCallback,
-                false,
-                listOfMockServices());
-
-        mAdapterService.bleOnToOff();
-        syncHandler(AdapterState.BLE_TURN_OFF);
-        verifyStateChange(STATE_BLE_ON, STATE_BLE_TURNING_OFF, CONTEXT_SWITCH_MS);
-        assertThat(mAdapterService.getBluetoothGatt()).isNull();
+        onToOff(false);
 
         // Fetch Gatt message and never process it to simulate a timeout.
         dropNextMessage(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         dropNextMessage(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
 
         mLooper.moveTimeForward(120_000); // Skip time so the timeout fires
-        syncHandler(AdapterState.BLE_STOP_TIMEOUT);
+        syncHandler(AdapterState.BLE_STOPPED);
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
-        verifyStateChange(STATE_BLE_TURNING_OFF, STATE_OFF);
+        syncHandler(-1); // DiscoveryStateMachine
+        verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
 
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_OFF);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOff_onlyStartGattProfile() {
-        initTest();
-        mAdapterService.bringUpBle();
+        mAdapter.bringUpBle();
+        syncHandler(-2); // Init DiscoveryStateMachine
 
-        assertThat(mAdapterService.getBluetoothGatt()).isNotNull();
+        assertThat(mAdapter.getBluetoothGatt()).isNotNull();
 
         dropNextMessage(MESSAGE_PROFILE_SERVICE_REGISTERED);
         dropNextMessage(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
@@ -742,123 +686,102 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOn_onlyStartScanController() {
-        initTest();
-        mAdapterService.bringUpBle();
+        mAdapter.bringUpBle();
+        syncHandler(-2); // Init DiscoveryStateMachine
+        syncHandler(AdapterState.BLE_STARTED);
 
-        assertThat(mAdapterService.getBluetoothGatt()).isNull();
-        assertThat(mAdapterService.getBluetoothScan()).isNotNull();
+        assertThat(mAdapter.getBluetoothGatt()).isNull();
+        assertThat(mAdapter.getBluetoothScan()).isNotNull();
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     @EnableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOn_startAndStopScanController() {
-        initTest();
-        assertThat(mAdapterService.getBluetoothScan()).isNull();
-        assertThat(mAdapterService.getBluetoothGatt()).isNull();
+        assertThat(mAdapter.getBluetoothScan()).isNull();
+        assertThat(mAdapter.getBluetoothGatt()).isNull();
 
-        IBluetoothCallback callback = mock(IBluetoothCallback.class);
-        Binder binder = mock(Binder.class);
-        doReturn(binder).when(callback).asBinder();
-        mAdapterService.registerRemoteCallback(callback);
+        offToBleOn();
 
-        offToBleOn(
-                mLooper,
-                mMockGattService,
-                mAdapterService,
-                mMockContext,
-                mIBluetoothCallback,
-                mNativeInterface);
+        assertThat(mAdapter.getBluetoothScan()).isNotNull();
+        assertThat(mAdapter.getBluetoothGatt()).isNull();
 
-        assertThat(mAdapterService.getBluetoothScan()).isNotNull();
-        assertThat(mAdapterService.getBluetoothGatt()).isNull();
-
-        mAdapterService.bleOnToOff();
+        mAdapter.bleOnToOff();
         syncHandler(AdapterState.BLE_TURN_OFF);
-        verifyStateChange(callback, STATE_BLE_ON, STATE_BLE_TURNING_OFF);
 
         verify(mNativeInterface).disable();
-        mAdapterService.stateChangeCallback(AbstractionLayer.BT_STATE_OFF);
         syncHandler(AdapterState.BLE_STOPPED);
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
-        verifyStateChange(callback, STATE_BLE_TURNING_OFF, STATE_OFF);
+        syncHandler(-1); // DiscoveryStateMachine
+        verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
 
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_OFF);
-        mAdapterService.unregisterRemoteCallback(callback);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
-        assertThat(mAdapterService.getBluetoothScan()).isNull();
-        assertThat(mAdapterService.getBluetoothGatt()).isNull();
+        assertThat(mAdapter.getBluetoothScan()).isNull();
+        assertThat(mAdapter.getBluetoothGatt()).isNull();
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     @EnableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBrDr_whenOnlyStartScanDuringBleOnFlagIsOn_startAndStopScanController() {
-        initTest();
-        assertThat(mAdapterService.getBluetoothScan()).isNull();
-        assertThat(mAdapterService.getBluetoothGatt()).isNull();
+        assertThat(mAdapter.getBluetoothScan()).isNull();
+        assertThat(mAdapter.getBluetoothGatt()).isNull();
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
-        IBluetoothCallback callback = mock(IBluetoothCallback.class);
-        Binder binder = mock(Binder.class);
-        doReturn(binder).when(callback).asBinder();
-        mAdapterService.registerRemoteCallback(callback);
+        offToBleOn();
 
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_OFF);
+        assertThat(mAdapter.getBluetoothScan()).isNotNull();
+        assertThat(mAdapter.getBluetoothGatt()).isNull();
 
-        offToBleOn(
-                mLooper,
-                mMockGattService,
-                mAdapterService,
-                mMockContext,
-                mIBluetoothCallback,
-                mNativeInterface);
-
-        assertThat(mAdapterService.getBluetoothScan()).isNotNull();
-        assertThat(mAdapterService.getBluetoothGatt()).isNull();
-
-        mAdapterService.bleOnToOn();
-        TestUtils.syncHandler(mLooper, AdapterState.USER_TURN_ON);
-        verifyStateChange(callback, STATE_BLE_ON, STATE_TURNING_ON);
+        mAdapter.bleOnToOn(false);
+        syncHandler(AdapterState.USER_TURN_ON);
 
         // Start Mock PBAP, PAN, and GATT services
-        assertThat(mAdapterService.mSetProfileServiceStateCounter).isEqualTo(3);
-        List<ProfileService> services = List.of(mMockService1, mMockService2, mMockGattService);
+        assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(3);
+        List<ProfileService> services = List.of(mMockService1, mMockService2, mGattService);
 
         for (ProfileService service : services) {
-            mAdapterService.addProfile(service);
-            TestUtils.syncHandler(mLooper, MESSAGE_PROFILE_SERVICE_REGISTERED);
+            mAdapter.addProfile(service);
+            syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
         }
 
         for (ProfileService service : services) {
-            mAdapterService.onProfileServiceStateChanged(service, STATE_ON);
-            TestUtils.syncHandler(mLooper, MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+            mAdapter.onProfileServiceStateChanged(service, State.ON);
+            syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         }
 
-        TestUtils.syncHandler(mLooper, AdapterState.BREDR_STARTED);
-        verifyStateChange(callback, STATE_TURNING_ON, STATE_ON);
+        if (!Flags.adapterDispatchBredrStarted()) {
+            syncHandler(AdapterState.BREDR_STARTED);
+        }
+        verifyStateChange(State.TURNING_ON, State.ON);
 
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_ON);
+        assertThat(mAdapter.getState()).isEqualTo(State.ON);
 
-        mAdapterService.onToBleOn();
-        TestUtils.syncHandler(mLooper, AdapterState.USER_TURN_OFF);
-        verifyStateChange(callback, STATE_ON, STATE_TURNING_OFF);
+        mAdapter.onToBleOn();
+        syncHandler(AdapterState.USER_TURN_OFF);
 
         // Stop PBAP, PAN, and GATT services
-        assertThat(mAdapterService.mSetProfileServiceStateCounter).isEqualTo(6);
+        assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(6);
 
         for (ProfileService service : services) {
-            mAdapterService.onProfileServiceStateChanged(service, STATE_OFF);
-            TestUtils.syncHandler(mLooper, MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+            mAdapter.onProfileServiceStateChanged(service, State.OFF);
+            syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         }
 
-        TestUtils.syncHandler(mLooper, AdapterState.BREDR_STOPPED);
-        verifyStateChange(callback, STATE_TURNING_OFF, STATE_BLE_ON);
+        syncHandler(AdapterState.BREDR_STOPPED);
+        verifyStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
+        assertThat(mAdapter.getState()).isEqualTo(State.BLE_TURNING_OFF);
 
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_BLE_ON);
-
-        mAdapterService.unregisterRemoteCallback(callback);
+        syncHandler(AdapterState.BLE_STOPPED);
+        verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
+        // When reaching the OFF state, the cleanup is called that will destroy the state machine of
+        // the adapterService. Destroying state machine send a -1 event on the handler
+        syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
@@ -866,27 +789,19 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testProfileStartTimeout() {
-        initTest();
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_OFF);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
-        offToBleOn(
-                mLooper,
-                mMockGattService,
-                mAdapterService,
-                mMockContext,
-                mIBluetoothCallback,
-                mNativeInterface);
+        offToBleOn();
 
-        mAdapterService.bleOnToOn();
+        mAdapter.bleOnToOn(false);
         syncHandler(AdapterState.USER_TURN_ON);
-        verifyStateChange(STATE_BLE_ON, STATE_TURNING_ON);
-        assertThat(mAdapterService.mSetProfileServiceStateCounter).isEqualTo(2);
+        assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(2);
 
-        mAdapterService.addProfile(mMockService1);
+        mAdapter.addProfile(mMockService1);
         syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
-        mAdapterService.addProfile(mMockService2);
+        mAdapter.addProfile(mMockService2);
         syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
-        mAdapterService.onProfileServiceStateChanged(mMockService1, STATE_ON);
+        mAdapter.onProfileServiceStateChanged(mMockService1, State.ON);
         syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
 
         // Skip onProfileServiceStateChanged for mMockService2 to be in the test situation
@@ -894,16 +809,57 @@ public class AdapterServiceTest {
         mLooper.moveTimeForward(120_000); // Skip time so the timeout fires
         syncHandler(AdapterState.BREDR_START_TIMEOUT);
 
-        verifyStateChange(STATE_TURNING_ON, STATE_TURNING_OFF);
-        assertThat(mAdapterService.mSetProfileServiceStateCounter).isEqualTo(4);
+        verifyStateChange(State.TURNING_ON, State.TURNING_OFF);
+        assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(4);
 
-        mAdapterService.onProfileServiceStateChanged(mMockService1, STATE_OFF);
+        mAdapter.onProfileServiceStateChanged(mMockService1, State.OFF);
         syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         syncHandler(AdapterState.BREDR_STOPPED);
-        verifyStateChange(STATE_TURNING_OFF, STATE_BLE_ON);
 
-        // Ensure GATT is still running
-        assertThat(mAdapterService.getBluetoothGatt()).isNotNull();
+        verifyStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
+
+        syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+        syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
+
+        syncHandler(AdapterState.BLE_STOPPED);
+        // When reaching the OFF state, the cleanup is called that will destroy the state machine of
+        // the adapterService. Destroying state machine send a -1 event on the handler
+        syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
+
+        assertThat(mLooper.nextMessage()).isNull();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ADAPTER_DISPATCH_BREDR_STARTED)
+    public void profileStarted_afterTimeout_ShortcutsTimeout() {
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
+        offToBleOn();
+
+        mAdapter.bleOnToOn(false);
+        syncHandler(AdapterState.USER_TURN_ON);
+
+        List<ProfileService> services = listOfMockServices();
+        assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(services.size());
+
+        for (ProfileService service : services) {
+            mAdapter.addProfile(service);
+            syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
+        }
+
+        for (ProfileService service : services) {
+            mAdapter.onProfileServiceStateChanged(service, State.ON);
+        }
+
+        mLooper.moveTimeForward(120_000); // Skip time so BREDR_START_TIMEOUT is due in the queue
+
+        // Process all the profile state changed messages. The last one will trigger BREDR_STARTED.
+        for (int i = 0; i < services.size(); i++) {
+            syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+        }
+
+        verifyStateChange(State.TURNING_ON, State.ON);
+        assertThat(mAdapter.getState()).isEqualTo(State.ON);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
@@ -911,35 +867,33 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testProfileStopTimeout() {
-        initTest();
         doEnable(false);
 
-        mAdapterService.onToBleOn();
+        mAdapter.onToBleOn();
         syncHandler(AdapterState.USER_TURN_OFF);
-        verifyStateChange(STATE_ON, STATE_TURNING_OFF);
-        assertThat(mAdapterService.mSetProfileServiceStateCounter).isEqualTo(4);
+        assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(4);
 
-        mAdapterService.onProfileServiceStateChanged(mMockService1, STATE_OFF);
+        mAdapter.onProfileServiceStateChanged(mMockService1, State.OFF);
         syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
 
         // Skip onProfileServiceStateChanged for mMockService2 to be in the test situation
 
         mLooper.moveTimeForward(120_000); // Skip time so the timeout fires
         syncHandler(AdapterState.BREDR_STOP_TIMEOUT);
-        verifyStateChange(STATE_TURNING_OFF, STATE_BLE_TURNING_OFF);
+        verifyStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
 
         syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
 
-        // TODO(b/280518177): The only timeout to fire here should be the BREDR
-        mLooper.moveTimeForward(120_000); // Skip time so the timeout fires
-        syncHandler(AdapterState.BLE_STOP_TIMEOUT);
+        mLooper.moveTimeForward(120_000); // Skip time to see if any timeout would fire
+        syncHandler(AdapterState.BLE_STOPPED);
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
-        verifyStateChange(STATE_BLE_TURNING_OFF, STATE_OFF);
+        syncHandler(-1); // DiscoveryStateMachine
+        verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
 
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_OFF);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
@@ -950,70 +904,286 @@ public class AdapterServiceTest {
      */
     @Test
     public void testObfuscateBluetoothAddress_NullAddress() {
-        initTest();
-        assertThat(mAdapterService.obfuscateAddress(null)).isEmpty();
+        assertThat(mAdapter.obfuscateAddress(null)).isEmpty();
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     public void testAddressConsolidation() {
-        initTest();
-        doEnable(false); // Need BluetoothAdapter for mAdapterService.getRemoteDevice
-        RemoteDevices remoteDevices = mAdapterService.getRemoteDevices();
-        remoteDevices.addDeviceProperties(Utils.getBytesFromAddress((TEST_BT_ADDR_1)));
+        doEnable(false); // Need BluetoothAdapter for mAdapter.getRemoteDevice
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        remoteDevices.addDeviceProperties(Util.getBytesFromAddress((TEST_BT_ADDR_1)));
 
         // Trigger address consolidate callback
         remoteDevices.addressConsolidateCallback(
-                Utils.getBytesFromAddress(TEST_BT_ADDR_1),
-                Utils.getBytesFromAddress(TEST_BT_ADDR_2));
+                Util.getBytesFromAddress(TEST_BT_ADDR_1), Util.getBytesFromAddress(TEST_BT_ADDR_2));
 
         // Verify we can get correct identity address
-        String identityAddress = mAdapterService.getIdentityAddress(TEST_BT_ADDR_1);
+        String identityAddress = mAdapter.getIdentityAddress(TEST_BT_ADDR_1);
         assertThat(identityAddress).isEqualTo(TEST_BT_ADDR_2);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     public void testIdentityAddressType() {
-        initTest();
-        doEnable(false); // Need BluetoothAdapter for mAdapterService.getRemoteDevice
-        RemoteDevices remoteDevices = mAdapterService.getRemoteDevices();
-        remoteDevices.addDeviceProperties(Utils.getBytesFromAddress((TEST_BT_ADDR_1)));
+        doEnable(false); // Need BluetoothAdapter for mAdapter.getRemoteDevice
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        remoteDevices.addDeviceProperties(Util.getBytesFromAddress((TEST_BT_ADDR_1)));
 
         int identityAddressTypePublic = 0x00; // Should map to BluetoothDevice.ADDRESS_TYPE_PUBLIC
         int identityAddressTypeRandom = 0x01; // Should map to BluetoothDevice.ADDRESS_TYPE_RANDOM
 
         remoteDevices.leAddressAssociateCallback(
-                Utils.getBytesFromAddress(TEST_BT_ADDR_1),
-                Utils.getBytesFromAddress(TEST_BT_ADDR_2),
+                Util.getBytesFromAddress(TEST_BT_ADDR_1),
+                Util.getBytesFromAddress(TEST_BT_ADDR_2),
                 identityAddressTypePublic);
 
         BluetoothDevice.BluetoothAddress bluetoothAddress =
-                mAdapterService.getIdentityAddressWithType(TEST_BT_ADDR_1);
+                mAdapter.getIdentityAddressWithType(TEST_BT_ADDR_1);
         assertThat(bluetoothAddress.getAddress()).isEqualTo(TEST_BT_ADDR_2);
         assertThat(bluetoothAddress.getAddressType())
                 .isEqualTo(BluetoothDevice.ADDRESS_TYPE_PUBLIC);
 
         remoteDevices.leAddressAssociateCallback(
-                Utils.getBytesFromAddress(TEST_BT_ADDR_1),
-                Utils.getBytesFromAddress(TEST_BT_ADDR_2),
+                Util.getBytesFromAddress(TEST_BT_ADDR_1),
+                Util.getBytesFromAddress(TEST_BT_ADDR_2),
                 identityAddressTypeRandom);
 
-        bluetoothAddress = mAdapterService.getIdentityAddressWithType(TEST_BT_ADDR_1);
+        bluetoothAddress = mAdapter.getIdentityAddressWithType(TEST_BT_ADDR_1);
         assertThat(bluetoothAddress.getAddress()).isEqualTo(TEST_BT_ADDR_2);
         assertThat(bluetoothAddress.getAddressType())
                 .isEqualTo(BluetoothDevice.ADDRESS_TYPE_RANDOM);
     }
 
     @Test
-    public void testIdentityAddressNullIfUnknown() {
-        initTest();
-        doEnable(false); // Need BluetoothAdapter for mAdapterService.getRemoteDevice
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
+    public void testGetProfileConnectionPolicyDuringLeAudioSuppression() {
+        doEnable(false);
         BluetoothDevice device = getTestDevice(0);
 
-        assertThat(mAdapterService.getByteIdentityAddress(device)).isNull();
-        assertThat(mAdapterService.getIdentityAddress(device.getAddress())).isNull();
+        // 1. Mock LE Audio suppression state
+        // In this test environment, we can't easily put it into the private mStartedProfiles map.
+        // However, MockAdapterService overrides getLeAudioService() to return mTestLeAudio.
+        // The mTestLeAudio is passed in the constructor during setUp().
+        doReturn(true).when(mMockLeAudioService).isLeAudioSuppressed(device);
+
+        // 2. Set persistent storage to FORBIDDEN for A2DP
+        mAdapter.setProfileConnectionPolicy(
+                device, BluetoothProfile.A2DP, CONNECTION_POLICY_FORBIDDEN);
+
+        // 3. Verify Effective Policy (Runtime Interception)
+        // A2DP should be ALLOWED because LE Audio is suppressed (Fallback logic)
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.A2DP))
+                .isEqualTo(CONNECTION_POLICY_ALLOWED);
+
+        // LE_AUDIO should be FORBIDDEN because it is suppressed
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.LE_AUDIO))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+
+        // VOLUME_CONTROL (Related profile) should be FORBIDDEN
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.VOLUME_CONTROL))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
+    public void testGetProfileConnectionPolicy_SoftDisabled() {
+        BluetoothDevice device = getTestDevice(1);
+
+        // Mock LE Audio service to return soft-disabled
+        doReturn(true).when(mMockLeAudioService).isLeAudioSuppressed(device);
+
+        // Verify LE Audio related profiles return FORBIDDEN
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.LE_AUDIO))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(
+                        mAdapter.getProfileConnectionPolicy(
+                                device, BluetoothProfile.CSIP_SET_COORDINATOR))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(
+                        mAdapter.getProfileConnectionPolicy(
+                                device, BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.HAP_CLIENT))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.VOLUME_CONTROL))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+    }
+
+    @Test
+    public void testIdentityAddressNullIfUnknown() {
+        doEnable(false); // Need BluetoothAdapter for mAdapter.getRemoteDevice
+        BluetoothDevice device = getTestDevice(0);
+
+        assertThat(mAdapter.getByteIdentityAddress(device)).isNull();
+        assertThat(mAdapter.getIdentityAddress(device.getAddress())).isNull();
         assertThat(mLooper.nextMessage()).isNull();
+    }
+
+    @Test
+    public void getByteBrEdrAddress_withIdentityAddress_returnsIdentityAddress() {
+        doEnable(false); // Needed for getRemoteDevice to work
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        BluetoothDevice device = getTestDevice(0);
+        String identityAddressString = "0A:0B:0C:0D:0E:0F";
+        byte[] identityAddressBytes = Util.getBytesFromAddress(identityAddressString);
+
+        // Set up the identity address for the device
+        remoteDevices.addDeviceProperties(Util.getBytesFromAddress(device.getAddress()));
+        remoteDevices.leAddressAssociateCallback(
+                Util.getBytesFromAddress(device.getAddress()),
+                identityAddressBytes,
+                BluetoothDevice.ADDRESS_TYPE_PUBLIC);
+
+        // Call the method under test
+        byte[] result = mAdapter.getByteBrEdrAddress(device);
+
+        // Verify that the identity address is returned
+        assertThat(result).isEqualTo(identityAddressBytes);
+    }
+
+    @Test
+    public void getByteBrEdrAddress_withoutIdentityAddress_returnsDeviceAddress() {
+        doEnable(false); // Needed for getRemoteDevice to work
+        BluetoothDevice device = getTestDevice(0);
+        byte[] deviceAddressBytes = Util.getByteAddress(device);
+
+        // Ensure no identity address is set (this is the default state)
+        assertThat(mAdapter.getByteIdentityAddress(device)).isNull();
+
+        // Call the method under test
+        byte[] result = mAdapter.getByteBrEdrAddress(device);
+
+        // Verify that the device's own address is returned
+        assertThat(result).isEqualTo(deviceAddressBytes);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
+    public void deviceUuidsUpdated_inStateOn_broadcastsIntent() {
+        doEnable(false); // State will be STATE_ON
+
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
+
+        assertThat(mAdapter.mSendUuidsInternalCounter).isEqualTo(1);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_UUID),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice1));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
+    public void deviceUuidsUpdated_inStateOn_fails_broadcastsIntent() {
+        doEnable(false); // State will be STATE_ON
+
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, false);
+
+        assertThat(mAdapter.mSendUuidsInternalCounter).isEqualTo(0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_UUID),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice1));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
+    public void deviceUuidsUpdated_inStateBleOn_doesNotBroadcastIntent() {
+        offToBleOn(); // State will be STATE_BLE_ON
+
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
+
+        assertThat(mAdapter.mSendUuidsInternalCounter).isEqualTo(1);
+
+        verify(mContext, never()).sendBroadcast(any(), any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
+    public void deviceUuidsUpdated_inStateBleTurningOn_doesNotBroadcastIntent() {
+        mAdapter.offToBleOn();
+        syncHandler(0); // `init` need to be run first
+        if (isAdapterSuspendFeatureEnabled()) {
+            syncHandler(-2); // Init AdapterSuspendStateMachine
+        }
+        syncHandler(AdapterState.BLE_TURN_ON);
+
+        assertThat(mAdapter.getState()).isEqualTo(State.BLE_TURNING_ON);
+
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
+
+        assertThat(mAdapter.mSendUuidsInternalCounter).isEqualTo(1);
+
+        verify(mContext, never()).sendBroadcast(any(), any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
+    public void deviceUuidsUpdated_inStateTurningOn_doesNotBroadcastIntent() {
+        offToBleOn(); // State will be STATE_BLE_ON
+
+        mAdapter.bleOnToOn(false);
+        syncHandler(AdapterState.USER_TURN_ON);
+
+        assertThat(mAdapter.getState()).isEqualTo(State.TURNING_ON);
+
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
+
+        assertThat(mAdapter.mSendUuidsInternalCounter).isEqualTo(1);
+
+        verify(mContext, never()).sendBroadcast(any(), any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
+    public void deviceUuidsUpdated_inStateOff_dropsUpdate() {
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
+
+        assertThat(mAdapter.mSendUuidsInternalCounter).isEqualTo(0);
+
+        verify(mContext, never()).sendBroadcast(any(), any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
+    public void deviceUuidsUpdated_inStateTurningOff_dropsUpdate() {
+        doEnable(false); // State will be STATE_ON
+
+        mAdapter.onToBleOn();
+        syncHandler(AdapterState.USER_TURN_OFF);
+
+        assertThat(mAdapter.getState()).isEqualTo(State.TURNING_OFF);
+
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
+
+        assertThat(mAdapter.mSendUuidsInternalCounter).isEqualTo(0);
+
+        verify(mContext, never()).sendBroadcast(any(), any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
+    public void deviceUuidsUpdated_inStateBleTurningOff_dropsUpdate() {
+        offToBleOn(); // State will be STATE_BLE_ON
+
+        mAdapter.bleOnToOff();
+        syncHandler(AdapterState.BLE_TURN_OFF);
+
+        assertThat(mAdapter.getState()).isEqualTo(State.BLE_TURNING_OFF);
+
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
+
+        assertThat(mAdapter.mSendUuidsInternalCounter).isEqualTo(0);
+
+        verify(mContext, never()).sendBroadcast(any(), any(), any());
     }
 
     /**
@@ -1022,20 +1192,18 @@ public class AdapterServiceTest {
      */
     @Test
     public void testGetMetricId_NullAddress() {
-        initTest();
-        assertThat(mAdapterService.getMetricId(null)).isEqualTo(0);
+        assertThat(mAdapter.getMetricId(null)).isEqualTo(0);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     public void testDump_doesNotCrash() {
-        initTest();
         FileDescriptor fd = new FileDescriptor();
         PrintWriter writer = mock(PrintWriter.class);
 
-        mAdapterService.dump(fd, writer, new String[] {});
-        mAdapterService.dump(fd, writer, new String[] {"set-test-mode", "enabled"});
-        mAdapterService.dump(fd, writer, new String[] {"random", "arguments"});
+        mAdapter.dump(fd, writer, new String[] {});
+        mAdapter.dump(fd, writer, new String[] {"set-test-mode", "enabled"});
+        mAdapter.dump(fd, writer, new String[] {"random", "arguments"});
         assertThat(mLooper.nextMessage()).isNull();
     }
 
@@ -1052,9 +1220,10 @@ public class AdapterServiceTest {
         doReturn(returnOnGetConnectionStateLeAudio)
                 .when(mMockLeAudioService)
                 .getConnectionState(any());
-        doReturn(returnOnGetConnectionStateAdapter)
-                .when(mNativeInterface)
-                .getConnectionState(any());
+
+        for (BluetoothDevice device : devices) {
+            mAdapter.mConnectionStateOverlay.put(device, returnOnGetConnectionStateAdapter);
+        }
 
         doReturn(returnOnSetAutoActiveModeState)
                 .when(mMockLeAudioService)
@@ -1066,7 +1235,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_whenDeviceIsNotConnected_success() {
-        initTest();
         int groupId = 1;
         int getConnectionState_LeAudioService = STATE_CONNECTED;
         int getConnectionState_AdapterService =
@@ -1080,15 +1248,14 @@ public class AdapterServiceTest {
                         getConnectionState_LeAudioService,
                         getConnectionState_AdapterService);
 
-        mAdapterService.notifyDirectLeGattClientConnect(1, mDevice1);
+        mAdapter.notifyDirectLeGattClientConnect(1, mDevice1);
 
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
     }
 
     @Test
     public void testGattConnectionToLeAudioDevice_whenDeviceIsConnected_ignore() {
-        initTest();
         int groupId = 1;
         int getConnectionState_LeAudioService = STATE_CONNECTED;
         int getConnectionState_AdapterService =
@@ -1102,15 +1269,14 @@ public class AdapterServiceTest {
                         getConnectionState_LeAudioService,
                         getConnectionState_AdapterService);
 
-        mAdapterService.notifyDirectLeGattClientConnect(1, mDevice1);
+        mAdapter.notifyDirectLeGattClientConnect(1, mDevice1);
 
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode).isEmpty();
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 
     @Test
     public void testGattConnectionToLeAudioDevice_whenLeAudioIsNotAllowed_ignore() {
-        initTest();
         int groupId = 1;
         int getConnectionState_LeAudioService = STATE_DISCONNECTED;
         int getConnectionState_AdapterService =
@@ -1125,15 +1291,14 @@ public class AdapterServiceTest {
                         getConnectionState_AdapterService);
 
         doReturn(CONNECTION_POLICY_FORBIDDEN).when(mMockLeAudioService).getConnectionPolicy(any());
-        mAdapterService.notifyDirectLeGattClientConnect(1, mDevice1);
+        mAdapter.notifyDirectLeGattClientConnect(1, mDevice1);
 
         order.verify(mMockLeAudioService, never()).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode).isEmpty();
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 
     @Test
     public void testGattConnectionToLeAudioDevice_failedToConnect() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
 
@@ -1149,19 +1314,18 @@ public class AdapterServiceTest {
                         getConnectionState_LeAudioService,
                         getConnectionState_AdapterService);
 
-        mAdapterService.notifyDirectLeGattClientConnect(clientIf, mDevice1);
+        mAdapter.notifyDirectLeGattClientConnect(clientIf, mDevice1);
 
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
-        mAdapterService.notifyGattClientConnectFailed(clientIf, mDevice1);
+        mAdapter.notifyGattClientConnectFailed(clientIf, mDevice1);
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, true);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode).isEmpty();
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 
     @Test
     public void testGattConnectionToLeAudioDevice_triggerDisconnected() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
 
@@ -1176,20 +1340,19 @@ public class AdapterServiceTest {
                         getConnectionState_AdapterService);
         InOrder orderNative = inOrder(mNativeInterface);
 
-        mAdapterService.notifyDirectLeGattClientConnect(clientIf, mDevice1);
+        mAdapter.notifyDirectLeGattClientConnect(clientIf, mDevice1);
 
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
-        mAdapterService.notifyGattClientDisconnect(clientIf, mDevice1);
+        mAdapter.notifyGattClientDisconnect(clientIf, mDevice1);
         orderNative.verify(mNativeInterface, never()).disconnectAcl(any(), anyInt());
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, true);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode).isEmpty();
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 
     @Test
     public void testGattConnectionToLeAudioDevice_triggerDisconnecting() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
         int getConnectionState_LeAudioService = STATE_CONNECTED;
@@ -1206,20 +1369,19 @@ public class AdapterServiceTest {
 
         InOrder orderNative = inOrder(mNativeInterface);
 
-        mAdapterService.notifyDirectLeGattClientConnect(clientIf, mDevice1);
+        mAdapter.notifyDirectLeGattClientConnect(clientIf, mDevice1);
 
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
-        mAdapterService.notifyGattClientDisconnect(clientIf, mDevice1);
+        mAdapter.notifyGattClientDisconnect(clientIf, mDevice1);
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, true);
         orderNative.verify(mNativeInterface).disconnectAcl(any(), eq(TRANSPORT_LE));
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode).isEmpty();
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 
     @Test
     public void testGattConnectionToLeAudioDevice_connectingMultipleClients() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
         int clientIfTwo = 2;
@@ -1239,33 +1401,32 @@ public class AdapterServiceTest {
         InOrder orderNative = inOrder(mNativeInterface);
 
         // Connect first client to device
-        mAdapterService.notifyDirectLeGattClientConnect(clientIf, mDevice1);
+        mAdapter.notifyDirectLeGattClientConnect(clientIf, mDevice1);
 
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
         // Connect second client to device
-        mAdapterService.notifyDirectLeGattClientConnect(clientIfTwo, mDevice1);
+        mAdapter.notifyDirectLeGattClientConnect(clientIfTwo, mDevice1);
 
         order.verify(mMockLeAudioService, never()).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(2);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(2);
 
         // Disconnect first client to device
-        mAdapterService.notifyGattClientDisconnect(clientIf, mDevice1);
+        mAdapter.notifyGattClientDisconnect(clientIf, mDevice1);
         order.verify(mMockLeAudioService, never()).setAutoActiveModeState(groupId, true);
         orderNative.verify(mNativeInterface, never()).disconnectAcl(any(), anyInt());
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
         // Disconnect second client to device
-        mAdapterService.notifyGattClientDisconnect(clientIfTwo, mDevice1);
+        mAdapter.notifyGattClientDisconnect(clientIfTwo, mDevice1);
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, true);
-        orderNative.verify(mNativeInterface, times(1)).disconnectAcl(any(), eq(TRANSPORT_LE));
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode).isEmpty();
+        orderNative.verify(mNativeInterface).disconnectAcl(any(), eq(TRANSPORT_LE));
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 
     @Test
     public void testGattConnectionToLeAudioDevice_connectingMultipleDevicesInSameGroup() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
         int clientIfTwo = 2;
@@ -1285,34 +1446,33 @@ public class AdapterServiceTest {
         InOrder orderNative = inOrder(mNativeInterface);
 
         // Connecting device one
-        when(mMockLeAudioService.setAutoActiveModeState(groupId, false)).thenReturn(true);
-        mAdapterService.notifyDirectLeGattClientConnect(clientIf, mDevice1);
+        doReturn(true).when(mMockLeAudioService).setAutoActiveModeState(groupId, false);
+        mAdapter.notifyDirectLeGattClientConnect(clientIf, mDevice1);
 
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
         // Connecting device two
-        mAdapterService.notifyDirectLeGattClientConnect(clientIfTwo, mDevice2);
+        mAdapter.notifyDirectLeGattClientConnect(clientIfTwo, mDevice2);
 
         order.verify(mMockLeAudioService, never()).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(2);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(2);
 
         // Disconnect first device
-        mAdapterService.notifyGattClientDisconnect(clientIf, mDevice1);
+        mAdapter.notifyGattClientDisconnect(clientIf, mDevice1);
         order.verify(mMockLeAudioService, never()).setAutoActiveModeState(groupId, true);
         orderNative.verify(mNativeInterface, never()).disconnectAcl(any(), anyInt());
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
         // Disconnect second device
-        mAdapterService.notifyGattClientDisconnect(clientIfTwo, mDevice2);
+        mAdapter.notifyGattClientDisconnect(clientIfTwo, mDevice2);
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, true);
         orderNative.verify(mNativeInterface, times(2)).disconnectAcl(any(), eq(TRANSPORT_LE));
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode).isEmpty();
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 
     @Test
     public void testGattConnectionToLeAudioDevice_remoteSwitchesToActiveBeforeDisconnect() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
         int clientIfTwo = 2;
@@ -1332,100 +1492,38 @@ public class AdapterServiceTest {
         InOrder orderNative = inOrder(mNativeInterface);
 
         // Connecting device one
-        when(mMockLeAudioService.setAutoActiveModeState(groupId, false)).thenReturn(true);
-        mAdapterService.notifyDirectLeGattClientConnect(clientIf, mDevice1);
+        doReturn(true).when(mMockLeAudioService).setAutoActiveModeState(groupId, false);
+        mAdapter.notifyDirectLeGattClientConnect(clientIf, mDevice1);
 
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
         // Connecting device two
-        mAdapterService.notifyDirectLeGattClientConnect(clientIfTwo, mDevice2);
+        mAdapter.notifyDirectLeGattClientConnect(clientIfTwo, mDevice2);
 
         order.verify(mMockLeAudioService, never()).setAutoActiveModeState(groupId, false);
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(2);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(2);
 
         // Remote switches to Active
-        when(mMockLeAudioService.isAutoActiveModeEnabled(groupId)).thenReturn(true);
+        doReturn(true).when(mMockLeAudioService).isAutoActiveModeEnabled(groupId);
 
         // Disconnect first device
-        mAdapterService.notifyGattClientDisconnect(clientIf, mDevice1);
+        mAdapter.notifyGattClientDisconnect(clientIf, mDevice1);
         order.verify(mMockLeAudioService, never()).setAutoActiveModeState(groupId, true);
         orderNative.verify(mNativeInterface, never()).disconnectAcl(any(), anyInt());
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode.size()).isEqualTo(1);
 
         // Disconnect second device
-        mAdapterService.notifyGattClientDisconnect(clientIfTwo, mDevice2);
+        mAdapter.notifyGattClientDisconnect(clientIfTwo, mDevice2);
 
         // Verify devices will not be disconnected
         order.verify(mMockLeAudioService).setAutoActiveModeState(groupId, true);
         orderNative.verify(mNativeInterface, never()).disconnectAcl(any(), anyInt());
-        assertThat(mAdapterService.mLeGattClientsControllingAutoActiveMode).isEmpty();
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_REBOKE_PERMISSION_ON_UNBOND)
-    public void testRemovePermissionBondedToBonding() {
-        initTest();
-        SharedPreferences mockPreferences = mock(SharedPreferences.class);
-        SharedPreferences.Editor mockEditor = mock(SharedPreferences.Editor.class);
-
-        when(mMockContext.getSharedPreferences(anyString(), anyInt())).thenReturn(mockPreferences);
-        when(mockPreferences.edit()).thenReturn(mockEditor);
-
-        mAdapterService.handleBondStateChanged(
-                mDevice1, BluetoothDevice.BOND_BONDED, BluetoothDevice.BOND_BONDING);
-
-        verify(mockEditor, times(3)).remove(anyString());
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_ON_TO_BLE_ON_VIA_OFF)
-    public void onToBleOn_afterUpdatingSnoopLogValue_forceTurnOffBluetooth() {
-        initTest();
-        Optional<BluetoothProperties.snoop_log_mode_values> snoopSettingEmpty =
-                Optional.of(BluetoothProperties.snoop_log_mode_values.EMPTY);
-        ExtendedMockito.doReturn(snoopSettingEmpty)
-                .when(() -> BluetoothProperties.snoop_log_mode());
-
-        doEnable(false);
-
-        Optional<BluetoothProperties.snoop_log_mode_values> snoopSettingFull =
-                Optional.of(BluetoothProperties.snoop_log_mode_values.FULL);
-        ExtendedMockito.doReturn(snoopSettingFull).when(() -> BluetoothProperties.snoop_log_mode());
-
-        onToBleOn(
-                mLooper,
-                mAdapterService,
-                mMockContext,
-                mIBluetoothCallback,
-                false,
-                listOfMockServices());
-
-        // Do not call bleOnToOff().  The Adapter should turn itself off.
-        syncHandler(AdapterState.BLE_TURN_OFF);
-        verifyStateChange(STATE_BLE_ON, STATE_BLE_TURNING_OFF, CONTEXT_SWITCH_MS);
-
-        if (!Flags.onlyStartScanDuringBleOn()) {
-            syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED); // stop GATT
-            syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
-        }
-
-        verify(mNativeInterface).disable();
-
-        mAdapterService.stateChangeCallback(AbstractionLayer.BT_STATE_OFF);
-        syncHandler(AdapterState.BLE_STOPPED);
-        // When reaching the OFF state, the cleanup is called that will destroy the state machine of
-        // the adapterService. Destroying state machine send a -1 event on the handler
-        syncHandler(-1);
-
-        verifyStateChange(STATE_BLE_TURNING_OFF, STATE_OFF);
-        assertThat(mAdapterService.getState()).isEqualTo(STATE_OFF);
-        assertThat(mLooper.nextMessage()).isNull();
+        assertThat(mAdapter.mLeGattClientsControllingAutoActiveMode).isEmpty();
     }
 
     @Test
     public void testSuspendWithoutPendingSetScanRequest() {
-        initTest();
         InOrder order = inOrder(mNativeInterface);
         final int scanModeNone =
                 AdapterService.convertScanModeToHal(BluetoothAdapter.SCAN_MODE_NONE);
@@ -1435,23 +1533,22 @@ public class AdapterServiceTest {
         doReturn(true).when(mNativeInterface).setScanMode(anyInt());
 
         // When suspending, we should set the scan state to none.
-        mAdapterService.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE, "test");
+        mAdapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE, "test");
         order.verify(mNativeInterface).setScanMode(eq(scanModeConnectable));
-        mAdapterService.setSuspendState(true);
+        mAdapter.setSuspendState(true);
         order.verify(mNativeInterface).setScanMode(eq(scanModeNone));
 
         // Extraneous call to suspend won't trigger another setScanMode.
-        mAdapterService.setSuspendState(true);
+        mAdapter.setSuspendState(true);
         order.verify(mNativeInterface, never()).setScanMode(anyInt());
 
         // When resuming, we should restore the scan state.
-        mAdapterService.setSuspendState(false);
+        mAdapter.setSuspendState(false);
         order.verify(mNativeInterface).setScanMode(eq(scanModeConnectable));
     }
 
     @Test
     public void testSuspendWithPendingSetScanRequest() {
-        initTest();
         InOrder order = inOrder(mNativeInterface);
         final int scanModeNone =
                 AdapterService.convertScanModeToHal(BluetoothAdapter.SCAN_MODE_NONE);
@@ -1464,17 +1561,83 @@ public class AdapterServiceTest {
         doReturn(true).when(mNativeInterface).setScanMode(anyInt());
 
         // When suspending, we should set the scan state to none.
-        mAdapterService.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE, "test");
+        mAdapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE, "test");
         order.verify(mNativeInterface).setScanMode(eq(scanModeConnectable));
-        mAdapterService.setSuspendState(true);
+        mAdapter.setSuspendState(true);
         order.verify(mNativeInterface).setScanMode(eq(scanModeNone));
 
         // If during suspending process we receive a set scan request, we should not carry it out.
-        mAdapterService.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE, "test");
+        mAdapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE, "test");
         order.verify(mNativeInterface, never()).setScanMode(eq(scanModeDiscoverable));
 
         // The pending request shall be carried out during resume.
-        mAdapterService.setSuspendState(false);
+        mAdapter.setSuspendState(false);
         order.verify(mNativeInterface).setScanMode(eq(scanModeDiscoverable));
+    }
+
+    @Test
+    public void onDeviceDisconnected_reasonReported() throws RemoteException {
+        doEnable(false);
+
+        final int reason = BluetoothStatusCodes.ERROR_UNKNOWN;
+        final byte[] address = Util.getByteAddress(mDevice1);
+
+        mAdapter.getRemoteDevices()
+                .aclStateChangeCallback(
+                        0, // status
+                        address,
+                        mDevice1.getAddressType(),
+                        1, // BluetoothDevice.TRANSPORT_BR_EDR
+                        AbstractionLayer.BT_ACL_STATE_DISCONNECTED,
+                        reason,
+                        0 // handle
+                        );
+        mLooper.dispatchAll();
+
+        ArgumentCaptor<BluetoothDevice> deviceCaptor =
+                ArgumentCaptor.forClass(BluetoothDevice.class);
+        verify(mConnectionCallback).onDeviceDisconnected(deviceCaptor.capture(), eq(reason));
+        assertThat(deviceCaptor.getValue().getAddress()).isEqualTo(mDevice1.getAddress());
+    }
+
+    /**
+     * Test: Verify that on TV devices, {@link AdapterService#disconnectAllEnabledProfiles} calls
+     * {@link AdapterNativeInterface#disconnectAllAcls} directly.
+     */
+    @Test
+    public void disconnectAllEnabledProfiles_onTv_disconnectsAcl() {
+        doEnable(false);
+        doReturn(true).when(mMockPackageManager).hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+
+        final int reason = BluetoothStatusCodes.SUCCESS;
+        int result = mAdapter.disconnectAllEnabledProfiles(mDevice1, reason);
+
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS);
+        verify(mNativeInterface).disconnectAllAcls(eq(mDevice1));
+    }
+
+    /**
+     * Test: Verify that on non-TV devices, {@link AdapterService#disconnectAllEnabledProfiles} does
+     * not call {@link AdapterNativeInterface#disconnectAllAcls} directly.
+     */
+    @Test
+    public void disconnectAllEnabledProfiles_onNonTv_doesNotDisconnectAcl() {
+        doEnable(false);
+        doReturn(false).when(mMockPackageManager).hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+
+        final int reason = BluetoothStatusCodes.SUCCESS;
+        int result = mAdapter.disconnectAllEnabledProfiles(mDevice1, reason);
+
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS);
+        verify(mNativeInterface, never()).disconnectAllAcls(any(BluetoothDevice.class));
+    }
+
+    @SafeVarargs
+    private void verifyIntentSent(Matcher<Intent>... matchers) {
+        verify(mContext)
+                .sendBroadcast(
+                        org.mockito.hamcrest.MockitoHamcrest.argThat(AllOf.allOf(matchers)),
+                        any(),
+                        any());
     }
 }

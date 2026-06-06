@@ -44,6 +44,9 @@ cc_library_shared {
         "latest_android_hardware_bluetooth_audio_ndk_static",
         "latest_android_media_audio_common_types_ndk_static",
     ],
+    ldflags: [
+        "-Wl,-u,Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_initNative",
+    ],
     srcs: ["jni/**/*.cpp"],
     version_script: "libbluetooth_jni.map",
     header_libs: [
@@ -82,12 +85,14 @@ cc_library_shared {
         "libFraunhoferAAC",
         "libaconfig_storage_read_api_cc",
         "libbase",
-        "libbluetooth_core_rs",
-        "libbluetooth_core_rs_bridge",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
         "libbluetooth_metrics",
+        "libbluetooth_private_gatt_rs",
+        "libbluetooth_private_gatt_rs_bridge",
+        "libbluetooth_rs",
+        "libbluetooth_sysprop",
         "libbluetooth_types",
         "libbt-audio-asrc",
         "libbt-audio-hal-interface",
@@ -117,7 +122,6 @@ cc_library_shared {
         "libosi",
         "libperfetto_client_experimental",
         "libprotobuf-cpp-lite",
-        "libudrv-uipc",
         "libutils",
         "server_configurable_flags",
     ],
@@ -144,6 +148,7 @@ android_library {
         "bluetooth_lint_rules",
     ],
     manifest: "LibAndroidManifest.xml",
+    enable_ksp: true,
 
     srcs: [
         ":statslog-bluetooth-java-gen",
@@ -153,12 +158,14 @@ android_library {
         "src/**/*.java",
         "src/**/*.kt",
     ],
+
     proto: {
-        type: "lite",
+        type: "kotlin-lite",
     },
 
     libs: [
         "PlatformProperties",
+        "android.app.privatecompute.flags-aconfig-java-export",
         "bluetooth_constants-java",
         "bluetooth_flags_java_lib",
         "error_prone_annotations",
@@ -170,29 +177,38 @@ android_library {
         "framework-location.stubs.module_lib",
         "framework-media.stubs.module_lib",
         "framework-mediaprovider.stubs.module_lib",
+        "framework-nfc.stubs.module_lib",
         "framework-statsd.stubs.module_lib",
+        "framework-telecom.stubs.module_lib",
         "framework-tethering.stubs.module_lib",
         "framework-wifi.stubs.module_lib",
         "modules-utils-build",
     ],
     static_libs: [
+        "android.bluetooth.platform.flags-aconfig-java-export",
         "android.hardware.radio-V1.0-java",
         "android.hardware.radio.sap-V1-java",
         "android.media.audio-aconfig-exported-java",
         "android.os.flags-aconfig-java-export",
         "androidx.annotation_annotation",
         "androidx.core_core",
-        "androidx.lifecycle_lifecycle-livedata",
+        "androidx.datastore_datastore",
+        "androidx.datastore_datastore-core",
+        "androidx.datastore_datastore-preferences",
         "androidx.media_media",
         "androidx.room_room-runtime",
+        "bluetooth-common-kotlinutils",
         "bluetooth-proto-enums-java-gen",
         "bluetooth-protos-lite",
         "bluetooth.change-ids",
+        "bluetooth_beta_flags-java_lib",
         "com.android.obex",
         "com.android.sysprop.bluetooth",
         "com.android.vcard",
         "guava",
-        "libprotobuf-java-lite",
+        "kotlinx-coroutines-android",
+        "kotlinx-coroutines-core",
+        "libprotobuf-kotlin-lite",
         "mmslib",
         "modules-utils-backgroundthread",
         "modules-utils-bytesmatcher",
@@ -200,17 +216,13 @@ android_library {
         "net-utils-services-common",
         "networkstack-client",
         "sap-api-java-static",
+        "telephony_flags_core_java_exported_lib",
     ],
 
     plugins: [
+        // Needed for migration from legacy room database (annotation parsing)
         "androidx.room_room-compiler-plugin",
     ],
-
-    // Export schemas to the test directory so that we have an history
-    // to be able to test migrations
-    // The following path is absolute because a relative path doesn't work
-    // TODO(b/147596836): Refactor this
-    javacflags: ["-Aroom.schemaLocation=packages/modules/Bluetooth/android/app/tests/unit/src/com/android/bluetooth/btservice/storage/schemas"],
 
     lint: {
         baseline_filename: "lib-lint-baseline.xml",
@@ -220,6 +232,14 @@ android_library {
     apex_available: ["com.android.bt"],
     min_sdk_version: "36",
     sdk_version: "module_current",
+}
+
+// See go/preinstall-allowlists:
+// From Android 17, all preinstalled apps must specify which user types they are
+// to be preinstalled on in a preinstall allowlist.
+filegroup {
+    name: "preinstalled-packages-com.android.bluetooth.xml",
+    srcs: ["preinstalled-packages-com.android.bluetooth.xml"],
 }
 
 // Bluetooth APK
@@ -237,6 +257,7 @@ android_app {
     sdk_version: "module_current",
     updatable: true,
     jarjar_rules: ":bluetooth-jarjar-rules",
+    preinstall_allowlist: ":preinstalled-packages-com.android.bluetooth.xml",
     privapp_allowlist: ":privapp_allowlist_com.android.bluetooth.xml",
 
     jni_uses_platform_apis: true,
@@ -246,6 +267,8 @@ android_app {
         optimize: false,
         ignore_warnings: false,
         proguard_flags_files: ["proguard.flags"],
+        // Enable super-fast D8 compilation automatically on local developer 'eng' builds
+        d8_on_eng: true,
     },
 
     lint: {

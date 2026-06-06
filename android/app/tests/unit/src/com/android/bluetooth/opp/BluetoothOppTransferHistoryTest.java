@@ -38,11 +38,11 @@ import android.net.Uri;
 import android.view.MenuItem;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import com.google.common.base.Objects;
@@ -62,7 +62,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Test cases for {@link BluetoothOppTransferHistory} and {@link BluetoothOppTransferAdapter}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppTransferHistoryTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -72,7 +72,6 @@ public class BluetoothOppTransferHistoryTest {
     private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
 
     private List<BluetoothOppTestUtils.CursorMockData> mCursorMockDataList;
-
     private Intent mIntent;
 
     @Before

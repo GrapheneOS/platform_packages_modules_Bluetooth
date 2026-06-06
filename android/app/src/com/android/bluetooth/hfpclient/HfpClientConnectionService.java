@@ -19,25 +19,26 @@ package com.android.bluetooth.hfpclient;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
+import android.annotation.NonNull;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
-import android.bluetooth.BluetoothProfile;
 import android.content.ComponentName;
-import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
 import android.os.ParcelUuid;
+import android.telecom.Conference;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
 import android.telecom.ConnectionService;
+import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
-import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
-import com.android.bluetooth.pbapclient.PbapClientService;
+import com.android.bluetooth.call_audio.sink.ConferenceCall;
+import com.android.bluetooth.call_audio.sink.DirectCall;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -45,23 +46,25 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
+import java.util.UUID;
 
 public class HfpClientConnectionService extends ConnectionService {
     private static final String TAG = HfpClientConnectionService.class.getSimpleName();
 
-    public static final String HFP_SCHEME = "hfpc";
+    public static final String URI_SCHEME = "bt_calling";
+    private static final int TELECOM_CONNECTION_ASSOCIATION_SETTLE_TIME_MS = 150;
 
     private TelecomManager mTelecomManager;
+    private Handler mHandler = new Handler();
 
     private final HeadsetClientServiceInterface mServiceInterface =
             new HeadsetClientServiceInterface();
 
-    private final Map<BluetoothDevice, HfpClientDeviceBlock> mDeviceBlocks = new HashMap<>();
+    private final Map<BluetoothDevice, BluetoothCallingDevice> mDevices = new HashMap<>();
 
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
     // SINGLETON MANAGEMENT                                                                       //
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
 
     private static final Object INSTANCE_LOCK = new Object();
     private static HfpClientConnectionService sHfpClientConnectionService;
@@ -78,120 +81,12 @@ public class HfpClientConnectionService extends ConnectionService {
         }
     }
 
-    private void clearInstance() {
-        synchronized (INSTANCE_LOCK) {
-            if (sHfpClientConnectionService == this) {
-                setInstance(null);
-            }
-        }
-    }
-
-    // --------------------------------------------------------------------------------------------//
-    // MESSAGES FROM HEADSET CLIENT SERVICE                                                       //
-    // --------------------------------------------------------------------------------------------//
-
-    /** Send a device connection state changed event to this service */
-    public static void onConnectionStateChanged(
-            AdapterService adapterService, BluetoothDevice device, int newState, int oldState) {
-        HfpClientConnectionService service = getInstance();
-        if (service == null) {
-            Log.e(TAG, "onConnectionStateChanged: HFP Client Connection Service not started");
-            return;
-        }
-        service.onConnectionStateChangedInternal(adapterService, device, newState, oldState);
-    }
-
-    /** Send a device call state changed event to this service */
-    public static void onCallChanged(BluetoothDevice device, HfpClientCall call) {
-        HfpClientConnectionService service = getInstance();
-        if (service == null) {
-            Log.e(TAG, "onCallChanged: HFP Client Connection Service not started");
-            return;
-        }
-        service.onCallChangedInternal(device, call);
-    }
-
-    /** Send a device audio state changed event to this service */
-    public static void onAudioStateChanged(BluetoothDevice device, int newState, int oldState) {
-        HfpClientConnectionService service = getInstance();
-        if (service == null) {
-            Log.e(TAG, "onAudioStateChanged: HFP Client Connection Service not started");
-            return;
-        }
-        service.onAudioStateChangedInternal(device, newState, oldState);
-    }
-
-    // --------------------------------------------------------------------------------------------//
-    // HANDLE MESSAGES FROM HEADSET CLIENT SERVICE                                                //
-    // --------------------------------------------------------------------------------------------//
-
-    private void onConnectionStateChangedInternal(
-            AdapterService adapterService, BluetoothDevice device, int newState, int oldState) {
-        if (newState == STATE_CONNECTED) {
-            Log.d(TAG, "Established connection with " + device);
-
-            HfpClientDeviceBlock block = createBlockForDevice(device);
-            if (block == null) {
-                Log.w(TAG, "Block already exists for device= " + device + ", ignoring.");
-            }
-        } else if (newState == STATE_DISCONNECTED) {
-            Log.d(TAG, "Disconnecting from " + device);
-
-            // Disconnect any inflight calls from the connection service.
-            synchronized (HfpClientConnectionService.this) {
-                HfpClientDeviceBlock block = mDeviceBlocks.remove(device);
-                if (block == null) {
-                    Log.w(TAG, "Disconnect for device but no block, device=" + device);
-                    return;
-                }
-                block.cleanup();
-            }
-        }
-        adapterService
-                .getRemoteDevices()
-                .handleHeadsetClientConnectionStateChanged(device, oldState, newState);
-        adapterService.notifyProfileConnectionStateChangeToScan(
-                BluetoothProfile.HEADSET_CLIENT, oldState, newState);
-        final Optional<PbapClientService> pbapClientService;
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            pbapClientService = adapterService.getPbapClientService();
-        } else {
-            pbapClientService = Optional.ofNullable(PbapClientService.getPbapClientService());
-        }
-        pbapClientService.ifPresent(
-                pC -> pC.handleHeadsetClientConnectionStateChanged(device, oldState, newState));
-        adapterService.updateProfileConnectionAdapterProperties(
-                device, BluetoothProfile.HEADSET_CLIENT, newState, oldState);
-    }
-
-    private void onCallChangedInternal(BluetoothDevice device, HfpClientCall call) {
-        HfpClientDeviceBlock block = findBlockForDevice(device);
-        if (block == null) {
-            Log.w(TAG, "Call changed but no block for device=" + device);
-            return;
-        }
-
-        // If we are not connected, then when we actually do get connected the calls should be added
-        // (see ACTION_CONNECTION_STATE_CHANGED intent above).
-        block.handleCall(call);
-    }
-
-    private void onAudioStateChangedInternal(BluetoothDevice device, int newState, int oldState) {
-        HfpClientDeviceBlock block = findBlockForDevice(device);
-        if (block == null) {
-            Log.w(TAG, "Device audio state changed but no block for device=" + device);
-            return;
-        }
-        block.onAudioStateChange(newState, oldState);
-    }
-
-    // --------------------------------------------------------------------------------------------//
-    // SERVICE SETUP AND TEAR DOWN                                                                //
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
+    // SERVICE LIFECYCLE                                                                          //
+    // -------------------------------------------------------------------------------------------//
 
     @Override
     public void onCreate() {
-        super.onCreate();
         Log.d(TAG, "onCreate");
         mTelecomManager = getSystemService(TelecomManager.class);
         if (mTelecomManager != null) mTelecomManager.clearPhoneAccounts();
@@ -199,7 +94,7 @@ public class HfpClientConnectionService extends ConnectionService {
         List<BluetoothDevice> devices = mServiceInterface.getConnectedDevices();
         if (devices != null) {
             for (BluetoothDevice device : devices) {
-                createBlockForDevice(device);
+                createCallingDevice(device);
             }
         }
 
@@ -214,172 +109,451 @@ public class HfpClientConnectionService extends ConnectionService {
         // case the service crashes we may need to force clean.
         disconnectAll();
 
-        clearInstance();
+        setInstance(null);
     }
 
-    private synchronized void disconnectAll() {
-        for (Iterator<Map.Entry<BluetoothDevice, HfpClientDeviceBlock>> it =
-                        mDeviceBlocks.entrySet().iterator();
-                it.hasNext(); ) {
-            it.next().getValue().cleanup();
-            it.remove();
+    // -------------------------------------------------------------------------------------------//
+    // MESSAGES FROM HEADSET CLIENT SERVICE                                                       //
+    // -------------------------------------------------------------------------------------------//
+
+    /** Send a device connection state changed event to this service */
+    public static void onConnectionStateChanged(
+            BluetoothDevice device, int newState, int oldState) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    "onConnectionStateChanged("
+                            + ("device=" + device)
+                            + (", oldState=" + oldState)
+                            + (", newState=" + newState)
+                            + "): Service not available");
+            return;
+        }
+
+        Log.d(
+                TAG,
+                "onConnectionStateChanged("
+                        + ("device=" + device)
+                        + (", oldState=" + oldState)
+                        + (", newState=" + newState)
+                        + ")");
+
+        if (newState == STATE_CONNECTED) {
+            service.createCallingDevice(device);
+        } else if (newState == STATE_DISCONNECTED) {
+            service.removeCallingDevice(device);
         }
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        Log.d(TAG, "onStartCommand " + intent);
-        // In order to make sure that the service is sticky (recovers from errors when HFP
-        // connection is still active) and to stop it we need a special intent since stopService
-        // only recreates it.
-        if (intent != null
-                && intent.getBooleanExtra(HeadsetClientService.HFP_CLIENT_STOP_TAG, false)) {
-            // Stop the service.
-            stopSelf();
-            return 0;
+    /** Send a device call added event to this service */
+    public static void onCallAdded(BluetoothDevice device, DirectCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onCallAdded(device=" + device + ", call=" + call + "): ")
+                            + "Service not available");
+            return;
         }
-        return START_STICKY;
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCallAdded(device=" + device + ", call=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        if (call == null) {
+            Log.w(TAG, "onCallAdded(device=" + device + ", call=" + call + "): Call is null");
+            return;
+        }
+
+        Log.d(TAG, "onCallAdded(device=" + device + ", call=" + call + ")");
+
+        callingDevice.onCallAdded(call);
     }
 
-    // --------------------------------------------------------------------------------------------//
+    /** Send a device call removed event to this service */
+    public static void onCallRemoved(BluetoothDevice device, DirectCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onCallRemoved(device=" + device + ", call=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCallRemoved(device=" + device + ", call=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        if (call == null) {
+            Log.w(TAG, "onCallRemoved(device=" + device + ", call=" + call + "): Call is null");
+            return;
+        }
+
+        Log.d(TAG, "onCallRemoved(device=" + device + ", call=" + call + ")");
+
+        callingDevice.onCallRemoved(call);
+    }
+
+    /** Send a device call state changed event to this service */
+    public static void onCallChanged(BluetoothDevice device, DirectCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onCallChanged(device=" + device + ", call=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCallChanged(device=" + device + ", call=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        if (call == null) {
+            Log.w(TAG, "onCallChanged(device=" + device + ", call=" + call + "): Call is null");
+            return;
+        }
+
+        Log.d(TAG, "onCallChanged(device=" + device + ", call=" + call + ")");
+
+        callingDevice.onCallChanged(call);
+    }
+
+    /** Send a device conference call added event to this service */
+    public static void onConferenceCallAdded(BluetoothDevice device, ConferenceCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallAdded(device=" + device + ", conference=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallAdded(device=" + device + ", conference=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.d(TAG, "onConferenceCallAdded(device=" + device + ", conference=" + call + ")");
+
+        callingDevice.onConferenceCallAdded(call);
+    }
+
+    /** Send a device conference call removed event to this service */
+    public static void onConferenceCallRemoved(BluetoothDevice device, ConferenceCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallRemoved(device=" + device + ", conference=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallRemoved(device=" + device + ", conference=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.d(TAG, "onConferenceCallRemoved(device=" + device + ", conference=" + call + ")");
+
+        callingDevice.onConferenceCallRemoved(call);
+    }
+
+    /** Send a device conference call state changed event to this service */
+    public static void onConferenceCallChanged(BluetoothDevice device, ConferenceCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallChanged(device=" + device + ", conference=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallChanged(device=" + device + ", conference=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.d(TAG, "onConferenceCallChanged(device=" + device + ", conference=" + call + ")");
+
+        callingDevice.onConferenceCallChanged(call);
+    }
+
+    /** Send a device audio state changed event to this service */
+    public static void onAudioStateChanged(BluetoothDevice device, int newState, int oldState) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    "onAudioStateChanged("
+                            + ("device=" + device)
+                            + (", oldState=" + oldState)
+                            + (", newState=" + newState)
+                            + "): Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    "onAudioStateChanged("
+                            + ("device=" + device)
+                            + (", oldState=" + oldState)
+                            + (", newState=" + newState)
+                            + "): Device doesn't exist");
+            return;
+        }
+
+        Log.d(
+                TAG,
+                "onAudioStateChanged("
+                        + ("device=" + device)
+                        + (", oldState=" + oldState)
+                        + (", newState=" + newState)
+                        + ")");
+
+        callingDevice.onAudioStateChange(newState, oldState);
+    }
+
+    // -------------------------------------------------------------------------------------------//
     // TELECOM CONNECTION SERVICE FUNCTIONS                                                       //
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
 
-    // This method is called whenever there is a new incoming call (or right after BT connection).
+    // This method is called whenever there is a new incoming call
     @Override
     public Connection onCreateIncomingConnection(
-            PhoneAccountHandle connectionManagerAccount, ConnectionRequest request) {
-        Log.d(TAG, "onCreateIncomingConnection " + connectionManagerAccount + " req: " + request);
-
-        HfpClientDeviceBlock block = findBlockForHandle(connectionManagerAccount);
-        if (block == null) {
-            Log.w(TAG, "HfpClient does not support having a connection manager");
-            return null;
+            PhoneAccountHandle handle, ConnectionRequest request) {
+        BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        ParcelUuid parcelUuid =
+                request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
+        UUID uuid = (parcelUuid != null ? parcelUuid.getUuid() : null);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateIncomingConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Device doesn't exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
         }
 
-        // We should already have a connection by this time.
-        ParcelUuid callUuid =
-                request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
-        HfpClientConnection connection =
-                block.onCreateIncomingConnection((callUuid != null ? callUuid.getUuid() : null));
+        BluetoothConnection connection = callingDevice.onCreateIncomingConnection(uuid);
+        if (connection == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateIncomingConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Call does not exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
+        }
+
+        Log.d(
+                TAG,
+                ("onCreateIncomingConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                        + ("created connection=" + connection));
+
         return connection;
     }
 
-    // This method is called *only if* Dialer UI is used to place an outgoing call.
+    // This method is called *only if* our local device is used to place an outgoing call
     @Override
     public Connection onCreateOutgoingConnection(
-            PhoneAccountHandle connectionManagerAccount, ConnectionRequest request) {
-        Log.d(TAG, "onCreateOutgoingConnection " + connectionManagerAccount);
-        HfpClientDeviceBlock block = findBlockForHandle(connectionManagerAccount);
-        if (block == null) {
-            Log.w(TAG, "HfpClient does not support having a connection manager");
-            return null;
+            PhoneAccountHandle handle, ConnectionRequest request) {
+        BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        Uri address = request.getAddress();
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateOutgoingConnection(handle=" + handle + ", address=" + address + "): ")
+                            + "Device doesn't exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
         }
-        HfpClientConnection connection = block.onCreateOutgoingConnection(request.getAddress());
+
+        BluetoothConnection connection = callingDevice.onCreateOutgoingConnection(address);
+        if (connection == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateOutgoingConnection(handle=" + handle + ", address=" + address + "): ")
+                            + "Failed to place call");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
+        }
+
+        Log.d(
+                TAG,
+                ("onCreateOutgoingConnection(handle=" + handle + ", address=" + address + "): ")
+                        + ("created connection=" + connection));
+
         return connection;
     }
 
     // This method is called when:
-    // 1. Outgoing call created from the AG.
-    // 2. Call transfer from AG -> HF (on connection when existed call present).
+    // 1. An outgoing call is created from the remote device instead originating on this device
+    // 2. Existing calls are synchronized from the remote device upon connection establishment
     @Override
     public Connection onCreateUnknownConnection(
-            PhoneAccountHandle connectionManagerAccount, ConnectionRequest request) {
-        Log.d(TAG, "onCreateUnknownConnection " + connectionManagerAccount);
-        HfpClientDeviceBlock block = findBlockForHandle(connectionManagerAccount);
-        if (block == null) {
-            Log.w(TAG, "HfpClient does not support having a connection manager");
-            return null;
+            PhoneAccountHandle handle, ConnectionRequest request) {
+        BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        ParcelUuid parcelUuid =
+                request.getExtras().getParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
+        UUID uuid = (parcelUuid != null ? parcelUuid.getUuid() : null);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateUnknownConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Device doesn't exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
         }
 
-        // We should already have a connection by this time.
-        ParcelUuid callUuid =
-                request.getExtras().getParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
-        HfpClientConnection connection =
-                block.onCreateUnknownConnection((callUuid != null ? callUuid.getUuid() : null));
+        BluetoothConnection connection = callingDevice.onCreateUnknownConnection(uuid);
+        if (connection == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateUnknownConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Call does not exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
+        }
+
+        Log.d(
+                TAG,
+                ("onCreateUnknownConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                        + ("created connection=" + connection));
+
         return connection;
     }
 
     @Override
-    public void onConference(Connection connection1, Connection connection2) {
-        Log.d(TAG, "onConference " + connection1 + " " + connection2);
+    public void onConference(Connection conn1, Connection conn2) {
+        BluetoothDevice bd1 = ((BluetoothConnection) conn1).getDevice();
+        BluetoothDevice bd2 = ((BluetoothConnection) conn2).getDevice();
 
-        BluetoothDevice bd1 = ((HfpClientConnection) connection1).getDevice();
-        BluetoothDevice bd2 = ((HfpClientConnection) connection2).getDevice();
         // We can only conference two connections on same device
         if (!Objects.equals(bd1, bd2)) {
-            Log.e(
+            Log.w(
                     TAG,
-                    "Cannot conference calls from two different devices "
-                            + "bd1 "
-                            + bd1
-                            + " bd2 "
-                            + bd2
-                            + " conn1 "
-                            + connection1
-                            + "connection2 "
-                            + connection2);
+                    ("onConference(connection1=" + conn1 + ", connection2=" + conn2 + "): ")
+                            + "Cannot conference calls from two different devices"
+                            + (", device1=" + bd1)
+                            + (", device2=" + bd2));
             return;
         }
 
-        HfpClientDeviceBlock block = findBlockForDevice(bd1);
-        block.onConference(connection1, connection2);
+        BluetoothCallingDevice callingDevice = getCallingDevice(bd1);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onConference(connection1=" + conn1 + ", connection2=" + conn2 + "):")
+                            + "Conference changed but device doesn't exist, device="
+                            + bd1);
+            return;
+        }
+
+        Log.d(TAG, "onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
+
+        callingDevice.onConference(conn1, conn2);
     }
 
-    // --------------------------------------------------------------------------------------------//
+    /** Called when a connection is added. */
+    // NOTE: We would strongly prefer to use onCreateConnectionComplete (or really, not have to do
+    // this at all), but onCreateConnectionComplete doesn't support unknown connections. Telecom
+    // historically has had lifecycle and event race conditions with Connections, which can cause
+    // events and state changes on Connections and Conferences to be dropped or ignored if done at
+    // the wrong time. Telecom's documentation even indicates this. While they're solving many of
+    // the issues, they still have introduced callback functions to try to give ConnectionServices
+    // a signal to know the Connection is safe to use. These issues are particularly true for
+    // conference management, as adding a child too early causes that association to be forever
+    // missed. onCreateConnectionComplete is the *preferred* signal from Telecom that TelecomService
+    // recognizes a Connection/Call. onConnectionAdded on the other hand happens slightly before the
+    // Connection is completely safe. But, it supports unknown Connections. We post with a short
+    // delay in the device registry to get around this.
+    public void onConnectionAdded(@NonNull Connection connection) {
+        // TODO: remove this if Telecom can provide a onCreateConnectionComplete() callback for
+        // unknown calls.
+        // Note: the 150ms time is arbitrary.
+        mHandler.postDelayed(
+                () -> {
+                    BluetoothConnection btConnection = (BluetoothConnection) connection;
+                    BluetoothDevice device = btConnection.getDevice();
+                    BluetoothCallingDevice callingDevice = getCallingDevice(device);
+                    if (callingDevice == null) {
+                        Log.w(
+                                TAG,
+                                ("onConnectionAdded(connection=" + btConnection + "): ")
+                                        + "Device doesn't exist");
+                        return;
+                    }
+
+                    Log.i(TAG, "onConnectionAdded(connection= " + btConnection + ")");
+
+                    callingDevice.onConnectionAssociated(btConnection);
+                },
+                TELECOM_CONNECTION_ASSOCIATION_SETTLE_TIME_MS);
+    }
+
+    /** Called when a Conference is is created and fully associated with TelecomService. */
+    // NOTE: There is an onConferenceAdded(), like the above function for Connections. But, it has
+    // the same woes as onConnectionAdded() as far as being an indicator of safety goes. Conferences
+    // don't have types like calls, so we actually _can_ use the preferred Telecom function here.
+    public void onCreateConferenceComplete(@NonNull Conference conference) {
+        BluetoothConference btConference = (BluetoothConference) conference;
+        BluetoothDevice device = btConference.getDevice();
+        BluetoothCallingDevice callingDevice = getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateConferenceComplete(conference= " + btConference + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.i(TAG, "onCreateConferenceComplete(conference= " + btConference + ")");
+
+        callingDevice.onConferenceAssociated(btConference);
+    }
+
+    // -------------------------------------------------------------------------------------------//
     // DEVICE MANAGEMENT                                                                          //
-    // --------------------------------------------------------------------------------------------//
-
-    private BluetoothDevice getDevice(PhoneAccountHandle handle) {
-        PhoneAccount account = mTelecomManager.getPhoneAccount(handle);
-        if (account == null) {
-            return null;
-        }
-        String btAddr = account.getAddress().getSchemeSpecificPart();
-        BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
-        return adapter.getRemoteDevice(btAddr);
-    }
-
-    // Block management functions
-    synchronized HfpClientDeviceBlock createBlockForDevice(BluetoothDevice device) {
-        Log.d(TAG, "Creating block for device " + device);
-        if (mDeviceBlocks.containsKey(device)) {
-            Log.e(TAG, "Device already exists " + device + " blocks " + mDeviceBlocks);
-            return null;
-        }
-
-        HfpClientDeviceBlock block = new HfpClientDeviceBlock(device, this, mServiceInterface);
-        mDeviceBlocks.put(device, block);
-        return block;
-    }
-
-    synchronized HfpClientDeviceBlock findBlockForDevice(BluetoothDevice device) {
-        Log.d(TAG, "Finding block for device " + device + " blocks " + mDeviceBlocks);
-        return mDeviceBlocks.get(device);
-    }
-
-    synchronized HfpClientDeviceBlock findBlockForHandle(PhoneAccountHandle handle) {
-        BluetoothDevice device = getDevice(handle);
-        Log.d(TAG, "Finding block for handle " + handle + " device " + device);
-        return mDeviceBlocks.get(device);
-    }
+    // -------------------------------------------------------------------------------------------//
 
     PhoneAccount createAccount(BluetoothDevice device) {
-        Uri addr = Uri.fromParts(HfpClientConnectionService.HFP_SCHEME, device.getAddress(), null);
+        Uri addr = Uri.fromParts(HfpClientConnectionService.URI_SCHEME, device.getAddress(), null);
         PhoneAccountHandle handle =
                 new PhoneAccountHandle(
                         new ComponentName(this, HfpClientConnectionService.class),
                         device.getAddress());
 
-        int capabilities = PhoneAccount.CAPABILITY_CALL_PROVIDER;
-        if (getApplicationContext()
-                .getResources()
-                .getBoolean(
-                        com.android.bluetooth.R.bool
-                                .hfp_client_connection_service_support_emergency_call)) {
-            // Need to have an emergency call capability to place emergency call
-            capabilities |= PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS;
-        }
+        int capabilities =
+                PhoneAccount.CAPABILITY_CALL_PROVIDER
+                        | PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS;
 
         PhoneAccount account =
                 new PhoneAccount.Builder(handle, "HFP " + device.toString())
@@ -387,13 +561,77 @@ public class HfpClientConnectionService extends ConnectionService {
                         .setSupportedUriSchemes(Arrays.asList(PhoneAccount.SCHEME_TEL))
                         .setCapabilities(capabilities)
                         .build();
-        Log.d(TAG, "PhoneAccount: " + account);
+        Log.d(TAG, "createAccount(device=" + device + "): created account=" + account);
         return account;
     }
 
-    private Map<BluetoothDevice, HfpClientDeviceBlock> getDeviceBlocks() {
-        return mDeviceBlocks;
+    private BluetoothDevice getDevice(PhoneAccountHandle handle) {
+        PhoneAccount account = mTelecomManager.getPhoneAccount(handle);
+        if (account == null) {
+            Log.w(TAG, "getDevice(handle=" + handle + "): no account for handle");
+            return null;
+        }
+        String btAddr = account.getAddress().getSchemeSpecificPart();
+        BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
+        BluetoothDevice device = adapter.getRemoteDevice(btAddr);
+        Log.v(TAG, "getDevice(handle=" + handle + "): device=" + device);
+        return device;
     }
+
+    private Map<BluetoothDevice, BluetoothCallingDevice> getCallingDevices() {
+        return mDevices;
+    }
+
+    synchronized BluetoothCallingDevice getCallingDevice(BluetoothDevice device) {
+        Log.d(TAG, "getCallingDevice(device=" + device + ")");
+        return mDevices.get(device);
+    }
+
+    synchronized BluetoothCallingDevice getCallingDevice(PhoneAccountHandle handle) {
+        Log.d(TAG, "getCallingDevice(handle=" + handle + ")");
+        BluetoothDevice device = getDevice(handle);
+        return mDevices.get(device);
+    }
+
+    synchronized BluetoothCallingDevice createCallingDevice(BluetoothDevice device) {
+        if (mDevices.containsKey(device)) {
+            Log.w(TAG, "createCallingDevice(device=" + device + "): device already exists");
+            return null;
+        }
+
+        Log.d(TAG, "createCallingDevice(device=" + device + ")");
+
+        BluetoothCallingDevice callingDevice =
+                new BluetoothCallingDevice(device, this, mServiceInterface);
+        mDevices.put(device, callingDevice);
+        return callingDevice;
+    }
+
+    synchronized void removeCallingDevice(BluetoothDevice device) {
+        BluetoothCallingDevice callingDevice = mDevices.remove(device);
+        if (callingDevice == null) {
+            Log.w(TAG, "removeCallingDevice(device=" + device + "): Device doesn't exist");
+            return;
+        }
+
+        Log.d(TAG, "removeCallingDevice(device=" + device + ")");
+
+        callingDevice.cleanup();
+    }
+
+    private synchronized void disconnectAll() {
+        Log.d(TAG, "disconnectAll()");
+        for (Iterator<Map.Entry<BluetoothDevice, BluetoothCallingDevice>> it =
+                        mDevices.entrySet().iterator();
+                it.hasNext(); ) {
+            it.next().getValue().cleanup();
+            it.remove();
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------//
+    // UTILITIES AND DEBUG                                                                        //
+    // -------------------------------------------------------------------------------------------//
 
     /** Dump the state of the HfpClientConnectionService and internal objects */
     public static void dump(StringBuilder sb) {
@@ -404,8 +642,8 @@ public class HfpClientConnectionService extends ConnectionService {
             sb.append("    null");
         } else {
             sb.append("    Devices:\n");
-            for (HfpClientDeviceBlock block : instance.getDeviceBlocks().values()) {
-                sb.append("      ").append(block.toString()).append("\n");
+            for (BluetoothCallingDevice device : instance.getCallingDevices().values()) {
+                sb.append("      ").append(device.toString()).append("\n");
             }
         }
     }

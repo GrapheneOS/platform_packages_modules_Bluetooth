@@ -30,15 +30,15 @@
 #include <cstdint>
 #include <string>
 
-#include "avct_api.h"
 #include "avct_int.h"
 #include "device/include/device_iot_conf_defs.h"
 #include "device/include/device_iot_config.h"
 #include "include/macros.h"
 #include "internal_include/bt_target.h"
-#include "l2cap_types.h"
 #include "osi/include/allocator.h"
 #include "osi/include/fixed_queue.h"
+#include "stack/include/avct_api.h"
+#include "stack/include/l2cap_types.h"
 
 using namespace bluetooth;
 
@@ -251,7 +251,7 @@ void avct_bcb_event(tAVCT_BCB* p_bcb, uint8_t event, tAVCT_LCB_EVT* p_data) {
  * Description      This lookup function finds the lcb for a BD address.
  *
  *
- * Returns          pointer to the lcb, or NULL if none found.
+ * Returns          pointer to the lcb, or nullptr if none found.
  *
  ******************************************************************************/
 tAVCT_LCB* avct_lcb_by_bd(const RawAddress& bd_addr) {
@@ -267,7 +267,7 @@ tAVCT_LCB* avct_lcb_by_bd(const RawAddress& bd_addr) {
 
   if (i == AVCT_NUM_LINKS) {
     /* if no lcb found */
-    p_lcb = NULL;
+    p_lcb = nullptr;
 
     log::verbose("No lcb for addr:{}", bd_addr);
   }
@@ -281,7 +281,7 @@ tAVCT_LCB* avct_lcb_by_bd(const RawAddress& bd_addr) {
  * Description      Allocate a link control block.
  *
  *
- * Returns          pointer to the lcb, or NULL if none could be allocated.
+ * Returns          pointer to the lcb, or nullptr if none could be allocated.
  *
  ******************************************************************************/
 tAVCT_LCB* avct_lcb_alloc(const RawAddress& bd_addr) {
@@ -301,7 +301,7 @@ tAVCT_LCB* avct_lcb_alloc(const RawAddress& bd_addr) {
 
   if (i == AVCT_NUM_LINKS) {
     /* out of lcbs */
-    p_lcb = NULL;
+    p_lcb = nullptr;
     log::warn("Out of lcbs");
   }
   return p_lcb;
@@ -323,7 +323,7 @@ void avct_lcb_dealloc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
   // Check if the LCB is still referenced
 
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  for (size_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && p_ccb->p_lcb == p_lcb) {
       log::verbose("LCB in use; lcb index:{}", i);
       return;
@@ -334,7 +334,7 @@ void avct_lcb_dealloc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
 
   log::verbose("Freeing LCB");
   osi_free_and_reset((void**)&(p_lcb->p_rx_msg));
-  fixed_queue_free(p_lcb->tx_q, NULL);
+  fixed_queue_free(p_lcb->tx_q, nullptr);
   memset(p_lcb, 0, sizeof(tAVCT_LCB));
 }
 
@@ -345,7 +345,7 @@ void avct_lcb_dealloc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
  * Description      Find the LCB associated with the L2CAP LCID
  *
  *
- * Returns          pointer to the lcb, or NULL if none found.
+ * Returns          pointer to the lcb, or nullptr if none found.
  *
  ******************************************************************************/
 tAVCT_LCB* avct_lcb_by_lcid(uint16_t lcid) {
@@ -374,19 +374,17 @@ tAVCT_LCB* avct_lcb_by_lcid(uint16_t lcid) {
  * Description      See if any ccbs on this lcb have a particular pid.
  *
  *
- * Returns          Pointer to CCB if PID found, NULL otherwise.
+ * Returns          Pointer to CCB if PID found, nullptr otherwise.
  *
  ******************************************************************************/
 tAVCT_CCB* avct_lcb_has_pid(tAVCT_LCB* p_lcb, uint16_t pid) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
-
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb->cc.pid == pid)) {
       return p_ccb;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -401,10 +399,9 @@ tAVCT_CCB* avct_lcb_has_pid(tAVCT_LCB* p_lcb, uint16_t pid) {
  ******************************************************************************/
 bool avct_lcb_last_ccb(tAVCT_LCB* p_lcb, tAVCT_CCB* p_ccb_last) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
 
   log::warn("avct_lcb_last_ccb");
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     log::warn("index:{} allocated:{}, ", i, p_ccb->allocated);
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb != p_ccb_last)) {
       return false;

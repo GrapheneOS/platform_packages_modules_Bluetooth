@@ -18,7 +18,6 @@
 
 #pragma once
 
-#include <cstdbool>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -122,6 +121,14 @@ struct LeAudioCCallbacks {
 };
 
 /**
+ * Data path direction for the offload stream.
+ */
+enum SwoffDirection : uint8_t {
+  INPUT = 0,   // Host to Controller (TX)
+  OUTPUT = 1,  // Controller to Host (RX)
+};
+
+/**
  * Setup an input PCM audio stream transported on one or more CIS/BIS Isochronous
  * streams, as specified by the `num_iso_streams` entries of the `iso_streams` table.
  * When not NULL, the `handle` returned shall be passed of the first parameter
@@ -131,9 +138,9 @@ struct LeAudioCCallbacks {
  * latency until the input PCM reaches the air.
  * In case of error, a NULL value is returned.
  */
-void *swoff_leaudio_setup(const IsoStream iso_streams[], size_t num_iso_streams,
-                          const AudioConfig *audio, unsigned anchor_delay_us,
-                          const LeAudioCCallbacks *callbacks);
+void* swoff_leaudio_setup(const IsoStream iso_streams[], size_t num_iso_streams,
+                          const AudioConfig* audio, unsigned anchor_delay_us,
+                          const LeAudioCCallbacks* callbacks, SwoffDirection direction);
 
 /**
  * Free a non NULL `handle` returned by `swoff_leaudio_setup()`.
@@ -155,6 +162,14 @@ void swoff_leaudio_drop(void *handle);
  */
 size_t swoff_leaudio_write(void *handle, const void *data, size_t len);
 
+/**
+ * Read a chunk of output PCM stream (decoded from ISO).
+ *
+ * This function blocks until there is enough data in the output FIFO,
+ * or returns less than `len` if the stream is stopped.
+ */
+size_t swoff_leaudio_read(void* handle, void* data, size_t len);
+
 }  // extern "C"
 
 class LeAudioCallbacks {
@@ -166,15 +181,17 @@ public:
 
 class LeAudioStream {
 public:
-  LeAudioStream(const std::vector<IsoStream> iso_streams, const AudioConfig &audio_config,
-                std::shared_ptr<LeAudioCallbacks> callbacks, unsigned anchor_delay_us = 30000) {
+  LeAudioStream(const std::vector<IsoStream>& iso_streams, const AudioConfig& audio_config,
+                std::shared_ptr<LeAudioCallbacks> callbacks, SwoffDirection direction,
+                unsigned anchor_delay_us = 30000)
+      : callbacks_ref_(std::move(callbacks)) {
     LeAudioCCallbacks callbacks_c{
-            .handle = callbacks.get(),
-            .start = [](void *instance) { static_cast<LeAudioCallbacks *>(instance)->start(); },
-            .stop = [](void *instance) { static_cast<LeAudioCallbacks *>(instance)->stop(); },
+            .handle = callbacks_ref_.get(),
+            .start = [](void* instance) { static_cast<LeAudioCallbacks*>(instance)->start(); },
+            .stop = [](void* instance) { static_cast<LeAudioCallbacks*>(instance)->stop(); },
     };
     handle_ = swoff_leaudio_setup(iso_streams.data(), iso_streams.size(), &audio_config,
-                                  anchor_delay_us, &callbacks_c);
+                                  anchor_delay_us, &callbacks_c, direction);
     if (!handle_) {
       abort();
     }
@@ -187,8 +204,11 @@ public:
 
   size_t write(const void *data, size_t len) { return swoff_leaudio_write(handle_, data, len); }
 
+  size_t read(void* data, size_t len) { return swoff_leaudio_read(handle_, data, len); }
+
 private:
   void *handle_;
+  std::shared_ptr<LeAudioCallbacks> callbacks_ref_;
 };
 
 }  // namespace aidl::android::hardware::bluetooth::audio::swoff

@@ -42,6 +42,8 @@ void DumpsysNeighbor(int /* fd */) { inc_func_call_count(__func__); }
 
 void shim::Acl::Dump(int /* fd */) const { inc_func_call_count(__func__); }
 
+struct shim::Acl::impl {};
+
 shim::Acl::Acl(os::Handler* /* handler */, const acl_interface_t& acl_interface)
     : acl_interface_(acl_interface) {
   inc_func_call_count(__func__);
@@ -59,9 +61,8 @@ void shim::Acl::on_incoming_acl_credits(uint16_t /* handle */, uint16_t /* credi
 
 using HciHandle = uint16_t;
 
-struct shim::Acl::impl {};
-
-void shim::Acl::CreateClassicConnection(const hci::Address& /* address */) {
+void shim::Acl::CreateClassicConnection(const hci::Address& /* address */,
+                                        uint16_t /* clock_offset */) {
   inc_func_call_count(__func__);
 }
 
@@ -96,7 +97,8 @@ void shim::Acl::OnLeLinkDisconnected(HciHandle /* handle */, hci::ErrorCode /* r
 }
 
 void shim::Acl::OnConnectSuccess(
-        std::unique_ptr<hci::acl_manager::ClassicAclConnection> /* connection */) {
+        std::unique_ptr<hci::acl_manager::ClassicAclConnection> /* connection */,
+        hci::Role /* role */) {
   inc_func_call_count(__func__);
 }
 

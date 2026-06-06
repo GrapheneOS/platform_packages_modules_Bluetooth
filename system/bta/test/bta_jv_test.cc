@@ -22,15 +22,21 @@
 
 #include "bta/jv/bta_jv_int.h"
 #include "bta_jv_api.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
+#include "stack/include/port_api.h"
 #include "stack/include/sdp_status.h"
+#include "stack/mock/mock_stack_sdp_legacy_api.h"
 #include "test/common/mock_functions.h"
-#include "test/fake/fake_osi.h"
-#include "test/mock/mock_stack_sdp_legacy_api.h"
+
+extern std::function<int(uint16_t, uint8_t, bool, uint16_t, const RawAddress&, uint8_t*,
+                         tPORT_MGMT_CALLBACK*, uint16_t, RfcommCfgInfo)>
+        RFCOMM_CreateConnectionWithSecurity_Fn;
+extern std::function<int(uint8_t, uint16_t*)> PORT_GetSecurityMask_Fn;
 
 namespace {
-const RawAddress kRawAddress = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
-const RawAddress kRawAddress2 = RawAddress({0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc});
+const RawAddress kRawAddress = RawAddress("11:22:33:44:55:66");
+const RawAddress kRawAddress2 = RawAddress("77:88:99:aa:bb:cc");
 const bluetooth::Uuid kUuid = bluetooth::Uuid::From16Bit(0x1234);
 const bluetooth::Uuid kUuid2 = bluetooth::Uuid::From16Bit(0x789a);
 
@@ -50,58 +56,43 @@ class FakeSdp {
 public:
   FakeSdp() {
     test::mock::stack_sdp_legacy::api_ = {
-            .service = {
-                    .SDP_InitDiscoveryDb = [](tSDP_DISCOVERY_DB*, uint32_t, uint16_t,
-                                              const bluetooth::Uuid*, uint16_t,
-                                              const uint16_t*) -> bool { return true; },
-                    .SDP_CancelServiceSearch = nullptr,
-                    .SDP_ServiceSearchRequest = nullptr,
-                    .SDP_ServiceSearchAttributeRequest = nullptr,
-                    .SDP_ServiceSearchAttributeRequest2 =
-                            [](const RawAddress& /* p_bd_addr */, tSDP_DISCOVERY_DB* /* p_db */,
-                               base::RepeatingCallback<tSDP_DISC_CMPL_CB> /* complete_callback */) {
-                              return true;
-                            },
-            },
-            .db =
-                    {
-                            .SDP_FindServiceInDb = nullptr,
-                            .SDP_FindServiceUUIDInDb = [](const tSDP_DISCOVERY_DB* /* p_db */,
-                                                          const bluetooth::Uuid& /* uuid */,
-                                                          tSDP_DISC_REC* /* p_start_rec */)
-                                    -> tSDP_DISC_REC* { return nullptr; },
-                            .SDP_FindServiceInDb_128bit = nullptr,
+            .SDP_InitDiscoveryDb = [](tSDP_DISCOVERY_DB*, uint32_t, uint16_t,
+                                      const bluetooth::Uuid*, uint16_t,
+                                      const uint16_t*) -> bool { return true; },
+            .SDP_CancelServiceSearch = nullptr,
+            .SDP_ServiceSearchRequest = nullptr,
+            .SDP_ServiceSearchAttributeRequest = nullptr,
+            .SDP_ServiceSearchAttributeRequest2 =
+                    [](const RawAddress& /* p_bd_addr */, tSDP_DISCOVERY_DB* /* p_db */,
+                       base::RepeatingCallback<tSDP_DISC_CMPL_CB> /* complete_callback */) {
+                      return true;
                     },
-            .record =
-                    {
-                            .SDP_FindAttributeInRec = nullptr,
-                            .SDP_FindServiceUUIDInRec_128bit = nullptr,
-                            .SDP_FindProtocolListElemInRec =
-                                    [](const tSDP_DISC_REC* /* p_rec */, uint16_t /* layer_uuid */,
-                                       tSDP_PROTOCOL_ELEM* /* p_elem */) -> bool { return false; },
-                            .SDP_FindProfileVersionInRec = nullptr,
-                            .SDP_FindServiceUUIDInRec = nullptr,
-                    },
-            .handle =
-                    {
-                            .SDP_CreateRecord = nullptr,
-                            .SDP_DeleteRecord = nullptr,
-                            .SDP_AddAttribute = nullptr,
-                            .SDP_AddSequence = nullptr,
-                            .SDP_AddUuidSequence = nullptr,
-                            .SDP_AddProtocolList = nullptr,
-                            .SDP_AddAdditionProtoLists = nullptr,
-                            .SDP_AddProfileDescriptorList = nullptr,
-                            .SDP_AddLanguageBaseAttrIDList = nullptr,
-                            .SDP_AddServiceClassIdList = nullptr,
-                    },
-            .device_id =
-                    {
-                            .SDP_SetLocalDiRecord = nullptr,
-                            .SDP_DiDiscover = nullptr,
-                            .SDP_GetNumDiRecords = nullptr,
-                            .SDP_GetDiRecord = nullptr,
-                    },
+            .SDP_FindServiceInDb = nullptr,
+            .SDP_FindServiceUUIDInDb =
+                    [](const tSDP_DISCOVERY_DB* /* p_db */, const bluetooth::Uuid& /* uuid */,
+                       tSDP_DISC_REC* /* p_start_rec */) -> tSDP_DISC_REC* { return nullptr; },
+            .SDP_FindServiceInDb_128bit = nullptr,
+            .SDP_FindAttributeInRec = nullptr,
+            .SDP_FindServiceUUIDInRec_128bit = nullptr,
+            .SDP_FindProtocolListElemInRec =
+                    [](const tSDP_DISC_REC* /* p_rec */, uint16_t /* layer_uuid */,
+                       tSDP_PROTOCOL_ELEM* /* p_elem */) -> bool { return false; },
+            .SDP_FindProfileVersionInRec = nullptr,
+            .SDP_FindServiceUUIDInRec = nullptr,
+            .SDP_CreateRecord = nullptr,
+            .SDP_DeleteRecord = nullptr,
+            .SDP_AddAttribute = nullptr,
+            .SDP_AddSequence = nullptr,
+            .SDP_AddUuidSequence = nullptr,
+            .SDP_AddProtocolList = nullptr,
+            .SDP_AddAdditionProtoLists = nullptr,
+            .SDP_AddProfileDescriptorList = nullptr,
+            .SDP_AddLanguageBaseAttrIDList = nullptr,
+            .SDP_AddServiceClassIdList = nullptr,
+            .SDP_SetLocalDiRecord = nullptr,
+            .SDP_DiDiscover = nullptr,
+            .SDP_GetNumDiRecords = nullptr,
+            .SDP_GetDiRecord = nullptr,
     };
   }
 
@@ -176,11 +167,11 @@ TEST_F(BtaJvTest, bta_jv_start_discovery_cback__with_callback_success_with_recor
           .remote_bd_addr = RawAddress::kAny,
   };
 
-  test::mock::stack_sdp_legacy::api_.db.SDP_FindServiceUUIDInDb =
+  test::mock::stack_sdp_legacy::api_.SDP_FindServiceUUIDInDb =
           [](const tSDP_DISCOVERY_DB* /* p_db */, const bluetooth::Uuid& /* uuid */,
              tSDP_DISC_REC* /* p_start_rec */) -> tSDP_DISC_REC* { return &sdp_disc_rec; };
 
-  test::mock::stack_sdp_legacy::api_.record.SDP_FindProtocolListElemInRec =
+  test::mock::stack_sdp_legacy::api_.SDP_FindProtocolListElemInRec =
           [](const tSDP_DISC_REC* /* p_rec */, uint16_t /* layer_uuid */,
              tSDP_PROTOCOL_ELEM* p_elem) -> bool {
     p_elem->params[0] = (uint16_t)kScn;
@@ -261,7 +252,7 @@ TEST_F(BtaJvTest, bta_jv_start_discovery__idle_failed_to_start) {
   };
   uint16_t num_uuid = (uint16_t)(sizeof(uuid_list) / sizeof(uuid_list[0]));
 
-  test::mock::stack_sdp_legacy::api_.service.SDP_ServiceSearchAttributeRequest2 =
+  test::mock::stack_sdp_legacy::api_.SDP_ServiceSearchAttributeRequest2 =
           [](const RawAddress& /* p_bd_addr */, tSDP_DISCOVERY_DB* /* p_db */,
              base::RepeatingCallback<tSDP_DISC_CMPL_CB> /* complete_callback */) { return false; };
 
@@ -321,4 +312,71 @@ TEST_F(BtaJvTest, bta_jv_start_discovery__already_active) {
   ASSERT_EQ(true, bta_jv_cb.sdp_cb.sdp_active);
   ASSERT_EQ(kRawAddress, bta_jv_cb.sdp_cb.bd_addr);
   ASSERT_EQ(kUuid, bta_jv_cb.sdp_cb.uuid);
+}
+
+TEST_F(BtaJvTest, bta_jv_rfcomm_start_server__persist_cfg) {
+  uint8_t local_scn = 1;
+  uint8_t max_session = 2;
+  uint32_t rfcomm_slot_id = 0x1234;
+  RfcommCfgInfo cfg = {.init_credit_present = true, .init_credit = 10};
+  uint32_t app_uid = 5678;
+
+  tPORT_MGMT_CALLBACK* captured_mgmt_cb = nullptr;
+  uint8_t server_handle = 10;
+
+  RFCOMM_CreateConnectionWithSecurity_Fn =
+          [&](uint16_t /* uuid */, uint8_t scn, bool is_server, uint16_t /* mtu */,
+              const RawAddress& /* bd_addr */, uint8_t* p_handle,
+              tPORT_MGMT_CALLBACK* p_mgmt_callback, uint16_t /* sec_mask */, RfcommCfgInfo cfg_in) {
+            EXPECT_EQ(scn, local_scn);
+            EXPECT_TRUE(is_server);
+            EXPECT_EQ(cfg_in.init_credit_present, cfg.init_credit_present);
+            EXPECT_EQ(cfg_in.init_credit, cfg.init_credit);
+            *p_handle = server_handle;
+            captured_mgmt_cb = p_mgmt_callback;
+            return PORT_SUCCESS;
+          };
+
+  PORT_GetSecurityMask_Fn = [](uint8_t /* handle */, uint16_t* sec_mask) {
+    *sec_mask = 0;
+    return PORT_SUCCESS;
+  };
+
+  bta_jv_rfcomm_start_server(
+          0, local_scn, max_session,
+          [](tBTA_JV_EVT event, tBTA_JV* p_data, uint32_t /* id */) {
+            if (event == BTA_JV_RFCOMM_START_EVT) {
+              EXPECT_EQ(p_data->rfc_start.status, tBTA_JV_STATUS::SUCCESS);
+            }
+            return (uint32_t)0;
+          },
+          rfcomm_slot_id, cfg, app_uid);
+
+  ASSERT_NE(captured_mgmt_cb, nullptr);
+
+  // Now simulate a connection opened to trigger bta_jv_add_rfc_port
+  bool second_call_happened = false;
+  uint8_t next_handle = 11;
+  RFCOMM_CreateConnectionWithSecurity_Fn = [&](uint16_t /* uuid */, uint8_t scn, bool is_server,
+                                               uint16_t /* mtu */, const RawAddress& /* bd_addr */,
+                                               uint8_t* p_handle,
+                                               tPORT_MGMT_CALLBACK* /* p_mgmt_callback */,
+                                               uint16_t /* sec_mask */, RfcommCfgInfo cfg_in) {
+    EXPECT_EQ(scn, local_scn);
+    EXPECT_TRUE(is_server);
+    // THIS IS THE KEY CHECK: it should use the persisted cfg
+    EXPECT_EQ(cfg_in.init_credit_present, cfg.init_credit_present);
+    EXPECT_EQ(cfg_in.init_credit, cfg.init_credit);
+    *p_handle = next_handle;
+    second_call_happened = true;
+    return PORT_SUCCESS;
+  };
+
+  captured_mgmt_cb(PORT_SUCCESS, server_handle);
+
+  EXPECT_TRUE(second_call_happened);
+
+  // Cleanup
+  RFCOMM_CreateConnectionWithSecurity_Fn = {};
+  PORT_GetSecurityMask_Fn = {};
 }

@@ -22,7 +22,7 @@
 
 #include "bta/hf_client/bta_hf_client_int.h"
 #include "bta/include/bta_hf_client_api.h"
-#include "test/fake/fake_osi.h"
+#include "osi/fake/fake_osi.h"
 
 class BtaHfClientAddRecordTest : public ::testing::Test {
 protected:

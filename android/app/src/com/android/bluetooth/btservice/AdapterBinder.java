@@ -19,23 +19,21 @@ package com.android.bluetooth.btservice;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.Manifest.permission.DUMP;
 
-import static com.android.bluetooth.Utils.callerIsSystemOrActiveOrManagedUser;
+import static com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser;
 
 import android.annotation.RequiresPermission;
 import android.bluetooth.IAdapter;
 import android.bluetooth.IBluetoothCallback;
-import android.os.Process;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.Util;
 
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.PrintWriter;
 
 class AdapterBinder extends IAdapter.Stub {
-    private static final String TAG = Utils.BT_PREFIX + AdapterBinder.class.getSimpleName();
+    private static final String TAG = Util.BT_PREFIX + AdapterBinder.class.getSimpleName();
 
     private final AdapterService mService;
 
@@ -68,13 +66,8 @@ class AdapterBinder extends IAdapter.Stub {
 
         final Runnable killAction =
                 () -> {
-                    if (Flags.killInsteadOfExit()) {
-                        Log.i(TAG, "killBluetoothProcess: Calling killProcess(myPid())");
-                        Process.killProcess(Process.myPid());
-                    } else {
-                        Log.i(TAG, "killBluetoothProcess: Calling System.exit");
-                        System.exit(0);
-                    }
+                    Log.i(TAG, "killBluetoothProcess: Calling System.exit");
+                    System.exit(0);
                 };
 
         // Post on the main handler to let the cleanup complete before calling exit
@@ -87,31 +80,26 @@ class AdapterBinder extends IAdapter.Stub {
             Log.e(TAG, "killBluetoothProcess: Interrupted while waiting for kill");
         }
 
-        // Bluetooth cannot be killed on the main thread; it is in a deadLock.
+        // Bluetooth cannot be killed on the main thread; it is in a deadlock.
         // Trying to recover by killing the Bluetooth from the binder thread.
         // This is bad :(
-        final var killType = Flags.killInsteadOfExit() ? "Process.killProcess" : "System.exit";
-        Log.wtf(
-                TAG,
-                "Failed to kill Bluetooth via "
-                        + killType
-                        + " using its main thread. Trying from binder");
+        Log.wtf(TAG, "killBluetoothProcess: Deadlock on main thread. Trying from binder");
         killAction.run();
     }
 
     @Override
-    public void offToBleOn(boolean quietMode, String hciInstanceName) {
-        Log.v(TAG, "offToBleOn(" + quietMode + ", " + hciInstanceName + " )");
+    public void offToBleOn() {
+        Log.v(TAG, "offToBleOn()");
         AdapterService service = getServiceAndEnforcePrivileged();
         if (service == null || !callerIsSystemOrActiveOrManagedUser(service, TAG, "offToBleOn")) {
             return;
         }
-        service.offToBleOn(quietMode, hciInstanceName);
+        service.offToBleOn();
     }
 
     @Override
     public void onToBleOn() {
-        Log.v(TAG, "onToBleOn");
+        Log.v(TAG, "onToBleOn()");
         AdapterService service = getServiceAndEnforcePrivileged();
         if (service == null || !callerIsSystemOrActiveOrManagedUser(service, TAG, "onToBleOn")) {
             return;
@@ -142,13 +130,13 @@ class AdapterBinder extends IAdapter.Stub {
     }
 
     @Override
-    public void bleOnToOn() {
-        Log.v(TAG, "bleOnToOn()");
+    public void bleOnToOn(boolean quietMode) {
+        Log.v(TAG, "bleOnToOn(" + quietMode + ")");
         AdapterService service = getServiceAndEnforcePrivileged();
         if (service == null || !callerIsSystemOrActiveOrManagedUser(service, TAG, "bleOnToOn")) {
             return;
         }
-        service.bleOnToOn();
+        service.bleOnToOn(quietMode);
     }
 
     @Override
@@ -162,13 +150,13 @@ class AdapterBinder extends IAdapter.Stub {
     }
 
     @Override
-    public void unregAllGattClient() {
-        Log.v(TAG, "unregAllGattClient()");
+    public void setName(String name) {
+        Log.v(TAG, "setName(" + name + ")");
         AdapterService service = getServiceAndEnforcePrivileged();
         if (service == null) {
             return;
         }
-        service.unregAllGattClient();
+        service.getHandler().post(() -> service.setName(name));
     }
 
     @Override

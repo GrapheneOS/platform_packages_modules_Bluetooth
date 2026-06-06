@@ -21,10 +21,10 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.obex.PasswordAuthentication;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -35,14 +35,13 @@ import org.mockito.Mock;
 
 /** Test cases for {@link BluetoothPbapAuthenticator}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapAuthenticatorTest {
-
-    private BluetoothPbapAuthenticator mAuthenticator;
-
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock PbapStateMachine mMockPbapStateMachine;
+
+    private BluetoothPbapAuthenticator mAuthenticator;
 
     @Before
     public void setUp() throws Exception {

@@ -16,7 +16,7 @@
 
 #include "set_browsed_player.h"
 
-#include <base/sys_byteorder.h>
+#include <bit>
 
 #include "internal_include/bt_trace.h"
 
@@ -65,9 +65,9 @@ bool SetBrowsedPlayerResponseBuilder::Serialize(const std::shared_ptr<::bluetoot
   if (status_ != Status::NO_ERROR) {
     return true;
   }
-  AddPayloadOctets2(pkt, base::ByteSwap(uid_counter_));
-  AddPayloadOctets4(pkt, base::ByteSwap(num_items_in_folder_));
-  AddPayloadOctets2(pkt, base::ByteSwap((uint16_t)0x006a));  // UTF-8
+  AddPayloadOctets2(pkt, std::byteswap(uid_counter_));
+  AddPayloadOctets4(pkt, std::byteswap(num_items_in_folder_));
+  AddPayloadOctets2(pkt, std::byteswap((uint16_t)0x006a));  // UTF-8
   AddPayloadOctets1(pkt, folder_depth_);
 
   // Skip adding the folder name if the folder depth is 0
@@ -75,7 +75,7 @@ bool SetBrowsedPlayerResponseBuilder::Serialize(const std::shared_ptr<::bluetoot
     return true;
   }
   uint16_t folder_name_len = folder_name_.size();
-  AddPayloadOctets2(pkt, base::ByteSwap(folder_name_len));
+  AddPayloadOctets2(pkt, std::byteswap(folder_name_len));
   for (auto it = folder_name_.begin(); it != folder_name_.end(); it++) {
     AddPayloadOctets1(pkt, *it);
   }

@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Leyfir forriti að fá aðgang að BluetoothShare-stjórnun og nota hana til að flytja skrár."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Setja aðgang Bluetooth-tækis á hvítan lista."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Leyfir forritinu að setja Bluetooth-tæki tímabundið á hvítan lista og gera því þannig kleift að senda skrár í þetta tæki án staðfestingar frá notanda."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Leyfa öryggisafritun um Bluetooth-útsendingu."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Leyfir Bluetooth-forritinu að taka við útsendingum til að virkja öryggisafritun stillingagagna"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Óþekkt tæki"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Óþekkt"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Opna"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Hreinsa af lista"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Hreinsa"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Í spilun"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetooth-hljóð"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Í spilun"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Forritstákn"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Bluetooth-hljóð aftengt"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetooth-hljóð"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"Ekki er hægt að flytja skrár sem eru stærri en 4 GB"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Tengjast við Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Kveikt á Bluetooth í flugstillingu"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Búið er að kveikja aftur á Bluetooth"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Þú getur breytt þessu hvenær sem er í stillingum"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Staða Bluetooth breyttist sjálfkrafa"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g>-hljóðstreymi í boði"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE-hljóð"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Tengdu LE-hljóðtæki til að byrja að hlusta"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Hlustaðu á <xliff:g id="STREAM_NAME">%1$s</xliff:g>-hljóðstreymi í <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Opna tiltæk hljóðstreymi"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Veldu hljóðstreymi til að hlusta á í <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Tengja"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Ekki tókst að tengjast <xliff:g id="STREAM_NAME">%1$s</xliff:g>-hljóðstreymi í <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Hljóðstreymi rofnaði vegna lítils sendistyrks"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"Nálægt"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Óþekktur straumur"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"tæki"</string>
 </resources>

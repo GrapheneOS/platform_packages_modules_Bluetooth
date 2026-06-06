@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"อนุญาตให้แอปพลิเคชันเข้าถึงและใช้ตัวจัดการ BluetoothShare เพื่อถ่ายโอนไฟล์"</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"รายการที่อนุญาตการเข้าถึงอุปกรณ์บลูทูธ"</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"อนุญาตให้แอปบันทึกอุปกรณ์บลูทูธในรายการที่อนุญาตเป็นการชั่วคราว ซึ่งจะทำให้อุปกรณ์ดังกล่าวสามารถส่งไฟล์มายังอุปกรณ์นี้ได้โดยไม่ต้องยืนยันผู้ใช้"</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"อนุญาตการประกาศการสำรองข้อมูลผ่านบลูทูธ"</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"อนุญาตให้แอปบลูทูธยอมรับการประกาศเพื่อทริกเกอร์การสำรองข้อมูลการตั้งค่า"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"บลูทูธ"</string>
     <string name="unknown_device" msgid="2317679521750821654">"อุปกรณ์ที่ไม่รู้จัก"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"ไม่รู้จัก"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"เปิด"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"ล้างจากรายการ"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"ล้าง"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"กำลังเล่น"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetooth Audio"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"กำลังเล่น"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"ไอคอนแอปพลิเคชัน"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"ยกเลิกการเชื่อมต่อ Bluetooth Audio แล้ว"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetooth Audio"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"โอนไฟล์ที่มีขนาดใหญ่กว่า 4 GB ไม่ได้"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"เชื่อมต่อบลูทูธ"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"บลูทูธเปิดอยู่ในโหมดบนเครื่องบิน"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"เปิดบลูทูธใหม่แล้ว"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"คุณเปลี่ยนตัวเลือกนี้ได้ทุกเมื่อในการตั้งค่า"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"การเปลี่ยนสถานะ \"อัตโนมัติ\" ของบลูทูธ"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"สตรีมเสียง <xliff:g id="STREAM_NAME">%1$s</xliff:g> รายการพร้อมใช้งาน"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"เชื่อมต่ออุปกรณ์ LE Audio เพื่อเริ่มฟัง"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"ฟังสตรีมเสียง <xliff:g id="STREAM_NAME">%1$s</xliff:g> ใน <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"เปิดสตรีมเสียงที่พร้อมใช้งาน"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"เลือกสตรีมเสียงเพื่อฟังใน <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"เชื่อมต่อ"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"เชื่อมต่อกับสตรีมเสียง <xliff:g id="STREAM_NAME">%1$s</xliff:g> ใน <xliff:g id="DEVICE_NAME">%2$s</xliff:g> ไม่สำเร็จ"</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"สตรีมเสียงถูกตัดเนื่องจากความแรงของสัญญาณต่ำ"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"ใกล้เคียง"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"สตรีมที่ไม่รู้จัก"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"อุปกรณ์"</string>
 </resources>

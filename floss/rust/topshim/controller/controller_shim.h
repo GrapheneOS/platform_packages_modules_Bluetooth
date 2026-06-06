@@ -33,7 +33,6 @@ public:
   ControllerIntf() : controller_(shim::GetController()) {}
   ~ControllerIntf();
 
-  RawAddress read_local_addr() const;
   uint64_t get_ble_supported_states() const;
   uint64_t get_ble_local_supported_features() const;
 

@@ -25,9 +25,9 @@ import static org.mockito.Mockito.doReturn;
 import android.bluetooth.BluetoothAssignedNumbers;
 import android.bluetooth.BluetoothDevice;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -38,7 +38,7 @@ import org.mockito.Mock;
 
 /** Test cases for {@link VendorCommandResponseProcessor}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class VendorCommandResponseProcessorTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

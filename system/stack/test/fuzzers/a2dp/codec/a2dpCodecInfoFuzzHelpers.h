@@ -24,7 +24,7 @@
 
 #include <vector>
 
-#include "a2dp_codec_api.h"
+#include "stack/include/a2dp_codec_api.h"
 #include "stack/test/fuzzers/common/commonFuzzHelpers.h"
 
 // Keep a vector of any allocated codec_info objects.
@@ -42,7 +42,8 @@ void callArbitraryCodecInfoFunction(
   uint8_t* codec_info = getArbitraryVectorElement(fdp, a2dp_codec_info_vect, false);
 
   // Most functions require a valid codec_info
-  if (codec_info || function_id == 0 || function_id == 25 || function_id == 26) {
+  if (codec_info || function_id == 0 || function_id == 1 || function_id == 22 ||
+      function_id == 23) {
     // Call the function we've chosen
     ops_vector[function_id](fdp, codec_info);
   }

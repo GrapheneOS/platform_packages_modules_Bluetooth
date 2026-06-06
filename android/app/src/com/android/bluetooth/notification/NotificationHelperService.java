@@ -34,8 +34,7 @@ import android.util.Log;
 import android.util.Pair;
 
 import com.android.bluetooth.R;
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.Util;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.messages.SystemMessageProto.SystemMessage;
 
@@ -54,7 +53,9 @@ public class NotificationHelperService extends Service {
     private static final String APM_BT_NOTIFICATION_DUE_TO_MEDIA =
             "apm_bt_notification_due_to_media";
     private static final String APM_BT_ENABLED_NOTIFICATION = "apm_bt_enabled_notification";
-    private static final String AUTO_ON_BT_ENABLED_NOTIFICATION = "auto_on_bt_enabled_notification";
+
+    @VisibleForTesting
+    static final String AUTO_ON_BT_ENABLED_NOTIFICATION = "auto_on_bt_enabled_notification";
 
     @VisibleForTesting static final String NOTIFICATION_TAG = "com.android.bluetooth";
     private static final String NOTIFICATION_CHANNEL = "notification_toggle_channel";
@@ -100,7 +101,7 @@ public class NotificationHelperService extends Service {
                                     R.string.bluetooth_stays_on_title,
                                     R.string.bluetooth_stays_on_message_due_to_media));
 
-    // Keep a constructor for Android framework
+    // Keep a public constructor for Android framework
     public NotificationHelperService() {}
 
     @VisibleForTesting
@@ -136,19 +137,9 @@ public class NotificationHelperService extends Service {
         NotificationManager notificationManager =
                 requireNonNull(getSystemService(NotificationManager.class));
         String tag = NOTIFICATION_TAG + "/" + notificationReason;
-        if (Flags.watchDeviceOverrideAirplaneMode()) {
-            for (StatusBarNotification notification :
-                    notificationManager.getActiveNotifications()) {
-                if (notification.getId() == SystemMessage.ID.NOTE_BT_APM_NOTIFICATION_VALUE) {
-                    notificationManager.cancel(notification.getTag(), notification.getId());
-                }
-            }
-        } else {
-            for (StatusBarNotification notification :
-                    notificationManager.getActiveNotifications()) {
-                if (tag.equals(notification.getTag())) {
-                    notificationManager.cancel(tag, notification.getId());
-                }
+        for (StatusBarNotification notification : notificationManager.getActiveNotifications()) {
+            if (notification.getId() == SystemMessage.ID.NOTE_BT_APM_NOTIFICATION_VALUE) {
+                notificationManager.cancel(notification.getTag(), notification.getId());
             }
         }
 
@@ -179,7 +170,7 @@ public class NotificationHelperService extends Service {
                             PendingIntent.FLAG_UPDATE_CURRENT,
                             new Intent("android.settings.BLUETOOTH_DASHBOARD_SETTINGS"),
                             PendingIntent.FLAG_IMMUTABLE));
-        } else if (Flags.watchDeviceOverrideAirplaneMode() && !Utils.isWatch(this)) {
+        } else if (!Util.isWatch(this)) {
             // Do not display url link on watch, as they cannot show webpage
             String helpLinkUrl = getString(R.string.config_apmLearnMoreLink);
             builder.setContentIntent(

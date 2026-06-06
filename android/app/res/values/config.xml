@@ -21,6 +21,8 @@
          of the location permissions. -->
     <bool name="strict_location_check">true</bool>
 
+    <!-- Default connection parameter is going to be deprecated in config.xml.
+         Please use system properties instead. -->
     <!-- Specifies the min/max connection interval parameters for high priority,
          balanced and low power GATT configurations. These values are in
          multiples of 1.25ms. -->
@@ -87,14 +89,8 @@
     <!-- If true, device requests audio focus and start avrcp updates on source start or play -->
     <bool name="a2dp_sink_automatically_request_audio_focus">false</bool>
 
-    <!-- For enabling the AVRCP Controller Cover Artwork feature -->
-    <bool name="avrcp_controller_enable_cover_art">true</bool>
-
     <!-- For enabling browsed cover art with the AVRCP Controller Cover Artwork feature -->
     <bool name="avrcp_controller_cover_art_browsed_images">false</bool>
-
-    <!-- For supporting emergency call through the hfp client connection service  -->
-    <bool name="hfp_client_connection_service_support_emergency_call">true</bool>
 
     <!-- Enabling autoconnect over pan -->
     <bool name="config_bluetooth_pan_enable_autoconnect">false</bool>
@@ -108,12 +104,11 @@
          should have priorities in the interval [1, 999999], and each priority
          value should be unique. -->
     <integer name="a2dp_source_codec_priority_sbc">1001</integer>
+    <integer name="a2dp_source_codec_priority_opus">1501</integer>
     <integer name="a2dp_source_codec_priority_aac">2001</integer>
     <integer name="a2dp_source_codec_priority_aptx">3001</integer>
     <integer name="a2dp_source_codec_priority_aptx_hd">4001</integer>
     <integer name="a2dp_source_codec_priority_ldac">5001</integer>
-    <integer name="a2dp_source_codec_priority_lc3">6001</integer>
-    <integer name="a2dp_source_codec_priority_opus">7001</integer>
 
     <!-- Package that is responsible for user interaction on pairing request,
          success or cancel.
@@ -133,11 +128,6 @@
 
     <!-- Package that is providing the exposure notification service -->
     <string name="exposure_notification_package">com.google.android.gms</string>
-
-    <!-- Package of fastpair service -->
-    <string name="peripheral_link_package">com.google.android.gms</string>
-    <!-- Service name of fastpair-->
-    <string name="peripheral_link_service">.nearby.discovery.service.DiscoveryService</string>
 
     <!-- Max number of Bluetooth tethering connections allowed. If this is
          updated config_tether_dhcp_range has to be updated appropriately. -->

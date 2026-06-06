@@ -21,7 +21,6 @@
 #include <bluetooth/log.h>
 
 #include "client_interface_hidl.h"
-#include "osi/include/properties.h"
 
 #define AUDIO_STREAM_OUTPUT_BUFFER_SZ (28 * 512)
 

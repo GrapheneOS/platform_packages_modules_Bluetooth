@@ -26,11 +26,11 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/types/uuid.h>
+#include <com_android_bluetooth_flags.h>
 #include <string.h>
 
 #include "gatt_int.h"
 #include "hardware/bt_gatt_types.h"
-#include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
 #include "stack/arbiter/acl_arbiter.h"
 #include "stack/eatt/eatt.h"
@@ -586,7 +586,7 @@ static void gatt_process_prep_write_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, uint
 
   tGATT_VALUE value = {
           .conn_id = p_clcb->conn_id,
-          .auth_req = GATT_AUTH_REQ_NONE,
+          .auth_req = tGATT_AUTH_REQ::NONE,
   };
 
   log::verbose("value resp op_code = {} len = {}", gatt_dbg_op_name(op_code), len);
@@ -729,7 +729,7 @@ static void gatt_process_notification(tGATT_TCB& tcb, uint16_t cid, uint8_t op_c
 
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->in_use && p_reg->app_cb.p_cmpl_cb) {
-      conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->gatt_if);
+      conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->app_id);
       (*p_reg->app_cb.p_cmpl_cb)(conn_id, event, encrypt_status, &gatt_cl_complete);
     }
   }
@@ -770,7 +770,7 @@ static void gatt_process_notification(tGATT_TCB& tcb, uint16_t cid, uint8_t op_c
 
     for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
       if (p_reg->in_use && p_reg->app_cb.p_cmpl_cb) {
-        conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->gatt_if);
+        conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->app_id);
         (*p_reg->app_cb.p_cmpl_cb)(conn_id, event, encrypt_status, &gatt_cl_complete);
       }
     }
@@ -896,22 +896,6 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
       p_clcb->s_handle = handle;
 
       if (p_clcb->counter == (payload_size - 4)) {
-        /* IOP: Some devices can't handle Read Blob request. Apps for such devices send their MTU
-         * preference with the connect request. Expectation is that the stack would exchange MTU
-         * immediately on connection and thereby avoid using Read Blob request.
-         * However, the stack does not support exchanging MTU immediately on connection at present.
-         * As a workaround, GATT client instead just avoids sending Read Blob request when certain
-         * conditions are met. */
-        tGATT_TCB* p_tcb = p_clcb->p_tcb;
-        if (p_tcb->transport == BT_TRANSPORT_LE && p_tcb->att_lcid == L2CAP_ATT_CID &&
-            p_tcb->app_mtu_pref > GATT_DEF_BLE_MTU_SIZE &&
-            p_tcb->payload_size <= GATT_DEF_BLE_MTU_SIZE && p_clcb->uuid.Is16Bit() &&
-            p_clcb->uuid.As16Bit() == GATT_UUID_GAP_DEVICE_NAME) {
-          log::warn("Skipping Read Blob request for reading device name {}", p_tcb->peer_bda);
-          gatt_end_operation(p_clcb, GATT_SUCCESS, (void*)p);
-          return;
-        }
-
         /* Continue reading rest of value */
         p_clcb->op_subtype = GATT_READ_BY_HANDLE;
         if (!p_clcb->p_attr_buf) {
@@ -1231,7 +1215,13 @@ void gatt_client_handle_server_rsp(tGATT_TCB& tcb, uint16_t cid, uint8_t op_code
   }
 
   uint8_t cmd_code = 0;
-  tGATT_CLCB* p_clcb = gatt_cmd_dequeue(tcb, cid, &cmd_code);
+  tGATT_CLCB* p_clcb;
+  if (com_android_bluetooth_flags_fix_gatt_cmd_dequeue()) {
+    p_clcb = gatt_cmd_peek(tcb, cid, &cmd_code);
+  } else {
+    p_clcb = gatt_cmd_dequeue(tcb, cid, &cmd_code);
+  }
+
   if (!p_clcb) {
     log::warn("ATT - clcb already not in use, ignoring response");
     gatt_cl_send_next_cmd_inq(tcb);
@@ -1239,16 +1229,14 @@ void gatt_client_handle_server_rsp(tGATT_TCB& tcb, uint16_t cid, uint8_t op_code
   }
 
   uint8_t rsp_code = gatt_cmd_to_rsp_code(cmd_code);
-  if (!p_clcb) {
-    log::warn("ATT - clcb already not in use, ignoring response");
-    gatt_cl_send_next_cmd_inq(tcb);
-    return;
-  }
-
   if (rsp_code != op_code && op_code != GATT_RSP_ERROR) {
     log::warn("ATT - Ignore wrong response. Receives ({:02x}) Request({:02x}) Ignored", op_code,
               rsp_code);
     return;
+  }
+
+  if (com_android_bluetooth_flags_fix_gatt_cmd_dequeue()) {
+    p_clcb = gatt_cmd_dequeue(tcb, cid, &cmd_code);
   }
 
   gatt_stop_rsp_timer(p_clcb);

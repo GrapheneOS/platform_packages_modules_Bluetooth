@@ -19,16 +19,10 @@ package android.bluetooth;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGattService;
 
-/**
- * Callback definitions for interacting with BLE / GATT
- * @hide
- */
+/** Callback definitions for interacting with GATT */
+@JavaPassthrough(annotation="@android.annotation.Hide")
 oneway interface IBluetoothGattCallback {
     void onClientRegistered(in int status);
-    void onClientConnectionState(in int status,
-                                 in boolean connected, in BluetoothDevice device);
-    void onPhyUpdate(in BluetoothDevice device, in int txPhy, in int rxPhy, in int status);
-    void onPhyRead(in BluetoothDevice device, in int txPhy, in int rxPhy, in int status);
     void onSearchComplete(in BluetoothDevice device, in List<BluetoothGattService> services, in int status);
     void onCharacteristicRead(in BluetoothDevice device, in int status, in int handle, in byte[] value);
     void onCharacteristicWrite(in BluetoothDevice device, in int status, in int handle, in byte[] value);
@@ -36,10 +30,7 @@ oneway interface IBluetoothGattCallback {
     void onDescriptorRead(in BluetoothDevice device, in int status, in int handle, in byte[] value);
     void onDescriptorWrite(in BluetoothDevice device, in int status, in int handle, in byte[] value);
     void onNotify(in BluetoothDevice device, in int handle, in byte[] value);
-    void onReadRemoteRssi(in BluetoothDevice device, in int rssi, in int status);
     void onConfigureMTU(in BluetoothDevice device, in int mtu, in int status);
-    void onConnectionUpdated(in BluetoothDevice device, in int interval, in int latency,
-                             in int timeout, in int status);
     void onServiceChanged(in BluetoothDevice device);
-    void onSubrateChange(in BluetoothDevice device, in int subrateMode, in int status);
+    void onCharacteristicsUnoffloaded(in BluetoothDevice device, in int sessionId, in int status);
 }

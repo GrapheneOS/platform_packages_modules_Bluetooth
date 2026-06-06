@@ -22,44 +22,22 @@
 #include "btif/include/btif_config.h"
 #include "main/shim/acl_api.h"
 #include "stack/btm/btm_dev.h"
+#include "stack/btm/btm_device_record.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/internal/btm_api.h"
-#include "stack/btm/security_device_record.h"
 #include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/btm_client_interface.h"
 
 using namespace bluetooth;
 
-bool BTM_SecAddRmtNameNotifyCallback(tBTM_RMT_NAME_CALLBACK* p_callback) {
-  int i;
-
-  for (i = 0; i < BTM_SEC_MAX_RMT_NAME_CALLBACKS; i++) {
-    if (btm_cb.rnr.p_rmt_name_callback[i] == NULL) {
-      btm_cb.rnr.p_rmt_name_callback[i] = p_callback;
-      return true;
-    }
-  }
-
-  return false;
-}
-
-bool BTM_SecDeleteRmtNameNotifyCallback(tBTM_RMT_NAME_CALLBACK* p_callback) {
-  int i;
-
-  for (i = 0; i < BTM_SEC_MAX_RMT_NAME_CALLBACKS; i++) {
-    if (btm_cb.rnr.p_rmt_name_callback[i] == p_callback) {
-      btm_cb.rnr.p_rmt_name_callback[i] = NULL;
-      return true;
-    }
-  }
-
-  return false;
+void BTM_SecAddRmtNameNotifyCallback(BtmRemoteNameCallback& callback) {
+  btm_cb.rnr.p_rmt_name_callback = &callback;
 }
 
 bool BTM_IsRemoteNameKnown(const RawAddress& bd_addr, tBT_TRANSPORT /* transport */) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
-  return (p_dev_rec == nullptr) ? false : p_dev_rec->sec_rec.is_name_known();
+  const BtmDevice* p_device = btm_find_dev(bd_addr);
+  return (p_device == nullptr) ? false : p_device->sec_rec.is_name_known();
 }
 
 /*******************************************************************************
@@ -85,6 +63,10 @@ static void btm_inq_rmt_name_failed_cancelled(void) {
 
 void btm_inq_remote_name_timer_timeout(void* /* data */) { btm_inq_rmt_name_failed_cancelled(); }
 
+static uint16_t get_cached_clock_offset(const RawAddress& remote_bda) {
+  return BTM_GetCachedClockOffset(remote_bda);
+}
+
 /*******************************************************************************
  *
  * Function         btm_initiate_rem_name
@@ -109,13 +91,6 @@ void btm_inq_remote_name_timer_timeout(void* /* data */) { btm_inq_rmt_name_fail
  *                  BTM_WRONG_MODE if the device is not up.
  *
  ******************************************************************************/
-static uint16_t get_clock_offset_from_storage(const RawAddress& remote_bda) {
-  int clock_offset_in_cfg = 0;
-  return btif_get_device_clockoffset(remote_bda, &clock_offset_in_cfg)
-                 ? static_cast<uint16_t>(clock_offset_in_cfg)
-                 : 0;
-}
-
 static tBTM_STATUS btm_initiate_rem_name(const RawAddress& remote_bda, uint64_t timeout_ms,
                                          tBTM_NAME_CMPL_CB* p_cb) {
   /*** Make sure the device is ready ***/
@@ -126,7 +101,7 @@ static tBTM_STATUS btm_initiate_rem_name(const RawAddress& remote_bda, uint64_t 
     return tBTM_STATUS::BTM_BUSY;
   }
 
-  uint16_t clock_offset = get_clock_offset_from_storage(remote_bda);
+  uint16_t clock_offset = 0;
   uint8_t page_scan_rep_mode = HCI_PAGE_SCAN_REP_MODE_R1;
   uint8_t page_scan_mode = HCI_MANDATARY_PAGE_SCAN_MODE;
 
@@ -135,21 +110,19 @@ static tBTM_STATUS btm_initiate_rem_name(const RawAddress& remote_bda, uint64_t 
   if (p_i && (p_i->inq_info.results.inq_result_type & BT_DEVICE_TYPE_BREDR)) {
     tBTM_INQ_INFO* p_cur = &p_i->inq_info;
     clock_offset = p_cur->results.clock_offset | BTM_CLOCK_OFFSET_VALID;
-    if (0 == (p_cur->results.clock_offset & BTM_CLOCK_OFFSET_VALID)) {
-      clock_offset = get_clock_offset_from_storage(remote_bda);
-    }
     page_scan_rep_mode = p_cur->results.page_scan_rep_mode;
-    if (com::android::bluetooth::flags::rnr_validate_page_scan_repetition_mode() &&
+    if (com_android_bluetooth_flags_rnr_validate_page_scan_repetition_mode() &&
         page_scan_rep_mode >= HCI_PAGE_SCAN_REP_MODE_RESERVED_START) {
-      log::info(
-              "Invalid page scan repetition mode {} from remote_bda:{}, "
-              "fallback to R1",
-              page_scan_rep_mode, remote_bda);
+      log::info("Invalid page scan repetition mode {} from remote_bda:{}, fallback to R1",
+                page_scan_rep_mode, remote_bda);
       page_scan_rep_mode = HCI_PAGE_SCAN_REP_MODE_R1;
     }
     page_scan_mode = p_cur->results.page_scan_mode;
   }
 
+  if ((clock_offset & BTM_CLOCK_OFFSET_VALID) == 0) {
+    clock_offset = get_cached_clock_offset(remote_bda);
+  }
   bluetooth::shim::ACL_RemoteNameRequest(remote_bda, page_scan_rep_mode, page_scan_mode,
                                          clock_offset);
 
@@ -184,12 +157,7 @@ void btm_process_remote_name(const RawAddress* bda, const BD_NAME bdn, uint16_t 
           .hci_status = hci_status,
   };
 
-  bool on_le_link;
-  if (com::android::bluetooth::flags::rnr_store_device_type()) {
-    on_le_link = (btm_cb.rnr.remname_dev_type == BT_DEVICE_TYPE_BLE);
-  } else {
-    on_le_link = get_btm_client_interface().ble.BTM_UseLeLink(btm_cb.rnr.remname_bda);
-  }
+  bool on_le_link = (btm_cb.rnr.remname_dev_type == BT_DEVICE_TYPE_BLE);
 
   /* If the inquire BDA and remote DBA are the same, then stop the timer and set
    * the active to false */
@@ -300,20 +268,13 @@ tBTM_STATUS BTM_ReadRemoteDeviceName(const RawAddress& remote_bda, tBTM_NAME_CMP
  ******************************************************************************/
 tBTM_STATUS BTM_CancelRemoteDeviceName(void) {
   log::verbose("");
-  bool is_le;
 
   /* Make sure there is not already one in progress */
   if (!btm_cb.rnr.remname_active) {
     return tBTM_STATUS::BTM_WRONG_MODE;
   }
 
-  if (com::android::bluetooth::flags::rnr_store_device_type()) {
-    is_le = (btm_cb.rnr.remname_dev_type == BT_DEVICE_TYPE_BLE);
-  } else {
-    is_le = get_btm_client_interface().ble.BTM_UseLeLink(btm_cb.rnr.remname_bda);
-  }
-
-  if (is_le) {
+  if (btm_cb.rnr.remname_dev_type == BT_DEVICE_TYPE_BLE) {
     /* Cancel remote name request for LE device, and process remote name
      * callback. */
     btm_inq_rmt_name_failed_cancelled();
@@ -324,14 +285,8 @@ tBTM_STATUS BTM_CancelRemoteDeviceName(void) {
   return tBTM_STATUS::BTM_CMD_STARTED;
 }
 
-bool bluetooth::stack::rnr::Impl::BTM_SecAddRmtNameNotifyCallback(
-        tBTM_RMT_NAME_CALLBACK* p_callback) {
-  return ::BTM_SecAddRmtNameNotifyCallback(p_callback);
-}
-
-bool bluetooth::stack::rnr::Impl::BTM_SecDeleteRmtNameNotifyCallback(
-        tBTM_RMT_NAME_CALLBACK* p_callback) {
-  return ::BTM_SecDeleteRmtNameNotifyCallback(p_callback);
+void bluetooth::stack::rnr::Impl::BTM_SecAddRmtNameNotifyCallback(BtmRemoteNameCallback& callback) {
+  ::BTM_SecAddRmtNameNotifyCallback(callback);
 }
 
 bool bluetooth::stack::rnr::Impl::BTM_IsRemoteNameKnown(const RawAddress& bd_addr,

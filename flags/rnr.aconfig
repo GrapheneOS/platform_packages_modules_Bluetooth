@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "rnr_store_device_type"
-    namespace: "bluetooth"
-    description: "Store BREDR/LE when issuing RNR so we can cancel the correct type"
-    bug: "337179433"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "rnr_validate_page_scan_repetition_mode"
     namespace: "bluetooth"
     description: "Validate page scan repetition mode parameter before sending RNR"
@@ -26,6 +16,16 @@ flag {
     namespace: "bluetooth"
     description: "Directly call GAP for remote name request over LE"
     bug: "363052833"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "rnr_multiple_name_request"
+    namespace: "bluetooth"
+    description: "Support multiple remote name requests simultaneously"
+    bug: "445714747"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

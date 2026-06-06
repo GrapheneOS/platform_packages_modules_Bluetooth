@@ -43,7 +43,7 @@
 #include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/hci_error_code.h"
-#include "stack/sdp/sdp_discovery_db.h"
+#include "stack/include/sdp_discovery_db.h"
 
 /*****************************************************************************
  *  Constants
@@ -173,7 +173,7 @@ typedef tA2DP_STATUS (*tBTA_AV_CO_GETCFG)(tBTA_AV_HNDL bta_av_handle, const RawA
                                           uint8_t* p_protect_info);
 typedef void (*tBTA_AV_CO_SETCFG)(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_addr,
                                   const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                                  const uint8_t* p_protect_info, uint8_t t_local_sep,
+                                  const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep,
                                   uint8_t avdt_handle);
 typedef void (*tBTA_AV_CO_OPEN)(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_addr,
                                 uint16_t mtu);
@@ -198,7 +198,6 @@ typedef struct {
   tBTA_AV_CO_OPEN open;
   tBTA_AV_CO_CLOSE close;
   tBTA_AV_CO_START start;
-  tBTA_AV_CO_STOP stop;
   tBTA_AV_CO_DATAPATH data;
   tBTA_AV_CO_DELAY delay;
   tBTA_AV_CO_UPDATE_MTU update_mtu;
@@ -246,7 +245,7 @@ typedef struct {
   bool use_rc;
   tBTA_AV_RS_RES switch_res;
   uint16_t uuid; /* uuid of initiator */
-  bool incoming; /* peer launch connection */
+  bool is_peer_initiated; /* peer initiated connection */
 } tBTA_AV_API_OPEN;
 
 /* data type for BTA_AV_API_SET_LATENCY_EVT */
@@ -398,7 +397,7 @@ typedef struct {
 /* type for SEP control block */
 typedef struct {
   uint8_t av_handle;                              /* AVDTP handle */
-  uint8_t tsep;                                   /* SEP type of local SEP */
+  tAVDT_TSEP tsep;                                /* SEP type of local SEP */
   uint8_t codec_info[AVDT_CODEC_SIZE];            /* Codec info */
   tBTA_AV_SINK_DATA_CBACK* p_app_sink_data_cback; /* Sink application callback for media packets */
 } tBTA_AV_SEP;
@@ -420,7 +419,7 @@ typedef uint8_t tBTA_AV_ROLE;
 typedef struct {
   BT_HDR_RIGID hdr;
   RawAddress addr;
-  uint8_t sep;
+  tAVDT_TSEP sep;
 } tBTA_AV_API_PEER_SEP;
 
 /* union of all event datatypes */
@@ -668,9 +667,9 @@ extern tBTA_AV_CB bta_av_cb;
 
 /* config struct */
 extern const tBTA_AV_CFG* p_bta_av_cfg;
+const tBTA_AV_CFG* get_bta_av_cfg();
 const tBTA_AV_CFG* get_bta_avk_cfg();
-extern const tBTA_AV_CFG bta_av_cfg;
-extern const tBTA_AV_CFG bta_av_cfg_compatibility;
+const tBTA_AV_CFG* get_bta_av_cfg_compatibility();
 
 /* rc id config struct */
 extern uint16_t* p_bta_av_rc_id;

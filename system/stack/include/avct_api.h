@@ -37,12 +37,38 @@
  *  Constants
  ****************************************************************************/
 
-/* API function return value result codes. */
-#define AVCT_SUCCESS 0      /* Function successful */
-#define AVCT_NO_RESOURCES 1 /* Not enough resources */
-#define AVCT_BAD_HANDLE 2   /* Bad handle */
-#define AVCT_PID_IN_USE 3   /* PID already in use */
-#define AVCT_NOT_OPEN 4     /* Connection not open */
+// API function return value result codes
+enum AvctResult : uint16_t {
+  kAvctSuccess = 0,      // Function successful
+  kAvctNoResources = 1,  // Not enough resources
+  kAvctBadHandle = 2,    // Bad handle
+  kAvctPidInUse = 3,     // PID already in use
+  kAvctNotOpen = 4,      // Connection not open
+  kAvctResultFail = 5,   // General purpose failure
+  kAvctMsgTooBig = 6,    // Message too big
+  kAvctBadParam = 0x11,  // Bad parameter
+};
+
+inline std::string avct_result_text(const AvctResult& result) {
+  switch (result) {
+    CASE_RETURN_TEXT(kAvctSuccess);
+    CASE_RETURN_TEXT(kAvctNoResources);
+    CASE_RETURN_TEXT(kAvctBadHandle);
+    CASE_RETURN_TEXT(kAvctPidInUse);
+    CASE_RETURN_TEXT(kAvctNotOpen);
+    CASE_RETURN_TEXT(kAvctResultFail);
+    CASE_RETURN_TEXT(kAvctMsgTooBig);
+    CASE_RETURN_TEXT(kAvctBadParam);
+    default:
+      break;
+  }
+  RETURN_UNKNOWN_TYPE_STRING(AvctResult, result);
+}
+
+namespace std {
+template <>
+struct formatter<AvctResult> : string_formatter<AvctResult, avct_result_text> {};
+}  // namespace std
 
 /* Protocol revision numbers */
 #define AVCT_REV_1_0 0x0100
@@ -90,29 +116,28 @@ inline std::string avct_role_text(const tAVCT_ROLE& role) {
 #define AVCT_RSP 2 /* Response message */
 #define AVCT_REJ 3 /* Message rejected */
 
-/* Control callback events. */
-#define AVCT_CONNECT_CFM_EVT 0        /* Connection confirm */
-#define AVCT_CONNECT_IND_EVT 1        /* Connection indication */
-#define AVCT_DISCONNECT_CFM_EVT 2     /* Disconnect confirm */
-#define AVCT_DISCONNECT_IND_EVT 3     /* Disconnect indication */
-#define AVCT_CONG_IND_EVT 4           /* Congestion indication */
-#define AVCT_UNCONG_IND_EVT 5         /* Uncongestion indication */
-#define AVCT_BROWSE_CONN_CFM_EVT 6    /* Browse Connection confirm */
-#define AVCT_BROWSE_CONN_IND_EVT 7    /* Browse Connection indication */
-#define AVCT_BROWSE_DISCONN_CFM_EVT 8 /* Browse Disconnect confirm */
-#define AVCT_BROWSE_DISCONN_IND_EVT 9 /* Browse Disconnect indication */
-#define AVCT_BROWSE_CONG_IND_EVT 10   /* Congestion indication */
-#define AVCT_BROWSE_UNCONG_IND_EVT 11 /* Uncongestion indication */
-
-/* General purpose failure result code for callback events. */
-#define AVCT_RESULT_FAIL 5
+// Control callback events.
+enum class tAVCT_EVENT : uint8_t {
+  CONNECT_CFM = 0,         // Connection confirm
+  CONNECT_IND = 1,         // Connection indication
+  DISCONNECT_CFM = 2,      // Disconnect confirm
+  DISCONNECT_IND = 3,      // Disconnect indication
+  CONG_IND = 4,            // Congestion indication
+  UNCONG_IND = 5,          // Uncongestion indication
+  BROWSE_CONN_CFM = 6,     // Browse Connection confirm
+  BROWSE_CONN_IND = 7,     // Browse Connection indication
+  BROWSE_DISCONN_CFM = 8,  // Browse Disconnect confirm
+  BROWSE_DISCONN_IND = 9,  // Browse Disconnect indication
+  BROWSE_CONG_IND = 10,    // Congestion indication
+  BROWSE_UNCONG_IND = 11,  // Uncongestion indication
+};
 
 /*****************************************************************************
  *  Type Definitions
  ****************************************************************************/
 
 /* Control callback function. */
-typedef void(tAVCT_CTRL_CBACK)(uint8_t handle, uint8_t event, uint16_t result,
+typedef void(tAVCT_CTRL_CBACK)(uint8_t handle, tAVCT_EVENT event, AvctResult result,
                                const RawAddress* peer_addr);
 
 /* Message callback function */
@@ -178,10 +203,10 @@ void AVCT_Deregister(void);
  *                  device.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr);
+AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr);
 
 /*******************************************************************************
  *
@@ -193,10 +218,10 @@ uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& pe
  *                  will be closed.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_RemoveConn(uint8_t handle);
+AvctResult AVCT_RemoveConn(uint8_t handle);
 
 /*******************************************************************************
  *
@@ -212,10 +237,10 @@ uint16_t AVCT_RemoveConn(uint8_t handle);
  *                  device.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role);
+AvctResult AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role);
 
 /*******************************************************************************
  *
@@ -227,10 +252,10 @@ uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role);
  *                  will be closed.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_RemoveBrowse(uint8_t handle);
+AvctResult AVCT_RemoveBrowse(uint8_t handle);
 
 /*******************************************************************************
  *
@@ -263,23 +288,23 @@ uint16_t AVCT_GetPeerMtu(uint8_t handle);
  * Description      Send an AVCTP message to a peer device.  In calling
  *                  AVCT_MsgReq(), the application should keep track of the
  *                  congestion state of AVCTP as communicated with events
- *                  AVCT_CONG_IND_EVT and AVCT_UNCONG_IND_EVT.   If the
+ *                  tAVCT_EVENT::CONG_IND and tAVCT_EVENT::UNCONG_IND.   If the
  *                  application calls AVCT_MsgReq() when AVCTP is congested
  *                  the message may be discarded.  The application may make its
  *                  first call to AVCT_MsgReq() after it receives an
- *                  AVCT_CONNECT_CFM_EVT or AVCT_CONNECT_IND_EVT on control
+ *                  tAVCT_EVENT::CONNECT_CFM or tAVCT_EVENT::CONNECT_IND on control
  *                  channel or
- *                  AVCT_BROWSE_CONN_CFM_EVT or AVCT_BROWSE_CONN_IND_EVT on
+ *                  tAVCT_EVENT::BROWSE_CONN_CFM or tAVCT_EVENT::BROWSE_CONN_IND on
  *                  browsing channel.
  *
  *                  p_msg->layer_specific must be set to
  *                  AVCT_DATA_CTRL for control channel traffic;
  *                  AVCT_DATA_BROWSE for for browse channel traffic.
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg);
+AvctResult AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg);
 
 /*******************************************************************************
 **
@@ -294,5 +319,10 @@ uint16_t AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg);
 **
 *******************************************************************************/
 void AVCT_Dumpsys(int fd);
+
+namespace std {
+template <>
+struct formatter<tAVCT_EVENT> : enum_formatter<tAVCT_EVENT> {};
+}  // namespace std
 
 #endif /* AVCT_API_H */

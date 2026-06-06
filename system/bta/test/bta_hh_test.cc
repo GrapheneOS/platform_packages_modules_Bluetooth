@@ -23,8 +23,8 @@
 #include "bta/include/bta_hh_api.h"
 #include "bta/include/bta_le_audio_api.h"
 #include "osi/include/allocator.h"
+#include "stack/include/hiddefs.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_osi_allocator.h"
 
 namespace {
 std::array<uint8_t, 32> data32 = {
@@ -36,25 +36,9 @@ std::array<uint8_t, 32> data32 = {
 
 class BtaHhTest : public ::testing::Test {
 protected:
-  void SetUp() override {
-    reset_mock_function_count_map();
-    test::mock::osi_allocator::osi_malloc.body = [](size_t size) { return malloc(size); };
-    test::mock::osi_allocator::osi_calloc.body = [](size_t size) { return calloc(1UL, size); };
-    test::mock::osi_allocator::osi_free.body = [](void* ptr) { free(ptr); };
-    test::mock::osi_allocator::osi_free_and_reset.body = [](void** ptr) {
-      free(*ptr);
-      *ptr = nullptr;
-    };
-  }
+  void SetUp() override { reset_mock_function_count_map(); }
 
-  void TearDown() override {
-    bta_hh_cb.p_cback = nullptr;
-
-    test::mock::osi_allocator::osi_malloc = {};
-    test::mock::osi_allocator::osi_calloc = {};
-    test::mock::osi_allocator::osi_free = {};
-    test::mock::osi_allocator::osi_free_and_reset = {};
-  }
+  void TearDown() override { bta_hh_cb.p_cback = nullptr; }
 };
 
 TEST_F(BtaHhTest, simple) {}
@@ -100,5 +84,100 @@ TEST_F(BtaHhTest, bta_hh_ctrl_dat_act__BTA_HH_GET_RPT_EVT) {
   };
 
   bta_hh_ctrl_dat_act(&cb, &data);
+  ASSERT_EQ(cb.w4_evt, BTA_HH_EMPTY_EVT);
+}
+
+// Verifies correct behavior for GET_ transaction handshake
+TEST_F(BtaHhTest, bta_hh_handsk_act__BTA_HH_GET_PROTO_EVT) {
+  tBTA_HH_DEV_CB cb = {
+          .w4_evt = BTA_HH_GET_PROTO_EVT,
+          .hid_handle = 1,
+  };
+
+  tBTA_HH_DATA data = {
+          .hid_cback =
+                  {
+                          .data = HID_PAR_HANDSHAKE_RSP_SUCCESS,
+                  },
+  };
+
+  bta_hh_cb.p_cback = [](tBTA_HH_EVT event, tBTA_HH* p_data) {
+    ASSERT_EQ(BTA_HH_GET_PROTO_EVT, event);
+    ASSERT_EQ(BTHH_HS_TRANS_NOT_SPT, p_data->hs_data.status);
+    ASSERT_EQ(1, p_data->hs_data.handle);
+    ASSERT_EQ(BTA_HH_PROTO_UNKNOWN, p_data->hs_data.rsp_data.proto_mode);
+  };
+
+  bta_hh_handsk_act(&cb, &data);
+  ASSERT_EQ(cb.w4_evt, BTA_HH_EMPTY_EVT);
+}
+
+// Verifies correct behavior for SET_ transaction handshake
+TEST_F(BtaHhTest, bta_hh_handsk_act__BTA_HH_SET_RPT_EVT) {
+  tBTA_HH_DEV_CB cb = {
+          .w4_evt = BTA_HH_SET_RPT_EVT,
+          .hid_handle = 2,
+  };
+
+  tBTA_HH_DATA data = {
+          .hid_cback =
+                  {
+                          .data = HID_PAR_HANDSHAKE_RSP_SUCCESS,
+                  },
+  };
+
+  bta_hh_cb.p_cback = [](tBTA_HH_EVT event, tBTA_HH* p_data) {
+    ASSERT_EQ(BTA_HH_SET_RPT_EVT, event);
+    ASSERT_EQ(BTHH_OK, p_data->dev_status.status);
+    ASSERT_EQ(2, p_data->dev_status.handle);
+  };
+
+  bta_hh_handsk_act(&cb, &data);
+  ASSERT_EQ(cb.w4_evt, BTA_HH_EMPTY_EVT);
+}
+
+// Verifies correct behavior for SET_PROTOCOL when opening connection
+TEST_F(BtaHhTest, bta_hh_handsk_act__BTA_HH_OPEN_EVT) {
+  tBTA_HH_DEV_CB cb = {
+          .w4_evt = BTA_HH_OPEN_EVT,
+          .hid_handle = 3,
+  };
+
+  tBTA_HH_DATA data = {
+          .hid_cback =
+                  {
+                          .data = 0,  // Success
+                  },
+  };
+
+  bta_hh_cb.p_cback = [](tBTA_HH_EVT event, tBTA_HH* p_data) {
+    ASSERT_EQ(BTA_HH_OPEN_EVT, event);
+    ASSERT_EQ(BTHH_OK, p_data->conn.status);
+    ASSERT_EQ(3, p_data->conn.handle);
+  };
+
+  bta_hh_handsk_act(&cb, &data);
+  ASSERT_EQ(cb.w4_evt, BTA_HH_EMPTY_EVT);
+}
+
+// Verifies that unknown transaction handshake responses are handled gracefully
+TEST_F(BtaHhTest, bta_hh_handsk_act__unknown_event) {
+  tBTA_HH_DEV_CB cb = {
+          .w4_evt = BTA_HH_EMPTY_EVT,
+          .hid_handle = 4,
+  };
+
+  tBTA_HH_DATA data = {
+          .hid_cback =
+                  {
+                          .data = 0,
+                  },
+  };
+
+  bta_hh_cb.p_cback = [](tBTA_HH_EVT /* event */, tBTA_HH* /* p_data */) {
+    FAIL() << "Callback should not be called for unknown event";
+  };
+
+  bta_hh_handsk_act(&cb, &data);
   ASSERT_EQ(cb.w4_evt, BTA_HH_EMPTY_EVT);
 }

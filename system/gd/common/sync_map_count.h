@@ -15,6 +15,7 @@
  */
 
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <unordered_map>

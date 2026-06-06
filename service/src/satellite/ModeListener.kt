@@ -25,19 +25,24 @@ import com.android.server.bluetooth.initializeRadioModeListener
 /**
  * constant copied from {@link Settings.Global}
  *
- * TODO(b/274636414): Migrate to official API in Android V.
+ * TODO(b/338123011): Migrate to official API in Android V.
  */
 internal const val SETTINGS_SATELLITE_MODE_RADIOS = "satellite_mode_radios"
 
 /**
  * constant copied from {@link Settings.Global}
  *
- * TODO(b/274636414): Migrate to official API in Android V.
+ * TODO(b/338123011): Migrate to official API in Android V.
  */
 internal const val SETTINGS_SATELLITE_MODE_ENABLED = "satellite_mode_enabled"
 
 private const val TAG = "SatelliteModeListener"
 
+/**
+ * true if satellite mode is ON on the device.
+ *
+ * This need to be used instead of reading the settings properties to avoid race condition
+ */
 var isOn = false
     private set
 
@@ -49,16 +54,15 @@ fun initialize(looper: Looper, resolver: ContentResolver, callback: (m: Boolean)
             resolver,
             SETTINGS_SATELLITE_MODE_RADIOS,
             SETTINGS_SATELLITE_MODE_ENABLED,
-            fun(newMode: Boolean) {
-                val previousMode = isOn
-                isOn = newMode
-                if (previousMode == isOn) {
-                    Log.d(TAG, "Ignore satellite mode change because is already: $isOn")
-                    return
-                }
-                Log.i(TAG, "Trigger callback with state: $isOn")
-                callback(isOn)
-            },
-        )
-    Log.i(TAG, "Initialized successfully with state: $isOn")
+        ) { newMode ->
+            val previousMode = isOn
+            isOn = newMode
+            if (previousMode == isOn) {
+                Log.v(TAG, "Ignore change to same mode: $isOn")
+                return@initializeRadioModeListener
+            }
+            Log.i(TAG, "Trigger callback with mode: $isOn")
+            callback(isOn)
+        }
+    Log.i(TAG, "Initialized with mode: $isOn")
 }

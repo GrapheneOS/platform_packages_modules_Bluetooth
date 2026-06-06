@@ -16,6 +16,7 @@
 
 #include <fuzzer/FuzzedDataProvider.h>
 
+#include <functional>
 #include <string>
 
 #include "btcore/include/module.h"
@@ -120,59 +121,54 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     auto invokeBtDeviceApi = mFuzzedDataProvider.PickValueInArray<const std::function<void()>>({
             [&]() {
               generateString(mFuzzedDataProvider, addressString);
-              fuzzAddress = RawAddress::FromString(addressString).value();
+              fuzzAddress = RawAddress::FromString(addressString).value_or(RawAddress::kEmpty);
               interop_match_addr(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      &fuzzAddress);
+                      fuzzAddress);
             },
             [&]() {
               interop_match_name(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
                       mFuzzedDataProvider.ConsumeRandomLengthString(kMaxStringLength)
-                              .c_str() /* name */
-              );
+                              .c_str() /* name */);
             },
             [&]() {
               interop_match_manufacturer(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      mFuzzedDataProvider.ConsumeIntegral<int32_t>() /* manufacturer */
-              );
+                      mFuzzedDataProvider.ConsumeIntegral<int32_t>() /* manufacturer */);
             },
             [&]() {
               interop_match_vendor_product_ids(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
                       mFuzzedDataProvider.ConsumeIntegral<int16_t>() /* vendor_id */,
-                      mFuzzedDataProvider.ConsumeIntegral<int16_t>() /* product_id */
-              );
+                      mFuzzedDataProvider.ConsumeIntegral<int16_t>() /* product_id */);
             },
             [&]() {
               generateString(mFuzzedDataProvider, addressString);
-              fuzzAddress = RawAddress::FromString(addressString).value();
+              fuzzAddress = RawAddress::FromString(addressString).value_or(RawAddress::kEmpty);
               interop_database_add(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      &fuzzAddress,
+                      fuzzAddress,
                       mFuzzedDataProvider.ConsumeIntegralInRange<int32_t>(
-                              1, RawAddress::kLength - 1) /* length */
-              );
+                              1, RawAddress::kLength - 1) /* length */);
             },
             [&]() { interop_database_clear(); },
             [&]() {
               interop_database_match_version(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      mFuzzedDataProvider.ConsumeIntegral<int32_t>() /* version */
-              );
+                      mFuzzedDataProvider.ConsumeIntegral<int32_t>() /* version */);
             },
             [&]() {
               generateString(mFuzzedDataProvider, addressString);
-              fuzzAddress = RawAddress::FromString(addressString).value();
+              fuzzAddress = RawAddress::FromString(addressString).value_or(RawAddress::kEmpty);
               uint16_t max_lat = 0;
               interop_match_addr_get_max_lat(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      &fuzzAddress, &max_lat);
+                      fuzzAddress, &max_lat);
             },
             [&]() {
               generateString(mFuzzedDataProvider, addressString);
-              fuzzAddress = RawAddress::FromString(addressString).value();
+              fuzzAddress = RawAddress::FromString(addressString).value_or(RawAddress::kEmpty);
               interop_feature_name_to_feature_id(addressString.c_str());
             },
             [&]() {
@@ -192,10 +188,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             },
             [&]() {
               generateString(mFuzzedDataProvider, addressString);
-              fuzzAddress = RawAddress::FromString(addressString).value();
+              fuzzAddress = RawAddress::FromString(addressString).value_or(RawAddress::kEmpty);
               interop_database_add_addr_max_lat(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      &fuzzAddress, mFuzzedDataProvider.ConsumeIntegral<uint16_t>() /* max_lat */);
+                      fuzzAddress, mFuzzedDataProvider.ConsumeIntegral<uint16_t>() /* max_lat */);
             },
             [&]() {
               interop_database_add_version(
@@ -205,7 +201,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             [&]() {
               interop_database_add_addr_lmp_version(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      &fuzzAddress, mFuzzedDataProvider.ConsumeIntegral<uint8_t>() /* lmp_ver */,
+                      fuzzAddress, mFuzzedDataProvider.ConsumeIntegral<uint8_t>() /* lmp_ver */,
                       mFuzzedDataProvider.ConsumeIntegral<uint16_t>() /* lmp_sub_ver */);
             },
             [&]() {
@@ -213,7 +209,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
               uint16_t lmp_sub_ver = 0;
               interop_database_match_addr_get_lmp_ver(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      &fuzzAddress, &lmp_ver, &lmp_sub_ver);
+                      fuzzAddress, &lmp_ver, &lmp_sub_ver);
             },
             [&]() {
               interop_database_remove_manufacturer(
@@ -228,10 +224,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             },
             [&]() {
               generateString(mFuzzedDataProvider, addressString);
-              fuzzAddress = RawAddress::FromString(addressString).value();
+              fuzzAddress = RawAddress::FromString(addressString).value_or(RawAddress::kEmpty);
               interop_database_remove_addr_max_lat(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      &fuzzAddress, mFuzzedDataProvider.ConsumeIntegral<uint16_t>() /* max_lat */);
+                      fuzzAddress, mFuzzedDataProvider.ConsumeIntegral<uint16_t>() /* max_lat */);
             },
             [&]() {
               interop_database_remove_version(
@@ -241,7 +237,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             [&]() {
               interop_database_remove_addr_lmp_version(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      &fuzzAddress, mFuzzedDataProvider.ConsumeIntegral<uint8_t>() /* lmp_ver */,
+                      fuzzAddress, mFuzzedDataProvider.ConsumeIntegral<uint8_t>() /* lmp_ver */,
                       mFuzzedDataProvider.ConsumeIntegral<uint16_t>() /* lmp_sub_ver */);
             },
     });

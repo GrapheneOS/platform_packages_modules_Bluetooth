@@ -31,7 +31,6 @@ android_test_helper_app {
         "androidx.test.rules",
         "androidx.test.uiautomator_uiautomator",
         "bluetooth-test-util-lib",
-        "bluetooth_flags_java_lib",
         "compatibility-device-util-axt",
         "flag-junit",
         "grpc-java-lite",
@@ -43,11 +42,7 @@ android_test_helper_app {
         "truth",
     ],
 
-    // Include all test java and kotlin files.
-    srcs: [
-        "src/**/*.java",
-        "src/**/*.kt",
-    ],
+    srcs: ["src/**/*.kt"],
 }
 
 // This empty test host is needed for building required host binary
@@ -112,9 +107,10 @@ python_binary_host {
     srcs: [
         "src/bumble_server.py",
     ],
-    embedded_launcher: false,
+    embedded_launcher: true,
     libs: [
         "bumble-pandora-services",
         "pandora_interfaces-python",
+        "py-grpcio",
     ],
 }

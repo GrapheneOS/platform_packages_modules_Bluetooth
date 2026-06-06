@@ -29,12 +29,14 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeBroadcastMetadata;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.bass_client.BassClientService.SetBigChannelMapClassificationAction;
 import com.android.bluetooth.btservice.AdapterService;
 
 /** LeAudio Native Interface to/from JNI. */
 public class LeAudioBroadcasterNativeInterface {
     private static final String TAG = LeAudioBroadcasterNativeInterface.class.getSimpleName();
+    private static final byte[] EMPTY_ADDRESS_BYTES = new byte[] {0, 0, 0, 0, 0, 0};
 
     private final AdapterService mAdapterService;
     private final LeAudioService mService;
@@ -45,12 +47,12 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     BluetoothDevice getDevice(byte[] address) {
-        return mAdapterService.getRemoteDevice(Utils.getAddressStringFromByte(address));
+        return mAdapterService.getRemoteDevice(Util.getAddressStringFromByte(address));
     }
 
     // Callbacks from the native stack back into the Java framework.
     void onBroadcastCreated(int broadcastId, boolean success) {
-        Log.d(TAG, "onBroadcastCreated: broadcastId=" + broadcastId);
+        Log.v(TAG, "onBroadcastCreated: broadcastId=" + broadcastId);
         final var event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_CREATED);
 
         event.valueInt1 = broadcastId;
@@ -59,7 +61,7 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     void onBroadcastDestroyed(int broadcastId) {
-        Log.d(TAG, "onBroadcastDestroyed: broadcastId=" + broadcastId);
+        Log.v(TAG, "onBroadcastDestroyed: broadcastId=" + broadcastId);
         final var event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_DESTROYED);
 
         event.valueInt1 = broadcastId;
@@ -67,7 +69,7 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     void onBroadcastStateChanged(int broadcastId, int state) {
-        Log.d(TAG, "onBroadcastStateChanged: broadcastId=" + broadcastId + " state=" + state);
+        Log.v(TAG, "onBroadcastStateChanged: broadcastId=" + broadcastId + " state=" + state);
         final var event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
 
         /* NOTICE: This is a fake device to satisfy Audio Manager in the upper
@@ -76,14 +78,14 @@ public class LeAudioBroadcasterNativeInterface {
          * destination or peer device therefore this fake device was created.
          * For now it's only important that this device is a Bluetooth device.
          */
-        event.device = getDevice(Utils.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
+        event.device = getDevice(Util.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
         event.valueInt1 = broadcastId;
         event.valueInt2 = state;
         mService.messageFromNative(event);
     }
 
     void onBroadcastMetadataChanged(int broadcastId, BluetoothLeBroadcastMetadata metadata) {
-        Log.d(TAG, "onBroadcastMetadataChanged: broadcastId=" + broadcastId);
+        Log.v(TAG, "onBroadcastMetadataChanged: broadcastId=" + broadcastId);
         final var event =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_METADATA_CHANGED);
 
@@ -93,7 +95,7 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     void onBroadcastAudioSessionCreated(boolean success) {
-        Log.d(TAG, "onBroadcastAudioSessionCreated: success=" + success);
+        Log.v(TAG, "onBroadcastAudioSessionCreated: success=" + success);
         final var event =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_AUDIO_SESSION_CREATED);
 
@@ -201,6 +203,38 @@ public class LeAudioBroadcasterNativeInterface {
         getBroadcastMetadataNative(broadcastId);
     }
 
+    /**
+     * Sends parameters to native stack to set the BIG Channel Map by map classification of sink.
+     * This method calls the corresponding private native method.
+     *
+     * @param action The action for set BIG channel map classification.
+     * @param sink The Bluetooth device of the sink device.
+     * @param broadcastId The Broadcast ID.
+     */
+    void setBigChannelMapClassification(int action, BluetoothDevice sink, int broadcastId) {
+        if (action == SetBigChannelMapClassificationAction.NO_ACTION.getValue()) {
+            Log.e(TAG, "NO_ACTION for SetBigChannelMapClassification");
+            return;
+        }
+
+        if (action != SetBigChannelMapClassificationAction.CLEAR.getValue() && sink == null) {
+            Log.e(
+                    TAG,
+                    "Action "
+                            + SetBigChannelMapClassificationAction.toString(action)
+                            + " requires a non-null sink device, but sink is null.");
+            return;
+        }
+
+        byte[] sinkAddr;
+        if (action == SetBigChannelMapClassificationAction.CLEAR.getValue()) {
+            sinkAddr = EMPTY_ADDRESS_BYTES;
+        } else {
+            sinkAddr = Util.getByteAddress(sink);
+        }
+        setBigChannelMapClassificationNative(action, sinkAddr, broadcastId);
+    }
+
     // Native methods that call into the JNI interface
     private native void initNative();
 
@@ -228,4 +262,7 @@ public class LeAudioBroadcasterNativeInterface {
     private native void destroyBroadcastNative(int broadcastId);
 
     private native void getBroadcastMetadataNative(int broadcastId);
+
+    private native void setBigChannelMapClassificationNative(
+            int action, byte[] sinkAddr, int broadcastId);
 }

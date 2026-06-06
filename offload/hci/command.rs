@@ -12,9 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#![allow(missing_docs)]
+
 use crate::derive::{Read, Write};
 use crate::reader::{Read, Reader};
-use crate::writer::{pack, Write, Writer};
+use crate::writer::{Write, Writer, pack};
 
 /// HCI Command, as defined in Part E - 5.4.1
 #[derive(Debug)]
@@ -35,6 +37,8 @@ pub enum Command {
     LeRemoveIsoDataPath(LeRemoveIsoDataPath),
     /// Vendor-specific LE Get Vendor Capabilities
     LeGetVendorCapabilities(LeGetVendorCapabilities),
+    /// Vendor A2dp Hardware Offload
+    A2dpHardwareOffload(A2dpHardwareOffload),
     /// Unknown command
     Unknown(OpCode),
 }
@@ -44,6 +48,8 @@ pub enum Command {
 pub enum ReturnParameters {
     /// 7.3.2 Reset Command
     Reset(ResetComplete),
+    /// 7.4.5 Read Buffer Size
+    ReadBufferSize(ReadBufferSizeComplete),
     /// 7.8.2 LE Read Buffer Size [V1]
     LeReadBufferSizeV1(LeReadBufferSizeV1Complete),
     /// 7.8.2 LE Read Buffer Size [V2]
@@ -58,6 +64,8 @@ pub enum ReturnParameters {
     LeRemoveIsoDataPath(LeIsoDataPathComplete),
     /// Vendor-specific LE Get Vendor Capabilities
     LeGetVendorCapabilities(LeGetVendorCapabilitiesComplete),
+    /// Vendor A2dp Hardware Offload
+    A2dpHardwareOffload(A2dpHardwareOffloadComplete),
     /// Unknown command
     Unknown(OpCode),
 }
@@ -65,7 +73,7 @@ pub enum ReturnParameters {
 impl Command {
     /// Read an HCI Command packet
     pub fn from_bytes(data: &[u8]) -> Result<Self, Option<OpCode>> {
-        fn parse_packet(data: &[u8]) -> Option<(OpCode, Reader)> {
+        fn parse_packet(data: &[u8]) -> Option<(OpCode, Reader<'_>)> {
             let mut r = Reader::new(data);
             let opcode = r.read()?;
             let len = r.read_u8()? as usize;
@@ -75,6 +83,7 @@ impl Command {
         let Some((opcode, mut r)) = parse_packet(data) else {
             return Err(None);
         };
+
         Self::dispatch_read(opcode, &mut r).ok_or(Some(opcode))
     }
 
@@ -88,6 +97,7 @@ impl Command {
             LeSetupIsoDataPath::OPCODE => Self::LeSetupIsoDataPath(r.read()?),
             LeRemoveIsoDataPath::OPCODE => Self::LeRemoveIsoDataPath(r.read()?),
             LeGetVendorCapabilities::OPCODE => Self::LeGetVendorCapabilities(r.read()?),
+            A2dpHardwareOffload::OPCODE => Self::A2dpHardwareOffload(r.read()?),
             opcode => Self::Unknown(opcode),
         })
     }
@@ -140,26 +150,16 @@ pub trait CommandOpCode {
 }
 
 /// Build command from definition
-pub trait CommandToBytes: CommandOpCode + Write {
+pub trait CommandToBytes: CommandOpCode + Sized + Write {
     /// Output the HCI Command packet
-    fn to_bytes(&self) -> Vec<u8>
-    where
-        Self: Sized + CommandOpCode + Write;
+    fn to_bytes(&self) -> Vec<u8>;
 }
 
-pub use defs::*;
-
-#[allow(missing_docs)]
-#[rustfmt::skip]
-mod defs {
-
-use super::*;
 use crate::derive::CommandToBytes;
 use crate::status::*;
 
 #[cfg(test)]
 use crate::{Event, EventToBytes};
-
 
 // 7.3.2 Reset Command
 
@@ -191,6 +191,36 @@ fn test_reset_complete() {
     assert_eq!(e.to_bytes(), &dump[..]);
 }
 
+// 7.4.5 Read Buffer Size
+
+impl CommandOpCode for ReadBufferSize {
+    const OPCODE: OpCode = OpCode::from(0x04, 0x0005);
+}
+
+#[derive(Debug)]
+pub struct ReadBufferSize;
+
+#[derive(Debug, Read, Write)]
+pub struct ReadBufferSizeComplete {
+    pub status: Status,
+    pub acl_data_packet_length: u16,
+    pub synchronous_data_packet_length: u8,
+    pub total_num_acl_data_packets: u16,
+    pub total_num_synchronous_data_packets: u16,
+}
+
+#[test]
+fn test_read_buffer_size_complete() {
+    let dump = [0x0e, 0x0b, 0x01, 0x05, 0x10, 0x00, 0xff, 0x03, 0xff, 0x0a, 0x00, 0x0a, 0x00];
+    let Ok(Event::CommandComplete(e)) = Event::from_bytes(&dump) else { panic!() };
+    let ReturnParameters::ReadBufferSize(ref p) = e.return_parameters else { panic!() };
+    assert_eq!(p.status, Status::Success);
+    assert_eq!(p.acl_data_packet_length, 1023);
+    assert_eq!(p.synchronous_data_packet_length, 255);
+    assert_eq!(p.total_num_acl_data_packets, 10);
+    assert_eq!(p.total_num_synchronous_data_packets, 10);
+    assert_eq!(e.to_bytes(), &dump[..]);
+}
 
 // 7.8.2 LE Read Buffer Size
 
@@ -248,7 +278,6 @@ fn test_le_read_buffer_size_v2_complete() {
     assert_eq!(e.to_bytes(), &dump[..]);
 }
 
-
 // 7.8.97 LE Set CIG Parameters
 
 impl CommandOpCode for LeSetCigParameters {
@@ -256,6 +285,7 @@ impl CommandOpCode for LeSetCigParameters {
 }
 
 #[derive(Debug, Read, Write, CommandToBytes)]
+#[rustfmt::skip]
 pub struct LeSetCigParameters {
     pub cig_id: u8,
     #[N(3)] pub sdu_interval_c_to_p: u32,
@@ -282,9 +312,9 @@ pub struct LeCisInCigParameters {
 #[test]
 fn test_le_set_cig_parameters() {
     let dump = [
-        0x62, 0x20, 0x21, 0x01, 0x10, 0x27, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x64, 0x00, 0x05,
-        0x00, 0x02, 0x00, 0x78, 0x00, 0x00, 0x00, 0x02, 0x03, 0x0d, 0x00, 0x01, 0x78, 0x00, 0x00, 0x00,
-        0x02, 0x03, 0x0d, 0x00
+        0x62, 0x20, 0x21, 0x01, 0x10, 0x27, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x64, 0x00,
+        0x05, 0x00, 0x02, 0x00, 0x78, 0x00, 0x00, 0x00, 0x02, 0x03, 0x0d, 0x00, 0x01, 0x78, 0x00,
+        0x00, 0x00, 0x02, 0x03, 0x0d, 0x00,
     ];
     let Ok(Command::LeSetCigParameters(c)) = Command::from_bytes(&dump) else { panic!() };
     assert_eq!(c.cig_id, 0x01);
@@ -333,7 +363,6 @@ fn test_le_set_cig_parameters_complete() {
     assert_eq!(e.to_bytes(), &dump[..]);
 }
 
-
 // 7.8.99 LE Create CIS
 
 impl CommandOpCode for LeCreateCis {
@@ -352,7 +381,7 @@ pub struct CisAclConnectionHandle {
 }
 
 #[test]
-fn test_le_create_cis () {
+fn test_le_create_cis() {
     let dump = [0x64, 0x20, 0x09, 0x02, 0x60, 0x00, 0x40, 0x00, 0x61, 0x00, 0x41, 0x00];
     let Ok(Command::LeCreateCis(c)) = Command::from_bytes(&dump) else { panic!() };
     assert_eq!(c.connection_handles.len(), 2);
@@ -362,7 +391,6 @@ fn test_le_create_cis () {
     assert_eq!(c.connection_handles[1].acl, 0x41);
     assert_eq!(c.to_bytes(), &dump[..]);
 }
-
 
 // 7.8.100 LE Remove CIG
 
@@ -399,7 +427,6 @@ fn test_le_remove_cig_complete() {
     assert_eq!(e.to_bytes(), &dump[..]);
 }
 
-
 // 7.8.103 LE Create BIG
 
 impl CommandOpCode for LeCreateBig {
@@ -407,6 +434,7 @@ impl CommandOpCode for LeCreateBig {
 }
 
 #[derive(Debug, Read, Write, CommandToBytes)]
+#[rustfmt::skip]
 pub struct LeCreateBig {
     pub big_handle: u8,
     pub advertising_handle: u8,
@@ -425,9 +453,9 @@ pub struct LeCreateBig {
 #[test]
 fn test_le_create_big() {
     let dump = [
-        0x68, 0x20, 0x1f, 0x00, 0x00, 0x02, 0x10, 0x27, 0x00, 0x78, 0x00, 0x3c, 0x00, 0x04, 0x02, 0x00,
-        0x00, 0x01, 0x31, 0x32, 0x33, 0x34, 0x31, 0x32, 0x33, 0x34, 0x31, 0x32, 0x33, 0x34, 0x31, 0x32,
-        0x33, 0x34
+        0x68, 0x20, 0x1f, 0x00, 0x00, 0x02, 0x10, 0x27, 0x00, 0x78, 0x00, 0x3c, 0x00, 0x04, 0x02,
+        0x00, 0x00, 0x01, 0x31, 0x32, 0x33, 0x34, 0x31, 0x32, 0x33, 0x34, 0x31, 0x32, 0x33, 0x34,
+        0x31, 0x32, 0x33, 0x34,
     ];
     let Ok(Command::LeCreateBig(c)) = Command::from_bytes(&dump) else { panic!() };
     assert_eq!(c.big_handle, 0x00);
@@ -441,13 +469,15 @@ fn test_le_create_big() {
     assert_eq!(c.packing, 0x00);
     assert_eq!(c.framing, 0x00);
     assert_eq!(c.encryption, 1);
-    assert_eq!(c.broadcast_code, [
-        0x31, 0x32, 0x33, 0x34, 0x31, 0x32, 0x33, 0x34,
-        0x31, 0x32, 0x33, 0x34, 0x31, 0x32, 0x33, 0x34
-    ]);
+    assert_eq!(
+        c.broadcast_code,
+        [
+            0x31, 0x32, 0x33, 0x34, 0x31, 0x32, 0x33, 0x34, 0x31, 0x32, 0x33, 0x34, 0x31, 0x32,
+            0x33, 0x34
+        ]
+    );
     assert_eq!(c.to_bytes(), &dump[..]);
 }
-
 
 // 7.8.109 LE Setup ISO Data Path
 
@@ -456,6 +486,7 @@ impl CommandOpCode for LeSetupIsoDataPath {
 }
 
 #[derive(Clone, Debug, Read, Write, CommandToBytes)]
+#[rustfmt::skip]
 pub struct LeSetupIsoDataPath {
     pub connection_handle: u16,
     pub data_path_direction: LeDataPathDirection,
@@ -500,7 +531,8 @@ pub struct LeIsoDataPathComplete {
 #[test]
 fn test_le_setup_iso_data_path() {
     let dump = [
-        0x6e, 0x20, 0x0d, 0x60, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        0x6e, 0x20, 0x0d, 0x60, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00,
     ];
     let Ok(Command::LeSetupIsoDataPath(c)) = Command::from_bytes(&dump) else { panic!() };
     assert_eq!(c.connection_handle, 0x60);
@@ -524,7 +556,6 @@ fn test_le_setup_iso_data_path_complete() {
     assert_eq!(e.to_bytes(), &dump[..]);
 }
 
-
 // 7.8.110 LE Remove ISO Data Path
 
 impl CommandOpCode for LeRemoveIsoDataPath {
@@ -546,7 +577,6 @@ fn test_le_remove_iso_data_path() {
     assert_eq!(c.to_bytes(), &dump[..]);
 }
 
-
 // Vendor-specific LE Get Vendor Capabilities
 
 impl CommandOpCode for LeGetVendorCapabilities {
@@ -556,7 +586,7 @@ impl CommandOpCode for LeGetVendorCapabilities {
 #[derive(Debug, Read, Write, CommandToBytes)]
 pub struct LeGetVendorCapabilities {}
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct LeGetVendorCapabilitiesComplete {
     pub status: Status,
     pub max_advt_instances: u8,
@@ -576,6 +606,11 @@ pub struct LeGetVendorCapabilitiesComplete {
     pub dynamic_audio_buffer_support: Option<u32>,
     pub a2dp_offload_v2_support: Option<u8>,
     pub iso_link_feedback_support: Option<u8>,
+    pub sniff_offload_support: Option<u8>,
+    pub big_set_channel_map_classification_support: Option<u16>,
+    pub vendor_connection_handle_min: Option<u16>,
+    pub vendor_connection_handle_max: Option<u16>,
+    pub connection_proximity_threshold_support: Option<u8>,
 }
 
 impl Read for LeGetVendorCapabilitiesComplete {
@@ -599,6 +634,11 @@ impl Read for LeGetVendorCapabilitiesComplete {
             dynamic_audio_buffer_support: r.read_u32::<4>(),
             a2dp_offload_v2_support: r.read_u8(),
             iso_link_feedback_support: r.read_u8(),
+            sniff_offload_support: r.read_u8(),
+            big_set_channel_map_classification_support: r.read_u16(),
+            vendor_connection_handle_min: r.read_u16(),
+            vendor_connection_handle_max: r.read_u16(),
+            connection_proximity_threshold_support: r.read_u8(),
         })
     }
 }
@@ -613,7 +653,7 @@ impl Write for LeGetVendorCapabilitiesComplete {
         w.write_u8(self.filtering_support);
         w.write_u8(self.max_filter);
         w.write_u8(self.activity_energy_info_support);
-        w.write_u16(self.version_supported.unwrap_or(0x0105));
+        w.write_u16(self.version_supported.unwrap_or(0));
         w.write_u16(self.total_num_of_advt_tracked.unwrap_or(0));
         w.write_u8(self.extended_scan_support.unwrap_or(0));
         w.write_u8(self.debug_logging_supported.unwrap_or(0));
@@ -623,6 +663,11 @@ impl Write for LeGetVendorCapabilitiesComplete {
         w.write_u32::<4>(self.dynamic_audio_buffer_support.unwrap_or(0));
         w.write_u8(self.a2dp_offload_v2_support.unwrap_or(0));
         w.write_u8(self.iso_link_feedback_support.unwrap_or(0));
+        w.write_u8(self.sniff_offload_support.unwrap_or(0));
+        w.write_u16(self.big_set_channel_map_classification_support.unwrap_or(0));
+        w.write_u16(self.vendor_connection_handle_min.unwrap_or(0));
+        w.write_u16(self.vendor_connection_handle_max.unwrap_or(0));
+        w.write_u8(self.connection_proximity_threshold_support.unwrap_or(0));
     }
 }
 
@@ -636,29 +681,203 @@ fn test_le_get_vendor_capabilities() {
 #[test]
 fn test_le_get_vendor_capabilities_complete() {
     let dump = [
-        0x0e, 0x1e, 0x01, 0x53, 0xfd, 0x00, 0x01, 0x01, 0x00, 0x28, 0x00, 0x01, 0x39, 0x01, 0x05, 0x01,
-        0x14, 0x00, 0x01, 0x01, 0x00, 0x23, 0x00, 0x00, 0x00, 0x01, 0x23, 0x00, 0x00, 0x00, 0x00, 0x01,
+        0xe,  /* command complete */
+        0x26, /* len */
+        0x1,  /* num_hci_command_packets */
+        0x53, 0xfd, /* opcode */
+        0x0,  /* status */
+        0x1,  /* max_advt_instances */
+        0x1,  /* offloaded_resolution_of_private_address */
+        0x0, 0x0,  /* total_scan_results_storage */
+        0x10, /* max_irk_list_sz */
+        0x1,  /* filtering_support */
+        0x10, /* max_filter */
+        0x0,  /* activity_energy_info_support */
+        0x6, 0x1, /* version_supported */
+        0x10, 0x0, /* total_num_of_advt_tracked */
+        0x0, /* extended_scan_support */
+        0x0, /* debug_logging_supported */
+        0x0, /* le_address_generation_offloading_support */
+        0x0, 0x0, 0x0, 0x0, /* a2dp_source_offload_capability_mask */
+        0x1, /* bluetooth_quality_report_support */
+        0x0, 0x0, 0x0, 0x0, /* dynamic_audio_buffer_support */
+        0x1, /* a2dp_offload_v2_support */
+        0x0, /* iso_link_feedback_support */
+        0x0, /* sniff_offload_support */
+        0x0, 0x0, /* big_set_channel_map_classification_support */
+        0x0, 0x3, /* vendor_connection_handle_min */
+        0xff, 0x3,  /* vendor_connection_handle_max */
+        0x00, /* connection_proximity_threshold_support */
     ];
     let Ok(Event::CommandComplete(e)) = Event::from_bytes(&dump) else { panic!() };
     let ReturnParameters::LeGetVendorCapabilities(ref p) = e.return_parameters else { panic!() };
     assert_eq!(p.max_advt_instances, 1);
     assert_eq!(p.offloaded_resolution_of_private_address, 1);
-    assert_eq!(p.total_scan_results_storage, 10240);
-    assert_eq!(p.max_irk_list_sz, 0);
+    assert_eq!(p.total_scan_results_storage, 0);
+    assert_eq!(p.max_irk_list_sz, 16);
     assert_eq!(p.filtering_support, 1);
-    assert_eq!(p.max_filter, 57);
-    assert_eq!(p.activity_energy_info_support, 1);
-    assert_eq!(p.version_supported, Some(0x0105));
-    assert_eq!(p.total_num_of_advt_tracked, Some(20));
-    assert_eq!(p.extended_scan_support, Some(1));
-    assert_eq!(p.debug_logging_supported, Some(1));
+    assert_eq!(p.max_filter, 16);
+    assert_eq!(p.activity_energy_info_support, 0);
+    assert_eq!(p.version_supported, Some(0x0106));
+    assert_eq!(p.total_num_of_advt_tracked, Some(16));
+    assert_eq!(p.extended_scan_support, Some(0));
+    assert_eq!(p.debug_logging_supported, Some(0));
     assert_eq!(p.le_address_generation_offloading_support, Some(0));
-    assert_eq!(p.a2dp_source_offload_capability_mask, Some(0x23));
+    assert_eq!(p.a2dp_source_offload_capability_mask, Some(0x00000000));
     assert_eq!(p.bluetooth_quality_report_support, Some(1));
-    assert_eq!(p.dynamic_audio_buffer_support, Some(0x23));
-    assert_eq!(p.a2dp_offload_v2_support, Some(0));
-    assert_eq!(p.iso_link_feedback_support, Some(1));
+    assert_eq!(p.dynamic_audio_buffer_support, Some(0x00000000));
+    assert_eq!(p.a2dp_offload_v2_support, Some(1));
+    assert_eq!(p.iso_link_feedback_support, Some(0));
+    assert_eq!(p.sniff_offload_support, Some(0));
+    assert_eq!(p.big_set_channel_map_classification_support, Some(0x0000));
+    assert_eq!(p.vendor_connection_handle_min, Some(0x0300));
+    assert_eq!(p.vendor_connection_handle_max, Some(0x03ff));
+    assert_eq!(p.connection_proximity_threshold_support, Some(0x00));
     assert_eq!(e.to_bytes(), &dump[..]);
 }
 
+// A2dp Hardware Offload
+
+#[derive(Debug, CommandToBytes)]
+pub enum A2dpHardwareOffload {
+    StartA2dpOffload(StartA2dpOffload),
+    StopA2dpOffload(StopA2dpOffload),
+    Unknown(u8),
+}
+
+#[derive(Debug, Read, Write)]
+pub struct A2dpHardwareOffloadComplete {
+    pub status: Status,
+    pub sub_opcode: u8,
+}
+
+impl A2dpHardwareOffloadComplete {
+    /// Creates a new `A2dpHardwareOffloadComplete` event.
+    pub fn new(status: Status, sub_opcode: u8) -> Self {
+        Self { status, sub_opcode }
+    }
+}
+
+impl CommandOpCode for A2dpHardwareOffload {
+    const OPCODE: OpCode = OpCode::from(0x3f, 0x15d);
+}
+
+impl Read for A2dpHardwareOffload {
+    fn read(r: &mut Reader) -> Option<Self> {
+        let sub_opcode = r.read_u8()?;
+        Some(match sub_opcode {
+            StartA2dpOffload::OPCODE => Self::StartA2dpOffload(r.read()?),
+            StopA2dpOffload::OPCODE => Self::StopA2dpOffload(r.read()?),
+            _ => Self::Unknown(sub_opcode),
+        })
+    }
+}
+
+impl Write for A2dpHardwareOffload {
+    fn write(&self, w: &mut Writer) {
+        match self {
+            A2dpHardwareOffload::StartA2dpOffload(c) => {
+                w.write_u8(StartA2dpOffload::OPCODE);
+                w.write(c);
+            }
+            A2dpHardwareOffload::StopA2dpOffload(c) => {
+                w.write_u8(StopA2dpOffload::OPCODE);
+                w.write(c);
+            }
+            A2dpHardwareOffload::Unknown(opc) => {
+                w.write_u8(*opc);
+            }
+        }
+    }
+}
+
+#[derive(Debug, Read, Write)]
+pub struct StartA2dpOffload {
+    pub connection_handle: u16,
+    pub l2cap_channel_id: u16,
+    pub data_path_direction: u8,
+    pub peer_mtu: u16,
+    pub cp_enable_scms_t: u8,
+    pub cp_header_scms_t: u8,
+    pub vendor_specific_parameters: Vec<u8>,
+}
+
+impl StartA2dpOffload {
+    const OPCODE: u8 = 0x03;
+
+    /// Returns the opcode of the command.
+    pub fn opcode(&self) -> u8 {
+        Self::OPCODE
+    }
+}
+
+#[derive(Debug, Read, Write)]
+pub struct StopA2dpOffload {
+    pub connection_handle: u16,
+    pub l2cap_channel_id: u16,
+    pub data_path_direction: u8,
+}
+
+impl StopA2dpOffload {
+    const OPCODE: u8 = 0x04;
+
+    /// Returns the opcode of the command.
+    pub fn opcode(&self) -> u8 {
+        Self::OPCODE
+    }
+}
+
+#[test]
+fn test_start_a2dp_offload() {
+    let dump = [
+        0x5d, 0xfd, 0x0e, 0x03, 0x23, 0x01, 0x67, 0x45, 0x00, 0x00, 0x01, 0x00, 0x42, 0x03, 0x01,
+        0x02, 0x03,
+    ];
+    let Ok(Command::A2dpHardwareOffload(A2dpHardwareOffload::StartA2dpOffload(c))) =
+        Command::from_bytes(&dump)
+    else {
+        panic!()
+    };
+    assert_eq!(c.connection_handle, 0x0123);
+    assert_eq!(c.l2cap_channel_id, 0x4567);
+    assert_eq!(c.data_path_direction, 0);
+    assert_eq!(c.peer_mtu, 0x0100);
+    assert_eq!(c.cp_enable_scms_t, 0);
+    assert_eq!(c.cp_header_scms_t, 0x42);
+    assert_eq!(c.vendor_specific_parameters, &[0x01, 0x02, 0x03]);
+    assert_eq!(A2dpHardwareOffload::StartA2dpOffload(c).to_bytes(), &dump[..]);
+}
+
+#[test]
+fn test_start_a2dp_complete() {
+    let dump = [0x0e, 0x05, 0x01, 0x5d, 0xfd, 0x00, 0x03];
+    let Ok(Event::CommandComplete(e)) = Event::from_bytes(&dump) else { panic!() };
+    let ReturnParameters::A2dpHardwareOffload(ref p) = e.return_parameters else { panic!() };
+    assert_eq!(p.status, Status::Success);
+    assert_eq!(p.sub_opcode, StartA2dpOffload::OPCODE);
+    assert_eq!(e.to_bytes(), &dump[..]);
+}
+
+#[test]
+fn test_stop_a2dp_offload() {
+    let dump = [0x5d, 0xfd, 0x06, 0x04, 0x23, 0x01, 0x67, 0x45, 0x00];
+    let Ok(Command::A2dpHardwareOffload(A2dpHardwareOffload::StopA2dpOffload(c))) =
+        Command::from_bytes(&dump)
+    else {
+        panic!()
+    };
+    assert_eq!(c.connection_handle, 0x0123);
+    assert_eq!(c.l2cap_channel_id, 0x4567);
+    assert_eq!(c.data_path_direction, 0);
+    assert_eq!(A2dpHardwareOffload::StopA2dpOffload(c).to_bytes(), &dump[..]);
+}
+
+#[test]
+fn test_stop_a2dp_complete() {
+    let dump = [0x0e, 0x05, 0x01, 0x5d, 0xfd, 0x00, 0x04];
+    let Ok(Event::CommandComplete(e)) = Event::from_bytes(&dump) else { panic!() };
+    let ReturnParameters::A2dpHardwareOffload(ref p) = e.return_parameters else { panic!() };
+    assert_eq!(p.status, Status::Success);
+    assert_eq!(p.sub_opcode, StopA2dpOffload::OPCODE);
+    assert_eq!(e.to_bytes(), &dump[..]);
 }

@@ -27,6 +27,7 @@
 #include "avrcp_internal.h"
 #include "packet/base/packet.h"
 #include "profile/avrcp/device.h"
+#include "stack/include/avrc_api.h"
 #include "stack/include/sdp_status.h"
 
 namespace bluetooth {
@@ -153,9 +154,9 @@ private:
   virtual bool AvrcpConnect(bool initiator, const RawAddress& bdaddr);
 
   // Callbacks when connecting to a device
-  void InitiatorControlCb(uint8_t handle, uint8_t event, uint16_t result,
+  void InitiatorControlCb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                           const RawAddress* peer_addr);
-  void AcceptorControlCb(uint8_t handle, uint8_t event, uint16_t result,
+  void AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                          const RawAddress* peer_addr);
   void MessageCb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg);
 
@@ -175,6 +176,9 @@ private:
   void SdpLookupAudioRoleCb(uint16_t handle, bool found, tA2DP_Service* p_service,
                             const RawAddress& peer_address);
 
+  // Member variables should appear before the WeakPtrFactory, to ensure
+  // that any WeakPtrs are invalidated before its members
+  // variable's destructors are executed, rendering them invalid.
   base::WeakPtrFactory<ConnectionHandler> weak_ptr_factory_;
 };
 

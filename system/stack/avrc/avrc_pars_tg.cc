@@ -20,9 +20,9 @@
 
 #include <cstdint>
 
-#include "avrc_api.h"
-#include "avrc_defs.h"
 #include "avrc_int.h"
+#include "stack/include/avrc_api.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_types.h"
 
 using namespace bluetooth;
@@ -450,6 +450,8 @@ tAVRC_STS AVRC_Ctrl_ParsCommand(tAVRC_MSG* p_msg, tAVRC_COMMAND* p_result) {
 static tAVRC_STS avrc_pars_browsing_cmd(tAVRC_MSG_BROWSE* p_msg, tAVRC_COMMAND* p_result,
                                         uint8_t* p_buf, uint16_t buf_len) {
   tAVRC_STS status = AVRC_STS_NO_ERROR;
+  RETURN_STATUS_IF_FALSE(AVRC_STS_BAD_CMD, (p_msg->p_browse_data != nullptr),
+                         "NULL p_browse_data");
   uint8_t* p = p_msg->p_browse_data;
   int count;
 

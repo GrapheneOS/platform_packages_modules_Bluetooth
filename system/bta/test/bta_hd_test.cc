@@ -23,7 +23,6 @@
 #include "bta/include/bta_hd_api.h"
 #include "osi/include/allocator.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_osi_allocator.h"
 
 namespace {
 std::array<uint8_t, 32> data32 = {
@@ -31,30 +30,14 @@ std::array<uint8_t, 32> data32 = {
         0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16,
         0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20,
 };
-const RawAddress kRawAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
+const RawAddress kRawAddress("11:22:33:44:55:66");
 }  // namespace
 
 class BtaHdTest : public ::testing::Test {
 protected:
-  void SetUp() override {
-    reset_mock_function_count_map();
-    test::mock::osi_allocator::osi_malloc.body = [](size_t size) { return malloc(size); };
-    test::mock::osi_allocator::osi_calloc.body = [](size_t size) { return calloc(1UL, size); };
-    test::mock::osi_allocator::osi_free.body = [](void* ptr) { free(ptr); };
-    test::mock::osi_allocator::osi_free_and_reset.body = [](void** ptr) {
-      free(*ptr);
-      *ptr = nullptr;
-    };
-  }
+  void SetUp() override { reset_mock_function_count_map(); }
 
-  void TearDown() override {
-    bta_hd_cb.p_cback = nullptr;
-
-    test::mock::osi_allocator::osi_malloc = {};
-    test::mock::osi_allocator::osi_calloc = {};
-    test::mock::osi_allocator::osi_free = {};
-    test::mock::osi_allocator::osi_free_and_reset = {};
-  }
+  void TearDown() override { bta_hd_cb.p_cback = nullptr; }
 };
 
 TEST_F(BtaHdTest, simple) {}

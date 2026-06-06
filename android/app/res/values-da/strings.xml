@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"Tillader, at appen får adgang til BluetoothShare-administratoren og kan bruge den til overførsel af filer."</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"Godkend adgang for Bluetooth-enhed"</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"Tillader, at appen midlertidigt godkender en Bluetooth-enhed, så der kan sendes filer fra den pågældende enhed til din enhed uden bekræftelse fra brugerens side."</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"Tillad Bluetooth-beskeder om sikkerhedskopiering."</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"Tillader, at Bluetooth-appen accepterer beskeder for at aktivere sikkerhedskopiering af indstillingsdata"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"Bluetooth"</string>
     <string name="unknown_device" msgid="2317679521750821654">"Ukendt enhed"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"Ukendt"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"Åbn"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Fjern fra listen"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Ryd"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"Afspiller nu"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetooth-lyd"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Find sangen"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Appens ikon"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Bluetooth-lyden blev afbrudt"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"Bluetooth-lyd"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"File, der er større end 4 GB, kan ikke overføres"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"Opret forbindelse til Bluetooth"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"Bluetooth er aktiveret i flytilstand"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"Bluetooth er aktiveret igen"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Du kan til enhver tid ændre dette i Indstillinger"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Automatisk ændring af Bluetooth-tilstand"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Lydstreamen <xliff:g id="STREAM_NAME">%1$s</xliff:g> er tilgængelig"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE-lyd"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"Forbind en LE-lydenhed for at lytte"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Lyt til lydstreamen <xliff:g id="STREAM_NAME">%1$s</xliff:g> på din <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Åbn Tilgængelige lydstreams"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Vælg en lydstream, du vil lytte til på <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"Opret forbindelse"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Der kunne ikke oprettes forbindelse til lydstreamen <xliff:g id="STREAM_NAME">%1$s</xliff:g> på din <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Lydstreamingen blev afbrudt på grund af dårligt signal"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"I nærheden"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Ukendt stream"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"enheder"</string>
 </resources>

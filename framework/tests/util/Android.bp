@@ -22,23 +22,26 @@ java_library {
     static_libs: [
         "PlatformProperties",
         "androidx.test.ext.truth",
-        "bluetooth_flags_java_lib",
-        "compatibility-device-util-axt",
+        "compatibility-device-util-axt-minus-dexmaker",
         "junit",
         "libprotobuf-java-lite",
     ],
     srcs: [
-        "src/**/*.java",
         "src/BlockingBluetoothAdapter.kt",
+        "src/EnableBluetoothRule.kt",
         "src/Permissions.kt",
+        "src/TestUtil.kt",
+        "src/android/bluetooth/lower_tester/LowerTester.java",
+        "src/android/bluetooth/lower_tester/Packet.java",
+        "src/android/bluetooth/lower_tester/PacketInstructions.java",
     ],
     sdk_version: "test_current",
     visibility: [
         "//cts/tests/tests/bluetooth",
         "//cts/tests/tests/car",
         "//packages/modules/Bluetooth/framework/tests/bumble",
+        "//packages/modules/Bluetooth/framework/tests/unit",
 
-        // TODO: b/339938196 -- remove export for other modules and test
         "//cts/hostsidetests/statsdatom/apps/statsdapp",
         "//cts/tests/tests/appop",
         "//packages/modules/Connectivity/nearby/tests/cts/fastpair",

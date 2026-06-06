@@ -38,9 +38,10 @@
 #endif
 
 #include <bluetooth/log.h>
+#include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 
-#include "common/strings.h"
+#include "audio_hal_client/audio_hal_client.h"
 #include "devices.h"
 #include "le_audio_log_history.h"
 #include "le_audio_types.h"
@@ -58,28 +59,40 @@ public:
 
     types::CigState GetState(void) const { return state_; }
     void SetState(bluetooth::le_audio::types::CigState state);
-    void GetCisCount(types::LeAudioContextType context_type, uint8_t& out_cis_count_bidir,
-                     uint8_t& out_cis_count_unidir_sink,
-                     uint8_t& out_cis_count_unidir_source) const;
     void GenerateCisIds(types::LeAudioContextType context_type);
+    void ClearCisIds(void) { cises.clear(); }
     bool AssignCisIds(LeAudioDevice* leAudioDevice);
     void AssignCisConnHandles(const std::vector<uint16_t>& conn_handles);
     void UnassignCis(LeAudioDevice* leAudioDevice, uint16_t conn_handle);
+    void UnassignAllCisesForDevice(LeAudioDevice* leAudioDevice);
+    void UnassignAllCises(void);
+    void PrintCigState(void);
+    const std::vector<struct types::cis>& GetCises(void) const { return cises; }
+
     types::BidirectionalPair<bool> GetConnectedCisDirections(void);
-    std::vector<struct types::cis> cises;
 
   private:
+    void GetCisCount(types::LeAudioContextType context_type, uint8_t& out_cis_count_bidir,
+                     uint8_t& out_cis_count_unidir_sink,
+                     uint8_t& out_cis_count_unidir_source) const;
     uint8_t GetFirstFreeCisId(types::CisType cis_type) const;
 
     LeAudioDeviceGroup* group_;
     types::CigState state_;
+
+    /* Life time of cises is from GenerateCisIds() up to when CIG is removed.
+     * Note in case of stream being reconfigured before CIG is created, cises might be
+     * regenerated (i.e. cleared and generated)
+     */
+    std::vector<struct types::cis> cises;
   } cig;
 
   bool IsGroupConfiguredTo(const types::AudioSetConfiguration& cfg) {
-    if (!stream_conf.conf) {
+    auto active_config = GetActiveConfiguration();
+    if (!active_config) {
       return false;
     }
-    return cfg == *stream_conf.conf;
+    return cfg == *active_config;
   }
 
   /* Current configuration strategy - recalculated on demand */
@@ -111,8 +124,8 @@ public:
         dsa_({DsaMode::DISABLED, false}),
         asymmetric_phy_for_unidirectional_cis_supported(true),
         is_enabled_(true),
-        transport_latency_mtos_us_(0),
-        transport_latency_stom_us_(0),
+        transport_latency_c_to_p_us_(0),
+        transport_latency_p_to_c_us_(0),
         configuration_context_type_(types::LeAudioContextType::UNINITIALIZED),
         metadata_context_type_(
                 {.sink = types::AudioContexts(types::LeAudioContextType::UNINITIALIZED),
@@ -126,7 +139,9 @@ public:
         preferred_config_({.sink = nullptr, .source = nullptr}),
         target_state_(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE),
         current_state_(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE),
-        in_transition_(false) {
+        in_transition_(false),
+        active_confirmed_(false),
+        is_iso_parameter_update_supported_(false) {
 #ifdef __ANDROID__
     // 22 maps to BluetoothProfile#LE_AUDIO
     is_output_preference_le_audio =
@@ -167,6 +182,7 @@ public:
   LeAudioDevice* GetNextDevice(LeAudioDevice* leAudioDevice) const;
   LeAudioDevice* GetNextDeviceWithAvailableContext(LeAudioDevice* leAudioDevice,
                                                    types::LeAudioContextType context_type) const;
+  LeAudioDevice* GetFirstConnectedInactiveDevice(void) const;
   LeAudioDevice* GetFirstActiveDevice(void) const;
   LeAudioDevice* GetNextActiveDevice(LeAudioDevice* leAudioDevice) const;
   LeAudioDevice* GetFirstActiveDeviceByCisAndDataPathState(
@@ -196,21 +212,26 @@ public:
                  const types::BidirectionalPair<types::AudioContexts>& metadata_context_types,
                  types::BidirectionalPair<std::vector<uint8_t>> ccid_lists = {.sink = {},
                                                                               .source = {}});
+  std::optional<types::CigQosConfig> GetActiveCigQosConfig(void);
+  std::optional<types::AseQosConfiguration> GetValidatedQosConfig(
+          types::LeAudioContextType context_type, const RawAddress& bd_addr,
+          uint8_t direction) const;
+  void StoreValidatedQosConfig(types::LeAudioContextType context_type);
+  bool HasValidatedQosConfig(types::LeAudioContextType context_type,
+                             const RawAddress& bd_addr = RawAddress::kEmpty) const;
   uint32_t GetSduInterval(uint8_t direction) const;
   uint8_t GetSCA(void) const;
   uint8_t GetPacking(void) const;
   uint8_t GetFraming(void) const;
-  uint16_t GetMaxTransportLatencyStom(void) const;
-  uint16_t GetMaxTransportLatencyMtos(void) const;
+  uint16_t GetMaxTransportLatencyPToC(void) const;
+  uint16_t GetMaxTransportLatencyCToP(void) const;
   void SetTransportLatency(uint8_t direction, uint32_t transport_latency_us);
   uint8_t GetRtn(uint8_t direction, uint8_t cis_id) const;
   uint16_t GetMaxSduSize(uint8_t direction, uint8_t cis_id) const;
   uint8_t GetPhyBitmask(uint8_t direction) const;
-  uint8_t GetTargetPhy(uint8_t direction) const;
   bool GetPresentationDelay(uint32_t* delay, uint8_t direction) const;
   uint16_t GetRemoteDelay(uint8_t direction) const;
-  bool UpdateAudioSetConfigurationCache(types::LeAudioContextType ctx_type,
-                                        bool use_preferred = false) const;
+  bool UpdateAudioSetConfigurationCache(types::LeAudioContextType ctx_type) const;
   CodecManager::UnicastConfigurationRequirements GetAudioSetConfigurationRequirements(
           types::LeAudioContextType ctx_type) const;
   types::BidirectionalPair<bool> GetDirectionSupport(types::LeAudioContextType ctx_type) const;
@@ -233,21 +254,19 @@ public:
   bool IsPendingConfiguration(void) const;
   std::shared_ptr<const types::AudioSetConfiguration> GetConfiguration(
           types::LeAudioContextType ctx_type) const;
-  std::shared_ptr<const types::AudioSetConfiguration> GetPreferredConfiguration(
-          types::LeAudioContextType ctx_type) const;
   std::shared_ptr<const types::AudioSetConfiguration> GetCachedConfiguration(
-          types::LeAudioContextType ctx_type) const;
-  std::shared_ptr<const types::AudioSetConfiguration> GetCachedPreferredConfiguration(
           types::LeAudioContextType ctx_type) const;
   void InvalidateCachedConfigurations(void);
   void InvalidateCachedConfigurations(types::LeAudioContextType context_type);
   void SetPendingConfiguration(void);
   void ClearPendingConfiguration(void);
-  void AddToAllowListNotConnectedGroupMembers(int gatt_if);
-  void ApplyReconnectionMode(int gatt_if, tBTM_BLE_CONN_TYPE reconnection_mode);
-  void Disable(int gatt_if);
-  void Enable(int gatt_if, tBTM_BLE_CONN_TYPE reconnection_mode);
+  void AddToAllowListNotConnectedGroupMembers(int app_id);
+  void ApplyReconnectionMode(int app_id);
+  void Disable(int app_id);
+  void Enable(int app_id);
   bool IsEnabled(void) const;
+  void UpdateMetadataForActiveAndNotStreamingAses(
+          const types::BidirectionalPair<std::vector<uint8_t>>& ccid_lists);
   LeAudioCodecConfiguration GetAudioSessionCodecConfigForDirection(
           types::LeAudioContextType group_context_type, uint8_t direction) const;
   bool HasCodecConfigurationForDirection(types::LeAudioContextType group_context_type,
@@ -273,6 +292,15 @@ public:
       in_transition_ = false;
       log::info("In transition flag cleared");
     }
+  }
+
+  inline void SetActiveConfirmed(bool value) {
+    log::debug("group_id: {}, active_confirmed_ -> {}", group_id_, value);
+    active_confirmed_ = value;
+  }
+  bool IsActiveConfirmed(void) const {
+    log::debug("group_id: {}, active_confirmed_ -> {}", group_id_, active_confirmed_);
+    return active_confirmed_;
   }
 
   inline types::AseState GetTargetState(void) const { return target_state_; }
@@ -434,6 +462,7 @@ public:
   bool IsReleasing(void) const;
 
   void PrintDebugState(void) const;
+  void DumpCachedConfigurations(std::stringstream& stream) const;
   void Dump(std::stringstream& stream, int active_group_id) const;
 
   /* Codec configuration matcher supporting the legacy configuration provider
@@ -459,12 +488,15 @@ public:
 
   void StartConnSubrateIfNeeded();
   void StopConnSubrateIfNeeded();
+  bool IsIsoParameterUpdateSupported() const {
+    return com_android_bluetooth_flags_core_ipu_support() && is_iso_parameter_update_supported_;
+  }
 
 private:
   bool is_enabled_;
 
-  uint32_t transport_latency_mtos_us_;
-  uint32_t transport_latency_stom_us_;
+  uint32_t transport_latency_c_to_p_us_;
+  uint32_t transport_latency_p_to_c_us_;
 
   bool ConfigureAses(const types::AudioSetConfiguration* audio_set_conf,
                      types::LeAudioContextType context_type,
@@ -488,20 +520,12 @@ private:
   types::BidirectionalPair<types::AudioContexts> group_user_allowed_context_mask_;
 
   /* Possible configuration cache - refreshed on each group context availability
-   * change. Stored as a pair of (is_valid_cache, configuration*). `pair.first`
+   * change. Stored as a pair of (is_preferred, configuration*). `pair.first`
    * being `false` means that the cached value should be refreshed.
    */
   mutable std::map<types::LeAudioContextType,
                    std::pair<bool, const std::shared_ptr<types::AudioSetConfiguration>>>
           context_to_configuration_cache_map_;
-
-  /* Possible preferred configuration cache - refreshed on each group context
-   * availability change. Stored as a pair of (is_valid_cache, configuration*).
-   * `pair.first` being `false` means that the cached value should be refreshed.
-   */
-  mutable std::map<types::LeAudioContextType,
-                   std::pair<bool, const std::shared_ptr<types::AudioSetConfiguration>>>
-          context_to_preferred_configuration_cache_map_;
 
   mutable types::BidirectionalPair<
           std::unique_ptr<const bluetooth::le_audio::btle_audio_codec_config_t>>
@@ -511,6 +535,8 @@ private:
   types::AseState current_state_;
   bool in_transition_;
   std::vector<std::weak_ptr<LeAudioDevice>> leAudioDevices_;
+  bool active_confirmed_;
+  bool is_iso_parameter_update_supported_;
 };
 
 /* LeAudioDeviceGroup class represents a wraper helper over all device groups in
@@ -527,6 +553,7 @@ public:
   bool IsAnyInTransition() const;
   void Cleanup(void);
   void Dump(std::stringstream& stream, int active_group_id) const;
+  void DumpCachedConfigurations(std::stringstream& stream) const;
 
 private:
   std::vector<std::unique_ptr<LeAudioDeviceGroup>> groups_;

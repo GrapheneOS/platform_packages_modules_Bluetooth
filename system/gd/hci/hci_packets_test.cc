@@ -635,5 +635,49 @@ TEST(HciPacketsTest, testMsftReadSupportedFeaturesComplete) {
   ASSERT_EQ((uint16_t)0x8780, prefix);
 }
 
+TEST(HciPacketsTest, testLeSetDefaultPhyWithHdt) {
+  auto builder = LeSetDefaultPhyBuilder::Create(false, false,
+                                                0x10,  // tx_phys_bitmask (5 bits, HDT is bit 4)
+                                                0x10   // rx_phys_bitmask (5 bits, HDT is bit 4)
+  );
+
+  std::shared_ptr<std::vector<uint8_t>> bytes = std::make_shared<std::vector<uint8_t>>();
+  BitInserter it(*bytes);
+  builder->Serialize(it);
+
+  PacketView<kLittleEndian> packet_bytes_view(bytes);
+  auto view = LeSetDefaultPhyView::Create(LeConnectionManagementCommandView::Create(
+          AclCommandView::Create(CommandView::Create(packet_bytes_view))));
+
+  ASSERT_TRUE(view.IsValid());
+  ASSERT_EQ(view.GetAllPhysNoTransmitPreference(), false);
+  ASSERT_EQ(view.GetAllPhysNoReceivePreference(), false);
+  ASSERT_EQ(view.GetTxPhysBitmask(), 0x10);
+  ASSERT_EQ(view.GetRxPhysBitmask(), 0x10);
+}
+
+TEST(HciPacketsTest, testLeSetPhyWithHdtOptions) {
+  auto builder = LeSetPhyBuilder::Create(0x0100,  // connection_handle
+                                         true, true,
+                                         0x10,  // tx_phys_bitmask (5 bits, HDT is bit 4)
+                                         0x10,  // rx_phys_bitmask (5 bits, HDT is bit 4)
+                                         PhyOptions::HDT_64_BIT_MIC);
+
+  std::shared_ptr<std::vector<uint8_t>> bytes = std::make_shared<std::vector<uint8_t>>();
+  BitInserter it(*bytes);
+  builder->Serialize(it);
+
+  PacketView<kLittleEndian> packet_bytes_view(bytes);
+  auto view = LeSetPhyView::Create(LeConnectionManagementCommandView::Create(
+          AclCommandView::Create(CommandView::Create(packet_bytes_view))));
+
+  ASSERT_TRUE(view.IsValid());
+  ASSERT_EQ(view.GetConnectionHandle(), 0x0100);
+  ASSERT_EQ(view.GetAllPhysNoTransmitPreference(), true);
+  ASSERT_EQ(view.GetAllPhysNoReceivePreference(), true);
+  ASSERT_EQ(view.GetTxPhysBitmask(), 0x10);
+  ASSERT_EQ(view.GetRxPhysBitmask(), 0x10);
+  ASSERT_EQ(view.GetPhyOptions(), PhyOptions::HDT_64_BIT_MIC);
+}
 }  // namespace hci
 }  // namespace bluetooth

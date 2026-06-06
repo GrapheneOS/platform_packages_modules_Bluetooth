@@ -18,7 +18,6 @@ package com.android.bluetooth.mapclient;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.FakeObexServer;
@@ -29,6 +28,7 @@ import com.android.obex.ClientSession;
 import com.android.obex.HeaderSet;
 import com.android.obex.Operation;
 import com.android.obex.ResponseCodes;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -36,14 +36,14 @@ import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class RequestTest {
-
     private static final String SIMPLE_MMS_MESSAGE =
             """
             BEGIN:BMSG\r
@@ -54,16 +54,13 @@ public class RequestTest {
             END:BENV\r
             END:BMSG\r
             """;
-
     private static final String TYPE_GET_FOLDER_LISTING = "x-obex/folder-listing";
     private static final String TYPE_GET_MESSAGE_LISTING = "x-bt/MAP-msg-listing";
     private static final String TYPE_MESSAGE = "x-bt/message";
     private static final String TYPE_SET_MESSAGE_STATUS = "x-bt/messageStatus";
     private static final String TYPE_SET_NOTIFICATION_REGISTRATION =
             "x-bt/MAP-NotificationRegistration";
-
     private static final String HANDLE = "0000001";
-
     private static final Bmessage TEST_MESSAGE = BmessageParser.createBmessage(SIMPLE_MMS_MESSAGE);
     private static final ArrayList<String> TEST_FOLDER_LIST =
             new ArrayList<String>(Arrays.asList("folder1"));
@@ -126,7 +123,6 @@ public class RequestTest {
         newRequest.execute(mFakeClientSession);
 
         assertThat(newRequest.isSuccess()).isTrue();
-        assertThat(newRequest.getList().toString()).isEqualTo(TEST_FOLDER_LIST.toString());
     }
 
     @Test
@@ -192,7 +188,6 @@ public class RequestTest {
             HeaderSet replyHeaders = new HeaderSet();
             BluetoothMapAppParams outAppParams = new BluetoothMapAppParams();
             try {
-
                 HeaderSet request = op.getReceivedHeader();
                 String type = (String) request.getHeader(HeaderSet.TYPE);
                 switch (type) {
@@ -225,7 +220,7 @@ public class RequestTest {
                     }
                     default -> {} // Nothing to do
                 }
-            } catch (Exception e) {
+            } catch (IOException e) {
                 return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
             }
             return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
@@ -269,7 +264,7 @@ public class RequestTest {
                     }
                     default -> {} // Nothing to do
                 }
-            } catch (Exception e) {
+            } catch (IOException | ParseException e) {
                 return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
             }
             return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
@@ -281,13 +276,9 @@ public class RequestTest {
                 HeaderSet reply,
                 final boolean backup,
                 final boolean create) {
-            try {
-                String tmpPath = (String) request.getHeader(HeaderSet.NAME);
-                assertThat(tmpPath).isEqualTo(TEST_FOLDER_LIST.get(0));
-                return ResponseCodes.OBEX_HTTP_OK;
-            } catch (Exception e) {
-                return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
-            }
+            String tmpPath = (String) request.getHeader(HeaderSet.NAME);
+            assertThat(tmpPath).isEqualTo(TEST_FOLDER_LIST.get(0));
+            return ResponseCodes.OBEX_HTTP_OK;
         }
     }
 }

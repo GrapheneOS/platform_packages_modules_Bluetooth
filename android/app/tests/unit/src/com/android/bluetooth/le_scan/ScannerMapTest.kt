@@ -18,139 +18,224 @@ package com.android.bluetooth.le_scan
 
 import android.app.PendingIntent
 import android.bluetooth.le.IScannerCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanSettings
 import android.content.AttributionSource
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Binder
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.os.BatteryStatsManager
+import android.os.IBinder
+import android.os.UserHandle
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
-import com.android.tests.bluetooth.MockitoRule
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
-import java.util.UUID
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mock
-import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /** Test cases for [ScannerMap]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class ScannerMapTest {
-    @get:Rule val mockitoRule = MockitoRule()
 
-    @Mock private lateinit var attributionSource: AttributionSource
-    @Mock private lateinit var adapterService: AdapterService
-    @Mock private lateinit var packageManager: PackageManager
-    @Mock private lateinit var scanController: ScanController
-    @Mock private lateinit var scannerCallback: IScannerCallback
+    private val packageManager =
+        mock<PackageManager> { on { getNameForUid(UID) } doReturn APP_NAME }
+    private val adapterService =
+        mock<AdapterService> { on { packageManager } doReturn packageManager }
+    private val batteryStatsManager = mock<BatteryStatsManager>()
+    private val callback = mockCallback()
+    private val source = mock<AttributionSource>()
+    private val userHandle = mock<UserHandle>()
 
-    @Before
-    fun setUp() {
-        doReturn(packageManager).whenever(adapterService).packageManager
-        doReturn(APP_NAME).whenever(packageManager).getNameForUid(any())
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    private val emptyFilters = emptyList<ScanFilter>()
+    private val defaultSettings = ScanSettings.Builder().build()
+
+    private val scannerMap = ScannerMap(adapterService, batteryStatsManager)
+
+    @Test
+    fun addPendingApp_withCallback_addsToPendingAndCreatesStats() {
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
+        val app = addApp(typeCallback)
+
+        assertThat(app.type).isEqualTo(typeCallback)
+        assertThat(scannerMap.findPendingApp(app.uuid)).isEqualTo(app)
+
+        val stats = scannerMap.findAppScanStats(UID)
+        assertThat(stats).isNotNull()
+        assertThat(stats?.isRegistered).isTrue()
     }
 
     @Test
-    fun getByMethodsWithPii() {
-        val scannerMap = ScannerMap()
-        val context = InstrumentationRegistry.getInstrumentation().context
+    fun addPendingApp_withPendingIntent_addsToPendingAndCreatesStats() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-        val info = ScanController.PendingIntentInfo(intent, null, null, APP_NAME, UID)
-        val uuid = UUID.randomUUID()
-        val app =
-            scannerMap.addWithPendingIntent(
-                uuid,
-                null,
-                attributionSource,
-                info,
-                adapterService,
-                scanController,
-            )
-        app.mId = SCANNER_ID
+        val typePendingIntent = ScannerApp.Type.PendingIntent(intent)
+        val app = addApp(typePendingIntent)
 
-        assertThat(scannerMap.getById(SCANNER_ID).mName).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getByUuid(uuid).mName).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getByName(APP_NAME).first().mName).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getByPendingIntentInfo(intent).mName).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getAppScanStatsById(SCANNER_ID)).isNotNull()
-        assertThat(scannerMap.getAppScanStatsByUid(UID)).isNotNull()
+        assertThat(app.type).isEqualTo(typePendingIntent)
+        assertThat(scannerMap.findPendingApp(app.uuid)).isEqualTo(app)
+
+        val stats = scannerMap.findAppScanStats(UID)
+        assertThat(stats).isNotNull()
+        assertThat(stats?.isRegistered).isTrue()
     }
 
     @Test
-    fun getByMethodsWithoutPii() {
-        val scannerMap = ScannerMap()
-        val uuid = UUID.randomUUID()
-        val appUid = Binder.getCallingUid()
-        val app =
-            scannerMap.addWithCallback(
-                uuid,
-                attributionSource,
-                null,
-                appUid,
-                scannerCallback,
-                adapterService,
-                scanController,
-            )
-        app.mId = SCANNER_ID
+    fun addPendingApp_sameUid_reusesStats() {
+        val app1 = addApp(ScannerApp.Type.Callback(source, callback))
+        val app2 = addApp(ScannerApp.Type.Callback(source, mockCallback()))
 
-        val scannerMapById = scannerMap.getById(SCANNER_ID)
-        assertThat(scannerMapById.mName).isEqualTo(APP_NAME)
-        assertThat(scannerMapById.mCallback).isEqualTo(scannerCallback)
-        assertThat(scannerMap.getByUuid(uuid).mName).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getByName(APP_NAME).first().mName).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getAppScanStatsById(SCANNER_ID)).isNotNull()
-        assertThat(scannerMap.getAppScanStatsByUid(appUid)).isNotNull()
+        assertThat(app1.appScanStats).isEqualTo(app2.appScanStats)
     }
 
     @Test
-    fun removeById() {
-        val scannerMap = ScannerMap()
-        val uuid = UUID.randomUUID()
-        val appUid = 1234
-        val app =
-            scannerMap.addWithCallback(
-                uuid,
-                attributionSource,
-                null,
-                appUid,
-                scannerCallback,
-                adapterService,
-                scanController,
-            )
-        app.mId = SCANNER_ID
+    fun addPendingApp_differentUids_createsSeparateStats() {
+        val app1 = addApp(ScannerApp.Type.Callback(source, callback))
+        val anotherUid = UID + 1
+        doReturn("com.android.another.app").whenever(packageManager).getNameForUid(anotherUid)
+        val app2 = addApp(ScannerApp.Type.Callback(source, mockCallback()), uid = anotherUid)
 
-        assertThat(scannerMap.getById(SCANNER_ID).mName).isEqualTo(APP_NAME)
-
-        scannerMap.remove(SCANNER_ID)
-        assertThat(scannerMap.getById(SCANNER_ID)).isNull()
+        assertThat(app1.appScanStats).isNotEqualTo(app2.appScanStats)
     }
 
     @Test
-    fun dump_doesNotCrash() {
+    fun findPendingApp_byCallbackBinder() {
+        val app = addApp(ScannerApp.Type.Callback(source, callback))
+
+        assertThat(scannerMap.findPendingApp(callback)).isEqualTo(app)
+    }
+
+    @Test
+    fun findPendingApp_byPendingIntent() {
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val app = addApp(ScannerApp.Type.PendingIntent(intent))
+
+        assertThat(scannerMap.findPendingApp(intent)).isEqualTo(app)
+    }
+
+    @Test
+    fun removePendingApp_cleansUpAndRemoves() {
+        val app = addApp(ScannerApp.Type.Callback(source, callback))
+
+        assertThat(app.appScanStats.isRegistered).isTrue()
+
+        scannerMap.removePendingApp(app.uuid)
+
+        assertThat(scannerMap.findPendingApp(app.uuid)).isNull()
+        assertThat(app.appScanStats.isRegistered).isFalse()
+    }
+
+    @Test
+    fun register_transitionsAppToRegisteredState() {
+        val pendingApp = addApp(ScannerApp.Type.Callback(source, callback))
+        val registeredApp = scannerMap.register(pendingApp, SCANNER_ID_1)
+
+        assertThat(registeredApp.scannerId).isEqualTo(SCANNER_ID_1)
+        assertThat(scannerMap.findPendingApp(pendingApp.uuid)).isNull()
+        assertThat(scannerMap.findRegisteredApp(SCANNER_ID_1)).isEqualTo(registeredApp)
+    }
+
+    @Test
+    fun findRegisteredApp_byCallbackBinder() {
+        val pending = addApp(ScannerApp.Type.Callback(source, callback))
+        val registered = scannerMap.register(pending, SCANNER_ID_1)
+
+        assertThat(scannerMap.findRegisteredApp(callback)).isEqualTo(registered)
+    }
+
+    @Test
+    fun findRegisteredApp_byPendingIntent() {
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val pending = addApp(ScannerApp.Type.PendingIntent(intent))
+        val registered = scannerMap.register(pending, SCANNER_ID_1)
+
+        assertThat(scannerMap.findRegisteredApp(intent)).isEqualTo(registered)
+    }
+
+    @Test
+    fun removeRegisteredApp_cleansUpAndRemoves() {
+        val pending = addApp(ScannerApp.Type.Callback(source, callback))
+        val registered = scannerMap.register(pending, SCANNER_ID_1)
+
+        assertThat(registered.appScanStats.isRegistered).isTrue()
+
+        scannerMap.removeRegisteredApp(SCANNER_ID_1)
+
+        assertThat(scannerMap.findRegisteredApp(SCANNER_ID_1)).isNull()
+        assertThat(registered.appScanStats.isRegistered).isFalse()
+    }
+
+    @Test
+    fun clear_cleansUpAndRemovesAllApps() {
+        val pending = addApp(ScannerApp.Type.Callback(source, callback))
+
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val pending2 = addApp(ScannerApp.Type.PendingIntent(intent))
+        val registered = scannerMap.register(pending2, SCANNER_ID_1)
+
+        scannerMap.clear()
+
+        assertThat(scannerMap.findPendingApp(pending.uuid)).isNull()
+        assertThat(scannerMap.findRegisteredApp(SCANNER_ID_1)).isNull()
+        assertThat(pending.appScanStats.isRegistered).isFalse()
+        assertThat(registered.appScanStats.isRegistered).isFalse()
+    }
+
+    @Test
+    fun dump_formatsScannerAndStatsInformation() {
         val sb = StringBuilder()
-        val scannerMap = ScannerMap()
-        val appUid = 1234
-        scannerMap.addWithCallback(
-            UUID.randomUUID(),
-            attributionSource,
-            null,
-            appUid,
-            scannerCallback,
-            adapterService,
-            scanController,
-        )
-        scannerMap.dump(sb, emptyMap())
+        addApp(ScannerApp.Type.Callback(source, callback))
+
+        scannerMap.dump(sb)
+        val dumpOutput = sb.toString()
+
+        assertThat(dumpOutput).contains("LE Scanner:")
+        assertThat(dumpOutput).contains(UID.toString())
+        assertThat(dumpOutput).contains(PID.toString())
+        assertThat(dumpOutput).contains(APP_NAME)
+        assertThat(dumpOutput).contains(APP_TAG)
+        assertThat(dumpOutput).contains("LE Scanner Map:")
     }
+
+    private fun mockCallback(): IScannerCallback {
+        val binder = mock<IBinder>()
+        return mock<IScannerCallback> { on { asBinder() } doReturn binder }
+    }
+
+    private fun addApp(
+        type: ScannerApp.Type,
+        uid: Int = UID,
+        pid: Int = PID,
+        attributionTag: String? = APP_TAG,
+        settings: ScanSettings = defaultSettings,
+        filters: List<ScanFilter> = emptyFilters,
+        userHandle: UserHandle = this.userHandle,
+    ) =
+        when (type) {
+            is ScannerApp.Type.Callback ->
+                scannerMap.add(
+                    type,
+                    uid,
+                    pid,
+                    workSource = null,
+                    attributionTag,
+                    settings,
+                    filters,
+                    userHandle,
+                )
+            is ScannerApp.Type.PendingIntent ->
+                scannerMap.add(type, uid, pid, attributionTag, settings, filters)
+        }
 
     companion object {
         private const val APP_NAME = "com.android.what.a.name"
         private const val UID = 12345
-        private const val SCANNER_ID = 321
+        private const val PID = 19435
+        private const val APP_TAG = "what-a-tag"
+        private val SCANNER_ID_1 = ScannerId(1)
     }
 }

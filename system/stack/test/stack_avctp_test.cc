@@ -18,10 +18,12 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include "osi/fake/fake_osi.h"
 #include "stack/include/avct_api.h"
+#include "stack/include/avrc_api.h"
 #include "stack/include/bt_psm_types.h"
-#include "test/fake/fake_osi.h"
-#include "test/mock/mock_stack_l2cap_interface.h"
+#include "stack/mock/mock_stack_l2cap_interface.h"
+#include "stack/mock/mock_stack_l2cap_utils.h"
 
 using ::testing::_;
 using ::testing::Args;
@@ -31,7 +33,7 @@ using ::testing::SaveArg;
 namespace {
 constexpr uint16_t kRemoteCid = 0x0123;
 constexpr uint16_t kRemoteBrowseCid = 0x0456;
-const RawAddress kRawAddress = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
+const RawAddress kRawAddress = RawAddress("11:22:33:44:55:66");
 }  // namespace
 
 class StackAvctpWithMocksTest : public ::testing::Test {
@@ -39,6 +41,12 @@ protected:
   void SetUp() override {
     fake_osi_ = std::make_unique<::test::fake::FakeOsi>();
     bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
+    test::mock::stack_l2cap_utils::l2cu_find_lcb_by_bd_addr.body =
+            [](const RawAddress& /*bd_addr*/, tBT_TRANSPORT /* transport */) {
+              tL2C_LCB* l2c_lcb = (tL2C_LCB*)malloc(sizeof(tL2C_LCB));
+              l2c_lcb->peer_ext_fea |= L2CAP_EXTFEA_ENH_RETRANS;
+              return l2c_lcb;
+            };
   }
 
   void TearDown() override {}
@@ -86,16 +94,16 @@ TEST_F(StackAvctpTest, AVCT_CreateConn) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, uint8_t /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
           .pid = 0x1234,
           .role = AVCT_ROLE_INITIATOR,
-          .control = 1,
+          .control = AVRC_CT_TARGET,
   };
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateConn(&handle, &cc, kRawAddress));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveConn(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
 }
 
 TEST_F(StackAvctpTest, AVCT_CreateBrowse) {
@@ -105,36 +113,37 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, uint8_t /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
           .pid = 0x1234,
           .role = AVCT_ROLE_INITIATOR,
-          .control = 1,
+          .control = AVRC_CT_TARGET,
   };
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateConn(&handle, &cc, kRawAddress));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
 
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveBrowse(handle));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveConn(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
 }
 
 TEST_F(StackAvctpTest, AVCT_RemoteInitiatesControl) {
   // AVCT Control
   callback_map_[BT_PSM_AVCTP].pL2CA_ConnectInd_Cb(kRawAddress, kRemoteCid, BT_PSM_AVCTP, 0);
-  callback_map_[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kRemoteCid, tL2CAP_CONN::L2CAP_CONN_OK);
+  callback_map_[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kRemoteCid, tL2CAP_CONN::OK);
 }
 
 TEST_F(StackAvctpTest, AVCT_RemoteInitiatesBrowse) {
   // AVCT Control
   callback_map_[BT_PSM_AVCTP].pL2CA_ConnectInd_Cb(kRawAddress, kRemoteCid, BT_PSM_AVCTP, 0);
-  callback_map_[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kRemoteCid, tL2CAP_CONN::L2CAP_CONN_OK);
+  callback_map_[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kRemoteCid, tL2CAP_CONN::OK);
 
   // AVCT Browse
   callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectInd_Cb(kRawAddress, kRemoteCid,
                                                          BT_PSM_AVCTP_BROWSE, 0);
-  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kRemoteCid, tL2CAP_CONN::L2CAP_CONN_OK);
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kRemoteCid, tL2CAP_CONN::OK);
 
   AVCT_Dumpsys(fd_);
 }
@@ -160,25 +169,24 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, uint8_t /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
           .pid = 0x1234,
           .role = AVCT_ROLE_INITIATOR,
-          .control = 1,
+          .control = AVRC_CT_TARGET,
   };
 
   // Initiate the creation of both control and browse AVCT connections
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateConn(&handle, &cc, kRawAddress));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
 
   // Provide appropriate l2cap remote responses to open both channels
   tL2CAP_CFG_INFO l2cap_cfg{};
-  callback_map[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kRemoteCid, tL2CAP_CONN::L2CAP_CONN_OK);
+  callback_map[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kRemoteCid, tL2CAP_CONN::OK);
   callback_map[BT_PSM_AVCTP].pL2CA_ConfigCfm_Cb(kRemoteCid, 0, &l2cap_cfg);
-  callback_map[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kRemoteBrowseCid,
-                                                        tL2CAP_CONN::L2CAP_CONN_OK);
+  callback_map[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kRemoteBrowseCid, tL2CAP_CONN::OK);
   callback_map[BT_PSM_AVCTP_BROWSE].pL2CA_ConfigCfm_Cb(kRemoteBrowseCid, 0, &l2cap_cfg);
 
   // Close the profile by deregistering from l2cap
@@ -188,6 +196,6 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
 
   // Ensure that API calls with a cached handle value or any run from a reactor
   // thread or message loop do not fail
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveBrowse(handle));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveConn(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
 }

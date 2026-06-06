@@ -27,6 +27,8 @@
 #include <format>
 #include <future>
 #include <mutex>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -38,6 +40,8 @@
 namespace bluetooth {
 namespace common {
 
+tBlockedThreads MessageLoopThread::blocked_threads_;
+int MessageLoopThread::sync_task_posted_count_ = 0;
 static constexpr int kRealTimeFifoSchedulingPriority = 1;
 
 static base::TimeDelta timeDeltaFromMicroseconds(std::chrono::microseconds t) {
@@ -59,7 +63,6 @@ MessageLoopThread::MessageLoopThread(const std::string& thread_name,
       thread_(nullptr),
       thread_id_(-1),
       linux_tid_(-1),
-      weak_ptr_factory_(this),
       shutting_down_(false),
       handler_thread_(nullptr),
       handler_(nullptr),
@@ -70,21 +73,20 @@ MessageLoopThread::MessageLoopThread(const std::string& thread_name,
 MessageLoopThread::~MessageLoopThread() { ShutDown(); }
 
 void MessageLoopThread::StartUp() {
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
+  std::promise<void> start_up_promise;
+  std::future<void> start_up_future = start_up_promise.get_future();
+
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
     if (handler_thread_ != nullptr) {
       log::warn("handler_thread_ {} is already started", *this);
       return;
     }
 
-    handler_thread_ = new os::Thread(thread_name_, handler_thread_priority_);
+    handler_thread_ =
+            new os::Thread(thread_name_, handler_thread_priority_, std::move(start_up_promise));
     handler_ = new os::Handler(handler_thread_);
-    log::info("MessageLoopThread {} started", thread_name_);
-    return;
-  }
-
-  std::promise<void> start_up_promise;
-  std::future<void> start_up_future = start_up_promise.get_future();
-  {
+  } else {
     std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
     if (thread_ != nullptr) {
       log::warn("thread {} is already started", *this);
@@ -93,66 +95,157 @@ void MessageLoopThread::StartUp() {
     }
     thread_ = new std::thread(&MessageLoopThread::RunThread, this, std::move(start_up_promise));
   }
+
   start_up_future.wait();
+  log::info("MessageLoopThread {} started", thread_name_);
 }
 
 bool MessageLoopThread::DoInThread(base::OnceClosure task) {
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
-    if (handler_ == nullptr) {
-      log::error("handler is null for thread {}", *this);
-      return false;
-    }
-
-    handler_->Post(std::move(task));
-    return true;
-  }
-
-  return DoInThreadDelayed(std::move(task), std::chrono::microseconds(0));
+  return DoInThreadElseReturn(std::move(task)) == std::nullopt;
 }
 
 bool MessageLoopThread::DoInThreadDelayed(base::OnceClosure task, std::chrono::microseconds delay) {
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
+  return DoInThreadDelayedElseReturn(std::move(task), delay) == std::nullopt;
+}
+
+std::optional<base::OnceClosure> MessageLoopThread::DoInThreadElseReturn(base::OnceClosure task) {
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
     if (handler_ == nullptr) {
       log::error("handler is null for thread {}", *this);
-      return false;
+      return std::move(task);
     }
 
-    handler_->PostWithDelay(std::move(task),
-                            std::chrono::duration_cast<std::chrono::milliseconds>(delay));
-    return true;
+    return handler_->Post(std::move(task));
   }
 
+  return DoInThreadDelayedElseReturn(std::move(task), std::chrono::microseconds(0));
+}
+
+std::optional<base::OnceClosure> MessageLoopThread::DoInThreadDelayedElseReturn(
+        base::OnceClosure task, std::chrono::microseconds delay) {
   std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    if (handler_ == nullptr) {
+      log::error("handler is null for thread {}", *this);
+      return std::move(task);
+    }
+
+    return handler_->PostWithDelay(std::move(task),
+                                   std::chrono::duration_cast<std::chrono::milliseconds>(delay));
+  }
 
   if (message_loop_ == nullptr) {
     log::error("message loop is null for thread {}", *this);
-    return false;
+    return std::move(task);
   }
   if (!message_loop_->task_runner()->PostDelayedTask(FROM_HERE, std::move(task),
                                                      timeDeltaFromMicroseconds(delay))) {
     log::error("failed to post task to message loop for thread {}", *this);
-    return false;
+    return std::nullopt;  // this part of function is getting phased out, so returning nullopt
+                          // instead of move(task), as its libchrome dependent.
   }
-  return true;
+  return std::nullopt;
 }
 
-void MessageLoopThread::ShutDown() {
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
+void MessageLoopThread::Suspend(os::Handler* caller_handler) {
+  if (!com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    return;
+  }
+
+  os::Handler* temp_handler;
+  std::future<void> future;
+  {
     std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
-    if (handler_ == nullptr) {  // or (handler_thread_ == nullptr)
+    /**
+     * Temporarily set the handler to nullptr to prevent any further tasks from being posted, and
+     * also avoiding dup Suspend and ShutDown calls.
+     */
+    temp_handler = caller_handler;
+    if (temp_handler == nullptr) {
+      temp_handler =
+              handler_;  // If caller_handler is not provided, suspend the instance's handler_.
+      handler_ = nullptr;
+    }
+
+    if (temp_handler == nullptr) {  // or (handler_thread_ == nullptr)
       log::error("handler is already stopped for thread {}", *this);
       return;
     }
 
-    handler_->Clear();
-    handler_->WaitUntilStopped(kHandlerStopTimeout);
-    delete handler_;
-    delete handler_thread_;
-    // The destructor of os::Thread will stop and join the thread.
+    /**
+     * Waiting for the handler to be idle.
+     * This replicates RunLoop::QuitWhenIdle() functionality.
+     */
+    future = temp_handler->NotifyWhenIdle();
+  }
 
-    handler_ = nullptr;
-    handler_thread_ = nullptr;
+  // Let this thread finish with `api_mutex_` released.
+  log::assert_that(future.wait_for(kHandlerStopTimeout) == std::future_status::ready,
+                   "assert failed: Thread {} is not idle after waiting for {} ms",
+                   handler_thread_->GetThreadName(), kHandlerStopTimeout.count());
+
+  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
+    temp_handler->ClearAndWaitUntilStopped(kHandlerStopTimeout);
+
+    if (caller_handler == nullptr) {
+      // Restore only if caller_handler is not provided, otherwise caller (ShutDown()) will manage.
+      handler_ = temp_handler;
+    }
     return;
+  }
+  {
+    std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
+    temp_handler->Clear();
+  }
+
+  // To prevent deadlock, release the lock before waiting for the reactable to be unregistered.
+  // This is safe because the handler is already cleared and will no longer accept tasks.
+  temp_handler->WaitUntilStopped(kHandlerStopTimeout);
+
+  {
+    std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
+    if (caller_handler == nullptr) {
+      // Restore only if caller_handler is not provided, otherwise caller (ShutDown()) will manage.
+      handler_ = temp_handler;
+    }
+  }
+}
+
+void MessageLoopThread::ShutDown() {
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    os::Handler* temp_handler;
+    {
+      std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
+      /**
+       * Temporarily set the handler to nullptr to prevent any further tasks from being posted, and
+       * also avoiding dup Suspend and ShutDown calls.
+       */
+      temp_handler = handler_;
+      handler_ = nullptr;
+
+      if (temp_handler == nullptr) {  // or (handler_thread_ == nullptr)
+        log::error("handler is already stopped for thread {}", *this);
+        return;
+      }
+    }
+
+    if (!temp_handler->IsCleared()) {
+      log::info("MessageLoopThread was not previously suspended");
+      Suspend(temp_handler);
+    }
+
+    {
+      std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
+      log::info("MessageLoopThread {}, is getting stopped.", GetName());
+      delete temp_handler;
+      delete handler_thread_;
+      // The destructor of os::Thread will stop and join the thread.
+
+      handler_thread_ = nullptr;
+      return;
+    }
   }
 
   {
@@ -184,11 +277,12 @@ void MessageLoopThread::ShutDown() {
 }
 
 base::PlatformThreadId MessageLoopThread::GetThreadId() const {
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
     // Invalidate this call, as Handler's Thread ID is std::thread::id, which is not compatible with
     // base::PlatformThreadId (pid_t).
     log::fatal(
-      "GetThreadId should not be called when flag replace_message_loop_thread_with_gd_handler is enabled.");
+            "GetThreadId should not be called when flag "
+            "replace_message_loop_thread_with_gd_handler is enabled.");
 #if defined(TARGET_FLOSS) && BASE_VER >= 1419016
     return base::PlatformThreadId(-1);
 #else
@@ -201,20 +295,25 @@ base::PlatformThreadId MessageLoopThread::GetThreadId() const {
 }
 
 bool MessageLoopThread::IsRunningOnSameThread() const {
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
-    return handler_thread_->IsSameThread();
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    return handler_thread_ != nullptr && handler_thread_->IsSameThread();
   }
 
-  return false;
+  return thread_id_ == base::PlatformThread::CurrentId();
 }
 
 std::string MessageLoopThread::GetName() const { return thread_name_; }
 
 std::string MessageLoopThread::ToString() const {
   std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
-    return std::format("{} ({})", thread_name_, pthread_self());
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    // TODO: In C++23, std::thread::id will have a formatter, use that instead.
+    std::string thread_id = (handler_thread_ != nullptr)
+                                    ? (std::stringstream{} << handler_thread_->GetThreadId()).str()
+                                    : "null";
+    return std::format("{} (thread_id: {})", thread_name_, thread_id);
   }
+
 #if defined(TARGET_FLOSS) && BASE_VER >= 1419016
   return std::format("{}({})", thread_name_, thread_id_.raw());
 #else
@@ -224,7 +323,7 @@ std::string MessageLoopThread::ToString() const {
 
 bool MessageLoopThread::IsRunning() const {
   std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
     return handler_thread_ != nullptr;
   }
 
@@ -254,14 +353,8 @@ bool MessageLoopThread::EnableRealTimeScheduling() {
     return false;
   }
 
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
-    // If the handler thread is already having the real time scheduling priority,
-    // then we don't need to do anything, else false.
-    // This is a temp log, should be removed before merging.
-    log::debug(
-            "MessageLoopThread priority: {}, while request priority: REAL_TIME",
-            handler_thread_priority_ == os::Thread::Priority::REAL_TIME ? "REAL_TIME" : "NORMAL");
-    return handler_thread_priority_ == os::Thread::Priority::REAL_TIME;
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    return handler_thread_->GetPriority() == os::Thread::Priority::REAL_TIME;
   }
 
   struct sched_param rt_params = {.sched_priority = kRealTimeFifoSchedulingPriority};
@@ -276,7 +369,7 @@ bool MessageLoopThread::EnableRealTimeScheduling() {
 
 // Note: Crash if called when flag replace_message_loop_thread_with_gd_handler is enabled.
 base::WeakPtr<MessageLoopThread> MessageLoopThread::GetWeakPtr() {
-  log::assert_that(!com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler(),
+  log::assert_that(!com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler(),
                    "This function should not be called when flag "
                    "replace_message_loop_thread_with_gd_handler is enabled.");
   std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
@@ -315,15 +408,29 @@ void MessageLoopThread::Run(std::promise<void> start_up_promise) {
   }
 }
 
-void MessageLoopThread::Post(base::OnceClosure closure) { DoInThread(std::move(closure)); }
+std::optional<base::OnceClosure> MessageLoopThread::Post(base::OnceClosure closure) {
+  return DoInThreadElseReturn(std::move(closure));
+}
 
 PostableContext* MessageLoopThread::Postable() {
   std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
-  if (com::android::bluetooth::flags::replace_message_loop_thread_with_gd_handler()) {
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
     return handler_;
   }
 
   return this;
+}
+
+pid_t MessageLoopThread::GetLinuxThreadId(MessageLoopThread* context) {
+  if (context == nullptr) {
+    return static_cast<pid_t>(syscall(SYS_gettid));
+  }
+
+  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
+    // If handler_thread_ is stopped, return -1 (invalid tid)
+    return (context->handler_thread_ == nullptr) ? -1 : context->handler_thread_->GetLinuxTid();
+  }
+  return context->GetLinuxTid();
 }
 
 }  // namespace common

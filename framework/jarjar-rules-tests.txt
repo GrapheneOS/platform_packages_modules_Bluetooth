@@ -1,30 +1,38 @@
 
+# This is a copy of ./jarjar-rules.txt but replace the target with ForTests
 
-## This is a copy of ./jarjar-rules.txt but replace the target with ForTests
+# LINT.IfChange
 
-
-## used by service-bluetooth ##
 rule androidx.annotation.** com.android.bluetooth.jarjarForTests.@0
 rule com.android.modules.utils.** com.android.bluetooth.jarjarForTests.@0
 
-# Use our statically linked PlatformProperties library
 rule android.sysprop.** com.android.bluetooth.jarjarForTests.@0
 
-## used by /system/framework/framework.jar ##
 rule android.hardware.radio.V1_0.** com.android.bluetooth.jarjarForTests.@0
 rule com.google.android.mms.** com.android.bluetooth.jarjarForTests.@0
 rule com.android.internal.util.** com.android.bluetooth.jarjarForTests.@0
 rule com.android.modules.expresslog.** com.android.bluetooth.jarjarForTests.@0
 rule com.android.bluetooth.flags.** com.android.bluetooth.jarjarForTests.@0
 rule bluetooth.constants.** com.android.bluetooth.jarjarForTests.@0
-rule android.os.Flags com.android.bluetooth.jarjarForTests.@0
-rule android.os.CustomFeatureFlags com.android.bluetooth.jarjarForTests.@0
-rule android.os.FeatureFlagsImpl com.android.bluetooth.jarjarForTests.@0
-rule android.os.FakeFeatureFlagsImpl com.android.bluetooth.jarjarForTests.@0
-rule android.os.FeatureFlags com.android.bluetooth.jarjarForTests.@0
 
+rule android.os.*FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule android.os.FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule android.os.Flags* com.android.bluetooth.jarjarForTests.@0
+
+rule android.media.audio.*FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule android.media.audio.FeatureFlags* com.android.bluetooth.jarjarForTests.@0
 rule android.media.audio.Flags com.android.bluetooth.jarjarForTests.@0
-rule android.media.audio.CustomFeatureFlags com.android.bluetooth.jarjarForTests.@0
-rule android.media.audio.FeatureFlagsImpl com.android.bluetooth.jarjarForTests.@0
-rule android.media.audio.FakeFeatureFlagsImpl com.android.bluetooth.jarjarForTests.@0
-rule android.media.audio.FeatureFlags com.android.bluetooth.jarjarForTests.@0
+
+rule android.bluetooth.platform.flags.*FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule android.bluetooth.platform.flags.FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule android.bluetooth.platform.flags.Flags com.android.bluetooth.jarjarForTests.@0
+
+rule com.android.internal.telephony.flags.*FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule com.android.internal.telephony.flags.FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule com.android.internal.telephony.flags.Flags com.android.bluetooth.jarjarForTests.@0
+
+rule android.app.privatecompute.flags.*FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule android.app.privatecompute.flags.FeatureFlags* com.android.bluetooth.jarjarForTests.@0
+rule android.app.privatecompute.flags.Flags com.android.bluetooth.jarjarForTests.@0
+
+# LINT.ThenChange(/framework/jarjar-rules.txt)

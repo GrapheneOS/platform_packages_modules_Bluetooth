@@ -7,7 +7,8 @@ sysprop_library {
     host_supported: true,
     srcs: [
         "a2dp.sysprop",
-        "avrcp.sysprop",
+        "avrcp_controller.sysprop",
+        "avrcp_target.sysprop",
         "ble.sysprop",
         "bta.sysprop",
         "core.sysprop",
@@ -28,12 +29,54 @@ sysprop_library {
 }
 
 cc_library_static {
-    name: "libcom.android.sysprop.bluetooth.wrapped",
+    name: "libbluetooth_sysprop",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     host_supported: true,
+    srcs: [
+        "src/system_properties_android.cc",
+        "src/system_properties_common.cc",
+    ],
+    export_include_dirs: [
+        "include",
+    ],
+    static_libs: [
+        "libbase",
+        "libbluetooth_log",
+        "libbluetooth_types",
+    ],
     whole_static_libs: ["libcom.android.sysprop.bluetooth"],
-    export_include_dirs: ["exported_include"],
     export_static_lib_headers: ["libcom.android.sysprop.bluetooth"],
-    visibility: ["//packages/modules/Bluetooth/system:__subpackages__"],
+    visibility: ["//packages/modules/Bluetooth:__subpackages__"],
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
+}
+
+cc_library_static {
+    name: "libbluetooth_sysprop_mock",
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
+    host_supported: true,
+    srcs: [
+        "src/system_properties_android.cc",
+        "src/system_properties_common.cc",
+        "src/system_properties_fake.cc",
+    ],
+    export_include_dirs: [
+        "include",
+    ],
+    static_libs: [
+        "libbase",
+        "libbluetooth_log",
+        "libbluetooth_types",
+    ],
+    whole_static_libs: ["libcom.android.sysprop.bluetooth"],
+    export_static_lib_headers: ["libcom.android.sysprop.bluetooth"],
+    visibility: ["//packages/modules/Bluetooth:__subpackages__"],
     apex_available: ["com.android.bt"],
     min_sdk_version: "36",
 }

@@ -2,10 +2,10 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "tbs_set_lea_from_btservice"
+    name: "tbs_improve_ccc_handling"
     namespace: "bluetooth"
-    description: "When TBS is setting active LE audio device, it shall use AdapterService"
-    bug: "433406466"
+    description: "Improve CCC handling"
+    bug: "502893411"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

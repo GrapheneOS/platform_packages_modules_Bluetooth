@@ -1,0 +1,39 @@
+package: "com.android.bluetooth.flags"
+container: "com.android.bt"
+
+flag {
+    name: "btm_iso_improve_canceling_iso"
+    namespace: "bluetooth"
+    description: "Improve canceling ISO stream"
+    bug: "450861974"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "btm_multi_client_support"
+    namespace: "bluetooth"
+    description: "Support multi iso client"
+    bug: "451535239"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "btm_broadcast_sink_support"
+    namespace: "bluetooth"
+    description: "Support broadcast sink cmds/events"
+    bug: "452185775"
+}
+
+flag {
+    name: "btm_iso_safe_cleanup"
+    namespace: "bluetooth"
+    description: "Perform safe cleanup when client callbacks are missing during cleanup"
+    bug: "507510831"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

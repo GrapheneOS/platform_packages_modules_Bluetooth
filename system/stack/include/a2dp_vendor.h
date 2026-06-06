@@ -28,7 +28,7 @@
 
 #include <vector>
 
-#include "a2dp_codec_api.h"
+#include "stack/include/a2dp_codec_api.h"
 #include "stack/include/bt_hdr.h"
 
 typedef enum {
@@ -91,20 +91,11 @@ uint16_t A2DP_VendorCodecGetCodecId(const uint8_t* p_codec_info);
 // header, otherwise false.
 bool A2DP_VendorUsesRtpHeader(bool content_protection_enabled, const uint8_t* p_codec_info);
 
-// Gets the A2DP vendor-specific codec name for a given |p_codec_info|.
-const char* A2DP_VendorCodecName(const uint8_t* p_codec_info);
-
 // Checks whether two A2DP vendor-specific codecs |p_codec_info_a| and
 // |p_codec_info_b| have the same type.
 // Returns true if the two codecs have the same type, otherwise false.
 // If the codec type is not recognized, the return value is false.
 bool A2DP_VendorCodecTypeEquals(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b);
-
-// Gets the bitrate for the A2DP vendor-specific codec.
-// |p_codec_info| is a pointer to the vendor-specific codec_info to decode.
-// Returns the channel count on success, or -1 if |p_codec_info|
-// contains invalid codec information.
-int A2DP_VendorGetBitRate(const uint8_t* p_codec_info);
 
 // Gets the channel type for the A2DP vendor-specific Sink codec:
 // 1 for mono, or 3 for dual/stereo/joint.
@@ -135,12 +126,6 @@ const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterface(const uint8_t* p_c
 // supported, otherwise NULL.
 const tA2DP_DECODER_INTERFACE* A2DP_VendorGetDecoderInterface(const uint8_t* p_codec_info);
 
-// Adjusts the A2DP vendor-specific codec, based on local support and Bluetooth
-// specification.
-// |p_codec_info| contains the codec information to adjust.
-// Returns true if |p_codec_info| is valid and supported, otherwise false.
-bool A2DP_VendorAdjustCodec(uint8_t* p_codec_info);
-
 // Gets the A2DP vendor Source codec index for a given |p_codec_info|.
 // Returns the corresponding |btav_a2dp_codec_index_t| on success,
 // otherwise |BTAV_A2DP_CODEC_INDEX_MAX|.
@@ -151,14 +136,12 @@ btav_a2dp_codec_index_t A2DP_VendorSourceCodecIndex(const uint8_t* p_codec_info)
 // otherwise |BTAV_A2DP_CODEC_INDEX_MAX|.
 btav_a2dp_codec_index_t A2DP_VendorSinkCodecIndex(const uint8_t* p_codec_info);
 
-// Gets the A2DP vendor codec name for a given |codec_index|.
-const char* A2DP_VendorCodecIndexStr(btav_a2dp_codec_index_t codec_index);
-
 // Initializes A2DP vendor codec-specific information into |AvdtpSepConfig|
 // configuration entry pointed by |p_cfg|. The selected codec is defined by
 // |codec_index|.
 // Returns true on success, otherwise false.
-bool A2DP_VendorInitCodecConfig(btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg);
+bool A2DP_VendorInitCodecConfig(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                                btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg);
 
 // Decodes A2DP vendor codec info into a human readable string.
 // |p_codec_info| is a pointer to the codec_info to decode.

@@ -18,6 +18,7 @@
 #include <base/functional/bind.h>
 #include <base/location.h>
 #include <bluetooth/types/address.h>
+#include <com_android_bluetooth_flags.h>
 #include <hardware/bt_has.h>
 
 #include <cstdint>
@@ -33,7 +34,7 @@
 #include "btif_profile_storage.h"
 #include "stack/include/main_thread.h"
 
-using base::Bind;
+using base::BindOnce;
 using base::Unretained;
 using bluetooth::has::ConnectionState;
 using bluetooth::has::ErrorCode;
@@ -54,115 +55,159 @@ class HearingAaccessClientServiceInterfaceImpl : public HasClientInterface,
   void Init(HasClientCallbacks* callbacks) override {
     this->callbacks_ = callbacks;
 
-    do_in_main_thread(
-            Bind(&HasClient::Initialize, this,
-                 jni_thread_wrapper(Bind(&btif_storage_load_bonded_leaudio_has_devices))));
+    do_in_main_thread(BindOnce(
+            [](HasClientCallbacks* thiz) {
+              HasClient::Initialize(thiz);
+              do_in_jni_thread(base::BindOnce(&btif_storage_load_bonded_leaudio_has_devices));
+            },
+            this));
   }
 
   void Connect(const RawAddress& addr) override {
-    do_in_main_thread(Bind(&HasClient::Connect, Unretained(HasClient::Get()), addr));
-
-    do_in_jni_thread(Bind(&btif_storage_set_leaudio_has_acceptlist, addr, true));
+    if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      do_in_main_thread(BindOnce(&HasClient::Connect, GetWeakPtr(), addr));
+    } else {
+      do_in_main_thread(BindOnce(&HasClient::Connect, Unretained(HasClient::Get()), addr));
+    }
+    do_in_jni_thread(BindOnce(&btif_storage_set_leaudio_has_acceptlist, addr, true));
   }
 
   void Disconnect(const RawAddress& addr) override {
-    do_in_main_thread(Bind(&HasClient::Disconnect, Unretained(HasClient::Get()), addr));
-
-    do_in_jni_thread(Bind(&btif_storage_set_leaudio_has_acceptlist, addr, false));
+    if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      do_in_main_thread(BindOnce(&HasClient::Disconnect, GetWeakPtr(), addr));
+    } else {
+      do_in_main_thread(BindOnce(&HasClient::Disconnect, Unretained(HasClient::Get()), addr));
+    }
+    do_in_jni_thread(BindOnce(&btif_storage_set_leaudio_has_acceptlist, addr, false));
   }
 
   void SelectActivePreset(std::variant<RawAddress, int> addr_or_group_id,
                           uint8_t preset_index) override {
-    do_in_main_thread(Bind(&HasClient::SelectActivePreset, Unretained(HasClient::Get()),
-                           std::move(addr_or_group_id), preset_index));
+    if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      do_in_main_thread(BindOnce(&HasClient::SelectActivePreset, GetWeakPtr(),
+                                 std::move(addr_or_group_id), preset_index));
+      return;
+    }
+    do_in_main_thread(BindOnce(&HasClient::SelectActivePreset, Unretained(HasClient::Get()),
+                               std::move(addr_or_group_id), preset_index));
   }
 
   void NextActivePreset(std::variant<RawAddress, int> addr_or_group_id) override {
-    do_in_main_thread(Bind(&HasClient::NextActivePreset, Unretained(HasClient::Get()),
-                           std::move(addr_or_group_id)));
+    if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      do_in_main_thread(
+              BindOnce(&HasClient::NextActivePreset, GetWeakPtr(), std::move(addr_or_group_id)));
+      return;
+    }
+    do_in_main_thread(BindOnce(&HasClient::NextActivePreset, Unretained(HasClient::Get()),
+                               std::move(addr_or_group_id)));
   }
 
   void PreviousActivePreset(std::variant<RawAddress, int> addr_or_group_id) override {
-    do_in_main_thread(Bind(&HasClient::PreviousActivePreset, Unretained(HasClient::Get()),
-                           std::move(addr_or_group_id)));
+    if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      do_in_main_thread(BindOnce(&HasClient::PreviousActivePreset, GetWeakPtr(),
+                                 std::move(addr_or_group_id)));
+      return;
+    }
+    do_in_main_thread(BindOnce(&HasClient::PreviousActivePreset, Unretained(HasClient::Get()),
+                               std::move(addr_or_group_id)));
   }
 
   void GetPresetInfo(const RawAddress& addr, uint8_t preset_index) override {
+    if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      do_in_main_thread(BindOnce(&HasClient::GetPresetInfo, GetWeakPtr(), addr, preset_index));
+      return;
+    }
     do_in_main_thread(
-            Bind(&HasClient::GetPresetInfo, Unretained(HasClient::Get()), addr, preset_index));
+            BindOnce(&HasClient::GetPresetInfo, Unretained(HasClient::Get()), addr, preset_index));
   }
 
   void GetAllPresetInfo(const RawAddress& addr) override {
-    do_in_main_thread(Bind(&HasClient::GetAllPresetInfo, Unretained(HasClient::Get()), addr));
+    if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      do_in_main_thread(BindOnce(&HasClient::GetAllPresetInfo, GetWeakPtr(), addr));
+      return;
+    }
+    do_in_main_thread(BindOnce(&HasClient::GetAllPresetInfo, Unretained(HasClient::Get()), addr));
   }
 
   void SetPresetName(std::variant<RawAddress, int> addr_or_group_id, uint8_t preset_index,
                      std::string preset_name) override {
-    do_in_main_thread(Bind(&HasClient::SetPresetName, Unretained(HasClient::Get()),
-                           std::move(addr_or_group_id), preset_index, std::move(preset_name)));
+    if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+      do_in_main_thread(BindOnce(&HasClient::SetPresetName, GetWeakPtr(),
+                                 std::move(addr_or_group_id), preset_index,
+                                 std::move(preset_name)));
+      return;
+    }
+    do_in_main_thread(BindOnce(&HasClient::SetPresetName, Unretained(HasClient::Get()),
+                               std::move(addr_or_group_id), preset_index, std::move(preset_name)));
   }
 
   void RemoveDevice(const RawAddress& addr) override {
     /* RemoveDevice can be called on devices that don't have BAS enabled */
     if (HasClient::IsHasClientRunning()) {
-      do_in_main_thread(Bind(&HasClient::Disconnect, Unretained(HasClient::Get()), addr));
+      if (com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram()) {
+        do_in_main_thread(BindOnce(&HasClient::RemoveDevice, GetWeakPtr(), addr));
+      } else {
+        do_in_main_thread(BindOnce(&HasClient::Disconnect, Unretained(HasClient::Get()), addr));
+      }
     }
 
-    do_in_jni_thread(Bind(&btif_storage_remove_leaudio_has, addr));
+    do_in_jni_thread(BindOnce(&btif_storage_remove_leaudio_has, addr));
   }
 
-  void Cleanup(void) override { do_in_main_thread(Bind(&HasClient::CleanUp)); }
+  void Cleanup(void) override { do_in_main_thread(BindOnce(&HasClient::CleanUp)); }
 
   void OnConnectionState(ConnectionState state, const RawAddress& addr) override {
     do_in_jni_thread(
-            Bind(&HasClientCallbacks::OnConnectionState, Unretained(callbacks_), state, addr));
+            BindOnce(&HasClientCallbacks::OnConnectionState, Unretained(callbacks_), state, addr));
   }
 
   void OnDeviceAvailable(const RawAddress& addr, uint8_t features) override {
-    do_in_jni_thread(
-            Bind(&HasClientCallbacks::OnDeviceAvailable, Unretained(callbacks_), addr, features));
+    do_in_jni_thread(BindOnce(&HasClientCallbacks::OnDeviceAvailable, Unretained(callbacks_), addr,
+                              features));
   }
 
   void OnFeaturesUpdate(const RawAddress& addr, uint8_t features) override {
-    do_in_jni_thread(
-            Bind(&HasClientCallbacks::OnFeaturesUpdate, Unretained(callbacks_), addr, features));
+    do_in_jni_thread(BindOnce(&HasClientCallbacks::OnFeaturesUpdate, Unretained(callbacks_), addr,
+                              features));
   }
 
   void OnActivePresetSelected(const RawAddress& addr, uint8_t preset_index) override {
-    do_in_jni_thread(Bind(&HasClientCallbacks::OnActivePresetSelected, Unretained(callbacks_),
-                          std::move(addr), preset_index));
+    do_in_jni_thread(BindOnce(&HasClientCallbacks::OnActivePresetSelected, Unretained(callbacks_),
+                              std::move(addr), preset_index));
   }
 
   void OnActivePresetSelectedForGroup(int group_id, uint8_t preset_index) override {
-    do_in_jni_thread(Bind(&HasClientCallbacks::OnActivePresetSelectedForGroup,
-                          Unretained(callbacks_), group_id, preset_index));
+    do_in_jni_thread(BindOnce(&HasClientCallbacks::OnActivePresetSelectedForGroup,
+                              Unretained(callbacks_), group_id, preset_index));
   }
 
   void OnActivePresetSelectError(std::variant<RawAddress, int> addr_or_group_id,
                                  ErrorCode result_code) override {
-    do_in_jni_thread(Bind(&HasClientCallbacks::OnActivePresetSelectError, Unretained(callbacks_),
-                          std::move(addr_or_group_id), result_code));
+    do_in_jni_thread(BindOnce(&HasClientCallbacks::OnActivePresetSelectError,
+                              Unretained(callbacks_), std::move(addr_or_group_id), result_code));
   }
 
   void OnPresetInfo(std::variant<RawAddress, int> addr_or_group_id, PresetInfoReason change_id,
                     std::vector<PresetInfo> detail_records) override {
-    do_in_jni_thread(Bind(&HasClientCallbacks::OnPresetInfo, Unretained(callbacks_),
-                          std::move(addr_or_group_id), change_id, std::move(detail_records)));
+    do_in_jni_thread(BindOnce(&HasClientCallbacks::OnPresetInfo, Unretained(callbacks_),
+                              std::move(addr_or_group_id), change_id, std::move(detail_records)));
   }
 
   void OnPresetInfoError(std::variant<RawAddress, int> addr_or_group_id, uint8_t preset_index,
                          ErrorCode result_code) override {
-    do_in_jni_thread(Bind(&HasClientCallbacks::OnPresetInfoError, Unretained(callbacks_),
-                          std::move(addr_or_group_id), preset_index, result_code));
+    do_in_jni_thread(BindOnce(&HasClientCallbacks::OnPresetInfoError, Unretained(callbacks_),
+                              std::move(addr_or_group_id), preset_index, result_code));
   }
 
   void OnSetPresetNameError(std::variant<RawAddress, int> addr_or_group_id, uint8_t preset_index,
                             ErrorCode result_code) override {
-    do_in_jni_thread(Bind(&HasClientCallbacks::OnSetPresetNameError, Unretained(callbacks_),
-                          std::move(addr_or_group_id), preset_index, result_code));
+    do_in_jni_thread(BindOnce(&HasClientCallbacks::OnSetPresetNameError, Unretained(callbacks_),
+                              std::move(addr_or_group_id), preset_index, result_code));
   }
 
 private:
+  base::WeakPtr<HasClient> GetWeakPtr() { return HasClient::GetWeakPtr(); }
+
   HasClientCallbacks* callbacks_;
 };
 

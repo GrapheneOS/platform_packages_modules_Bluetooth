@@ -131,7 +131,8 @@ void bta_pan_co_tx_path(uint16_t handle, uint8_t app_id) {
     p_buf = bta_pan_ci_readbuf(handle, src, dst, &protocol, &ext, &forward);
     if (p_buf) {
       log::verbose("calling btapp_tap_send, p_buf->len:{}, offset:{}", p_buf->len, p_buf->offset);
-      if (is_empty_eth_addr(conn->eth_addr) && is_valid_bt_eth_addr(src)) {
+      // Multicast addresses are not valid eth addresses in this context.
+      if (conn->eth_addr == RawAddress::kEmpty && src != RawAddress::kEmpty && !src.IsMulticast()) {
         log::verbose("pan bt peer addr: {} update its ethernet addr: {}", conn->peer, src);
         conn->eth_addr = src;
       }

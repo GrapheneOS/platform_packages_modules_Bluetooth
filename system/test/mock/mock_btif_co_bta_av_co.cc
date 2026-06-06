@@ -48,7 +48,6 @@ struct bta_av_co_audio_open bta_av_co_audio_open;
 struct bta_av_co_audio_setconfig bta_av_co_audio_setconfig;
 struct bta_av_co_audio_source_data_path bta_av_co_audio_source_data_path;
 struct bta_av_co_audio_start bta_av_co_audio_start;
-struct bta_av_co_audio_stop bta_av_co_audio_stop;
 struct bta_av_co_audio_update_mtu bta_av_co_audio_update_mtu;
 struct bta_av_co_get_encoder_effective_frame_size bta_av_co_get_encoder_effective_frame_size;
 struct bta_av_co_get_encoder_interface bta_av_co_get_encoder_interface;
@@ -127,7 +126,7 @@ void bta_av_co_audio_open(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_add
 }
 void bta_av_co_audio_setconfig(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                                const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                               const uint8_t* p_protect_info, uint8_t t_local_sep,
+                               const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep,
                                uint8_t avdt_handle) {
   inc_func_call_count(__func__);
   test::mock::btif_co_bta_av_co::bta_av_co_audio_setconfig(
@@ -143,10 +142,6 @@ void bta_av_co_audio_start(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_ad
   inc_func_call_count(__func__);
   test::mock::btif_co_bta_av_co::bta_av_co_audio_start(bta_av_handle, peer_address, p_codec_info,
                                                        p_no_rtp_header);
-}
-void bta_av_co_audio_stop(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address) {
-  inc_func_call_count(__func__);
-  test::mock::btif_co_bta_av_co::bta_av_co_audio_stop(bta_av_handle, peer_address);
 }
 void bta_av_co_audio_update_mtu(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                                 uint16_t mtu) {
@@ -171,9 +166,12 @@ btav_a2dp_scmst_info_t bta_av_co_get_scmst_info(const RawAddress& peer_address) 
   return test::mock::btif_co_bta_av_co::bta_av_co_get_scmst_info(peer_address);
 }
 void bta_av_co_init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+                    btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                    std::vector<RawAddress> optional_codecs_disabled_devices,
                     std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
   inc_func_call_count(__func__);
-  test::mock::btif_co_bta_av_co::bta_av_co_init(codec_priorities, supported_codecs);
+  test::mock::btif_co_bta_av_co::bta_av_co_init(codec_priorities, supported_pcm_sample_rates,
+                                                optional_codecs_disabled_devices, supported_codecs);
 }
 bool bta_av_co_is_supported_codec(btav_a2dp_codec_index_t codec_index) {
   inc_func_call_count(__func__);

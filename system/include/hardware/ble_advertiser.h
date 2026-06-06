@@ -88,7 +88,7 @@ public:
   virtual void RegisterAdvertiser(IdStatusCallback) = 0;
 
   using GetAddressCallback =
-          base::Callback<void(uint8_t /* address_type*/, RawAddress /*address*/)>;
+          base::OnceCallback<void(uint8_t /* address_type*/, RawAddress /*address*/)>;
   virtual void GetOwnAddress(uint8_t advertiser_id, GetAddressCallback cb) = 0;
 
   /* Set the parameters as per spec, user manual specified values */
@@ -115,11 +115,10 @@ public:
    * parameters and data, and enabling it. |register_cb| is called when the set
    * is advertising. |timeout_cb| is called when the timeout_s have passed.
    * |reg_id| is the callback id assigned from upper or native layer.
-   * |client_id| is the callbacks client id for jni or native layer.
+   * |app_id| is the callbacks client id for jni or native layer.
    */
-  virtual void StartAdvertisingSet(uint8_t client_id, int reg_id,
-                                   IdTxPowerStatusCallback register_cb, AdvertiseParameters params,
-                                   std::vector<uint8_t> advertise_data,
+  virtual void StartAdvertisingSet(uint8_t app_id, int reg_id, IdTxPowerStatusCallback register_cb,
+                                   AdvertiseParameters params, std::vector<uint8_t> advertise_data,
                                    std::vector<uint8_t> scan_response_data,
                                    PeriodicAdvertisingParameters periodic_params,
                                    std::vector<uint8_t> periodic_data, uint16_t duration,
@@ -135,7 +134,7 @@ public:
   virtual void SetPeriodicAdvertisingEnable(int advertiser_id, bool enable, bool include_adi,
                                             StatusCallback cb) = 0;
   virtual void RegisterCallbacks(AdvertisingCallbacks* callbacks) = 0;
-  virtual void RegisterCallbacksNative(AdvertisingCallbacks* callbacks, uint8_t client_id) = 0;
+  virtual void RegisterCallbacksNative(AdvertisingCallbacks* callbacks, uint8_t app_id) = 0;
 };
 
 #endif /* ANDROID_INCLUDE_BLE_ADVERTISER_H */

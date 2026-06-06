@@ -32,21 +32,16 @@
 
 package com.android.bluetooth.opp;
 
-import static java.util.Objects.requireNonNull;
-
-import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevicePicker;
 import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.bluetooth.BluetoothSocket;
 import android.bluetooth.BluetoothUtils;
-import android.content.BroadcastReceiver;
+import android.bluetooth.State;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.database.CharArrayBuffer;
 import android.database.ContentObserver;
 import android.database.Cursor;
@@ -60,14 +55,12 @@ import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.BluetoothObexTransport;
-import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.IObexConnectionHandler;
-import com.android.bluetooth.ObexServerSockets;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ProfileService;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.obex.BluetoothObexTransport;
+import com.android.bluetooth.obex.IObexConnectionHandler;
+import com.android.bluetooth.obex.ObexServerSockets;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.obex.ObexTransport;
 
@@ -82,8 +75,8 @@ import java.util.Locale;
  * Performs the background Bluetooth OPP transfer. It also starts thread to accept incoming OPP
  * connection.
  */
-// Next tag value for ContentProfileErrorReportUtils.report(): 22
-public class BluetoothOppService extends ProfileService implements IObexConnectionHandler {
+public class BluetoothOppService extends ProfileService
+        implements IObexConnectionHandler, AdapterService.BluetoothStateCallback {
     private static final String TAG = BluetoothOppService.class.getSimpleName();
 
     /** Owned providers and activities */
@@ -169,17 +162,6 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
     private static final String INVISIBLE =
             BluetoothShare.VISIBILITY + "=" + BluetoothShare.VISIBILITY_HIDDEN;
 
-    private static final String WHERE_INBOUND_SUCCESS =
-            BluetoothShare.DIRECTION
-                    + "="
-                    + BluetoothShare.DIRECTION_INBOUND
-                    + " AND "
-                    + BluetoothShare.STATUS
-                    + "="
-                    + BluetoothShare.STATUS_SUCCESS
-                    + " AND "
-                    + INVISIBLE;
-
     private static final String WHERE_CONFIRM_PENDING_INBOUND =
             BluetoothShare.DIRECTION
                     + "="
@@ -201,9 +183,6 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                     + WHERE_CONFIRM_PENDING_INBOUND
                     + ")";
 
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static BluetoothOppService sBluetoothOppService;
-
     /*
      * TODO No support for queue incoming from multiple devices.
      * Make an array list of server session to support receiving queue from
@@ -217,11 +196,9 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
 
     @VisibleForTesting
     BluetoothOppService(AdapterService adapterService, BluetoothOppPreference oppPreference) {
-        super(BluetoothProfile.OPP, requireNonNull(adapterService));
+        super(BluetoothProfile.OPP, adapterService);
 
-        IntentFilter filter = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
-        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-        registerReceiver(mBluetoothReceiver, filter);
+        getAdapterService().registerBluetoothStateCallback(getMainExecutor(), this);
 
         oppPreference.dump();
 
@@ -241,10 +218,9 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
 
         mObserver = new BluetoothShareContentObserver();
         getContentResolver().registerContentObserver(BluetoothShare.CONTENT_URI, true, mObserver);
-        mNotifier = new BluetoothOppNotification(mAdapterService);
+        mNotifier = new BluetoothOppNotification(getAdapterService());
         mNotifier.cancelOppNotifications();
         updateFromProvider();
-        setBluetoothOppService(this);
     }
 
     public static boolean isEnabled() {
@@ -259,16 +235,6 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
     @Override
     public void cleanup() {
         Log.i(TAG, "cleanup()");
-
-        if (sBluetoothOppService == null) {
-            Log.w(TAG, "cleanup() called before initialization");
-            ContentProfileErrorReportUtils.report(
-                    mProfileId,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                    1);
-        }
-        setBluetoothOppService(null);
         stopInternal();
 
         setComponentAvailable(OPP_PROVIDER, false);
@@ -283,70 +249,30 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
     }
 
     private void startListener() {
-        if (!mListenStarted) {
-            if (mAdapterService.isEnabled()) {
-                Log.v(TAG, "Starting RfcommListener");
-                mHandler.sendMessage(mHandler.obtainMessage(START_LISTENER));
-                mListenStarted = true;
-            }
+        if (mListenStarted || !getAdapterService().isEnabled()) {
+            return;
         }
+        Log.d(TAG, "Starting RfcommListener");
+        mHandler.sendMessage(mHandler.obtainMessage(START_LISTENER));
+        mListenStarted = true;
     }
 
     @Override
     @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void dump(StringBuilder sb) {
         super.dump(sb);
-        if (mShares.size() > 0) {
-            println(sb, "Shares:");
-            for (BluetoothOppShareInfo info : mShares) {
-                String dir = info.mDirection == BluetoothShare.DIRECTION_OUTBOUND ? " -> " : " <- ";
-                SimpleDateFormat format = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US);
-                Date date = new Date(info.mTimestamp);
-                println(
-                        sb,
-                        "  "
-                                + format.format(date)
-                                + dir
-                                + info.mCurrentBytes
-                                + "/"
-                                + info.mTotalBytes);
-            }
+        if (mShares.size() <= 0) {
+            return;
         }
-    }
-
-    /**
-     * Get the current instance of {@link BluetoothOppService}
-     *
-     * @return current instance of {@link BluetoothOppService}
-     */
-    @VisibleForTesting
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized BluetoothOppService getBluetoothOppService() {
-        if (sBluetoothOppService == null) {
-            Log.w(TAG, "getBluetoothOppService(): service is null");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                    2);
-            return null;
+        println(sb, "Shares:");
+        for (BluetoothOppShareInfo info : mShares) {
+            String dir = info.mDirection == BluetoothShare.DIRECTION_OUTBOUND ? " -> " : " <- ";
+            SimpleDateFormat format = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US);
+            Date date = new Date(info.mTimestamp);
+            println(
+                    sb,
+                    "  " + format.format(date) + dir + info.mCurrentBytes + "/" + info.mTotalBytes);
         }
-        if (!sBluetoothOppService.isAvailable()) {
-            Log.w(TAG, "getBluetoothOppService(): service is not available");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                    3);
-            return null;
-        }
-        return sBluetoothOppService;
-    }
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static synchronized void setBluetoothOppService(BluetoothOppService instance) {
-        Log.d(TAG, "setBluetoothOppService(): set to: " + instance);
-        sBluetoothOppService = instance;
     }
 
     private static final int START_LISTENER = 1;
@@ -368,7 +294,7 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                     switch (msg.what) {
                         case STOP_LISTENER -> stopInternal();
                         case START_LISTENER -> {
-                            if (mAdapterService.isEnabled()) {
+                            if (getAdapterService().isEnabled()) {
                                 startSocketListener();
                             }
                         }
@@ -421,21 +347,9 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                             } else {
                                 if (mPendingConnection != null) {
                                     Log.w(TAG, "OPP busy! Reject connection");
-                                    ContentProfileErrorReportUtils.report(
-                                            mProfileId,
-                                            BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                                            BluetoothStatsLog
-                                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                                            6);
                                     try {
                                         transport.close();
                                     } catch (IOException e) {
-                                        ContentProfileErrorReportUtils.report(
-                                                mProfileId,
-                                                BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                                                BluetoothStatsLog
-                                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                                                7);
                                         Log.e(TAG, "close transport error");
                                     }
                                 } else {
@@ -457,21 +371,9 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                             } else {
                                 if (mIncomingRetries == 20) {
                                     Log.w(TAG, "Retried 20 seconds, reject connection");
-                                    ContentProfileErrorReportUtils.report(
-                                            mProfileId,
-                                            BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                                            BluetoothStatsLog
-                                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                                            8);
                                     try {
                                         mPendingConnection.close();
                                     } catch (IOException e) {
-                                        ContentProfileErrorReportUtils.report(
-                                                mProfileId,
-                                                BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                                                BluetoothStatsLog
-                                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                                                9);
                                         Log.e(TAG, "close transport error");
                                     }
                                     if (mServerSocket != null) {
@@ -498,25 +400,15 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
     private void startSocketListener() {
         Log.d(TAG, "start Socket Listeners");
         stopListeners();
-        mServerSocket = ObexServerSockets.createInsecure(mAdapterService, this);
+        mServerSocket = ObexServerSockets.createInsecure(getAdapterService(), this);
         acceptNewConnections();
-        final var nativeInterface = mAdapterService.getSdpManagerNativeInterface();
+        final var nativeInterface = getAdapterService().getSdpManagerNativeInterface();
         if (nativeInterface.isEmpty()) {
             Log.e(TAG, "ERROR:serverSocket: SdpManagerNativeInterface is not available");
-            ContentProfileErrorReportUtils.report(
-                    mProfileId,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    10);
             return;
         }
         if (mServerSocket == null) {
             Log.e(TAG, "ERROR:serverSocket: mServerSocket is null");
-            ContentProfileErrorReportUtils.report(
-                    mProfileId,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    11);
             return;
         }
         mOppSdpHandle =
@@ -537,13 +429,8 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                 getContentResolver().unregisterContentObserver(mObserver);
                 mObserver = null;
             }
-            unregisterReceiver(mBluetoothReceiver);
+            getAdapterService().unregisterBluetoothStateCallback(this);
         } catch (IllegalArgumentException e) {
-            ContentProfileErrorReportUtils.report(
-                    mProfileId,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    12);
             Log.w(TAG, "unregisterReceivers " + e.toString());
         }
     }
@@ -570,12 +457,7 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
         while (mUpdateThread != null && mUpdateThreadRunning) {
             try {
                 Thread.sleep(50);
-            } catch (Exception e) {
-                ContentProfileErrorReportUtils.report(
-                        mProfileId,
-                        BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                        4);
+            } catch (InterruptedException | RuntimeException e) {
                 Log.e(TAG, "Thread sleep", e);
             }
         }
@@ -584,12 +466,6 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                 try {
                     mUpdateThread.join();
                 } catch (InterruptedException e) {
-                    ContentProfileErrorReportUtils.report(
-                            mProfileId,
-                            BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                            5);
                     Log.e(TAG, "Interrupted", e);
                 }
                 mUpdateThread = null;
@@ -601,7 +477,7 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
 
     /* suppose we auto accept an incoming OPUSH connection */
     private void createServerSession(ObexTransport transport) {
-        mServerSession = new BluetoothOppObexServerSession(mAdapterService, transport, this);
+        mServerSession = new BluetoothOppObexServerSession(getAdapterService(), transport, this);
         mServerSession.preStart();
         Log.d(
                 TAG,
@@ -611,49 +487,36 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                         + transport.toString());
     }
 
-    private final BroadcastReceiver mBluetoothReceiver =
-            new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    String action = intent.getAction();
+    @Override
+    public void onBluetoothStateChange(int prevState, int newState) {
+        if (newState != State.ON) {
+            return;
+        }
+        Log.v(TAG, "Bluetooth state changed: STATE_ON");
+        startListener();
+        // If this is within a sending process, continue the handle
+        // logic to display device picker dialog.
+        synchronized (this) {
+            if (!BluetoothOppManager.getInstance(getAdapterService()).mSendingFlag) {
+                return;
+            }
+            // reset the flags
+            BluetoothOppManager.getInstance(getAdapterService()).mSendingFlag = false;
 
-                    if (action.equals(BluetoothAdapter.ACTION_STATE_CHANGED)) {
-                        switch (intent.getIntExtra(
-                                BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
-                            case BluetoothAdapter.STATE_ON -> {
-                                Log.v(TAG, "Bluetooth state changed: STATE_ON");
-                                startListener();
-                                // If this is within a sending process, continue the handle
-                                // logic to display device picker dialog.
-                                synchronized (this) {
-                                    if (BluetoothOppManager.getInstance(context).mSendingFlag) {
-                                        // reset the flags
-                                        BluetoothOppManager.getInstance(context).mSendingFlag =
-                                                false;
-
-                                        Intent in1 =
-                                                new Intent(BluetoothDevicePicker.ACTION_LAUNCH);
-                                        in1.putExtra(BluetoothDevicePicker.EXTRA_NEED_AUTH, false);
-                                        in1.putExtra(
-                                                BluetoothDevicePicker.EXTRA_FILTER_TYPE,
-                                                BluetoothDevicePicker.FILTER_TYPE_TRANSFER);
-                                        in1.putExtra(
-                                                BluetoothDevicePicker.EXTRA_LAUNCH_PACKAGE,
-                                                getPackageName());
-                                        in1.putExtra(
-                                                BluetoothDevicePicker.EXTRA_LAUNCH_CLASS,
-                                                BluetoothOppReceiver.class.getName());
-
-                                        in1.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                        context.startActivity(in1);
-                                    }
-                                }
-                            }
-                            default -> {} // Nothing to do
-                        }
-                    }
-                }
-            };
+            Intent intent =
+                    new Intent(BluetoothDevicePicker.ACTION_LAUNCH)
+                            .putExtra(BluetoothDevicePicker.EXTRA_NEED_AUTH, false)
+                            .putExtra(
+                                    BluetoothDevicePicker.EXTRA_FILTER_TYPE,
+                                    BluetoothDevicePicker.FILTER_TYPE_TRANSFER)
+                            .putExtra(BluetoothDevicePicker.EXTRA_LAUNCH_PACKAGE, getPackageName())
+                            .putExtra(
+                                    BluetoothDevicePicker.EXTRA_LAUNCH_CLASS,
+                                    BluetoothOppReceiver.class.getName())
+                            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getAdapterService().startActivity(intent);
+        }
+    }
 
     private void updateFromProvider() {
         synchronized (BluetoothOppService.this) {
@@ -758,43 +621,46 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                         }
 
                         deleteShare(arrayPos); // this advances in the array
-                    } else {
-                        int id = cursor.getInt(idColumn);
-
-                        if (arrayPos == mShares.size()) {
-                            insertShare(cursor, arrayPos);
-                            Log.v(TAG, "Array update: inserting " + id + " @ " + arrayPos);
-                            ++arrayPos;
-                            cursor.moveToNext();
-                            isAfterLast = cursor.isAfterLast();
-                        } else {
-                            int arrayId = 0;
-                            if (mShares.size() != 0) {
-                                arrayId = mShares.get(arrayPos).mId;
-                            }
-
-                            if (arrayId < id) {
-                                Log.v(TAG, "Array update: removing " + arrayId + " @ " + arrayPos);
-                                deleteShare(arrayPos);
-                            } else if (arrayId == id) {
-                                // This cursor row already exists in the stored array.
-                                updateShare(cursor, arrayPos);
-                                scanFileIfNeeded(arrayPos);
-                                ++arrayPos;
-                                cursor.moveToNext();
-                                isAfterLast = cursor.isAfterLast();
-                            } else {
-                                // This cursor entry didn't exist in the stored
-                                // array
-                                Log.v(TAG, "Array update: appending " + id + " @ " + arrayPos);
-                                insertShare(cursor, arrayPos);
-
-                                ++arrayPos;
-                                cursor.moveToNext();
-                                isAfterLast = cursor.isAfterLast();
-                            }
-                        }
+                        continue;
                     }
+                    int id = cursor.getInt(idColumn);
+
+                    if (arrayPos == mShares.size()) {
+                        insertShare(cursor, arrayPos);
+                        Log.v(TAG, "Array update: inserting " + id + " @ " + arrayPos);
+                        ++arrayPos;
+                        cursor.moveToNext();
+                        isAfterLast = cursor.isAfterLast();
+                        continue;
+                    }
+
+                    int arrayId = 0;
+                    if (mShares.size() != 0) {
+                        arrayId = mShares.get(arrayPos).mId;
+                    }
+
+                    if (arrayId < id) {
+                        Log.v(TAG, "Array update: removing " + arrayId + " @ " + arrayPos);
+                        deleteShare(arrayPos);
+                        continue;
+                    }
+                    if (arrayId == id) {
+                        // This cursor row already exists in the stored array.
+                        updateShare(cursor, arrayPos);
+                        scanFileIfNeeded(arrayPos);
+                        ++arrayPos;
+                        cursor.moveToNext();
+                        isAfterLast = cursor.isAfterLast();
+                        continue;
+                    }
+                    // This cursor entry didn't exist in the stored
+                    // array
+                    Log.v(TAG, "Array update: appending " + id + " @ " + arrayPos);
+                    insertShare(cursor, arrayPos);
+
+                    ++arrayPos;
+                    cursor.moveToNext();
+                    isAfterLast = cursor.isAfterLast();
                 }
 
                 mNotifier.updateNotification();
@@ -815,11 +681,6 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
         } else {
             uri = null;
             Log.e(TAG, "insertShare found null URI at cursor!");
-            ContentProfileErrorReportUtils.report(
-                    mProfileId,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    13);
         }
         BluetoothOppShareInfo info =
                 new BluetoothOppShareInfo(
@@ -874,85 +735,79 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
          * put in queue
          */
 
-        if (info.isReadyToStart()) {
-            if (info.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
-                /* check if the file exists */
-                BluetoothOppSendFileInfo sendFileInfo =
-                        BluetoothOppUtility.getSendFileInfo(info.mUri);
-                if (sendFileInfo == null || sendFileInfo.mInputStream == null) {
-                    Log.e(TAG, "Can't open file for OUTBOUND info " + info.mId);
-                    ContentProfileErrorReportUtils.report(
-                            mProfileId,
-                            BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                            BluetoothStatsLog
-                                    .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                            14);
-                    Constants.updateShareStatus(this, info.mId, BluetoothShare.STATUS_BAD_REQUEST);
-                    BluetoothOppUtility.closeSendFileInfo(info.mUri);
-                    return;
-                }
+        if (!info.isReadyToStart()) {
+            return;
+        }
+        if (info.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
+            /* check if the file exists */
+            BluetoothOppSendFileInfo sendFileInfo = BluetoothOppUtility.getSendFileInfo(info.mUri);
+            if (sendFileInfo == null || sendFileInfo.mInputStream == null) {
+                Log.e(TAG, "Can't open file for OUTBOUND info " + info.mId);
+                Constants.updateShareStatus(this, info.mId, BluetoothShare.STATUS_BAD_REQUEST);
+                BluetoothOppUtility.closeSendFileInfo(info.mUri);
+                return;
             }
-            if (mBatches.size() == 0) {
-                BluetoothOppBatch newBatch = new BluetoothOppBatch(mAdapterService, info);
+        }
+        if (mBatches.size() == 0) {
+            BluetoothOppBatch newBatch = new BluetoothOppBatch(getAdapterService(), info);
+            newBatch.mId = mBatchId;
+            mBatchId++;
+            mBatches.add(newBatch);
+            if (info.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
+                Log.v(
+                        TAG,
+                        "Service create new Batch "
+                                + newBatch.mId
+                                + " for OUTBOUND info "
+                                + info.mId);
+                mTransfer = new BluetoothOppTransfer(getAdapterService(), newBatch);
+            } else if (info.mDirection == BluetoothShare.DIRECTION_INBOUND) {
+                Log.v(
+                        TAG,
+                        "Service create new Batch "
+                                + newBatch.mId
+                                + " for INBOUND info "
+                                + info.mId);
+                mServerTransfer =
+                        new BluetoothOppTransfer(getAdapterService(), newBatch, mServerSession);
+            }
+
+            if (info.mDirection == BluetoothShare.DIRECTION_OUTBOUND && mTransfer != null) {
+                Log.v(
+                        TAG,
+                        "Service start transfer new Batch "
+                                + newBatch.mId
+                                + " for info "
+                                + info.mId);
+                mTransfer.start();
+            } else if (info.mDirection == BluetoothShare.DIRECTION_INBOUND
+                    && mServerTransfer != null) {
+                Log.v(
+                        TAG,
+                        "Service start server transfer new Batch "
+                                + newBatch.mId
+                                + " for info "
+                                + info.mId);
+                mServerTransfer.start();
+            }
+
+        } else {
+            int i = findBatchWithTimeStamp(info.mTimestamp);
+            if (i != -1) {
+                Log.v(
+                        TAG,
+                        "Service add info "
+                                + info.mId
+                                + " to existing batch "
+                                + mBatches.get(i).mId);
+                mBatches.get(i).addShare(info);
+            } else {
+                // There is ongoing batch
+                BluetoothOppBatch newBatch = new BluetoothOppBatch(getAdapterService(), info);
                 newBatch.mId = mBatchId;
                 mBatchId++;
                 mBatches.add(newBatch);
-                if (info.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
-                    Log.v(
-                            TAG,
-                            "Service create new Batch "
-                                    + newBatch.mId
-                                    + " for OUTBOUND info "
-                                    + info.mId);
-                    mTransfer = new BluetoothOppTransfer(mAdapterService, newBatch);
-                } else if (info.mDirection == BluetoothShare.DIRECTION_INBOUND) {
-                    Log.v(
-                            TAG,
-                            "Service create new Batch "
-                                    + newBatch.mId
-                                    + " for INBOUND info "
-                                    + info.mId);
-                    mServerTransfer =
-                            new BluetoothOppTransfer(mAdapterService, newBatch, mServerSession);
-                }
-
-                if (info.mDirection == BluetoothShare.DIRECTION_OUTBOUND && mTransfer != null) {
-                    Log.v(
-                            TAG,
-                            "Service start transfer new Batch "
-                                    + newBatch.mId
-                                    + " for info "
-                                    + info.mId);
-                    mTransfer.start();
-                } else if (info.mDirection == BluetoothShare.DIRECTION_INBOUND
-                        && mServerTransfer != null) {
-                    Log.v(
-                            TAG,
-                            "Service start server transfer new Batch "
-                                    + newBatch.mId
-                                    + " for info "
-                                    + info.mId);
-                    mServerTransfer.start();
-                }
-
-            } else {
-                int i = findBatchWithTimeStamp(info.mTimestamp);
-                if (i != -1) {
-                    Log.v(
-                            TAG,
-                            "Service add info "
-                                    + info.mId
-                                    + " to existing batch "
-                                    + mBatches.get(i).mId);
-                    mBatches.get(i).addShare(info);
-                } else {
-                    // There is ongoing batch
-                    BluetoothOppBatch newBatch = new BluetoothOppBatch(mAdapterService, info);
-                    newBatch.mId = mBatchId;
-                    mBatchId++;
-                    mBatches.add(newBatch);
-                    Log.v(TAG, "Service add new Batch " + newBatch.mId + " for info " + info.mId);
-                }
+                Log.v(TAG, "Service add new Batch " + newBatch.mId + " for info " + info.mId);
             }
         }
     }
@@ -969,11 +824,6 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
             }
         } else {
             Log.w(TAG, "updateShare() called for ID " + info.mId + " with null URI");
-            ContentProfileErrorReportUtils.report(
-                    mProfileId,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_WARN,
-                    15);
         }
         info.mHint = stringFromCursor(info.mHint, cursor, BluetoothShare.FILENAME_HINT);
         info.mFilename = stringFromCursor(info.mFilename, cursor, BluetoothShare._DATA);
@@ -995,9 +845,18 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
 
         info.mVisibility = newVisibility;
 
-        if (info.mConfirm == BluetoothShare.USER_CONFIRMATION_PENDING
-                && newConfirm != BluetoothShare.USER_CONFIRMATION_PENDING) {
-            confirmUpdated = true;
+        if (Flags.oppFixStuckNotification()) {
+            if ((info.mConfirm == BluetoothShare.USER_CONFIRMATION_PENDING
+                            && newConfirm != BluetoothShare.USER_CONFIRMATION_PENDING)
+                    || newConfirm == BluetoothShare.USER_CONFIRMATION_DENIED
+                    || newConfirm == BluetoothShare.USER_CONFIRMATION_TIMEOUT) {
+                confirmUpdated = true;
+            }
+        } else {
+            if (info.mConfirm == BluetoothShare.USER_CONFIRMATION_PENDING
+                    && newConfirm != BluetoothShare.USER_CONFIRMATION_PENDING) {
+                confirmUpdated = true;
+            }
         }
         info.mConfirm =
                 cursor.getInt(cursor.getColumnIndexOrThrow(BluetoothShare.USER_CONFIRMATION));
@@ -1005,6 +864,21 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
 
         if (BluetoothShare.isStatusCompleted(info.mStatus)) {
             mNotifier.mNotificationMgr.cancel(info.mId);
+        }
+
+        if (Flags.fixOppBatchCancelIssues()) {
+            if (info.mStatus != BluetoothShare.STATUS_CANCELED
+                    && newStatus == BluetoothShare.STATUS_CANCELED) {
+                Log.v(TAG, "Service handle info " + info.mId + " status CANCELED");
+                int i = findBatchWithTimeStamp(info.mTimestamp);
+                if (i != -1) {
+                    BluetoothOppBatch batch = mBatches.get(i);
+                    if (batch.hasShare(info)) {
+                        Log.v(TAG, "Service cancel batch for share " + info.mId);
+                        batch.cancelBatch();
+                    }
+                }
+            }
         }
 
         info.mStatus = newStatus;
@@ -1028,67 +902,45 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
             }
         }
         int i = findBatchWithTimeStamp(info.mTimestamp);
-        if (i != -1) {
-            BluetoothOppBatch batch = mBatches.get(i);
-            if (batch.mStatus == Constants.BATCH_STATUS_FINISHED
-                    || batch.mStatus == Constants.BATCH_STATUS_FAILED) {
-                Log.v(TAG, "Batch " + batch.mId + " is finished");
-                if (batch.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
-                    if (mTransfer == null) {
-                        Log.e(TAG, "Unexpected error! mTransfer is null");
-                        ContentProfileErrorReportUtils.report(
-                                mProfileId,
-                                BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                16);
-                    } else if (batch.mId == mTransfer.getBatchId()) {
-                        mTransfer.stop();
-                    } else {
-                        Log.e(
-                                TAG,
-                                "Unexpected error! batch id "
-                                        + batch.mId
-                                        + " doesn't match mTransfer id "
-                                        + mTransfer.getBatchId());
-                        ContentProfileErrorReportUtils.report(
-                                mProfileId,
-                                BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                17);
-                    }
-                    mTransfer = null;
-                } else {
-                    if (mServerTransfer == null) {
-                        Log.e(TAG, "Unexpected error! mServerTransfer is null");
-                        ContentProfileErrorReportUtils.report(
-                                mProfileId,
-                                BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                18);
-                    } else if (batch.mId == mServerTransfer.getBatchId()) {
-                        mServerTransfer.stop();
-                    } else {
-                        Log.e(
-                                TAG,
-                                "Unexpected error! batch id "
-                                        + batch.mId
-                                        + " doesn't match mServerTransfer id "
-                                        + mServerTransfer.getBatchId());
-                        ContentProfileErrorReportUtils.report(
-                                mProfileId,
-                                BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                                BluetoothStatsLog
-                                        .BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                                19);
-                    }
-                    mServerTransfer = null;
-                }
-                removeBatch(batch);
-            }
+        if (i == -1) {
+            return;
         }
+        BluetoothOppBatch batch = mBatches.get(i);
+        if (batch.mStatus != Constants.BATCH_STATUS_FINISHED
+                && batch.mStatus != Constants.BATCH_STATUS_FAILED) {
+            return;
+        }
+        Log.v(TAG, "Batch " + batch.mId + " is finished");
+        if (batch.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
+            if (mTransfer == null) {
+                Log.e(TAG, "Unexpected error! mTransfer is null");
+            } else if (batch.mId == mTransfer.getBatchId()) {
+                mTransfer.stop();
+            } else {
+                Log.e(
+                        TAG,
+                        "Unexpected error! batch id "
+                                + batch.mId
+                                + " doesn't match mTransfer id "
+                                + mTransfer.getBatchId());
+            }
+            mTransfer = null;
+        } else {
+            if (mServerTransfer == null) {
+                Log.e(TAG, "Unexpected error! mServerTransfer is null");
+            } else if (batch.mId == mServerTransfer.getBatchId()) {
+                mServerTransfer.stop();
+            } else {
+                Log.e(
+                        TAG,
+                        "Unexpected error! batch id "
+                                + batch.mId
+                                + " doesn't match mServerTransfer id "
+                                + mServerTransfer.getBatchId());
+            }
+            mServerTransfer = null;
+        }
+        removeBatch(batch);
     }
 
     /** Removes the local copy of the info about a share. */
@@ -1156,35 +1008,39 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
     private void removeBatch(BluetoothOppBatch batch) {
         Log.v(TAG, "Remove batch " + batch.mId);
         mBatches.remove(batch);
-        if (mBatches.size() > 0) {
-            for (BluetoothOppBatch nextBatch : mBatches) {
-                // we have a running batch
-                if (nextBatch.mStatus == Constants.BATCH_STATUS_RUNNING) {
-                    return;
-                } else {
-                    // just finish a transfer, start pending outbound transfer
-                    if (nextBatch.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
-                        Log.v(TAG, "Start pending outbound batch " + nextBatch.mId);
-                        mTransfer = new BluetoothOppTransfer(mAdapterService, nextBatch);
-                        mTransfer.start();
-                        return;
-                    } else if (nextBatch.mDirection == BluetoothShare.DIRECTION_INBOUND
-                            && mServerSession != null) {
-                        // have to support pending inbound transfer
-                        // if an outbound transfer and incoming socket happens together
-                        Log.v(TAG, "Start pending inbound batch " + nextBatch.mId);
-                        mServerTransfer =
-                                new BluetoothOppTransfer(
-                                        mAdapterService, nextBatch, mServerSession);
-                        mServerTransfer.start();
-                        if (nextBatch.getPendingShare() != null
-                                && nextBatch.getPendingShare().mConfirm
-                                        == BluetoothShare.USER_CONFIRMATION_CONFIRMED) {
-                            mServerTransfer.confirmStatusChanged();
-                        }
-                        return;
-                    }
+        if (mBatches.size() <= 0) {
+            return;
+        }
+        for (BluetoothOppBatch nextBatch : mBatches) {
+            // we have a running batch
+            if (nextBatch.mStatus == Constants.BATCH_STATUS_RUNNING) {
+                return;
+            }
+            if (Flags.fixOppBatchCancelIssues()) {
+                if (nextBatch.mStatus != Constants.BATCH_STATUS_PENDING) {
+                    continue;
                 }
+            }
+            // just finish a transfer, start pending outbound transfer
+            if (nextBatch.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
+                Log.v(TAG, "Start pending outbound batch " + nextBatch.mId);
+                mTransfer = new BluetoothOppTransfer(getAdapterService(), nextBatch);
+                mTransfer.start();
+                return;
+            } else if (nextBatch.mDirection == BluetoothShare.DIRECTION_INBOUND
+                    && mServerSession != null) {
+                // have to support pending inbound transfer
+                // if an outbound transfer and incoming socket happens together
+                Log.v(TAG, "Start pending inbound batch " + nextBatch.mId);
+                mServerTransfer =
+                        new BluetoothOppTransfer(getAdapterService(), nextBatch, mServerSession);
+                mServerTransfer.start();
+                if (nextBatch.getPendingShare() != null
+                        && nextBatch.getPendingShare().mConfirm
+                                == BluetoothShare.USER_CONFIRMATION_CONFIRMED) {
+                    mServerTransfer.confirmStatusChanged();
+                }
+                return;
             }
         }
     }
@@ -1225,14 +1081,14 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                                     null);
             Log.v(TAG, "Deleted shares, number = " + delNum);
 
-            // Keep the latest inbound and successful shares.
+            // Keep the latest shares.
             Cursor cursor =
                     BluetoothMethodProxy.getInstance()
                             .contentResolverQuery(
                                     contentResolver,
                                     BluetoothShare.CONTENT_URI,
                                     new String[] {BluetoothShare._ID},
-                                    WHERE_INBOUND_SUCCESS,
+                                    null,
                                     null,
                                     BluetoothShare._ID); // sort by id
             if (cursor == null) {
@@ -1252,16 +1108,11 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                                             BluetoothShare.CONTENT_URI,
                                             BluetoothShare._ID + " < " + id,
                                             null);
-                    Log.v(TAG, "Deleted old inbound success share: " + delNum);
+                    Log.v(TAG, "Deleted old share: " + delNum);
                 }
             }
             cursor.close();
-        } catch (Exception e) {
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                    20);
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception when trimming database: ", e);
         }
     }
@@ -1290,9 +1141,7 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
         @Override
         public void onScanCompleted(String path, Uri uri) {
             try {
-                Log.v(TAG, "MediaScannerConnection onScanCompleted");
-                Log.v(TAG, "MediaScannerConnection path is " + path);
-                Log.v(TAG, "MediaScannerConnection Uri is " + uri);
+                Log.v(TAG, "MediaScannerConnection onScanCompleted path=" + path + " uri=" + uri);
                 if (uri != null) {
                     Message msg = Message.obtain();
                     msg.setTarget(mCallback);
@@ -1308,11 +1157,6 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                     msg.sendToTarget();
                 }
             } catch (NullPointerException ex) {
-                ContentProfileErrorReportUtils.report(
-                        BluetoothProfile.OPP,
-                        BluetoothProtoEnums.BLUETOOTH_OPP_SERVICE,
-                        BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__EXCEPTION,
-                        21);
                 Log.v(TAG, "!!!MediaScannerConnection exception: " + ex);
             } finally {
                 Log.v(TAG, "MediaScannerConnection disconnect");
@@ -1322,7 +1166,7 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
     }
 
     private void stopListeners() {
-        final var nativeInterface = mAdapterService.getSdpManagerNativeInterface();
+        final var nativeInterface = getAdapterService().getSdpManagerNativeInterface();
         if (mOppSdpHandle >= 0 && nativeInterface.isPresent()) {
             Log.d(TAG, "Removing SDP record mOppSdpHandle :" + mOppSdpHandle);
             boolean status = nativeInterface.get().removeSdpRecord(mOppSdpHandle);
@@ -1344,12 +1188,12 @@ public class BluetoothOppService extends ProfileService implements IObexConnecti
                         + socket
                         + " \n :device :"
                         + BluetoothUtils.toAnonymizedAddress(
-                                Utils.getBrEdrAddress(device, mAdapterService)));
+                                getAdapterService().getBrEdrAddress(device)));
         if (!mAcceptNewConnections) {
             Log.d(TAG, " onConnect BluetoothSocket :" + socket + " rejected");
             return false;
         }
-        BluetoothObexTransport transport = new BluetoothObexTransport(mAdapterService, socket);
+        BluetoothObexTransport transport = new BluetoothObexTransport(getAdapterService(), socket);
         Message msg = mHandler.obtainMessage(MSG_INCOMING_BTOPP_CONNECTION);
         msg.obj = transport;
         msg.sendToTarget();

@@ -17,29 +17,57 @@
 #pragma once
 
 #include <chrono>
+#include <mutex>
 #include <string>
 
 namespace bluetooth {
 namespace common {
 
-typedef struct {
+static const int LOG_BUFFER_LENGTH = 10;
+
+struct StopWatchLog {
   std::chrono::system_clock::time_point timestamp;
-  std::chrono::high_resolution_clock::time_point start_timestamp;
-  std::chrono::high_resolution_clock::time_point end_timestamp;
-  std::string message;
-} StopWatchLog;
+  struct timespec start_boottime{}, end_boottime{};
+  struct timespec start_monotonic_time{}, end_monotonic_time{};
+  const char* func_name{nullptr};
+  // Actual packet length.
+  size_t packet_len{0};
+  // Captures up to 5 octets of the packet data.
+  std::array<uint8_t, 5> prefix{};
+
+  std::string ToString() const;
+  uint64_t GetElapsedBoottimeUs() const;
+  uint64_t GetElapsedMonotonicUs() const;
+};
+
+class StopWatchBuffer {
+public:
+  StopWatchBuffer(std::string buffer_name)
+      : buffer_name_(std::move(buffer_name)), current_buffer_index_(0) {}
+  void RecordLog(StopWatchLog log);
+  void Dump();
+
+private:
+  std::string buffer_name_;
+  std::array<StopWatchLog, LOG_BUFFER_LENGTH> stopwatch_logs_;
+  int current_buffer_index_;
+  std::recursive_mutex stopwatch_log_mutex_;
+};
 
 class StopWatch {
 public:
   static void DumpStopWatchLog(void);
-  StopWatch(std::string text);
+  StopWatch(StopWatchBuffer& buffer, const char* func_name, size_t len = 0,
+            const uint8_t* data = nullptr);
   ~StopWatch();
 
+  // Buffer for HciHalTx and HciCallbackRx
+  static StopWatchBuffer hciHalTxBuffer_;
+  static StopWatchBuffer hciHalRxBuffer_;
+
 private:
-  std::string text_;
-  std::chrono::system_clock::time_point timestamp_;
-  std::chrono::high_resolution_clock::time_point start_timestamp_;
-  void RecordLog(StopWatchLog log);
+  StopWatchBuffer& buffer_;
+  StopWatchLog log_;
 };
 
 }  // namespace common

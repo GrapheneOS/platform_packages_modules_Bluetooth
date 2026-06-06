@@ -193,7 +193,7 @@ bool SnoopLoggerSocket::WaitForClientSocketConnected() {
 bool SnoopLoggerSocket::IsClientSocketConnected() const { return client_socket_ != INVALID_FD; }
 
 int SnoopLoggerSocket::CreateSocket() {
-  log::debug("");
+  log::info("");
   int ret;
 
   // Create a TCP socket file descriptor
@@ -251,7 +251,7 @@ int SnoopLoggerSocket::CreateSocket() {
 }
 
 int SnoopLoggerSocket::NotifySocketListener() {
-  log::debug("");
+  log::info("");
   char buffer = '0';
   int ret = -1;
 
@@ -269,7 +269,7 @@ int SnoopLoggerSocket::NotifySocketListener() {
 }
 
 void SnoopLoggerSocket::SafeCloseSocket(int& fd) {
-  log::debug("{}", fd);
+  log::info("{}", fd);
   if (fd != -1) {
     syscall_if_->Close(fd);
     fd = -1;

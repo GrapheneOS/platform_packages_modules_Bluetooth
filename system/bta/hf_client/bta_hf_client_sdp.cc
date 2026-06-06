@@ -43,12 +43,12 @@
 #include "common/time_util.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
-#include "sdp_status.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/sdp_api.h"
+#include "stack/include/sdp_discovery_db.h"
+#include "stack/include/sdp_status.h"
 #include "stack/include/sdpdefs.h"
-#include "stack/sdp/sdp_discovery_db.h"
 
 using bluetooth::Uuid;
 using namespace bluetooth::legacy::stack::sdp;
@@ -103,7 +103,7 @@ static void bta_hf_client_sdp_cback(tBTA_HF_CLIENT_CB* client_cb, const RawAddre
  * Description      This function is called by a server application to add
  *                  HFP Client information to an SDP record.  Prior to
  *                  calling this function the application must call
- *                  get_legacy_stack_sdp_api()->handle.SDP_CreateRecord() to
+ *                  get_legacy_stack_sdp_api()->SDP_CreateRecord() to
  *                  create an SDP record.
  *
  * Returns          true if function execution succeeded,
@@ -132,25 +132,25 @@ bool bta_hf_client_add_record(const char* p_service_name, uint8_t scn, tBTA_HF_C
   proto_elem_list[1].protocol_uuid = UUID_PROTOCOL_RFCOMM;
   proto_elem_list[1].num_params = 1;
   proto_elem_list[1].params[0] = scn;
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddProtocolList(
+  result &= get_legacy_stack_sdp_api()->SDP_AddProtocolList(
           sdp_handle, BTA_HF_CLIENT_NUM_PROTO_ELEMS, proto_elem_list);
 
   /* add service class id list */
   svc_class_id_list[0] = UUID_SERVCLASS_HF_HANDSFREE;
   svc_class_id_list[1] = UUID_SERVCLASS_GENERIC_AUDIO;
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddServiceClassIdList(
+  result &= get_legacy_stack_sdp_api()->SDP_AddServiceClassIdList(
           sdp_handle, BTA_HF_CLIENT_NUM_SVC_ELEMS, svc_class_id_list);
 
   /* add profile descriptor list */
   profile_uuid = UUID_SERVCLASS_HF_HANDSFREE;
   version = get_default_hfp_version();
 
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddProfileDescriptorList(sdp_handle,
-                                                                            profile_uuid, version);
+  result &= get_legacy_stack_sdp_api()->SDP_AddProfileDescriptorList(sdp_handle, profile_uuid,
+                                                                     version);
 
   /* add service name */
   if (p_service_name != NULL && p_service_name[0] != 0) {
-    result &= get_legacy_stack_sdp_api()->handle.SDP_AddAttribute(
+    result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
             sdp_handle, ATTR_ID_SERVICE_NAME, TEXT_STR_DESC_TYPE,
             (uint32_t)(strlen(p_service_name) + 1), (uint8_t*)p_service_name);
   }
@@ -187,12 +187,12 @@ bool bta_hf_client_add_record(const char* p_service_name, uint8_t scn, tBTA_HF_C
   }
 
   UINT16_TO_BE_FIELD(buf, sdp_features);
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddAttribute(
-          sdp_handle, ATTR_ID_SUPPORTED_FEATURES, UINT_DESC_TYPE, 2, buf);
+  result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(sdp_handle, ATTR_ID_SUPPORTED_FEATURES,
+                                                         UINT_DESC_TYPE, 2, buf);
 
   /* add browse group list */
-  result &= get_legacy_stack_sdp_api()->handle.SDP_AddUuidSequence(
-          sdp_handle, ATTR_ID_BROWSE_GROUP_LIST, 1, browse_list);
+  result &= get_legacy_stack_sdp_api()->SDP_AddUuidSequence(sdp_handle, ATTR_ID_BROWSE_GROUP_LIST,
+                                                            1, browse_list);
 
   return result;
 }
@@ -210,7 +210,7 @@ bool bta_hf_client_add_record(const char* p_service_name, uint8_t scn, tBTA_HF_C
 void bta_hf_client_create_record(tBTA_HF_CLIENT_CB_ARR* client_cb_arr, const char* p_service_name) {
   /* add sdp record if not already registered */
   if (client_cb_arr->sdp_handle == 0) {
-    client_cb_arr->sdp_handle = get_legacy_stack_sdp_api()->handle.SDP_CreateRecord();
+    client_cb_arr->sdp_handle = get_legacy_stack_sdp_api()->SDP_CreateRecord();
     client_cb_arr->scn = BTA_AllocateSCN();
     bta_hf_client_add_record(p_service_name, client_cb_arr->scn, client_cb_arr->features,
                              client_cb_arr->sdp_handle);
@@ -233,7 +233,7 @@ void bta_hf_client_del_record(tBTA_HF_CLIENT_CB_ARR* client_cb) {
   log::verbose("");
 
   if (client_cb->sdp_handle != 0) {
-    if (get_legacy_stack_sdp_api()->handle.SDP_DeleteRecord(client_cb->sdp_handle)) {
+    if (get_legacy_stack_sdp_api()->SDP_DeleteRecord(client_cb->sdp_handle)) {
       log::warn("Unable to delete SDP record handle:{}", client_cb->sdp_handle);
     }
     client_cb->sdp_handle = 0;
@@ -263,16 +263,16 @@ bool bta_hf_client_sdp_find_attr(tBTA_HF_CLIENT_CB* client_cb) {
   /* loop through all records we found */
   while (true) {
     /* get next record; if none found, we're done */
-    p_rec = get_legacy_stack_sdp_api()->db.SDP_FindServiceInDb(client_cb->p_disc_db,
-                                                               UUID_SERVCLASS_AG_HANDSFREE, p_rec);
+    p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(client_cb->p_disc_db,
+                                                            UUID_SERVCLASS_AG_HANDSFREE, p_rec);
     if (p_rec == NULL) {
       break;
     }
 
     /* get scn from proto desc list if initiator */
     if (client_cb->role == BTA_HF_CLIENT_INT) {
-      if (get_legacy_stack_sdp_api()->record.SDP_FindProtocolListElemInRec(
-                  p_rec, UUID_PROTOCOL_RFCOMM, &pe)) {
+      if (get_legacy_stack_sdp_api()->SDP_FindProtocolListElemInRec(p_rec, UUID_PROTOCOL_RFCOMM,
+                                                                    &pe)) {
         client_cb->peer_scn = (uint8_t)pe.params[0];
       } else {
         continue;
@@ -280,14 +280,13 @@ bool bta_hf_client_sdp_find_attr(tBTA_HF_CLIENT_CB* client_cb) {
     }
 
     /* get profile version (if failure, version parameter is not updated) */
-    if (!get_legacy_stack_sdp_api()->record.SDP_FindProfileVersionInRec(
-                p_rec, UUID_SERVCLASS_HF_HANDSFREE, &client_cb->peer_version)) {
+    if (!get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(p_rec, UUID_SERVCLASS_HF_HANDSFREE,
+                                                                 &client_cb->peer_version)) {
       log::warn("Uable to find HFP profile version in SDP record peer:{}", p_rec->remote_bd_addr);
     }
 
     /* get features */
-    p_attr = get_legacy_stack_sdp_api()->record.SDP_FindAttributeInRec(p_rec,
-                                                                       ATTR_ID_SUPPORTED_FEATURES);
+    p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SUPPORTED_FEATURES);
     if (p_attr != NULL && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
       /* Found attribute. Get value. */
@@ -303,7 +302,7 @@ bool bta_hf_client_sdp_find_attr(tBTA_HF_CLIENT_CB* client_cb) {
         }
 
         /* get network for ability to reject calls */
-        p_attr = get_legacy_stack_sdp_api()->record.SDP_FindAttributeInRec(p_rec, ATTR_ID_NETWORK);
+        p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_NETWORK);
         if (p_attr != NULL && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
             SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
           if (p_attr->attr_value.v.u16 == 0x01) {
@@ -374,12 +373,12 @@ void bta_hf_client_do_disc(tBTA_HF_CLIENT_CB* client_cb) {
   client_cb->p_disc_db = (tSDP_DISCOVERY_DB*)osi_malloc(BT_DEFAULT_BUFFER_SIZE);
 
   /* set up service discovery database; attr happens to be attr_list len */
-  db_inited = get_legacy_stack_sdp_api()->service.SDP_InitDiscoveryDb(
+  db_inited = get_legacy_stack_sdp_api()->SDP_InitDiscoveryDb(
           client_cb->p_disc_db, BT_DEFAULT_BUFFER_SIZE, num_uuid, uuid_list, num_attr, attr_list);
 
   if (db_inited) {
     /*Service discovery not initiated */
-    db_inited = get_legacy_stack_sdp_api()->service.SDP_ServiceSearchAttributeRequest2(
+    db_inited = get_legacy_stack_sdp_api()->SDP_ServiceSearchAttributeRequest2(
             client_cb->peer_addr, client_cb->p_disc_db,
             base::BindRepeating(&bta_hf_client_sdp_cback, client_cb));
   }
@@ -387,7 +386,7 @@ void bta_hf_client_do_disc(tBTA_HF_CLIENT_CB* client_cb) {
   if (!db_inited) {
     log::warn("Unable to start SDP service search request peer:{}", client_cb->peer_addr);
     bta_collect_rfc_metrics_after_sdp_fail(tBTA_JV_STATUS::FAILURE, client_cb->peer_addr, 0,
-                                           BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT, false, 0);
+                                           BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT, false, 0);
     /*free discover db */
     osi_free_and_reset((void**)&client_cb->p_disc_db);
     /* sent failed event */

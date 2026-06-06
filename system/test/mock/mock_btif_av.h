@@ -29,27 +29,12 @@
 
 #include <bluetooth/types/address.h>
 
+#include "bt_status.h"
 #include "bta/include/bta_av_api.h"
 #include "btif/include/btif_av.h"
 #include "include/hardware/bt_av.h"
 
 // Original usings
-typedef enum {
-  /* Reuse BTA_AV_XXX_EVT - No need to redefine them here */
-  BTIF_AV_CONNECT_REQ_EVT = BTA_AV_MAX_EVT,
-  BTIF_AV_DISCONNECT_REQ_EVT,
-  BTIF_AV_START_STREAM_REQ_EVT,
-  BTIF_AV_STOP_STREAM_REQ_EVT,
-  BTIF_AV_SUSPEND_STREAM_REQ_EVT,
-  BTIF_AV_SINK_CONFIG_REQ_EVT,
-  BTIF_AV_ACL_DISCONNECTED,
-  BTIF_AV_OFFLOAD_START_REQ_EVT,
-  BTIF_AV_AVRCP_OPEN_EVT,
-  BTIF_AV_AVRCP_CLOSE_EVT,
-  BTIF_AV_AVRCP_REMOTE_PLAY_EVT,
-  BTIF_AV_SET_LATENCY_REQ_EVT,
-} btif_av_sm_event_t;
-
 // Mocked compile conditionals, if any
 
 namespace test {
@@ -106,32 +91,12 @@ extern struct btif_av_get_audio_delay btif_av_get_audio_delay;
 // Params: const A2dpType local_a2dp_type.
 // Return: uint8_t
 struct btif_av_get_peer_sep {
-  static uint8_t return_value;
-  std::function<uint8_t(const A2dpType local_a2dp_type)> body{
+  static tAVDT_TSEP return_value;
+  std::function<tAVDT_TSEP(const A2dpType local_a2dp_type)> body{
           [](const A2dpType /* local_a2dp_type */) { return return_value; }};
-  uint8_t operator()(const A2dpType local_a2dp_type) { return body(local_a2dp_type); }
+  tAVDT_TSEP operator()(const A2dpType local_a2dp_type) { return body(local_a2dp_type); }
 };
 extern struct btif_av_get_peer_sep btif_av_get_peer_sep;
-
-// Name: btif_av_is_a2dp_offload_enabled
-// Params:
-// Return: bool
-struct btif_av_is_a2dp_offload_enabled {
-  static bool return_value;
-  std::function<bool()> body{[]() { return return_value; }};
-  bool operator()() { return body(); }
-};
-extern struct btif_av_is_a2dp_offload_enabled btif_av_is_a2dp_offload_enabled;
-
-// Name: btif_av_is_a2dp_offload_running
-// Params:
-// Return: bool
-struct btif_av_is_a2dp_offload_running {
-  static bool return_value;
-  std::function<bool()> body{[]() { return return_value; }};
-  bool operator()() { return body(); }
-};
-extern struct btif_av_is_a2dp_offload_running btif_av_is_a2dp_offload_running;
 
 // Name: btif_av_is_connected
 // Params: const A2dpType local_a2dp_type.
@@ -256,7 +221,6 @@ struct btif_av_peer_prefers_mandatory_codec {
   static bool return_value;
   std::function<bool(const RawAddress& peer_address, const A2dpType local_a2dp_type)> body{
           [](const RawAddress& /* peer_address */, const A2dpType /* local_a2dp_type */) {
-            ;
             return return_value;
           }};
   bool operator()(const RawAddress& peer_address, const A2dpType local_a2dp_type) {
@@ -272,7 +236,6 @@ struct btif_av_peer_supports_3mbps {
   static bool return_value;
   std::function<bool(const RawAddress& peer_address, const A2dpType local_a2dp_type)> body{
           [](const RawAddress& /* peer_address */, const A2dpType /* local_a2dp_type */) {
-            ;
             return return_value;
           }};
   bool operator()(const RawAddress& peer_address, const A2dpType local_a2dp_type) {
@@ -349,11 +312,11 @@ extern struct btif_av_sink_active_peer btif_av_sink_active_peer;
 
 // Name: btif_av_sink_execute_service
 // Params: bool enable
-// Return: bt_status_t
+// Return: BtStatus
 struct btif_av_sink_execute_service {
-  static bt_status_t return_value;
-  std::function<bt_status_t(bool enable)> body{[](bool /* enable */) { return return_value; }};
-  bt_status_t operator()(bool enable) { return body(enable); }
+  static BtStatus return_value;
+  std::function<BtStatus(bool enable)> body{[](bool /* enable */) { return return_value; }};
+  BtStatus operator()(bool enable) { return body(enable); }
 };
 extern struct btif_av_sink_execute_service btif_av_sink_execute_service;
 
@@ -369,11 +332,11 @@ extern struct btif_av_source_active_peer btif_av_source_active_peer;
 
 // Name: btif_av_source_execute_service
 // Params: bool enable
-// Return: bt_status_t
+// Return: BtStatus
 struct btif_av_source_execute_service {
-  static bt_status_t return_value;
-  std::function<bt_status_t(bool enable)> body{[](bool /* enable */) { return return_value; }};
-  bt_status_t operator()(bool enable) { return body(enable); }
+  static BtStatus return_value;
+  std::function<BtStatus(bool enable)> body{[](bool /* enable */) { return return_value; }};
+  BtStatus operator()(bool enable) { return body(enable); }
 };
 extern struct btif_av_source_execute_service btif_av_source_execute_service;
 

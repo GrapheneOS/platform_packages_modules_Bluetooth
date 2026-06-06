@@ -16,17 +16,16 @@
 
 #include "hci/acl_manager/round_robin_scheduler.h"
 
+#include <com_android_bluetooth_flags.h>
 #include <gtest/gtest.h>
 
 #include "common/bidi_queue.h"
-#include "common/callback.h"
 #include "hci/controller_mock.h"
 #include "hci/hci_packets.h"
 #include "os/handler.h"
 #include "packet/raw_builder.h"
 
 using ::bluetooth::common::BidiQueue;
-using ::bluetooth::common::Callback;
 using ::bluetooth::os::Handler;
 using ::bluetooth::os::Thread;
 
@@ -86,7 +85,12 @@ public:
     hci_queue_.GetDownEnd()->UnregisterDequeue();
     round_robin_scheduler_.reset();
     controller_.reset();
-    handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
   }
@@ -412,7 +416,7 @@ TEST_F(RoundRobinSchedulerTest, receive_le_credit_when_next_fragment_is_classic)
 
   // Trigger start_round_robin
   controller_->SendCompletedAclPacketsCallback(0x02, 1);
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
 
   ASSERT_EQ(round_robin_scheduler_->GetCredits(), 0);
   ASSERT_EQ(round_robin_scheduler_->GetLeCredits(), 1);

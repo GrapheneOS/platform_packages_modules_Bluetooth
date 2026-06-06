@@ -18,6 +18,7 @@ package com.android.bluetooth.audio_util;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageManager.NameNotFoundException;
 import android.media.MediaMetadata;
 import android.media.browse.MediaBrowser.MediaItem;
 import android.media.session.MediaSession;
@@ -93,7 +94,7 @@ class Util {
         Metadata.Builder builder = new Metadata.Builder();
         try {
             return builder.useContext(context).useDefaults().fromMediaItem(item).build();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Failed to build Metadata from MediaItem, returning empty data", e);
             return empty_data();
         }
@@ -105,7 +106,7 @@ class Util {
 
         try {
             builder.useDefaults().fromQueueItem(item);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Failed to build Metadata from QueueItem, returning empty data", e);
             return empty_data();
         }
@@ -129,7 +130,7 @@ class Util {
                     .fromMediaMetadata(data)
                     .setMediaId("currsong")
                     .build();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Failed to build Metadata from MediaMetadata, returning empty data", e);
             return empty_data();
         }
@@ -156,20 +157,12 @@ class Util {
         return list;
     }
 
-    // Helper method to close a list of ListItems so that if the callee wants
-    // to mutate the list they can do it without affecting any internally cached info
-    public static List<ListItem> cloneList(List<ListItem> list) {
-        List<ListItem> clone = new ArrayList<>(list.size());
-        for (ListItem item : list) clone.add(item.clone());
-        return clone;
-    }
-
     public static String getDisplayName(Context context, String packageName) {
         try {
             PackageManager manager = context.getPackageManager();
             return manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0))
                     .toString();
-        } catch (Exception e) {
+        } catch (NameNotFoundException e) {
             Log.w(TAG, "Name Not Found using package name: " + packageName);
             return packageName;
         }

@@ -31,15 +31,13 @@
 #include "profile/avrcp/avrcp_sdp_records.h"
 #include "stack/include/avdt_api.h"
 
-#define BTA_AR_AV_MASK 0x01
-#define BTA_AR_AVK_MASK 0x02
 using namespace bluetooth::avrcp;
 
 /* data associated with BTA_AR */
 typedef struct {
   tAVDT_CTRL_CBACK* p_av_conn_cback; /* av connection callback function */
-  uint8_t avdt_registered;
-  uint8_t avct_registered;
+  bool avdt_registered;
+  bool avct_registered;
   uint32_t sdp_tg_handle;
   uint32_t sdp_ct_handle;
   uint16_t ct_categories[2];

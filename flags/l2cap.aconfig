@@ -2,20 +2,20 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "delay_offload_le_coc_connection_ind"
+    name: "ldac_rate_control"
     namespace: "bluetooth"
-    description: "Delay LE CoC connection indication callback if controller Tx window is full"
-    bug: "408478753"
+    description: "Configure LDAC rate control based on the LDAC bitrate."
+    bug: "422347819"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
 
 flag {
-    name: "ldac_rate_control"
+    name: "le_acl_idle_timeout_fix"
     namespace: "bluetooth"
-    description: "Configure LDAC rate control based on the LDAC bitrate."
-    bug: "422347819"
+    description: "Mark LE ACL links as active when GATT timeout is set or Central role is confirmed to ensure correct idle management."
+    bug: "507698810"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

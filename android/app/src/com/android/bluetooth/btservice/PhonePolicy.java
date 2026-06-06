@@ -26,7 +26,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 import static android.bluetooth.BluetoothProfile.getConnectionStateName;
 import static android.bluetooth.BluetoothProfile.getProfileName;
 
-import static com.android.bluetooth.Utils.isDualModeAudioEnabled;
+import static com.android.bluetooth.Util.isDualModeAudioEnabled;
 import static com.android.bluetooth.btservice.BondStateMachine.bondStateToString;
 
 import static java.util.Objects.requireNonNull;
@@ -37,6 +37,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothProtoEnums;
 import android.bluetooth.BluetoothUuid;
+import android.bluetooth.State;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
@@ -44,27 +45,17 @@ import android.os.SystemProperties;
 import android.util.Log;
 
 import com.android.bluetooth.R;
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.a2dp.A2dpService;
-import com.android.bluetooth.bas.BatteryService;
-import com.android.bluetooth.bass_client.BassClientService;
-import com.android.bluetooth.btservice.storage.DatabaseManager;
-import com.android.bluetooth.csip.CsipSetCoordinatorService;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.flags.Flags;
-import com.android.bluetooth.hap.HapClientService;
-import com.android.bluetooth.hearingaid.HearingAidService;
-import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.hid.HidHostService;
-import com.android.bluetooth.le_audio.LeAudioService;
-import com.android.bluetooth.pan.PanService;
-import com.android.bluetooth.vc.VolumeControlService;
+import com.android.bluetooth.metrics.MetricsLogger;
+import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 // Describes the phone policy
@@ -79,7 +70,7 @@ import java.util.Set;
 // will try to connect other profiles on the same device. This is to avoid collision if devices
 // somehow end up trying to connect at same time or general connection issues.
 public class PhonePolicy implements AdapterService.BluetoothStateCallback {
-    private static final String TAG = Utils.BT_PREFIX + PhonePolicy.class.getSimpleName();
+    private static final String TAG = Util.BT_PREFIX + PhonePolicy.class.getSimpleName();
 
     private static final String AUTO_CONNECT_PROFILES_PROPERTY =
             "bluetooth.auto_connect_profiles.enabled";
@@ -93,9 +84,8 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     @VisibleForTesting static final Duration CONNECT_OTHER_PROFILES_TIMEOUT = Duration.ofSeconds(6);
 
-    private final DatabaseManager mDatabaseManager;
+    private final BluetoothStorageManager mStorage;
     private final AdapterService mAdapterService;
-    private final ServiceFactory mFactory; // TODO(b/422543753) Delete on flag cleanup
     private final Handler mHandler;
     private final Set<BluetoothDevice> mHeadsetRetrySet = new HashSet<>();
     private final Set<BluetoothDevice> mA2dpRetrySet = new HashSet<>();
@@ -104,10 +94,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     @VisibleForTesting boolean mAutoConnectProfilesSupported;
     @VisibleForTesting boolean mLeAudioEnabledByDefault;
 
-    PhonePolicy(AdapterService adapterService, Looper looper, ServiceFactory factory) {
+    PhonePolicy(AdapterService adapterService, Looper looper, BluetoothStorageManager storage) {
         mAdapterService = adapterService;
-        mDatabaseManager = requireNonNull(mAdapterService.getDatabaseManager());
-        mFactory = factory;
+        mStorage = requireNonNull(storage);
         mHandler = new Handler(looper);
         mAutoConnectProfilesSupported =
                 SystemProperties.getBoolean(AUTO_CONNECT_PROFILES_PROPERTY, false);
@@ -116,113 +105,14 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         mAdapterService.registerBluetoothStateCallback(mHandler::post, this);
     }
 
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<A2dpService> getA2dpService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getA2dpService();
-        } else {
-            return Optional.ofNullable(mFactory.getA2dpService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<BassClientService> getBassClientService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getBassClientService();
-        } else {
-            return Optional.ofNullable(mFactory.getBassClientService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<BatteryService> getBatteryService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getBatteryService();
-        } else {
-            return Optional.ofNullable(mFactory.getBatteryService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<CsipSetCoordinatorService> getCsipSetCoordinatorService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getCsipSetCoordinatorService();
-        } else {
-            return Optional.ofNullable(mFactory.getCsipSetCoordinatorService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<HapClientService> getHapClientService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getHapClientService();
-        } else {
-            return Optional.ofNullable(mFactory.getHapClientService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<HeadsetService> getHeadsetService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getHeadsetService();
-        } else {
-            return Optional.ofNullable(mFactory.getHeadsetService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<HearingAidService> getHearingAidService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getHearingAidService();
-        } else {
-            return Optional.ofNullable(mFactory.getHearingAidService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<HidHostService> getHidHostService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getHidHostService();
-        } else {
-            return Optional.ofNullable(mFactory.getHidHostService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<LeAudioService> getLeAudioService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getLeAudioService();
-        } else {
-            return Optional.ofNullable(mFactory.getLeAudioService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<PanService> getPanService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getPanService();
-        } else {
-            return Optional.ofNullable(mFactory.getPanService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<VolumeControlService> getVolumeControlService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getVolumeControlService();
-        } else {
-            return Optional.ofNullable(mFactory.getVolumeControlService());
-        }
-    }
-
     @Override
     public void onBluetoothStateChange(int prevState, int newState) {
-        // Only act if the adapter has actually changed state from non-ON to ON.
-        // NOTE: ON is the state depicting BREDR ON and not just BLE ON.
-        if (newState == BluetoothAdapter.STATE_ON) {
-            resetStates();
-            autoConnect();
+        if (newState != State.ON) {
+            // Only act if the adapter has actually changed state from non-ON to ON.
+            return;
         }
+        resetStates();
+        autoConnect();
     }
 
     public void profileConnectionStateChanged(
@@ -247,10 +137,6 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         mHandler.post(() -> processActiveDeviceChanged(device, profile));
     }
 
-    public void handleAclConnected(BluetoothDevice device) {
-        mHandler.post(() -> processDeviceConnected(device));
-    }
-
     public void cleanup() {
         mAdapterService.unregisterBluetoothStateCallback(this);
         resetStates();
@@ -259,7 +145,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     boolean isLeAudioOnlyGroup(BluetoothDevice device) {
         String log = "isLeAudioOnlyGroup(" + device + "): ";
 
-        final var csipSetCoordinator = getCsipSetCoordinatorService();
+        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
         if (csipSetCoordinator.isEmpty()) {
             Log.d(TAG, log + "csipSetCoordinatorService is null");
             return false;
@@ -313,7 +199,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
          * If the set is not bonded, we cannot assume that.
          */
 
-        if (!Utils.arrayContains(uuids, BluetoothUuid.LE_AUDIO)) {
+        if (!Util.arrayContains(uuids, BluetoothUuid.LE_AUDIO)) {
             Log.d(TAG, log + "Device does not supports LE_AUDIO");
             return false;
         }
@@ -325,13 +211,13 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             return false;
         }
 
-        if (Utils.arrayContains(uuids, BluetoothUuid.HEARING_AID)) {
+        if (Util.arrayContains(uuids, BluetoothUuid.HEARING_AID)) {
             Log.d(TAG, log + "Device supports ASHA");
             return false;
         }
 
         /* For no CSIS device, allow LE Only devices. */
-        if (!Utils.arrayContains(uuids, BluetoothUuid.COORDINATED_SET)) {
+        if (!Util.arrayContains(uuids, BluetoothUuid.COORDINATED_SET)) {
             Log.d(TAG, log + "Device is LE_AUDIO only. (no CSIP supports)");
             return true;
         }
@@ -344,7 +230,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     // return true if device support Hearing Access Service and it has not been manually disabled
     private boolean shouldEnableHapByDefault(BluetoothDevice device, ParcelUuid[] uuids) {
-        final var hap = getHapClientService();
+        final var hap = mAdapterService.getHapClientService();
         if (hap.isEmpty()) {
             Log.e(TAG, "shouldEnableHapByDefault: No HapClientService");
             return false;
@@ -355,45 +241,25 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             return false;
         }
 
-        return Utils.arrayContains(uuids, BluetoothUuid.HAS)
+        return Util.arrayContains(uuids, BluetoothUuid.HAS)
                 && hap.get().getConnectionPolicy(device) != CONNECTION_POLICY_FORBIDDEN;
-    }
-
-    private boolean shouldBlockBroadcastForHapDevice(BluetoothDevice device, ParcelUuid[] uuids) {
-        if (!Flags.leaudioDisableBroadcastForHapDevice()) {
-            Log.i(TAG, "disableBroadcastForHapDevice: Flag is disabled");
-            return false;
-        }
-
-        final var hap = getHapClientService();
-        if (hap.isEmpty()) {
-            Log.e(TAG, "shouldBlockBroadcastForHapDevice: No HapClientService");
-            return false;
-        }
-
-        if (!SystemProperties.getBoolean(SYSPROP_HAP_ENABLED, true)) {
-            Log.i(TAG, "shouldBlockBroadcastForHapDevice: SystemProperty is overridden to false");
-            return false;
-        }
-
-        return Utils.arrayContains(uuids, BluetoothUuid.HAS)
-                && hap.get().getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED;
     }
 
     // Policy implementation, all functions MUST be private
     private void processInitProfilePriorities(BluetoothDevice device, ParcelUuid[] uuids) {
         String log = "processInitProfilePriorities(" + device + "): ";
-        final var a2dp = getA2dpService();
-        final var battery = getBatteryService();
-        final var bassClient = getBassClientService();
-        final var csipSetCoordinator = getCsipSetCoordinatorService();
-        final var hapClient = getHapClientService();
-        final var headset = getHeadsetService();
-        final var hearingAid = getHearingAidService();
-        final var hidHost = getHidHostService();
-        final var leAudio = getLeAudioService();
-        final var pan = getPanService();
-        final var volumeControl = getVolumeControlService();
+        final var a2dp = mAdapterService.getA2dpService();
+        final var battery = mAdapterService.getBatteryService();
+        final var bassClient = mAdapterService.getBassClientService();
+        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
+        final var hapClient = mAdapterService.getHapClientService();
+        final var headset = mAdapterService.getHeadsetService();
+        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hidHost = mAdapterService.getHidHostService();
+        final var leAudio = mAdapterService.getLeAudioService();
+        final var pan = mAdapterService.getPanService();
+        final var volumeControl = mAdapterService.getVolumeControlService();
+        final var mcpClient = mAdapterService.getMcpClientService();
 
         final boolean isBypassLeAudioAllowlist =
                 SystemProperties.getBoolean(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, false);
@@ -402,7 +268,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         boolean shouldEnableHapByDefault = shouldEnableHapByDefault(device, uuids);
         boolean isLeAudioProfileAllowed =
                 (leAudio.isPresent())
-                        && Utils.arrayContains(uuids, BluetoothUuid.LE_AUDIO)
+                        && Util.arrayContains(uuids, BluetoothUuid.LE_AUDIO)
                         && (leAudio.get().getConnectionPolicy(device)
                                 != CONNECTION_POLICY_FORBIDDEN)
                         && (mLeAudioEnabledByDefault || isDualModeAudioEnabled())
@@ -424,9 +290,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         // Set profile priorities only for the profiles discovered on the remote device.
         // This avoids needless auto-connect attempts to profiles non-existent on the remote device
         if (hidHost.isPresent()
-                && (Utils.arrayContains(uuids, BluetoothUuid.HID)
-                        || Utils.arrayContains(uuids, BluetoothUuid.HOGP)
-                        || Utils.arrayContains(uuids, HidHostService.ANDROID_HEADTRACKER_UUID))
+                && (Util.arrayContains(uuids, BluetoothUuid.HID)
+                        || Util.arrayContains(uuids, BluetoothUuid.HOGP)
+                        || Util.arrayContains(uuids, HidHostService.ANDROID_HEADTRACKER_UUID))
                 && (hidHost.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
             if (mAutoConnectProfilesSupported) {
                 hidHost.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
@@ -436,16 +302,16 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             }
             MetricsLogger.getInstance()
                     .count(
-                            (Utils.arrayContains(uuids, BluetoothUuid.HID)
-                                            && Utils.arrayContains(uuids, BluetoothUuid.HOGP))
+                            (Util.arrayContains(uuids, BluetoothUuid.HID)
+                                            && Util.arrayContains(uuids, BluetoothUuid.HOGP))
                                     ? BluetoothProtoEnums.HIDH_COUNT_SUPPORT_BOTH_HID_AND_HOGP
                                     : BluetoothProtoEnums.HIDH_COUNT_SUPPORT_ONLY_HID_OR_HOGP,
                             1);
         }
 
         if (headset.isPresent()
-                && ((Utils.arrayContains(uuids, BluetoothUuid.HSP)
-                                || Utils.arrayContains(uuids, BluetoothUuid.HFP))
+                && ((Util.arrayContains(uuids, BluetoothUuid.HSP)
+                                || Util.arrayContains(uuids, BluetoothUuid.HFP))
                         && (headset.get().getConnectionPolicy(device)
                                 == CONNECTION_POLICY_UNKNOWN))) {
             if (!isDualModeAudioEnabled() && isLeAudioProfileAllowed) {
@@ -463,8 +329,8 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         if (a2dp.isPresent()
-                && (Utils.arrayContains(uuids, BluetoothUuid.A2DP_SINK)
-                        || Utils.arrayContains(uuids, BluetoothUuid.ADV_AUDIO_DIST))
+                && (Util.arrayContains(uuids, BluetoothUuid.A2DP_SINK)
+                        || Util.arrayContains(uuids, BluetoothUuid.ADV_AUDIO_DIST))
                 && (a2dp.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
             if (!isDualModeAudioEnabled() && isLeAudioProfileAllowed) {
                 Log.d(TAG, log + "Dual mode device detected: clear A2dp profile priority");
@@ -482,7 +348,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
         // CSIP should be connected prior to LE Audio
         if (csipSetCoordinator.isPresent()
-                && (Utils.arrayContains(uuids, BluetoothUuid.COORDINATED_SET))
+                && (Util.arrayContains(uuids, BluetoothUuid.COORDINATED_SET))
                 && (csipSetCoordinator.get().getConnectionPolicy(device)
                         == CONNECTION_POLICY_UNKNOWN)) {
             // Always allow CSIP during pairing process regardless of LE audio preference
@@ -496,17 +362,12 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
         /* Make sure to connect Volume Control before LeAudio service */
         if (volumeControl.isPresent()
-                && Utils.arrayContains(uuids, BluetoothUuid.VOLUME_CONTROL)
+                && Util.arrayContains(uuids, BluetoothUuid.VOLUME_CONTROL)
                 && (volumeControl.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
             if (isLeAudioProfileAllowed) {
                 Log.d(TAG, log + "Setting VCP priority");
-                if (mAutoConnectProfilesSupported && !Flags.vcpOnMainLooper()) {
+                if (mAutoConnectProfilesSupported) {
                     volumeControl.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                } else if (mAutoConnectProfilesSupported && Flags.vcpOnMainLooper()) {
-                    volumeControl
-                            .get()
-                            .syncPost(
-                                    v -> v.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED));
                 } else {
                     mAdapterService.setProfileConnectionPolicy(
                             device, BluetoothProfile.VOLUME_CONTROL, CONNECTION_POLICY_ALLOWED);
@@ -520,7 +381,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
         // If we do not have a stored priority for HFP/A2DP (all roles) then default to on.
         if (pan.isPresent()
-                && (Utils.arrayContains(uuids, BluetoothUuid.PANU)
+                && (Util.arrayContains(uuids, BluetoothUuid.PANU)
                         && (pan.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)
                         && mAdapterService
                                 .getResources()
@@ -534,7 +395,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         if (leAudio.isPresent()
-                && Utils.arrayContains(uuids, BluetoothUuid.LE_AUDIO)
+                && Util.arrayContains(uuids, BluetoothUuid.LE_AUDIO)
                 && (leAudio.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
             if (isLeAudioProfileAllowed) {
                 Log.d(TAG, log + "Setting LE_AUDIO priority");
@@ -552,7 +413,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         if (hearingAid.isPresent()
-                && Utils.arrayContains(uuids, BluetoothUuid.HEARING_AID)
+                && Util.arrayContains(uuids, BluetoothUuid.HEARING_AID)
                 && (hearingAid.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
             if (isLeAudioProfileAllowed) {
                 Log.i(TAG, log + "LE_AUDIO is preferred over ASHA");
@@ -570,7 +431,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         if (hapClient.isPresent()
-                && Utils.arrayContains(uuids, BluetoothUuid.HAS)
+                && Util.arrayContains(uuids, BluetoothUuid.HAS)
                 && (hapClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
             Log.d(TAG, log + "Setting HAP priority");
             if (isLeAudioProfileAllowed) {
@@ -592,9 +453,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         if (bassClient.isPresent()
-                && Utils.arrayContains(uuids, BluetoothUuid.BASS)
+                && Util.arrayContains(uuids, BluetoothUuid.BASS)
                 && (bassClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            if (isLeAudioProfileAllowed && !shouldBlockBroadcastForHapDevice(device, uuids)) {
+            if (isLeAudioProfileAllowed) {
                 Log.d(TAG, log + "Setting BASS priority");
                 if (mAutoConnectProfilesSupported) {
                     bassClient.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
@@ -614,7 +475,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         if (battery.isPresent()
-                && Utils.arrayContains(uuids, BluetoothUuid.BATTERY)
+                && Util.arrayContains(uuids, BluetoothUuid.BATTERY)
                 && (battery.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
             Log.d(TAG, log + "Setting BATTERY priority");
             if (mAutoConnectProfilesSupported) {
@@ -624,12 +485,25 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
                         device, BluetoothProfile.BATTERY, CONNECTION_POLICY_ALLOWED);
             }
         }
+
+        if (mcpClient.isPresent()
+                && mcpClient.get().isEnabled()
+                && Util.arrayContains(uuids, BluetoothUuid.GENERIC_MEDIA_CONTROL)
+                && (mcpClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
+            Log.d(TAG, log + "Setting MCP_CLIENT priority");
+            if (mAutoConnectProfilesSupported) {
+                mcpClient.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
+            } else {
+                mAdapterService.setProfileConnectionPolicy(
+                        device, BluetoothProfile.MCP_CLIENT, CONNECTION_POLICY_ALLOWED);
+            }
+        }
     }
 
     void handleConnectionPolicyAfterCsipConnect(BluetoothDevice device) {
         String log = "handleConnectionPolicyAfterCsipConnect(" + device + "): ";
 
-        final var leAudio = getLeAudioService();
+        final var leAudio = mAdapterService.getLeAudioService();
         if (leAudio.isEmpty()
                 || (leAudio.get().getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED)
                 || !mAdapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)) {
@@ -641,7 +515,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         boolean isAnyOtherGroupMemberAllowed = false;
 
         /* isLeAudioOnlyGroup returning true implies csipSetCoordinatorService is valid */
-        final var csipSetCoordinator = getCsipSetCoordinatorService();
+        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
         if (csipSetCoordinator.isPresent()) {
             /* Since isLeAudioOnlyGroup return true it means csipSetCoordinatorService is valid */
             groupDevices =
@@ -718,7 +592,20 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             connectOtherProfile(device);
         } else if (nextState == STATE_DISCONNECTED) {
             if (prevState == STATE_CONNECTING || prevState == STATE_DISCONNECTING) {
-                mDatabaseManager.setDisconnection(device, profile);
+                if (profile == BluetoothProfile.A2DP || profile == BluetoothProfile.HEADSET) {
+                    mStorage.onDeviceDisconnected(device, profile);
+                }
+            }
+            if (Flags.a2dpSelfReconnectionLoop()
+                    && mConnectOtherProfilesDeviceSet.contains(device)) {
+                // If connectOtherProfiles is scheduled to execute following a profile connection,
+                // prevent a re-connection to the disconnected profile that might otherwise trigger
+                // a re-connection loop.
+                switch (profile) {
+                    case BluetoothProfile.A2DP -> mA2dpRetrySet.add(device);
+                    case BluetoothProfile.HEADSET -> mHeadsetRetrySet.add(device);
+                    default -> {}
+                }
             }
             handleAllProfilesDisconnected(device);
         }
@@ -727,7 +614,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     /**
      * Updates the last connection date in the connection order database for the newly active device
      * if connected to the A2DP profile. If this is a dual mode audio device (supports classic and
-     * LE Audio), LE Audio is made active, and {@link Utils#isDualModeAudioEnabled()} is false, A2DP
+     * LE Audio), LE Audio is made active, and {@link Util#isDualModeAudioEnabled()} is false, A2DP
      * and HFP will be disconnected.
      *
      * @param device is the device we just made the active device
@@ -739,16 +626,16 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             return;
         }
 
-        mDatabaseManager.setConnection(device, profile);
+        mStorage.onDeviceConnected(device, profile);
 
         boolean isDualMode = isDualModeAudioEnabled();
         Log.d(TAG, log + "isDualMode=" + isDualMode);
 
         if (profile == BluetoothProfile.LE_AUDIO) {
-            final var a2dp = getA2dpService();
-            final var headset = getHeadsetService();
-            final var leAudio = getLeAudioService();
-            final var hearingAid = getHearingAidService();
+            final var a2dp = mAdapterService.getA2dpService();
+            final var headset = mAdapterService.getHeadsetService();
+            final var leAudio = mAdapterService.getLeAudioService();
+            final var hearingAid = mAdapterService.getHearingAidService();
 
             if (leAudio.isEmpty()) {
                 Log.d(TAG, log + "LeAudioService is null");
@@ -778,19 +665,14 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
     }
 
-    private void processDeviceConnected(BluetoothDevice device) {
-        Log.d(TAG, "processDeviceConnected(" + device + ")");
-        mDatabaseManager.setConnection(device);
-    }
-
     private boolean handleAllProfilesDisconnected(BluetoothDevice device) {
         boolean atLeastOneProfileConnectedForDevice = false;
         boolean allProfilesEmpty = true;
-        final var a2dp = getA2dpService();
-        final var headset = getHeadsetService();
-        final var leAudio = getLeAudioService();
-        final var pan = getPanService();
-        final var csipSetCoordinator = getCsipSetCoordinatorService();
+        final var a2dp = mAdapterService.getA2dpService();
+        final var headset = mAdapterService.getHeadsetService();
+        final var leAudio = mAdapterService.getLeAudioService();
+        final var pan = mAdapterService.getPanService();
+        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
 
         if (headset.isPresent()) {
             List<BluetoothDevice> hsConnDevList = headset.get().getConnectedDevices();
@@ -841,7 +723,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     @VisibleForTesting
     void autoConnect() {
         String log = "autoConnect(): ";
-        if (mAdapterService.getState() != BluetoothAdapter.STATE_ON) {
+        if (mAdapterService.getState() != State.ON) {
             Log.e(TAG, log + "Bluetooth is not ON. Exiting autoConnect");
             return;
         }
@@ -850,10 +732,26 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             return;
         }
 
-        final BluetoothDevice mostRecentlyActiveA2dpDevice =
-                mDatabaseManager.getMostRecentlyConnectedA2dpDevice();
+        BluetoothDevice mostRecentlyActiveA2dpDevice = mStorage.getMostRecentlyActiveA2dpDevice();
         if (mostRecentlyActiveA2dpDevice != null) {
-            Log.d(TAG, log + "Attempting most recent A2DP device" + mostRecentlyActiveA2dpDevice);
+            // IOP Fix: b/489452506. This is primarily for some specific devices that do not allow
+            // the phone side to proactively initiate a connection. Therefore, the auto-reconnection
+            // behavior is disabled for this type of devices. (e.g. Tesla Vehicles)
+            if (Flags.skipAutoConnectForIopDevices()) {
+                if (mAdapterService.interopMatchDevice(
+                        InteropUtil.InteropFeature.INTEROP_DISABLE_AUTO_CONNECT,
+                        mostRecentlyActiveA2dpDevice)) {
+                    Log.i(
+                            TAG,
+                            log
+                                    + "Device matched INTEROP_DISABLE_AUTO_CONNECT. "
+                                    + "Skipping auto-connect to avoid race condition: "
+                                    + mostRecentlyActiveA2dpDevice);
+                    return; // Skip auto-reconnection for the current device
+                }
+            }
+
+            Log.d(TAG, log + "Most recent A2DP device " + mostRecentlyActiveA2dpDevice);
             autoConnectHeadset(mostRecentlyActiveA2dpDevice);
             autoConnectA2dp(mostRecentlyActiveA2dpDevice);
             autoConnectHidHost(mostRecentlyActiveA2dpDevice);
@@ -861,19 +759,35 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         final List<BluetoothDevice> mostRecentlyConnectedHfpDevices =
-                mDatabaseManager.getMostRecentlyActiveHfpDevices();
+                mStorage.getMostRecentlyActiveHfpDevices();
         for (BluetoothDevice hfpDevice : mostRecentlyConnectedHfpDevices) {
-            Log.d(TAG, log + "Attempting HFP device" + hfpDevice);
+            // IOP Fix: b/489452506. This is primarily for some specific devices that do not allow
+            // the phone side to proactively initiate a connection. Therefore, the auto-reconnection
+            // behavior is disabled for this type of devices. (e.g. Tesla Vehicles)
+            if (Flags.skipAutoConnectForIopDevices()) {
+                if (mAdapterService.interopMatchDevice(
+                        InteropUtil.InteropFeature.INTEROP_DISABLE_AUTO_CONNECT, hfpDevice)) {
+                    Log.i(
+                            TAG,
+                            log
+                                    + "Device matched INTEROP_DISABLE_AUTO_CONNECT. "
+                                    + "Skipping HFP auto-connect: "
+                                    + hfpDevice);
+                    continue; // Skip auto-reconnection for the current device
+                }
+            }
+
+            Log.d(TAG, log + "Most recent HFP device " + hfpDevice);
             autoConnectHeadset(hfpDevice);
         }
-        if (mostRecentlyConnectedHfpDevices.size() == 0) {
-            Log.d(TAG, log + "No hfp device to connect");
+        if (mostRecentlyConnectedHfpDevices.isEmpty()) {
+            Log.d(TAG, log + "There was no A2DP/HFP device to auto connect to");
         }
     }
 
     private void autoConnectA2dp(BluetoothDevice device) {
         String log = "autoConnectA2dp(" + device + "): ";
-        final var a2dp = getA2dpService();
+        final var a2dp = mAdapterService.getA2dpService();
         if (a2dp.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, A2DP service is null");
             return;
@@ -889,7 +803,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectHeadset(BluetoothDevice device) {
         String log = "autoConnectHeadset(" + device + "): ";
-        final var headset = getHeadsetService();
+        final var headset = mAdapterService.getHeadsetService();
         if (headset.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, HFP service is null");
             return;
@@ -905,7 +819,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectHidHost(BluetoothDevice device) {
         String log = "autoConnectHidHost(" + device + "): ";
-        final var hidHost = getHidHostService();
+        final var hidHost = mAdapterService.getHidHostService();
         if (hidHost.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, HID service is null");
             return;
@@ -921,7 +835,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void connectOtherProfile(BluetoothDevice device) {
         String log = "connectOtherProfile(" + device + "): ";
-        if (mAdapterService.isQuietModeEnabled()) {
+        if (!Flags.limitQuietModeToAutoconnect() && mAdapterService.isQuietModeEnabled()) {
             Log.d(TAG, log + "Skip connect to other profile because quiet mode is enabled");
             return;
         }
@@ -945,7 +859,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     private void processConnectOtherProfiles(BluetoothDevice device) {
         String log = "processConnectOtherProfiles(" + device + "): ";
         int currentState = mAdapterService.getState();
-        if (currentState != BluetoothAdapter.STATE_ON) {
+        if (currentState != State.ON) {
             Log.w(TAG, log + "Bluetooth is " + BluetoothAdapter.nameForState(currentState));
             return;
         }
@@ -962,16 +876,16 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             return;
         }
 
-        final var a2dp = getA2dpService();
-        final var bassClient = getBassClientService();
-        final var battery = getBatteryService();
-        final var csipSetCoordinator = getCsipSetCoordinatorService();
-        final var hapClient = getHapClientService();
-        final var headset = getHeadsetService();
-        final var hidHost = getHidHostService();
-        final var leAudio = getLeAudioService();
-        final var pan = getPanService();
-        final var volumeControl = getVolumeControlService();
+        final var a2dp = mAdapterService.getA2dpService();
+        final var bassClient = mAdapterService.getBassClientService();
+        final var battery = mAdapterService.getBatteryService();
+        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
+        final var hapClient = mAdapterService.getHapClientService();
+        final var headset = mAdapterService.getHeadsetService();
+        final var hidHost = mAdapterService.getHidHostService();
+        final var leAudio = mAdapterService.getLeAudioService();
+        final var pan = mAdapterService.getPanService();
+        final var volumeControl = mAdapterService.getVolumeControlService();
 
         if (headset.isPresent()) {
             if (!mHeadsetRetrySet.contains(device)
@@ -1022,19 +936,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
                 csipSetCoordinator.get().connect(device);
             }
         }
-        if (Flags.vcpOnMainLooper()) {
-            volumeControl.ifPresent(
-                    vcs -> {
-                        List<BluetoothDevice> vcConnDevList = vcs.getConnectedDevices();
-                        if (!vcConnDevList.contains(device)
-                                && (vcs.getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED)
-                                && (vcs.getConnectionState(device) == STATE_DISCONNECTED)) {
-                            Log.d(TAG, log + "Retrying VCP connection");
-                            vcs.connect(device);
-                        }
-                    });
-        }
-        if (!Flags.vcpOnMainLooper() && volumeControl.isPresent()) {
+        if (volumeControl.isPresent()) {
             List<BluetoothDevice> vcConnDevList = volumeControl.get().getConnectedDevices();
             if (!vcConnDevList.contains(device)
                     && (volumeControl.get().getConnectionPolicy(device)
@@ -1105,32 +1007,18 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             Log.w(TAG, log + "uuids is null");
             return;
         }
+
+        if (mAdapterService.getState() != State.ON) {
+            Log.w(TAG, log + "Adapter is not ON, won't process init profile priorities");
+            return;
+        }
+
         int bondState = mAdapterService.getBondState(device);
         if (bondState != BluetoothDevice.BOND_NONE) {
             Log.d(TAG, log + "Services discovered. bondState=" + bondStateToString(bondState));
             processInitProfilePriorities(device, uuids);
         } else {
             Log.d(TAG, log + "Device in BOND_NONE state, won't connect profiles");
-        }
-    }
-
-    /**
-     * Resets the service connection policies for the device. This is called when the {@link
-     * BluetoothDevice#removeBond} is requested for the device.
-     *
-     * @param device is the remote device whose services have been discovered
-     */
-    void onRemoveBondRequest(BluetoothDevice device) {
-        Log.d(TAG, "onRemoveBondRequest(" + device + "): Disabling all profiles");
-        // Don't allow any profiles to connect to the device.
-        for (int profileId = BluetoothProfile.HEADSET;
-                profileId < BluetoothProfile.MAX_PROFILE_ID;
-                profileId++) {
-            if (mAdapterService.getProfileConnectionPolicy(device, profileId)
-                    == CONNECTION_POLICY_ALLOWED) {
-                mAdapterService.setProfileConnectionPolicy(
-                        device, profileId, CONNECTION_POLICY_FORBIDDEN);
-            }
         }
     }
 }

@@ -29,11 +29,8 @@ import android.os.Message;
 import android.util.Log;
 
 import com.android.bluetooth.R;
-import com.android.bluetooth.avrcpcontroller.AvrcpControllerService;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
-
-import java.util.Optional;
 
 /**
  * Bluetooth A2DP SINK Streaming Handler.
@@ -130,6 +127,26 @@ public class A2dpSinkStreamHandler extends Handler {
                         || mAudioFocus == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK));
     }
 
+    public void onAudioStateChanged(int state) {
+        Log.d(
+                TAG,
+                "onAudioStateChanged("
+                        + ("state=" + A2dpSinkNativeInterface.audioStateToString(state))
+                        + ")");
+        if (state == A2dpSinkNativeInterface.AUDIO_STATE_STARTED) {
+            sendEmptyMessage(SRC_STR_START);
+        } else if (state == A2dpSinkNativeInterface.AUDIO_STATE_STOPPED
+                || state == A2dpSinkNativeInterface.AUDIO_STATE_REMOTE_SUSPEND) {
+            sendEmptyMessage(SRC_STR_STOP);
+        } else {
+            Log.w(
+                    TAG,
+                    "onAudioStateChanged("
+                            + ("state=" + A2dpSinkNativeInterface.audioStateToString(state))
+                            + "): State unhandled");
+        }
+    }
+
     @Override
     public void handleMessage(Message message) {
         Log.d(TAG, "process message: " + message.what + ", audioFocus=" + mAudioFocus);
@@ -149,7 +166,7 @@ public class A2dpSinkStreamHandler extends Handler {
             // Remote play command.
             case SRC_PLAY -> {
                 mStreamAvailable = true;
-                if (isIotDevice() || isTvDevice() || shouldRequestFocus()) {
+                if (Util.isIotDevice(mAdapterService) || isTvDevice() || shouldRequestFocus()) {
                     requestAudioFocusIfNone();
                 }
             }
@@ -196,22 +213,16 @@ public class A2dpSinkStreamHandler extends Handler {
                 }
 
                 // Route new focus state to AVRCP Controller to handle media player states
-                final Optional<AvrcpControllerService> avrcpControllerService;
-                if (Flags.adapterServiceProfilesUseOptional()) {
-                    avrcpControllerService = mAdapterService.getAvrcpControllerService();
-                } else {
-                    avrcpControllerService =
-                            Optional.ofNullable(AvrcpControllerService.getAvrcpControllerService());
-                }
-
-                avrcpControllerService.ifPresentOrElse(
-                        avrcpController ->
-                                avrcpController.onAudioFocusStateChanged(focusChangeCode),
-                        () ->
-                                Log.w(
-                                        TAG,
-                                        "AVRCP Controller Service not available to send focus"
-                                                + " events to."));
+                mAdapterService
+                        .getAvrcpControllerService()
+                        .ifPresentOrElse(
+                                avrcpController ->
+                                        avrcpController.onAudioFocusStateChanged(focusChangeCode),
+                                () ->
+                                        Log.w(
+                                                TAG,
+                                                "AVRCP Controller Service not available to send"
+                                                        + " focus events to."));
             }
             default -> Log.w(TAG, "Received unexpected event: " + message.what);
         }
@@ -326,12 +337,6 @@ public class A2dpSinkStreamHandler extends Handler {
 
     private void setFluorideAudioTrackGain(float gain) {
         mNativeInterface.informAudioTrackGain(gain);
-    }
-
-    private boolean isIotDevice() {
-        return mAdapterService
-                .getPackageManager()
-                .hasSystemFeature(PackageManager.FEATURE_EMBEDDED);
     }
 
     private boolean isTvDevice() {

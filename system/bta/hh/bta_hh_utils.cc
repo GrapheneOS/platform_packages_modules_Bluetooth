@@ -26,16 +26,16 @@
 #include <cstdint>
 #include <cstring>
 
-#include "bt_name.h"
 #include "bta/hh/bta_hh_int.h"
 #include "bta_hh_api.h"
 #include "btif/include/btif_storage.h"
 #include "device/include/interop.h"
-#include "hiddefs.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
+#include "stack/include/bt_name.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_status.h"
+#include "stack/include/hiddefs.h"
 #include "stack/include/sdp_api.h"
 
 using namespace bluetooth::legacy::stack::sdp;
@@ -64,7 +64,7 @@ constexpr uint16_t kSsrMaxLatency = 18; /* slots * 0.625ms */
  * Returns          void
  *
  ******************************************************************************/
-static uint8_t bta_hh_get_cb_index(const tAclLinkSpec& link_spec) {
+static uint8_t bta_hh_get_cb_index(const AclLinkSpec& link_spec) {
   if (link_spec.addrt.bda.IsEmpty()) {
     return BTA_HH_IDX_INVALID;
   }
@@ -96,7 +96,7 @@ static uint8_t bta_hh_get_cb_index(const tAclLinkSpec& link_spec) {
  * Returns          void
  *
  ******************************************************************************/
-tBTA_HH_DEV_CB* bta_hh_get_cb(const tAclLinkSpec& link_spec) {
+tBTA_HH_DEV_CB* bta_hh_get_cb(const AclLinkSpec& link_spec) {
   uint8_t idx = bta_hh_get_cb_index(link_spec);
   if (idx == BTA_HH_IDX_INVALID) {
     log::error("No handle available for {}", link_spec);
@@ -118,7 +118,7 @@ tBTA_HH_DEV_CB* bta_hh_get_cb(const tAclLinkSpec& link_spec) {
  * Returns          void
  *
  ******************************************************************************/
-tBTA_HH_DEV_CB* bta_hh_find_cb(const tAclLinkSpec& link_spec) {
+tBTA_HH_DEV_CB* bta_hh_find_cb(const AclLinkSpec& link_spec) {
   if (link_spec.addrt.bda.IsEmpty()) {
     return nullptr;
   }
@@ -183,7 +183,7 @@ static void bta_hh_reset_cb(tBTA_HH_DEV_CB* p_cb) {
 
   // Cancel SDP if it had been started
   if (p_cb->p_disc_db != nullptr) {
-    (void)get_legacy_stack_sdp_api()->service.SDP_CancelServiceSearch(p_cb->p_disc_db);
+    (void)get_legacy_stack_sdp_api()->SDP_CancelServiceSearch(p_cb->p_disc_db);
     osi_free_and_reset((void**)&p_cb->p_disc_db);
   }
   *p_cb = {};
@@ -203,13 +203,13 @@ void bta_hh_clean_up_kdev(tBTA_HH_DEV_CB* p_cb) {
   if (p_cb->link_spec.transport == BT_TRANSPORT_LE) {
     uint8_t le_hid_handle = BTA_HH_GET_LE_CB_IDX(p_cb->hid_handle);
     if (le_hid_handle >= BTA_HH_LE_MAX_KNOWN) {
-      log::warn("Invalid LE hid_handle {}", p_cb->hid_handle);
+      log::error("Invalid LE hid_handle {}", p_cb->hid_handle);
     } else {
       bta_hh_cb.le_cb_index[le_hid_handle] = BTA_HH_IDX_INVALID;
     }
   } else {
     if (p_cb->hid_handle >= BTA_HH_MAX_KNOWN) {
-      log::warn("Invalid hid_handle {}", p_cb->hid_handle);
+      log::error("Invalid hid_handle {}", p_cb->hid_handle);
     } else {
       bta_hh_cb.cb_index[p_cb->hid_handle] = BTA_HH_IDX_INVALID;
     }
@@ -314,15 +314,15 @@ bool bta_hh_tod_spt(tBTA_HH_DEV_CB* p_cb, uint8_t sub_class) {
  *
  * Description      Read the SSR Parameter for the remote device
  *
- * Returns          tBTA_HH_STATUS  operation status
+ * Returns          bthh_status_t  operation status
  *
  ******************************************************************************/
-tBTA_HH_STATUS bta_hh_read_ssr_param(const tAclLinkSpec& link_spec, uint16_t* p_max_ssr_lat,
-                                     uint16_t* p_min_ssr_tout) {
+bthh_status_t bta_hh_read_ssr_param(const AclLinkSpec& link_spec, uint16_t* p_max_ssr_lat,
+                                    uint16_t* p_min_ssr_tout) {
   tBTA_HH_DEV_CB* p_cb = bta_hh_find_cb(link_spec);
   if (p_cb == nullptr) {
-    log::warn("Unable to find device:{}", link_spec);
-    return BTA_HH_ERR;
+    log::error("Unable to find device:{}", link_spec);
+    return BTHH_ERR;
   }
 
   /* if remote device does not have HIDSSRHostMaxLatency attribute in SDP,
@@ -334,7 +334,7 @@ tBTA_HH_STATUS bta_hh_read_ssr_param(const tAclLinkSpec& link_spec, uint16_t* p_
     if (get_btm_client_interface().link_controller.BTM_GetLinkSuperTout(
                 p_cb->link_spec.addrt.bda, &ssr_max_latency) != tBTM_STATUS::BTM_SUCCESS) {
       log::warn("Unable to get supervision timeout for peer:{}", p_cb->link_spec);
-      return BTA_HH_ERR;
+      return BTHH_ERR;
     }
     ssr_max_latency = BTA_HH_GET_DEF_SSR_MAX_LAT(ssr_max_latency);
 
@@ -365,7 +365,7 @@ tBTA_HH_STATUS bta_hh_read_ssr_param(const tAclLinkSpec& link_spec, uint16_t* p_
     *p_min_ssr_tout = p_cb->dscp_info.ssr_min_tout;
   }
 
-  return BTA_HH_OK;
+  return BTHH_OK;
 }
 
 /*******************************************************************************
@@ -379,7 +379,7 @@ tBTA_HH_STATUS bta_hh_read_ssr_param(const tAclLinkSpec& link_spec, uint16_t* p_
  * Returns          void
  *
  ******************************************************************************/
-void bta_hh_cleanup_disable(tBTA_HH_STATUS status) {
+void bta_hh_cleanup_disable(bthh_status_t status) {
   /* free buffer in CB holding report descriptors */
   for (uint8_t i = 0; i < BTA_HH_MAX_DEVICE; i++) {
     bta_hh_reset_cb(&bta_hh_cb.kdev[i]);
@@ -389,7 +389,7 @@ void bta_hh_cleanup_disable(tBTA_HH_STATUS status) {
     tBTA_HH bta_hh;
     bta_hh.status = status;
     (*bta_hh_cb.p_cback)(BTA_HH_DISABLE_EVT, &bta_hh);
-    /* all connections are down, no waiting for diconnect */
+    /* all connections are down, no waiting for disconnect */
     memset(&bta_hh_cb, 0, sizeof(tBTA_HH_CB));
   }
 }

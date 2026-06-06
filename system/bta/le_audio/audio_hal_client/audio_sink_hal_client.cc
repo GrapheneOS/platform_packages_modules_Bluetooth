@@ -22,8 +22,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -50,19 +50,27 @@ public:
   bool Start(const LeAudioCodecConfiguration& codecConfiguration,
              LeAudioSinkAudioHalClient::Callbacks* audioReceiver, DsaModes dsa_modes) override;
   void Stop();
-  size_t SendData(uint8_t* data, uint16_t size) override;
+  size_t SendData(std::span<const uint8_t> data) override;
   void ConfirmStreamingRequest() override;
   void CancelStreamingRequest() override;
   void SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCodecId& codecId,
                         int32_t priority) override;
   void UpdateRemoteDelay(uint16_t remote_delay_ms) override;
   void UpdateAudioConfigToHal(const ::bluetooth::le_audio::stream_config& config) override;
+  std::optional<broadcaster::BroadcastConfiguration> GetBroadcastConfig(
+          const std::vector<std::pair<types::LeAudioContextType, uint8_t>>& subgroup_quality,
+          const std::optional<std::vector<::bluetooth::le_audio::types::acs_ac_record>>& pacs)
+          const override;
+  std::optional<::bluetooth::le_audio::types::AudioSetConfiguration> GetUnicastConfig(
+          const CodecManager::UnicastConfigurationRequirements& requirements) const override;
+  void UpdateBroadcastAudioConfigToHal(
+          const ::bluetooth::le_audio::broadcast_offload_config& config) override;
   void SuspendedForReconfiguration() override;
   void ReconfigurationComplete() override;
   void StreamSuspended() override;
 
   // Internal functionality
-  SinkImpl() = default;
+  SinkImpl(bool is_broadcast_sink = false) : is_broadcast_sink_(is_broadcast_sink) {}
   ~SinkImpl() override {
     if (le_audio_source_hal_state != HAL_UNINITIALIZED) {
       Release();
@@ -75,16 +83,18 @@ public:
   bool Acquire();
   void Release();
 
+  bool is_broadcast_sink_;
+
   bluetooth::audio::le_audio::LeAudioClientInterface::Source* halSourceInterface_ = nullptr;
   LeAudioSinkAudioHalClient::Callbacks* audioSinkCallbacks_ = nullptr;
 };
 
 bool SinkImpl::Acquire() {
   auto source_stream_cb = bluetooth::audio::le_audio::StreamCallbacks{
-          .on_resume_ = std::bind(&SinkImpl::OnResumeReq, this, std::placeholders::_1),
-          .on_suspend_ = std::bind(&SinkImpl::OnSuspendReq, this),
+          .on_resume_ = [this](bool v) { return OnResumeReq(v); },
+          .on_suspend_ = [this]() { return OnSuspendReq(); },
           .on_sink_metadata_update_ =
-                  std::bind(&SinkImpl::OnMetadataUpdateReq, this, std::placeholders::_1),
+                  [this](const sink_metadata_v7_t& v) { return OnMetadataUpdateReq(v); },
   };
 
   auto halInterface = audio::le_audio::LeAudioClientInterface::Get();
@@ -93,14 +103,15 @@ bool SinkImpl::Acquire() {
     return false;
   }
 
-  halSourceInterface_ = halInterface->GetSource(source_stream_cb, get_main_thread());
+  halSourceInterface_ = halInterface->GetSource(
+      source_stream_cb, get_main_thread(), is_broadcast_sink_);
 
   if (halSourceInterface_ == nullptr) {
     log::error("Can't get Audio HAL Audio source interface");
     return false;
   }
 
-  log::info("");
+  log::debug("");
   le_audio_source_hal_state = HAL_STOPPED;
   return true;
 }
@@ -111,7 +122,7 @@ void SinkImpl::Release() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   if (halSourceInterface_) {
     if (le_audio_source_hal_state == HAL_STARTED) {
       halSourceInterface_->StopSession();
@@ -138,10 +149,10 @@ bool SinkImpl::OnResumeReq(bool /*start_media_task*/) {
     return false;
   }
 
-  bt_status_t status =
+  BtStatus status =
           do_in_main_thread(base::BindOnce(&LeAudioSinkAudioHalClient::Callbacks::OnAudioResume,
                                            audioSinkCallbacks_->weak_factory_.GetWeakPtr()));
-  if (status == BT_STATUS_SUCCESS) {
+  if (status) {
     return true;
   }
 
@@ -155,10 +166,10 @@ bool SinkImpl::OnSuspendReq() {
     return false;
   }
 
-  bt_status_t status =
+  BtStatus status =
           do_in_main_thread(base::BindOnce(&LeAudioSinkAudioHalClient::Callbacks::OnAudioSuspend,
                                            audioSinkCallbacks_->weak_factory_.GetWeakPtr()));
-  if (status == BT_STATUS_SUCCESS) {
+  if (status) {
     return true;
   }
 
@@ -175,10 +186,10 @@ bool SinkImpl::OnMetadataUpdateReq(const sink_metadata_v7_t& sink_metadata) {
   std::vector<struct record_track_metadata_v7> metadata(
           sink_metadata.tracks, sink_metadata.tracks + sink_metadata.track_count);
 
-  bt_status_t status = do_in_main_thread(
+  BtStatus status = do_in_main_thread(
           base::BindOnce(&LeAudioSinkAudioHalClient::Callbacks::OnAudioMetadataUpdate,
                          audioSinkCallbacks_->weak_factory_.GetWeakPtr(), std::move(metadata)));
-  if (status == BT_STATUS_SUCCESS) {
+  if (status) {
     return true;
   }
 
@@ -198,7 +209,7 @@ bool SinkImpl::Start(const LeAudioCodecConfiguration& codec_configuration,
     return false;
   }
 
-  log::info("bit rate: {}, num channels: {}, sample rate: {}, data interval: {}",
+  log::debug("bit rate: {}, num channels: {}, sample rate: {}, data interval: {}",
             codec_configuration.bits_per_sample, codec_configuration.num_channels,
             codec_configuration.sample_rate, codec_configuration.data_interval_us);
 
@@ -228,14 +239,14 @@ void SinkImpl::Stop() {
     return;
   }
 
-  log::info("");
+  log::debug("");
 
   halSourceInterface_->StopSession();
   le_audio_source_hal_state = HAL_STOPPED;
   audioSinkCallbacks_ = nullptr;
 }
 
-size_t SinkImpl::SendData(uint8_t* data, uint16_t size) {
+size_t SinkImpl::SendData(std::span<const uint8_t> data) {
   size_t bytes_written;
   if (!halSourceInterface_) {
     log::error("Audio HAL Audio source interface not initialized");
@@ -248,10 +259,10 @@ size_t SinkImpl::SendData(uint8_t* data, uint16_t size) {
   }
 
   /* TODO: What to do if not all data is written ? */
-  bytes_written = halSourceInterface_->Write(data, size);
-  if (bytes_written != size) {
+  bytes_written = halSourceInterface_->Write(data.data(), data.size());
+  if (bytes_written != data.size()) {
     log::error("Not all data is written to source HAL. Bytes written: {}, total: {}", bytes_written,
-               size);
+               data.size());
   }
 
   return bytes_written;
@@ -262,7 +273,7 @@ void SinkImpl::ConfirmStreamingRequest() {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
-  log::info("");
+  log::debug("");
   halSourceInterface_->ConfirmStreamingRequest();
 }
 
@@ -272,7 +283,7 @@ void SinkImpl::SuspendedForReconfiguration() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->SuspendedForReconfiguration();
 }
 
@@ -282,7 +293,7 @@ void SinkImpl::ReconfigurationComplete() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->ReconfigurationComplete();
 }
 
@@ -292,7 +303,7 @@ void SinkImpl::StreamSuspended() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->StreamSuspended();
 }
 
@@ -302,7 +313,7 @@ void SinkImpl::CancelStreamingRequest() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->CancelStreamingRequest();
 }
 
@@ -313,7 +324,7 @@ void SinkImpl::SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCodec
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->SetCodecPriority(codecId, priority);
 }
 
@@ -323,7 +334,7 @@ void SinkImpl::UpdateRemoteDelay(uint16_t remote_delay_ms) {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->SetRemoteDelay(remote_delay_ms);
 }
 
@@ -333,20 +344,61 @@ void SinkImpl::UpdateAudioConfigToHal(const ::bluetooth::le_audio::stream_config
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->UpdateAudioConfigToHal(config);
+}
+
+std::optional<broadcaster::BroadcastConfiguration> SinkImpl::GetBroadcastConfig(
+        const std::vector<std::pair<types::LeAudioContextType, uint8_t>>& subgroup_quality,
+        const std::optional<std::vector<::bluetooth::le_audio::types::acs_ac_record>>& pacs) const {
+  if (halSourceInterface_ == nullptr) {
+    log::error("Audio HAL Audio source interface not acquired");
+    return std::nullopt;
+  }
+
+  log::debug("");
+  return halSourceInterface_->GetBroadcastConfig(subgroup_quality, pacs);
+}
+
+std::optional<::bluetooth::le_audio::types::AudioSetConfiguration> SinkImpl::GetUnicastConfig(
+        const CodecManager::UnicastConfigurationRequirements& /* requirements */) const {
+  log::error("GetUnicastConfig() is not supported for sink direction.");
+  return std::nullopt;
+}
+
+void SinkImpl::UpdateBroadcastAudioConfigToHal(
+        const ::bluetooth::le_audio::broadcast_offload_config& config) {
+  if (halSourceInterface_ == nullptr) {
+    log::error("Audio HAL Audio source interface not acquired");
+    return;
+  }
+
+  log::debug("");
+  halSourceInterface_->UpdateBroadcastAudioConfigToHal(config);
 }
 }  // namespace
 
 std::unique_ptr<LeAudioSinkAudioHalClient> LeAudioSinkAudioHalClient::AcquireUnicast() {
-  std::unique_ptr<SinkImpl> impl(new SinkImpl());
+  std::unique_ptr<SinkImpl> impl(new SinkImpl(false));
   if (!impl->Acquire()) {
     log::error("Could not acquire Unicast Sink on LE Audio HAL enpoint");
     impl.reset();
     return nullptr;
   }
 
-  log::info("");
+  log::debug("");
+  return std::move(impl);
+}
+
+std::unique_ptr<LeAudioSinkAudioHalClient> LeAudioSinkAudioHalClient::AcquireBroadcast() {
+  std::unique_ptr<SinkImpl> impl(new SinkImpl(true));
+  if (!impl->Acquire()) {
+    log::error("Could not acquire Broadcast Sink on LE Audio HAL endpoint");
+    impl.reset();
+    return nullptr;
+  }
+
+  log::debug("");
   return std::move(impl);
 }
 

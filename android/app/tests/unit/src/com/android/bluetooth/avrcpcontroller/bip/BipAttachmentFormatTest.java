@@ -20,7 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.annotation.SuppressLint;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.testing.EqualsTester;
 
@@ -32,7 +32,7 @@ import java.util.Date;
 import java.util.TimeZone;
 
 /** Test cases for {@link BipAttachmentFormat}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BipAttachmentFormatTest {
 
     private static Date makeDate(
@@ -118,7 +118,6 @@ public class BipAttachmentFormatTest {
     @Test
     public void testParseAttachment() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        utc.setRawOffset(0);
         Date date = makeDate(1, 1, 1990, 12, 34, 56);
         Date dateUtc = makeDate(1, 1, 1990, 12, 34, 56, utc);
 
@@ -262,8 +261,6 @@ public class BipAttachmentFormatTest {
 
     @Test
     public void testCreateAttachment() {
-        TimeZone utc = TimeZone.getTimeZone("UTC");
-        utc.setRawOffset(0);
         Date date = makeDate(1, 1, 1990, 12, 34, 56);
 
         // Create with normal, well defined fields
@@ -291,9 +288,6 @@ public class BipAttachmentFormatTest {
 
     @Test
     public void testParsedAttachmentToString() {
-        TimeZone utc = TimeZone.getTimeZone("UTC");
-        utc.setRawOffset(0);
-
         String expected =
                 "<attachment content-type=\"text/plain\" charset=\"ISO-8859-1\""
                         + " name=\"thisisatextfile.txt\" size=\"2048\""
@@ -369,7 +363,6 @@ public class BipAttachmentFormatTest {
     @Test
     public void testCreatedAttachmentToString() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        utc.setRawOffset(0);
         Date date = makeDate(1, 1, 1990, 12, 34, 56, utc);
 
         String expected =

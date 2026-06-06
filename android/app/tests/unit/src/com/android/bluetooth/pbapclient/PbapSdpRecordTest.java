@@ -26,14 +26,17 @@ import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.SdpPseRecord;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
+import com.android.tests.bluetooth.MockitoRule;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link PbapSdpRecord}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapSdpRecordTest {
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     private final BluetoothDevice mDevice = getTestDevice(1);
 
@@ -42,13 +45,11 @@ public class PbapSdpRecordTest {
     private static final int RFCOMM_CHANNEL = 5;
     private static final int INVALID_L2CAP = -1;
     private static final int INVALID_RFCOMM = -1;
-
     private static final int SUPPORTED_REPOSITORIES =
             PbapSdpRecord.REPOSITORY_LOCAL_PHONEBOOK
                     | PbapSdpRecord.REPOSITORY_SIM_CARD
                     | PbapSdpRecord.REPOSITORY_SPEED_DIAL
                     | PbapSdpRecord.REPOSITORY_FAVORITES;
-
     private static final int SUPPORTED_FEATURES =
             PbapSdpRecord.FEATURE_DOWNLOADING
                     | PbapSdpRecord.FEATURE_BROWSING

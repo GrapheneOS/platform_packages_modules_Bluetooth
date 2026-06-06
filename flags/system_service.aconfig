@@ -2,72 +2,23 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "only_broadcast_to_local_user"
+    name: "system_server_migrate_bms_to_kotlin"
     namespace: "bluetooth"
-    description: "The bluetooth stack start and exist only for the current user. We should only restrict the intent to the current user"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-    bug: "435244086"
+    description: "The entire Bluetooth System Server is now in Kotlin, except BluetoothManagerService. Let's finish it"
+    bug: "478056203"
 }
 
 flag {
-    name: "kill_instead_of_exit"
+    name: "concurrent_user_instances"
     namespace: "bluetooth"
-    description: "There is no value in pretending we are exiting properly. This is a kill and we should express it this way when finishing the process"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-    bug: "339553092"
+    description: "Allow concurrent stack instances given multiple published hci instances"
+    bug: "444519431"
 }
 
 flag {
-    name: "graceful_disable_without_message"
+    name: "br_settings"
     namespace: "bluetooth"
-    description: "Handle disable requests gracefully without a delayed message"
-    bug: "431067156"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
+    description: "Backup and restore airplane mode and auto on bluetooth settings"
+    bug: "450288332"
 }
 
-flag {
-    name: "system_server_messenger"
-    namespace: "bluetooth"
-    description: "Replace binder call to the system server with a Messenger to enforce thread safety"
-    bug: "321804999"
-}
-
-flag {
-    name: "user_restriction_refactor"
-    namespace: "bluetooth"
-    description: "Move user restriction to Kotlin and properly check before any attempt to start Bluetooth"
-    bug: "420992261"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "on_to_ble_on_via_off"
-    namespace: "bluetooth"
-    description: "When transitioning from ON to BLE_ON, go through OFF state completely to reset bluetooth state."
-    bug: "431079894"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "watch_device_override_airplane_mode"
-    namespace: "bluetooth"
-    description: "If there is a watch connected, keep Bluetooth on"
-    bug: "416092966"
-}
-
-flag {
-    name: "user_visible_on_user_starting"
-    namespace: "bluetooth"
-    description: "Check userVisible API to determine if user should startup bluetooth instance"
-    bug: "438756896"
-}

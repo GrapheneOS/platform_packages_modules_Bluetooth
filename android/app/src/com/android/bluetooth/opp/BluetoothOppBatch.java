@@ -33,11 +33,14 @@
 package com.android.bluetooth.opp;
 
 import android.bluetooth.BluetoothDevice;
+import android.content.ContentValues;
 import android.content.Context;
+import android.net.Uri;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 
 import java.util.ArrayList;
 
@@ -103,7 +106,7 @@ public class BluetoothOppBatch {
         mStatus = Constants.BATCH_STATUS_PENDING;
         mShares.add(info);
 
-        Log.v(TAG, "New Batch created for info " + info.mId);
+        Log.d(TAG, "New Batch created for info " + info.mId);
     }
 
     /** Add one share into the batch. */
@@ -123,7 +126,7 @@ public class BluetoothOppBatch {
      * 3) update ContentProvider for these canceled transfer
      */
     public void cancelBatch() {
-        Log.v(TAG, "batch " + this.mId + " is canceled");
+        Log.d(TAG, "batch " + this.mId + " is canceled");
 
         if (mListener != null) {
             mListener.onBatchCanceled();
@@ -140,7 +143,34 @@ public class BluetoothOppBatch {
                 }
                 Log.v(TAG, "Cancel batch for info " + info.mId);
 
-                Constants.updateShareStatus(mContext, info.mId, BluetoothShare.STATUS_CANCELED);
+                if (Flags.fixOppBatchCancelIssues()) {
+                    Uri contentUri = Uri.parse(BluetoothShare.CONTENT_URI + "/" + info.mId);
+                    ContentValues updateValues = new ContentValues();
+                    updateValues.put(BluetoothShare.STATUS, BluetoothShare.STATUS_CANCELED);
+
+                    /* Update un-processed outbound transfer to show some info */
+                    if (info.mDirection == BluetoothShare.DIRECTION_OUTBOUND && info.mUri != null) {
+                        BluetoothOppSendFileInfo fileInfo =
+                                BluetoothOppUtility.getSendFileInfo(info.mUri);
+                        BluetoothOppUtility.closeSendFileInfo(info.mUri);
+                        if (fileInfo.mFileName != null) {
+                            updateValues.put(BluetoothShare.FILENAME_HINT, fileInfo.mFileName);
+                            updateValues.put(BluetoothShare.TOTAL_BYTES, fileInfo.mLength);
+                            updateValues.put(BluetoothShare.MIMETYPE, fileInfo.mMimetype);
+                        }
+                    }
+                    BluetoothMethodProxy.getInstance()
+                            .contentResolverUpdate(
+                                    mContext.getContentResolver(),
+                                    contentUri,
+                                    updateValues,
+                                    null,
+                                    null);
+                    Constants.sendIntentIfCompleted(
+                            mContext, contentUri, BluetoothShare.STATUS_CANCELED);
+                } else {
+                    Constants.updateShareStatus(mContext, info.mId, BluetoothShare.STATUS_CANCELED);
+                }
             }
         }
         mShares.clear();

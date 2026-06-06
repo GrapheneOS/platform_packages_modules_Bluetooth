@@ -44,7 +44,6 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
@@ -62,12 +61,10 @@ import android.media.VolumeInfo;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
 import android.os.SystemClock;
-import android.platform.test.annotations.EnableFlags;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -76,8 +73,9 @@ import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.btservice.SilenceDeviceManager;
-import com.android.bluetooth.btservice.storage.DatabaseManager;
 import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -96,24 +94,24 @@ import java.util.Set;
 
 /** Test cases for {@link HeadsetService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HeadsetServiceTest {
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final CheckFlagsRule mCheckFlagsRule = createCheckFlagsRule();
-
-    @Spy private HeadsetObjectsFactory mObjectsFactory = HeadsetObjectsFactory.getInstance();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private ActiveDeviceManager mActiveDeviceManager;
     @Mock private SilenceDeviceManager mSilenceDeviceManager;
-    @Mock private DatabaseManager mDatabaseManager;
+    @Mock private BluetoothStorageManager mStorage;
     @Mock private HeadsetSystemInterface mSystemInterface;
     @Mock private HeadsetNativeInterface mNativeInterface;
     @Mock private AudioManager mAudioManager;
     @Mock private AudioDeviceVolumeManager mAudioDeviceVolumeManager;
     @Mock private HeadsetPhoneState mPhoneState;
     @Mock private RemoteDevices mRemoteDevices;
+
+    @Spy private HeadsetObjectsFactory mObjectsFactory = HeadsetObjectsFactory.getInstance();
 
     private static final int MAX_HEADSET_CONNECTIONS = 5;
     private static final ParcelUuid[] FAKE_HEADSET_UUID = {BluetoothUuid.HFP};
@@ -145,26 +143,18 @@ public class HeadsetServiceTest {
         doReturn(BluetoothDevice.BOND_BONDED)
                 .when(mAdapterService)
                 .getBondState(any(BluetoothDevice.class));
-        doReturn(mActiveDeviceManager).when(mAdapterService).getActiveDeviceManager();
         doReturn(mSilenceDeviceManager).when(mAdapterService).getSilenceDeviceManager();
-        doReturn(mDatabaseManager).when(mAdapterService).getDatabaseManager();
         doReturn(mRemoteDevices).when(mAdapterService).getRemoteDevices();
-        doAnswer(
-                        invocation -> {
-                            Set<BluetoothDevice> keys = mStateMachines.keySet();
-                            return keys.toArray(new BluetoothDevice[keys.size()]);
-                        })
-                .when(mAdapterService)
-                .getBondedDevices();
+        doAnswer(invocation -> mStateMachines.keySet()).when(mAdapterService).getBondedDevices();
         doReturn(new BluetoothSinkAudioPolicy.Builder().build())
                 .when(mAdapterService)
                 .getRequestedAudioPolicyAsSink(any(BluetoothDevice.class));
         // Mock system interface
         doNothing().when(mSystemInterface).stop();
-        when(mSystemInterface.getHeadsetPhoneState()).thenReturn(mPhoneState);
-        when(mSystemInterface.getAudioManager()).thenReturn(mAudioManager);
-        when(mSystemInterface.getAudioDeviceVolumeManager()).thenReturn(mAudioDeviceVolumeManager);
-        when(mSystemInterface.isCallIdle()).thenReturn(true, false, true, false);
+        doReturn(mPhoneState).when(mSystemInterface).getHeadsetPhoneState();
+        doReturn(mAudioManager).when(mSystemInterface).getAudioManager();
+        doReturn(mAudioDeviceVolumeManager).when(mSystemInterface).getAudioDeviceVolumeManager();
+        doReturn(true, false, true, false).when(mSystemInterface).isCallIdle();
         // Mock methods in HeadsetNativeInterface
         doNothing().when(mNativeInterface).init(anyInt(), anyBoolean());
         doNothing().when(mNativeInterface).cleanup();
@@ -189,17 +179,20 @@ public class HeadsetServiceTest {
                             return stateMachine;
                         })
                 .when(mObjectsFactory)
-                .makeStateMachine(any(), any(), any(), any(), any(), any());
-        mHeadsetService = new HeadsetService(mAdapterService, mNativeInterface, mSystemInterface);
+                .makeStateMachine(any(), any(), any(), any(), any(), any(), any());
+        mHeadsetService =
+                new HeadsetService(
+                        mAdapterService,
+                        mStorage,
+                        mNativeInterface,
+                        mSystemInterface,
+                        mActiveDeviceManager);
         mHeadsetService.setAvailable(true);
-        mHeadsetService.setForceScoAudio(true);
     }
 
     @After
     public void tearDown() throws Exception {
         mHeadsetService.cleanup();
-        mHeadsetService = HeadsetService.getHeadsetService();
-        assertThat(mHeadsetService).isNull();
         mStateMachines.clear();
         mCurrentDevice = null;
         HeadsetObjectsFactory.setInstanceForTesting(null);
@@ -208,7 +201,6 @@ public class HeadsetServiceTest {
     /** Test to verify that HeadsetService can be successfully started */
     @Test
     public void testGetHeadsetService() {
-        assertThat(HeadsetService.getHeadsetService()).isEqualTo(mHeadsetService);
         // Verify default connection and audio states
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
@@ -261,9 +253,10 @@ public class HeadsetServiceTest {
      */
     @Test
     public void testConnectDevice_connectDeviceBelowLimit() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
         verify(mObjectsFactory)
@@ -272,20 +265,21 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.CONNECT, mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTING);
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTING).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice)).isEqualTo(STATE_CONNECTING);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mHeadsetService.getConnectedDevices()).isEqualTo(List.of(mCurrentDevice));
         // 2nd connection attempt will fail
         assertThat(mHeadsetService.connect(mCurrentDevice)).isFalse();
         // Verify makeStateMachine is only called once
-        verify(mObjectsFactory).makeStateMachine(any(), any(), any(), any(), any(), any());
+        verify(mObjectsFactory).makeStateMachine(any(), any(), any(), any(), any(), any(), any());
         // Verify CONNECT is only sent once
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(eq(HeadsetStateMachine.CONNECT), any());
@@ -311,12 +305,13 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.STACK_EVENT, connectedEvent);
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mHeadsetService.getConnectedDevices()).isEqualTo(List.of(mCurrentDevice));
         // Test disconnect from native
@@ -328,8 +323,7 @@ public class HeadsetServiceTest {
         mHeadsetService.messageFromNative(disconnectEvent);
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.STACK_EVENT, disconnectEvent);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                .thenReturn(STATE_DISCONNECTED);
+        doReturn(STATE_DISCONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
                 .isEqualTo(STATE_DISCONNECTED);
         assertThat(mHeadsetService.getConnectedDevices()).isEmpty();
@@ -354,6 +348,7 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
         verify(mStateMachines.get(mCurrentDevice))
@@ -385,9 +380,10 @@ public class HeadsetServiceTest {
     @Test
     public void testConnectDevice_connectDeviceAboveLimit() {
         ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         for (int i = 0; i < MAX_HEADSET_CONNECTIONS; ++i) {
             mCurrentDevice = getTestDevice(i);
             assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
@@ -397,6 +393,7 @@ public class HeadsetServiceTest {
                             mHeadsetService.getStateMachinesThreadLooper(),
                             mHeadsetService,
                             mAdapterService,
+                            mStorage,
                             mNativeInterface,
                             mSystemInterface);
             verify(mObjectsFactory, times(i + 1))
@@ -405,6 +402,7 @@ public class HeadsetServiceTest {
                             eq(mHeadsetService.getStateMachinesThreadLooper()),
                             eq(mHeadsetService),
                             eq(mAdapterService),
+                            eq(mStorage),
                             eq(mNativeInterface),
                             eq(mSystemInterface));
             verify(mStateMachines.get(mCurrentDevice))
@@ -412,15 +410,15 @@ public class HeadsetServiceTest {
             verify(mStateMachines.get(mCurrentDevice))
                     .sendMessage(eq(HeadsetStateMachine.CONNECT), any(BluetoothDevice.class));
             // Put device to connecting
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTING);
+            doReturn(STATE_CONNECTING)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectionState();
             assertThat(mHeadsetService.getConnectedDevices())
                     .containsExactlyElementsIn(connectedDevices);
             // Put device to connected
             connectedDevices.add(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTED);
+            doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+            doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
             assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
                     .isEqualTo(STATE_CONNECTED);
             assertThat(mHeadsetService.getConnectedDevices())
@@ -436,6 +434,7 @@ public class HeadsetServiceTest {
                         eq(mHeadsetService.getStateMachinesThreadLooper()),
                         eq(mHeadsetService),
                         eq(mAdapterService),
+                        eq(mStorage),
                         eq(mNativeInterface),
                         eq(mSystemInterface));
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
@@ -451,9 +450,10 @@ public class HeadsetServiceTest {
      */
     @Test
     public void testConnectAudio_withOneDevice() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
         verify(mObjectsFactory)
@@ -462,26 +462,31 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.CONNECT, mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
-        when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                .thenReturn(SystemClock.uptimeMillis());
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+        doReturn(SystemClock.uptimeMillis())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getConnectingTimestampMs();
+        doReturn(new BluetoothSinkAudioPolicy.Builder().build())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getHfpCallAudioPolicy();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mHeadsetService.getConnectedDevices()).isEqualTo(List.of(mCurrentDevice));
         mHeadsetService.onConnectionStateChangedFromStateMachine(
                 mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTED);
-        // Test connect audio - set the device first as the active device
+        // Test connect audio - set the device first as the active device, fake a call
+        doReturn(true).when(mSystemInterface).isInCall();
         assertThat(mHeadsetService.setActiveDevice(mCurrentDevice)).isTrue();
-        assertThat(mHeadsetService.connectAudio(mCurrentDevice))
-                .isEqualTo(BluetoothStatusCodes.SUCCESS);
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.CONNECT_AUDIO, mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getAudioState())
-                .thenReturn(BluetoothHeadset.STATE_AUDIO_CONNECTING);
+        doReturn(BluetoothHeadset.STATE_AUDIO_CONNECTING)
+                .when(mStateMachines.get(mCurrentDevice))
+                .getAudioState();
         // 2nd connection attempt for the same device will succeed as well
         assertThat(mHeadsetService.connectAudio(mCurrentDevice))
                 .isEqualTo(BluetoothStatusCodes.SUCCESS);
@@ -493,8 +498,9 @@ public class HeadsetServiceTest {
                 .isEqualTo(BluetoothStatusCodes.SUCCESS);
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.DISCONNECT_AUDIO, mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getAudioState())
-                .thenReturn(BluetoothHeadset.STATE_AUDIO_DISCONNECTED);
+        doReturn(BluetoothHeadset.STATE_AUDIO_DISCONNECTED)
+                .when(mStateMachines.get(mCurrentDevice))
+                .getAudioState();
         // Further disconnection requests will fail
         assertThat(mHeadsetService.disconnectAudio(mCurrentDevice))
                 .isEqualTo(BluetoothStatusCodes.ERROR_AUDIO_DEVICE_ALREADY_DISCONNECTED);
@@ -509,9 +515,10 @@ public class HeadsetServiceTest {
     @Test
     public void testConnectAudio_withMultipleDevices() {
         ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         for (int i = 0; i < MAX_HEADSET_CONNECTIONS; ++i) {
             mCurrentDevice = getTestDevice(i);
             assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
@@ -521,6 +528,7 @@ public class HeadsetServiceTest {
                             mHeadsetService.getStateMachinesThreadLooper(),
                             mHeadsetService,
                             mAdapterService,
+                            mStorage,
                             mNativeInterface,
                             mSystemInterface);
             verify(mObjectsFactory, times(i + 1))
@@ -529,6 +537,7 @@ public class HeadsetServiceTest {
                             eq(mHeadsetService.getStateMachinesThreadLooper()),
                             eq(mHeadsetService),
                             eq(mAdapterService),
+                            eq(mStorage),
                             eq(mNativeInterface),
                             eq(mSystemInterface));
             verify(mStateMachines.get(mCurrentDevice))
@@ -536,19 +545,23 @@ public class HeadsetServiceTest {
             verify(mStateMachines.get(mCurrentDevice))
                     .sendMessage(eq(HeadsetStateMachine.CONNECT), any(BluetoothDevice.class));
             // Put device to connecting
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTING);
+            doReturn(STATE_CONNECTING)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectionState();
             mHeadsetService.onConnectionStateChangedFromStateMachine(
                     mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTING);
             assertThat(mHeadsetService.getConnectedDevices())
                     .containsExactlyElementsIn(connectedDevices);
             // Put device to connected
             connectedDevices.add(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTED);
-            when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                    .thenReturn(SystemClock.uptimeMillis());
+            doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+            doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+            doReturn(SystemClock.uptimeMillis())
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectingTimestampMs();
+            doReturn(new BluetoothSinkAudioPolicy.Builder().build())
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getHfpCallAudioPolicy();
             assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
                     .isEqualTo(STATE_CONNECTED);
             mHeadsetService.onConnectionStateChangedFromStateMachine(
@@ -559,15 +572,15 @@ public class HeadsetServiceTest {
             // Should fail
             assertThat(mHeadsetService.connectAudio(mCurrentDevice))
                     .isEqualTo(BluetoothStatusCodes.ERROR_NOT_ACTIVE_DEVICE);
-            // Should succeed after setActiveDevice()
+            // Should succeed after setActiveDevice(), fake active call
+            doReturn(true).when(mSystemInterface).isInCall();
             assertThat(mHeadsetService.setActiveDevice(mCurrentDevice)).isTrue();
-            assertThat(mHeadsetService.connectAudio(mCurrentDevice))
-                    .isEqualTo(BluetoothStatusCodes.SUCCESS);
             verify(mStateMachines.get(mCurrentDevice))
                     .sendMessage(HeadsetStateMachine.CONNECT_AUDIO, mCurrentDevice);
             // Put device to audio connecting state
-            when(mStateMachines.get(mCurrentDevice).getAudioState())
-                    .thenReturn(BluetoothHeadset.STATE_AUDIO_CONNECTING);
+            doReturn(BluetoothHeadset.STATE_AUDIO_CONNECTING)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getAudioState();
             // 2nd connection attempt will also succeed
             assertThat(mHeadsetService.connectAudio(mCurrentDevice))
                     .isEqualTo(BluetoothStatusCodes.SUCCESS);
@@ -575,15 +588,17 @@ public class HeadsetServiceTest {
             verify(mStateMachines.get(mCurrentDevice))
                     .sendMessage(eq(HeadsetStateMachine.CONNECT_AUDIO), any());
             // Put device to audio connected state
-            when(mStateMachines.get(mCurrentDevice).getAudioState())
-                    .thenReturn(BluetoothHeadset.STATE_AUDIO_CONNECTED);
+            doReturn(BluetoothHeadset.STATE_AUDIO_CONNECTED)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getAudioState();
             // Disconnect audio
             assertThat(mHeadsetService.disconnectAudio(mCurrentDevice))
                     .isEqualTo(BluetoothStatusCodes.SUCCESS);
             verify(mStateMachines.get(mCurrentDevice))
                     .sendMessage(HeadsetStateMachine.DISCONNECT_AUDIO, mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getAudioState())
-                    .thenReturn(BluetoothHeadset.STATE_AUDIO_DISCONNECTED);
+            doReturn(BluetoothHeadset.STATE_AUDIO_DISCONNECTED)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getAudioState();
             // Further disconnection requests will fail
             assertThat(mHeadsetService.disconnectAudio(mCurrentDevice))
                     .isEqualTo(BluetoothStatusCodes.ERROR_AUDIO_DEVICE_ALREADY_DISCONNECTED);
@@ -601,9 +616,10 @@ public class HeadsetServiceTest {
     @Test
     public void testConnectAudio_connectTwoAudioChannelsShouldFail() {
         ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         for (int i = 0; i < MAX_HEADSET_CONNECTIONS; ++i) {
             mCurrentDevice = getTestDevice(i);
             assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
@@ -613,6 +629,7 @@ public class HeadsetServiceTest {
                             mHeadsetService.getStateMachinesThreadLooper(),
                             mHeadsetService,
                             mAdapterService,
+                            mStorage,
                             mNativeInterface,
                             mSystemInterface);
             verify(mObjectsFactory, times(i + 1))
@@ -621,6 +638,7 @@ public class HeadsetServiceTest {
                             eq(mHeadsetService.getStateMachinesThreadLooper()),
                             eq(mHeadsetService),
                             eq(mAdapterService),
+                            eq(mStorage),
                             eq(mNativeInterface),
                             eq(mSystemInterface));
             verify(mStateMachines.get(mCurrentDevice))
@@ -628,19 +646,20 @@ public class HeadsetServiceTest {
             verify(mStateMachines.get(mCurrentDevice))
                     .sendMessage(eq(HeadsetStateMachine.CONNECT), any(BluetoothDevice.class));
             // Put device to connecting
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTING);
+            doReturn(STATE_CONNECTING)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectionState();
             mHeadsetService.onConnectionStateChangedFromStateMachine(
                     mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTING);
             assertThat(mHeadsetService.getConnectedDevices())
                     .containsExactlyElementsIn(connectedDevices);
             // Put device to connected
             connectedDevices.add(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTED);
-            when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                    .thenReturn(SystemClock.uptimeMillis());
+            doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+            doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+            doReturn(SystemClock.uptimeMillis())
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectingTimestampMs();
             mHeadsetService.onConnectionStateChangedFromStateMachine(
                     mCurrentDevice, STATE_CONNECTING, STATE_CONNECTED);
             assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
@@ -652,15 +671,15 @@ public class HeadsetServiceTest {
             // Try to connect audio
             BluetoothDevice firstDevice = connectedDevices.get(0);
             BluetoothDevice secondDevice = connectedDevices.get(1);
-            // Set the first device as the active device
+            // Set the first device as the active device, fake a call
+            doReturn(true).when(mSystemInterface).isInCall();
             assertThat(mHeadsetService.setActiveDevice(firstDevice)).isTrue();
-            assertThat(mHeadsetService.connectAudio(firstDevice))
-                    .isEqualTo(BluetoothStatusCodes.SUCCESS);
             verify(mStateMachines.get(firstDevice))
                     .sendMessage(HeadsetStateMachine.CONNECT_AUDIO, firstDevice);
             // Put device to audio connecting state
-            when(mStateMachines.get(firstDevice).getAudioState())
-                    .thenReturn(BluetoothHeadset.STATE_AUDIO_CONNECTING);
+            doReturn(BluetoothHeadset.STATE_AUDIO_CONNECTING)
+                    .when(mStateMachines.get(firstDevice))
+                    .getAudioState();
             // 2nd connection attempt will succeed for the same device
             assertThat(mHeadsetService.connectAudio(firstDevice))
                     .isEqualTo(BluetoothStatusCodes.SUCCESS);
@@ -670,8 +689,9 @@ public class HeadsetServiceTest {
             verify(mStateMachines.get(secondDevice), never())
                     .sendMessage(HeadsetStateMachine.CONNECT_AUDIO, secondDevice);
             // Put device to audio connected state
-            when(mStateMachines.get(firstDevice).getAudioState())
-                    .thenReturn(BluetoothHeadset.STATE_AUDIO_CONNECTED);
+            doReturn(BluetoothHeadset.STATE_AUDIO_CONNECTED)
+                    .when(mStateMachines.get(firstDevice))
+                    .getAudioState();
             // Connect to 2nd device will fail
             assertThat(mHeadsetService.connectAudio(secondDevice))
                     .isEqualTo(BluetoothStatusCodes.ERROR_NOT_ACTIVE_DEVICE);
@@ -687,15 +707,11 @@ public class HeadsetServiceTest {
     @Test
     public void testConnectAudio_firstConnectedAudioDevice() {
         ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
-        doAnswer(
-                        invocation -> {
-                            BluetoothDevice[] devicesArray =
-                                    new BluetoothDevice[connectedDevices.size()];
-                            return connectedDevices.toArray(devicesArray);
-                        })
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
+        doAnswer(invocation -> Set.copyOf(connectedDevices))
                 .when(mAdapterService)
                 .getBondedDevices();
         for (int i = 0; i < MAX_HEADSET_CONNECTIONS; ++i) {
@@ -707,6 +723,7 @@ public class HeadsetServiceTest {
                             mHeadsetService.getStateMachinesThreadLooper(),
                             mHeadsetService,
                             mAdapterService,
+                            mStorage,
                             mNativeInterface,
                             mSystemInterface);
             verify(mObjectsFactory, times(i + 1))
@@ -715,6 +732,7 @@ public class HeadsetServiceTest {
                             eq(mHeadsetService.getStateMachinesThreadLooper()),
                             eq(mHeadsetService),
                             eq(mAdapterService),
+                            eq(mStorage),
                             eq(mNativeInterface),
                             eq(mSystemInterface));
             verify(mStateMachines.get(mCurrentDevice))
@@ -722,21 +740,23 @@ public class HeadsetServiceTest {
             verify(mStateMachines.get(mCurrentDevice))
                     .sendMessage(eq(HeadsetStateMachine.CONNECT), any(BluetoothDevice.class));
             // Put device to connecting
-            when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                    .thenReturn(SystemClock.uptimeMillis());
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTING);
+            doReturn(SystemClock.uptimeMillis())
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectingTimestampMs();
+            doReturn(STATE_CONNECTING)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectionState();
             mHeadsetService.onConnectionStateChangedFromStateMachine(
                     mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTING);
             assertThat(mHeadsetService.getConnectedDevices())
                     .containsExactlyElementsIn(connectedDevices);
             // Put device to connected
             connectedDevices.add(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTED);
-            when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                    .thenReturn(SystemClock.uptimeMillis());
+            doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+            doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+            doReturn(SystemClock.uptimeMillis())
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectingTimestampMs();
             assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
                     .isEqualTo(STATE_CONNECTED);
             assertThat(mHeadsetService.getConnectedDevices())
@@ -746,8 +766,8 @@ public class HeadsetServiceTest {
         }
         // Try to connect audio
         BluetoothDevice firstDevice = connectedDevices.get(0);
+        doReturn(true).when(mSystemInterface).isInCall();
         assertThat(mHeadsetService.setActiveDevice(firstDevice)).isTrue();
-        assertThat(mHeadsetService.connectAudio()).isEqualTo(BluetoothStatusCodes.SUCCESS);
         verify(mStateMachines.get(firstDevice))
                 .sendMessage(HeadsetStateMachine.CONNECT_AUDIO, firstDevice);
     }
@@ -769,9 +789,10 @@ public class HeadsetServiceTest {
      */
     @Test
     public void testConnectAudio_deviceDisconnected() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
         verify(mObjectsFactory)
@@ -780,14 +801,14 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.CONNECT, mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
         // Put device in disconnected state
-        when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                .thenReturn(STATE_DISCONNECTED);
+        doReturn(STATE_DISCONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
                 .isEqualTo(STATE_DISCONNECTED);
         assertThat(mHeadsetService.getConnectedDevices()).isEmpty();
@@ -823,8 +844,7 @@ public class HeadsetServiceTest {
                 mHeadsetService.getStateMachinesThreadLooper());
         verify(mAudioManager, never()).setA2dpSuspended(true);
         verify(mAudioManager, never()).setLeAudioSuspended(true);
-        HeadsetTestUtils.verifyPhoneStateChangeSetters(
-                mPhoneState, headsetCallState, ASYNC_CALL_TIMEOUT_MILLIS);
+        verifyPhoneStateChangeSetters(mPhoneState, headsetCallState, ASYNC_CALL_TIMEOUT_MILLIS);
     }
 
     /**
@@ -838,9 +858,10 @@ public class HeadsetServiceTest {
         HeadsetCallState headsetCallState =
                 new HeadsetCallState(
                         0, 0, HeadsetHalConstants.CALL_STATE_IDLE, TEST_PHONE_NUMBER, 128, "");
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         final ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
         // Connect one device
@@ -851,25 +872,28 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.CONNECT, mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
         // Put device to connecting
-        when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                .thenReturn(SystemClock.uptimeMillis());
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTING);
+        doReturn(SystemClock.uptimeMillis())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getConnectingTimestampMs();
+        doReturn(STATE_CONNECTING).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         mHeadsetService.onConnectionStateChangedFromStateMachine(
                 mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTING);
         assertThat(mHeadsetService.getConnectedDevices())
                 .containsExactlyElementsIn(connectedDevices);
         // Put device to connected
         connectedDevices.add(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
-        when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                .thenReturn(SystemClock.uptimeMillis());
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+        doReturn(SystemClock.uptimeMillis())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getConnectingTimestampMs();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mHeadsetService.getConnectedDevices())
                 .containsExactlyElementsIn(connectedDevices);
@@ -894,8 +918,7 @@ public class HeadsetServiceTest {
         verify(mStateMachines.get(mCurrentDevice))
                 .sendMessage(HeadsetStateMachine.CALL_STATE_CHANGED, headsetCallState);
         // Make sure state is updated once in phone state holder
-        HeadsetTestUtils.verifyPhoneStateChangeSetters(
-                mPhoneState, headsetCallState, ASYNC_CALL_TIMEOUT_MILLIS);
+        verifyPhoneStateChangeSetters(mPhoneState, headsetCallState, ASYNC_CALL_TIMEOUT_MILLIS);
 
         // Set the device first as the active device
         assertThat(mHeadsetService.setActiveDevice(mCurrentDevice)).isTrue();
@@ -932,9 +955,10 @@ public class HeadsetServiceTest {
                 new HeadsetCallState(
                         1, 0, HeadsetHalConstants.CALL_STATE_ALERTING, TEST_PHONE_NUMBER, 128, "");
         final ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         for (int i = 0; i < MAX_HEADSET_CONNECTIONS; ++i) {
             mCurrentDevice = getTestDevice(i);
             assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
@@ -944,6 +968,7 @@ public class HeadsetServiceTest {
                             mHeadsetService.getStateMachinesThreadLooper(),
                             mHeadsetService,
                             mAdapterService,
+                            mStorage,
                             mNativeInterface,
                             mSystemInterface);
             verify(mObjectsFactory, times(i + 1))
@@ -952,6 +977,7 @@ public class HeadsetServiceTest {
                             eq(mHeadsetService.getStateMachinesThreadLooper()),
                             eq(mHeadsetService),
                             eq(mAdapterService),
+                            eq(mStorage),
                             eq(mNativeInterface),
                             eq(mSystemInterface));
             verify(mStateMachines.get(mCurrentDevice))
@@ -959,21 +985,23 @@ public class HeadsetServiceTest {
             verify(mStateMachines.get(mCurrentDevice))
                     .sendMessage(eq(HeadsetStateMachine.CONNECT), any(BluetoothDevice.class));
             // Put device to connecting
-            when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                    .thenReturn(SystemClock.uptimeMillis());
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTING);
+            doReturn(SystemClock.uptimeMillis())
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectingTimestampMs();
+            doReturn(STATE_CONNECTING)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectionState();
             mHeadsetService.onConnectionStateChangedFromStateMachine(
                     mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTING);
             assertThat(mHeadsetService.getConnectedDevices())
                     .containsExactlyElementsIn(connectedDevices);
             // Put device to connected
             connectedDevices.add(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTED);
-            when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                    .thenReturn(SystemClock.uptimeMillis());
+            doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+            doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+            doReturn(SystemClock.uptimeMillis())
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectingTimestampMs();
             assertThat(mHeadsetService.getConnectionState(mCurrentDevice))
                     .isEqualTo(STATE_CONNECTED);
             assertThat(mHeadsetService.getConnectedDevices())
@@ -1000,16 +1028,16 @@ public class HeadsetServiceTest {
                     .sendMessage(HeadsetStateMachine.CALL_STATE_CHANGED, headsetCallState);
         }
         // Make sure state is updated once in phone state holder
-        HeadsetTestUtils.verifyPhoneStateChangeSetters(
-                mPhoneState, headsetCallState, ASYNC_CALL_TIMEOUT_MILLIS);
+        verifyPhoneStateChangeSetters(mPhoneState, headsetCallState, ASYNC_CALL_TIMEOUT_MILLIS);
     }
 
     /** Verifies that all CLCC responses are sent to the connected device. */
     @Test
     public void testClccResponse_withOneDeviceConnected() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
         verify(mObjectsFactory)
@@ -1018,10 +1046,11 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice)).isEqualTo(STATE_CONNECTED);
         mHeadsetService.clccResponse(1, 0, 0, 0, false, "8225319000", 0);
         // index 0 is the end mark of CLCC response.
@@ -1033,11 +1062,11 @@ public class HeadsetServiceTest {
 
     /** Verifies that all CLCC responses are sent to the connecting device. */
     @Test
-    @EnableFlags(Flags.FLAG_SEND_OK_CLCC_BEFORE_SLC)
     public void testClccResponse_withOneDeviceConnecting() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
         verify(mObjectsFactory)
@@ -1046,10 +1075,11 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTING);
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTING).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(mCurrentDevice)).isEqualTo(STATE_CONNECTING);
         mHeadsetService.clccResponse(1, 0, 0, 0, false, "8225319000", 0);
         // index 0 is the end mark of CLCC response.
@@ -1066,9 +1096,10 @@ public class HeadsetServiceTest {
     @Test
     public void testClccResponse_withMultipleDevicesConnected() {
         ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         for (int i = 2; i >= 0; i--) {
             mCurrentDevice = getTestDevice(i);
             assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
@@ -1078,11 +1109,11 @@ public class HeadsetServiceTest {
                             mHeadsetService.getStateMachinesThreadLooper(),
                             mHeadsetService,
                             mAdapterService,
+                            mStorage,
                             mNativeInterface,
                             mSystemInterface);
-            when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTED);
+            doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+            doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
             connectedDevices.add(mCurrentDevice);
             // index 0 is the end mark of CLCC response.
             mHeadsetService.clccResponse(i, 0, 0, 0, false, "8225319000", 0);
@@ -1100,12 +1131,12 @@ public class HeadsetServiceTest {
      * the middle of generating CLCC responses.
      */
     @Test
-    @EnableFlags(Flags.FLAG_SEND_OK_CLCC_BEFORE_SLC)
     public void testClccResponse_withMultipleDevicesConnecting() {
         ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         for (int i = 2; i >= 0; i--) {
             mCurrentDevice = getTestDevice(i);
             assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
@@ -1115,11 +1146,13 @@ public class HeadsetServiceTest {
                             mHeadsetService.getStateMachinesThreadLooper(),
                             mHeadsetService,
                             mAdapterService,
+                            mStorage,
                             mNativeInterface,
                             mSystemInterface);
-            when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-            when(mStateMachines.get(mCurrentDevice).getConnectionState())
-                    .thenReturn(STATE_CONNECTING);
+            doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+            doReturn(STATE_CONNECTING)
+                    .when(mStateMachines.get(mCurrentDevice))
+                    .getConnectionState();
             connectedDevices.add(mCurrentDevice);
             // index 0 is the end mark of CLCC response.
             mHeadsetService.clccResponse(i, 0, 0, 0, false, "8225319000", 0);
@@ -1135,9 +1168,10 @@ public class HeadsetServiceTest {
     /** Test that whether active device been removed after enable silence mode */
     @Test
     public void testSetSilenceMode() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         BluetoothDevice otherDevice = getTestDevice(1);
         mockGetRemoteDevice(mAdapterService, mCurrentDevice, otherDevice);
@@ -1172,18 +1206,18 @@ public class HeadsetServiceTest {
     /** Test that whether active device been removed after enable silence mode */
     @Test
     public void testSetActiveDevice_AudioNotAllowed() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
-        mHeadsetService.setForceScoAudio(false);
 
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
 
         assertThat(mHeadsetService.setActiveDevice(null)).isTrue();
-        when(mSystemInterface.isInCall()).thenReturn(true);
+        doReturn(true).when(mSystemInterface).isInCall();
         mHeadsetService.setAudioRouteAllowed(false);
 
         // Test that active device should not be changed if audio is not allowed
@@ -1202,8 +1236,6 @@ public class HeadsetServiceTest {
     public void testGetFallbackCandidates() {
         BluetoothDevice deviceA = getTestDevice(0);
         BluetoothDevice deviceB = getTestDevice(1);
-        when(mDatabaseManager.getCustomMeta(any(BluetoothDevice.class), any(Integer.class)))
-                .thenReturn(null);
 
         // No connected device
         assertThat(mHeadsetService.getFallbackCandidates()).isEmpty();
@@ -1245,10 +1277,12 @@ public class HeadsetServiceTest {
         BluetoothDevice deviceRegular = getTestDevice(1);
 
         // Make deviceWatch as watch with COD
-        when(mAdapterService.getRemoteClass(deviceWatch))
-                .thenReturn(BluetoothClass.Device.WEARABLE_WRIST_WATCH);
-        when(mAdapterService.getRemoteClass(deviceRegular))
-                .thenReturn(BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE);
+        doReturn(BluetoothClass.Device.WEARABLE_WRIST_WATCH)
+                .when(mAdapterService)
+                .getRemoteClass(deviceWatch);
+        doReturn(BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE)
+                .when(mAdapterService)
+                .getRemoteClass(deviceRegular);
 
         // Has a connected watch device
         addConnectedDeviceHelper(deviceWatch);
@@ -1261,54 +1295,62 @@ public class HeadsetServiceTest {
 
     @Test
     public void testConnectDeviceNotAllowedInbandRingPolicy_InbandRingStatus() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
-        when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                .thenReturn(SystemClock.uptimeMillis());
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+        doReturn(SystemClock.uptimeMillis())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getConnectingTimestampMs();
         assertThat(mHeadsetService.getConnectedDevices()).isEqualTo(List.of(mCurrentDevice));
         mHeadsetService.onConnectionStateChangedFromStateMachine(
                 mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTED);
         mHeadsetService.setActiveDevice(mCurrentDevice);
 
-        when(mStateMachines.get(mCurrentDevice).getHfpCallAudioPolicy())
-                .thenReturn(
+        doReturn(
                         new BluetoothSinkAudioPolicy.Builder()
                                 .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
                                 .setActiveDevicePolicyAfterConnection(
                                         BluetoothSinkAudioPolicy.POLICY_ALLOWED)
                                 .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
-                                .build());
+                                .build())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getHfpCallAudioPolicy();
         assertThat(mHeadsetService.isInbandRingingEnabled()).isTrue();
 
-        when(mStateMachines.get(mCurrentDevice).getHfpCallAudioPolicy())
-                .thenReturn(
+        doReturn(
                         new BluetoothSinkAudioPolicy.Builder()
                                 .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
                                 .setActiveDevicePolicyAfterConnection(
                                         BluetoothSinkAudioPolicy.POLICY_ALLOWED)
                                 .setInBandRingtonePolicy(
                                         BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
-                                .build());
+                                .build())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getHfpCallAudioPolicy();
         assertThat(mHeadsetService.isInbandRingingEnabled()).isFalse();
     }
 
     @Test
     public void testIncomingCallDeviceConnect_InbandRingStatus() {
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         connectDeviceHelper(mCurrentDevice);
 
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+        doReturn(new BluetoothSinkAudioPolicy.Builder().build())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getHfpCallAudioPolicy();
 
-        when(mSystemInterface.isRinging()).thenReturn(true);
+        doReturn(true).when(mSystemInterface).isRinging();
         mHeadsetService.setActiveDevice(mCurrentDevice);
 
         verify(mNativeInterface).setActiveDevice(mCurrentDevice);
@@ -1321,9 +1363,10 @@ public class HeadsetServiceTest {
     @Test
     public void testIncomingCallWithDeviceAudioConnected() {
         ArrayList<BluetoothDevice> connectedDevices = new ArrayList<>();
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         for (int i = 2; i >= 0; i--) {
             mCurrentDevice = getTestDevice(i);
             connectDeviceHelper(mCurrentDevice);
@@ -1331,15 +1374,117 @@ public class HeadsetServiceTest {
         }
 
         mHeadsetService.setActiveDevice(connectedDevices.get(1));
-        when(mStateMachines.get(connectedDevices.get(1)).getAudioState())
-                .thenReturn(BluetoothHeadset.STATE_AUDIO_CONNECTED);
+        doReturn(BluetoothHeadset.STATE_AUDIO_CONNECTED)
+                .when(mStateMachines.get(connectedDevices.get(1)))
+                .getAudioState();
 
-        when(mSystemInterface.isRinging()).thenReturn(true);
+        doReturn(true).when(mSystemInterface).isRinging();
         mHeadsetService.setActiveDevice(connectedDevices.get(2));
 
         verify(mNativeInterface).setActiveDevice(connectedDevices.get(2));
         verify(mStateMachines.get(connectedDevices.get(2)), atLeast(1))
                 .sendMessage(eq(HeadsetStateMachine.SEND_BSIR), eq(0));
+    }
+
+    @Test
+    public void isScoAcceptable_notActiveDevice_returnsError() {
+        BluetoothDevice device = getTestDevice(0);
+        connectTestDevice(device);
+        // Don't set active device
+        assertThat(mHeadsetService.getActiveDevice()).isNull();
+
+        assertThat(mHeadsetService.isScoAcceptable(device))
+                .isEqualTo(BluetoothStatusCodes.ERROR_NOT_ACTIVE_DEVICE);
+    }
+
+    @Test
+    public void isScoAcceptable_nullDevice_returnsError() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+
+        assertThat(mHeadsetService.isScoAcceptable(null))
+                .isEqualTo(BluetoothStatusCodes.ERROR_NOT_ACTIVE_DEVICE);
+    }
+
+    @Test
+    public void isScoAcceptable_audioRouteNotAllowed_returnsError() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        mHeadsetService.setAudioRouteAllowed(false);
+
+        assertThat(mHeadsetService.isScoAcceptable(device))
+                .isEqualTo(BluetoothStatusCodes.ERROR_AUDIO_ROUTE_BLOCKED);
+    }
+
+    @Test
+    public void isScoAcceptable_idle_returnsError() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mSystemInterface).isCallIdle();
+        doReturn(false).when(mSystemInterface).isInCall();
+        doReturn(false).when(mSystemInterface).isRinging();
+
+        assertThat(mHeadsetService.isScoAcceptable(device))
+                .isEqualTo(BluetoothStatusCodes.ERROR_CALL_ACTIVE);
+    }
+
+    @Test
+    public void isScoAcceptable_inCall_returnsSuccess() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mSystemInterface).isInCall();
+
+        assertThat(mHeadsetService.isScoAcceptable(device)).isEqualTo(BluetoothStatusCodes.SUCCESS);
+    }
+
+    @Test
+    public void isScoAcceptable_ringingWithInbandEnabled_returnsSuccess() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mSystemInterface).isRinging();
+        // isInbandRingingEnabled() is true by default in test setup
+
+        assertThat(mHeadsetService.isScoAcceptable(device)).isEqualTo(BluetoothStatusCodes.SUCCESS);
+    }
+
+    @Test
+    public void isScoAcceptable_ringingWithInbandDisabled_returnsError() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mSystemInterface).isRinging();
+        // Disable inband ringing
+        doReturn(
+                        new BluetoothSinkAudioPolicy.Builder()
+                                .setInBandRingtonePolicy(
+                                        BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                                .build())
+                .when(mStateMachines.get(device))
+                .getHfpCallAudioPolicy();
+        assertThat(mHeadsetService.isInbandRingingEnabled()).isFalse();
+
+        assertThat(mHeadsetService.isScoAcceptable(device))
+                .isEqualTo(BluetoothStatusCodes.ERROR_CALL_ACTIVE);
+    }
+
+    @Test
+    public void isScoAcceptable_voiceRecognitionStarted_returnsSuccess() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
+        doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
+        assertThat(mHeadsetService.startVoiceRecognition(device)).isTrue();
+
+        assertThat(mHeadsetService.isScoAcceptable(device)).isEqualTo(BluetoothStatusCodes.SUCCESS);
+    }
+
+    @Test
+    public void isScoAcceptable_virtualCallStarted_returnsSuccess() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
+        assertThat(mHeadsetService.startScoUsingVirtualVoiceCall()).isTrue();
+
+        assertThat(mHeadsetService.isScoAcceptable(device)).isEqualTo(BluetoothStatusCodes.SUCCESS);
     }
 
     @Test
@@ -1349,19 +1494,24 @@ public class HeadsetServiceTest {
     })
     public void testVolumeChange_sendsMessageToStateMachine() {
         int volumeIndex = 7; // sample value used for testing volume change
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
-        when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                .thenReturn(SystemClock.uptimeMillis());
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+        doReturn(SystemClock.uptimeMillis())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getConnectingTimestampMs();
         assertThat(mHeadsetService.getConnectedDevices()).containsExactly(mCurrentDevice);
         mHeadsetService.onConnectionStateChangedFromStateMachine(
                 mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTED);
         mHeadsetService.setActiveDevice(mCurrentDevice);
+
+        // Ensure we are NOT treated as a single volume device in this test
+        mHeadsetService.mIsSingleVolumeDevice = false;
 
         AudioDeviceAttributes attributes =
                 new AudioDeviceAttributes(
@@ -1389,15 +1539,17 @@ public class HeadsetServiceTest {
     })
     public void testVolumeChangeAssistant_sendsMessageToStateMachine() {
         int volumeIndex = 7; // sample value used for testing volume change
-        when(mAdapterService.getProfileConnectionPolicy(
-                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
         mCurrentDevice = getTestDevice(0);
         assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
-        when(mStateMachines.get(mCurrentDevice).getDevice()).thenReturn(mCurrentDevice);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
-        when(mStateMachines.get(mCurrentDevice).getConnectingTimestampMs())
-                .thenReturn(SystemClock.uptimeMillis());
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+        doReturn(SystemClock.uptimeMillis())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getConnectingTimestampMs();
         assertThat(mHeadsetService.getConnectedDevices()).containsExactly(mCurrentDevice);
         mHeadsetService.onConnectionStateChangedFromStateMachine(
                 mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTED);
@@ -1423,15 +1575,70 @@ public class HeadsetServiceTest {
                 .sendMessage(eq(HeadsetStateMachine.SCO_VOLUME_CHANGED), eq(volumeIndex));
     }
 
+    @Test
+    @RequiresFlagsEnabled({
+        android.media.audio.Flags.FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT,
+        android.media.audio.Flags.FLAG_DEPRECATE_STREAM_BT_SCO,
+        Flags.FLAG_ABSOLUTE_VOLUME_SINGLE_VOLUME_DEVICE
+    })
+    public void testVolumeChange_singleVolumeDevice_sendsMessageToStateMachine() {
+        int volumeIndex = 7; // sample value used for testing volume change
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
+        mCurrentDevice = getTestDevice(0);
+        assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+        doReturn(SystemClock.uptimeMillis())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getConnectingTimestampMs();
+        assertThat(mHeadsetService.getConnectedDevices()).containsExactly(mCurrentDevice);
+        mHeadsetService.onConnectionStateChangedFromStateMachine(
+                mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTED);
+        mHeadsetService.setActiveDevice(mCurrentDevice);
+
+        // Enable single volume device mode
+        mHeadsetService.mIsSingleVolumeDevice = true;
+
+        AudioDeviceAttributes attributes =
+                new AudioDeviceAttributes(
+                        AudioDeviceAttributes.ROLE_OUTPUT,
+                        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                        mCurrentDevice.getAddress());
+        VolumeInfo volumeInfo =
+                new VolumeInfo.Builder(AudioManager.STREAM_MUSIC)
+                        .setVolumeIndex(volumeIndex)
+                        .build();
+        ArgumentCaptor<AudioDeviceVolumeManager.OnAudioDeviceVolumeChangedListener> callback =
+                ArgumentCaptor.forClass(
+                        AudioDeviceVolumeManager.OnAudioDeviceVolumeChangedListener.class);
+        verify(mAudioDeviceVolumeManager)
+                .setDeviceAbsoluteMultiVolumeBehavior(any(), any(), any(), callback.capture());
+
+        callback.getValue().onAudioDeviceVolumeChanged(attributes, volumeInfo);
+        verify(mStateMachines.get(mCurrentDevice))
+                .sendMessage(eq(HeadsetStateMachine.SCO_VOLUME_CHANGED), eq(volumeIndex));
+    }
+
+    private static void verifyPhoneStateChangeSetters(
+            HeadsetPhoneState headsetPhoneState, HeadsetCallState headsetCallState, int timeoutMs) {
+        verify(headsetPhoneState, timeout(timeoutMs)).setNumActiveCall(headsetCallState.mNumActive);
+        verify(headsetPhoneState, timeout(timeoutMs)).setNumHeldCall(headsetCallState.mNumHeld);
+        verify(headsetPhoneState, timeout(timeoutMs)).setCallState(headsetCallState.mCallState);
+    }
+
     private void addConnectedDeviceHelper(BluetoothDevice device) {
         mCurrentDevice = device;
-        when(mAdapterService.getProfileConnectionPolicy(any(), eq(BluetoothProfile.HEADSET)))
-                .thenReturn(CONNECTION_POLICY_UNKNOWN);
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(any(), eq(BluetoothProfile.HEADSET));
         assertThat(mHeadsetService.connect(device)).isTrue();
-        when(mStateMachines.get(device).getDevice()).thenReturn(device);
-        when(mStateMachines.get(device).getConnectionState()).thenReturn(STATE_CONNECTING);
+        doReturn(device).when(mStateMachines.get(device)).getDevice();
+        doReturn(STATE_CONNECTING).when(mStateMachines.get(device)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(device)).isEqualTo(STATE_CONNECTING);
-        when(mStateMachines.get(mCurrentDevice).getConnectionState()).thenReturn(STATE_CONNECTED);
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
         assertThat(mHeadsetService.getConnectionState(device)).isEqualTo(STATE_CONNECTED);
         assertThat(mHeadsetService.getConnectedDevices()).contains(device);
     }
@@ -1447,8 +1654,9 @@ public class HeadsetServiceTest {
     private void testOkToAcceptConnectionCase(
             BluetoothDevice device, int bondState, int priority, boolean expected) {
         doReturn(bondState).when(mAdapterService).getBondState(device);
-        when(mAdapterService.getProfileConnectionPolicy(device, BluetoothProfile.HEADSET))
-                .thenReturn(priority);
+        doReturn(priority)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(device, BluetoothProfile.HEADSET);
         assertThat(mHeadsetService.okToAcceptConnection(device, false)).isEqualTo(expected);
     }
 
@@ -1460,9 +1668,147 @@ public class HeadsetServiceTest {
                         mHeadsetService.getStateMachinesThreadLooper(),
                         mHeadsetService,
                         mAdapterService,
+                        mStorage,
                         mNativeInterface,
                         mSystemInterface);
-        when(mStateMachines.get(device).getDevice()).thenReturn(device);
-        when(mStateMachines.get(device).getConnectionState()).thenReturn(STATE_CONNECTED);
+        doReturn(device).when(mStateMachines.get(device)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(device)).getConnectionState();
+    }
+
+    private void connectTestDevice(BluetoothDevice device) {
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
+        assertThat(mHeadsetService.connect(device)).isTrue();
+        HeadsetStateMachine stateMachine = mStateMachines.get(device);
+        doReturn(device).when(stateMachine).getDevice();
+        doReturn(STATE_CONNECTED).when(stateMachine).getConnectionState();
+        doReturn(SystemClock.uptimeMillis()).when(stateMachine).getConnectingTimestampMs();
+        doReturn(new BluetoothSinkAudioPolicy.Builder().build())
+                .when(stateMachine)
+                .getHfpCallAudioPolicy();
+        mHeadsetService.onConnectionStateChangedFromStateMachine(
+                device, STATE_DISCONNECTED, STATE_CONNECTED);
+    }
+
+    private void connectAndSetActiveDevice(BluetoothDevice device) {
+        connectTestDevice(device);
+        assertThat(mHeadsetService.setActiveDevice(device)).isTrue();
+        assertThat(mHeadsetService.getActiveDevice()).isEqualTo(device);
+    }
+
+    @Test
+    public void onAudioStateChanged_scoNotManagedByAudio_cleansUpVr() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(false).when(mSystemInterface).isScoManagedByAudioEnabled();
+        doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
+        doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
+        doReturn(true).when(mSystemInterface).deactivateVoiceRecognition(device);
+
+        // Start voice recognition
+        assertThat(mHeadsetService.startVoiceRecognition(device)).isTrue();
+
+        // Mock that audio is connected
+        doReturn(BluetoothHeadset.STATE_AUDIO_CONNECTED)
+                .when(mStateMachines.get(device))
+                .getAudioState();
+        assertThat(mHeadsetService.isAudioOn()).isTrue();
+
+        // Disconnect audio
+        mHeadsetService.onAudioStateChangedFromStateMachine(
+                device,
+                BluetoothHeadset.STATE_AUDIO_CONNECTED,
+                BluetoothHeadset.STATE_AUDIO_DISCONNECTED);
+
+        // Verify that cleanup is called
+        verify(mSystemInterface).deactivateVoiceRecognition(device);
+    }
+
+    @Test
+    public void onAudioStateChanged_scoManagedByAudio_doesNotCleanupVr() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mSystemInterface).isScoManagedByAudioEnabled();
+        doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
+        doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
+        doReturn(true).when(mSystemInterface).requestBluetoothAudio(device);
+
+        // Start voice recognition
+        assertThat(mHeadsetService.startVoiceRecognition(device)).isTrue();
+
+        // Mock that audio is connected
+        doReturn(BluetoothHeadset.STATE_AUDIO_CONNECTED)
+                .when(mStateMachines.get(device))
+                .getAudioState();
+        assertThat(mHeadsetService.isAudioOn()).isTrue();
+
+        // Disconnect audio
+        mHeadsetService.onAudioStateChangedFromStateMachine(
+                device,
+                BluetoothHeadset.STATE_AUDIO_CONNECTED,
+                BluetoothHeadset.STATE_AUDIO_DISCONNECTED);
+
+        // Verify that cleanup is NOT called due to the early return
+        verify(mSystemInterface, never()).deactivateVoiceRecognition(any());
+    }
+
+    @Test
+    public void cleanUpAfterScoDisconnection_vrStarted_stopSucceeds() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
+        doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
+        // Make stopVoiceRecognitionByHeadset succeed
+        doReturn(true).when(mSystemInterface).deactivateVoiceRecognition(device);
+
+        // Start voice recognition to set mVoiceRecognitionStarted = true
+        assertThat(mHeadsetService.startVoiceRecognition(device)).isTrue();
+
+        // Execute the method under test
+        mHeadsetService.cleanUpAfterScoDisconnection(device);
+
+        // Verify stop was attempted and native interface was called with OK
+        verify(mSystemInterface).deactivateVoiceRecognition(device);
+        verify(mNativeInterface).atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_OK, 0);
+        verify(mNativeInterface, never())
+                .atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_ERROR, 0);
+    }
+
+    @Test
+    public void cleanUpAfterScoDisconnection_vrStarted_stopFails() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
+        doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
+        // Make stopVoiceRecognitionByHeadset fail
+        doReturn(false).when(mSystemInterface).deactivateVoiceRecognition(device);
+
+        // Start voice recognition to set mVoiceRecognitionStarted = true
+        assertThat(mHeadsetService.startVoiceRecognition(device)).isTrue();
+
+        // Execute the method under test
+        mHeadsetService.cleanUpAfterScoDisconnection(device);
+
+        // Verify stop was attempted and native interface was called with ERROR
+        verify(mSystemInterface).deactivateVoiceRecognition(device);
+        verify(mNativeInterface).atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_ERROR, 0);
+        verify(mNativeInterface, never())
+                .atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_OK, 0);
+    }
+
+    @Test
+    public void cleanUpAfterScoDisconnection_vrNotStarted() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        // Ensure mVoiceRecognitionStarted is false (default)
+
+        // Execute the method under test
+        mHeadsetService.cleanUpAfterScoDisconnection(device);
+
+        // Verify nothing happens
+        verify(mSystemInterface, never()).deactivateVoiceRecognition(device);
+        verify(mNativeInterface, never()).atResponseCode(any(), anyInt(), anyInt());
     }
 }

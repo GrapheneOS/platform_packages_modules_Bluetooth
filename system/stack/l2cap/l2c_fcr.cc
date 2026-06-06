@@ -229,7 +229,7 @@ BT_HDR* l2c_fcr_clone_buf(BT_HDR* p_buf, uint16_t new_offset, uint16_t no_of_byt
    * NOTE: We allocate extra L2CAP_FCS_LEN octets, in case we need to put
    * the FCS (Frame Check Sequence) at the end of the buffer.
    */
-  uint16_t buf_size = no_of_bytes + sizeof(BT_HDR) + new_offset + L2CAP_FCS_LEN;
+  uint32_t buf_size = no_of_bytes + sizeof(BT_HDR) + new_offset + L2CAP_FCS_LEN;
   BT_HDR* p_buf2 = (BT_HDR*)osi_malloc(buf_size);
 
   p_buf2->offset = new_offset;
@@ -489,18 +489,15 @@ void l2c_fcr_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
     if ((((ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT) == 1) ||
         (((ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT) == 3)) {
       /* REJ or SREJ */
-      log::warn(
-              "L2CAP eRTM Rx S-frame: cid: 0x{:04x}  Len: {}  Type: {}  ReqSeq: {} "
-              " P: {}  F: {}",
-              p_ccb->local_cid, p_buf->len,
-              SUP_types[(ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT],
-              (ctrl_word & L2CAP_FCR_REQ_SEQ_BITS) >> L2CAP_FCR_REQ_SEQ_BITS_SHIFT,
-              (ctrl_word & L2CAP_FCR_P_BIT) >> L2CAP_FCR_P_BIT_SHIFT,
-              (ctrl_word & L2CAP_FCR_F_BIT) >> L2CAP_FCR_F_BIT_SHIFT);
+      log::warn("L2CAP eRTM Rx S-frame: cid: 0x{:04x}  Len: {}  Type: {}  ReqSeq: {}  P: {}  F: {}",
+                p_ccb->local_cid, p_buf->len,
+                SUP_types[(ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT],
+                (ctrl_word & L2CAP_FCR_REQ_SEQ_BITS) >> L2CAP_FCR_REQ_SEQ_BITS_SHIFT,
+                (ctrl_word & L2CAP_FCR_P_BIT) >> L2CAP_FCR_P_BIT_SHIFT,
+                (ctrl_word & L2CAP_FCR_F_BIT) >> L2CAP_FCR_F_BIT_SHIFT);
     } else {
       log::verbose(
-              "L2CAP eRTM Rx S-frame: cid: 0x{:04x}  Len: {}  Type: {}  ReqSeq: {} "
-              " P: {}  F: {}",
+              "L2CAP eRTM Rx S-frame: cid: 0x{:04x}  Len: {}  Type: {}  ReqSeq: {}  P: {}  F: {}",
               p_ccb->local_cid, p_buf->len,
               SUP_types[(ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT],
               (ctrl_word & L2CAP_FCR_REQ_SEQ_BITS) >> L2CAP_FCR_REQ_SEQ_BITS_SHIFT,
@@ -685,17 +682,15 @@ void l2c_lcc_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
   BT_HDR* p_data = NULL;
 
   uint16_t local_mps = p_ccb->local_conn_cfg.mps;
-  if (com::android::bluetooth::flags::fix_buf_len_check_for_first_k_frame()) {
-    if (p_ccb->is_first_seg) {
-      // for the first k-frame, donot consider sdu_length
-      // as part of the information payload
-      local_mps = p_ccb->local_conn_cfg.mps + sizeof(sdu_length);
-    }
+  if (p_ccb->is_first_seg) {
+    // for the first k-frame, donot consider sdu_length
+    // as part of the information payload
+    local_mps = p_ccb->local_conn_cfg.mps + sizeof(sdu_length);
   }
 
   /* Buffer length should not exceed local mps */
   if (p_buf->len > local_mps) {
-    log::error("buffer length={} exceeds local mps={}. Drop and disconnect.", p_buf->len,
+    log::error("buffer length={} exceeds local mps={}. Drop and disconnect", p_buf->len,
                local_mps);
 
     /* Discard the buffer and disconnect*/
@@ -706,7 +701,7 @@ void l2c_lcc_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
 
   if (p_ccb->is_first_seg) {
     if (p_buf->len < sizeof(sdu_length)) {
-      log::error("buffer length={} too small. Need at least 2.", p_buf->len);
+      log::error("buffer length={} too small. Need at least 2", p_buf->len);
       /* Discard the buffer */
       osi_free(p_buf);
       return;
@@ -715,7 +710,7 @@ void l2c_lcc_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
 
     /* Check the SDU Length with local MTU size */
     if (sdu_length > p_ccb->local_conn_cfg.mtu) {
-      log::error("sdu length={} exceeds local mtu={}. Drop and disconnect.", sdu_length,
+      log::error("sdu length={} exceeds local mtu={}. Drop and disconnect", sdu_length,
                  p_ccb->local_conn_cfg.mtu);
       /* Discard the buffer and disconnect*/
       osi_free(p_buf);
@@ -821,11 +816,9 @@ void l2c_fcr_proc_tout(tL2C_CCB* p_ccb) {
  ******************************************************************************/
 void l2c_fcr_proc_ack_tout(tL2C_CCB* p_ccb) {
   log::assert_that(p_ccb != NULL, "assert failed: p_ccb != NULL");
-  log::verbose(
-          "l2c_fcr_proc_ack_tout:  CID: 0x{:04x} State: {}  Wack:{}  Rq:{}  "
-          "Acked:{}",
-          p_ccb->local_cid, p_ccb->chnl_state, p_ccb->fcrb.wait_ack, p_ccb->fcrb.next_seq_expected,
-          p_ccb->fcrb.last_ack_sent);
+  log::verbose("l2c_fcr_proc_ack_tout:  CID: 0x{:04x} State: {}  Wack:{}  Rq:{}  Acked:{}",
+               p_ccb->local_cid, p_ccb->chnl_state, p_ccb->fcrb.wait_ack,
+               p_ccb->fcrb.next_seq_expected, p_ccb->fcrb.last_ack_sent);
 
   if ((p_ccb->chnl_state == CST_OPEN) && (!p_ccb->fcrb.wait_ack) &&
       (p_ccb->fcrb.last_ack_sent != p_ccb->fcrb.next_seq_expected)) {
@@ -899,8 +892,14 @@ static bool process_reqseq(tL2C_CCB* p_ccb, uint16_t ctrl_word) {
     }
 
     /* If we are still in a wait_ack state, do not mess with the timer */
-    if (!p_ccb->fcrb.wait_ack) {
-      l2c_fcr_stop_timer(p_ccb);
+    if (!com::android::bluetooth::flags::donot_release_wakelock_if_tx_queue_is_not_empty()) {
+      if (!p_ccb->fcrb.wait_ack) {
+        l2c_fcr_stop_timer(p_ccb);
+      }
+    } else {
+      if (!p_ccb->fcrb.wait_ack && fixed_queue_is_empty(p_fcrb->waiting_for_ack_q)) {
+        l2c_fcr_stop_timer(p_ccb);
+      }
     }
 
     /* Check if we need to call the "packet_sent" callback */
@@ -1033,10 +1032,8 @@ static void process_i_frame(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word, 
     /* Is the frame a duplicate ? If so, just drop it */
     if (num_lost >= p_ccb->our_cfg.fcr.tx_win_sz) {
       /* Duplicate - simply drop it */
-      log::warn(
-              "process_i_frame() Dropping Duplicate Frame tx_seq:{}  ExpectedTxSeq "
-              "{}",
-              tx_seq, p_fcrb->next_seq_expected);
+      log::warn("process_i_frame() Dropping Duplicate Frame tx_seq:{}  ExpectedTxSeq {}", tx_seq,
+                p_fcrb->next_seq_expected);
       osi_free(p_buf);
     } else {
       log::warn(
@@ -1054,10 +1051,8 @@ static void process_i_frame(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word, 
 
         if ((tx_seq == next_srej) &&
             (fixed_queue_length(p_fcrb->srej_rcv_hold_q) < p_ccb->our_cfg.fcr.tx_win_sz)) {
-          log::verbose(
-                  "process_i_frame() Lost: {}  tx_seq:{}  ExpTxSeq {}  Rej: {}  "
-                  "SRej1",
-                  num_lost, tx_seq, p_fcrb->next_seq_expected, p_fcrb->rej_sent);
+          log::verbose("process_i_frame() Lost: {}  tx_seq:{}  ExpTxSeq {}  Rej: {}  SRej1",
+                       num_lost, tx_seq, p_fcrb->next_seq_expected, p_fcrb->rej_sent);
 
           p_buf->layer_specific = tx_seq;
           fixed_queue_enqueue(p_fcrb->srej_rcv_hold_q, p_buf);
@@ -1090,10 +1085,8 @@ static void process_i_frame(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word, 
           l2c_fcr_send_S_frame(p_ccb, L2CAP_FCR_SUP_REJ, 0);
         } else {
           if (!fixed_queue_is_empty(p_fcrb->srej_rcv_hold_q)) {
-            log::error(
-                    "process_i_frame() CID: 0x{:04x}  sending SREJ tx_seq:{} "
-                    "hold_q.count:{}",
-                    p_ccb->local_cid, tx_seq, fixed_queue_length(p_fcrb->srej_rcv_hold_q));
+            log::error("process_i_frame() CID: 0x{:04x} sending SREJ tx_seq:{} hold_q.count:{}",
+                       p_ccb->local_cid, tx_seq, fixed_queue_length(p_fcrb->srej_rcv_hold_q));
           }
           p_buf->layer_specific = tx_seq;
           fixed_queue_enqueue(p_fcrb->srej_rcv_hold_q, p_buf);
@@ -1116,7 +1109,7 @@ static void process_i_frame(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word, 
 
   /* If any SAR problem in eRTM mode, spec says disconnect. */
   if (!do_sar_reassembly(p_ccb, p_buf, ctrl_word)) {
-    log::warn("process_i_frame() CID: 0x{:04x}  reassembly failed", p_ccb->local_cid);
+    log::warn("process_i_frame() CID: 0x{:04x} reassembly failed", p_ccb->local_cid);
     l2cu_disconnect_chnl(p_ccb);
     return;
   }
@@ -1167,10 +1160,8 @@ static bool do_sar_reassembly(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word
   /* Check if the SAR state is correct */
   if ((sar_type == L2CAP_FCR_UNSEG_SDU) || (sar_type == L2CAP_FCR_START_SDU)) {
     if (p_fcrb->p_rx_sdu != NULL) {
-      log::warn(
-              "SAR - got unexpected unsegmented or start SDU  Expected len: {}  "
-              "Got so far: {}",
-              p_fcrb->rx_sdu_len, p_fcrb->p_rx_sdu->len);
+      log::warn("SAR - got unexpected unsegmented or start SDU Expected len: {} Got so far: {}",
+                p_fcrb->rx_sdu_len, p_fcrb->p_rx_sdu->len);
 
       packet_ok = false;
     }
@@ -1197,7 +1188,7 @@ static bool do_sar_reassembly(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word
       p_buf->len -= 2;
 
       if (p_fcrb->rx_sdu_len > p_ccb->max_rx_mtu) {
-        log::warn("SAR - SDU len: {}  larger than MTU: {}", p_fcrb->rx_sdu_len, p_ccb->max_rx_mtu);
+        log::warn("SAR - SDU len: {} larger than MTU: {}", p_fcrb->rx_sdu_len, p_ccb->max_rx_mtu);
         packet_ok = false;
       } else {
         p_fcrb->p_rx_sdu =
@@ -1417,6 +1408,8 @@ BT_HDR* l2c_fcr_get_next_xmit_sdu_seg(tL2C_CCB* p_ccb, uint16_t max_packet_lengt
     if (p_buf->event == 0) {
       first_seg = true;
       sdu_len = p_buf->len;
+      // Need to send the SDU length in "Start of L2CAP SDU" packet.
+      max_pdu -= L2CAP_SDU_LEN_OVERHEAD;
     } else {
       mid_seg = true;
     }
@@ -1518,7 +1511,11 @@ BT_HDR* l2c_fcr_get_next_xmit_sdu_seg(tL2C_CCB* p_ccb, uint16_t max_packet_lengt
  * pointer to buffer with PDU. |last_piece_of_sdu| will be set to true, if
  * returned PDU is last piece from this SDU.*/
 BT_HDR* l2c_lcc_get_next_xmit_sdu_seg(tL2C_CCB* p_ccb, bool* last_piece_of_sdu) {
-  uint16_t max_pdu = p_ccb->peer_conn_cfg.mps - 4 /* Length and CID */;
+  uint16_t max_pdu = p_ccb->peer_conn_cfg.mps; /* the max payload size is MPS */
+
+  if (!com::android::bluetooth::flags::donot_release_wakelock_if_tx_queue_is_not_empty()) {
+      max_pdu = max_pdu - 4 /* Length and CID */;
+  }
 
   BT_HDR* p_buf = (BT_HDR*)fixed_queue_try_peek_first(p_ccb->xmit_hold_q);
   bool first_pdu = (p_buf->event == 0) ? true : false;
@@ -1598,7 +1595,14 @@ uint8_t l2c_fcr_chk_chan_modes(tL2C_CCB* p_ccb) {
       p_ccb->p_rcb->ertm_info.preferred_mode == L2CAP_FCR_ERTM_MODE) {
     log::warn("L2CAP - Peer does not support our desired channel types");
     p_ccb->p_rcb->ertm_info.preferred_mode = 0;
-    return false;
+    // TODO: This interop fix is temporary. Need to remove If there is a better
+    // way to handle this
+    if (l2c_should_skip_ertm(p_ccb->p_lcb->remote_bd_addr)) {
+      log::info("candidate device for skip ertm");
+      return true;
+    } else {
+      return false;
+    }
   }
   return true;
 }
@@ -1828,8 +1832,13 @@ uint8_t l2c_fcr_process_peer_cfg_req(tL2C_CCB* p_ccb, tL2CAP_CFG_INFO* p_cfg) {
         p_ccb->peer_cfg.fcs = p_cfg->fcs;
       }
 
-      max_retrans_size = BT_DEFAULT_BUFFER_SIZE - sizeof(BT_HDR) - L2CAP_MIN_OFFSET -
-                         L2CAP_SDU_LEN_OFFSET - fcs_len;
+      if (p_cfg->fcr.mode == L2CAP_FCR_ERTM_MODE) {
+        max_retrans_size = BT_ERTM_BUFFER_SIZE - sizeof(BT_HDR) - L2CAP_MIN_OFFSET -
+                           L2CAP_SDU_LEN_OFFSET - fcs_len;
+      } else {
+        max_retrans_size = BT_DEFAULT_BUFFER_SIZE - sizeof(BT_HDR) - L2CAP_MIN_OFFSET -
+                           L2CAP_SDU_LEN_OFFSET - fcs_len;
+      }
 
       /* Ensure the MPS is not bigger than the MTU */
       if ((p_cfg->fcr.mps == 0) || (p_cfg->fcr.mps > p_ccb->peer_cfg.mtu)) {

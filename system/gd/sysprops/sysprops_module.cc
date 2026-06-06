@@ -16,14 +16,24 @@
 
 #include "sysprops/sysprops_module.h"
 
+#include <bluetooth/sysprop.h>
+
 #include <filesystem>
 
 #include "os/parameter_provider.h"
-#include "os/system_properties.h"
 #include "storage/legacy_config_file.h"
 
 namespace bluetooth {
 namespace sysprops {
+
+static SyspropsModule* g_sysprops_module;
+
+void InitSyspropsModule() {
+  if (g_sysprops_module) {
+    std::abort();
+  }
+  g_sysprops_module = new SyspropsModule();
+}
 
 static const size_t kDefaultCapacity = 10000;
 static const char* kAflagSection = "Aflags";

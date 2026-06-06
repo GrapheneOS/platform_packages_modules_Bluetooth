@@ -16,7 +16,6 @@ cc_library_static {
     include_dirs: [
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/stack/include",
     ],
     srcs: [
         "address_obfuscator.cc",
@@ -45,8 +44,8 @@ cc_library_static {
         "libbluetooth_gd_os",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
+        "libbluetooth_sysprop",
         "libbluetooth_types",
-        "libcom.android.sysprop.bluetooth.wrapped",
     ],
 }
 
@@ -64,11 +63,9 @@ cc_test {
     include_dirs: [
         "packages/modules/Bluetooth/system",
         "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/stack/include",
     ],
     srcs: [
         "address_obfuscator_unittest.cc",
-        "base_bind_unittest.cc",
         "leaky_bonded_queue_unittest.cc",
         "message_loop_thread_unittest.cc",
         "repeating_timer_unittest.cc",
@@ -81,13 +78,13 @@ cc_test {
         },
     },
     shared_libs: [
-        "libbase",
+        "libaconfig_storage_read_api_cc",
         "libcrypto",
         "liblog",
     ],
     static_libs: [
-        "bluetooth_flags_c_lib",
-        "libaconfig_storage_read_api_cc",
+        "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd_os",
         "libbluetooth_hci_pdl",
@@ -124,17 +121,17 @@ cc_test {
         "test/thread_performance_test.cc",
     ],
     shared_libs: [
-        "libbase",
+        "libaconfig_storage_read_api_cc",
         "liblog",
     ],
     static_libs: [
-        "bluetooth_flags_c_lib",
-        "libaconfig_storage_read_api_cc",
+        "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_gd_os",
         "libbluetooth_log",
+        "libbluetooth_sysprop_mock",
         "libbt-common",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "libevent",
         "libgmock",
         "libosi",
@@ -156,17 +153,17 @@ cc_benchmark {
         "benchmark/thread_performance_benchmark.cc",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     static_libs: [
-        "bluetooth_flags_c_lib",
+        "bluetooth_flags_c_lib_for_test",
         "libaconfig_storage_read_api_cc",
+        "libbase",
         "libbluetooth_gd_os",
         "libbluetooth_log",
+        "libbluetooth_sysprop_mock",
         "libbt-common",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "libevent",
         "libosi",
     ],

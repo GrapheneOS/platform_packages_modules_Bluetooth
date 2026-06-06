@@ -28,8 +28,9 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.IBluetoothHidHost;
 import android.content.AttributionSource;
 
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.btservice.ProfileService.IProfileServiceBinder;
+import com.android.bluetooth.PermissionUtil;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
 import java.util.Collections;
 import java.util.List;
@@ -52,13 +53,13 @@ class HidHostServiceBinder extends IBluetoothHidHost.Stub implements IProfileSer
     private HidHostService getService(AttributionSource source) {
         HidHostService service = mService;
 
-        if (Utils.isInstrumentationTestMode()) {
+        if (Util.isInstrumentationTestMode()) {
             return service;
         }
 
-        if (!Utils.checkServiceAvailable(service, TAG)
-                || !Utils.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Utils.checkConnectPermissionForDataDelivery(service, source, TAG)) {
+        if (!Util.checkProfileAvailable(service, TAG)
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(service, source, TAG)) {
             return null;
         }
 
@@ -159,15 +160,6 @@ class HidHostServiceBinder extends IBluetoothHidHost.Stub implements IProfileSer
             return false;
         }
         return service.getProtocolMode(device);
-    }
-
-    @Override
-    public boolean virtualUnplug(BluetoothDevice device, AttributionSource source) {
-        HidHostService service = getService(source);
-        if (service == null) {
-            return false;
-        }
-        return service.virtualUnplug(device);
     }
 
     @Override

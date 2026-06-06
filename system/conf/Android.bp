@@ -14,13 +14,6 @@ prebuilt_etc {
     sub_dir: "bluetooth",
 }
 
-// Bluetooth bt_did.conf config file
-prebuilt_etc {
-    name: "bt_did.conf",
-    src: "bt_did.conf",
-    sub_dir: "bluetooth",
-}
-
 // Bluetooth interop_database.conf config file
 prebuilt_etc {
     name: "interop_database.conf",

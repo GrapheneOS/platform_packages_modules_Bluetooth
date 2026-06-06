@@ -20,24 +20,24 @@
 #include <bluetooth/log.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <utility>
 #include <vector>
 
 #include "hci/controller.h"
-#include "include/bind_helpers.h"
 #include "internal_include/stack_config.h"
 #include "main/shim/entry.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
-#include "stack/btm/btm_sec.h"
 #include "stack/eatt/eatt.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_utils.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/include/main_thread.h"
 
@@ -69,6 +69,9 @@ struct eatt_impl {
   uint16_t max_mps_;
   tL2CAP_APPL_INFO reg_info_;
 
+  // Member variables should appear before the WeakPtrFactory, to ensure
+  // that any WeakPtrs are invalidated before its members
+  // variable's destructors are executed, rendering them invalid.
   base::WeakPtrFactory<eatt_impl> weak_factory_{this};
 
   eatt_impl() {
@@ -158,7 +161,7 @@ struct eatt_impl {
       eatt_dev = add_eatt_device(bda);
     }
 
-    uint16_t max_mps = shim::GetController()->GetLeBufferSize().le_data_packet_length_;
+    uint16_t max_mps = bluetooth::stack::l2cap::GetMaxLocalMps();
 
     tL2CAP_LE_CFG_INFO local_coc_cfg = {
             .result = tL2CAP_CFG_RESULT::L2CAP_CFG_OK,
@@ -168,8 +171,7 @@ struct eatt_impl {
     };
 
     if (!stack::l2cap::get_interface().L2CA_ConnectCreditBasedRsp(
-                bda, identifier, lcids, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK,
-                &local_coc_cfg)) {
+                bda, identifier, lcids, tL2CAP_LE_RESULT_CODE::CONN_OK, &local_coc_cfg)) {
       log::warn("Unable to respond L2CAP le_coc credit indication peer:{}", bda);
       return false;
     }
@@ -248,7 +250,7 @@ struct eatt_impl {
   }
 
   void upper_tester_delay_connect(const RawAddress& bda, int timeout_ms) {
-    bt_status_t status =
+    BtStatus status =
             do_in_main_thread_delayed(base::BindOnce(&eatt_impl::upper_tester_delay_connect_cb,
                                                      weak_factory_.GetWeakPtr(), bda),
                                       std::chrono::milliseconds(timeout_ms));
@@ -261,13 +263,13 @@ struct eatt_impl {
     /* This is just for L2CAP PTS test cases*/
     auto min_key_size = stack_config_get_interface()->get_pts_l2cap_ecoc_min_key_size();
     if (min_key_size > 0 && (min_key_size >= 7 && min_key_size <= 16)) {
-      auto key_size = btm_ble_read_sec_key_size(bda);
+      auto key_size = get_security_client_interface().BTM_BleReadSecKeySize(bda);
       if (key_size < min_key_size) {
         std::vector<uint16_t> empty;
         log::error("Insufficient key size ({}<{}) for device {}", key_size, min_key_size, bda);
         if (!stack::l2cap::get_interface().L2CA_ConnectCreditBasedRsp(
-                    bda, identifier, empty,
-                    tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP_KEY_SIZE, nullptr)) {
+                    bda, identifier, empty, tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP_KEY_SIZE,
+                    nullptr)) {
           log::warn("Unable to respond L2CAP le_coc credit indication peer:{}", bda);
         }
         return;
@@ -290,7 +292,7 @@ struct eatt_impl {
     upper_tester_send_data_if_needed(bda);
 
     if (stack_config_get_interface()->get_pts_l2cap_ecoc_reconfigure()) {
-      bt_status_t status = do_in_main_thread_delayed(
+      BtStatus status = do_in_main_thread_delayed(
               base::BindOnce(&eatt_impl::reconfigure_all, weak_factory_.GetWeakPtr(), bda, 300),
               std::chrono::seconds(4));
       log::info("Scheduled ECOC reconfiguration with status: {}", (int)status);
@@ -303,13 +305,12 @@ struct eatt_impl {
               static_cast<int>(lcids.size()), psm, peer_mtu);
 
     if (!stack_config_get_interface()->get_pts_connect_eatt_before_encryption() &&
-        !BTM_IsEncrypted(bda, BT_TRANSPORT_LE)) {
+        !get_security_client_interface().BTM_IsEncrypted(bda, BT_TRANSPORT_LE)) {
       /* If Link is not encrypted, we shall not accept EATT channel creation. */
       std::vector<uint16_t> empty;
-      tL2CAP_LE_RESULT_CODE result =
-              tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION;
-      if (BTM_IsBonded(bda, BT_TRANSPORT_LE)) {
-        result = tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP;
+      tL2CAP_LE_RESULT_CODE result = tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION;
+      if (get_security_client_interface().BTM_IsBonded(bda, BT_TRANSPORT_LE)) {
+        result = tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP;
       }
       log::error("ACL to device {} is unencrypted.", bda);
       if (!stack::l2cap::get_interface().L2CA_ConnectCreditBasedRsp(bda, identifier, empty, result,
@@ -385,7 +386,7 @@ struct eatt_impl {
       return;
     }
 
-    if (result != tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK) {
+    if (result != tL2CAP_LE_RESULT_CODE::CONN_OK) {
       log::error("Could not connect CoC result: 0x{:x}", result);
       remove_channel_by_cid(eatt_dev, lcid);
 
@@ -457,7 +458,7 @@ struct eatt_impl {
     eatt_dev->collision = true;
   }
 
-  void eatt_l2cap_error_cb(uint16_t lcid, uint16_t reason) {
+  void eatt_l2cap_error_cb(uint16_t lcid, tL2CAP_CONN reason) {
     EattChannel* channel = find_channel_by_cid(lcid);
     if (!channel) {
       log::error("Unknown cid: 0x{:x}, reason: 0x{:x}", lcid, reason);
@@ -547,7 +548,7 @@ struct eatt_impl {
   void connect_eatt(eatt_device* eatt_dev, uint8_t num_of_channels = L2CAP_CREDIT_BASED_MAX_CIDS) {
     /* Let us use maximum possible mps */
     if (eatt_dev->rx_mps_ == EATT_MIN_MTU_MPS) {
-      eatt_dev->rx_mps_ = shim::GetController()->GetLeBufferSize().le_data_packet_length_;
+      eatt_dev->rx_mps_ = bluetooth::stack::l2cap::GetMaxLocalMps();
     }
 
     tL2CAP_LE_CFG_INFO local_coc_cfg = {

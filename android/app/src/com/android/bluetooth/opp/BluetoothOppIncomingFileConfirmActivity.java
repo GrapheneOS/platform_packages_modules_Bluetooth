@@ -34,17 +34,17 @@ package com.android.bluetooth.opp;
 
 import static android.view.WindowManager.LayoutParams.SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS;
 
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.text.format.Formatter;
 import android.util.Log;
@@ -54,14 +54,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
-import com.android.bluetooth.content_profiles.ContentProfileErrorReportUtils;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.AlertActivity;
 import com.android.internal.annotations.VisibleForTesting;
 
 /** This class is designed to ask user to confirm if accept incoming file; */
-// Next tag value for ContentProfileErrorReportUtils.report(): 1
 public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
     private static final String TAG = BluetoothOppIncomingFileConfirmActivity.class.getSimpleName();
 
@@ -81,6 +79,20 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
 
     private BroadcastReceiver mReceiver = null;
 
+    private final ContentObserver mObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    BluetoothOppTransferInfo info =
+                            BluetoothOppUtility.queryRecord(
+                                    BluetoothOppIncomingFileConfirmActivity.this, mUri);
+                    if (info == null || info.mConfirm != BluetoothShare.USER_CONFIRMATION_PENDING) {
+                        Log.d(TAG, "Confirmation status changed or record deleted. Finishing.");
+                        finish();
+                    }
+                }
+            };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Log.v(TAG, "onCreate(): action = " + getIntent().getAction());
@@ -93,11 +105,6 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
         mTransInfo = BluetoothOppUtility.queryRecord(this, mUri);
         if (mTransInfo == null) {
             Log.w(TAG, "Error: Can not get data from db");
-            ContentProfileErrorReportUtils.report(
-                    BluetoothProfile.OPP,
-                    BluetoothProtoEnums.BLUETOOTH_OPP_INCOMING_FILE_CONFIRM_ACTIVITY,
-                    BluetoothStatsLog.BLUETOOTH_CONTENT_PROFILE_ERROR_REPORTED__TYPE__LOG_ERROR,
-                    0);
             finish();
             return;
         }
@@ -116,7 +123,7 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
             onTimeout();
         }
 
-        Log.v(TAG, "BluetoothIncomingFileConfirmActivity: Got uri:" + mUri);
+        Log.d(TAG, "BluetoothIncomingFileConfirmActivity: Got uri:" + mUri);
 
         mReceiver =
                 new BroadcastReceiver() {
@@ -132,6 +139,11 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
         IntentFilter filter = new IntentFilter(BluetoothShare.USER_CONFIRMATION_TIMEOUT_ACTION);
         filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
         registerReceiver(mReceiver, filter);
+
+        if (Flags.oppFixStuckNotification()) {
+            getContentResolver()
+                    .registerContentObserver(BluetoothShare.CONTENT_URI, true, mObserver);
+        }
     }
 
     private View createView() {
@@ -175,7 +187,7 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            Log.d(TAG, "onKeyDown() called; Key: back key");
+            Log.v(TAG, "onKeyDown() called; Key: back key");
             finish();
             return true;
         }
@@ -187,6 +199,9 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
         super.onDestroy();
         if (mReceiver != null) {
             unregisterReceiver(mReceiver);
+        }
+        if (Flags.oppFixStuckNotification()) {
+            getContentResolver().unregisterContentObserver(mObserver);
         }
     }
 

@@ -26,6 +26,7 @@
 #define LOG_TAG "ble"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
@@ -33,19 +34,19 @@
 #include "base/functional/bind.h"
 #include "btif/include/btif_storage.h"
 #include "hci/controller.h"
+#include "hci/event_checkers.h"
+#include "hci/hci_interface.h"
+#include "hci/hci_packets.h"
 #include "main/shim/entry.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
-#include "stack/gatt/gatt_int.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/ble_hci_link_interface.h"
-#include "stack/include/bt_types.h"
 #include "stack/include/btm_ble_api.h"
 #include "stack/include/btm_client_interface.h"
-#include "stack/include/btu_hcif.h"
-#include "stack/include/gatt_api.h"
 #include "stack/include/hcimsgs.h"
+#include "stack/include/main_thread.h"
 #include "stack/l2cap/l2c_int.h"
 
 using namespace bluetooth;
@@ -104,13 +105,13 @@ void BTM_BleTestEnd(tBTM_CMPL_CB* p_cmd_cmpl_cback) {
 /*******************************************************************************
  * Internal Functions
  ******************************************************************************/
-void btm_ble_test_command_complete(uint8_t* p) {
-  tBTM_CMPL_CB* p_cb = btm_cb.devcb.p_le_test_cmd_cmpl_cb;
+void btm_ble_test_command_complete(bluetooth::hci::CommandCompleteView view) {
+  auto p_cb = btm_cb.devcb.p_le_test_cmd_cmpl_cb;
 
   btm_cb.devcb.p_le_test_cmd_cmpl_cb = NULL;
 
   if (p_cb) {
-    (*p_cb)(p);
+    (*p_cb)(std::move(view));
   }
 }
 
@@ -131,26 +132,40 @@ bool BTM_UseLeLink(const RawAddress& bd_addr) {
     return true;
   }
 
-  tBT_DEVICE_TYPE dev_type;
-  tBLE_ADDR_TYPE addr_type;
-  get_btm_client_interface().peer.BTM_ReadDevInfo(bd_addr, &dev_type, &addr_type);
-  return dev_type == BT_DEVICE_TYPE_BLE;
-}
+  auto dev_info = BTM_ReadDevInfo(bd_addr);
+  if (!com_android_bluetooth_flags_pairing_transport_selection()) {
+    return dev_info.device_type == BT_DEVICE_TYPE_BLE;
+  }
 
-static void read_phy_cb(base::Callback<void(uint8_t tx_phy, uint8_t rx_phy, uint8_t status)> cb,
-                        uint8_t* data, uint16_t len) {
-  uint8_t status, tx_phy, rx_phy;
-  uint16_t handle;
+  if (dev_info.device_type == BT_DEVICE_TYPE_BLE) {
+    return true;
+  }
 
-  log::assert_that(len == 5, "Received bad response length:{}", len);
-  uint8_t* pp = data;
-  STREAM_TO_UINT8(status, pp);
-  STREAM_TO_UINT16(handle, pp);
-  handle = handle & 0x0FFF;
-  STREAM_TO_UINT8(tx_phy, pp);
-  STREAM_TO_UINT8(rx_phy, pp);
+  if (dev_info.device_type == BT_DEVICE_TYPE_BREDR) {
+    return false;
+  }
 
-  cb.Run(tx_phy, rx_phy, status);
+  // Dual mode device, check the inquiry record for the transport type
+  const tBTM_INQ_INFO* p_inq_info = BTM_InqDbRead(bd_addr);
+  if (p_inq_info == nullptr) {
+    return false;  // No inquiry record, assume BR/EDR
+  }
+
+  if (p_inq_info->results.inq_result_type == BT_DEVICE_TYPE_BLE) {  // Only seen on LE transport
+    return true;
+  }
+
+  if (p_inq_info->results.inq_result_type ==
+      BT_DEVICE_TYPE_BREDR) {  // Only seen on BR/EDR transport
+    return false;
+  }
+
+  if (p_inq_info->results.ble_evt_type != BTM_BLE_ADV_IND_EVT) {  // Not connectable over LE
+    return false;
+  }
+
+  // Use the most recently seen transport
+  return p_inq_info->results.last_inq_result_transport == BT_TRANSPORT_LE;
 }
 
 /*******************************************************************************
@@ -169,7 +184,7 @@ bool BTM_GetRemoteDeviceName(const RawAddress& bd_addr, BD_NAME bd_name) {
   bt_property_t prop_name;
   BTIF_STORAGE_FILL_PROPERTY(&prop_name, BT_PROPERTY_BDNAME, sizeof(bt_bdname_t), &bdname);
 
-  if (btif_storage_get_remote_device_property(&bd_addr, &prop_name) == BT_STATUS_SUCCESS) {
+  if (btif_storage_get_remote_device_property(bd_addr, &prop_name) == BT_STATUS_SUCCESS) {
     bd_name_copy(bd_name, bdname.name);
     ret = true;
   }
@@ -179,13 +194,11 @@ bool BTM_GetRemoteDeviceName(const RawAddress& bd_addr, BD_NAME bd_name) {
 
 /********************************************************
  *
- * Function         BTM_BleSetPrefConnParams
+ * Function         BTM_BleSetPpcp
  *
  * Description      Set a peripheral's preferred connection parameters
  *
  * Parameters:      bd_addr          - BD address of the peripheral
- *                  scan_interval: scan interval
- *                  scan_window: scan window
  *                  min_conn_int     - minimum preferred connection interval
  *                  max_conn_int     - maximum preferred connection interval
  *                  peripheral_latency    - preferred peripheral latency
@@ -194,10 +207,9 @@ bool BTM_GetRemoteDeviceName(const RawAddress& bd_addr, BD_NAME bd_name) {
  * Returns          void
  *
  ******************************************************************************/
-void BTM_BleSetPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
-                              uint16_t max_conn_int, uint16_t peripheral_latency,
-                              uint16_t supervision_tout) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
+void BTM_BleSetPpcp(const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t max_conn_int,
+                    uint16_t peripheral_latency, uint16_t supervision_tout) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
 
   log::verbose("min:{},max:{},latency:{},tout:{}", min_conn_int, max_conn_int, peripheral_latency,
                supervision_tout);
@@ -208,33 +220,104 @@ void BTM_BleSetPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
                             BTM_BLE_CONN_SUP_TOUT_MAX) &&
       (peripheral_latency <= BTM_BLE_CONN_LATENCY_MAX ||
        peripheral_latency == BTM_BLE_CONN_PARAM_UNDEF)) {
-    if (p_dev_rec) {
+    if (p_device) {
       /* expect conn int and stout and peripheral latency to be updated all
        * together
        */
       if (min_conn_int != BTM_BLE_CONN_PARAM_UNDEF || max_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
         if (min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
-          p_dev_rec->conn_params.min_conn_int = min_conn_int;
+          p_device->ppcp.min_conn_int = min_conn_int;
         } else {
-          p_dev_rec->conn_params.min_conn_int = max_conn_int;
+          p_device->ppcp.min_conn_int = max_conn_int;
         }
 
         if (max_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
-          p_dev_rec->conn_params.max_conn_int = max_conn_int;
+          p_device->ppcp.max_conn_int = max_conn_int;
         } else {
-          p_dev_rec->conn_params.max_conn_int = min_conn_int;
+          p_device->ppcp.max_conn_int = min_conn_int;
         }
 
         if (peripheral_latency != BTM_BLE_CONN_PARAM_UNDEF) {
-          p_dev_rec->conn_params.peripheral_latency = peripheral_latency;
+          p_device->ppcp.peripheral_latency = peripheral_latency;
         } else {
-          p_dev_rec->conn_params.peripheral_latency = BTM_BLE_CONN_PERIPHERAL_LATENCY_DEF;
+          p_device->ppcp.peripheral_latency = BTM_BLE_CONN_PERIPHERAL_LATENCY_DEF;
         }
 
         if (supervision_tout != BTM_BLE_CONN_PARAM_UNDEF) {
-          p_dev_rec->conn_params.supervision_tout = supervision_tout;
+          p_device->ppcp.supervision_tout = supervision_tout;
         } else {
-          p_dev_rec->conn_params.supervision_tout = BTM_BLE_CONN_TIMEOUT_DEF;
+          p_device->ppcp.supervision_tout = BTM_BLE_CONN_TIMEOUT_DEF;
+        }
+      }
+
+      if (com_android_bluetooth_flags_fix_ppcp_behavior() && p_device->sec_rec.is_bonded()) {
+        btif_storage_set_ble_ppcp(p_device->bd_addr, p_device->ppcp.min_conn_int,
+                                  p_device->ppcp.max_conn_int, p_device->ppcp.peripheral_latency,
+                                  p_device->ppcp.supervision_tout);
+      }
+    } else {
+      log::error("Unknown Device, setting rejected");
+    }
+  } else {
+    log::error("Illegal Connection Parameters");
+  }
+}
+
+/********************************************************
+ *
+ * Function         BTM_BleSetAppPrefConnParams
+ *
+ * Description      Set app-requested connection parameters
+ *
+ * Parameters:      bd_addr          - BD address of the peripheral
+ *                  min_conn_int     - minimum preferred connection interval
+ *                  max_conn_int     - maximum preferred connection interval
+ *                  peripheral_latency    - preferred peripheral latency
+ *                  supervision_tout - preferred supervision timeout
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void BTM_BleSetAppPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
+                                 uint16_t max_conn_int, uint16_t peripheral_latency,
+                                 uint16_t supervision_tout) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+
+  log::verbose("min:{},max:{},latency:{},tout:{}", min_conn_int, max_conn_int, peripheral_latency,
+               supervision_tout);
+
+  if (BTM_BLE_ISVALID_PARAM(min_conn_int, BTM_BLE_CONN_INT_MIN, BTM_BLE_CONN_INT_MAX) &&
+      BTM_BLE_ISVALID_PARAM(max_conn_int, BTM_BLE_CONN_INT_MIN, BTM_BLE_CONN_INT_MAX) &&
+      BTM_BLE_ISVALID_PARAM(supervision_tout, BTM_BLE_CONN_SUP_TOUT_MIN,
+                            BTM_BLE_CONN_SUP_TOUT_MAX) &&
+      (peripheral_latency <= BTM_BLE_CONN_LATENCY_MAX ||
+       peripheral_latency == BTM_BLE_CONN_PARAM_UNDEF)) {
+    if (p_device) {
+      p_device->has_app_pref_conn_params = true;
+
+      if (min_conn_int != BTM_BLE_CONN_PARAM_UNDEF || max_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
+        if (min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
+          p_device->app_pref_conn_params.min_conn_int = min_conn_int;
+        } else {
+          p_device->app_pref_conn_params.min_conn_int = max_conn_int;
+        }
+
+        if (max_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
+          p_device->app_pref_conn_params.max_conn_int = max_conn_int;
+        } else {
+          p_device->app_pref_conn_params.max_conn_int = min_conn_int;
+        }
+
+        if (peripheral_latency != BTM_BLE_CONN_PARAM_UNDEF) {
+          p_device->app_pref_conn_params.peripheral_latency = peripheral_latency;
+        } else {
+          p_device->app_pref_conn_params.peripheral_latency = BTM_BLE_CONN_PERIPHERAL_LATENCY_DEF;
+        }
+
+        if (supervision_tout != BTM_BLE_CONN_PARAM_UNDEF) {
+          p_device->app_pref_conn_params.supervision_tout = supervision_tout;
+        } else {
+          p_device->app_pref_conn_params.supervision_tout = BTM_BLE_CONN_TIMEOUT_DEF;
         }
       }
 
@@ -254,106 +337,64 @@ void BTM_BleSetPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
  *                  of BD address.
  *
  * Parameter        remote_bda: remote device address
- *                  p_dev_type: output parameter to read the device type.
- *                  p_addr_type: output parameter to read the address type.
+ *
+ * Return           DevInfo struct containing the device type and address type
  *
  ******************************************************************************/
-void BTM_ReadDevInfo(const RawAddress& remote_bda, tBT_DEVICE_TYPE* p_dev_type,
-                     tBLE_ADDR_TYPE* p_addr_type) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(remote_bda);
+DevInfo BTM_ReadDevInfo(const RawAddress& remote_bda) {
+  DevInfo dev_info = {
+          .addr = remote_bda, .addr_type = BLE_ADDR_PUBLIC, .device_type = BT_DEVICE_TYPE_UNKNOWN};
+
+  BtmDevice* p_device = btm_get_dev(remote_bda);
   tBTM_INQ_INFO* p_inq_info = BTM_InqDbRead(remote_bda);
 
-  *p_addr_type = BLE_ADDR_PUBLIC;
-
-  if (!p_dev_rec) {
-    *p_dev_type = BT_DEVICE_TYPE_BREDR;
+  if (p_device == nullptr) {
     /* Check with the BT manager if details about remote device are known */
-    if (p_inq_info != NULL) {
-      *p_dev_type = p_inq_info->results.device_type;
-      *p_addr_type = p_inq_info->results.ble_addr_type;
-    } else {
-      /* unknown device, assume BR/EDR */
+    if (p_inq_info != nullptr) {
+      dev_info.device_type = p_inq_info->results.device_type;
+      dev_info.addr_type = p_inq_info->results.ble_addr_type;
+    } else { /* unknown device, assume BR/EDR */
+      dev_info.device_type = BT_DEVICE_TYPE_BREDR;
       log::verbose("unknown device, BR/EDR assumed");
     }
-  } else /* there is a security device record existing */
-  {
-    /* new inquiry result, merge device type in security device record */
-    if (p_inq_info) {
-      p_dev_rec->device_type |= p_inq_info->results.device_type;
+  } else { /* there is a security device record existing */
+    /* New inquiry result, merge device type in security device record */
+    if (p_inq_info != nullptr) {
+      // If the device type is unknown, use the device type from the device discovery results
+      if (com_android_bluetooth_flags_pairing_transport_selection() &&
+          p_device->device_type == BT_DEVICE_TYPE_UNKNOWN &&
+          p_inq_info->results.device_type != BT_DEVICE_TYPE_UNKNOWN) {
+        p_device->device_type = p_inq_info->results.device_type;
+        dev_info.device_type = p_inq_info->results.device_type;
+      }
+
+      p_device->device_type |= p_inq_info->results.device_type;
       if (is_ble_addr_type_known(p_inq_info->results.ble_addr_type)) {
-        p_dev_rec->ble.SetAddressType(p_inq_info->results.ble_addr_type);
+        p_device->ble.SetAddressType(p_inq_info->results.ble_addr_type);
       } else {
-        log::warn(
-                "Please do not update device record from anonymous le "
-                "advertisement");
+        log::warn("Please do not update device record from anonymous le advertisement");
       }
     }
 
-    if (p_dev_rec->bd_addr == remote_bda && p_dev_rec->ble.pseudo_addr == remote_bda) {
-      *p_dev_type = p_dev_rec->device_type;
-      *p_addr_type = p_dev_rec->ble.AddressType();
-    } else if (p_dev_rec->ble.pseudo_addr == remote_bda) {
-      *p_dev_type = BT_DEVICE_TYPE_BLE;
-      *p_addr_type = p_dev_rec->ble.AddressType();
+    if (p_device->bd_addr == remote_bda && p_device->ble.pseudo_addr == remote_bda) {
+      dev_info.device_type = p_device->device_type;
+      dev_info.addr_type = p_device->ble.AddressType();
+    } else if (p_device->ble.pseudo_addr == remote_bda) {
+      dev_info.device_type = BT_DEVICE_TYPE_BLE;
+      dev_info.addr_type = p_device->ble.AddressType();
     } else /* matching static address only */ {
-      if (p_dev_rec->device_type != BT_DEVICE_TYPE_UNKNOWN) {
-        *p_dev_type = p_dev_rec->device_type;
+      if (p_device->device_type != BT_DEVICE_TYPE_UNKNOWN) {
+        dev_info.device_type = p_device->device_type;
       } else {
         log::warn("device_type not set; assuming BR/EDR");
-        *p_dev_type = BT_DEVICE_TYPE_BREDR;
+        dev_info.device_type = BT_DEVICE_TYPE_BREDR;
       }
-      *p_addr_type = BLE_ADDR_PUBLIC;
+      dev_info.addr_type = BLE_ADDR_PUBLIC;
     }
   }
-  log::debug("Determined device_type:{} addr_type:{}", DeviceTypeText(*p_dev_type),
-             AddressTypeText(*p_addr_type));
-}
+  log::debug("{}", dev_info);
 
-/*******************************************************************************
- *
- * Function         BTM_ReadConnectedTransportAddress
- *
- * Description      This function is called to read the paired device/address
- *                  type of other device paired corresponding to the BD_address
- *
- * Parameter        remote_bda: remote device address, carry out the transport
- *                              address
- *                  transport: active transport
- *
- * Return           true if an active link is identified; false otherwise
- *
- ******************************************************************************/
-bool BTM_ReadConnectedTransportAddress(RawAddress* remote_bda, tBT_TRANSPORT transport) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(*remote_bda);
-
-  /* if no device can be located, return */
-  if (p_dev_rec == nullptr) {
-    return false;
-  }
-
-  if (transport == BT_TRANSPORT_BR_EDR) {
-    if (get_btm_client_interface().peer.BTM_IsAclConnectionUp(p_dev_rec->bd_addr, transport)) {
-      *remote_bda = p_dev_rec->bd_addr;
-      return true;
-    } else if (p_dev_rec->device_type & BT_DEVICE_TYPE_BREDR) {
-      *remote_bda = p_dev_rec->bd_addr;
-    } else {
-      *remote_bda = RawAddress::kEmpty;
-    }
-    return false;
-  }
-
-  if (transport == BT_TRANSPORT_LE) {
-    *remote_bda = p_dev_rec->ble.pseudo_addr;
-    if (get_btm_client_interface().peer.BTM_IsAclConnectionUp(p_dev_rec->ble.pseudo_addr,
-                                                              transport)) {
-      return true;
-    } else {
-      return false;
-    }
-  }
-
-  return false;
+  return dev_info;
 }
 
 /*******************************************************************************
@@ -369,22 +410,23 @@ bool BTM_ReadConnectedTransportAddress(RawAddress* remote_bda, tBT_TRANSPORT tra
  *
  ******************************************************************************/
 std::pair<RawAddress, RawAddress> BTM_GetConnectedTransportAddress(RawAddress remote_bda) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(remote_bda);
-  std::pair<RawAddress, RawAddress> pseudo_identity_addr_pair;
+  const BtmDevice* p_device = btm_find_dev(remote_bda);
+  std::pair<RawAddress, RawAddress> pseudo_identity_addr_pair =
+          std::make_pair(RawAddress::kEmpty, RawAddress::kEmpty);
 
   /* if no device can be located, return */
-  if (p_dev_rec == nullptr) {
+  if (p_device == nullptr) {
     return pseudo_identity_addr_pair;
   }
 
   // Get pseudo address
-  pseudo_identity_addr_pair.first = p_dev_rec->ble.pseudo_addr;
+  pseudo_identity_addr_pair.first = p_device->ble.pseudo_addr;
 
   // Get the identity address
-  if (get_btm_client_interface().peer.BTM_IsAclConnectionUp(p_dev_rec->bd_addr,
+  if (get_btm_client_interface().peer.BTM_IsAclConnectionUp(p_device->bd_addr,
                                                             BT_TRANSPORT_BR_EDR) ||
-      (p_dev_rec->device_type & BT_DEVICE_TYPE_BREDR)) {
-    pseudo_identity_addr_pair.second = p_dev_rec->bd_addr;
+      (p_device->device_type & BT_DEVICE_TYPE_BREDR)) {
+    pseudo_identity_addr_pair.second = p_device->bd_addr;
   }
 
   return pseudo_identity_addr_pair;
@@ -399,8 +441,8 @@ tBTM_STATUS BTM_SetBleDataLength(const RawAddress& bd_addr, uint16_t tx_pdu_leng
 
   log::info("bd_addr:{}, tx_pdu_length:{}", bd_addr, tx_pdu_length);
 
-  auto p_dev_rec = btm_find_dev(bd_addr);
-  if (p_dev_rec == nullptr) {
+  auto p_device = btm_get_dev(bd_addr);
+  if (p_device == nullptr) {
     log::error("Device {} not found", bd_addr);
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
@@ -411,27 +453,35 @@ tBTM_STATUS BTM_SetBleDataLength(const RawAddress& bd_addr, uint16_t tx_pdu_leng
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
 
-  if (tx_pdu_length > BTM_BLE_DATA_SIZE_MAX) {
-    tx_pdu_length = BTM_BLE_DATA_SIZE_MAX;
-  } else if (tx_pdu_length < BTM_BLE_DATA_SIZE_MIN) {
-    tx_pdu_length = BTM_BLE_DATA_SIZE_MIN;
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      acl_peer_supports_ble_hdt_phy(p_lcb->Handle())) {
+    if (tx_pdu_length > BTM_HDT_DATA_SIZE_MAX) {
+      tx_pdu_length = BTM_HDT_DATA_SIZE_MAX;
+    } else if (tx_pdu_length < BTM_HDT_DATA_SIZE_MIN) {
+      tx_pdu_length = BTM_HDT_DATA_SIZE_MIN;
+    }
+  } else {
+    if (tx_pdu_length > BTM_BLE_DATA_SIZE_MAX) {
+      tx_pdu_length = BTM_BLE_DATA_SIZE_MAX;
+    } else if (tx_pdu_length < BTM_BLE_DATA_SIZE_MIN) {
+      tx_pdu_length = BTM_BLE_DATA_SIZE_MIN;
+    }
   }
 
-  if (com::android::bluetooth::flags::set_max_data_length_for_lecoc() &&
-      p_lcb->is_datalen_set_by_privileged_client() && !is_privileged_client) {
+  if (p_lcb->is_datalen_set_by_privileged_client() && !is_privileged_client) {
     log::info(
             "Data length set by prev client can't be overridden by non-privileged clienit, "
             "currently set to {}",
-            p_dev_rec->get_suggested_tx_octets());
+            p_device->get_suggested_tx_octets());
     return tBTM_STATUS::BTM_MODE_UNSUPPORTED;
   }
 
   /* privileged client can override to have lesser Data length & this can happen
    * multiple times from privileged clients.
    */
-  if (p_dev_rec->get_suggested_tx_octets() >= tx_pdu_length && !is_privileged_client) {
+  if (p_device->get_suggested_tx_octets() >= tx_pdu_length && !is_privileged_client) {
     log::info("Suggested TX octet already set to controller {} >= {}",
-              p_dev_rec->get_suggested_tx_octets(), tx_pdu_length);
+              p_device->get_suggested_tx_octets(), tx_pdu_length);
     return tBTM_STATUS::BTM_SUCCESS;
   }
 
@@ -455,102 +505,68 @@ tBTM_STATUS BTM_SetBleDataLength(const RawAddress& bd_addr, uint16_t tx_pdu_leng
     return tBTM_STATUS::BTM_ILLEGAL_VALUE;
   }
 
-  tx_pdu_length = std::min<uint16_t>(
-          tx_pdu_length,
-          bluetooth::shim::GetController()->GetLeMaximumDataLength().supported_max_tx_octets_);
-  tx_time = std::min<uint16_t>(
-          tx_time,
-          bluetooth::shim::GetController()->GetLeMaximumDataLength().supported_max_tx_time_);
+  if (com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+      bluetooth::shim::GetController()->IsSupported(
+              bluetooth::hci::OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2)) {
+    if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+        acl_peer_supports_ble_hdt_phy(hci_handle)) {
+      tx_pdu_length = std::min<uint16_t>(
+              tx_pdu_length, bluetooth::shim::GetController()
+                                     ->GetLeMaximumDataLengthV2(bluetooth::hci::Controller::kHdtPhy)
+                                     .supported_max_tx_octets_);
+      tx_time = std::min<uint16_t>(
+              tx_time, bluetooth::shim::GetController()
+                               ->GetLeMaximumDataLengthV2(bluetooth::hci::Controller::kHdtPhy)
+                               .supported_max_tx_time_);
+    } else {
+      tx_pdu_length = std::min<uint16_t>(
+              tx_pdu_length, bluetooth::shim::GetController()
+                                     ->GetLeMaximumDataLengthV2(bluetooth::hci::Controller::k1MPhy)
+                                     .supported_max_tx_octets_);
+      tx_time = std::min<uint16_t>(
+              tx_time, bluetooth::shim::GetController()
+                               ->GetLeMaximumDataLengthV2(bluetooth::hci::Controller::k1MPhy)
+                               .supported_max_tx_time_);
+    }
+  } else {
+    tx_pdu_length = std::min<uint16_t>(
+            tx_pdu_length,
+            bluetooth::shim::GetController()->GetLeMaximumDataLength().supported_max_tx_octets_);
+    tx_time = std::min<uint16_t>(
+            tx_time,
+            bluetooth::shim::GetController()->GetLeMaximumDataLength().supported_max_tx_time_);
+  }
 
   log::info("Requesting actual tx_pdu_length:{} and tx_time:{} for bd_addr:{}", tx_pdu_length,
             tx_time, bd_addr);
 
-  btsnd_hcic_ble_set_data_length(hci_handle, tx_pdu_length, tx_time);
-  p_dev_rec->set_suggested_tx_octect(tx_pdu_length);
+  if (com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+      bluetooth::shim::GetController()->IsSupported(
+              bluetooth::hci::OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2)) {
+    if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+        acl_peer_supports_ble_hdt_phy(hci_handle)) {
+      log::info("Requesting HDT tx_pdu_length:{} and tx_time:{} for bd_addr:{}", tx_pdu_length,
+                tx_time, bd_addr);
+      bluetooth::shim::GetHciLayer()->EnqueueCommand(
+              bluetooth::hci::LeSetDataLengthV2Builder::Create(hci_handle, tx_pdu_length, tx_time,
+                                                               BTM_BLE_HDT_PHY),
+              get_main_thread()->BindOnce(bluetooth::hci::check_complete<
+                                          bluetooth::hci::LeSetDataLengthV2CompleteView>));
+    } else {
+      bluetooth::shim::GetHciLayer()->EnqueueCommand(
+              bluetooth::hci::LeSetDataLengthV2Builder::Create(hci_handle, tx_pdu_length, tx_time,
+                                                               BTM_BLE_ALL_GFSK_PHYS),
+              get_main_thread()->BindOnce(bluetooth::hci::check_complete<
+                                          bluetooth::hci::LeSetDataLengthV2CompleteView>));
+    }
+  } else {
+    btsnd_hcic_ble_set_data_length(hci_handle, tx_pdu_length, tx_time);
+  }
+
+  p_device->set_suggested_tx_octect(tx_pdu_length);
   if (is_privileged_client) {
     p_lcb->set_is_datalen_set_by_privileged_client(true);
   }
 
   return tBTM_STATUS::BTM_SUCCESS;
-}
-
-/*******************************************************************************
- *
- * Function         BTM_BleReadPhy
- *
- * Description      To read the current PHYs for specified LE connection
- *
- *
- * Returns          void
- *
- ******************************************************************************/
-void BTM_BleReadPhy(const RawAddress& bd_addr,
-                    base::Callback<void(uint8_t tx_phy, uint8_t rx_phy, uint8_t status)> cb) {
-  if (!get_btm_client_interface().peer.BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE)) {
-    log::error("Wrong mode: no LE link exist or LE not supported");
-    cb.Run(0, 0, HCI_ERR_NO_CONNECTION);
-    return;
-  }
-
-  // The connection PHY is always LE_1M when the controller supports
-  // neither LE_2M nor LE_CODED PHYs.
-  if (!bluetooth::shim::GetController()->SupportsBle2mPhy() &&
-      !bluetooth::shim::GetController()->SupportsBleCodedPhy()) {
-    cb.Run(1, 1, HCI_SUCCESS);
-    return;
-  }
-
-  uint16_t handle = get_btm_client_interface().peer.BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_LE);
-
-  const uint8_t len = HCIC_PARAM_SIZE_BLE_READ_PHY;
-  uint8_t data[len];
-  uint8_t* pp = data;
-  UINT16_TO_STREAM(pp, handle);
-  btu_hcif_send_cmd_with_cb(HCI_BLE_READ_PHY, data, len, base::Bind(&read_phy_cb, std::move(cb)));
-}
-
-void BTM_BleSetPhy(const RawAddress& bd_addr, uint8_t tx_phys, uint8_t rx_phys,
-                   uint16_t phy_options) {
-  if (!get_btm_client_interface().peer.BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE)) {
-    log::info(
-            "Unable to set phy preferences because no le acl is connected to "
-            "device");
-    return;
-  }
-
-  uint8_t all_phys = 0;
-  if (tx_phys == 0) {
-    all_phys &= 0x01;
-  }
-  if (rx_phys == 0) {
-    all_phys &= 0x02;
-  }
-
-  uint16_t handle = get_btm_client_interface().peer.BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_LE);
-
-  // checking if local controller supports it!
-  if (!bluetooth::shim::GetController()->SupportsBle2mPhy() &&
-      !bluetooth::shim::GetController()->SupportsBleCodedPhy()) {
-    log::info("Local controller unable to support setting of le phy parameters");
-    gatt_notify_phy_updated(static_cast<tHCI_STATUS>(GATT_REQ_NOT_SUPPORTED), handle, tx_phys,
-                            rx_phys);
-    return;
-  }
-
-  if (!acl_peer_supports_ble_2m_phy(handle) && !acl_peer_supports_ble_coded_phy(handle)) {
-    log::info("Remote device unable to support setting of le phy parameter");
-    gatt_notify_phy_updated(static_cast<tHCI_STATUS>(GATT_REQ_NOT_SUPPORTED), handle, tx_phys,
-                            rx_phys);
-    return;
-  }
-
-  const uint8_t len = HCIC_PARAM_SIZE_BLE_SET_PHY;
-  uint8_t data[len];
-  uint8_t* pp = data;
-  UINT16_TO_STREAM(pp, handle);
-  UINT8_TO_STREAM(pp, all_phys);
-  UINT8_TO_STREAM(pp, tx_phys);
-  UINT8_TO_STREAM(pp, rx_phys);
-  UINT16_TO_STREAM(pp, phy_options);
-  btu_hcif_send_cmd_with_cb(HCI_BLE_SET_PHY, data, len, base::Bind([](uint8_t*, uint16_t) {}));
 }

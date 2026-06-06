@@ -34,17 +34,17 @@
 
 #include <cstdint>
 
-#include "avdt_api.h"
 #include "avdt_defs.h"
 #include "avdt_int.h"
-#include "avdtc_api.h"
 #include "internal_include/bt_target.h"
-#include "l2cap_types.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/fixed_queue.h"
+#include "stack/include/avdt_api.h"
+#include "stack/include/avdtc_api.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/l2cap_types.h"
 
 using namespace bluetooth;
 
@@ -692,7 +692,7 @@ static uint8_t avdt_msg_prs_single(tAVDT_MSG* p_msg, uint8_t* p, uint16_t len) {
   } else {
     AVDT_MSG_PRS_SEID(p, p_msg->single.seid);
 
-    if (avdt_scb_by_hdl(p_msg->single.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->single.seid) == NULL) {
       err = AVDT_ERR_SEID;
     }
   }
@@ -721,7 +721,7 @@ static uint8_t avdt_msg_prs_setconfig_cmd(tAVDT_MSG* p_msg, uint8_t* p, uint16_t
   } else {
     /* get seids */
     AVDT_MSG_PRS_SEID(p, p_msg->config_cmd.hdr.seid);
-    if (avdt_scb_by_hdl(p_msg->config_cmd.hdr.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->config_cmd.hdr.seid) == NULL) {
       err = AVDT_ERR_SEID;
     }
 
@@ -772,7 +772,7 @@ static uint8_t avdt_msg_prs_reconfig_cmd(tAVDT_MSG* p_msg, uint8_t* p, uint16_t 
   } else {
     /* get seid */
     AVDT_MSG_PRS_SEID(p, p_msg->reconfig_cmd.hdr.seid);
-    if (avdt_scb_by_hdl(p_msg->reconfig_cmd.hdr.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->reconfig_cmd.hdr.seid) == NULL) {
       err = AVDT_ERR_SEID;
     } else {
       /* parse config parameters */
@@ -819,7 +819,7 @@ static uint8_t avdt_msg_prs_multi(tAVDT_MSG* p_msg, uint8_t* p, uint16_t len) {
     /* get and verify all seps */
     for (i = 0; i < len; i++) {
       AVDT_MSG_PRS_SEID(p, p_msg->multi.seid_list[i]);
-      if (avdt_scb_by_hdl(p_msg->multi.seid_list[i]) == NULL) {
+      if (avdt_connected_scb_by_hdl(p_msg->multi.seid_list[i]) == NULL) {
         err = AVDT_ERR_SEID;
         p_msg->hdr.err_param = p_msg->multi.seid_list[i];
         break;
@@ -851,7 +851,7 @@ static uint8_t avdt_msg_prs_security_cmd(tAVDT_MSG* p_msg, uint8_t* p, uint16_t 
   } else {
     /* get seid */
     AVDT_MSG_PRS_SEID(p, p_msg->security_cmd.hdr.seid);
-    if (avdt_scb_by_hdl(p_msg->security_cmd.hdr.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->security_cmd.hdr.seid) == NULL) {
       err = AVDT_ERR_SEID;
     } else {
       p_msg->security_cmd.p_data = p;
@@ -886,9 +886,11 @@ static uint8_t avdt_msg_prs_discover_rsp(tAVDT_MSG* p_msg, uint8_t* p, uint16_t 
   /* parse out sep info */
   for (i = 0; i < p_msg->discover_rsp.num_seps; i++) {
     /* parse discover rsp info */
-    AVDT_MSG_PRS_DISC(
-            p, p_msg->discover_rsp.p_sep_info[i].seid, p_msg->discover_rsp.p_sep_info[i].in_use,
-            p_msg->discover_rsp.p_sep_info[i].media_type, p_msg->discover_rsp.p_sep_info[i].tsep);
+    uint8_t tsep_val;
+    AVDT_MSG_PRS_DISC(p, p_msg->discover_rsp.p_sep_info[i].seid,
+                      p_msg->discover_rsp.p_sep_info[i].in_use,
+                      p_msg->discover_rsp.p_sep_info[i].media_type, tsep_val);
+    p_msg->discover_rsp.p_sep_info[i].tsep = avdt_tsep_from_int(tsep_val);
 
     /* verify that seid is valid */
     if ((p_msg->discover_rsp.p_sep_info[i].seid < AVDT_SEID_MIN) ||
@@ -1015,7 +1017,7 @@ static uint8_t avdt_msg_prs_delay_rpt(tAVDT_MSG* p_msg, uint8_t* p, uint16_t len
     /* get seid */
     AVDT_MSG_PRS_SEID(p, p_msg->delay_rpt_cmd.hdr.seid);
 
-    if (avdt_scb_by_hdl(p_msg->delay_rpt_cmd.hdr.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->delay_rpt_cmd.hdr.seid) == NULL) {
       err = AVDT_ERR_SEID;
     } else {
       BE_STREAM_TO_UINT16(p_msg->delay_rpt_cmd.delay, p);

@@ -48,8 +48,6 @@ public:
   virtual void RegisterCompletedMonitorAclPacketsCallback(CompletedAclPacketsCallback cb) override;
   virtual void UnregisterCompletedMonitorAclPacketsCallback() override;
 
-  virtual std::string GetLocalName() const override;
-
   virtual LocalVersionInformation GetLocalVersionInformation() const override;
 
   virtual bool SupportsSimplePairing() const override;
@@ -122,6 +120,11 @@ public:
   virtual bool SupportsBleConnectionSubrating() const override;
   virtual bool SupportsBleConnectionSubratingHost() const override;
   virtual bool SupportsBleChannelSounding() const override;
+  virtual bool SupportsCisTransportLatencyChangeHostSupport() const override;
+  virtual bool SupportsCisTransportLatencyChange() const override;
+  virtual bool SupportsCisParameterUpdateHostSupport() const override;
+  virtual bool SupportsCisParameterUpdate() const override;
+  virtual bool SupportsBleHighDataThroughputPhy() const override;
 
   virtual uint16_t GetAclPacketLength() const override;
 
@@ -181,9 +184,13 @@ public:
 
   virtual LeMaximumDataLength GetLeMaximumDataLength() const override;
 
+  virtual LeMaximumDataLengthV2 GetLeMaximumDataLengthV2(uint8_t phy_selected) const override;
+
   virtual uint16_t GetLeMaximumAdvertisingDataLength() const override;
 
   virtual uint16_t GetLeSuggestedDefaultDataLength() const override;
+
+  virtual uint16_t GetLeSuggestedDefaultDataLengthV2() const override;
 
   virtual uint8_t GetLeNumberOfSupportedAdvertisingSets() const override;
 
@@ -193,6 +200,8 @@ public:
   virtual std::vector<uint8_t> GetLocalSupportedBrEdrCodecIds() const override;
 
   virtual VendorCapabilities GetVendorCapabilities() const override;
+
+  virtual uint8_t GetCisUpdateCapabilities() const override;
 
   virtual uint32_t GetDabSupportedCodecs() const override;
   virtual const std::array<DynamicAudioBufferCodecCapability, 32>& GetDabCodecCapabilities()
@@ -212,6 +221,7 @@ public:
   static uint64_t MaskLeEventMask(HciVersion version, uint64_t mask);
 
   virtual bool IsRpaGenerationSupported(void) const override;
+  virtual bool IsLeHdtSupported(void) const override;
 
 private:
   virtual uint64_t GetLocalFeatures(uint8_t page_number) const;

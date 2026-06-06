@@ -28,6 +28,7 @@
 #include "stack/include/btm_inq.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
@@ -36,26 +37,26 @@
 #include <string.h>
 
 #include <mutex>
+#include <optional>
+#include <span>
 
 #include "btif/include/btif_dm.h"
 #include "common/time_util.h"
 #include "hci/controller.h"
 #include "hci/event_checkers.h"
 #include "hci/hci_interface.h"
+#include "hci/le_scanning_manager.h"
 #include "internal_include/bt_target.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
-#include "main/shim/shim.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
-#include "osi/include/stack_power_telemetry.h"
 #include "packet/bit_inserter.h"
 #include "stack/btm/btm_ble_int.h"
+#include "stack/btm/btm_device_record.h"
 #include "stack/btm/btm_eir.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
 #include "stack/btm/neighbor_inquiry.h"
-#include "stack/btm/security_device_record.h"
 #include "stack/include/acl_api_types.h"
 #include "stack/include/advertise_data_parser.h"
 #include "stack/include/bt_hdr.h"
@@ -141,30 +142,6 @@ using bluetooth::hci::Lap;
 #define BTM_INQ_DEBUG FALSE
 #endif
 
-#ifndef PROPERTY_PAGE_SCAN_TYPE
-#define PROPERTY_PAGE_SCAN_TYPE "bluetooth.core.classic.page_scan_type"
-#endif
-
-#ifndef PROPERTY_PAGE_SCAN_INTERVAL
-#define PROPERTY_PAGE_SCAN_INTERVAL "bluetooth.core.classic.page_scan_interval"
-#endif
-
-#ifndef PROPERTY_PAGE_SCAN_WINDOW
-#define PROPERTY_PAGE_SCAN_WINDOW "bluetooth.core.classic.page_scan_window"
-#endif
-
-#ifndef PROPERTY_INQ_SCAN_TYPE
-#define PROPERTY_INQ_SCAN_TYPE "bluetooth.core.classic.inq_scan_type"
-#endif
-
-#ifndef PROPERTY_INQ_SCAN_INTERVAL
-#define PROPERTY_INQ_SCAN_INTERVAL "bluetooth.core.classic.inq_scan_interval"
-#endif
-
-#ifndef PROPERTY_INQ_SCAN_WINDOW
-#define PROPERTY_INQ_SCAN_WINDOW "bluetooth.core.classic.inq_scan_window"
-#endif
-
 #ifndef PROPERTY_INQ_BY_RSSI
 #define PROPERTY_INQ_BY_RSSI "persist.bluetooth.inq_by_rssi"
 #endif
@@ -239,7 +216,9 @@ static const uint8_t* btm_eir_get_uuid_list(const uint8_t* p_eir, size_t eir_len
 static void btm_set_eir_uuid(const uint8_t* p_eir, tBTM_INQ_RESULTS* p_results);
 static void btm_process_cancel_complete(tHCI_STATUS status, uint8_t mode);
 static void on_incoming_hci_event(EventView event);
-static bool is_inquery_by_rssi() { return osi_property_get_bool(PROPERTY_INQ_BY_RSSI, false); }
+static bool is_inquery_by_rssi() {
+  return bluetooth::os::GetSystemPropertyBool(PROPERTY_INQ_BY_RSSI, false);
+}
 
 /*******************************************************************************
  *
@@ -273,8 +252,6 @@ tBTM_STATUS BTM_SetDiscoverability(uint16_t inq_mode) {
 
   /* If the window and/or interval is '0', set to default values */
   log::verbose("mode {} [NonDisc-0, Lim-1, Gen-2]", inq_mode);
-  (inq_mode != BTM_NON_DISCOVERABLE) ? power_telemetry::GetInstance().LogInqScanStarted()
-                                     : power_telemetry::GetInstance().LogInqScanStopped();
 
   /* Set the IAC if needed */
   if (inq_mode != BTM_NON_DISCOVERABLE) {
@@ -291,9 +268,11 @@ tBTM_STATUS BTM_SetDiscoverability(uint16_t inq_mode) {
     scan_mode |= HCI_INQUIRY_SCAN_ENABLED;
   }
 
-  const uint16_t window = osi_property_get_int32(PROPERTY_INQ_SCAN_WINDOW, BTM_DEFAULT_DISC_WINDOW);
+  const uint16_t window = android::sysprop::bluetooth::Core::getClassicInquiryScanWindow().value_or(
+          BTM_DEFAULT_DISC_WINDOW);
   const uint16_t interval =
-          osi_property_get_int32(PROPERTY_INQ_SCAN_INTERVAL, BTM_DEFAULT_DISC_INTERVAL);
+          android::sysprop::bluetooth::Core::getClassicInquiryScanInterval().value_or(
+                  BTM_DEFAULT_DISC_INTERVAL);
 
   /* Send down the inquiry scan window and period if changed */
   if ((window != btm_cb.btm_inq_vars.inq_scan_window) ||
@@ -336,7 +315,8 @@ tBTM_STATUS BTM_SetDiscoverability(uint16_t inq_mode) {
 void BTM_EnableInterlacedInquiryScan() {
   log::verbose("");
 
-  uint16_t inq_scan_type = osi_property_get_int32(PROPERTY_INQ_SCAN_TYPE, BTM_SCAN_TYPE_INTERLACED);
+  uint16_t inq_scan_type = android::sysprop::bluetooth::Core::getClassicInquiryScanType().value_or(
+          BTM_SCAN_TYPE_INTERLACED);
 
   if (!bluetooth::shim::GetController()->SupportsInterlacedInquiryScan() ||
       inq_scan_type != BTM_SCAN_TYPE_INTERLACED ||
@@ -357,8 +337,8 @@ void BTM_EnableInterlacedInquiryScan() {
 void BTM_EnableInterlacedPageScan() {
   log::verbose("");
 
-  uint16_t page_scan_type =
-          osi_property_get_int32(PROPERTY_PAGE_SCAN_TYPE, BTM_SCAN_TYPE_INTERLACED);
+  uint16_t page_scan_type = android::sysprop::bluetooth::Core::getClassicPageScanType().value_or(
+          BTM_SCAN_TYPE_INTERLACED);
 
   if (!bluetooth::shim::GetController()->SupportsInterlacedInquiryScan() ||
       page_scan_type != BTM_SCAN_TYPE_INTERLACED ||
@@ -443,11 +423,11 @@ tBTM_STATUS BTM_SetConnectability(uint16_t page_mode) {
     scan_mode |= HCI_PAGE_SCAN_ENABLED;
   }
 
-  const uint16_t window =
-          osi_property_get_int32(PROPERTY_PAGE_SCAN_WINDOW, BTM_DEFAULT_CONN_WINDOW);
+  const uint16_t window = android::sysprop::bluetooth::Core::getClassicPageScanWindow().value_or(
+          BTM_DEFAULT_CONN_WINDOW);
   const uint16_t interval =
-          osi_property_get_int32(PROPERTY_PAGE_SCAN_INTERVAL, BTM_DEFAULT_CONN_INTERVAL);
-
+          android::sysprop::bluetooth::Core::getClassicPageScanInterval().value_or(
+                  BTM_DEFAULT_CONN_INTERVAL);
   log::verbose("mode={} [NonConn-0, Conn-1], page scan interval=({} * 0.625)ms", page_mode,
                interval);
 
@@ -501,7 +481,9 @@ static void BTM_CancelLeScan() {
 #else
   log::assert_that(get_btm_client_interface().local.BTM_IsDeviceUp(),
                    "assert failed: BTM_IsDeviceUp()");
-  if ((btm_cb.btm_inq_vars.inqparms.mode & BTM_BLE_GENERAL_INQUIRY) != 0) {
+  if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
+    bluetooth::shim::GetScanning()->StopDiscovery();
+  } else if ((btm_cb.btm_inq_vars.inqparms.mode & BTM_BLE_GENERAL_INQUIRY) != 0) {
     btm_ble_stop_inquiry();
   }
 #endif
@@ -593,7 +575,11 @@ static tBTM_STATUS BTM_StartLeScan() {
   return tBTM_STATUS::BTM_WRONG_MODE;
 #else
   if (shim::GetController()->SupportsBle()) {
-    btm_ble_start_inquiry(btm_cb.btm_inq_vars.inqparms.duration);
+    if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
+      bluetooth::shim::GetScanning()->StartDiscovery(btm_cb.btm_inq_vars.inqparms.duration);
+    } else {
+      btm_ble_start_inquiry(btm_cb.btm_inq_vars.inqparms.duration);
+    }
     return tBTM_STATUS::BTM_CMD_STARTED;
   }
   log::warn("Trying to do LE scan on a non-LE adapter");
@@ -639,15 +625,13 @@ static tBTM_STATUS BTM_StartLeScan() {
  *                  tBTM_STATUS::BTM_WRONG_MODE if the device is not up.
  *
  ******************************************************************************/
-tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_CMPL_CB* p_cmpl_cb) {
+tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMPL_CB* p_cmpl_cb) {
   /* Only one active inquiry is allowed in this implementation.
      Also do not allow an inquiry if the inquiry filter is being updated */
   if (btm_cb.btm_inq_vars.inq_active) {
-    log::warn(
-            "Active device discovery already in progress inq_active:0x{:02x} "
-            "state:{} counter:{}",
-            btm_cb.btm_inq_vars.inq_active, btm_cb.btm_inq_vars.state,
-            btm_cb.btm_inq_vars.inq_counter);
+    log::warn("Active device discovery already in progress inq_active:0x{:02x} state:{} counter:{}",
+              btm_cb.btm_inq_vars.inq_active, btm_cb.btm_inq_vars.state,
+              btm_cb.btm_inq_vars.inq_counter);
     btm_cb.neighbor.inquiry_history_->Push({
             .status = tBTM_INQUIRY_CMPL::NOT_STARTED,
     });
@@ -685,8 +669,8 @@ tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_CMPL_CB* p_
                                            ? ""
                                            : "ERROR Already in progress"));
 
-  const uint8_t inq_length =
-          osi_property_get_int32(PROPERTY_INQ_LENGTH, BTIF_DM_DEFAULT_INQ_MAX_DURATION);
+  const uint8_t inq_length = bluetooth::os::GetSystemPropertyUint32(
+          PROPERTY_INQ_LENGTH, BTIF_DM_DEFAULT_INQ_MAX_DURATION);
 
   /* Save the inquiry parameters to be used upon the completion of
    * setting/clearing the inquiry filter */
@@ -895,10 +879,9 @@ static void btm_clear_all_pending_le_entry(void) {
  ******************************************************************************/
 void btm_inq_db_reset(void) {
   tBTM_REMOTE_DEV_NAME rem_name = {};
-  uint8_t num_responses;
   uint8_t temp_inq_active;
 
-  log::debug("Resetting inquiry database");
+  log::info("Resetting inquiry database");
 
   /* If an inquiry or periodic inquiry is active, reset the mode to inactive */
   if (btm_cb.btm_inq_vars.inq_active != BTM_INQUIRY_INACTIVE) {
@@ -910,8 +893,10 @@ void btm_inq_db_reset(void) {
      * caller */
     if (temp_inq_active == BTM_GENERAL_INQUIRY) {
       if (btm_cb.btm_inq_vars.p_inq_cmpl_cb) {
-        num_responses = 0;
-        (*btm_cb.btm_inq_vars.p_inq_cmpl_cb)(&num_responses);
+        tBTM_INQUIRY_CMPL cmpl_data = {};
+        cmpl_data.status = tBTM_INQUIRY_CMPL::CANCELED;
+        cmpl_data.num_resp = 0;
+        (*btm_cb.btm_inq_vars.p_inq_cmpl_cb)(&cmpl_data);
       }
     }
   }
@@ -1156,12 +1141,12 @@ static void btm_process_inq_results_standard(EventView event) {
   uint16_t clock_offset;
   const uint8_t* p_eir_data = NULL;
 
-  log::debug("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
-             btm_cb.btm_inq_vars.state);
+  log::verbose("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
+               btm_cb.btm_inq_vars.state);
 
   /* Only process the results if the BR inquiry is still active */
   if (!(btm_cb.btm_inq_vars.inq_active & BTM_GENERAL_INQUIRY)) {
-    log::info("Inquiry is inactive so dropping inquiry result");
+    log::verbose("Inquiry is inactive so dropping inquiry result");
     return;
   }
 
@@ -1203,15 +1188,20 @@ static void btm_process_inq_results_standard(EventView event) {
 
     p_i->inq_info.results.rssi = BTM_INQ_RES_IGNORE_RSSI;
 
+    p_cur = &p_i->inq_info.results;
+
+    // Always use the valid CoD from inquiry response in case it was previously derived from LE
+    // Appearance value
+    if (dc != kDevClassUnclassified && dc != kDevClassEmpty) {
+      p_cur->dev_class = dc;
+    }
+
     if (is_new) {
       /* Save the info */
-      p_cur = &p_i->inq_info.results;
       p_cur->page_scan_rep_mode = page_scan_rep_mode;
       p_cur->page_scan_per_mode = page_scan_per_mode;
       p_cur->page_scan_mode = page_scan_mode;
-      p_cur->dev_class[0] = dc[0];
-      p_cur->dev_class[1] = dc[1];
-      p_cur->dev_class[2] = dc[2];
+
       p_cur->clock_offset = clock_offset | BTM_CLOCK_OFFSET_VALID;
 
       p_i->time_of_resp = bluetooth::common::time_get_os_boottime_ms();
@@ -1276,12 +1266,12 @@ static void btm_process_inq_results_rssi(EventView event) {
   uint16_t clock_offset;
   const uint8_t* p_eir_data = NULL;
 
-  log::debug("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
-             btm_cb.btm_inq_vars.state);
+  log::verbose("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
+               btm_cb.btm_inq_vars.state);
 
   /* Only process the results if the BR inquiry is still active */
   if (!(btm_cb.btm_inq_vars.inq_active & BTM_GENERAL_INQUIRY)) {
-    log::info("Inquiry is inactive so dropping inquiry result");
+    log::verbose("Inquiry is inactive so dropping inquiry result");
     return;
   }
 
@@ -1347,15 +1337,19 @@ static void btm_process_inq_results_rssi(EventView event) {
     /* keep updating RSSI to have latest value */
     p_i->inq_info.results.rssi = (int8_t)rssi;
 
+    p_cur = &p_i->inq_info.results;
+
+    // Always use the valid CoD from inquiry response in case it was previously derived from LE
+    // Appearance value
+    if (dc != kDevClassUnclassified && dc != kDevClassEmpty) {
+      p_cur->dev_class = dc;
+    }
+
     if (is_new) {
       /* Save the info */
-      p_cur = &p_i->inq_info.results;
       p_cur->page_scan_rep_mode = page_scan_rep_mode;
       p_cur->page_scan_per_mode = page_scan_per_mode;
       p_cur->page_scan_mode = page_scan_mode;
-      p_cur->dev_class[0] = dc[0];
-      p_cur->dev_class[1] = dc[1];
-      p_cur->dev_class[2] = dc[2];
       p_cur->clock_offset = clock_offset | BTM_CLOCK_OFFSET_VALID;
 
       p_i->time_of_resp = bluetooth::common::time_get_os_boottime_ms();
@@ -1497,15 +1491,19 @@ static void btm_process_inq_results_extended(EventView event) {
     /* keep updating RSSI to have latest value */
     p_i->inq_info.results.rssi = (int8_t)rssi;
 
+    p_cur = &p_i->inq_info.results;
+
+    // Always use the valid CoD from inquiry response in case it was previously derived from LE
+    // Appearance value
+    if (dc != kDevClassUnclassified && dc != kDevClassEmpty) {
+      p_cur->dev_class = dc;
+    }
+
     if (is_new) {
       /* Save the info */
-      p_cur = &p_i->inq_info.results;
       p_cur->page_scan_rep_mode = page_scan_rep_mode;
       p_cur->page_scan_per_mode = page_scan_per_mode;
       p_cur->page_scan_mode = page_scan_mode;
-      p_cur->dev_class[0] = dc[0];
-      p_cur->dev_class[1] = dc[1];
-      p_cur->dev_class[2] = dc[2];
       p_cur->clock_offset = clock_offset | BTM_CLOCK_OFFSET_VALID;
 
       p_i->time_of_resp = bluetooth::common::time_get_os_boottime_ms();
@@ -1941,9 +1939,7 @@ uint8_t BTM_GetEirUuidList(const uint8_t* p_eir, size_t eir_len, uint8_t uuid_si
  ******************************************************************************/
 static const uint8_t* btm_eir_get_uuid_list(const uint8_t* p_eir, size_t eir_len, uint8_t uuid_size,
                                             uint8_t* p_num_uuid, uint8_t* p_uuid_list_type) {
-  const uint8_t* p_uuid_data;
   uint8_t complete_type, more_type;
-  uint8_t uuid_len;
 
   switch (uuid_size) {
     case Uuid::kNumBytes16:
@@ -1964,16 +1960,43 @@ static const uint8_t* btm_eir_get_uuid_list(const uint8_t* p_eir, size_t eir_len
       break;
   }
 
-  p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, complete_type, &uuid_len);
-  if (p_uuid_data == NULL) {
-    p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, more_type, &uuid_len);
-    *p_uuid_list_type = more_type;
-  } else {
-    *p_uuid_list_type = complete_type;
+  if (p_eir == nullptr) {
+    *p_num_uuid = 0;
+    return NULL;
   }
 
-  *p_num_uuid = uuid_len / uuid_size;
-  return p_uuid_data;
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(p_eir, eir_len);
+    auto field = AdvertiseDataParser::GetField(ad, complete_type);
+    if (field.has_value()) {
+      *p_uuid_list_type = complete_type;
+    } else {
+      field = AdvertiseDataParser::GetField(ad, more_type);
+      if (field.has_value()) {
+        *p_uuid_list_type = more_type;
+      }
+    }
+
+    if (field.has_value()) {
+      *p_num_uuid = field->size() / uuid_size;
+      return field->data();
+    }
+    *p_num_uuid = 0;
+    return NULL;
+  } else {
+    const uint8_t* p_uuid_data;
+    uint8_t uuid_len;
+    p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, complete_type, &uuid_len);
+    if (p_uuid_data == NULL) {
+      p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, more_type, &uuid_len);
+      *p_uuid_list_type = more_type;
+    } else {
+      *p_uuid_list_type = complete_type;
+    }
+
+    *p_num_uuid = uuid_len / uuid_size;
+    return p_uuid_data;
+  }
 }
 
 /*******************************************************************************

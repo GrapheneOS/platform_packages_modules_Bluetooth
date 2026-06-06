@@ -1,0 +1,9 @@
+--allowlist-function=bta_gattc_sys.*
+--allowlist-type=tBT_TRANSPORT
+--allowlist-type=tBTA_GATTC.*
+--allowlist-type=bt_gatt_db_attribute_type_t
+--rustified-enum=bt_gatt_db_attribute_type_t
+--allowlist-type=btgatt_db_element_t
+--allowlist-type=GattStatus
+--allowlist-type=tGATT_AUTH_REQ
+--rustified-enum=tGATT_AUTH_REQ

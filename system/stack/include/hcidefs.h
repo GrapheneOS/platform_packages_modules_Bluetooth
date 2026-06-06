@@ -43,6 +43,8 @@
 #define HCI_GRP_TESTING_CMDS (0x06 << 10)            /* 0x1800 */
 #define HCI_GRP_BLE_CMDS (0x08 << 10)                /* 0x2000 (LE Commands) */
 
+#define HCI_DEVELOPMENT_FEATURE (0x3E << 10) /* 0xFB00 */
+
 #define HCI_GRP_VENDOR_SPECIFIC (0x3F << 10) /* 0xFC00 */
 
 /*
@@ -381,6 +383,17 @@
 #define HCI_BLE_READ_BUFFER_SIZE_V2 (0x0060 | HCI_GRP_BLE_CMDS)
 #define HCI_LE_SET_HOST_FEATURE (0x0074 | HCI_GRP_BLE_CMDS)
 
+/* TODO(b/519140077): Temporary opcode, check value of final spec from SIG */
+#define HCI_BLE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH_V2 (0x03DD | HCI_DEVELOPMENT_FEATURE)
+#define HCI_BLE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2 (0x03DE | HCI_DEVELOPMENT_FEATURE)
+#define HCI_REFRESH_ENCRYPTION_KEY_V2 (0x03E5 | HCI_DEVELOPMENT_FEATURE)
+#define HCI_BLE_START_ENC_V2 (0x03E6 | HCI_DEVELOPMENT_FEATURE)
+#define HCI_BLE_READ_MAXIMUM_DATA_LENGTH_V2 (0x03E7 | HCI_DEVELOPMENT_FEATURE)
+#define HCI_BLE_SET_DATA_LENGTH_V2 (0x03F4 | HCI_DEVELOPMENT_FEATURE)
+#define HCI_LE_SET_HDT_DEFAULT_PARAMETERS (0x03F7 | HCI_DEVELOPMENT_FEATURE)
+#define HCI_LE_CREATE_BIG_V2 (0x03F9 | HCI_DEVELOPMENT_FEATURE)
+#define HCI_LE_SET_CIG_PARAMS_V2 (0x03FB | HCI_DEVELOPMENT_FEATURE)
+
 /* LE Get Vendor Capabilities Command opcode */
 #define HCI_BLE_VENDOR_CAP (0x0153 | HCI_GRP_VENDOR_SPECIFIC)
 #define HCI_LE_READ_ISO_TX_SYNC (0x0061 | HCI_GRP_BLE_CMDS)
@@ -431,6 +444,9 @@
 /* SOC Logging OCF */
 #define HCI_VS_HOST_LOG_OPCODE (0x0017 | HCI_GRP_VENDOR_SPECIFIC)
 
+/* Set Broadcast Source Channel Map Classification OCF */
+#define HCI_LE_SET_BIG_CHANNEL_MAP_CLASSIFICATION_OPCODE (0x0165 | HCI_GRP_VENDOR_SPECIFIC)
+
 /* subcode for multi adv feature */
 #define BTM_BLE_MULTI_ADV_SET_PARAM 0x01
 #define BTM_BLE_MULTI_ADV_WRITE_ADV_DATA 0x02
@@ -459,6 +475,9 @@
 
 /* Bluetooth Quality Report sub event */
 #define HCI_VSE_SUBCODE_BQR_SUB_EVT 0x58
+
+/* subcode for Set Broadcast Source Channel Map Classification */
+#define SET_BIG_MAP_BY_CONNECTION_HANDLE 0x01
 
 /* LE Supported States */
 constexpr uint8_t HCI_LE_STATES_NON_CONN_ADV_BIT = 0;
@@ -560,8 +579,13 @@ constexpr uint8_t HCI_LE_STATES_INIT_CENTRAL_PERIPHERAL_BIT = 41;
 #define HCI_RMT_HOST_SUP_FEAT_NOTIFY_EVT 0x3D
 #define HCI_ENCRYPTION_CHANGE_EVT_V2 0x59
 
+/* TODO(b/519140077): Temporary event code, check value of final spec from SIG */
+#define HCI_ENCRYPTION_CHANGE_EVT_V3 0xFC
+#define HCI_ENCRYPTION_KEY_REFRESH_COMP_EVT_V2 0xFB
+
 /* ULP HCI Event */
 #define HCI_BLE_EVENT 0x3e
+#define HCI_DEVELOPMENT_EVENT 0xfe
 /* ULP Event sub code */
 #define HCI_BLE_CONN_COMPLETE_EVT 0x01
 #define HCI_BLE_ADV_PKT_RPT_EVT 0x02
@@ -587,6 +611,11 @@ constexpr uint8_t HCI_LE_STATES_INIT_CENTRAL_PERIPHERAL_BIT = 41;
 #define HCI_BLE_BIG_SYNC_EST_EVT 0x1d
 #define HCI_BLE_BIG_SYNC_LOST_EVT 0x1e
 #define HCI_BLE_REQ_PEER_SCA_CPL_EVT 0x1f
+
+/*Iso HDT subevents*/
+/* TODO(b/519140077): Temporary event code, check value of final spec from SIG */
+#define HCI_BLE_CIS_EST_EVT_V3 0xFA
+#define HCI_BLE_CREATE_BIG_CPL_EVT_V2 0xFB
 
 #define HCI_LE_PERIODIC_ADV_SYNC_TRANSFERE_RECEIVED_EVT 0x18
 #define HCI_LE_BIGINFO_ADVERTISING_REPORT_EVT 0x22
@@ -873,6 +902,7 @@ typedef struct {
 #define HCI_BRCM_ACL_NORMAL_PRIORITY 0x00
 #define HCI_BRCM_ACL_HIGH_PRIORITY 0xFF
 #define HCI_BRCM_ACL_HIGH_PRIORITY_LOW_LATENCY 0xF3
+#define HCI_BRCM_ACL_HIGH_PRIORITY_DISABLE_RATE_CONTROL 0xF6
 
 #define LMP_COMPID_GOOGLE 0xE0
 #define LMP_COMPID_INTEL 0x02
@@ -1046,6 +1076,9 @@ typedef struct {
 
 #define HCI_LE_CONN_SUBRATING_SUPPORT(x) ((x)[4] & 0x20)
 #define HCI_LE_CONN_SUBRATING_HOST_SUPPORT(x) ((x)[4] & 0x40)
+
+/* TODO(b/519140077): Temporary feature bit, check value of final spec from SIG, */
+#define HCI_LE_HDT_PHY_SUPPORTED(x) ((x)[7] & 0x01)
 
 /* Supported Commands*/
 #define HCI_NUM_SUPP_COMMANDS_BYTES 64

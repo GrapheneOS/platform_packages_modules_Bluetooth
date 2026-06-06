@@ -19,10 +19,13 @@
 #include <aidl/android/hardware/bluetooth/IBluetoothHci.h>
 #include <android/binder_manager.h>
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 
+#include <chrono>
 #include <format>
 
 #include "common/stop_watch.h"
+#include "common/watchdog.h"
 #include "hal/hci_backend.h"
 
 namespace {
@@ -43,27 +46,44 @@ public:
   }
 
   ::ndk::ScopedAStatus hciEventReceived(const std::vector<uint8_t>& packet) override {
+    std::unique_ptr<common::Watchdog> wd_ptr;
+    if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
+      wd_ptr = make_unique<common::Watchdog>(kTimeoutMs);
+    }
     callbacks_->hciEventReceived(packet);
     return ::ndk::ScopedAStatus::ok();
   }
 
   ::ndk::ScopedAStatus aclDataReceived(const std::vector<uint8_t>& packet) override {
+    std::unique_ptr<common::Watchdog> wd_ptr;
+    if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
+      wd_ptr = make_unique<common::Watchdog>(kTimeoutMs);
+    }
     callbacks_->aclDataReceived(packet);
     return ::ndk::ScopedAStatus::ok();
   }
 
   ::ndk::ScopedAStatus scoDataReceived(const std::vector<uint8_t>& packet) override {
+    std::unique_ptr<common::Watchdog> wd_ptr;
+    if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
+      wd_ptr = make_unique<common::Watchdog>(kTimeoutMs);
+    }
     callbacks_->scoDataReceived(packet);
     return ::ndk::ScopedAStatus::ok();
   }
 
   ::ndk::ScopedAStatus isoDataReceived(const std::vector<uint8_t>& packet) override {
+    std::unique_ptr<common::Watchdog> wd_ptr;
+    if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
+      wd_ptr = make_unique<common::Watchdog>(kTimeoutMs);
+    }
     callbacks_->isoDataReceived(packet);
     return ::ndk::ScopedAStatus::ok();
   }
 
 private:
   std::shared_ptr<HciBackendCallbacks> callbacks_;
+  static inline const std::chrono::milliseconds kTimeoutMs{4000};
 };
 
 class AidlHci : public HciBackend {
@@ -78,6 +98,7 @@ public:
             ::ndk::ScopedAIBinder_DeathRecipient(AIBinder_DeathRecipient_new([](void* /* cookie*/) {
               log::error("The Bluetooth HAL service died. Dumping logs and crashing in 1 second.");
               common::StopWatch::DumpStopWatchLog();
+              common::Watchdog::Dump();
               // At shutdown, sometimes the HAL service gets killed before Bluetooth.
               std::this_thread::sleep_for(std::chrono::seconds(1));
               log::fatal("The Bluetooth HAL died.");
@@ -139,5 +160,4 @@ std::shared_ptr<HciBackend> HciBackend::CreateAidl(const std::string& hci_instan
   log::warn("Bluetooth AIDL HAL service not declared");
   return std::shared_ptr<HciBackend>();
 }
-
 }  // namespace bluetooth::hal

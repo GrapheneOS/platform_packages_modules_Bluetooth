@@ -19,10 +19,9 @@
 
 #define LOG_TAG "bluetooth-a2dp"
 
-#include "a2dp_sbc_encoder.h"
+#include "stack/include/a2dp_sbc_encoder.h"
 
 #include <bluetooth/log.h>
-#include <com_android_bluetooth_flags.h>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -30,16 +29,14 @@
 #include <cinttypes>
 #include <cstdint>
 
-#include "a2dp_api.h"
-#include "a2dp_codec_api.h"
-#include "a2dp_sbc.h"
-#include "a2dp_sbc_constants.h"
-#include "a2dp_sbc_up_sample.h"
-#include "avdt_api.h"
 #include "common/time_util.h"
 #include "embdrv/sbc/encoder/include/sbc_encoder.h"
-#include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
+#include "stack/include/a2dp_api.h"
+#include "stack/include/a2dp_codec_api.h"
+#include "stack/include/a2dp_sbc.h"
+#include "stack/include/a2dp_sbc_up_sample.h"
+#include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
 
 /* Buffer pool */
@@ -170,6 +167,12 @@ static void a2dp_sbc_encoder_update(A2dpCodecConfig* a2dp_codec_config, bool* p_
   min_bitpool = A2DP_GetMinBitpoolSbc(p_codec_info);
   max_bitpool = A2DP_GetMaxBitpoolSbc(p_codec_info);
 
+  if (min_bitpool == -1 || max_bitpool == -1) {
+    log::error("Cannot update the codec encoder for {}: invalid bitpool, min={} max={}",
+               a2dp_codec_config->name(), min_bitpool, max_bitpool);
+    return;
+  }
+
   // The feeding parameters
   tA2DP_FEEDING_PARAMS* p_feeding_params = &a2dp_sbc_encoder_cb.feeding_params;
   p_feeding_params->sample_rate = A2DP_GetTrackSampleRateSbc(p_codec_info);
@@ -273,10 +276,10 @@ static void a2dp_sbc_encoder_update(A2dpCodecConfig* a2dp_codec_config, bool* p_
       s16BitPool = 0;
     }
 
-    log::verbose("bitpool candidate: {} ({} kbps)", s16BitPool, p_encoder_params->u16BitRate);
+    log::debug("bitpool candidate: {} ({} kbps)", s16BitPool, p_encoder_params->u16BitRate);
 
     if (s16BitPool > max_bitpool) {
-      log::verbose("computed bitpool too large ({})", s16BitPool);
+      log::debug("computed bitpool too large ({})", s16BitPool);
       /* Decrease bitrate */
       p_encoder_params->u16BitRate -= A2DP_SBC_BITRATE_STEP;
       /* Record that we have decreased the bitrate */
@@ -396,9 +399,7 @@ static void a2dp_sbc_get_num_frame_iteration(uint8_t* num_of_iterations, uint8_t
     a2dp_sbc_encoder_cb.stats.media_read_total_dropped_frames += delta;
 
     projected_nof = MAX_PCM_FRAME_NUM_PER_TICK;
-    if (com::android::bluetooth::flags::a2dp_sbc_underflow_recovery()) {
-      a2dp_sbc_encoder_cb.feeding_state.counter = projected_nof * pcm_bytes_per_frame;
-    }
+    a2dp_sbc_encoder_cb.feeding_state.counter = projected_nof * pcm_bytes_per_frame;
   }
 
   log::verbose("frames for available PCM data {}", projected_nof);
@@ -758,7 +759,7 @@ static uint16_t a2dp_sbc_source_rate(bool is_peer_edr) {
   /* restrict bitrate if a2dp link is non-edr */
   if (!is_peer_edr) {
     rate = A2DP_SBC_NON_EDR_MAX_RATE;
-    log::verbose("non-edr a2dp sink detected, restrict rate to {}", rate);
+    log::debug("non-edr a2dp sink detected, restrict rate to {}", rate);
   }
 
   return rate;
@@ -837,23 +838,15 @@ void A2dpCodecConfigSbcSource::debug_codec_dump(int fd) {
 
   dprintf(fd, "  Encoder interval (ms): %" PRIu64 "\n", a2dp_sbc_get_encoder_interval_ms());
   dprintf(fd, "  Effective MTU: %d\n", a2dp_sbc_get_effective_frame_size());
-  dprintf(fd,
-          "  Packet counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Packet counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_packets, stats->media_read_total_dropped_packets);
 
-  dprintf(fd,
-          "  PCM read counts (expected/actual)                       : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read counts (expected/actual)                       : %zu / %zu\n",
           stats->media_read_total_expected_reads_count, stats->media_read_total_actual_reads_count);
 
-  dprintf(fd,
-          "  PCM read bytes (expected/actual)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read bytes (expected/actual)                        : %zu / %zu\n",
           stats->media_read_total_expected_read_bytes, stats->media_read_total_actual_read_bytes);
 
-  dprintf(fd,
-          "  Frames counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Frames counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_frames, stats->media_read_total_dropped_frames);
 }

@@ -15,11 +15,11 @@
  */
 #pragma once
 
+#include <base/functional/callback.h>
 #include <bluetooth/log.h>
 
 #include <vector>
 
-#include "common/callback.h"
 #include "hci/hci_packets.h"
 #include "os/handler.h"
 
@@ -108,25 +108,19 @@ class LeAdvertisingManager {
 public:
   virtual ~LeAdvertisingManager() = default;
 
-  virtual size_t GetNumberOfAdvertisingInstances() const = 0;
-
   virtual size_t GetNumberOfAdvertisingInstancesInUse() const = 0;
 
   virtual int GetAdvertiserRegId(AdvertiserId advertiser_id) = 0;
 
-  virtual void ExtendedCreateAdvertiser(
-          uint8_t client_id, int reg_id, const AdvertisingConfig config,
-          common::Callback<void(Address, AddressType)> scan_callback,
-          common::Callback<void(ErrorCode, uint8_t, uint8_t)> set_terminated_callback,
-          uint16_t duration, uint8_t max_extended_advertising_events, os::Handler* handler) = 0;
+  virtual void ExtendedCreateAdvertiser(uint8_t app_id, int reg_id, const AdvertisingConfig config,
+                                        uint16_t duration, uint8_t max_extended_advertising_events,
+                                        os::Handler* handler) = 0;
 
-  virtual void StartAdvertising(
-          AdvertiserId advertiser_id, const AdvertisingConfig config, uint16_t duration,
-          base::OnceCallback<void(uint8_t /* status */)> status_callback,
-          base::OnceCallback<void(uint8_t /* status */)> timeout_callback,
-          common::Callback<void(Address, AddressType)> scan_callback,
-          common::Callback<void(ErrorCode, uint8_t, uint8_t)> set_terminated_callback,
-          os::Handler* handler) = 0;
+  virtual void StartAdvertising(AdvertiserId advertiser_id, const AdvertisingConfig config,
+                                uint16_t duration,
+                                base::OnceCallback<void(uint8_t /* status */)> status_callback,
+                                base::OnceCallback<void(uint8_t /* status */)> timeout_callback,
+                                os::Handler* handler) = 0;
 
   virtual void GetOwnAddress(uint8_t advertiser_id) = 0;
 

@@ -34,7 +34,6 @@
 #include <string>
 #include <unordered_map>
 
-#include "btif_keystore.h"
 #include "common/address_obfuscator.h"
 #include "main/shim/config.h"
 #include "main/shim/shim.h"
@@ -43,7 +42,6 @@
 #define TEMPORARY_SECTION_CAPACITY 10000
 
 #define INFO_SECTION "Info"
-#define FILE_TIMESTAMP "TimeCreated"
 #define FILE_SOURCE "FileSource"
 #define TIME_STRING_LENGTH sizeof("YYYY-MM-DD HH:MM:SS")
 #define DISABLED "disabled"
@@ -58,7 +56,7 @@ using namespace bluetooth;
  * generate new one and save it to config
  */
 static void read_or_set_metrics_salt() {
-  AddressObfuscator::Octet32 metrics_salt = {};
+  Octet32 metrics_salt = {};
   size_t metrics_salt_length = metrics_salt.size();
   if (!btif_config_get_bin(BTIF_STORAGE_SECTION_METRICS, BTIF_STORAGE_KEY_METRICS_SALT_256BIT,
                            metrics_salt.data(), &metrics_salt_length)) {
@@ -158,6 +156,7 @@ static future_t* clean_up(void) {
   return future_new_immediate(FUTURE_SUCCESS);
 }
 
+extern module_t btif_config_module;
 EXPORT_SYMBOL module_t btif_config_module = {.name = BTIF_CONFIG_MODULE,
                                              .init = init,
                                              .start_up = NULL,
@@ -309,11 +308,4 @@ void btif_config_remove_device_with_key(const std::string& key) {
   log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
                    "assert failed: bluetooth::shim::is_gd_stack_started_up()");
   bluetooth::shim::BtifConfigInterface::RemoveSectionWithProperty(key);
-}
-
-bool btif_config_clear(void) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
-  bluetooth::shim::BtifConfigInterface::Clear();
-  return true;
 }

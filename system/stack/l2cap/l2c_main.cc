@@ -226,8 +226,7 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
   /* if l2c free was already called that indicates stack being shutdown, donot process
    * any command*/
-  if (com::android::bluetooth::flags::avoid_l2c_processing_while_stack_shutdown() &&
-      is_l2c_cleanup_inprogress) {
+  if (is_l2c_cleanup_inprogress) {
     log::warn("Do not process any events when stack is being shutdown");
     return;
   }
@@ -295,7 +294,7 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       break;
     }
 
-    log::debug("cmd: {}, id:{}, cmd_len:{}", l2cap_command_code_text(cmd_code), id, cmd_len);
+    log::verbose("cmd: {}, id:{}, cmd_len:{}", l2cap_command_code_text(cmd_code), id, cmd_len);
 
     /* Bad L2CAP packet length, look for cmd to reject */
     if (pkt_size_rej) {
@@ -382,19 +381,27 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         p_rcb = l2cu_find_rcb_by_psm(con_info.psm);
         if (!p_rcb) {
           log::warn("Rcvd conn req for unknown PSM: {}", con_info.psm);
-          l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::L2CAP_CONN_NO_PSM);
+          l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::NO_PSM);
           break;
         } else {
           if (!p_rcb->api.pL2CA_ConnectInd_Cb) {
             log::warn("Rcvd conn req for outgoing-only connection PSM: {}", con_info.psm);
-            l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::L2CAP_CONN_NO_PSM);
+            l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::NO_PSM);
             break;
           }
         }
+
+        // Don't allow too many SDP connection requests to the given device
+        if (con_info.psm == BT_PSM_SDP && is_sdp_connection_limit_reached(p_lcb->remote_bd_addr)) {
+          log::warn("Too many SDP connection requests to the device: {}", p_lcb->remote_bd_addr);
+          l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::NO_RESOURCES);
+          break;
+        }
+
         tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
         if (p_ccb == nullptr) {
           log::error("Unable to allocate CCB");
-          l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES);
+          l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::NO_RESOURCES);
           break;
         }
         p_ccb->remote_id = id;
@@ -438,14 +445,20 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           break;
         }
 
-        if (con_info.l2cap_result == tL2CAP_CONN::L2CAP_CONN_OK) {
+        if (con_info.l2cap_result == tL2CAP_CONN::OK) {
           l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP, &con_info);
-        } else if (con_info.l2cap_result == tL2CAP_CONN::L2CAP_CONN_PENDING) {
+        } else if (con_info.l2cap_result == tL2CAP_CONN::PENDING) {
           l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_PND, &con_info);
         } else {
           l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
 
           p_rcb = p_ccb->p_rcb;
+
+          if (p_rcb == nullptr) {
+            log::warn("Rcvd conn rsp for unknown PSM: {}", con_info.psm);
+            break;
+          }
+
           if (p_rcb->psm == BT_PSM_RFCOMM) {
             bluetooth::shim::GetSnoopLogger()->AddRfcommL2capChannel(
                     p_lcb->Handle(), p_ccb->local_cid, p_ccb->remote_cid);
@@ -938,8 +951,7 @@ tL2CAP_DW_RESULT l2c_data_write(uint16_t cid, BT_HDR* p_data, uint16_t flags) {
 
   if (p_data->len > mtu) {
     log::warn(
-            "L2CAP - CID: 0x{:04x}  cannot send message bigger than peer's mtu "
-            "size: len={} mtu={}",
+            "L2CAP - CID: 0x{:04x}  cannot send message bigger than peer's mtu size: len={} mtu={}",
             cid, p_data->len, mtu);
     osi_free(p_data);
     return tL2CAP_DW_RESULT::FAILED;

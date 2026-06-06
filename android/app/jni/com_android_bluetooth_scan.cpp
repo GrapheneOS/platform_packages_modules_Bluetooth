@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
@@ -38,50 +39,15 @@
 #include <utility>
 #include <vector>
 
+#include "btif/include/btif_common.h"
 #include "com_android_bluetooth.h"
 #include "com_android_bluetooth_flags.h"
 #include "hardware/ble_scanner.h"
 #include "hardware/bluetooth.h"
 #include "hardware/bt_common_types.h"
-#include "hardware/bt_gatt.h"
 #include "main/shim/le_scanning_manager.h"
 
 using bluetooth::Uuid;
-
-#define UUID_PARAMS(uuid) uuid_lsb(uuid), uuid_msb(uuid)
-
-static Uuid from_java_uuid(jlong uuid_msb, jlong uuid_lsb) {
-  std::array<uint8_t, Uuid::kNumBytes128> uu;
-  for (int i = 0; i < 8; i++) {
-    uu[7 - i] = (uuid_msb >> (8 * i)) & 0xFF;
-    uu[15 - i] = (uuid_lsb >> (8 * i)) & 0xFF;
-  }
-  return Uuid::From128BitBE(uu);
-}
-
-static uint64_t uuid_lsb(const Uuid& uuid) {
-  uint64_t lsb = 0;
-
-  auto uu = uuid.To128BitBE();
-  for (int i = 8; i <= 15; i++) {
-    lsb <<= 8;
-    lsb |= uu[i];
-  }
-
-  return lsb;
-}
-
-static uint64_t uuid_msb(const Uuid& uuid) {
-  uint64_t msb = 0;
-
-  auto uu = uuid.To128BitBE();
-  for (int i = 0; i <= 7; i++) {
-    msb <<= 8;
-    msb |= uu[i];
-  }
-
-  return msb;
-}
 
 static RawAddress str2addr(JNIEnv* env, jstring address) {
   const char* c_address = env->GetStringUTFChars(address, NULL);
@@ -93,14 +59,6 @@ static RawAddress str2addr(JNIEnv* env, jstring address) {
   env->ReleaseStringUTFChars(address, c_address);
 
   return bd_addr.value_or(RawAddress::kEmpty);
-}
-
-static jstring bdaddr2newjstr(JNIEnv* env, const RawAddress* bda) {
-  char c_address[32];
-  snprintf(c_address, sizeof(c_address), "%02X:%02X:%02X:%02X:%02X:%02X", bda->address[0],
-           bda->address[1], bda->address[2], bda->address[3], bda->address[4], bda->address[5]);
-
-  return env->NewStringUTF(c_address);
 }
 
 namespace android {
@@ -130,13 +88,15 @@ static jmethodID method_onMsftAdvMonitorEnable;
 static jmethodID method_onSyncLost;
 static jmethodID method_onSyncReport;
 static jmethodID method_onSyncStarted;
-static jmethodID method_onSyncTransferredCallback;
+static jmethodID method_onSyncTransferred;
 static jmethodID method_onBigInfoReport;
 
 /** Pointer to the LE scanner interface methods.*/
 static BleScannerInterface* sScanner = NULL;
 static jobject mScanCallbacksObj = NULL;
+static jfieldID sScanCallbacksField;
 static jobject mPeriodicScanCallbacksObj = NULL;
+static jfieldID sPeriodicScanCallbacksField;
 static std::shared_mutex callbacks_mutex;
 
 class JniScanningCallbacks : ScanningCallbacks {
@@ -146,24 +106,24 @@ public:
     return instance;
   }
 
-  void OnScannerRegistered(const Uuid app_uuid, uint8_t scannerId, uint8_t status) {
+  void OnScannerRegistered(const Uuid app_uuid, uint8_t scanner_id, uint8_t status) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
       return;
     }
-    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScannerRegistered, status, scannerId,
-                                 UUID_PARAMS(app_uuid));
+    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScannerRegistered, status, scanner_id,
+                                 app_uuid.msb(), app_uuid.lsb());
   }
 
-  void OnSetScannerParameterComplete(uint8_t scannerId, uint8_t status) {
+  void OnSetScannerParameterComplete(uint8_t scanner_id, uint8_t status) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
       return;
     }
     sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScanParamSetupCompleted, status,
-                                 scannerId);
+                                 scanner_id);
   }
 
   void OnScanResult(uint16_t event_type, uint8_t addr_type, RawAddress bda, uint8_t primary_phy,
@@ -175,7 +135,7 @@ public:
       return;
     }
 
-    ScopedLocalRef<jstring> address(sCallbackEnv.get(), bdaddr2newjstr(sCallbackEnv.get(), &bda));
+    ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
     ScopedLocalRef<jbyteArray> jb(sCallbackEnv.get(), sCallbackEnv->NewByteArray(adv_data.size()));
     sCallbackEnv->SetByteArrayRegion(jb.get(), 0, adv_data.size(), (jbyte*)adv_data.data());
 
@@ -200,8 +160,7 @@ public:
       return;
     }
 
-    ScopedLocalRef<jstring> address(
-            sCallbackEnv.get(), bdaddr2newjstr(sCallbackEnv.get(), &track_info.advertiser_address));
+    ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, track_info.advertiser_address);
 
     ScopedLocalRef<jbyteArray> jb_adv_pkt(sCallbackEnv.get(),
                                           sCallbackEnv->NewByteArray(track_info.adv_packet_len));
@@ -230,7 +189,7 @@ public:
     }
   }
 
-  void OnBatchScanReports(int client_if, int status, int report_format, int num_records,
+  void OnBatchScanReports(int scanner_id, int status, int report_format, int num_records,
                           std::vector<uint8_t> data) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
@@ -240,17 +199,17 @@ public:
     ScopedLocalRef<jbyteArray> jb(sCallbackEnv.get(), sCallbackEnv->NewByteArray(data.size()));
     sCallbackEnv->SetByteArrayRegion(jb.get(), 0, data.size(), (jbyte*)data.data());
 
-    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanReports, status, client_if,
+    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanReports, status, scanner_id,
                                  report_format, num_records, jb.get());
   }
 
-  void OnBatchScanThresholdCrossed(int client_if) {
+  void OnBatchScanThresholdCrossed(int scanner_id) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
       return;
     }
-    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanThresholdCrossed, client_if);
+    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanThresholdCrossed, scanner_id);
   }
 
   void OnPeriodicSyncStarted(int reg_id, uint8_t status, uint16_t sync_handle, uint8_t sid,
@@ -265,7 +224,7 @@ public:
       log::error("mPeriodicScanCallbacksObj is NULL. Return.");
       return;
     }
-    ScopedLocalRef<jstring> addr(sCallbackEnv.get(), bdaddr2newjstr(sCallbackEnv.get(), &address));
+    ScopedLocalRef<jstring> addr = addressToJString(sCallbackEnv, address);
 
     sCallbackEnv->CallVoidMethod(mPeriodicScanCallbacksObj, method_onSyncStarted, reg_id,
                                  sync_handle, sid, address_type, addr.get(), phy, interval, status);
@@ -306,10 +265,10 @@ public:
       log::error("mPeriodicScanCallbacksObj is NULL. Return.");
       return;
     }
-    ScopedLocalRef<jstring> addr(sCallbackEnv.get(), bdaddr2newjstr(sCallbackEnv.get(), &address));
+    ScopedLocalRef<jstring> addr = addressToJString(sCallbackEnv, address);
 
-    sCallbackEnv->CallVoidMethod(mPeriodicScanCallbacksObj, method_onSyncTransferredCallback,
-                                 pa_source, status, addr.get());
+    sCallbackEnv->CallVoidMethod(mPeriodicScanCallbacksObj, method_onSyncTransferred, pa_source,
+                                 status, addr.get());
   }
 
   void OnBigInfoReport(uint16_t sync_handle, bool encrypted) {
@@ -332,24 +291,13 @@ public:
  * Native Client functions
  */
 
-static void btgattc_register_scanner_cb(const Uuid& app_uuid, uint8_t scannerId, uint8_t status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
-    return;
-  }
-  sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScannerRegistered, status, scannerId,
-                               UUID_PARAMS(app_uuid));
-}
-
-static void registerScannerNative(JNIEnv* /* env */, jobject /* object */, jlong app_uuid_lsb,
-                                  jlong app_uuid_msb) {
+static void registerScannerNative(JNIEnv* /* env */, jobject /* object */, jlong app_uuid_msb,
+                                  jlong app_uuid_lsb) {
   if (!sScanner) {
     return;
   }
-
-  Uuid uuid = from_java_uuid(app_uuid_msb, app_uuid_lsb);
-  sScanner->RegisterScanner(uuid, base::Bind(&btgattc_register_scanner_cb, uuid));
+  Uuid uuid(app_uuid_msb, app_uuid_lsb);
+  sScanner->RegisterScanner(uuid);
 }
 
 static void unregisterScannerNative(JNIEnv* /* env */, jobject /* object */, jint scanner_id) {
@@ -360,17 +308,17 @@ static void unregisterScannerNative(JNIEnv* /* env */, jobject /* object */, jin
   sScanner->Unregister(scanner_id);
 }
 
-static void gattClientScanNative(JNIEnv* /* env */, jobject /* object */, jboolean start) {
+static void scanNative(JNIEnv* /* env */, jobject /* object */, jboolean start) {
   if (!sScanner) {
     return;
   }
   sScanner->Scan(start);
 }
 
-static void gattSetScanParametersNative(JNIEnv* /* env */, jobject /* object */, jint client_if_1m,
-                                        jint scan_interval_unit_1m, jint scan_window_unit_1m,
-                                        jint client_if_coded, jint scan_interval_unit_coded,
-                                        jint scan_window_unit_coded, jint scan_phy) {
+static void setScanParametersNative(JNIEnv* /* env */, jobject /* object */, jint client_if_1m,
+                                    jint scan_interval_unit_1m, jint scan_window_unit_1m,
+                                    jint client_if_coded, jint scan_interval_unit_coded,
+                                    jint scan_window_unit_coded, jint scan_phy) {
   if (!sScanner) {
     return;
   }
@@ -379,7 +327,7 @@ static void gattSetScanParametersNative(JNIEnv* /* env */, jobject /* object */,
                               scan_window_unit_coded, scan_phy);
 }
 
-static void scan_filter_param_cb(uint8_t client_if, uint8_t avbl_space, uint8_t action,
+static void scan_filter_param_cb(uint8_t scanner_id, uint8_t avbl_space, uint8_t action,
                                  uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -387,81 +335,71 @@ static void scan_filter_param_cb(uint8_t client_if, uint8_t avbl_space, uint8_t 
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScanFilterParamsConfigured, action,
-                               status, client_if, avbl_space);
+                               status, scanner_id, avbl_space);
 }
 
-static void gattClientScanFilterParamAddNative(JNIEnv* env, jobject /* object */, jobject params) {
+static void scanFilterParamAddNative(JNIEnv* env, jobject /* object */, jobject params) {
   if (!sScanner) {
     return;
   }
   const int add_scan_filter_params_action = 0;
   auto filt_params = std::make_unique<btgatt_filt_param_setup_t>();
 
-  jmethodID methodId = 0;
+  jfieldID fieldId = 0;
   ScopedLocalRef<jclass> filtparam(env, env->GetObjectClass(params));
 
-  methodId = env->GetMethodID(filtparam.get(), "clientInterface", "()I");
-  uint8_t client_if = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "clientInterface", "I");
+  uint8_t scanner_id = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "filterIndex", "()I");
-  uint8_t filt_index = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "filterIndex", "I");
+  uint8_t filt_index = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "featureSelection", "()I");
-  filt_params->feat_seln = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "featureSelection", "I");
+  filt_params->feat_seln = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "listLogicType", "()I");
-  filt_params->list_logic_type = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "listLogicType", "I");
+  filt_params->list_logic_type = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "filterLogicType", "()I");
-  filt_params->filt_logic_type = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "filterLogicType", "I");
+  filt_params->filt_logic_type = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "delayMode", "()I");
-  filt_params->dely_mode = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "delayMode", "I");
+  filt_params->dely_mode = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "foundTimeout", "()I");
-  filt_params->found_timeout = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "foundTimeout", "I");
+  filt_params->found_timeout = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "lostTimeout", "()I");
-  filt_params->lost_timeout = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "lostTimeout", "I");
+  filt_params->lost_timeout = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "foundTimeoutCount", "()I");
-  filt_params->found_timeout_cnt = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "foundTimeoutCount", "I");
+  filt_params->found_timeout_cnt = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "numberOfTrackEntries", "()I");
-  filt_params->num_of_tracking_entries = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "numberOfTrackEntries", "I");
+  filt_params->num_of_tracking_entries = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "rssiHighValue", "()I");
-  filt_params->rssi_high_thres = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "rssiHighValue", "I");
+  filt_params->rssi_high_thres = env->GetIntField(params, fieldId);
 
-  methodId = env->GetMethodID(filtparam.get(), "rssiLowValue", "()I");
-  filt_params->rssi_low_thres = env->CallIntMethod(params, methodId);
+  fieldId = env->GetFieldID(filtparam.get(), "rssiLowValue", "I");
+  filt_params->rssi_low_thres = env->GetIntField(params, fieldId);
 
-  sScanner->ScanFilterParamSetup(client_if, add_scan_filter_params_action, filt_index,
+  sScanner->ScanFilterParamSetup(scanner_id, add_scan_filter_params_action, filt_index,
                                  std::move(filt_params),
-                                 base::Bind(&scan_filter_param_cb, client_if));
+                                 base::Bind(&scan_filter_param_cb, scanner_id));
 }
 
-static void gattClientScanFilterParamDeleteNative(JNIEnv* /* env */, jobject /* object */,
-                                                  jint client_if, jint filt_index) {
+static void scanFilterParamDeleteNative(JNIEnv* /* env */, jobject /* object */, jint scanner_id,
+                                        jint filt_index) {
   if (!sScanner) {
     return;
   }
   const int delete_scan_filter_params_action = 1;
-  sScanner->ScanFilterParamSetup(client_if, delete_scan_filter_params_action, filt_index, nullptr,
-                                 base::Bind(&scan_filter_param_cb, client_if));
+  sScanner->ScanFilterParamSetup(scanner_id, delete_scan_filter_params_action, filt_index, nullptr,
+                                 base::Bind(&scan_filter_param_cb, scanner_id));
 }
 
-static void gattClientScanFilterParamClearAllNative(JNIEnv* /* env */, jobject /* object */,
-                                                    jint client_if) {
-  if (!sScanner) {
-    return;
-  }
-  const int clear_scan_filter_params_action = 2;
-  sScanner->ScanFilterParamSetup(client_if, clear_scan_filter_params_action, 0 /* index, unused */,
-                                 nullptr, base::Bind(&scan_filter_param_cb, client_if));
-}
-
-static void scan_filter_cfg_cb(uint8_t client_if, uint8_t filt_type, uint8_t avbl_space,
+static void scan_filter_cfg_cb(uint8_t scanner_id, uint8_t filt_type, uint8_t avbl_space,
                                uint8_t action, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -469,11 +407,11 @@ static void scan_filter_cfg_cb(uint8_t client_if, uint8_t filt_type, uint8_t avb
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScanFilterConfig, action, status,
-                               client_if, filt_type, avbl_space);
+                               scanner_id, filt_type, avbl_space);
 }
 
-static void gattClientScanFilterAddNative(JNIEnv* env, jobject /* object */, jint client_if,
-                                          jobjectArray filters, jint filter_index) {
+static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint scanner_id,
+                                jobjectArray filters, jint filter_index) {
   if (!sScanner) {
     return;
   }
@@ -492,7 +430,7 @@ static void gattClientScanFilterAddNative(JNIEnv* env, jobject /* object */, jin
   int numFilters = env->GetArrayLength(filters);
   if (numFilters == 0) {
     sScanner->ScanFilterAdd(filter_index, std::move(native_filters),
-                            base::Bind(&scan_filter_cfg_cb, client_if));
+                            base::Bind(&scan_filter_cfg_cb, scanner_id));
     return;
   }
 
@@ -556,14 +494,14 @@ static void gattClientScanFilterAddNative(JNIEnv* env, jobject /* object */, jin
     if (uuid.get() != NULL) {
       jlong uuid_msb = env->CallLongMethod(uuid.get(), uuidGetMsb);
       jlong uuid_lsb = env->CallLongMethod(uuid.get(), uuidGetLsb);
-      curr.uuid = from_java_uuid(uuid_msb, uuid_lsb);
+      curr.uuid = Uuid(uuid_msb, uuid_lsb);
     }
 
     ScopedLocalRef<jobject> uuid_mask(env, env->GetObjectField(current.get(), uuidMaskFid));
     if (uuid.get() != NULL) {
       jlong uuid_msb = env->CallLongMethod(uuid_mask.get(), uuidGetMsb);
       jlong uuid_lsb = env->CallLongMethod(uuid_mask.get(), uuidGetLsb);
-      curr.uuid_mask = from_java_uuid(uuid_msb, uuid_lsb);
+      curr.uuid_mask = Uuid(uuid_msb, uuid_lsb);
     }
 
     ScopedLocalRef<jstring> name(env, (jstring)env->GetObjectField(current.get(), nameFid));
@@ -621,33 +559,33 @@ static void gattClientScanFilterAddNative(JNIEnv* env, jobject /* object */, jin
   }
 
   sScanner->ScanFilterAdd(filter_index, std::move(native_filters),
-                          base::Bind(&scan_filter_cfg_cb, client_if));
+                          base::Bind(&scan_filter_cfg_cb, scanner_id));
 }
 
-static void gattClientScanFilterClearNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
-                                            jint filt_index) {
+static void scanFilterClearNative(JNIEnv* /* env */, jobject /* object */, jint scanner_id,
+                                  jint filt_index) {
   if (!sScanner) {
     return;
   }
-  sScanner->ScanFilterClear(filt_index, base::Bind(&scan_filter_cfg_cb, client_if));
+  sScanner->ScanFilterClear(filt_index, base::Bind(&scan_filter_cfg_cb, scanner_id));
 }
 
-static void scan_enable_cb(uint8_t client_if, uint8_t action, uint8_t status) {
+static void scan_enable_cb(uint8_t scanner_id, uint8_t action, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScanFilterEnableDisabled, action, status,
-                               client_if);
+                               scanner_id);
 }
 
-static void gattClientScanFilterEnableNative(JNIEnv* /* env */, jobject /* object */,
-                                             jint client_if, jboolean enable) {
+static void scanFilterEnableNative(JNIEnv* /* env */, jobject /* object */, jint scanner_id,
+                                   jboolean enable) {
   if (!sScanner) {
     return;
   }
-  sScanner->ScanFilterEnable(enable, base::Bind(&scan_enable_cb, client_if));
+  sScanner->ScanFilterEnable(enable, base::Bind(&scan_enable_cb, scanner_id));
 }
 
 static void msft_monitor_add_cb(int filter_index, uint8_t monitor_handle, uint8_t status) {
@@ -679,14 +617,14 @@ static void msft_monitor_enable_cb(bool enable, uint8_t status) {
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onMsftAdvMonitorEnable, enable, status);
 }
 
-static bool gattClientIsMsftSupportedNative(JNIEnv* /* env */, jobject /* object */) {
+static bool isMsftSupportedNative(JNIEnv* /* env */, jobject /* object */) {
   return sScanner && sScanner->IsMsftSupported();
 }
 
-static void gattClientMsftAdvMonitorAddNative(JNIEnv* env, jobject /* object*/,
-                                              jobject msft_adv_monitor,
-                                              jobjectArray msft_adv_monitor_patterns,
-                                              jobject msft_adv_monitor_address, jint filter_index) {
+static void msftAdvMonitorAddNative(JNIEnv* env, jobject /* object*/, jobject msft_adv_monitor,
+                                    jobjectArray msft_adv_monitor_patterns,
+                                    jobject msft_adv_monitor_uuid, jobject msft_adv_monitor_address,
+                                    jint filter_index) {
   if (!sScanner) {
     return;
   }
@@ -699,10 +637,6 @@ static void gattClientMsftAdvMonitorAddNative(JNIEnv* env, jobject /* object*/,
   jfieldID rssiSamplingPeriodFid =
           env->GetFieldID(msftAdvMonitorClazz, "rssi_sampling_period", "B");
   jfieldID conditionTypeFid = env->GetFieldID(msftAdvMonitorClazz, "condition_type", "B");
-
-  jclass msftAdvMonitorAddressClazz = env->GetObjectClass(msft_adv_monitor_address);
-  jfieldID addrTypeFid = env->GetFieldID(msftAdvMonitorAddressClazz, "addr_type", "B");
-  jfieldID bdAddrFid = env->GetFieldID(msftAdvMonitorAddressClazz, "bd_addr", "Ljava/lang/String;");
 
   MsftAdvMonitor native_msft_adv_monitor{};
   ScopedLocalRef<jobject> msft_adv_monitor_object(env, msft_adv_monitor);
@@ -717,16 +651,56 @@ static void gattClientMsftAdvMonitorAddNative(JNIEnv* env, jobject /* object*/,
   native_msft_adv_monitor.condition_type =
           env->GetByteField(msft_adv_monitor_object.get(), conditionTypeFid);
 
-  MsftAdvMonitorAddress native_msft_adv_monitor_address{};
-  ScopedLocalRef<jobject> msft_adv_monitor_address_object(env, msftAdvMonitorAddressClazz);
-  native_msft_adv_monitor_address.addr_type =
-          env->GetByteField(msft_adv_monitor_address_object.get(), addrTypeFid);
-  native_msft_adv_monitor_address.bd_addr = str2addr(
-          env, (jstring)env->GetObjectField(msft_adv_monitor_address_object.get(), bdAddrFid));
-  native_msft_adv_monitor.addr_info = native_msft_adv_monitor_address;
+  if (native_msft_adv_monitor.condition_type == MSFT_CONDITION_TYPE_ADDRESS) {
+    jclass msftAdvMonitorAddressClazz = env->GetObjectClass(msft_adv_monitor_address);
+    jfieldID addrTypeFid = env->GetFieldID(msftAdvMonitorAddressClazz, "addr_type", "B");
+    jfieldID bdAddrFid =
+            env->GetFieldID(msftAdvMonitorAddressClazz, "bd_addr", "Ljava/lang/String;");
 
-  int numPatterns = env->GetArrayLength(msft_adv_monitor_patterns);
-  if (numPatterns == 0) {
+    MsftAdvMonitorAddress native_msft_adv_monitor_address{};
+    ScopedLocalRef<jobject> msft_adv_monitor_address_object(env, msft_adv_monitor_address);
+    native_msft_adv_monitor_address.addr_type =
+            env->GetByteField(msft_adv_monitor_address_object.get(), addrTypeFid);
+    native_msft_adv_monitor_address.bd_addr = str2addr(
+            env, (jstring)env->GetObjectField(msft_adv_monitor_address_object.get(), bdAddrFid));
+
+    native_msft_adv_monitor.addr_info = native_msft_adv_monitor_address;
+
+    sScanner->MsftAdvMonitorAdd(std::move(native_msft_adv_monitor),
+                                base::Bind(&msft_monitor_add_cb, filter_index));
+    return;
+  }
+
+  if (native_msft_adv_monitor.condition_type == MSFT_CONDITION_TYPE_UUID) {
+    jclass msftAdvMonitorUuidClazz = env->GetObjectClass(msft_adv_monitor_uuid);
+    jfieldID uuidFid = env->GetFieldID(msftAdvMonitorUuidClazz, "uuid", "[B");
+
+    MsftAdvMonitorUuid native_msft_adv_monitor_uuid{};
+    ScopedLocalRef<jobject> msft_adv_monitor_uuid_object(env, msft_adv_monitor_uuid);
+
+    ScopedLocalRef<jbyteArray> uuidByteArray(
+            env, (jbyteArray)env->GetObjectField(msft_adv_monitor_uuid_object.get(), uuidFid));
+    if (uuidByteArray.get() == nullptr) {
+      log::error("Cannot obtain uuid byte array.");
+      jniThrowIOException(env, EINVAL);
+      return;
+    }
+
+    jbyte* uuidBytes = env->GetByteArrayElements(uuidByteArray.get(), NULL);
+    if (uuidBytes == NULL) {
+      log::error("Cannot obtain uuid bytes.");
+      jniThrowIOException(env, EINVAL);
+      return;
+    }
+
+    native_msft_adv_monitor_uuid.uuid.resize(env->GetArrayLength(uuidByteArray.get()));
+    std::copy(uuidBytes, uuidBytes + env->GetArrayLength(uuidByteArray.get()),
+              native_msft_adv_monitor_uuid.uuid.begin());
+
+    env->ReleaseByteArrayElements(uuidByteArray.get(), uuidBytes, 0);
+
+    native_msft_adv_monitor.uuid_info = native_msft_adv_monitor_uuid;
+
     sScanner->MsftAdvMonitorAdd(std::move(native_msft_adv_monitor),
                                 base::Bind(&msft_monitor_add_cb, filter_index));
     return;
@@ -738,7 +712,9 @@ static void gattClientMsftAdvMonitorAddNative(JNIEnv* env, jobject /* object*/,
   jfieldID startByteFid = env->GetFieldID(msftAdvMonitorPatternClazz, "start_byte", "B");
   jfieldID patternFid = env->GetFieldID(msftAdvMonitorPatternClazz, "pattern", "[B");
 
+  int numPatterns = env->GetArrayLength(msft_adv_monitor_patterns);
   std::vector<MsftAdvMonitorPattern> patterns;
+
   for (int i = 0; i < numPatterns; i++) {
     MsftAdvMonitorPattern native_msft_adv_monitor_pattern{};
     ScopedLocalRef<jobject> msft_adv_monitor_pattern_object(
@@ -771,78 +747,76 @@ static void gattClientMsftAdvMonitorAddNative(JNIEnv* env, jobject /* object*/,
                               base::Bind(&msft_monitor_add_cb, filter_index));
 }
 
-static void gattClientMsftAdvMonitorRemoveNative(JNIEnv* /* env */, jobject /* object */,
-                                                 int filter_index, int monitor_handle) {
+static void msftAdvMonitorRemoveNative(JNIEnv* /* env */, jobject /* object */, int filter_index,
+                                       int monitor_handle) {
   if (!sScanner) {
     return;
   }
   sScanner->MsftAdvMonitorRemove(monitor_handle, base::Bind(&msft_monitor_remove_cb, filter_index));
 }
 
-static void gattClientMsftAdvMonitorEnableNative(JNIEnv* /* env */, jobject /* object */,
-                                                 jboolean enable) {
+static void msftAdvMonitorEnableNative(JNIEnv* /* env */, jobject /* object */, jboolean enable) {
   if (!sScanner) {
     return;
   }
   sScanner->MsftAdvMonitorEnable(enable, base::Bind(&msft_monitor_enable_cb));
 }
 
-static void batch_scan_cfg_storage_cb(uint8_t client_if, uint8_t status) {
+static void batch_scan_cfg_storage_cb(uint8_t scanner_id, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanStorageConfigured, status,
-                               client_if);
+                               scanner_id);
 }
 
-static void gattClientConfigBatchScanStorageNative(JNIEnv* /* env */, jobject /* object */,
-                                                   jint client_if, jint max_full_reports_percent,
-                                                   jint max_trunc_reports_percent,
-                                                   jint notify_threshold_level_percent) {
+static void configBatchScanStorageNative(JNIEnv* /* env */, jobject /* object */, jint scanner_id,
+                                         jint max_full_reports_percent,
+                                         jint max_trunc_reports_percent,
+                                         jint notify_threshold_level_percent) {
   if (!sScanner) {
     return;
   }
-  sScanner->BatchScanConfigStorage(client_if, max_full_reports_percent, max_trunc_reports_percent,
+  sScanner->BatchScanConfigStorage(scanner_id, max_full_reports_percent, max_trunc_reports_percent,
                                    notify_threshold_level_percent,
-                                   base::Bind(&batch_scan_cfg_storage_cb, client_if));
+                                   base::Bind(&batch_scan_cfg_storage_cb, scanner_id));
 }
 
-static void batch_scan_enable_cb(uint8_t client_if, uint8_t status) {
+static void batch_scan_enable_cb(uint8_t scanner_id, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanStartStopped, 0 /* unused */,
-                               status, client_if);
+                               status, scanner_id);
 }
 
-static void gattClientStartBatchScanNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
-                                           jint scan_mode, jint scan_interval_unit,
-                                           jint scan_window_unit, jint addr_type,
-                                           jint discard_rule) {
+static void startBatchScanNative(JNIEnv* /* env */, jobject /* object */, jint scanner_id,
+                                 jint scan_mode, jint scan_interval_unit, jint scan_window_unit,
+                                 jint addr_type, jint discard_rule) {
   if (!sScanner) {
     return;
   }
   sScanner->BatchScanEnable(scan_mode, scan_interval_unit, scan_window_unit, addr_type,
-                            discard_rule, base::Bind(&batch_scan_enable_cb, client_if));
+                            discard_rule, base::Bind(&batch_scan_enable_cb, scanner_id));
 }
 
-static void gattClientStopBatchScanNative(JNIEnv* /* env */, jobject /* object */, jint client_if) {
+static void stopBatchScanNative(JNIEnv* /* env */, jobject /* object */, jint scanner_id) {
   if (!sScanner) {
     return;
   }
-  sScanner->BatchScanDisable(base::Bind(&batch_scan_enable_cb, client_if));
+  sScanner->BatchScanDisable(base::Bind(&batch_scan_enable_cb, scanner_id));
 }
 
-static void gattClientReadScanReportsNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
-                                            jint scan_type) {
+static void readScanReportsNative(JNIEnv* /* env */, jobject /* object */, jint scanner_id,
+                                  jint scan_type) {
   if (!sScanner) {
     return;
   }
-  sScanner->BatchScanReadReports(client_if, scan_type);
+  sScanner->BatchScanReadReports(scanner_id, scan_type);
 }
 
 static void periodicScanInitializeNative(JNIEnv* env, jobject object) {
@@ -853,7 +827,10 @@ static void periodicScanInitializeNative(JNIEnv* env, jobject object) {
     mPeriodicScanCallbacksObj = NULL;
   }
 
-  mPeriodicScanCallbacksObj = env->NewGlobalRef(object);
+  if ((mPeriodicScanCallbacksObj = env->NewGlobalRef(
+               env->GetObjectField(object, sPeriodicScanCallbacksField))) == nullptr) {
+    log::fatal("Failed to allocate Global Ref for Periodic Scan Callbacks");
+  }
 }
 
 static void periodicScanCleanupNative(JNIEnv* env, jobject /* object */) {
@@ -876,10 +853,25 @@ static void scanInitializeNative(JNIEnv* env, jobject object) {
     mScanCallbacksObj = NULL;
   }
 
-  mScanCallbacksObj = env->NewGlobalRef(object);
+  if ((mScanCallbacksObj = env->NewGlobalRef(env->GetObjectField(object, sScanCallbacksField))) ==
+      nullptr) {
+    log::fatal("Failed to allocate Global Ref for Scan Callbacks");
+  }
 }
 
 static void scanCleanupNative(JNIEnv* env, jobject /* object */) {
+  if (sScanner != nullptr) {
+    sScanner->Scan(false);                                                    // Stop scan
+    sScanner->BatchScanDisable(base::BindOnce([](uint8_t /* status */) {}));  // Disable batch scan
+
+    // Flush JNI thread message loop
+    std::promise<void> flush_promise;
+    std::future<void> flush_future = flush_promise.get_future();
+    do_in_jni_thread(
+            base::BindOnce([](std::promise<void> p) { p.set_value(); }, std::move(flush_promise)));
+    flush_future.wait();
+  }
+
   std::unique_lock<std::shared_mutex> lock(callbacks_mutex);
   if (mScanCallbacksObj != NULL) {
     env->DeleteGlobalRef(mScanCallbacksObj);
@@ -890,12 +882,12 @@ static void scanCleanupNative(JNIEnv* env, jobject /* object */) {
   }
 }
 
-static void startSyncNative(JNIEnv* env, jobject /* object */, jint sid, jstring address, jint skip,
-                            jint timeout, jint reg_id) {
+static void startSyncNative(JNIEnv* env, jobject /* object */, jint sid, jstring address,
+                            jint addressType, jint skip, jint timeout, jint reg_id) {
   if (!sScanner) {
     return;
   }
-  sScanner->StartSync(sid, str2addr(env, address), skip, timeout, reg_id);
+  sScanner->StartSync(sid, str2addr(env, address), addressType, skip, timeout, reg_id);
 }
 
 static void stopSyncNative(JNIEnv* /* env */, jobject /* object */, jint sync_handle) {
@@ -928,56 +920,48 @@ static void transferSetInfoNative(JNIEnv* env, jobject /* object */, jint pa_sou
   sScanner->TransferSetInfo(str2addr(env, addr), service_data, adv_handle, pa_source);
 }
 
-/**
- * JNI function definitions
- */
-
-// JNI functions defined in ScanNativeInterface class.
+// JNI functions defined in ScanNativeInterface
 static int register_com_android_bluetooth_scan_(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initializeNative", "()V", (void*)scanInitializeNative},
           {"cleanupNative", "()V", (void*)scanCleanupNative},
           {"registerScannerNative", "(JJ)V", (void*)registerScannerNative},
           {"unregisterScannerNative", "(I)V", (void*)unregisterScannerNative},
-          {"gattClientScanNative", "(Z)V", (void*)gattClientScanNative},
+          {"scanNative", "(Z)V", (void*)scanNative},
           // Batch scan JNI functions.
-          {"gattClientConfigBatchScanStorageNative", "(IIII)V",
-           (void*)gattClientConfigBatchScanStorageNative},
-          {"gattClientStartBatchScanNative", "(IIIIII)V", (void*)gattClientStartBatchScanNative},
-          {"gattClientStopBatchScanNative", "(I)V", (void*)gattClientStopBatchScanNative},
-          {"gattClientReadScanReportsNative", "(II)V", (void*)gattClientReadScanReportsNative},
+          {"configBatchScanStorageNative", "(IIII)V", (void*)configBatchScanStorageNative},
+          {"startBatchScanNative", "(IIIIII)V", (void*)startBatchScanNative},
+          {"stopBatchScanNative", "(I)V", (void*)stopBatchScanNative},
+          {"readScanReportsNative", "(II)V", (void*)readScanReportsNative},
           // Scan filter JNI functions.
-          {"gattClientScanFilterParamAddNative", "(Lcom/android/bluetooth/le_scan/FilterParams;)V",
-           (void*)gattClientScanFilterParamAddNative},
-          {"gattClientScanFilterParamDeleteNative", "(II)V",
-           (void*)gattClientScanFilterParamDeleteNative},
-          {"gattClientScanFilterParamClearAllNative", "(I)V",
-           (void*)gattClientScanFilterParamClearAllNative},
-          {"gattClientScanFilterAddNative",
-           "(I[Lcom/android/bluetooth/le_scan/ScanFilterQueue$Entry;I)V",
-           (void*)gattClientScanFilterAddNative},
-          {"gattClientScanFilterClearNative", "(II)V", (void*)gattClientScanFilterClearNative},
-          {"gattClientScanFilterEnableNative", "(IZ)V", (void*)gattClientScanFilterEnableNative},
-          {"gattSetScanParametersNative", "(IIIIIII)V", (void*)gattSetScanParametersNative},
+          {"scanFilterParamAddNative", "(Lcom/android/bluetooth/le_scan/FilterParams;)V",
+           (void*)scanFilterParamAddNative},
+          {"scanFilterParamDeleteNative", "(II)V", (void*)scanFilterParamDeleteNative},
+          {"scanFilterAddNative", "(I[Lcom/android/bluetooth/le_scan/ScanFilterQueue$Entry;I)V",
+           (void*)scanFilterAddNative},
+          {"scanFilterClearNative", "(II)V", (void*)scanFilterClearNative},
+          {"scanFilterEnableNative", "(IZ)V", (void*)scanFilterEnableNative},
+          {"setScanParametersNative", "(IIIIIII)V", (void*)setScanParametersNative},
           // MSFT HCI Extension functions.
-          {"gattClientIsMsftSupportedNative", "()Z", (bool*)gattClientIsMsftSupportedNative},
-          {"gattClientMsftAdvMonitorAddNative",
+          {"isMsftSupportedNative", "()Z", (bool*)isMsftSupportedNative},
+          {"msftAdvMonitorAddNative",
            "(Lcom/android/bluetooth/le_scan/MsftAdvMonitor$Monitor;[Lcom/android/bluetooth/le_scan/"
-           "MsftAdvMonitor$Pattern;Lcom/android/bluetooth/le_scan/MsftAdvMonitor$Address;I)V",
-           (void*)gattClientMsftAdvMonitorAddNative},
-          {"gattClientMsftAdvMonitorRemoveNative", "(II)V",
-           (void*)gattClientMsftAdvMonitorRemoveNative},
-          {"gattClientMsftAdvMonitorEnableNative", "(Z)V",
-           (void*)gattClientMsftAdvMonitorEnableNative},
+           "MsftAdvMonitor$Pattern;Lcom/android/bluetooth/le_scan/MsftAdvMonitor$Uuid;Lcom/android/"
+           "bluetooth/le_scan/MsftAdvMonitor$Address;I)V",
+           (void*)msftAdvMonitorAddNative},
+          {"msftAdvMonitorRemoveNative", "(II)V", (void*)msftAdvMonitorRemoveNative},
+          {"msftAdvMonitorEnableNative", "(Z)V", (void*)msftAdvMonitorEnableNative},
   };
-  const int result = REGISTER_NATIVE_METHODS(
-          env, "com/android/bluetooth/le_scan/ScanNativeInterface", methods);
+  const char* jniNativeInterfaceClass = "com/android/bluetooth/le_scan/ScanNativeInterface";
+  const int result = REGISTER_NATIVE_METHODS(env, jniNativeInterfaceClass, methods);
   if (result != 0) {
     return result;
   }
 
+  sScanCallbacksField = getNativeCallbackField(env, jniNativeInterfaceClass);
+
+  // Client callback functions defined in ScanNativeCallback
   const JNIJavaMethod javaMethods[] = {
-          // Client callbacks
           {"onScannerRegistered", "(IIJJ)V", &method_onScannerRegistered},
           {"onScanResult", "(IILjava/lang/String;IIIIII[BLjava/lang/String;)V",
            &method_onScanResult},
@@ -999,36 +983,38 @@ static int register_com_android_bluetooth_scan_(JNIEnv* env) {
           {"onMsftAdvMonitorRemove", "(II)V", &method_onMsftAdvMonitorRemove},
           {"onMsftAdvMonitorEnable", "(ZI)V", &method_onMsftAdvMonitorEnable},
   };
-  GET_JAVA_METHODS(env, "com/android/bluetooth/le_scan/ScanNativeInterface", javaMethods);
+  GET_JAVA_METHODS(env, "com/android/bluetooth/le_scan/ScanNativeCallback", javaMethods);
   return 0;
 }
 
-// JNI functions defined in PeriodicScanNativeInterface class.
+// JNI functions defined in PeriodicScanNativeInterface
 static int register_com_android_bluetooth_periodic_scan(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initializeNative", "()V", (void*)periodicScanInitializeNative},
           {"cleanupNative", "()V", (void*)periodicScanCleanupNative},
-          {"startSyncNative", "(ILjava/lang/String;III)V", (void*)startSyncNative},
+          {"startSyncNative", "(ILjava/lang/String;IIII)V", (void*)startSyncNative},
           {"stopSyncNative", "(I)V", (void*)stopSyncNative},
           {"cancelSyncNative", "(ILjava/lang/String;)V", (void*)cancelSyncNative},
           {"syncTransferNative", "(ILjava/lang/String;II)V", (void*)syncTransferNative},
           {"transferSetInfoNative", "(ILjava/lang/String;II)V", (void*)transferSetInfoNative},
   };
-  const int result = REGISTER_NATIVE_METHODS(
-          env, "com/android/bluetooth/le_scan/PeriodicScanNativeInterface", methods);
+  const char* jniNativeInterfaceClass = "com/android/bluetooth/le_scan/PeriodicScanNativeInterface";
+  const int result = REGISTER_NATIVE_METHODS(env, jniNativeInterfaceClass, methods);
   if (result != 0) {
     return result;
   }
 
+  sPeriodicScanCallbacksField = getNativeCallbackField(env, jniNativeInterfaceClass);
+
+  // Client callback functions defined in PeriodicScanNativeCallback
   const JNIJavaMethod javaMethods[] = {
           {"onSyncStarted", "(IIIILjava/lang/String;III)V", &method_onSyncStarted},
           {"onSyncReport", "(IIII[B)V", &method_onSyncReport},
           {"onSyncLost", "(I)V", &method_onSyncLost},
-          {"onSyncTransferredCallback", "(IILjava/lang/String;)V",
-           &method_onSyncTransferredCallback},
+          {"onSyncTransferred", "(IILjava/lang/String;)V", &method_onSyncTransferred},
           {"onBigInfoReport", "(IZ)V", &method_onBigInfoReport},
   };
-  GET_JAVA_METHODS(env, "com/android/bluetooth/le_scan/PeriodicScanNativeInterface", javaMethods);
+  GET_JAVA_METHODS(env, "com/android/bluetooth/le_scan/PeriodicScanNativeCallback", javaMethods);
   return 0;
 }
 

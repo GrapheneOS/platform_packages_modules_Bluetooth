@@ -17,7 +17,6 @@
 package com.android.bluetooth.pbap;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -31,13 +30,13 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.obex.Operation;
 import com.android.obex.ResponseCodes;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -57,7 +56,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Test cases for {@link BluetoothPbapSimVcardManager}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapSimVcardManagerTest {
     private static final String TAG = BluetoothPbapSimVcardManagerTest.class.getSimpleName();
 
@@ -104,7 +103,7 @@ public class BluetoothPbapSimVcardManagerTest {
     @Test
     public void testInit_whenCursorHasNoEntry() {
         Cursor cursor = mock(Cursor.class);
-        when(cursor.getCount()).thenReturn(0);
+        doReturn(0).when(cursor).getCount();
         doReturn(cursor)
                 .when(mPbapMethodProxy)
                 .contentResolverQuery(any(), any(), any(), any(), any(), any());
@@ -118,8 +117,8 @@ public class BluetoothPbapSimVcardManagerTest {
     @Test
     public void testInit_success() {
         Cursor cursor = mock(Cursor.class);
-        when(cursor.getCount()).thenReturn(1);
-        when(cursor.moveToFirst()).thenReturn(true);
+        doReturn(1).when(cursor).getCount();
+        doReturn(true).when(cursor).moveToFirst();
         doReturn(cursor)
                 .when(mPbapMethodProxy)
                 .contentResolverQuery(any(), any(), any(), any(), any(), any());
@@ -161,7 +160,7 @@ public class BluetoothPbapSimVcardManagerTest {
     public void testGetCount_success() {
         final int count = 5;
         Cursor cursor = initManager();
-        when(cursor.getCount()).thenReturn(count);
+        doReturn(count).when(cursor).getCount();
 
         assertThat(mManager.getCount()).isEqualTo(count);
     }
@@ -175,19 +174,15 @@ public class BluetoothPbapSimVcardManagerTest {
     public void testIsAfterLast_success() {
         final boolean isAfterLast = true;
         Cursor cursor = initManager();
-        when(cursor.isAfterLast()).thenReturn(isAfterLast);
+        doReturn(isAfterLast).when(cursor).isAfterLast();
 
         assertThat(mManager.isAfterLast()).isEqualTo(isAfterLast);
     }
 
     @Test
     public void testMoveToPosition_beforeInit() {
-        try {
-            mManager.moveToPosition(0, /* sortByAlphabet= */ true);
-            mManager.moveToPosition(0, /* sortByAlphabet= */ false);
-        } catch (Exception e) {
-            assertWithMessage("This should not throw exception").fail();
-        }
+        mManager.moveToPosition(0, /* sortByAlphabet= */ true);
+        mManager.moveToPosition(0, /* sortByAlphabet= */ false);
     }
 
     @Test
@@ -245,7 +240,7 @@ public class BluetoothPbapSimVcardManagerTest {
     public void testGetSIMContactsSize() {
         final int count = 10;
         Cursor cursor = initManager();
-        when(cursor.getCount()).thenReturn(count);
+        doReturn(count).when(cursor).getCount();
 
         assertThat(mManager.getSIMContactsSize()).isEqualTo(count);
         verify(cursor).close();
@@ -462,15 +457,15 @@ public class BluetoothPbapSimVcardManagerTest {
     @Test
     public void testComposeAndSendSIMPhonebookVcards_success() throws Exception {
         Cursor cursor = mock(Cursor.class);
-        when(cursor.getCount()).thenReturn(10);
-        when(cursor.moveToFirst()).thenReturn(true);
-        when(cursor.isAfterLast()).thenReturn(false);
+        doReturn(10).when(cursor).getCount();
+        doReturn(true).when(cursor).moveToFirst();
+        doReturn(false).when(cursor).isAfterLast();
         doReturn(cursor)
                 .when(mPbapMethodProxy)
                 .contentResolverQuery(any(), any(), any(), any(), any(), any());
         Operation operation = mock(Operation.class);
         OutputStream outputStream = mock(OutputStream.class);
-        when(operation.openOutputStream()).thenReturn(outputStream);
+        doReturn(outputStream).when(operation).openOutputStream();
         final int startPoint = 1;
         final int endPoint = 1;
         final String testOwnerVcard = "owner_v_card";
@@ -505,15 +500,15 @@ public class BluetoothPbapSimVcardManagerTest {
     @Test
     public void testComposeAndSendSIMPhonebookOneVcard_success() throws Exception {
         Cursor cursor = mock(Cursor.class);
-        when(cursor.getCount()).thenReturn(10);
-        when(cursor.moveToFirst()).thenReturn(true);
-        when(cursor.isAfterLast()).thenReturn(false);
+        doReturn(10).when(cursor).getCount();
+        doReturn(true).when(cursor).moveToFirst();
+        doReturn(false).when(cursor).isAfterLast();
         doReturn(cursor)
                 .when(mPbapMethodProxy)
                 .contentResolverQuery(any(), any(), any(), any(), any(), any());
         Operation operation = mock(Operation.class);
         OutputStream outputStream = mock(OutputStream.class);
-        when(operation.openOutputStream()).thenReturn(outputStream);
+        doReturn(outputStream).when(operation).openOutputStream();
         final int offset = 1;
         final String testOwnerVcard = "owner_v_card";
 
@@ -530,9 +525,9 @@ public class BluetoothPbapSimVcardManagerTest {
 
     private Cursor initManager() {
         Cursor cursor = mock(Cursor.class);
-        when(cursor.getCount()).thenReturn(10);
-        when(cursor.moveToFirst()).thenReturn(true);
-        when(cursor.isAfterLast()).thenReturn(false);
+        doReturn(10).when(cursor).getCount();
+        doReturn(true).when(cursor).moveToFirst();
+        doReturn(false).when(cursor).isAfterLast();
         doReturn(cursor)
                 .when(mPbapMethodProxy)
                 .contentResolverQuery(any(), any(), any(), any(), any(), any());

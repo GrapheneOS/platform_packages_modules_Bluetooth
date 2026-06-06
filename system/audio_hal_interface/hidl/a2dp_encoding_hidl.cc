@@ -22,10 +22,9 @@
 
 #include <vector>
 
-#include "a2dp_sbc_constants.h"
 #include "client_interface_hidl.h"
 #include "codec_status_hidl.h"
-#include "osi/include/properties.h"
+#include "stack/include/a2dp_sbc_constants.h"
 
 typedef enum {
   A2DP_CTRL_CMD_NONE,
@@ -53,8 +52,6 @@ namespace audio {
 namespace hidl {
 namespace a2dp {
 
-using ::bluetooth::audio::a2dp::ahal_codec_configuration;
-
 static bluetooth::audio::a2dp::StreamCallbacks null_stream_callbacks;
 static bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks_ = &null_stream_callbacks;
 
@@ -67,6 +64,9 @@ using ::bluetooth::audio::hidl::SessionType;
 
 using ::bluetooth::audio::hidl::BluetoothAudioSinkClientInterface;
 using ::bluetooth::audio::hidl::codec::CodecConfiguration;
+
+using ::android::hardware::bluetooth::audio::V2_0::AudioCapabilities;
+using ::android::hardware::bluetooth::audio::V2_0::SampleRate;
 
 using ::bluetooth::audio::a2dp::Status;
 
@@ -333,10 +333,8 @@ bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& confi
     return active_hal_interface->UpdateAudioConfig(audio_config);
   }
 
-  log::error(
-          "The codec configuration cannot be set for either"
-          " software or hardware sessions:\n{}",
-          config.ToString());
+  log::error("The codec configuration cannot be set for either software or hardware sessions:\n{}",
+             config.ToString());
   return false;
 }
 
@@ -413,6 +411,20 @@ size_t read(uint8_t* p_buf, uint32_t len) {
   return active_hal_interface->ReadAudioData(p_buf, len);
 }
 
+// Read from the FMQ of BluetoothAudio HAL
+void flush_source() {
+  if (!is_hal_2_0_enabled()) {
+    log::error("BluetoothAudio HAL is not enabled");
+    return;
+  }
+  if (is_hal_2_0_offloading()) {
+    log::error("session_type={} is not A2DP_SOFTWARE_ENCODING_DATAPATH",
+               toString(active_hal_interface->GetTransportInstance()->GetSessionType()));
+    return;
+  }
+  return active_hal_interface->FlushAudioData();
+}
+
 // Update A2DP delay report to BluetoothAudio HAL
 void set_remote_delay(uint16_t delay_report) {
   if (!is_hal_2_0_enabled()) {
@@ -423,6 +435,43 @@ void set_remote_delay(uint16_t delay_report) {
   log::verbose("DELAY {} ms", static_cast<float>(delay_report / 10.0));
   static_cast<A2dpTransport*>(active_hal_interface->GetTransportInstance())
           ->SetRemoteDelay(delay_report);
+}
+
+btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates() {
+  auto capabilities = BluetoothAudioClientInterface::GetAudioCapabilities(
+          SessionType::A2DP_SOFTWARE_ENCODING_DATAPATH);
+
+  btav_a2dp_codec_sample_rate_t sample_rates = BTAV_A2DP_CODEC_SAMPLE_RATE_NONE;
+  for (auto const& capability : capabilities) {
+    if (capability.getDiscriminator() != AudioCapabilities::hidl_discriminator::pcmCapabilities)
+      continue;
+    auto const& pcm_caps = capability.pcmCapabilities();
+    if (pcm_caps.sampleRate & SampleRate::RATE_44100) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_44100;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_48000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_48000;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_88200) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_88200;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_96000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_96000;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_176400) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_176400;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_192000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_192000;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_16000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_16000;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_24000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_24000;
+    }
+  }
+  return sample_rates;
 }
 
 }  // namespace a2dp

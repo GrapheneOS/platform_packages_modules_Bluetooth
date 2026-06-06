@@ -19,6 +19,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <bluetooth/types/address.h>
+#include <bluetooth/types/string_helpers.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/enums.pb.h>
 #include <stdio.h>
 
@@ -28,7 +29,6 @@
 #include <vector>
 
 #include "bta/include/bta_groups.h"
-#include "common/strings.h"
 #include "device_groups.h"
 #include "devices.h"
 #include "hardware/bt_le_audio.h"
@@ -45,7 +45,7 @@ static LeAudioHealthStatusImpl* instance;
 
 class LeAudioHealthStatusImpl : public LeAudioHealthStatus {
 public:
-  LeAudioHealthStatusImpl(void) { log::debug("Initiated"); }
+  LeAudioHealthStatusImpl(void) { log::verbose("Initiated"); }
 
   ~LeAudioHealthStatusImpl(void) { clear_module(); }
 
@@ -54,7 +54,7 @@ public:
   }
 
   void RemoveStatistics(const RawAddress& address, int group_id) override {
-    log::debug("{}, group_id: {}", address, group_id);
+    log::verbose("{}, group_id: {}", address, group_id);
     remove_device(address);
     remove_group(group_id);
   }
@@ -67,7 +67,7 @@ public:
     }
 
     const RawAddress& address = device->address_;
-    log::debug("{}, {}", address, ToString(type));
+    log::verbose("{}, {}", address, ToString(type));
 
     auto dev = find_device(address);
     if (dev == nullptr) {
@@ -116,7 +116,7 @@ public:
     }
 
     int group_id = device_group->group_id_;
-    log::debug("group_id: {}, {}", group_id, ToString(type));
+    log::verbose("group_id: {}, {}", group_id, ToString(type));
 
     auto group = find_group(group_id);
     if (group == nullptr) {
@@ -138,6 +138,9 @@ public:
 
     switch (type) {
       case LeAudioHealthGroupStatType::STREAM_CREATE_SUCCESS:
+        if (com_android_bluetooth_flags_leaudio_health_status_allow_recommendations_change()) {
+          group->stream_context_not_avail_cnt_ = 0;
+        }
         group->stream_success_cnt_++;
         if (group->latest_recommendation_ == LeAudioHealthBasedAction::NONE) {
           return;
@@ -157,24 +160,45 @@ public:
     }
 
     LeAudioHealthBasedAction action = LeAudioHealthBasedAction::NONE;
-    if (group->stream_success_cnt_ == 0) {
-      /* Never succeed in stream creation */
-      if (group->stream_failures_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
-        action = LeAudioHealthBasedAction::DISABLE;
-      } else if (group->stream_context_not_avail_cnt_ >=
-                 MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
-        action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
-        group->stream_context_not_avail_cnt_ = 0;
+    if (com_android_bluetooth_flags_leaudio_health_status_allow_recommendations_change()) {
+      if (group->stream_success_cnt_ == 0) {
+        /* Never succeed in stream creation */
+        if (group->stream_failures_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::DISABLE;
+        }
+        if (group->stream_context_not_avail_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
+        }
+      } else {
+        /* Had some success before */
+        if ((100 * group->stream_failures_cnt_ / group->stream_success_cnt_) >=
+            THRESHOLD_FOR_DISABLE_CONSIDERATION) {
+          action = LeAudioHealthBasedAction::CONSIDER_DISABLING;
+        }
+        if (group->stream_context_not_avail_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
+        }
       }
     } else {
-      /* Had some success before */
-      if ((100 * group->stream_failures_cnt_ / group->stream_success_cnt_) >=
-          THRESHOLD_FOR_DISABLE_CONSIDERATION) {
-        action = LeAudioHealthBasedAction::CONSIDER_DISABLING;
-      } else if (group->stream_context_not_avail_cnt_ >=
-                 MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
-        action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
-        group->stream_context_not_avail_cnt_ = 0;
+      if (group->stream_success_cnt_ == 0) {
+        /* Never succeed in stream creation */
+        if (group->stream_failures_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::DISABLE;
+        } else if (group->stream_context_not_avail_cnt_ >=
+                   MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
+          group->stream_context_not_avail_cnt_ = 0;
+        }
+      } else {
+        /* Had some success before */
+        if ((100 * group->stream_failures_cnt_ / group->stream_success_cnt_) >=
+            THRESHOLD_FOR_DISABLE_CONSIDERATION) {
+          action = LeAudioHealthBasedAction::CONSIDER_DISABLING;
+        } else if (group->stream_context_not_avail_cnt_ >=
+                   MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
+          group->stream_context_not_avail_cnt_ = 0;
+        }
       }
     }
 
@@ -185,11 +209,11 @@ public:
   }
 
   void Dump(int fd) {
-    dprintf(fd, "  LeAudioHealthStats: \n    groups:");
+    dprintf(fd, "  LeAudioHealthStats:\n    groups:");
     for (const auto& g : group_stats_) {
       dumpsys_group(fd, g);
     }
-    dprintf(fd, "\n    devices: ");
+    dprintf(fd, "\n    devices:");
     for (const auto& dev : devices_stats_) {
       dumpsys_dev(fd, dev);
     }
@@ -236,7 +260,7 @@ private:
 
   void send_recommendation_for_device(const RawAddress& address,
                                       LeAudioHealthBasedAction recommendation) {
-    log::debug("{}, {}", address, ToString(recommendation));
+    log::verbose("{}, {}", address, ToString(recommendation));
     /* Notify new user about known groups */
     for (auto& cb : callbacks_) {
       cb.Run(address, kGroupUnknown, recommendation);
@@ -244,7 +268,7 @@ private:
   }
 
   void send_recommendation_for_group(int group_id, const LeAudioHealthBasedAction recommendation) {
-    log::debug("group_id: {}, {}", group_id, ToString(recommendation));
+    log::verbose("group_id: {}, {}", group_id, ToString(recommendation));
     /* Notify new user about known groups */
     for (auto& cb : callbacks_) {
       cb.Run(RawAddress::kEmpty, group_id, recommendation);
@@ -297,7 +321,7 @@ private:
   }
 
   void log_counter_metrics_for_device(LeAudioHealthDeviceStatType type, bool in_allowlist) {
-    log::debug("in_allowlist: {}, type: {}", in_allowlist, ToString(type));
+    log::verbose("in_allowlist: {}, type: {}", in_allowlist, ToString(type));
     bluetooth::metrics::CounterKey key;
     if (in_allowlist) {
       switch (type) {
@@ -340,7 +364,7 @@ private:
   }
 
   void log_counter_metrics_for_group(LeAudioHealthGroupStatType type, bool in_allowlist) {
-    log::debug("in_allowlist: {}, type: {}", in_allowlist, ToString(type));
+    log::verbose("in_allowlist: {}, type: {}", in_allowlist, ToString(type));
     bluetooth::metrics::CounterKey key;
     if (in_allowlist) {
       switch (type) {

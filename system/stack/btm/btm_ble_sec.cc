@@ -19,9 +19,11 @@
 
 #include "stack/btm/btm_ble_sec.h"
 
-#include <android_bluetooth_sysprop.h>
+#include <base/functional/callback.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
+#include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <cstddef>
@@ -29,40 +31,45 @@
 #include <optional>
 
 #include "btif/include/btif_storage.h"
+#include "btm_security_record.h"
 #include "crypto_toolbox/crypto_toolbox.h"
 #include "device/include/interop.h"
 #include "hci/controller.h"
+#include "hci/event_checkers.h"
+#include "hci/hci_interface.h"
 #include "main/shim/entry.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
-#include "platform_ssl_mem.h"
 #include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_dev.h"
+#include "stack/btm/btm_device_record.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sec.h"
-#include "stack/btm/btm_sec_cb.h"
 #include "stack/btm/btm_sec_int_types.h"
+#include "stack/btm/btm_security.h"
 #include "stack/btm/internal/btm_api.h"
-#include "stack/btm/security_device_record.h"
 #include "stack/eatt/eatt.h"
-#include "stack/include/acl_api.h"
 #include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/bt_name.h"
-#include "stack/include/bt_octets.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_ble_addr.h"
 #include "stack/include/btm_ble_privacy.h"
-#include "stack/include/btm_ble_sec_api.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_log_history.h"
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_security_interface.h"
+#include "stack/include/main_thread.h"
 #include "stack/include/smp_api.h"
 #include "stack/include/smp_api_types.h"
-#include "stack/l2cap/l2c_api.h"
 #include "stack/l2cap/l2c_int.h"
+
+#ifdef TARGET_FLOSS
+#include <openssl/crypto.h>
+#else
+#include <openssl/mem.h>
+#endif
 
 using namespace bluetooth;
 
@@ -70,43 +77,62 @@ namespace {
 constexpr char kBtmLogTag[] = "SEC";
 }
 
+constexpr uint16_t kDefaultHdtMicLength = 2;
+constexpr uint16_t kDefaultEncryptionType = 0;
+
 static constexpr char kPropertyCtkdDisableCsrkDistribution[] =
         "bluetooth.core.smp.le.ctkd.quirk_disable_csrk_distribution";
 
 /******************************************************************************/
 /* External Function to be called by other modules                            */
 /******************************************************************************/
-void BTM_SecAddBleDevice(const RawAddress& bd_addr, tBT_DEVICE_TYPE dev_type,
-                         tBLE_ADDR_TYPE addr_type) {
+void btm_sec_add_ble_device(const RawAddress& bd_addr, tBT_DEVICE_TYPE dev_type,
+                            tBLE_ADDR_TYPE addr_type) {
   log::debug("dev_type=0x{:x}", dev_type);
 
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
-  if (!p_dev_rec) {
-    p_dev_rec = btm_sec_allocate_dev_rec();
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+  if (!p_device) {
+    p_device = btm_sec_allocate_dev_rec(bd_addr);
 
-    if (p_dev_rec == nullptr) {
+    if (p_device == nullptr) {
       log::warn("device record allocation failed bd_addr:{}", bd_addr);
       return;
     }
 
-    p_dev_rec->bd_addr = bd_addr;
-    p_dev_rec->hci_handle =
+    p_device->hci_handle =
             get_btm_client_interface().peer.BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_BR_EDR);
-    p_dev_rec->ble_hci_handle =
+    p_device->ble_hci_handle =
             get_btm_client_interface().peer.BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_LE);
 
-    /* update conn params, use default value for background connection params */
-    p_dev_rec->conn_params.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
-    p_dev_rec->conn_params.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
-    p_dev_rec->conn_params.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
-    p_dev_rec->conn_params.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+    if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+      if (btif_in_fetch_bonded_device(bd_addr.ToString()) != BT_STATUS_SUCCESS ||
+          btif_storage_get_ble_ppcp(bd_addr, &p_device->ppcp.min_conn_int,
+                                    &p_device->ppcp.max_conn_int,
+                                    &p_device->ppcp.peripheral_latency,
+                                    &p_device->ppcp.supervision_tout) != BT_STATUS_SUCCESS) {
+        p_device->ppcp.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+        p_device->ppcp.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+        p_device->ppcp.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+        p_device->ppcp.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
+      }
+      p_device->has_app_pref_conn_params = false;
+      p_device->app_pref_conn_params.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+    } else {
+      p_device->ppcp.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->ppcp.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->ppcp.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->ppcp.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+    }
 
-    log::debug("Device added, handle=0x{:x}, p_dev_rec={}, bd_addr={}", p_dev_rec->ble_hci_handle,
-               std::format_ptr(p_dev_rec), bd_addr);
+    log::debug("Device added, handle=0x{:x}, p_device={}, bd_addr={}", p_device->ble_hci_handle,
+               std::format_ptr(p_device), bd_addr);
 
     if (btif_storage_get_stored_remote_name(bd_addr,
-                                            reinterpret_cast<char*>(&p_dev_rec->sec_bd_name))) {
-      p_dev_rec->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
+                                            reinterpret_cast<char*>(&p_device->sec_bd_name))) {
+      p_device->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
     }
 
     uint32_t cod = 0;
@@ -115,13 +141,13 @@ void BTM_SecAddBleDevice(const RawAddress& bd_addr, tBT_DEVICE_TYPE dev_type,
       dev_class[2] = (uint8_t)cod;
       dev_class[1] = (uint8_t)(cod >> 8);
       dev_class[0] = (uint8_t)(cod >> 16);
-      p_dev_rec->dev_class = dev_class;
+      p_device->dev_class = dev_class;
     }
   }
 
-  p_dev_rec->device_type |= dev_type;
+  p_device->device_type |= dev_type;
   if (is_ble_addr_type_known(addr_type)) {
-    p_dev_rec->ble.SetAddressType(addr_type);
+    p_device->ble.SetAddressType(addr_type);
   } else {
     log::warn("Please do not update device record from anonymous le advertisement");
   }
@@ -129,33 +155,33 @@ void BTM_SecAddBleDevice(const RawAddress& bd_addr, tBT_DEVICE_TYPE dev_type,
   /* sync up with the Inq Data base*/
   tBTM_INQ_INFO* p_info = BTM_InqDbRead(bd_addr);
   if (p_info) {
-    p_info->results.ble_addr_type = p_dev_rec->ble.AddressType();
-    p_dev_rec->device_type |= p_info->results.device_type;
-    log::debug("InqDb device_type =0x{:x} addr_type=0x{:x}", p_dev_rec->device_type,
+    p_info->results.ble_addr_type = p_device->ble.AddressType();
+    p_device->device_type |= p_info->results.device_type;
+    log::debug("InqDb device_type =0x{:x} addr_type=0x{:x}", p_device->device_type,
                p_info->results.ble_addr_type);
-    p_info->results.device_type = p_dev_rec->device_type;
+    p_info->results.device_type = p_device->device_type;
   }
+
+  p_device->clock_offset = BTM_GetCachedClockOffset(bd_addr);
 }
 
 /*******************************************************************************
  *
- * Function         BTM_SecAddBleKey
+ * Function         btm_sec_add_ble_key
  *
  * Description      Add/modify LE device information.  This function will be
  *                  normally called during host startup to restore all required
  *                  information stored in the NVRAM.
  *
  * Parameters:      bd_addr          - BD address of the peer
- *                  p_le_key         - LE key values.
  *                  key_type         - LE SMP key type.
- *
- * Returns          true if added OK, else false
+ *                  key              - LE key value
  *
  ******************************************************************************/
-void BTM_SecAddBleKey(const RawAddress& bd_addr, tBTM_LE_KEY_VALUE* p_le_key,
-                      tBTM_LE_KEY_TYPE key_type) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
-  if (!p_dev_rec || !p_le_key ||
+void btm_sec_add_ble_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
+                         const tBTM_LE_KEY_VALUE& key) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+  if (p_device == nullptr ||
       (key_type != BTM_LE_KEY_PENC && key_type != BTM_LE_KEY_PID && key_type != BTM_LE_KEY_PCSRK &&
        key_type != BTM_LE_KEY_LENC && key_type != BTM_LE_KEY_LCSRK && key_type != BTM_LE_KEY_LID)) {
     log::warn("Wrong Type, or No Device record for bdaddr:{}, Type:0{}", bd_addr, key_type);
@@ -164,16 +190,16 @@ void BTM_SecAddBleKey(const RawAddress& bd_addr, tBTM_LE_KEY_VALUE* p_le_key,
 
   log::debug("Adding BLE key device:{} key_type:{}", bd_addr, key_type);
 
-  btm_sec_save_le_key(bd_addr, key_type, p_le_key, false);
+  btm_sec_save_le_key(bd_addr, key_type, key, false);
   // Only set peer irk. Local irk is always the same.
   if (key_type == BTM_LE_KEY_PID) {
-    btm_ble_resolving_list_load_dev(*p_dev_rec);
+    btm_ble_resolving_list_load_dev(*p_device);
   }
 }
 
 /*******************************************************************************
  *
- * Function         BTM_BleLoadLocalKeys
+ * Function         btm_ble_load_local_keys
  *
  * Description      Local local identity key, encryption root or sign counter.
  *
@@ -185,8 +211,8 @@ void BTM_SecAddBleKey(const RawAddress& bd_addr, tBTM_LE_KEY_VALUE* p_le_key,
  * Returns          non2.
  *
  ******************************************************************************/
-void BTM_BleLoadLocalKeys(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key) {
-  tBTM_SEC_DEVCB* p_devcb = &btm_sec_cb.devcb;
+void btm_ble_load_local_keys(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key) {
+  tBTM_SEC_DEVCB* p_devcb = &BtmSecurity::Get().devcb_;
   log::verbose("type:{}", key_type);
   if (p_key != NULL) {
     switch (key_type) {
@@ -206,13 +232,15 @@ void BTM_BleLoadLocalKeys(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key) {
 }
 
 /** Returns local device encryption root (ER) */
-const Octet16& BTM_GetDeviceEncRoot() { return btm_sec_cb.devcb.ble_encryption_key_value; }
+const Octet16& btm_get_device_enc_root() {
+  return BtmSecurity::Get().devcb_.ble_encryption_key_value;
+}
 
 /** Returns local device identity root (IR). */
-const Octet16& BTM_GetDeviceIDRoot() { return btm_sec_cb.devcb.id_keys.irk; }
+const Octet16& btm_get_device_id_root() { return BtmSecurity::Get().devcb_.id_keys.irk; }
 
 /** Return local device DHK. */
-const Octet16& BTM_GetDeviceDHK() { return btm_sec_cb.devcb.id_keys.dhk; }
+const Octet16& btm_get_device_dhk() { return BtmSecurity::Get().devcb_.id_keys.dhk; }
 
 /*******************************************************************************
  *
@@ -228,7 +256,7 @@ const Octet16& BTM_GetDeviceDHK() { return btm_sec_cb.devcb.id_keys.dhk; }
  * Returns          None
  *
  ******************************************************************************/
-void BTM_SecurityGrant(const RawAddress& bd_addr, tBTM_STATUS res) {
+void btm_security_grant(const RawAddress& bd_addr, tBTM_STATUS res) {
   const tSMP_STATUS res_smp =
           (res == tBTM_STATUS::BTM_SUCCESS) ? SMP_SUCCESS : SMP_REPEATED_ATTEMPTS;
   log::verbose("bd_addr:{}, res:{}", bd_addr, smp_status_text(res_smp));
@@ -252,10 +280,10 @@ void BTM_SecurityGrant(const RawAddress& bd_addr, tBTM_STATUS res) {
  *                  p_passkey    - pointer to array with the passkey
  *
  ******************************************************************************/
-void BTM_BlePasskeyReply(const RawAddress& bd_addr, tBTM_STATUS res, uint32_t passkey) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
+void btm_ble_passkey_reply(const RawAddress& bd_addr, tBTM_STATUS res, uint32_t passkey) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
   log::verbose("bd_addr:{}, res:{}", bd_addr, res);
-  if (p_dev_rec == nullptr) {
+  if (p_device == nullptr) {
     log::error("Unknown device:{}", bd_addr);
     return;
   }
@@ -266,7 +294,7 @@ void BTM_BlePasskeyReply(const RawAddress& bd_addr, tBTM_STATUS res, uint32_t pa
                  std::format("transport:{} authenticate_status:{}",
                              bt_transport_text(BT_TRANSPORT_LE), smp_status_text(res_smp)));
 
-  p_dev_rec->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
+  p_device->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
   SMP_PasskeyReply(bd_addr, res_smp, passkey);
 }
 
@@ -282,10 +310,10 @@ void BTM_BlePasskeyReply(const RawAddress& bd_addr, tBTM_STATUS res, uint32_t pa
  *                  res          - comparison result tBTM_STATUS::BTM_SUCCESS if success
  *
  ******************************************************************************/
-void BTM_BleConfirmReply(const RawAddress& bd_addr, tBTM_STATUS res) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
+void btm_ble_confirm_reply(const RawAddress& bd_addr, tBTM_STATUS res) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
   log::verbose("bd_addr:{}, res:{}", bd_addr, res);
-  if (p_dev_rec == nullptr) {
+  if (p_device == nullptr) {
     log::error("Unknown device:{}", bd_addr);
     return;
   }
@@ -296,7 +324,7 @@ void BTM_BleConfirmReply(const RawAddress& bd_addr, tBTM_STATUS res) {
                  std::format("transport:{} numeric_comparison_authenticate_status:{}",
                              bt_transport_text(BT_TRANSPORT_LE), smp_status_text(res_smp)));
 
-  p_dev_rec->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
+  p_device->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
   SMP_ConfirmReply(bd_addr, res_smp);
 }
 
@@ -315,9 +343,10 @@ void BTM_BleConfirmReply(const RawAddress& bd_addr, tBTM_STATUS res) {
  *                                "Security Manager TK Value".
  *
  ******************************************************************************/
-void BTM_BleOobDataReply(const RawAddress& bd_addr, tBTM_STATUS res, uint8_t len, uint8_t* p_data) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
-  if (p_dev_rec == nullptr) {
+void btm_ble_oob_data_reply(const RawAddress& bd_addr, tBTM_STATUS res, uint8_t len,
+                            uint8_t* p_data) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+  if (p_device == nullptr) {
     log::error("Unknown device:{}", bd_addr);
     return;
   }
@@ -327,7 +356,7 @@ void BTM_BleOobDataReply(const RawAddress& bd_addr, tBTM_STATUS res, uint8_t len
                  std::format("transport:{} authenticate_status:{}",
                              bt_transport_text(BT_TRANSPORT_LE), smp_status_text(res_smp)));
 
-  p_dev_rec->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
+  p_device->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
   SMP_OobDataReply(bd_addr, res_smp, len, p_data);
 }
 
@@ -344,9 +373,10 @@ void BTM_BleOobDataReply(const RawAddress& bd_addr, tBTM_STATUS res, uint8_t len
  *                  p_r         - pointer to Randomizer
  *
  ******************************************************************************/
-void BTM_BleSecureConnectionOobDataReply(const RawAddress& bd_addr, uint8_t* p_c, uint8_t* p_r) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
-  if (p_dev_rec == nullptr) {
+void btm_ble_secure_connection_oob_data_reply(const RawAddress& bd_addr, uint8_t* p_c,
+                                              uint8_t* p_r) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+  if (p_device == nullptr) {
     log::error("Unknown device:{}", bd_addr);
     return;
   }
@@ -354,15 +384,14 @@ void BTM_BleSecureConnectionOobDataReply(const RawAddress& bd_addr, uint8_t* p_c
   BTM_LogHistory(kBtmLogTag, bd_addr, "Oob data reply",
                  std::format("transport:{}", bt_transport_text(BT_TRANSPORT_LE)));
 
-  p_dev_rec->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
+  p_device->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
 
-  tSMP_SC_OOB_DATA oob;
-  memset(&oob, 0, sizeof(tSMP_SC_OOB_DATA));
+  tSMP_SC_OOB_DATA oob = {};
 
   oob.peer_oob_data.present = true;
-  memcpy(&oob.peer_oob_data.randomizer, p_r, OCTET16_LEN);
-  memcpy(&oob.peer_oob_data.commitment, p_c, OCTET16_LEN);
-  oob.peer_oob_data.addr_rcvd_from.type = p_dev_rec->ble.AddressType();
+  memcpy(oob.peer_oob_data.randomizer.data(), p_r, oob.peer_oob_data.randomizer.size());
+  memcpy(oob.peer_oob_data.commitment.data(), p_c, oob.peer_oob_data.commitment.size());
+  oob.peer_oob_data.addr_rcvd_from.type = p_device->ble.AddressType();
   oob.peer_oob_data.addr_rcvd_from.bda = bd_addr;
 
   SMP_SecureConnectionOobDataReply((uint8_t*)&oob);
@@ -376,22 +405,22 @@ void BTM_BleSecureConnectionOobDataReply(const RawAddress& bd_addr, uint8_t* p_c
  *                  and returns the appropriate action that needs to be
  *                  taken to achieve the required security.
  *
- * Parameter        is_originator - True if outgoing connection
+ * Parameter        outgoing: True if outgoing connection
  *                  bdaddr: remote device address
  *                  security_required: Security required for the service.
  *
  * Returns          The appropriate security action required.
  *
  ******************************************************************************/
-static tBTM_SEC_ACTION btm_ble_determine_security_act(bool is_originator, const RawAddress& bdaddr,
+static tBTM_SEC_ACTION btm_ble_determine_security_act(bool outgoing, const RawAddress& bdaddr,
                                                       uint16_t security_required) {
   tBTM_LE_AUTH_REQ auth_req = 0x00;
 
-  if (is_originator) {
+  if (outgoing) {
     if ((security_required & BTM_SEC_OUT_FLAGS) == 0 &&
         (security_required & BTM_SEC_OUT_MITM) == 0) {
       log::info("No security required for outgoing connection");
-      return BTM_SEC_OK;
+      return tBTM_SEC_ACTION::OK;
     }
 
     if (security_required & BTM_SEC_OUT_MITM) {
@@ -400,7 +429,7 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool is_originator, const 
   } else {
     if ((security_required & BTM_SEC_IN_FLAGS) == 0 && (security_required & BTM_SEC_IN_MITM) == 0) {
       log::verbose("No security required for incoming connection");
-      return BTM_SEC_OK;
+      return tBTM_SEC_ACTION::OK;
     }
 
     if (security_required & BTM_SEC_IN_MITM) {
@@ -413,35 +442,35 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool is_originator, const 
   log::verbose("bdaddr:{} auth_req:{:#x} ble_sec_act:{}", bdaddr, auth_req, ble_sec_act);
 
   if (ble_sec_act == BTM_BLE_SEC_REQ_ACT_DISCARD) {
-    return BTM_SEC_ENC_PENDING;
+    return tBTM_SEC_ACTION::ENC_PENDING;
   }
 
   if (ble_sec_act == BTM_BLE_SEC_REQ_ACT_NONE) {
-    return BTM_SEC_OK;
+    return tBTM_SEC_ACTION::OK;
   }
 
-  bool is_link_encrypted = BTM_IsEncrypted(bdaddr, BT_TRANSPORT_LE);
-  bool is_key_mitm = BTM_IsLinkKeyAuthed(bdaddr, BT_TRANSPORT_LE);
+  bool is_link_encrypted = get_security_client_interface().BTM_IsEncrypted(bdaddr, BT_TRANSPORT_LE);
+  bool is_key_mitm = btm_is_link_key_authed(bdaddr, BT_TRANSPORT_LE);
 
   if (auth_req & BTM_LE_AUTH_REQ_MITM) {
     if (!is_key_mitm) {
-      return BTM_SEC_ENCRYPT_MITM;
+      return tBTM_SEC_ACTION::ENCRYPT_MITM;
     } else {
       if (is_link_encrypted) {
-        return BTM_SEC_OK;
+        return tBTM_SEC_ACTION::OK;
       } else {
-        return BTM_SEC_ENCRYPT;
+        return tBTM_SEC_ACTION::ENCRYPT;
       }
     }
   } else {
     if (is_link_encrypted) {
-      return BTM_SEC_OK;
+      return tBTM_SEC_ACTION::OK;
     } else {
-      return BTM_SEC_ENCRYPT_NO_MITM;
+      return tBTM_SEC_ACTION::ENCRYPT_NO_MITM;
     }
   }
 
-  return BTM_SEC_OK;
+  return tBTM_SEC_ACTION::OK;
 }
 
 /*******************************************************************************
@@ -453,17 +482,17 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool is_originator, const 
  *
  * Parameter        bdaddr: remote device address.
  *                  psm : PSM of the LE COC service.
- *                  is_originator: true if outgoing connection.
+ *                  outgoing: true if outgoing connection.
  *                  p_callback : Pointer to the callback function.
  *                  p_ref_data : Pointer to be returned along with the callback.
  *
  * Returns          Returns  - tBTM_STATUS
  *
  ******************************************************************************/
-tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, bool is_originator,
+tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
                                     tBTM_SEC_CALLBACK* p_callback, void* p_ref_data) {
   /* Find the service record for the PSM */
-  tBTM_SEC_SERV_REC* p_serv_rec = btm_sec_cb.find_first_serv_rec(is_originator, psm);
+  tBTM_SEC_SERV_REC* p_serv_rec = BtmSecurity::Get().find_first_serv_rec(outgoing, psm);
 
   /* If there is no application registered with this PSM do not allow connection
    */
@@ -473,74 +502,61 @@ tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, boo
     return tBTM_STATUS::BTM_ILLEGAL_VALUE;
   }
 
-  bool is_encrypted = BTM_IsEncrypted(bd_addr, BT_TRANSPORT_LE);
-  bool is_link_key_authed = BTM_IsLinkKeyAuthed(bd_addr, BT_TRANSPORT_LE);
-  bool is_authenticated = BTM_IsAuthenticated(bd_addr, BT_TRANSPORT_LE);
-  bool is_bonded = BTM_IsBonded(bd_addr, BT_TRANSPORT_LE);
+  bool is_encrypted = get_security_client_interface().BTM_IsEncrypted(bd_addr, BT_TRANSPORT_LE);
+  bool is_bonded = get_security_client_interface().BTM_IsBonded(bd_addr, BT_TRANSPORT_LE);
 
-  if (!is_originator) {
-    if (!com::android::bluetooth::flags::donot_mandate_auth_along_with_encryption()) {
-      if ((p_serv_rec->security_flags & BTM_SEC_IN_ENCRYPT) && !is_encrypted) {
-        log::error("BTM_NOT_ENCRYPTED. service security_flags=0x{:x}", p_serv_rec->security_flags);
-        return tBTM_STATUS::BTM_NOT_ENCRYPTED;
-      } else if ((p_serv_rec->security_flags & BTM_SEC_IN_AUTHENTICATE) &&
-                 !(is_link_key_authed || is_authenticated)) {
-        log::error("tBTM_STATUS::BTM_NOT_AUTHENTICATED. service security_flags=0x{:x}",
-                   p_serv_rec->security_flags);
-        return tBTM_STATUS::BTM_NOT_AUTHENTICATED;
-      }
-    } else {
-      if ((p_serv_rec->security_flags & BTM_SEC_IN_ENCRYPT) && !is_encrypted) {
-        log::error("BTM_NOT_ENCRYPTED. service security_flags=0x{:x}", p_serv_rec->security_flags);
-        return tBTM_STATUS::BTM_NOT_ENCRYPTED;
-      } else if ((p_serv_rec->security_flags & BTM_SEC_IN_AUTHENTICATE) && !(is_bonded)) {
-        log::error("tBTM_STATUS::BTM_NOT_AUTHENTICATED. service security_flags=0x{:x}",
-                   p_serv_rec->security_flags);
-        return tBTM_STATUS::BTM_NOT_AUTHENTICATED;
-      }
+  if (!outgoing) {
+    if ((p_serv_rec->security_flags & BTM_SEC_IN_ENCRYPT) && !is_encrypted) {
+      log::error("BTM_NOT_ENCRYPTED. service security_flags=0x{:x}", p_serv_rec->security_flags);
+      return tBTM_STATUS::BTM_NOT_ENCRYPTED;
+    } else if ((p_serv_rec->security_flags & BTM_SEC_IN_AUTHENTICATE) && !(is_bonded)) {
+      log::error("tBTM_STATUS::BTM_NOT_AUTHENTICATED. service security_flags=0x{:x}",
+                 p_serv_rec->security_flags);
+      return tBTM_STATUS::BTM_NOT_AUTHENTICATED;
     }
     /* TODO: When security is required, then must check that the key size of our
        service is equal or smaller than the incoming connection key size. */
   }
 
   tBTM_SEC_ACTION sec_act =
-          btm_ble_determine_security_act(is_originator, bd_addr, p_serv_rec->security_flags);
+          btm_ble_determine_security_act(outgoing, bd_addr, p_serv_rec->security_flags);
 
   tBTM_BLE_SEC_ACT ble_sec_act = BTM_BLE_SEC_NONE;
 
   switch (sec_act) {
-    case BTM_SEC_OK:
+    case tBTM_SEC_ACTION::OK:
       log::debug("Security met");
       p_callback(bd_addr, BT_TRANSPORT_LE, p_ref_data, tBTM_STATUS::BTM_SUCCESS);
       break;
 
-    case BTM_SEC_ENCRYPT:
+    case tBTM_SEC_ACTION::ENCRYPT:
       log::debug("Encryption needs to be done");
       ble_sec_act = BTM_BLE_SEC_ENCRYPT;
       break;
 
-    case BTM_SEC_ENCRYPT_MITM:
+    case tBTM_SEC_ACTION::ENCRYPT_MITM:
       log::debug("Pairing with MITM needs to be done");
       ble_sec_act = BTM_BLE_SEC_ENCRYPT_MITM;
       break;
 
-    case BTM_SEC_ENCRYPT_NO_MITM:
+    case tBTM_SEC_ACTION::ENCRYPT_NO_MITM:
       log::debug("Pairing with No MITM needs to be done");
       ble_sec_act = BTM_BLE_SEC_ENCRYPT_NO_MITM;
       break;
 
-    case BTM_SEC_ENC_PENDING:
+    case tBTM_SEC_ACTION::ENC_PENDING:
       log::debug("Encryption pending");
       break;
   }
 
-  if (ble_sec_act == BTM_BLE_SEC_NONE && sec_act != BTM_SEC_ENC_PENDING) {
+  if (ble_sec_act == BTM_BLE_SEC_NONE && sec_act != tBTM_SEC_ACTION::ENC_PENDING) {
     return tBTM_STATUS::BTM_SUCCESS;
   }
 
   l2cble_update_sec_act(bd_addr, sec_act);
 
-  BTM_SetEncryption(bd_addr, BT_TRANSPORT_LE, p_callback, p_ref_data, ble_sec_act);
+  get_security_client_interface().BTM_SetEncryption(bd_addr, BT_TRANSPORT_LE, p_callback,
+                                                    p_ref_data, ble_sec_act);
 
   return tBTM_STATUS::BTM_SUCCESS;
 }
@@ -553,7 +569,7 @@ tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, boo
  * Returns         None
  *
  ******************************************************************************/
-void tBTM_SEC_REC::increment_sign_counter(bool local) {
+void BtmSecurityRecord::increment_sign_counter(bool local) {
   if (local) {
     ble_keys.local_counter++;
   } else {
@@ -575,13 +591,13 @@ void tBTM_SEC_REC::increment_sign_counter(bool local) {
  *
  ******************************************************************************/
 bool btm_ble_get_enc_key_type(const RawAddress& bd_addr, uint8_t* p_key_types) {
-  tBTM_SEC_DEV_REC* p_dev_rec;
+  const BtmDevice* p_device;
 
   log::verbose("bd_addr:{}", bd_addr);
 
-  p_dev_rec = btm_find_dev(bd_addr);
-  if (p_dev_rec != NULL) {
-    *p_key_types = p_dev_rec->sec_rec.ble_keys.key_type;
+  p_device = btm_find_dev(bd_addr);
+  if (p_device != NULL) {
+    *p_key_types = p_device->sec_rec.ble_keys.key_type;
     return true;
   }
   return false;
@@ -596,15 +612,15 @@ bool btm_ble_get_enc_key_type(const RawAddress& bd_addr, uint8_t* p_key_types) {
  * Returns          TRUE - if a valid DIV is available
  ******************************************************************************/
 bool btm_get_local_div(const RawAddress& bd_addr, uint16_t* p_div) {
-  tBTM_SEC_DEV_REC* p_dev_rec;
+  const BtmDevice* p_device;
   bool status = false;
 
   *p_div = 0;
-  p_dev_rec = btm_find_dev(bd_addr);
+  p_device = btm_find_dev(bd_addr);
 
-  if (p_dev_rec && p_dev_rec->sec_rec.ble_keys.div) {
+  if (p_device && p_device->sec_rec.ble_keys.div) {
     status = true;
-    *p_div = p_dev_rec->sec_rec.ble_keys.div;
+    *p_div = p_device->sec_rec.ble_keys.div;
   }
   log::verbose("status={} (1-OK) DIV=0x{:x}", status, *p_div);
   return status;
@@ -625,118 +641,125 @@ bool btm_get_local_div(const RawAddress& bd_addr, uint16_t* p_div) {
  *
  ******************************************************************************/
 void btm_sec_save_le_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
-                         tBTM_LE_KEY_VALUE* p_keys, bool pass_to_application) {
-  tBTM_SEC_DEV_REC* p_rec;
-
-  log::verbose("key_type=0x{:x} pass_to_application={}", key_type, pass_to_application);
-  /* Store the updated key in the device database */
-
-  if ((p_rec = btm_find_dev(bd_addr)) != NULL && (p_keys || key_type == BTM_LE_KEY_LID)) {
-    btm_ble_init_pseudo_addr(p_rec, bd_addr);
-
-    switch (key_type) {
-      case BTM_LE_KEY_PENC:
-        p_rec->sec_rec.ble_keys.pltk = p_keys->penc_key.ltk;
-        memcpy(p_rec->sec_rec.ble_keys.rand, p_keys->penc_key.rand, BT_OCTET8_LEN);
-        p_rec->sec_rec.ble_keys.sec_level = p_keys->penc_key.sec_level;
-        p_rec->sec_rec.ble_keys.ediv = p_keys->penc_key.ediv;
-        p_rec->sec_rec.ble_keys.key_size = p_keys->penc_key.key_size;
-        p_rec->sec_rec.ble_keys.key_type |= BTM_LE_KEY_PENC;
-        p_rec->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN;
-        if (p_keys->penc_key.sec_level == SMP_SEC_AUTHENTICATED) {
-          p_rec->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_AUTHED;
-        } else {
-          p_rec->sec_rec.sec_flags &= ~BTM_SEC_LE_LINK_KEY_AUTHED;
-        }
-        log::verbose("BTM_LE_KEY_PENC key_type=0x{:x} sec_flags=0x{:x} sec_leve=0x{:x}",
-                     p_rec->sec_rec.ble_keys.key_type, p_rec->sec_rec.sec_flags,
-                     p_rec->sec_rec.ble_keys.sec_level);
-        break;
-
-      case BTM_LE_KEY_PID:
-        p_rec->sec_rec.ble_keys.irk = p_keys->pid_key.irk;
-        p_rec->ble.identity_address_with_type.bda = p_keys->pid_key.identity_addr;
-        p_rec->ble.identity_address_with_type.type = p_keys->pid_key.identity_addr_type;
-        p_rec->sec_rec.ble_keys.key_type |= BTM_LE_KEY_PID;
-        log::verbose(
-                "BTM_LE_KEY_PID key_type=0x{:x} save peer IRK, change bd_addr={} "
-                "to id_addr={} id_addr_type=0x{:x}",
-                p_rec->sec_rec.ble_keys.key_type, p_rec->bd_addr, p_keys->pid_key.identity_addr,
-                p_keys->pid_key.identity_addr_type);
-        /* update device record address as identity address */
-        p_rec->bd_addr = p_keys->pid_key.identity_addr;
-        /* combine DUMO device security record if needed */
-        btm_consolidate_dev(p_rec);
-        break;
-
-      case BTM_LE_KEY_PCSRK:
-        p_rec->sec_rec.ble_keys.pcsrk = p_keys->pcsrk_key.csrk;
-        p_rec->sec_rec.ble_keys.srk_sec_level = p_keys->pcsrk_key.sec_level;
-        p_rec->sec_rec.ble_keys.counter = p_keys->pcsrk_key.counter;
-        p_rec->sec_rec.ble_keys.key_type |= BTM_LE_KEY_PCSRK;
-        p_rec->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN;
-
-        log::verbose(
-                "BTM_LE_KEY_PCSRK key_type=0x{:x} sec_flags=0x{:x} "
-                "sec_level=0x{:x} peer_counter={}",
-                p_rec->sec_rec.ble_keys.key_type, p_rec->sec_rec.sec_flags,
-                p_rec->sec_rec.ble_keys.srk_sec_level, p_rec->sec_rec.ble_keys.counter);
-        break;
-
-      case BTM_LE_KEY_LENC:
-        p_rec->sec_rec.ble_keys.lltk = p_keys->lenc_key.ltk;
-        p_rec->sec_rec.ble_keys.div = p_keys->lenc_key.div; /* update DIV */
-        p_rec->sec_rec.ble_keys.sec_level = p_keys->lenc_key.sec_level;
-        p_rec->sec_rec.ble_keys.key_size = p_keys->lenc_key.key_size;
-        p_rec->sec_rec.ble_keys.key_type |= BTM_LE_KEY_LENC;
-
-        log::verbose(
-                "BTM_LE_KEY_LENC key_type=0x{:x} DIV=0x{:x} key_size=0x{:x} "
-                "sec_level=0x{:x}",
-                p_rec->sec_rec.ble_keys.key_type, p_rec->sec_rec.ble_keys.div,
-                p_rec->sec_rec.ble_keys.key_size, p_rec->sec_rec.ble_keys.sec_level);
-        break;
-
-      case BTM_LE_KEY_LCSRK: /* local CSRK has been delivered */
-        p_rec->sec_rec.ble_keys.lcsrk = p_keys->lcsrk_key.csrk;
-        p_rec->sec_rec.ble_keys.div = p_keys->lcsrk_key.div; /* update DIV */
-        p_rec->sec_rec.ble_keys.local_csrk_sec_level = p_keys->lcsrk_key.sec_level;
-        p_rec->sec_rec.ble_keys.local_counter = p_keys->lcsrk_key.counter;
-        p_rec->sec_rec.ble_keys.key_type |= BTM_LE_KEY_LCSRK;
-        log::verbose(
-                "BTM_LE_KEY_LCSRK key_type=0x{:x} DIV=0x{:x} scrk_sec_level=0x{:x} "
-                "local_counter={}",
-                p_rec->sec_rec.ble_keys.key_type, p_rec->sec_rec.ble_keys.div,
-                p_rec->sec_rec.ble_keys.local_csrk_sec_level,
-                p_rec->sec_rec.ble_keys.local_counter);
-        break;
-
-      case BTM_LE_KEY_LID:
-        p_rec->sec_rec.ble_keys.key_type |= BTM_LE_KEY_LID;
-        break;
-      default:
-        log::warn("btm_sec_save_le_key (Bad key_type 0x{:02x})", key_type);
-        return;
-    }
-
-    log::verbose("BLE key type 0x{:x}, updated for BDA:{}", key_type, bd_addr);
-
-    /* Notify the application that one of the BLE keys has been updated
-       If link key is in progress, it will get sent later.*/
-    if (pass_to_application) {
-      tBTM_LE_EVT_DATA cb_data = {};
-      cb_data.key.p_key_value = p_keys;
-      cb_data.key.key_type = key_type;
-
-      BTM_BLE_SEC_CALLBACK(BTM_LE_KEY_EVT, bd_addr, &cb_data);
-    }
+                         const tBTM_LE_KEY_VALUE& key, bool pass_to_application) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+  if (p_device == nullptr) {
+    log::warn("Key type 0x{:x} for unknown device {}", key_type, bd_addr);
     return;
   }
 
-  log::warn("BLE key type 0x{:x}, called for Unknown BDA or type:{}", key_type, bd_addr);
+  btm_ble_init_pseudo_addr(p_device, bd_addr);
 
-  if (p_rec) {
-    log::verbose("sec_flags=0x{:x}", p_rec->sec_rec.sec_flags);
+  if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+    p_device->bond_loss_reason = std::nullopt;
+  }
+
+  switch (key_type) {
+    case BTM_LE_KEY_PENC:
+      p_device->sec_rec.ble_keys.pltk = key.penc_key.ltk;
+      p_device->sec_rec.ble_keys.rand = key.penc_key.rand;
+      p_device->sec_rec.ble_keys.sec_level = key.penc_key.sec_level;
+      p_device->sec_rec.ble_keys.ediv = key.penc_key.ediv;
+      p_device->sec_rec.ble_keys.key_size = key.penc_key.key_size;
+      p_device->sec_rec.ble_keys.key_type |= BTM_LE_KEY_PENC;
+      p_device->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN;
+      if (key.penc_key.sec_level == SMP_SEC_AUTHENTICATED) {
+        p_device->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_AUTHED;
+      } else {
+        p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_LINK_KEY_AUTHED;
+      }
+
+      if (key.pairing_algorithm != PairingAlgorithm::LE_LEGACY &&
+          key.pairing_algorithm != PairingAlgorithm::SC) {
+        log::error("Invalid pairing algorithm: {} for bd_addr: {}", key.pairing_algorithm, bd_addr);
+      }
+      p_device->sec_rec.ble_pairing_algorithm = key.pairing_algorithm;
+      log::verbose("BTM_LE_KEY_PENC key_type=0x{:x} sec_flags=0x{:x} sec_leve=0x{:x} for {}",
+                   p_device->sec_rec.ble_keys.key_type, p_device->sec_rec.sec_flags,
+                   p_device->sec_rec.ble_keys.sec_level, bd_addr);
+      break;
+
+    case BTM_LE_KEY_PID:
+      p_device->sec_rec.ble_keys.irk = key.pid_key.irk;
+      p_device->ble.identity_address_with_type.bda = key.pid_key.identity_addr;
+      p_device->ble.identity_address_with_type.type = key.pid_key.identity_addr_type;
+      p_device->sec_rec.ble_keys.key_type |= BTM_LE_KEY_PID;
+      log::verbose(
+              "BTM_LE_KEY_PID key_type=0x{:x} save peer IRK, change bd_addr={} "
+              "to id_addr={} id_addr_type=0x{:x}",
+              p_device->sec_rec.ble_keys.key_type, p_device->bd_addr, key.pid_key.identity_addr,
+              key.pid_key.identity_addr_type);
+      /* update device record address as identity address */
+      p_device->bd_addr = key.pid_key.identity_addr;
+      /* combine DUMO device security record if needed */
+      btm_consolidate_dev(p_device);
+      break;
+
+    case BTM_LE_KEY_PCSRK:
+      p_device->sec_rec.ble_keys.pcsrk = key.pcsrk_key.csrk;
+      p_device->sec_rec.ble_keys.srk_sec_level = key.pcsrk_key.sec_level;
+      p_device->sec_rec.ble_keys.counter = key.pcsrk_key.counter;
+      p_device->sec_rec.ble_keys.key_type |= BTM_LE_KEY_PCSRK;
+      p_device->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN;
+
+      log::verbose(
+              "BTM_LE_KEY_PCSRK key_type=0x{:x} sec_flags=0x{:x} "
+              "sec_level=0x{:x} peer_counter={} for {}",
+              p_device->sec_rec.ble_keys.key_type, p_device->sec_rec.sec_flags,
+              p_device->sec_rec.ble_keys.srk_sec_level, p_device->sec_rec.ble_keys.counter,
+              bd_addr);
+      break;
+
+    case BTM_LE_KEY_LENC:
+      p_device->sec_rec.ble_keys.lltk = key.lenc_key.ltk;
+      p_device->sec_rec.ble_keys.div = key.lenc_key.div; /* update DIV */
+      p_device->sec_rec.ble_keys.sec_level = key.lenc_key.sec_level;
+      p_device->sec_rec.ble_keys.key_size = key.lenc_key.key_size;
+      p_device->sec_rec.ble_keys.key_type |= BTM_LE_KEY_LENC;
+
+      if (key.pairing_algorithm != PairingAlgorithm::LE_LEGACY &&
+          key.pairing_algorithm != PairingAlgorithm::SC) {
+        log::error("Invalid pairing algorithm: {} for bd_addr: {}", key.pairing_algorithm, bd_addr);
+      }
+      p_device->sec_rec.ble_pairing_algorithm = key.pairing_algorithm;
+
+      log::verbose(
+              "BTM_LE_KEY_LENC key_type=0x{:x} DIV=0x{:x} key_size=0x{:x} sec_level=0x{:x} for {}",
+              p_device->sec_rec.ble_keys.key_type, p_device->sec_rec.ble_keys.div,
+              p_device->sec_rec.ble_keys.key_size, p_device->sec_rec.ble_keys.sec_level, bd_addr);
+      break;
+
+    case BTM_LE_KEY_LCSRK: /* local CSRK has been delivered */
+      p_device->sec_rec.ble_keys.lcsrk = key.lcsrk_key.csrk;
+      p_device->sec_rec.ble_keys.div = key.lcsrk_key.div; /* update DIV */
+      p_device->sec_rec.ble_keys.local_csrk_sec_level = key.lcsrk_key.sec_level;
+      p_device->sec_rec.ble_keys.local_counter = key.lcsrk_key.counter;
+      p_device->sec_rec.ble_keys.key_type |= BTM_LE_KEY_LCSRK;
+      log::verbose(
+              "BTM_LE_KEY_LCSRK key_type=0x{:x} DIV=0x{:x} scrk_sec_level=0x{:x} "
+              "local_counter={} for {}",
+              p_device->sec_rec.ble_keys.key_type, p_device->sec_rec.ble_keys.div,
+              p_device->sec_rec.ble_keys.local_csrk_sec_level,
+              p_device->sec_rec.ble_keys.local_counter, bd_addr);
+      break;
+
+    case BTM_LE_KEY_LID:
+      p_device->sec_rec.ble_keys.key_type |= BTM_LE_KEY_LID;
+      log::verbose("BTM_LE_KEY_LID for {}", bd_addr);
+      break;
+    default:
+      log::warn("Unknown key type 0x{:02x} for {}", key_type, bd_addr);
+      return;
+  }
+
+  /* Notify the application that one of the BLE keys has been updated.
+     If link key is in progress, it will get sent later.*/
+  if (pass_to_application) {
+    tBTM_LE_EVT_DATA cb_data = {};
+    cb_data.key.p_key_value = &key;
+    cb_data.key.key_type = key_type;
+
+    BTM_BLE_SEC_CALLBACK(BTM_LE_KEY_EVT, bd_addr, &cb_data);
   }
 }
 
@@ -750,19 +773,19 @@ void btm_sec_save_le_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
  *
  ******************************************************************************/
 void btm_ble_update_sec_key_size(const RawAddress& bd_addr, uint8_t enc_key_size) {
-  tBTM_SEC_DEV_REC* p_rec;
+  BtmDevice* p_device;
 
   log::verbose("bd_addr:{}, enc_key_size={}", bd_addr, enc_key_size);
 
-  p_rec = btm_find_dev(bd_addr);
-  if (p_rec != NULL) {
-    p_rec->sec_rec.enc_key_size = enc_key_size;
+  p_device = btm_get_dev(bd_addr);
+  if (p_device != NULL) {
+    p_device->sec_rec.le_enc_key_size = enc_key_size;
   }
 }
 
 /*******************************************************************************
  *
- * Function         btm_ble_read_sec_key_size
+ * Function         BTM_BleReadSecKeySize
  *
  * Description      update the current link encryption key size
  *
@@ -770,11 +793,10 @@ void btm_ble_update_sec_key_size(const RawAddress& bd_addr, uint8_t enc_key_size
  *
  ******************************************************************************/
 uint8_t btm_ble_read_sec_key_size(const RawAddress& bd_addr) {
-  tBTM_SEC_DEV_REC* p_rec;
+  const BtmDevice* p_device = btm_find_dev(bd_addr);
 
-  p_rec = btm_find_dev(bd_addr);
-  if (p_rec != NULL) {
-    return p_rec->sec_rec.enc_key_size;
+  if (p_device != NULL) {
+    return p_device->sec_rec.le_enc_key_size;
   } else {
     return 0;
   }
@@ -790,15 +812,15 @@ uint8_t btm_ble_read_sec_key_size(const RawAddress& bd_addr) {
  *
  ******************************************************************************/
 tBTM_BLE_SEC_REQ_ACT btm_ble_link_sec_check(const RawAddress& bd_addr, tBTM_LE_AUTH_REQ auth_req) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
-  if (p_dev_rec == nullptr) {
+  const BtmDevice* p_device = btm_find_dev(bd_addr);
+  if (p_device == nullptr) {
     log::error("Unknown device {}", bd_addr);
     return BTM_BLE_SEC_REQ_ACT_NONE;
   }
 
   // Discard the security request if the link is encrypting or authenticating.
-  if (p_dev_rec->sec_rec.is_security_state_encrypting() ||
-      p_dev_rec->sec_rec.le_link == tSECURITY_STATE::AUTHENTICATING) {
+  if (p_device->sec_rec.is_security_state_encrypting() ||
+      p_device->sec_rec.le_link == tSECURITY_STATE::AUTHENTICATING) {
     log::warn(
             "Discarding security request while central is encrypting the link, bd_addr={}, "
             "auth_req=0x{:x}",
@@ -812,14 +834,14 @@ tBTM_BLE_SEC_REQ_ACT btm_ble_link_sec_check(const RawAddress& bd_addr, tBTM_LE_A
 
   // Get the current security level of the link
   uint8_t cur_sec_level = SMP_SEC_NONE;
-  if (p_dev_rec->sec_rec.is_le_device_encrypted()) {
-    if (p_dev_rec->sec_rec.is_le_device_authenticated()) {
+  if (p_device->sec_rec.is_le_device_encrypted()) {
+    if (p_device->sec_rec.is_le_device_authenticated()) {
       cur_sec_level = SMP_SEC_AUTHENTICATED;
     } else {
       cur_sec_level = SMP_SEC_UNAUTHENTICATE;
     }
-  } else if (p_dev_rec->sec_rec.ble_keys.key_type & BTM_LE_KEY_PENC) {  // Bonded
-    cur_sec_level = p_dev_rec->sec_rec.ble_keys.sec_level;
+  } else if (p_device->sec_rec.ble_keys.key_type & BTM_LE_KEY_PENC) {  // Bonded
+    cur_sec_level = p_device->sec_rec.ble_keys.sec_level;
   } else {
     cur_sec_level = SMP_SEC_NONE;
   }
@@ -849,22 +871,22 @@ tBTM_BLE_SEC_REQ_ACT btm_ble_link_sec_check(const RawAddress& bd_addr, tBTM_LE_A
 tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT sec_act,
                                    uint8_t link_role) {
   tBTM_STATUS cmd = tBTM_STATUS::BTM_NO_RESOURCES;
-  tBTM_SEC_DEV_REC* p_rec = btm_find_dev(bd_addr);
+  BtmDevice* p_device = btm_get_dev(bd_addr);
 
-  if (p_rec == NULL) {
+  if (p_device == NULL) {
     log::warn("NULL device record!! sec_act=0x{:x}", sec_act);
     return tBTM_STATUS::BTM_WRONG_MODE;
   }
 
-  log::verbose("sec_act=0x{:x} role_central={}", sec_act, p_rec->role_central);
+  log::verbose("sec_act=0x{:x} role_central={}", sec_act, p_device->role_central);
 
   if (sec_act == BTM_BLE_SEC_ENCRYPT_MITM) {
-    p_rec->sec_rec.security_required |= BTM_SEC_IN_MITM;
+    p_device->sec_rec.security_required |= BTM_SEC_IN_MITM;
   }
 
   switch (sec_act) {
     case BTM_BLE_SEC_ENCRYPT:
-      if (p_rec->sec_rec.is_le_device_encrypted()) {
+      if (p_device->sec_rec.is_le_device_encrypted()) {
         return tBTM_STATUS::BTM_SUCCESS;
       }
 
@@ -895,9 +917,13 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
         }
       }
 
-      if (SMP_Pair(bd_addr) == SMP_STARTED) {
+      tSMP_STATUS status = com_android_bluetooth_flags_separate_smp_encryption_request() &&
+                                           link_role == HCI_ROLE_PERIPHERAL
+                                   ? SMP_EncryptRequest(bd_addr)
+                                   : SMP_Pair(bd_addr);
+      if (status == SMP_STARTED) {
         cmd = tBTM_STATUS::BTM_CMD_STARTED;
-        p_rec->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
+        p_device->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
       }
       break;
     }
@@ -919,67 +945,90 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
  * Returns          void
  *
  ******************************************************************************/
-void btm_ble_ltk_request(uint16_t handle, BT_OCTET8 rand, uint16_t ediv) {
-  tBTM_SEC_CB* p_cb = &btm_sec_cb;
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev_by_handle(handle);
+void btm_ble_ltk_request(uint16_t handle, Octet8 rand, uint16_t ediv) {
+  const BtmDevice* p_device = btm_find_dev_by_handle(handle);
 
-  p_cb->ediv = ediv;
-  memcpy(p_cb->enc_rand, rand, BT_OCTET8_LEN);
+  BtmSecurity::Get().ediv_ = ediv;
+  BtmSecurity::Get().enc_rand_ = rand;
 
-  if (p_dev_rec == NULL) {
+  if (p_device == NULL) {
     log::warn("No device found for handle 0x{:x}", handle);
     return;
-  } else if (smp_proc_ltk_request(p_dev_rec->bd_addr)) {
-    log::warn("Failed to process LTK request for device {}, handle {}", p_dev_rec->bd_addr, handle);
+  } else if (smp_proc_ltk_request(p_device->bd_addr)) {
+    log::warn("Failed to process LTK request for device {}, handle {}", p_device->bd_addr, handle);
     return;
   }
 
   log::verbose("handle 0x{:x}", handle);
-  btm_ble_ltk_request_reply(p_dev_rec->bd_addr, false, Octet16{0});
+  btm_ble_ltk_request_reply(p_device->bd_addr, false, Octet16{0});
+}
+
+/*******************************************************************************
+ *
+ * Function         btm_send_start_encryption_command_helper
+ *
+ * Description      This function helps to send LE_START_ENCRYPTION command and decide v1 or v2
+ * should be used.
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void btm_send_start_encryption_command_helper(uint16_t handle, Octet8 rand, uint16_t ediv,
+                                              Octet16 ltk) {
+  if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+      bluetooth::shim::GetController()->IsSupported(
+              bluetooth::hci::OpCode::LE_START_ENCRYPTION_V2)) {
+    bluetooth::shim::GetHciLayer()->EnqueueCommand(
+            bluetooth::hci::LeStartEncryptionV2Builder::Create(
+                    handle, rand, ediv, ltk, kDefaultHdtMicLength, kDefaultEncryptionType),
+            get_main_thread()->BindOnce(
+                    bluetooth::hci::check_status<bluetooth::hci::LeStartEncryptionV2StatusView>));
+  } else {
+    btsnd_hcic_ble_start_enc(handle, rand, ediv, ltk);
+  }
 }
 
 /** This function is called to start LE encryption.
  * Returns tBTM_STATUS::BTM_SUCCESS if encryption was started successfully
  */
 tBTM_STATUS btm_ble_start_encrypt(const RawAddress& bda, bool use_stk, Octet16* p_stk) {
-  tBTM_SEC_CB* p_cb = &btm_sec_cb;
-  tBTM_SEC_DEV_REC* p_rec = btm_find_dev(bda);
-  BT_OCTET8 dummy_rand = {0};
+  BtmDevice* p_device = btm_get_dev(bda);
+  Octet8 dummy_rand = {0};
 
   log::verbose("bd_addr:{}, use_stk:{}", bda, use_stk);
 
-  if (!p_rec) {
+  if (!p_device) {
     log::error("Link is not active, can not encrypt!");
     return tBTM_STATUS::BTM_WRONG_MODE;
   }
 
-  if (p_rec->sec_rec.is_security_state_le_encrypting()) {
+  if (p_device->sec_rec.is_security_state_le_encrypting()) {
     log::warn("LE link encryption is active, Busy!");
     return tBTM_STATUS::BTM_BUSY;
   }
 
   // Some controllers may not like encrypting both transports at the same time
-  bool allow_le_enc_with_bredr =
-          android::sysprop::bluetooth::Ble::allow_enc_with_bredr().value_or(false);
-  if (!allow_le_enc_with_bredr && p_rec->sec_rec.is_security_state_bredr_encrypting()) {
+  bool allow_le_enc_with_bredr = android::sysprop::bluetooth::Ble::allow_enc_with_bredr();
+  if (!allow_le_enc_with_bredr && p_device->sec_rec.is_security_state_bredr_encrypting()) {
     log::warn("BR/EDR link encryption is active, Busy!");
     return tBTM_STATUS::BTM_BUSY;
   }
 
-  p_cb->enc_handle = p_rec->ble_hci_handle;
+  BtmSecurity::Get().enc_handle_ = p_device->ble_hci_handle;
 
   if (use_stk) {
-    btsnd_hcic_ble_start_enc(p_rec->ble_hci_handle, dummy_rand, 0, *p_stk);
-  } else if (p_rec->sec_rec.ble_keys.key_type & BTM_LE_KEY_PENC) {
-    btsnd_hcic_ble_start_enc(p_rec->ble_hci_handle, p_rec->sec_rec.ble_keys.rand,
-                             p_rec->sec_rec.ble_keys.ediv, p_rec->sec_rec.ble_keys.pltk);
+    btm_send_start_encryption_command_helper(p_device->ble_hci_handle, dummy_rand, 0, *p_stk);
+  } else if (p_device->sec_rec.ble_keys.key_type & BTM_LE_KEY_PENC) {
+    btm_send_start_encryption_command_helper(
+            p_device->ble_hci_handle, p_device->sec_rec.ble_keys.rand,
+            p_device->sec_rec.ble_keys.ediv, p_device->sec_rec.ble_keys.pltk);
   } else {
     log::error("No key available to encrypt the link");
     return tBTM_STATUS::BTM_ERR_KEY_MISSING;
   }
 
-  if (p_rec->sec_rec.le_link == tSECURITY_STATE::IDLE) {
-    p_rec->sec_rec.le_link = tSECURITY_STATE::ENCRYPTING;
+  if (p_device->sec_rec.le_link == tSECURITY_STATE::IDLE) {
+    p_device->sec_rec.le_link = tSECURITY_STATE::ENCRYPTING;
   }
 
   return tBTM_STATUS::BTM_CMD_STARTED;
@@ -1028,52 +1077,52 @@ static void btm_ble_notify_enc_cmpl(const RawAddress& bd_addr, bool encr_enable)
  *
  ******************************************************************************/
 void btm_ble_link_encrypted(const RawAddress& bd_addr, uint8_t encr_enable) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
+  BtmDevice* p_device = btm_get_dev(bd_addr);
   bool enc_cback;
 
   log::verbose("bd_addr:{}, encr_enable={}", bd_addr, encr_enable);
 
-  if (!p_dev_rec) {
+  if (!p_device) {
     log::warn("No Device Found!");
     return;
   }
 
-  enc_cback = p_dev_rec->sec_rec.is_security_state_le_encrypting();
+  enc_cback = p_device->sec_rec.is_security_state_le_encrypting();
 
   smp_link_encrypted(bd_addr, encr_enable);
 
-  log::verbose("p_dev_rec->sec_rec.sec_flags=0x{:x}", p_dev_rec->sec_rec.sec_flags);
+  log::verbose("p_device->sec_rec.sec_flags=0x{:x}", p_device->sec_rec.sec_flags);
 
-  if (encr_enable && p_dev_rec->sec_rec.enc_key_size == 0) {
-    p_dev_rec->sec_rec.enc_key_size = p_dev_rec->sec_rec.ble_keys.key_size;
+  if (encr_enable && p_device->sec_rec.le_enc_key_size == 0) {
+    p_device->sec_rec.le_enc_key_size = p_device->sec_rec.ble_keys.key_size;
   }
 
-  p_dev_rec->sec_rec.le_link = tSECURITY_STATE::IDLE;
-  if (p_dev_rec->sec_rec.p_callback && enc_cback) {
+  p_device->sec_rec.le_link = tSECURITY_STATE::IDLE;
+  if (p_device->sec_rec.p_callback && enc_cback) {
     if (encr_enable) {
-      btm_sec_dev_rec_cback_event(p_dev_rec, tBTM_STATUS::BTM_SUCCESS, true);
-    } else if (p_dev_rec->role_central && (p_dev_rec->sec_rec.sec_status == HCI_ERR_KEY_MISSING)) {
+      btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_SUCCESS, true);
+    } else if (p_device->role_central && (p_device->sec_rec.sec_status == HCI_ERR_KEY_MISSING)) {
       /* LTK missing on peripheral */
-      btm_sec_dev_rec_cback_event(p_dev_rec, tBTM_STATUS::BTM_ERR_KEY_MISSING, true);
-    } else if (!(p_dev_rec->sec_rec.sec_flags & BTM_SEC_LE_LINK_KEY_KNOWN)) {
-      btm_sec_dev_rec_cback_event(p_dev_rec, tBTM_STATUS::BTM_FAILED_ON_SECURITY, true);
-    } else if (p_dev_rec->role_central) {
-      btm_sec_dev_rec_cback_event(p_dev_rec, tBTM_STATUS::BTM_ERR_PROCESSING, true);
+      btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_ERR_KEY_MISSING, true);
+    } else if (!(p_device->sec_rec.sec_flags & BTM_SEC_LE_LINK_KEY_KNOWN)) {
+      btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_FAILED_ON_SECURITY, true);
+    } else if (p_device->role_central) {
+      btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_ERR_PROCESSING, true);
     }
   }
 
   BD_NAME remote_name = {};
   /* to notify GATT to send data if any request is pending,
   or if IOP matched, delay notifying until SMP_CMPLT_EVT */
-  if (BTM_GetRemoteDeviceName(p_dev_rec->ble.pseudo_addr, remote_name) &&
+  if (BTM_GetRemoteDeviceName(p_device->ble.pseudo_addr, remote_name) &&
       interop_match_name(INTEROP_SUSPEND_ATT_TRAFFIC_DURING_PAIRING, (const char*)remote_name) &&
-      (btm_sec_cb.pairing_flags & BTM_PAIR_FLAGS_LE_ACTIVE) &&
-      btm_sec_cb.link_spec.addrt.bda == p_dev_rec->ble.pseudo_addr) {
+      (BtmSecurity::Get().pairing_flags_ & BTM_PAIR_FLAGS_LE_ACTIVE) &&
+      BtmSecurity::Get().link_spec_.addrt.bda == p_device->ble.pseudo_addr) {
     log::info(
             "INTEROP_DELAY_ATT_TRAFFIC_DURING_PAIRING: Waiting for bonding to "
             "complete to notify enc complete");
   } else {
-    btm_ble_notify_enc_cmpl(p_dev_rec->ble.pseudo_addr, encr_enable);
+    btm_ble_notify_enc_cmpl(p_device->ble.pseudo_addr, encr_enable);
   }
 }
 
@@ -1089,33 +1138,32 @@ void btm_ble_link_encrypted(const RawAddress& bd_addr, uint8_t encr_enable) {
  *
  ******************************************************************************/
 void btm_ble_ltk_request_reply(const RawAddress& bda, bool use_stk, const Octet16& stk) {
-  tBTM_SEC_DEV_REC* p_rec = btm_find_dev(bda);
-  tBTM_SEC_CB* p_cb = &btm_sec_cb;
+  const BtmDevice* p_device = btm_find_dev(bda);
 
   log::debug("bd_addr:{},use_stk:{}", bda, use_stk);
 
-  if (p_rec == NULL) {
+  if (p_device == NULL) {
     log::error("unknown device");
     return;
   }
 
-  p_cb->enc_handle = p_rec->ble_hci_handle;
-  p_cb->key_size = p_rec->sec_rec.ble_keys.key_size;
+  BtmSecurity::Get().enc_handle_ = p_device->ble_hci_handle;
+  BtmSecurity::Get().key_size_ = p_device->sec_rec.ble_keys.key_size;
 
-  log::error("key size={}", p_rec->sec_rec.ble_keys.key_size);
+  log::error("key size={}", p_device->sec_rec.ble_keys.key_size);
   if (use_stk) {
-    btsnd_hcic_ble_ltk_req_reply(btm_sec_cb.enc_handle, stk);
+    btsnd_hcic_ble_ltk_req_reply(BtmSecurity::Get().enc_handle_, stk);
     return;
   }
   /* calculate LTK using peer device  */
-  if (p_rec->sec_rec.ble_keys.key_type & BTM_LE_KEY_LENC) {
-    btsnd_hcic_ble_ltk_req_reply(btm_sec_cb.enc_handle, p_rec->sec_rec.ble_keys.lltk);
+  if (p_device->sec_rec.ble_keys.key_type & BTM_LE_KEY_LENC) {
+    btsnd_hcic_ble_ltk_req_reply(BtmSecurity::Get().enc_handle_, p_device->sec_rec.ble_keys.lltk);
     return;
   }
 
-  p_rec = btm_find_dev_with_lenc(bda);
-  if (!p_rec) {
-    btsnd_hcic_ble_ltk_req_neg_reply(btm_sec_cb.enc_handle);
+  p_device = btm_find_dev_with_lenc(bda);
+  if (!p_device) {
+    btsnd_hcic_ble_ltk_req_neg_reply(BtmSecurity::Get().enc_handle_);
     return;
   }
 
@@ -1126,24 +1174,24 @@ void btm_ble_ltk_request_reply(const RawAddress& bda, bool use_stk, const Octet1
    * end up here. We will eventually consolidate both entries, this is to avoid
    * race conditions. */
 
-  log::assert_that(p_rec->sec_rec.ble_keys.key_type & BTM_LE_KEY_LENC,
+  log::assert_that(p_device->sec_rec.ble_keys.key_type & BTM_LE_KEY_LENC,
                    "local encryption key not present");
-  p_cb->key_size = p_rec->sec_rec.ble_keys.key_size;
-  btsnd_hcic_ble_ltk_req_reply(btm_sec_cb.enc_handle, p_rec->sec_rec.ble_keys.lltk);
+  BtmSecurity::Get().key_size_ = p_device->sec_rec.ble_keys.key_size;
+  btsnd_hcic_ble_ltk_req_reply(BtmSecurity::Get().enc_handle_, p_device->sec_rec.ble_keys.lltk);
 }
 
-static void btm_ble_get_auth_req(const tBTM_SEC_DEV_REC* p_dev_rec, tBTM_LE_AUTH_REQ* p_auth_req) {
+static void btm_ble_get_auth_req(const BtmDevice* p_device, tBTM_LE_AUTH_REQ* p_auth_req) {
   // If the device is bonded and we are trying to encrypt the link with it as a
   // peripheral, then we need to ensure that the authentication requirements
   // match what was agreed upon during bonding.
-  if (btm_sec_cb.link_spec.addrt.bda != p_dev_rec->bd_addr &&
-      btm_sec_cb.link_spec.addrt.bda != p_dev_rec->ble.pseudo_addr) {  // Not pairing
-    if (!p_dev_rec->role_central && p_dev_rec->sec_rec.is_le_link_key_known() &&
-        p_dev_rec->sec_rec.ble_keys.key_type != BTM_LE_KEY_NONE &&
-        p_dev_rec->sec_rec.le_link == tSECURITY_STATE::AUTHENTICATING) {
+  if (BtmSecurity::Get().link_spec_.addrt.bda != p_device->bd_addr &&
+      BtmSecurity::Get().link_spec_.addrt.bda != p_device->ble.pseudo_addr) {  // Not pairing
+    if (!p_device->role_central && p_device->sec_rec.is_le_link_key_known() &&
+        p_device->sec_rec.ble_keys.key_type != BTM_LE_KEY_NONE &&
+        p_device->sec_rec.le_link == tSECURITY_STATE::AUTHENTICATING) {
       // Trying to encrypt the link with already bonded device in peripheral role
-      if ((p_dev_rec->sec_rec.security_required & BTM_SEC_IN_MITM) ||
-          p_dev_rec->sec_rec.ble_keys.sec_level == SMP_SEC_AUTHENTICATED) {
+      if ((p_device->sec_rec.security_required & BTM_SEC_IN_MITM) ||
+          p_device->sec_rec.ble_keys.sec_level == SMP_SEC_AUTHENTICATED) {
         // Authentication required or existing bond record was authenticated
         *p_auth_req |= BTM_LE_AUTH_REQ_MITM;
       } else {
@@ -1151,8 +1199,11 @@ static void btm_ble_get_auth_req(const tBTM_SEC_DEV_REC* p_dev_rec, tBTM_LE_AUTH
         *p_auth_req &= ~BTM_LE_AUTH_REQ_MITM;
       }
 
-      // Request Secure Connections only if the remote device claim support earlier
-      if (p_dev_rec->SupportsSecureConnections()) {
+      // Request Secure Connections only if the remote device is paired using SC
+      bool add_sc_only = com_android_bluetooth_flags_use_pairing_algo_for_sc()
+                                 ? (p_device->sec_rec.ble_pairing_algorithm == PairingAlgorithm::SC)
+                                 : p_device->SupportsSecureConnections();
+      if (add_sc_only) {
         *p_auth_req |= BTM_LE_AUTH_REQ_SC_ONLY;
       } else {
         *p_auth_req &= ~BTM_LE_AUTH_REQ_SC_ONLY;
@@ -1162,7 +1213,7 @@ static void btm_ble_get_auth_req(const tBTM_SEC_DEV_REC* p_dev_rec, tBTM_LE_AUTH
   }
 
   /* Authentication requested? */
-  if (p_dev_rec->sec_rec.security_required & BTM_SEC_IN_MITM) {
+  if (p_device->sec_rec.security_required & BTM_SEC_IN_MITM) {
     *p_auth_req |= BTM_LE_AUTH_REQ_MITM;
   }
 }
@@ -1177,16 +1228,13 @@ static void btm_ble_get_auth_req(const tBTM_SEC_DEV_REC* p_dev_rec, tBTM_LE_AUTH
  * Returns          void
  *
  ******************************************************************************/
-static tBTM_STATUS btm_ble_io_capabilities_req(tBTM_SEC_DEV_REC* p_dev_rec,
-                                               tBTM_LE_IO_REQ* p_data) {
-  log::verbose("p_dev_rec->bd_addr:{}", p_dev_rec->bd_addr);
-  if (btm_sec_cb.api.p_le_callback) {
-    tBTM_STATUS status = (*btm_sec_cb.api.p_le_callback)(BTM_LE_IO_REQ_EVT, p_dev_rec->bd_addr,
-                                                         (tBTM_LE_EVT_DATA*)p_data);
-    if (status != tBTM_STATUS::BTM_SUCCESS) {
-      log::warn("Security callback failed {} for {}", btm_status_text(status), p_dev_rec->bd_addr);
-      return status;
-    }
+static tBTM_STATUS btm_ble_io_capabilities_req(BtmDevice* p_device, tBTM_LE_IO_REQ* p_data) {
+  log::verbose("p_device->bd_addr:{}", p_device->bd_addr);
+  tBTM_STATUS status = BtmSecurity::Get().app_->le_callback(BTM_LE_IO_REQ_EVT, p_device->bd_addr,
+                                                              (tBTM_LE_EVT_DATA*)p_data);
+  if (status != tBTM_STATUS::BTM_SUCCESS) {
+    log::warn("Security callback failed {} for {}", btm_status_text(status), p_device->bd_addr);
+    return status;
   }
 
   if (BTM_OOB_UNKNOWN == p_data->oob_data) {
@@ -1194,12 +1242,12 @@ static tBTM_STATUS btm_ble_io_capabilities_req(tBTM_SEC_DEV_REC* p_dev_rec,
   }
 
   p_data->auth_req &= BTM_LE_AUTH_REQ_MASK;
-  log::verbose("1:p_dev_rec->sec_rec.security_required={}, auth_req:{}",
-               p_dev_rec->sec_rec.security_required, p_data->auth_req);
+  log::verbose("1:p_device->sec_rec.security_required={}, auth_req:{}",
+               p_device->sec_rec.security_required, p_data->auth_req);
   log::verbose("2:i_keys=0x{:x} r_keys=0x{:x} (bit 0-LTK 1-IRK 2-CSRK)", p_data->init_keys,
                p_data->resp_keys);
 
-  btm_ble_get_auth_req(p_dev_rec, &p_data->auth_req);
+  btm_ble_get_auth_req(p_device, &p_data->auth_req);
 
   if (!(p_data->auth_req & SMP_AUTH_BOND)) {
     log::verbose("Non bonding: No keys should be exchanged");
@@ -1213,7 +1261,7 @@ static tBTM_STATUS btm_ble_io_capabilities_req(tBTM_SEC_DEV_REC* p_dev_rec,
   log::verbose("5:p_data->io_cap={} auth_req:{}", p_data->io_cap, p_data->auth_req);
 
   /* remove MITM protection requirement if IO cap does not allow it */
-  if ((p_data->io_cap == BTM_IO_CAP_NONE) && p_data->oob_data == SMP_OOB_NONE) {
+  if (p_data->io_cap == BtIoCap::NO_INPUT_NO_OUTPUT && p_data->oob_data == SMP_OOB_NONE) {
     p_data->auth_req &= ~BTM_LE_AUTH_REQ_MITM;
   }
 
@@ -1243,11 +1291,11 @@ static tBTM_STATUS btm_ble_io_capabilities_req(tBTM_SEC_DEV_REC* p_dev_rec,
  * Returns          void
  *
  ******************************************************************************/
-static tBTM_STATUS btm_ble_br_keys_req(tBTM_SEC_DEV_REC* p_dev_rec, tBTM_LE_IO_REQ* p_data) {
+static tBTM_STATUS btm_ble_br_keys_req(BtmDevice* p_device, tBTM_LE_IO_REQ* p_data) {
   tBTM_STATUS callback_rc = tBTM_STATUS::BTM_SUCCESS;
-  log::verbose("p_dev_rec->bd_addr:{}", p_dev_rec->bd_addr);
+  log::verbose("p_device->bd_addr:{}", p_device->bd_addr);
   *p_data = tBTM_LE_IO_REQ{
-          .io_cap = BTM_IO_CAP_UNKNOWN,
+          .io_cap = BtIoCap::IO_CAP_UNKNOWN,
           .oob_data = false,
           .auth_req = BTM_LE_AUTH_REQ_SC_MITM_BOND,
           .max_key_size = BTM_BLE_MAX_KEY_SIZE,
@@ -1255,7 +1303,7 @@ static tBTM_STATUS btm_ble_br_keys_req(tBTM_SEC_DEV_REC* p_dev_rec, tBTM_LE_IO_R
           .resp_keys = SMP_BR_SEC_DEFAULT_KEY,
   };
 
-  if (osi_property_get_bool(kPropertyCtkdDisableCsrkDistribution, false)) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropertyCtkdDisableCsrkDistribution, false)) {
     p_data->init_keys &= (~SMP_SEC_KEY_TYPE_CSRK);
     p_data->resp_keys &= (~SMP_SEC_KEY_TYPE_CSRK);
   }
@@ -1273,30 +1321,29 @@ static tBTM_STATUS btm_ble_br_keys_req(tBTM_SEC_DEV_REC* p_dev_rec, tBTM_LE_IO_R
  *
  ******************************************************************************/
 void btm_ble_connected(const RawAddress& bda, uint16_t handle, uint8_t /* enc_mode */, uint8_t role,
-                       tBLE_ADDR_TYPE addr_type, bool addr_matched,
-                       bool can_read_discoverable_characteristics) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_or_alloc_dev(bda);
+                       tBLE_ADDR_TYPE addr_type, bool can_read_discoverable_characteristics) {
+  BtmDevice* p_device = btm_find_or_alloc_dev(bda);
 
   log::info("Update timestamp for ble connection:{}", bda);
   // TODO () Why is timestamp a counter ?
-  p_dev_rec->timestamp = btm_sec_cb.dev_rec_count++;
+  p_device->timestamp = BtmSecurity::Get().dev_rec_count_++;
 
   if (is_ble_addr_type_known(addr_type)) {
-    p_dev_rec->ble.SetAddressType(addr_type);
+    p_device->ble.SetAddressType(addr_type);
   } else {
     log::warn("Please do not update device record from anonymous le advertisement");
   }
 
-  p_dev_rec->ble.pseudo_addr = bda;
-  p_dev_rec->ble_hci_handle = handle;
-  p_dev_rec->device_type |= BT_DEVICE_TYPE_BLE;
-  p_dev_rec->role_central = (role == HCI_ROLE_CENTRAL) ? true : false;
-  p_dev_rec->can_read_discoverable = can_read_discoverable_characteristics;
+  p_device->ble.pseudo_addr = bda;
+  p_device->ble_hci_handle = handle;
+  p_device->device_type |= BT_DEVICE_TYPE_BLE;
+  p_device->role_central = (role == HCI_ROLE_CENTRAL) ? true : false;
+  p_device->can_read_discoverable = can_read_discoverable_characteristics;
 
-  if (!addr_matched) {
-    p_dev_rec->ble.active_addr_type = BTM_BLE_ADDR_PSEUDO;
-    if (p_dev_rec->ble.AddressType() == BLE_ADDR_RANDOM) {
-      p_dev_rec->ble.cur_rand_addr = bda;
+  if (!p_device->sec_rec.is_bonded(BT_TRANSPORT_LE)) {
+    p_device->ble.active_addr_type = BTM_BLE_ADDR_PSEUDO;
+    if (p_device->ble.AddressType() == BLE_ADDR_RANDOM) {
+      p_device->ble.cur_rand_addr = bda;
     }
   }
 }
@@ -1311,33 +1358,36 @@ void btm_ble_connected(const RawAddress& bda, uint16_t handle, uint8_t /* enc_mo
  *
  ******************************************************************************/
 void btm_ble_connection_established(const RawAddress& bda) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bda);
-  if (p_dev_rec == nullptr) {
+  const BtmDevice* p_device = btm_find_dev(bda);
+  if (p_device == nullptr) {
     log::warn("No security record for {}", bda);
     return;
   }
 
   // Encrypt the link if device is bonded
-  if (p_dev_rec->sec_rec.is_le_link_key_known()) {
+  if (p_device->sec_rec.is_le_link_key_known()) {
     btm_ble_set_encryption(bda, BTM_BLE_SEC_ENCRYPT,
-                           p_dev_rec->role_central ? HCI_ROLE_CENTRAL : HCI_ROLE_PERIPHERAL);
+                           p_device->role_central ? HCI_ROLE_CENTRAL : HCI_ROLE_PERIPHERAL);
   }
 
   // Read device name if it is not known already, we may need it for pairing
-  if (!p_dev_rec->sec_rec.is_name_known()) {
+  if (!p_device->sec_rec.is_name_known()) {
     btm_ble_read_remote_name(bda, nullptr);
   }
 
-  if (p_dev_rec != nullptr) {
+  if (p_device != nullptr) {
     // Unknown device
-    if (p_dev_rec->dev_class == kDevClassEmpty || p_dev_rec->dev_class == kDevClassUnclassified) {
+    if (p_device->dev_class == kDevClassEmpty || p_device->dev_class == kDevClassUnclassified) {
       // Class of device not known, read appearance characteristic ...
       // Unless it is one of those devices which don't respond to this request
       BD_NAME remote_name = {};
-      if (p_dev_rec->sec_rec.is_name_known() && BTM_GetRemoteDeviceName(bda, remote_name) &&
+      if (p_device->sec_rec.is_name_known() && BTM_GetRemoteDeviceName(bda, remote_name) &&
           interop_match_name(INTEROP_DISABLE_READ_LE_APPEARANCE, (const char*)remote_name)) {
         log::warn("Name {} matches IOP database, not reading appearance for {}",
                   (const char*)remote_name, bda);
+      } else if (interop_match_manufacturer(INTEROP_DISABLE_READ_LE_APPEARANCE, p_device->remote_version_info.manufacturer)) {
+        log::warn("Manufacturer {} matches IOP database, not reading appearance for {}",
+                  p_device->remote_version_info.manufacturer, bda);
       } else {
         btm_ble_read_remote_cod(bda);
       }
@@ -1345,8 +1395,13 @@ void btm_ble_connection_established(const RawAddress& bda) {
   }
 }
 
-static bool btm_ble_complete_evt_ignore(const tBTM_SEC_DEV_REC* p_dev_rec,
-                                        const tBTM_LE_EVT_DATA* p_data) {
+static bool btm_ble_complete_evt_ignore(const BtmDevice* p_device, const tBTM_LE_EVT_DATA* p_data) {
+  // CTKD pairing over BR/EDR is a pairing procedure, not an LE encryption refresh.
+  // Never ignore SMP complete events for smp_over_br.
+  if (p_data->complt.smp_over_br) {
+    return false;
+  }
+
   // Peripheral role: Encryption request results in SMP Security request. SMP may generate a
   // SMP_COMPLT_EVT failure event cases like below:
   // 1) Some central devices don't handle cross-over between encryption and SMP security request
@@ -1354,22 +1409,22 @@ static bool btm_ble_complete_evt_ignore(const tBTM_SEC_DEV_REC* p_dev_rec,
   //
   // Central role: SMP may generate a SMP_COMPLT_EVT if encryption refresh fails.
   if (p_data->complt.reason != SMP_SUCCESS &&
-      btm_sec_cb.link_spec.addrt.bda != p_dev_rec->bd_addr &&
-      btm_sec_cb.link_spec.addrt.bda != p_dev_rec->ble.pseudo_addr &&
-      p_dev_rec->sec_rec.is_le_link_key_known() &&
-      p_dev_rec->sec_rec.ble_keys.key_type != BTM_LE_KEY_NONE) {
-    if (p_dev_rec->sec_rec.is_le_device_encrypted()) {
-      log::warn("Bonded device {} is already encrypted, ignoring SMP failure", p_dev_rec->bd_addr);
+      BtmSecurity::Get().link_spec_.addrt.bda != p_device->bd_addr &&
+      BtmSecurity::Get().link_spec_.addrt.bda != p_device->ble.pseudo_addr &&
+      p_device->sec_rec.is_le_link_key_known() &&
+      p_device->sec_rec.ble_keys.key_type != BTM_LE_KEY_NONE) {
+    if (p_device->sec_rec.is_le_device_encrypted()) {
+      log::warn("Bonded device {} is already encrypted, ignoring SMP failure", p_device->bd_addr);
       return true;
     } else if (p_data->complt.reason == SMP_CONN_TOUT) {
       log::warn("Bonded device {} disconnected while waiting for encryption, ignoring SMP failure",
-                p_dev_rec->bd_addr);
-      l2cu_start_post_bond_timer(p_dev_rec->ble_hci_handle);
+                p_device->bd_addr);
+      l2cu_start_post_bond_timer(p_device->ble_hci_handle);
       return true;
-    } else if (!p_dev_rec->role_central) {
+    } else if (!p_device->role_central) {
       log::warn("Peripheral encryption request failed for the bonded device {} with reason {}",
-                p_dev_rec->bd_addr, smp_status_text(p_data->complt.reason));
-      btm_sec_disconnect(p_dev_rec->ble_hci_handle, HCI_ERR_AUTH_FAILURE,
+                p_device->bd_addr, smp_status_text(p_data->complt.reason));
+      btm_sec_disconnect(p_device->ble_hci_handle, HCI_ERR_AUTH_FAILURE,
                          smp_status_text(p_data->complt.reason));
       return true;
     }
@@ -1378,116 +1433,165 @@ static bool btm_ble_complete_evt_ignore(const tBTM_SEC_DEV_REC* p_dev_rec,
   return false;
 }
 
-static void btm_ble_user_confirmation_req(const RawAddress& bd_addr, tBTM_SEC_DEV_REC* p_dev_rec,
+static void btm_ble_user_confirmation_req(const RawAddress& bd_addr, BtmDevice* p_device,
                                           tBTM_LE_EVT event, tBTM_LE_EVT_DATA* p_data) {
-  p_dev_rec->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
-  p_dev_rec->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
-  btm_sec_cb.link_spec.addrt.bda = bd_addr;
-  btm_sec_cb.link_spec.transport = BT_TRANSPORT_LE;
-  btm_sec_cb.pairing_flags |= BTM_PAIR_FLAGS_LE_ACTIVE;
+  if (com_android_bluetooth_flags_prevent_btm_sec_cb_overwrite_during_pairing() &&
+      BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE &&
+      (bd_addr != BtmSecurity::Get().link_spec_.addrt.bda ||
+       BT_TRANSPORT_LE != BtmSecurity::Get().link_spec_.transport)) {
+    log::warn("Already in pairing state, ignoring user confirmation request from {}", bd_addr);
+    return;
+  }
+  p_device->sec_rec.sec_flags |= BTM_SEC_LE_AUTHENTICATED;
+  p_device->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
+  BtmSecurity::Get().link_spec_.addrt.bda = bd_addr;
+  BtmSecurity::Get().link_spec_.transport = BT_TRANSPORT_LE;
+  BtmSecurity::Get().pairing_flags_ |= BTM_PAIR_FLAGS_LE_ACTIVE;
   BTM_BLE_SEC_CALLBACK(event, bd_addr, p_data);
 }
 
-static void btm_ble_sec_req(const RawAddress& bd_addr, tBTM_SEC_DEV_REC* p_dev_rec,
+static void btm_ble_sec_req(const RawAddress& bd_addr, BtmDevice* p_device,
                             tBTM_LE_EVT_DATA* p_data) {
-  if (btm_sec_cb.pairing_state != BTM_PAIR_STATE_IDLE) {
-    log::warn("Ignoring SMP Security request");
+  if (BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE) {
+    log::warn("Already in pairing state, ignoring pairing request from {}", bd_addr);
     return;
   }
-  btm_sec_cb.link_spec.addrt.bda = bd_addr;
-  btm_sec_cb.link_spec.transport = BT_TRANSPORT_LE;
-  p_dev_rec->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
-  btm_sec_cb.pairing_flags |= BTM_PAIR_FLAGS_LE_ACTIVE;
+  BtmSecurity::Get().link_spec_.addrt.bda = bd_addr;
+  BtmSecurity::Get().link_spec_.transport = BT_TRANSPORT_LE;
+  p_device->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
+  BtmSecurity::Get().pairing_flags_ |= BTM_PAIR_FLAGS_LE_ACTIVE;
   BTM_BLE_SEC_CALLBACK(BTM_LE_SEC_REQUEST_EVT, bd_addr, p_data);
 }
 
 static void btm_ble_consent_req(const RawAddress& bd_addr, tBTM_LE_EVT_DATA* p_data) {
-  btm_sec_cb.link_spec.addrt.bda = bd_addr;
-  btm_sec_cb.link_spec.transport = BT_TRANSPORT_LE;
-  btm_sec_cb.pairing_flags |= BTM_PAIR_FLAGS_LE_ACTIVE;
+  if (com_android_bluetooth_flags_prevent_btm_sec_cb_overwrite_during_pairing() &&
+      BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE &&
+      (bd_addr != BtmSecurity::Get().link_spec_.addrt.bda ||
+       BT_TRANSPORT_LE != BtmSecurity::Get().link_spec_.transport)) {
+    log::warn("Already in pairing state, ignoring pairing request from {}", bd_addr);
+    return;
+  }
+  BtmSecurity::Get().link_spec_.addrt.bda = bd_addr;
+  BtmSecurity::Get().link_spec_.transport = BT_TRANSPORT_LE;
+  BtmSecurity::Get().pairing_flags_ |= BTM_PAIR_FLAGS_LE_ACTIVE;
   BTM_BLE_SEC_CALLBACK(BTM_LE_CONSENT_REQ_EVT, bd_addr, p_data);
 }
 
-static void btm_ble_complete_evt(const RawAddress& bd_addr, tBTM_SEC_DEV_REC* p_dev_rec,
+static void btm_ble_complete_evt(const RawAddress& bd_addr, BtmDevice* p_device,
                                  tBTM_LE_EVT_DATA* p_data) {
-  if (btm_ble_complete_evt_ignore(p_dev_rec, p_data)) {
+  if (btm_ble_complete_evt_ignore(p_device, p_data)) {
     return;
   }
 
   BTM_BLE_SEC_CALLBACK(BTM_LE_COMPLT_EVT, bd_addr, p_data);
-  p_dev_rec = btm_find_dev(bd_addr);  // BTM_LE_COMPLT_EVT event may have removed the device
-  if (p_dev_rec == nullptr) {
+
+  if (p_data->complt.smp_over_br) {
+    log::verbose("SMP over BR completed");
+    p_device->sec_rec.bredr_sc_enc_reason = BtmSecurityRecord::BrEdrScEncReason::OTHER;
+  }
+
+  /* Reset BTM state if the callback address matches pairing address */
+  if (bd_addr == BtmSecurity::Get().link_spec_.addrt.bda) {
+    BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_IDLE);
+    BtmSecurity::Get().link_spec_ = {};
+    BtmSecurity::Get().link_spec_.addrt.bda = RawAddress::kAny;
+    BtmSecurity::Get().pairing_flags_ = 0;
+    BtmSecurity::Get().ResetLinkKeyRequestTimer();
+  }
+
+  p_device = btm_get_dev(bd_addr);  // BTM_LE_COMPLT_EVT event may have removed the device
+  if (p_device == nullptr) {
     log::warn("Device record removed {}", bd_addr);
     return;
   }
 
+  if (p_device->role_switch_pending == BtmDevice::RoleSwitchPending::kAfterCtkd &&
+      p_data->complt.smp_over_br) {
+    tHCI_ROLE role = HCI_ROLE_UNKNOWN;
+    if (get_btm_client_interface().link_policy.BTM_GetRole(bd_addr, BT_TRANSPORT_BR_EDR, &role) !=
+        tBTM_STATUS::BTM_SUCCESS) {
+      log::warn("Unable to get link policy role peer:{}", bd_addr);
+    }
+
+    if (role == HCI_ROLE_PERIPHERAL) {
+      if (get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(
+                  p_device->RemoteAddress()) == tBTM_STATUS::BTM_CMD_STARTED) {
+        log::info("Trying to switch role to central peer: {}", bd_addr);
+      } else {
+        log::warn("Unable to switch role to central peer:{}", bd_addr);
+      }
+    }
+    p_device->role_switch_pending = BtmDevice::RoleSwitchPending::kNone;
+  }
+
   log::verbose("before update sec_level=0x{:x} sec_flags=0x{:x}", p_data->complt.sec_level,
-               p_dev_rec->sec_rec.sec_flags);
+               p_device->sec_rec.sec_flags);
 
   tBTM_STATUS res = (p_data->complt.reason == SMP_SUCCESS) ? tBTM_STATUS::BTM_SUCCESS
                                                            : tBTM_STATUS::BTM_ERR_PROCESSING;
 
   log::verbose("after update result={} sec_level=0x{:x} sec_flags=0x{:x}", res,
-               p_data->complt.sec_level, p_dev_rec->sec_rec.sec_flags);
+               p_data->complt.sec_level, p_device->sec_rec.sec_flags);
 
-  if (p_data->complt.is_pair_cancel && btm_sec_cb.api.p_bond_cancel_cmpl_callback) {
+  if (p_data->complt.is_pair_cancel) {
     log::verbose("Pairing Cancel completed");
-    (*btm_sec_cb.api.p_bond_cancel_cmpl_callback)(tBTM_STATUS::BTM_SUCCESS);
+    BtmSecurity::Get().app_->bond_cancel_cmpl_callback(tBTM_STATUS::BTM_SUCCESS);
   }
 
   if (res != tBTM_STATUS::BTM_SUCCESS && p_data->complt.reason != SMP_CONN_TOUT) {
     log::verbose("Pairing failed - prepare to remove ACL");
 
     if (p_data->complt.reason == SMP_RSP_TIMEOUT) {
-      stack::l2cap::get_interface().L2CA_SetIdleTimeoutByBdAddr(p_dev_rec->bd_addr, 0,
-                                                                 BT_TRANSPORT_LE);
+      stack::l2cap::get_interface().L2CA_SetIdleTimeoutByBdAddr(p_device->bd_addr, 0,
+                                                                BT_TRANSPORT_LE);
     }
 
-    l2cu_start_post_bond_timer(p_dev_rec->ble_hci_handle);
+    l2cu_start_post_bond_timer(p_device->ble_hci_handle);
   }
 
-  log::verbose(
-          "btm_sec_cb.pairing_state={:x} pairing_flags={:x} "
-          "pin_code_len={:x}",
-          btm_sec_cb.pairing_state, btm_sec_cb.pairing_flags, btm_sec_cb.pin_code_len);
-
-  /* Reset btm state only if the callback address matches pairing address */
-  if (bd_addr == btm_sec_cb.link_spec.addrt.bda) {
-    btm_sec_cb.link_spec = {};
-    btm_sec_cb.link_spec.addrt.bda = RawAddress::kAny;
-    btm_sec_cb.pairing_state = BTM_PAIR_STATE_IDLE;
-    btm_sec_cb.pairing_flags = 0;
-  }
+  log::verbose("BtmSecurity::Get().pairing_state_={:x} pairing_flags={:x} ",
+               BtmSecurity::Get().pairing_state_, BtmSecurity::Get().pairing_flags_);
 
   if (res == tBTM_STATUS::BTM_SUCCESS) {
-    p_dev_rec->sec_rec.le_link = tSECURITY_STATE::IDLE;
-
-    if (p_dev_rec->sec_rec.bond_type != BOND_TYPE_TEMPORARY) {
-      // Add all bonded device into resolving list if IRK is available.
-      btm_ble_resolving_list_load_dev(*p_dev_rec);
-    } else if (p_dev_rec->ble_hci_handle == HCI_INVALID_HANDLE) {
-      // At this point LTK should have been dropped by btif.
-      // Reset the flags here if LE is not connected (over BR),
-      // otherwise they would be reset on disconnected.
-      log::debug(
-              "SMP over BR triggered by temporary bond has completed, "
-              "resetting the LK flags");
-      p_dev_rec->sec_rec.sec_flags &= ~(BTM_SEC_LE_LINK_KEY_KNOWN);
-      p_dev_rec->sec_rec.ble_keys.key_type = BTM_LE_KEY_NONE;
-    }
+    p_device->sec_rec.le_link = tSECURITY_STATE::IDLE;
+    btm_ble_resolving_list_load_dev(*p_device);
   }
+
   BD_NAME remote_name = {};
-  if (BTM_GetRemoteDeviceName(p_dev_rec->ble.pseudo_addr, remote_name) &&
+  if (BTM_GetRemoteDeviceName(p_device->ble.pseudo_addr, remote_name) &&
       interop_match_name(INTEROP_SUSPEND_ATT_TRAFFIC_DURING_PAIRING, (const char*)remote_name)) {
     log::debug("Notifying encryption cmpl delayed due to IOP match");
-    btm_ble_notify_enc_cmpl(p_dev_rec->ble.pseudo_addr, true);
+    btm_ble_notify_enc_cmpl(p_device->ble.pseudo_addr, true);
   }
 
-  btm_sec_dev_rec_cback_event(p_dev_rec, res, true);
+  btm_sec_dev_rec_cback_event(p_device, res, true);
+}
+
+static void btm_ble_encrypt_req_cmplt_evt(BtmDevice* p_device,
+                                          const tBTM_LE_ENCRYPT_REQ_CMPLT& enc_req_cmplt) {
+  if (enc_req_cmplt.reason == SMP_SUCCESS) {
+    log::verbose("SMP encryption request for {} completed with sec_level=0x{:x}", p_device->bd_addr,
+                 enc_req_cmplt.sec_level);
+    return;
+  }
+
+  if (p_device->sec_rec.is_le_device_encrypted()) {
+    log::debug("LE link with {} is already encrypted", p_device->bd_addr);
+  } else if (enc_req_cmplt.reason == SMP_CONN_TOUT) {
+    log::warn("{} disconnected while waiting for encryption", p_device->bd_addr);
+  } else if (!p_device->role_central && !p_device->bond_loss_reason.has_value()) {
+    log::warn("Peripheral encryption request failed for {} with reason {}", p_device->bd_addr,
+              smp_status_text(enc_req_cmplt.reason));
+    btm_sec_disconnect(p_device->ble_hci_handle, HCI_ERR_AUTH_FAILURE,
+                       smp_status_text(enc_req_cmplt.reason));
+  } else {
+    log::warn("Unexpected encryption request failure for {} with reason {}", p_device->bd_addr,
+              smp_status_text(enc_req_cmplt.reason));
+  }
 }
 
 static tBTM_STATUS btm_ble_sirk_verification_req(const RawAddress& bd_addr) {
-  tBTM_STATUS res = (*btm_sec_cb.api.p_sirk_verification_callback)(bd_addr);
+  tBTM_STATUS res = BtmSecurity::Get().app_->sirk_verification_callback(bd_addr);
   if (res == tBTM_STATUS::BTM_CMD_STARTED) {
     res = tBTM_STATUS::BTM_SUCCESS;
   } else {
@@ -1510,16 +1614,16 @@ tBTM_STATUS btm_proc_smp_cback(tSMP_EVT event, const RawAddress& bd_addr, tSMP_E
     return tBTM_STATUS::BTM_SUCCESS;
   }
 
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
+  BtmDevice* p_device = btm_get_dev(bd_addr);
 
-  if (p_dev_rec == nullptr) {
+  if (p_device == nullptr) {
     log::warn("Unexpected event '{}' for unknown device.", smp_evt_to_text(event));
-    if (com::android::bluetooth::flags::clear_pairing_state_when_no_devrec() &&
-        bd_addr == btm_sec_cb.link_spec.addrt.bda && event == SMP_COMPLT_EVT) {
-      btm_sec_cb.link_spec = {};
-      btm_sec_cb.link_spec.addrt.bda = RawAddress::kAny;
-      btm_sec_cb.pairing_state = BTM_PAIR_STATE_IDLE;
-      btm_sec_cb.pairing_flags = 0;
+    if (bd_addr == BtmSecurity::Get().link_spec_.addrt.bda && event == SMP_COMPLT_EVT) {
+      BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_IDLE);
+      BtmSecurity::Get().link_spec_ = {};
+      BtmSecurity::Get().link_spec_.addrt.bda = RawAddress::kAny;
+      BtmSecurity::Get().pairing_flags_ = 0;
+      BtmSecurity::Get().ResetLinkKeyRequestTimer();
     }
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
@@ -1527,11 +1631,11 @@ tBTM_STATUS btm_proc_smp_cback(tSMP_EVT event, const RawAddress& bd_addr, tSMP_E
   tBTM_STATUS status = tBTM_STATUS::BTM_SUCCESS;
   switch (event) {
     case SMP_IO_CAP_REQ_EVT:
-      btm_ble_io_capabilities_req(p_dev_rec, reinterpret_cast<tBTM_LE_IO_REQ*>(&p_data->io_req));
+      btm_ble_io_capabilities_req(p_device, reinterpret_cast<tBTM_LE_IO_REQ*>(&p_data->io_req));
       break;
 
     case SMP_BR_KEYS_REQ_EVT:
-      btm_ble_br_keys_req(p_dev_rec, reinterpret_cast<tBTM_LE_IO_REQ*>(&p_data->io_req));
+      btm_ble_br_keys_req(p_device, reinterpret_cast<tBTM_LE_IO_REQ*>(&p_data->io_req));
       break;
 
     case SMP_PASSKEY_REQ_EVT:
@@ -1539,12 +1643,12 @@ tBTM_STATUS btm_proc_smp_cback(tSMP_EVT event, const RawAddress& bd_addr, tSMP_E
     case SMP_OOB_REQ_EVT:
     case SMP_NC_REQ_EVT:
     case SMP_SC_OOB_REQ_EVT:
-      btm_ble_user_confirmation_req(bd_addr, p_dev_rec, static_cast<tBTM_LE_EVT>(event),
+      btm_ble_user_confirmation_req(bd_addr, p_device, static_cast<tBTM_LE_EVT>(event),
                                     reinterpret_cast<tBTM_LE_EVT_DATA*>(p_data));
       break;
 
     case SMP_SEC_REQUEST_EVT:
-      btm_ble_sec_req(bd_addr, p_dev_rec, reinterpret_cast<tBTM_LE_EVT_DATA*>(p_data));
+      btm_ble_sec_req(bd_addr, p_device, reinterpret_cast<tBTM_LE_EVT_DATA*>(p_data));
       break;
 
     case SMP_CONSENT_REQ_EVT:
@@ -1552,7 +1656,12 @@ tBTM_STATUS btm_proc_smp_cback(tSMP_EVT event, const RawAddress& bd_addr, tSMP_E
       break;
 
     case SMP_COMPLT_EVT:
-      btm_ble_complete_evt(bd_addr, p_dev_rec, reinterpret_cast<tBTM_LE_EVT_DATA*>(p_data));
+      btm_ble_complete_evt(bd_addr, p_device, reinterpret_cast<tBTM_LE_EVT_DATA*>(p_data));
+      break;
+
+    case SMP_ENCRYPT_REQ_CMPLT_EVT:
+      btm_ble_encrypt_req_cmplt_evt(p_device,
+                                    reinterpret_cast<tBTM_LE_EVT_DATA*>(p_data)->encrypt_req_cmplt);
       break;
 
     case SMP_LE_ADDR_ASSOC_EVT:
@@ -1588,11 +1697,11 @@ tBTM_STATUS btm_proc_smp_cback(tSMP_EVT event, const RawAddress& bd_addr, tSMP_E
  * Returns          true if signing successful, otherwise false.
  *
  ******************************************************************************/
-bool BTM_BleDataSignature(const RawAddress& bd_addr, uint8_t* p_text, uint16_t len,
-                          BLE_SIGNATURE signature) {
-  tBTM_SEC_DEV_REC* p_rec = btm_find_dev(bd_addr);
+bool btm_ble_data_signature(const RawAddress& bd_addr, uint8_t* p_text, uint16_t len,
+                            BLE_SIGNATURE signature) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
 
-  if (p_rec == NULL) {
+  if (p_device == NULL) {
     log::error("data signing can not be done from unknown device");
     return false;
   }
@@ -1608,12 +1717,12 @@ bool BTM_BleDataSignature(const RawAddress& bd_addr, uint8_t* p_text, uint16_t l
     pp = (p_buf + len);
   }
 
-  UINT32_TO_STREAM(pp, p_rec->sec_rec.ble_keys.local_counter);
-  UINT32_TO_STREAM(p_mac, p_rec->sec_rec.ble_keys.local_counter);
+  UINT32_TO_STREAM(pp, p_device->sec_rec.ble_keys.local_counter);
+  UINT32_TO_STREAM(p_mac, p_device->sec_rec.ble_keys.local_counter);
 
-  crypto_toolbox::aes_cmac(p_rec->sec_rec.ble_keys.lcsrk, p_buf, (uint16_t)(len + 4),
+  crypto_toolbox::aes_cmac(p_device->sec_rec.ble_keys.lcsrk, p_buf, (uint16_t)(len + 4),
                            BTM_CMAC_TLEN_SIZE, p_mac);
-  p_rec->sec_rec.increment_sign_counter(true);
+  p_device->sec_rec.increment_sign_counter(true);
 
   log::verbose("p_mac = {}", std::format_ptr(p_mac));
   log::verbose("p_mac[0]=0x{:02x} p_mac[1]=0x{:02x} p_mac[2]=0x{:02x} p_mac[3]=0x{:02x}", *p_mac,
@@ -1639,24 +1748,25 @@ bool BTM_BleDataSignature(const RawAddress& bd_addr, uint8_t* p_text, uint16_t l
  * Returns          true if signature verified correctly; otherwise false.
  *
  ******************************************************************************/
-bool BTM_BleVerifySignature(const RawAddress& bd_addr, uint8_t* p_orig, uint16_t len,
-                            uint32_t counter, uint8_t* p_comp) {
+bool btm_ble_verify_signature(const RawAddress& bd_addr, uint8_t* p_orig, uint16_t len,
+                              uint32_t counter, uint8_t* p_comp) {
   bool verified = false;
-  tBTM_SEC_DEV_REC* p_rec = btm_find_dev(bd_addr);
+  BtmDevice* p_device = btm_get_dev(bd_addr);
   uint8_t p_mac[BTM_CMAC_TLEN_SIZE];
 
-  if (p_rec == NULL || (p_rec && !(p_rec->sec_rec.ble_keys.key_type & BTM_LE_KEY_PCSRK))) {
+  if (p_device == NULL || (p_device && !(p_device->sec_rec.ble_keys.key_type & BTM_LE_KEY_PCSRK))) {
     log::error("can not verify signature for unknown device");
-  } else if (counter < p_rec->sec_rec.ble_keys.counter) {
+  } else if (counter < p_device->sec_rec.ble_keys.counter) {
     log::error("signature received with out dated sign counter");
   } else if (p_orig == NULL) {
     log::error("No signature to verify");
   } else {
-    log::verbose("rcv_cnt={} >= expected_cnt={}", counter, p_rec->sec_rec.ble_keys.counter);
+    log::verbose("rcv_cnt={} >= expected_cnt={}", counter, p_device->sec_rec.ble_keys.counter);
 
-    crypto_toolbox::aes_cmac(p_rec->sec_rec.ble_keys.pcsrk, p_orig, len, BTM_CMAC_TLEN_SIZE, p_mac);
+    crypto_toolbox::aes_cmac(p_device->sec_rec.ble_keys.pcsrk, p_orig, len, BTM_CMAC_TLEN_SIZE,
+                             p_mac);
     if (CRYPTO_memcmp(p_mac, p_comp, BTM_CMAC_TLEN_SIZE) == 0) {
-      p_rec->sec_rec.increment_sign_counter(false);
+      p_device->sec_rec.increment_sign_counter(false);
       verified = true;
     }
   }
@@ -1675,13 +1785,13 @@ bool BTM_BleVerifySignature(const RawAddress& bd_addr, uint8_t* p_orig, uint16_t
  * Returns          void
  *
  ******************************************************************************/
-void BTM_BleSirkConfirmDeviceReply(const RawAddress& bd_addr, tBTM_STATUS res) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(bd_addr);
+void btm_ble_sirk_confirm_device_reply(const RawAddress& bd_addr, tBTM_STATUS res) {
+  const BtmDevice* p_device = btm_find_dev(bd_addr);
   tSMP_STATUS res_smp = (res == tBTM_STATUS::BTM_SUCCESS) ? SMP_SUCCESS : SMP_FAIL;
 
   log::info("bd_addr:{}, result:{}", bd_addr, smp_status_text(res_smp));
 
-  if (p_dev_rec == nullptr) {
+  if (p_device == nullptr) {
     log::error("Confirmation of Unknown device");
     return;
   }
@@ -1696,53 +1806,57 @@ void BTM_BleSirkConfirmDeviceReply(const RawAddress& bd_addr, tBTM_STATUS res) {
  ******************************************************************************/
 /** This function is to notify application new keys have been generated. */
 static void btm_notify_new_key(uint8_t key_type) {
-  tBTM_BLE_LOCAL_KEYS* p_local_keys = NULL;
+  if (BtmSecurity::Get().app_ == nullptr) {
+    log::warn("No app registered");
+    return;
+  }
+
+  tBTM_BLE_LOCAL_KEYS* p_local_keys = nullptr;
 
   log::verbose("key_type={}", key_type);
 
-  if (btm_sec_cb.api.p_le_key_callback) {
-    switch (key_type) {
-      case BTM_BLE_KEY_TYPE_ID:
-        log::verbose("BTM_BLE_KEY_TYPE_ID");
-        p_local_keys = (tBTM_BLE_LOCAL_KEYS*)&btm_sec_cb.devcb.id_keys;
-        break;
+  switch (key_type) {
+    case BTM_BLE_KEY_TYPE_ID:
+      log::verbose("BTM_BLE_KEY_TYPE_ID");
+      p_local_keys = (tBTM_BLE_LOCAL_KEYS*)&BtmSecurity::Get().devcb_.id_keys;
+      break;
 
-      case BTM_BLE_KEY_TYPE_ER:
-        log::verbose("BTM_BLE_KEY_TYPE_ER");
-        p_local_keys = (tBTM_BLE_LOCAL_KEYS*)&btm_sec_cb.devcb.ble_encryption_key_value;
-        break;
+    case BTM_BLE_KEY_TYPE_ER:
+      log::verbose("BTM_BLE_KEY_TYPE_ER");
+      p_local_keys = (tBTM_BLE_LOCAL_KEYS*)&BtmSecurity::Get().devcb_.ble_encryption_key_value;
+      break;
 
-      default:
-        log::error("unknown key type: {}", key_type);
-        break;
-    }
-    if (p_local_keys != NULL) {
-      (*btm_sec_cb.api.p_le_key_callback)(key_type, p_local_keys);
-    }
+    default:
+      log::error("unknown key type: {}", key_type);
+      break;
+  }
+
+  if (p_local_keys != nullptr) {
+    BtmSecurity::Get().app_->le_key_callback(key_type, p_local_keys);
   }
 }
 
 /** implementation of btm_ble_reset_id */
 static void btm_ble_reset_id_impl(const Octet16& rand1, const Octet16& rand2) {
   /* Regenerate Identity Root */
-  btm_sec_cb.devcb.id_keys.ir = rand1;
+  BtmSecurity::Get().devcb_.id_keys.ir = rand1;
   Octet16 btm_ble_dhk_pt{};
   btm_ble_dhk_pt[0] = 0x03;
 
   /* generate DHK= Eir({0x03, 0x00, 0x00 ...}) */
-  btm_sec_cb.devcb.id_keys.dhk =
-          crypto_toolbox::aes_128(btm_sec_cb.devcb.id_keys.ir, btm_ble_dhk_pt);
+  BtmSecurity::Get().devcb_.id_keys.dhk =
+          crypto_toolbox::aes_128(BtmSecurity::Get().devcb_.id_keys.ir, btm_ble_dhk_pt);
 
   Octet16 btm_ble_irk_pt{};
   btm_ble_irk_pt[0] = 0x01;
   /* IRK = D1(IR, 1) */
-  btm_sec_cb.devcb.id_keys.irk =
-          crypto_toolbox::aes_128(btm_sec_cb.devcb.id_keys.ir, btm_ble_irk_pt);
+  BtmSecurity::Get().devcb_.id_keys.irk =
+          crypto_toolbox::aes_128(BtmSecurity::Get().devcb_.id_keys.ir, btm_ble_irk_pt);
 
   btm_notify_new_key(BTM_BLE_KEY_TYPE_ID);
 
   /* proceed generate ER */
-  btm_sec_cb.devcb.ble_encryption_key_value = rand2;
+  BtmSecurity::Get().devcb_.ble_encryption_key_value = rand2;
   btm_notify_new_key(BTM_BLE_KEY_TYPE_ER);
 
   /* if privacy is enabled, update the irk and RPA in the LE address manager */
@@ -1763,18 +1877,19 @@ void btm_ble_reset_id(void) {
   /* In order to reset identity, we need four random numbers. Make four nested
    * calls to generate them first, then proceed to perform the actual reset in
    * btm_ble_reset_id_impl. */
-  btsnd_hcic_ble_rand(base::Bind([](BT_OCTET8 rand) {
+  btsnd_hcic_ble_rand(base::BindOnce([](Octet8 rand) {
     reset_id_data tmp;
-    memcpy(tmp.rand1.data(), rand, BT_OCTET8_LEN);
-    btsnd_hcic_ble_rand(base::Bind(
-            [](reset_id_data tmp, BT_OCTET8 rand) {
-              memcpy(tmp.rand1.data() + 8, rand, BT_OCTET8_LEN);
-              btsnd_hcic_ble_rand(base::Bind(
-                      [](reset_id_data tmp, BT_OCTET8 rand) {
-                        memcpy(tmp.rand2.data(), rand, BT_OCTET8_LEN);
-                        btsnd_hcic_ble_rand(base::Bind(
-                                [](reset_id_data tmp, BT_OCTET8 rand) {
-                                  memcpy(tmp.rand2.data() + 8, rand, BT_OCTET8_LEN);
+    memcpy(tmp.rand1.data(), rand.data(), kOctet8Length);
+    btsnd_hcic_ble_rand(base::BindOnce(
+            [](reset_id_data tmp, Octet8 rand) {
+              memcpy(tmp.rand1.data() + kOctet8Length, rand.data(), kOctet8Length);
+              btsnd_hcic_ble_rand(base::BindOnce(
+                      [](reset_id_data tmp, Octet8 rand) {
+                        memcpy(tmp.rand2.data(), rand.data(), kOctet8Length);
+                        btsnd_hcic_ble_rand(base::BindOnce(
+                                [](reset_id_data tmp, Octet8 rand) {
+                                  memcpy(tmp.rand2.data() + kOctet8Length, rand.data(),
+                                         kOctet8Length);
                                   // when all random numbers are ready, do the actual reset.
                                   btm_ble_reset_id_impl(tmp.rand1, tmp.rand2);
                                 },
@@ -1798,8 +1913,8 @@ void btm_ble_reset_id(void) {
  ******************************************************************************/
 bool btm_ble_get_acl_remote_addr(uint16_t hci_handle, RawAddress& conn_addr,
                                  tBLE_ADDR_TYPE* p_addr_type) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev_by_handle(hci_handle);
-  if (p_dev_rec == nullptr) {
+  const BtmDevice* p_device = btm_find_dev_by_handle(hci_handle);
+  if (p_device == nullptr) {
     log::warn("Unable to find security device record hci_handle:{}", hci_handle);
     // TODO Release acl resource
     return false;
@@ -1807,54 +1922,54 @@ bool btm_ble_get_acl_remote_addr(uint16_t hci_handle, RawAddress& conn_addr,
 
   bool st = true;
 
-  switch (p_dev_rec->ble.active_addr_type) {
+  switch (p_device->ble.active_addr_type) {
     case BTM_BLE_ADDR_PSEUDO:
-      conn_addr = p_dev_rec->bd_addr;
-      *p_addr_type = p_dev_rec->ble.AddressType();
+      conn_addr = p_device->bd_addr;
+      *p_addr_type = p_device->ble.AddressType();
       break;
 
     case BTM_BLE_ADDR_RRA:
-      conn_addr = p_dev_rec->ble.cur_rand_addr;
+      conn_addr = p_device->ble.cur_rand_addr;
       *p_addr_type = BLE_ADDR_RANDOM;
       break;
 
     case BTM_BLE_ADDR_STATIC:
-      conn_addr = p_dev_rec->ble.identity_address_with_type.bda;
-      *p_addr_type = p_dev_rec->ble.identity_address_with_type.type;
+      conn_addr = p_device->ble.identity_address_with_type.bda;
+      *p_addr_type = p_device->ble.identity_address_with_type.type;
       break;
 
     default:
       log::warn("Unable to find record with active address type:{}",
-                p_dev_rec->ble.active_addr_type);
+                p_device->ble.active_addr_type);
       st = false;
       break;
   }
   return st;
 }
 
-std::optional<Octet16> BTM_BleGetPeerLTK(const RawAddress address) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(address);
-  if (p_dev_rec == nullptr) {
+std::optional<Octet16> btm_ble_get_peer_ltk(const RawAddress address) {
+  const BtmDevice* p_device = btm_find_dev(address);
+  if (p_device == nullptr) {
     return std::nullopt;
   }
 
-  return p_dev_rec->sec_rec.ble_keys.pltk;
+  return p_device->sec_rec.ble_keys.pltk;
 }
 
-std::optional<Octet16> BTM_BleGetPeerIRK(const RawAddress address) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(address);
-  if (p_dev_rec == nullptr) {
+std::optional<Octet16> btm_ble_get_peer_irk(const RawAddress address) {
+  const BtmDevice* p_device = btm_find_dev(address);
+  if (p_device == nullptr) {
     return std::nullopt;
   }
 
-  return p_dev_rec->sec_rec.ble_keys.irk;
+  return p_device->sec_rec.ble_keys.irk;
 }
 
-std::optional<tBLE_BD_ADDR> BTM_BleGetIdentityAddress(const RawAddress address) {
-  tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(address);
-  if (p_dev_rec == nullptr) {
+std::optional<tBLE_BD_ADDR> btm_ble_get_identity_address(const RawAddress address) {
+  const BtmDevice* p_device = btm_find_dev(address);
+  if (p_device == nullptr) {
     return std::nullopt;
   }
 
-  return p_dev_rec->ble.identity_address_with_type;
+  return p_device->ble.identity_address_with_type;
 }

@@ -73,7 +73,16 @@ public:
     role_specific_data_ = role_specific_data;
   }
 
-  virtual AddressWithType GetRemoteAddress() const { return remote_address_; }
+  virtual AddressWithType GetRemoteAddress() const {
+    if (assigned_address_.GetAddress() != Address::kEmpty) {
+      return assigned_address_;
+    }
+    return remote_address_;
+  }
+
+  virtual void SetAssignedAddress(const AddressWithType& assigned_address) {
+    assigned_address_ = assigned_address;
+  }
 
   // The peer address and type returned from the Connection Complete Event
   AddressWithType peer_address_with_type_;
@@ -145,9 +154,12 @@ protected:
 
 private:
   void OnLeSubrateRequestStatus(CommandStatusView status);
+  void OnLeConnectionUpdateStatus(CommandStatusView status);
   virtual bool check_connection_parameters(uint16_t conn_interval_min, uint16_t conn_interval_max,
                                            uint16_t expected_conn_latency,
                                            uint16_t expected_supervision_timeout);
+
+  AddressWithType assigned_address_ = AddressWithType();
   bool is_disconnecting_ = false;
   struct impl;
   struct impl* pimpl_ = nullptr;

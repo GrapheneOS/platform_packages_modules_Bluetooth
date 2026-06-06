@@ -31,6 +31,7 @@ config("packet_config") {
 static_library("packet") {
   sources = [
     "avrcp/avrcp_browse_packet.cc",
+    "avrcp/avrcp_frag_abort.cc",
     "avrcp/avrcp_packet.cc",
     "avrcp/avrcp_reject_packet.cc",
     "avrcp/capabilities_packet.cc",

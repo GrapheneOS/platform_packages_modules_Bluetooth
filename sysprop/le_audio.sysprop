@@ -8,3 +8,60 @@ prop {
     access: Readonly
     prop_name: "bluetooth.le_audio.software_datapath_test.enabled"
 }
+
+prop {
+    api_name: "is_dynamic_direction_opening_supported_test"
+    type: Boolean
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.le_audio.dynamic_direction_opening_test.enabled"
+}
+
+prop {
+    api_name: "iso_interleaved_packing_enabled"
+    type: Boolean
+    default_value: "false"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.le_audio.iso_interleaved_packing.enabled"
+}
+
+prop {
+    api_name: "is_peripheral_caching_supported"
+    type: Boolean
+    default_value: "true"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.le_audio.peripheral.caching.enabled"
+}
+
+# Default smoothed RSSI threshold for Auracast poor quality signal alerts.
+# Setting to -128 disables the poor quality alert mechanism entirely.
+prop {
+    api_name: "auracast_rssi_poor_threshold"
+    type: Integer
+    default_value: "-70"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.le_audio.auracast_rssi_poor_threshold"
+}
+
+# Hysteresis gap required above the poor threshold to restore full signal status and silence alerts.
+prop {
+    api_name: "auracast_rssi_hysteresis_gap"
+    type: Integer
+    default_value: "10"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.le_audio.auracast_rssi_hysteresis_gap"
+}
+
+# Enable support for ISO Parameter Update (IPU)
+prop {
+    api_name: "ipu_enabled"
+    type: Boolean
+    default_value: "false"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.le_audio.ipu.enabled"
+}

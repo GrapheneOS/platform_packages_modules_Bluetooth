@@ -27,7 +27,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
@@ -37,15 +36,13 @@ import android.bluetooth.BluetoothGattService;
 import android.os.Looper;
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_audio.LeAudioService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -57,15 +54,17 @@ import org.mockito.Mock;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Test cases for {@link MediaControlGattService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MediaControlGattServiceTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
@@ -93,26 +92,14 @@ public class MediaControlGattServiceTest {
         }
 
         doReturn(true).when(mGattServer).addService(any(BluetoothGattService.class));
-        doReturn(new BluetoothDevice[0]).when(mAdapterService).getBondedDevices();
+        doReturn(Collections.emptySet()).when(mAdapterService).getBondedDevices();
         doReturn(BluetoothDevice.ACCESS_ALLOWED).when(mMcpService).getDeviceAuthorization(any());
 
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        } else {
-            when(mLeAudioService.isAvailable()).thenReturn(true);
-            LeAudioService.setLeAudioService(mLeAudioService);
-        }
+        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
 
         mMediaControlGattService =
                 new MediaControlGattService(mAdapterService, mMcpService, mCallback, TEST_CCID);
         mMediaControlGattService.setBluetoothGattServerForTesting(mGattServer);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        if (!Flags.adapterServiceProfilesUseOptional()) {
-            LeAudioService.setLeAudioService(null);
-        }
     }
 
     private void prepareConnectedDevice() {
@@ -1056,7 +1043,7 @@ public class MediaControlGattServiceTest {
 
     @Test
     public void testMediaControlPointeRequest_OpcodePlayCallDuringBroadcast() {
-        when(mLeAudioService.isBroadcastActive()).thenReturn(true);
+        doReturn(true).when(mLeAudioService).isBroadcastActive();
         initAllFeaturesGattService();
         prepareConnectedDevice();
         mMediaControlGattService.updateSupportedOpcodesChar(Request.SupportedOpcodes.PLAY, true);
@@ -1068,7 +1055,7 @@ public class MediaControlGattServiceTest {
 
     @Test
     public void testMediaControlPointeRequest_OpcodePlayCallLeAudioServiceSetActiveDevice() {
-        when(mLeAudioService.isBroadcastActive()).thenReturn(false);
+        doReturn(false).when(mLeAudioService).isBroadcastActive();
         initAllFeaturesGattService();
         prepareConnectedDevice();
         mMediaControlGattService.updateSupportedOpcodesChar(Request.SupportedOpcodes.PLAY, true);
@@ -1564,5 +1551,79 @@ public class MediaControlGattServiceTest {
         mMediaControlGattService.dump(new StringBuilder());
         initAllFeaturesGattService();
         mMediaControlGattService.dump(new StringBuilder());
+    }
+
+    @Test
+    public void testUpdatePlayerState_longStrings_areTruncated() {
+        BluetoothGattService service = initAllFeaturesGattService();
+        Map<PlayerStateField, Object> state_map = new HashMap<>();
+        int max_gatt_attr_len = bluetooth.constants.Core.GATT_MAX_ATTR_LEN;
+
+        String longString =
+                java.util.stream.Stream.generate(() -> "a")
+                        .limit(max_gatt_attr_len + 10)
+                        .collect(Collectors.joining());
+        String truncatedString = longString.substring(0, max_gatt_attr_len);
+
+        state_map.put(PlayerStateField.PLAYER_NAME, longString);
+        state_map.put(PlayerStateField.TRACK_TITLE, longString);
+        state_map.put(PlayerStateField.ICON_URL, longString);
+
+        mMediaControlGattService.updatePlayerState(state_map);
+
+        BluetoothGattCharacteristic playerNameChar =
+                service.getCharacteristic(MediaControlGattService.UUID_PLAYER_NAME);
+        assertThat(playerNameChar).isNotNull();
+        assertThat(playerNameChar.getStringValue(0)).isEqualTo(truncatedString);
+        assertThat(playerNameChar.getStringValue(0).length()).isEqualTo(max_gatt_attr_len);
+
+        BluetoothGattCharacteristic trackTitleChar =
+                service.getCharacteristic(MediaControlGattService.UUID_TRACK_TITLE);
+        assertThat(trackTitleChar).isNotNull();
+        assertThat(trackTitleChar.getStringValue(0)).isEqualTo(truncatedString);
+        assertThat(trackTitleChar.getStringValue(0).length()).isEqualTo(max_gatt_attr_len);
+
+        BluetoothGattCharacteristic iconUrlChar =
+                service.getCharacteristic(MediaControlGattService.UUID_PLAYER_ICON_URL);
+        assertThat(iconUrlChar).isNotNull();
+        assertThat(iconUrlChar.getStringValue(0)).isEqualTo(truncatedString);
+        assertThat(iconUrlChar.getStringValue(0).length()).isEqualTo(max_gatt_attr_len);
+    }
+
+    @Test
+    public void updatePlayerState_withNullPlayerName_doesNotCrash() {
+        BluetoothGattService service = initAllFeaturesGattService();
+        Map<PlayerStateField, Object> stateMap = new HashMap<>();
+        stateMap.put(PlayerStateField.PLAYER_NAME, null);
+
+        // This should not throw NullPointerException
+        mMediaControlGattService.updatePlayerState(stateMap);
+
+        // Verify that player name characteristic is not changed from its initial empty value
+        BluetoothGattCharacteristic playerNameChar =
+                service.getCharacteristic(MediaControlGattService.UUID_PLAYER_NAME);
+        assertThat(playerNameChar.getStringValue(0)).isEmpty();
+    }
+
+    @Test
+    public void updatePlayerState_withNullTrackTitle_updatesToEmpty() {
+        BluetoothGattService service = initAllFeaturesGattService();
+        BluetoothGattCharacteristic trackTitleChar =
+                service.getCharacteristic(MediaControlGattService.UUID_TRACK_TITLE);
+        assertThat(trackTitleChar).isNotNull();
+
+        // Set an initial non-empty title
+        final String initialTitle = "Initial Title";
+        mMediaControlGattService.updateTrackTitleChar(initialTitle, false);
+        assertThat(trackTitleChar.getStringValue(0)).isEqualTo(initialTitle);
+
+        Map<PlayerStateField, Object> stateMap = new HashMap<>();
+        stateMap.put(PlayerStateField.TRACK_TITLE, null);
+
+        // This should not throw NullPointerException
+        mMediaControlGattService.updatePlayerState(stateMap);
+
+        // Verify that track title is updated to empty string
+        assertThat(trackTitleChar.getStringValue(0)).isEmpty();
     }
 }

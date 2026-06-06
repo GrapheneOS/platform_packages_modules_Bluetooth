@@ -18,7 +18,7 @@ package com.android.bluetooth.avrcpcontroller;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -28,7 +28,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /** Test cases for {@link BipImageProperties}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BipImagePropertiesTest {
     private static final String IMAGE_HANDLE = "123456789";
     private static final String FRIENDLY_NAME = "current-track.jpeg";
@@ -105,7 +105,6 @@ public class BipImagePropertiesTest {
     private static final String ATTACHMENT_2 =
             "  <attachment content-type=\"audio/basic\" name=\"ABCD1234.wav\" size=\"102400\" "
                     + "/>\r\n";
-
     private static final String IMAGE_PROPERTIES_END = "</image-properties>";
 
     private static InputStream toUtf8Stream(String s) {

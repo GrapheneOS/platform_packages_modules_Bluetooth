@@ -32,6 +32,7 @@
 //       for this effort.  This compilation unit may compile as-is, or
 //       may need attention to prune from (or add to ) the inclusion set.
 #include <alloca.h>
+#include <bluetooth/types/acl_link_spec.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
@@ -71,22 +72,22 @@ struct btif_storage_add_hearing_aid {
 extern struct btif_storage_add_hearing_aid btif_storage_add_hearing_aid;
 
 // Name: btif_storage_add_hid_device_info
-// Params: const tAclLinkSpec& link_spec, uint16_t attr_mask, uint8_t sub_class,
+// Params: const AclLinkSpec& link_spec, uint16_t attr_mask, uint8_t sub_class,
 // uint8_t app_id, uint16_t vendor_id, uint16_t product_id, uint16_t version,
 // uint8_t ctry_code, uint16_t ssr_max_latency, uint16_t ssr_min_tout, uint16_t
 // dl_len, uint8_t* dsc_list Return: bt_status_t
 struct btif_storage_add_hid_device_info {
   static bt_status_t return_value;
-  std::function<bt_status_t(const tAclLinkSpec& link_spec, uint16_t attr_mask, uint8_t sub_class,
+  std::function<bt_status_t(const AclLinkSpec& link_spec, uint16_t attr_mask, uint8_t sub_class,
                             uint8_t app_id, uint16_t vendor_id, uint16_t product_id,
                             uint16_t version, uint8_t ctry_code, uint16_t ssr_max_latency,
                             uint16_t ssr_min_tout, uint16_t dl_len, uint8_t* dsc_list)>
-          body{[](const tAclLinkSpec& /* link_spec */, uint16_t /* attr_mask */,
+          body{[](const AclLinkSpec& /* link_spec */, uint16_t /* attr_mask */,
                   uint8_t /* sub_class */, uint8_t /* app_id */, uint16_t /* vendor_id */,
                   uint16_t /* product_id */, uint16_t /* version */, uint8_t /* ctry_code */,
                   uint16_t /* ssr_max_latency */, uint16_t /* ssr_min_tout */,
                   uint16_t /* dl_len */, uint8_t* /* dsc_list */) { return return_value; }};
-  bt_status_t operator()(const tAclLinkSpec& link_spec, uint16_t attr_mask, uint8_t sub_class,
+  bt_status_t operator()(const AclLinkSpec& link_spec, uint16_t attr_mask, uint8_t sub_class,
                          uint8_t app_id, uint16_t vendor_id, uint16_t product_id, uint16_t version,
                          uint8_t ctry_code, uint16_t ssr_max_latency, uint16_t ssr_min_tout,
                          uint16_t dl_len, uint8_t* dsc_list) {
@@ -112,20 +113,15 @@ struct btif_storage_add_leaudio_has_device {
 extern struct btif_storage_add_leaudio_has_device btif_storage_add_leaudio_has_device;
 
 // Name: btif_storage_get_hearing_aid_prop
-// Params: const RawAddress& address, uint8_t* capabilities, uint64_t*
-// hi_sync_id, uint16_t* render_delay, uint16_t* preparation_delay, uint16_t*
-// codecs Return: bool
+// Params: const RawAddress& address, ReadOnlyProperties* properties
+// Return: bool
 struct btif_storage_get_hearing_aid_prop {
   static bool return_value;
-  std::function<bool(const RawAddress& address, uint8_t* capabilities, uint64_t* hi_sync_id,
-                     uint16_t* render_delay, uint16_t* preparation_delay, uint16_t* codecs)>
-          body{[](const RawAddress& /* address */, uint8_t* /* capabilities */,
-                  uint64_t* /* hi_sync_id */, uint16_t* /* render_delay */,
-                  uint16_t* /* preparation_delay */,
-                  uint16_t* /* codecs */) { return return_value; }};
-  bool operator()(const RawAddress& address, uint8_t* capabilities, uint64_t* hi_sync_id,
-                  uint16_t* render_delay, uint16_t* preparation_delay, uint16_t* codecs) {
-    return body(address, capabilities, hi_sync_id, render_delay, preparation_delay, codecs);
+  std::function<bool(const RawAddress& address, bluetooth::asha::ReadOnlyProperties* properties)>
+          body{[](const RawAddress& /* address */,
+                  bluetooth::asha::ReadOnlyProperties* /* properties */) { return return_value; }};
+  bool operator()(const RawAddress& address, bluetooth::asha::ReadOnlyProperties* properties) {
+    return body(address, properties);
   }
 };
 extern struct btif_storage_get_hearing_aid_prop btif_storage_get_hearing_aid_prop;
@@ -291,6 +287,16 @@ struct btif_storage_load_bonded_leaudio_has_devices {
 extern struct btif_storage_load_bonded_leaudio_has_devices
         btif_storage_load_bonded_leaudio_has_devices;
 
+// Name: btif_storage_load_bonded_mcp_client_devices
+// Params: void
+// Return: void
+struct btif_storage_load_bonded_mcp_client_devices {
+  std::function<void(void)> body{[](void) {}};
+  void operator()(void) { body(); }
+};
+extern struct btif_storage_load_bonded_mcp_client_devices
+        btif_storage_load_bonded_mcp_client_devices;
+
 // Name: btif_storage_load_bonded_volume_control_devices
 // Params: void
 // Return: void
@@ -339,24 +345,24 @@ struct btif_storage_remove_hearing_aid {
 extern struct btif_storage_remove_hearing_aid btif_storage_remove_hearing_aid;
 
 // Name: btif_storage_remove_hid_info
-// Params: const tAclLinkSpec& link_spec
+// Params: const AclLinkSpec& link_spec
 // Return: bt_status_t
 struct btif_storage_remove_hid_info {
   static bt_status_t return_value;
-  std::function<bt_status_t(const tAclLinkSpec& link_spec)> body{
-          [](const tAclLinkSpec& /* link_spec */) { return return_value; }};
-  bt_status_t operator()(const tAclLinkSpec& link_spec) { return body(link_spec); }
+  std::function<bt_status_t(const AclLinkSpec& link_spec)> body{
+          [](const AclLinkSpec& /* link_spec */) { return return_value; }};
+  bt_status_t operator()(const AclLinkSpec& link_spec) { return body(link_spec); }
 };
 extern struct btif_storage_remove_hid_info btif_storage_remove_hid_info;
 
 // Name: btif_storage_remove_hidd
-// Params: RawAddress* remote_bd_addr
+// Params: RawAddress remote_bd_addr
 // Return: bt_status_t
 struct btif_storage_remove_hidd {
   static bt_status_t return_value;
-  std::function<bt_status_t(RawAddress* remote_bd_addr)> body{
-          [](RawAddress* /* remote_bd_addr */) { return return_value; }};
-  bt_status_t operator()(RawAddress* remote_bd_addr) { return body(remote_bd_addr); }
+  std::function<bt_status_t(RawAddress remote_bd_addr)> body{
+          [](RawAddress /* remote_bd_addr */) { return return_value; }};
+  bt_status_t operator()(RawAddress remote_bd_addr) { return body(remote_bd_addr); }
 };
 extern struct btif_storage_remove_hidd btif_storage_remove_hidd;
 
@@ -513,6 +519,98 @@ struct btif_storage_update_csis_info {
   void operator()(const RawAddress& addr) { body(addr); }
 };
 extern struct btif_storage_update_csis_info btif_storage_update_csis_info;
+
+struct btif_storage_set_leaudio_peripheral_sink_available_context_types {
+  std::function<void(const RawAddress& addr, uint16_t context_type)> body{
+          [](const RawAddress& /* addr */, uint16_t /* context_type */) {}};
+  void operator()(const RawAddress& addr, uint16_t context_type) { body(addr, context_type); }
+};
+extern struct btif_storage_set_leaudio_peripheral_sink_available_context_types
+        btif_storage_set_leaudio_peripheral_sink_available_context_types;
+
+struct btif_storage_set_leaudio_peripheral_sink_available_context_types_notified {
+  std::function<void(const RawAddress& addr, uint16_t context_type)> body{
+          [](const RawAddress& /* addr */, uint16_t /* context_type */) {}};
+  void operator()(const RawAddress& addr, uint16_t context_type) { body(addr, context_type); }
+};
+extern struct btif_storage_set_leaudio_peripheral_sink_available_context_types_notified
+        btif_storage_set_leaudio_peripheral_sink_available_context_types_notified;
+
+struct btif_storage_set_leaudio_peripheral_source_available_context_types {
+  std::function<void(const RawAddress& addr, uint16_t context_type)> body{
+          [](const RawAddress& /* addr */, uint16_t /* context_type */) {}};
+  void operator()(const RawAddress& addr, uint16_t context_type) { body(addr, context_type); }
+};
+extern struct btif_storage_set_leaudio_peripheral_source_available_context_types
+        btif_storage_set_leaudio_peripheral_source_available_context_types;
+
+struct btif_storage_set_leaudio_peripheral_source_available_context_types_notified {
+  std::function<void(const RawAddress& addr, uint16_t context_type)> body{
+          [](const RawAddress& /* addr */, uint16_t /* context_type */) {}};
+  void operator()(const RawAddress& addr, uint16_t context_type) { body(addr, context_type); }
+};
+extern struct btif_storage_set_leaudio_peripheral_source_available_context_types_notified
+        btif_storage_set_leaudio_peripheral_source_available_context_types_notified;
+
+struct btif_storage_get_leaudio_peripheral_sink_available_context_types {
+  static bool return_value;
+  std::function<bool(const RawAddress& addr, uint16_t& out_value)> body{
+          [](const RawAddress& /* addr */, uint16_t& /* out_value */) { return return_value; }};
+  bool operator()(const RawAddress& addr, uint16_t& out_value) { return body(addr, out_value); }
+};
+extern struct btif_storage_get_leaudio_peripheral_sink_available_context_types
+        btif_storage_get_leaudio_peripheral_sink_available_context_types;
+
+struct btif_storage_get_leaudio_peripheral_sink_available_context_types_notified {
+  static bool return_value;
+  std::function<bool(const RawAddress& addr, uint16_t& out_value)> body{
+          [](const RawAddress& /* addr */, uint16_t& /* out_value */) { return return_value; }};
+  bool operator()(const RawAddress& addr, uint16_t& out_value) { return body(addr, out_value); }
+};
+extern struct btif_storage_get_leaudio_peripheral_sink_available_context_types_notified
+        btif_storage_get_leaudio_peripheral_sink_available_context_types_notified;
+
+struct btif_storage_get_leaudio_peripheral_source_available_context_types {
+  static bool return_value;
+  std::function<bool(const RawAddress& addr, uint16_t& out_value)> body{
+          [](const RawAddress& /* addr */, uint16_t& /* out_value */) { return return_value; }};
+  bool operator()(const RawAddress& addr, uint16_t& out_value) { return body(addr, out_value); }
+};
+extern struct btif_storage_get_leaudio_peripheral_source_available_context_types
+        btif_storage_get_leaudio_peripheral_source_available_context_types;
+
+struct btif_storage_get_leaudio_peripheral_source_available_context_types_notified {
+  static bool return_value;
+  std::function<bool(const RawAddress& addr, uint16_t& out_value)> body{
+          [](const RawAddress& /* addr */, uint16_t& /* out_value */) { return return_value; }};
+  bool operator()(const RawAddress& addr, uint16_t& out_value) { return body(addr, out_value); }
+};
+extern struct btif_storage_get_leaudio_peripheral_source_available_context_types_notified
+        btif_storage_get_leaudio_peripheral_source_available_context_types_notified;
+
+struct btif_storage_erase_all_leaudio_peripheral_available_context_types {
+  std::function<void(const RawAddress& addr)> body{[](const RawAddress& /* addr */) {}};
+  void operator()(const RawAddress& addr) { body(addr); }
+};
+extern struct btif_storage_erase_all_leaudio_peripheral_available_context_types
+        btif_storage_erase_all_leaudio_peripheral_available_context_types;
+
+struct btif_storage_set_vap_server_data {
+  std::function<void(const RawAddress& addr, const std::vector<uint8_t>& data)> body{
+          [](const RawAddress& /* addr */, const std::vector<uint8_t>& /* data */) {}};
+  void operator()(const RawAddress& addr, const std::vector<uint8_t>& data) { body(addr, data); }
+};
+extern struct btif_storage_set_vap_server_data btif_storage_set_vap_server_data;
+
+struct btif_storage_get_vap_server_data {
+  static bool return_value;
+  std::function<bool(const RawAddress& addr, std::vector<uint8_t>& data)> body{
+          [](const RawAddress& /* addr */, std::vector<uint8_t>& /* data */) {
+            return return_value;
+          }};
+  bool operator()(const RawAddress& addr, std::vector<uint8_t>& data) { return body(addr, data); }
+};
+extern struct btif_storage_get_vap_server_data btif_storage_get_vap_server_data;
 
 }  // namespace btif_profile_storage
 }  // namespace mock

@@ -72,6 +72,19 @@ tSMP_STATUS SMP_Pair(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type);
 
 /*******************************************************************************
  *
+ * Function         SMP_EncryptRequest
+ *
+ * Description      This function is called to request encryption in the
+ *                  peripheral role.
+ *
+ * Returns          SMP_STARTED if security procedures started, otherwise the
+ *                  reason for failure.
+ *
+ ******************************************************************************/
+tSMP_STATUS SMP_EncryptRequest(const RawAddress& bd_addr);
+
+/*******************************************************************************
+ *
  * Function         SMP_BR_PairWith
  *
  * Description      This function is called to start a SMP pairing over BR/EDR.

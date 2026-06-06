@@ -21,6 +21,8 @@
  *  Data types
  ****************************************************************************/
 
+#pragma once
+
 #include <cstdint>
 
 #include "osi/include/alarm.h"

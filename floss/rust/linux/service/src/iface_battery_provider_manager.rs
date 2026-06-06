@@ -1,7 +1,7 @@
 use bt_topshim::btif::RawAddress;
+use btstack::RPCProxy;
 use btstack::battery_manager::BatterySet;
 use btstack::battery_provider_manager::{IBatteryProviderCallback, IBatteryProviderManager};
-use btstack::RPCProxy;
 use dbus::strings::Path;
 use dbus_macros::{dbus_method, dbus_proxy_obj, generate_dbus_exporter};
 use dbus_projection::prelude::*;

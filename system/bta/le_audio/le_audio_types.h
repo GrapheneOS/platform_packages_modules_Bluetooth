@@ -26,17 +26,16 @@
 #include <bluetooth/types/uuid.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <bit>
 #include <bitset>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "bta/include/bta_le_audio_uuids.h"
-#include "osi/include/alarm.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_iso_api_types.h"
 
@@ -65,50 +64,36 @@ namespace uuid {
  * and to wrap CSIS service as this is required to understand the context of the
  * CSIS
  */
-static const bluetooth::Uuid kCapServiceUuid =
-        bluetooth::Uuid::From16Bit(UUID_COMMON_AUDIO_SERVICE);
+static constexpr Uuid kCapServiceUuid = Uuid::From16Bit(UUID_COMMON_AUDIO_SERVICE);
 
 /* Assigned numbers for attributes */
-static const bluetooth::Uuid kPublishedAudioCapabilityServiceUuid =
-        bluetooth::Uuid::From16Bit(0x1850);
-static const bluetooth::Uuid kAudioStreamControlServiceUuid = bluetooth::Uuid::From16Bit(0x184E);
+static constexpr Uuid kPublishedAudioCapabilityServiceUuid = Uuid::From16Bit(0x1850);
+static constexpr Uuid kAudioStreamControlServiceUuid = Uuid::From16Bit(0x184E);
 
-static const bluetooth::Uuid kTelephonyMediaAudioServiceUuid = bluetooth::Uuid::From16Bit(0x1855);
+static constexpr Uuid kTelephonyMediaAudioServiceUuid = Uuid::From16Bit(0x1855);
 
-static const bluetooth::Uuid kGamingAudioServiceUuid = bluetooth::Uuid::From16Bit(0x1858);
+static constexpr Uuid kGamingAudioServiceUuid = Uuid::From16Bit(0x1858);
 
 /* Published Audio Capabilities Service Characteristics */
-static const bluetooth::Uuid kSinkPublishedAudioCapabilityCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2BC9);
-static const bluetooth::Uuid kSourcePublishedAudioCapabilityCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2BCB);
-static const bluetooth::Uuid kSinkAudioLocationCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2BCA);
-static const bluetooth::Uuid kSourceAudioLocationCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2BCC);
+static constexpr Uuid kSinkPublishedAudioCapabilityCharacteristicUuid = Uuid::From16Bit(0x2BC9);
+static constexpr Uuid kSourcePublishedAudioCapabilityCharacteristicUuid = Uuid::From16Bit(0x2BCB);
+static constexpr Uuid kSinkAudioLocationCharacteristicUuid = Uuid::From16Bit(0x2BCA);
+static constexpr Uuid kSourceAudioLocationCharacteristicUuid = Uuid::From16Bit(0x2BCC);
+static constexpr Uuid kAvailableAudioContextsCharacteristicUuid = Uuid::From16Bit(0x2BCD);
+static constexpr Uuid kSupportedAudioContextsCharacteristicUuid = Uuid::From16Bit(0x2BCE);
 
 /* Audio Stream Control Service Characteristics */
-static const bluetooth::Uuid kAudioContextAvailabilityCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2BCD);
-static const bluetooth::Uuid kAudioSupportedContextCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2BCE);
-
-/* Audio Stream Control Service Characteristics */
-static const bluetooth::Uuid kSinkAudioStreamEndpointUuid = bluetooth::Uuid::From16Bit(0x2BC4);
-static const bluetooth::Uuid kSourceAudioStreamEndpointUuid = bluetooth::Uuid::From16Bit(0x2BC5);
-static const bluetooth::Uuid kAudioStreamEndpointControlPointCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2BC6);
+static constexpr Uuid kSinkAudioStreamEndpointUuid = Uuid::From16Bit(0x2BC4);
+static constexpr Uuid kSourceAudioStreamEndpointUuid = Uuid::From16Bit(0x2BC5);
+static constexpr Uuid kAudioStreamEndpointControlPointCharacteristicUuid = Uuid::From16Bit(0x2BC6);
 
 /* Telephony and Media Audio Service Characteristics */
-static const bluetooth::Uuid kTelephonyMediaAudioProfileRoleCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2B51);
+static constexpr Uuid kTelephonyMediaAudioProfileRoleCharacteristicUuid = Uuid::From16Bit(0x2B51);
 
 /* Gaming Audio Service Characteristics */
-static const bluetooth::Uuid kRoleCharacteristicUuid = bluetooth::Uuid::From16Bit(0x2C00);
-static const bluetooth::Uuid kUnicastGameGatewayCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2C01);
-static const bluetooth::Uuid kUnicastGameTerminalCharacteristicUuid =
-        bluetooth::Uuid::From16Bit(0x2C02);
+static constexpr Uuid kRoleCharacteristicUuid = Uuid::From16Bit(0x2C00);
+static constexpr Uuid kUnicastGameGatewayCharacteristicUuid = Uuid::From16Bit(0x2C01);
+static constexpr Uuid kUnicastGameTerminalCharacteristicUuid = Uuid::From16Bit(0x2C02);
 }  // namespace uuid
 
 namespace codec_spec_conf {
@@ -156,8 +141,10 @@ constexpr uint8_t kLeAudioSamplingFreq384000Hz = 0x0D;
 /* Frame Durations */
 constexpr uint8_t kLeAudioCodecFrameDur7500us = 0x00;
 constexpr uint8_t kLeAudioCodecFrameDur10000us = 0x01;
+constexpr uint8_t kLeAudioCodecFrameDur20000us = 0x02;
 
 /* Audio Allocations */
+constexpr uint32_t kLeAudioLocationUninitialized = 0xFFFFFFFF;
 constexpr uint32_t kLeAudioLocationMonoAudio = 0x00000000;
 constexpr uint32_t kLeAudioLocationFrontLeft = 0x00000001;
 constexpr uint32_t kLeAudioLocationFrontRight = 0x00000002;
@@ -225,13 +212,6 @@ uint16_t constexpr SamplingFreqConfig2Capability(uint8_t conf) {
 }
 
 uint8_t constexpr FrameDurationConfig2Capability(uint8_t conf) { return 0x01 << (conf); }
-
-uint16_t constexpr ChannelCountConfig2Capability(uint8_t conf) {
-  if (!conf) {
-    return 0;
-  }
-  return 0x01 << (conf - 1);
-}
 
 /* LTV Types - same values as in Codec Specific Configurations but 0x03 is
  * named differently.
@@ -343,15 +323,12 @@ constexpr uint8_t kLeAudioMetadataHeadtrackerTransportLeAcl = 1;
 constexpr uint8_t kLeAudioMetadataHeadtrackerTransportLeIso = 2;
 
 /* Android Headtracker config parameters */
-constexpr uint32_t kLeAudioHeadtrackerSduItv = 20000;
+constexpr uint32_t kLeAudioHeadtrackerSduInterval = 20000;
 constexpr uint16_t kLeAudioHeadtrackerMaxTransLat = 20;
 constexpr uint16_t kLeAudioHeadtrackerMaxSduSize = 13;
 constexpr uint8_t kLeAudioHeadtrackerRtn = 2;
 
 /* CSIS Types */
-constexpr uint8_t kDefaultScanDurationS = 5;
-constexpr uint8_t kDefaultCsisSetSize = 2;
-
 constexpr uint8_t kLeAudioDirectionSink = 0x01;
 constexpr uint8_t kLeAudioDirectionSource = 0x02;
 constexpr uint8_t kLeAudioDirectionBoth = kLeAudioDirectionSink | kLeAudioDirectionSource;
@@ -369,6 +346,7 @@ constexpr uint8_t kTargetPhyUndefined = 0x00;
 constexpr uint8_t kTargetPhy1M = 0x01;
 constexpr uint8_t kTargetPhy2M = 0x02;
 constexpr uint8_t kTargetPhyCoded = 0x03;
+constexpr uint8_t kTargetPhyHdt = 0x05;
 
 constexpr uint32_t kPresDelayNoPreference = 0x00000000;
 
@@ -1036,12 +1014,78 @@ struct LeAudioCodecId {
   friend bool operator!=(const LeAudioCodecId& lhs, const LeAudioCodecId& rhs) {
     return !(lhs == rhs);
   }
+
+  bool operator<(const LeAudioCodecId& other) const {
+    if (coding_format < other.coding_format) {
+      return true;
+    }
+    if ((coding_format == other.coding_format) && (vendor_company_id < other.vendor_company_id)) {
+      return true;
+    }
+    if ((vendor_company_id == other.vendor_company_id) &&
+        (vendor_codec_id < other.vendor_codec_id)) {
+      return true;
+    }
+    return false;
+  }
+
+  uint64_t getCodecIdRaw() const {
+    uint64_t vendor_raw = (static_cast<uint64_t>(vendor_codec_id) << 24) |
+                          (static_cast<uint64_t>(vendor_company_id) << 8) |
+                          (static_cast<uint64_t>(coding_format));
+
+    return vendor_raw;
+  }
+
+  std::string ToString() const {
+    std::ostringstream _str;
+    switch (coding_format) {
+      case kLeAudioCodingFormatLC3:
+        _str << "LC3";
+        break;
+      case kLeAudioCodingFormatVendorSpecific:
+        if (vendor_company_id == kLeAudioVendorCompanyIdGoogle) {
+          _str << "Google";
+          if (vendor_codec_id == kLeAudioVendorCodecIdHeadtracking) {
+            _str << ", Headtracking";
+          } else if (vendor_codec_id == kLeAudioVendorCodecIdOpus) {
+            _str << ", Opus";
+          } else {
+            _str << ", vid: 0x" << vendor_codec_id;
+          }
+        } else {
+          _str << "Vendor specific: 0x" << vendor_company_id;
+          _str << ", vid: 0x" << vendor_codec_id;
+        }
+        break;
+      default:
+        _str << "Unknown";
+        break;
+    }
+    return _str.str();
+  }
 };
 
 /* Google vendor specific codec for Headtracking */
 constexpr LeAudioCodecId kLeAudioCodecHeadtracking = {kLeAudioCodingFormatVendorSpecific,
                                                       kLeAudioVendorCompanyIdGoogle,
                                                       kLeAudioVendorCodecIdHeadtracking};
+
+struct CigQosConfig {
+  uint32_t sdu_interval_c_to_p;
+  uint32_t sdu_interval_p_to_c;
+  uint16_t max_trans_lat_c_to_p;
+  uint16_t max_trans_lat_p_to_c;
+  uint8_t packing;
+  uint8_t framing;
+  uint8_t sca;
+  uint8_t phy_c_to_p;
+  uint8_t phy_p_to_c;
+  uint16_t max_sdu_size_c_to_p;
+  uint16_t max_sdu_size_p_to_c;
+  uint8_t rtn_c_to_p;
+  uint8_t rtn_p_to_c;
+};
 
 struct IsoDataPathConfiguration {
   types::LeAudioCodecId codecId = {0, 0, 0};
@@ -1271,11 +1315,12 @@ struct AseConfiguration {
   AseConfiguration(CodecConfigSetting codec, QosConfigSetting qos = {.target_latency = 0,
                                                                      .retransmission_number = 0,
                                                                      .max_transport_latency = 0})
-      : codec(codec), qos(qos) {}
+      : codec(codec), qos(qos), validated_qos(std::nullopt) {}
   types::DataPathConfiguration data_path_configuration;
   CodecConfigSetting codec;
   QosConfigSetting qos;
   types::LeAudioLtvMap metadata;
+  std::optional<std::pair<RawAddress, AseQosConfiguration>> validated_qos;
 
   bool operator!=(const AseConfiguration& other) { return !(*this == other); }
 
@@ -1298,6 +1343,36 @@ struct AudioSetConfiguration {
 
   bool operator==(const AudioSetConfiguration& other) const {
     return (packing == other.packing) && (confs == other.confs);
+  }
+
+  bool hasValidatedQosConfig(const RawAddress& bd_addr) const {
+    bool has_valid_qos_config = false;
+    for (auto dir : {bluetooth::le_audio::types::kLeAudioDirectionSink,
+                     bluetooth::le_audio::types::kLeAudioDirectionSource}) {
+      for (const auto& config : confs.get(dir)) {
+        /* When bd_addr is kEmpty it means this function checks if whole group has validated QoS */
+        if (bd_addr == RawAddress::kEmpty) {
+          has_valid_qos_config = true;
+          if (!config.validated_qos) {
+            return false;
+          }
+        } else if (config.validated_qos && config.validated_qos->first == bd_addr) {
+          return true;
+        }
+      }
+    }
+    /* if we reached here with kEmpty, this is a success, otherwise false */
+    return has_valid_qos_config;
+  }
+
+  std::optional<AseQosConfiguration> getValidatedQosConfig(const RawAddress& bd_addr,
+                                                           uint8_t direction) const {
+    for (const auto& config : confs.get(direction)) {
+      if (config.validated_qos && config.validated_qos->first == bd_addr) {
+        return config.validated_qos->second;
+      }
+    }
+    return std::nullopt;
   }
 
   bool hasDsaBackChannel() const {
@@ -1417,6 +1492,7 @@ struct stream_parameters {
   int num_of_devices;
 
   void clear() {
+    audio_channel_allocation = 0;
     num_of_channels = 0;
     num_of_devices = 0;
     stream_config.clear();

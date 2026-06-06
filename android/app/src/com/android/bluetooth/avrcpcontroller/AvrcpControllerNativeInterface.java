@@ -16,7 +16,7 @@
 
 package com.android.bluetooth.avrcpcontroller;
 
-import static com.android.bluetooth.Utils.getAddressStringFromByte;
+import static com.android.bluetooth.Util.getAddressStringFromByte;
 
 import static java.util.Objects.requireNonNull;
 
@@ -33,6 +33,13 @@ import java.util.UUID;
 /** Provides Bluetooth AVRCP Controller native interface for the AVRCP Controller service */
 public class AvrcpControllerNativeInterface {
     private static final String TAG = AvrcpControllerNativeInterface.class.getSimpleName();
+
+    private static final int ABS_VOL_PARAM_UNUSED = 128;
+
+    // Notification types for Avrcp protocol JNI (from bt_rc.h).
+    private static final byte NOTIFICATION_RSP_TYPE_INTERIM = 0x00;
+    private static final byte NOTIFICATION_RSP_TYPE_CHANGED = 0x01;
+    private static final byte NOTIFICATION_RSP_TYPE_NOT_IMPLEMENTED = 0x02;
 
     private final AdapterService mAdapterService;
     private final AvrcpControllerService mAvrcpController;
@@ -60,12 +67,25 @@ public class AvrcpControllerNativeInterface {
         setPlayerApplicationSettingValuesNative(address, numAttrib, attribIds, attribVal);
     }
 
-    void sendAbsVolRsp(byte[] address, int absVol, int label) {
-        sendAbsVolRspNative(address, absVol, label);
+    void sendSetAbsVolAcceptRsp(byte[] address, int absVol, int label) {
+        sendSetAbsVolRspNative(address, true, absVol, label);
     }
 
-    void sendRegisterAbsVolRsp(byte[] address, byte rspType, int absVol, int label) {
-        sendRegisterAbsVolRspNative(address, rspType, absVol, label);
+    void sendSetAbsVolNotImplementedRsp(byte[] address, int label) {
+        sendSetAbsVolRspNative(address, false, ABS_VOL_PARAM_UNUSED, label);
+    }
+
+    void sendRegisterAbsVolInterimRsp(byte[] address, int absVol, int label) {
+        sendRegisterAbsVolRspNative(address, NOTIFICATION_RSP_TYPE_INTERIM, absVol, label);
+    }
+
+    void sendRegisterAbsVolChangedRsp(byte[] address, int absVol, int label) {
+        sendRegisterAbsVolRspNative(address, NOTIFICATION_RSP_TYPE_CHANGED, absVol, label);
+    }
+
+    void sendRegisterAbsVolNotImplementedRsp(byte[] address, int label) {
+        sendRegisterAbsVolRspNative(
+                address, NOTIFICATION_RSP_TYPE_NOT_IMPLEMENTED, ABS_VOL_PARAM_UNUSED, label);
     }
 
     void getCurrentMetadata(byte[] address) {
@@ -121,19 +141,19 @@ public class AvrcpControllerNativeInterface {
 
     // Called by JNI to notify Avrcp of a remote device's Cover Art PSM
     @VisibleForTesting
-    void getRcPsm(byte[] address, int psm) {
+    void onCoverArtPsmReceived(byte[] address, int psm) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "getRcPsm: device=" + device + " psm=" + psm);
+        Log.d(TAG, "onCoverArtPsmReceived: device=" + device + " psm=" + psm);
 
-        mAvrcpController.getRcPsm(device, psm);
+        mAvrcpController.onCoverArtPsmReceived(device, psm);
     }
 
     // Called by JNI to report remote Player's capabilities
-    void handlePlayerAppSetting(byte[] address, byte[] playerAttribRsp, int rspLen) {
+    void onSupportedPlayerAppSettingsReceived(byte[] address, byte[] playerAttribRsp, int rspLen) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "handlePlayerAppSetting: device=" + device + " rspLen=" + rspLen);
+        Log.d(TAG, "onSupportedPlayerAppSettingsReceived: device=" + device + " rspLen=" + rspLen);
 
-        mAvrcpController.handlePlayerAppSetting(device, playerAttribRsp, rspLen);
+        mAvrcpController.onSupportedPlayerAppSettingsReceived(device, playerAttribRsp, rspLen);
     }
 
     @VisibleForTesting
@@ -144,20 +164,34 @@ public class AvrcpControllerNativeInterface {
         mAvrcpController.onPlayerAppSettingChanged(device, playerAttribRsp, rspLen);
     }
 
-    // Called by JNI when remote wants to set absolute volume.
-    void handleSetAbsVolume(byte[] address, byte absVol, byte label) {
+    // Called by JNI to report remote device's features.
+    void onRemoteFeaturesChanged(byte[] address, int features) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "handleSetAbsVolume: device=" + device);
+        RemoteFeatures remoteFeatures =
+                new RemoteFeatures(
+                        (features & JNI_REMOTE_FEATURES_METADATA) != 0,
+                        (features & JNI_REMOTE_FEATURES_ABSOLUTE_VOLUME) != 0,
+                        (features & JNI_REMOTE_FEATURES_BROWSE) != 0,
+                        (features & JNI_REMOTE_FEATURES_COVER_ARTWORK) != 0);
+        Log.d(TAG, "onRemoteFeaturesChanged: device=" + device + ", features=" + remoteFeatures);
 
-        mAvrcpController.handleSetAbsVolume(device, absVol, label);
+        mAvrcpController.onRemoteFeaturesChanged(device, remoteFeatures);
+    }
+
+    // Called by JNI when remote wants to set absolute volume.
+    void onSetAbsoluteVolumeRequest(byte[] address, byte absVol, byte label) {
+        BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
+        Log.d(TAG, "onSetAbsoluteVolumeRequest: device=" + device + " absVol=" + absVol);
+
+        mAvrcpController.onSetAbsoluteVolumeRequest(device, absVol, label);
     }
 
     // Called by JNI when remote wants to receive absolute volume notifications.
-    void handleRegisterNotificationAbsVol(byte[] address, byte label) {
+    void onRegisterAbsoluteVolumeNotification(byte[] address, byte label) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "handleRegisterNotificationAbsVol: device=" + device);
+        Log.d(TAG, "onRegisterAbsoluteVolumeNotification: device=" + device);
 
-        mAvrcpController.handleRegisterNotificationAbsVol(device, label);
+        mAvrcpController.onRegisterAbsoluteVolumeNotification(device, label);
     }
 
     // Called by JNI when a track changes and local AvrcpController is registered for updates.
@@ -169,83 +203,83 @@ public class AvrcpControllerNativeInterface {
     }
 
     // Called by JNI periodically based upon timer to update play position
-    void onPlayPositionChanged(byte[] address, int songLen, int currSongPosition) {
+    void onPlaybackPositionChanged(byte[] address, int songLen, int currSongPosition) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
         Log.d(TAG, "onPlayPositionChanged: device=" + device + " pos=" + currSongPosition);
 
-        mAvrcpController.onPlayPositionChanged(device, songLen, currSongPosition);
+        mAvrcpController.onPlaybackPositionChanged(device, songLen, currSongPosition);
     }
 
     // Called by JNI on changes of play status
-    void onPlayStatusChanged(byte[] address, byte playStatus) {
+    void onPlaybackStatusChanged(byte[] address, byte playStatus) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "onPlayStatusChanged: device=" + device + " playStatus=" + playStatus);
+        Log.d(TAG, "onPlaybackStatusChanged: device=" + device + " playStatus=" + playStatus);
 
-        mAvrcpController.onPlayStatusChanged(device, toPlaybackStateFromJni(playStatus));
+        mAvrcpController.onPlaybackStatusChanged(device, toPlaybackStateFromJni(playStatus));
     }
 
     // Browsing related JNI callbacks.
-    void handleGetFolderItemsRsp(byte[] address, int status, AvrcpItem[] items) {
+    void onGetFolderItemsResponse(byte[] address, int status, AvrcpItem[] items) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
         Log.d(
                 TAG,
-                "handleGetFolderItemsRsp:"
+                "onGetFolderItemsResponse:"
                         + (" device=" + device)
                         + (" status=" + status)
                         + (" NumberOfItems=" + items.length));
 
-        mAvrcpController.handleGetFolderItemsRsp(device, status, items);
+        mAvrcpController.onGetFolderItemsResponse(device, status, items);
     }
 
-    void handleGetPlayerItemsRsp(byte[] address, AvrcpPlayer[] items) {
+    void onGetPlayerItemsResponse(byte[] address, AvrcpPlayer[] items) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
         Log.d(
                 TAG,
-                "handleGetFolderItemsRsp:"
+                "onGetPlayerItemsResponse:"
                         + (" device=" + device)
                         + (" NumberOfItems=" + items.length));
 
-        mAvrcpController.handleGetPlayerItemsRsp(device, Arrays.asList(items));
+        mAvrcpController.onGetPlayerItemsResponse(device, Arrays.asList(items));
     }
 
-    void handleChangeFolderRsp(byte[] address, int count) {
+    void onChangeFolderResponse(byte[] address, int count) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "handleChangeFolderRsp: device=" + device + " count=" + count);
+        Log.d(TAG, "onChangeFolderResponse: device=" + device + " count=" + count);
 
-        mAvrcpController.handleChangeFolderRsp(device, count);
+        mAvrcpController.onChangeFolderResponse(device, count);
     }
 
-    void handleSetBrowsedPlayerRsp(byte[] address, int items, int depth) {
+    void onSetBrowsedPlayerResponse(byte[] address, int items, int depth) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "handleSetBrowsedPlayerRsp: device=" + device + " depth=" + depth);
+        Log.d(TAG, "onSetBrowsedPlayerResponse: device=" + device + " depth=" + depth);
 
-        mAvrcpController.handleSetBrowsedPlayerRsp(device, items, depth);
+        mAvrcpController.onSetBrowsedPlayerResponse(device, items, depth);
     }
 
-    void handleSetAddressedPlayerRsp(byte[] address, int status) {
+    void onSetAddressedPlayerResponse(byte[] address, int status) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "handleSetAddressedPlayerRsp device=" + device + " status=" + status);
+        Log.d(TAG, "onSetAddressedPlayerResponse device=" + device + " status=" + status);
 
-        mAvrcpController.handleSetAddressedPlayerRsp(device, status);
+        mAvrcpController.onSetAddressedPlayerResponse(device, status);
     }
 
-    void handleAddressedPlayerChanged(byte[] address, int id) {
+    void onAddressedPlayerChanged(byte[] address, int id) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "handleAddressedPlayerChanged: device=" + device + " id=" + id);
+        Log.d(TAG, "onAddressedPlayerChanged: device=" + device + " id=" + id);
 
-        mAvrcpController.handleAddressedPlayerChanged(device, id);
+        mAvrcpController.onAddressedPlayerChanged(device, id);
     }
 
-    void handleNowPlayingContentChanged(byte[] address) {
+    void onNowPlayingContentChanged(byte[] address) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "handleNowPlayingContentChanged: device=" + device);
-        mAvrcpController.handleNowPlayingContentChanged(device);
+        Log.d(TAG, "onNowPlayingContentChanged: device=" + device);
+        mAvrcpController.onNowPlayingContentChanged(device);
     }
 
-    void onAvailablePlayerChanged(byte[] address) {
+    void onAvailablePlayersChanged(byte[] address) {
         BluetoothDevice device = mAdapterService.getRemoteDevice(getAddressStringFromByte(address));
-        Log.d(TAG, "onAvailablePlayerChanged: device=" + device);
-        mAvrcpController.onAvailablePlayerChanged(device);
+        Log.d(TAG, "onAvailablePlayersChanged: device=" + device);
+        mAvrcpController.onAvailablePlayersChanged(device);
     }
 
     // JNI Helper functions to convert native objects to java.
@@ -292,6 +326,7 @@ public class AvrcpControllerNativeInterface {
                 .setType(type)
                 .setUid(uid)
                 .setUuid(UUID.randomUUID().toString())
+                .setTitle(name)
                 .setDisplayableName(name)
                 .setPlayable(playable == 0x01)
                 .setBrowsable(true)
@@ -344,6 +379,18 @@ public class AvrcpControllerNativeInterface {
         };
     }
 
+    /*
+     *  Remote Feature Values from JNI
+     */
+    private static final byte JNI_REMOTE_FEATURES_NONE = 0x00;
+    private static final byte JNI_REMOTE_FEATURES_METADATA = 0x01;
+    private static final byte JNI_REMOTE_FEATURES_ABSOLUTE_VOLUME = 0x02;
+    private static final byte JNI_REMOTE_FEATURES_BROWSE = 0x04;
+    private static final byte JNI_REMOTE_FEATURES_COVER_ARTWORK = 0x08;
+
+    public record RemoteFeatures(
+            boolean metadata, boolean absoluteVolume, boolean browse, boolean coverArtwork) {}
+
     /**********************************************************************************************/
     /******************************************* native *******************************************/
     /**********************************************************************************************/
@@ -384,10 +431,12 @@ public class AvrcpControllerNativeInterface {
     /**
      * Send response to set absolute volume
      *
+     * @param accept whether to send an ACCEPT response
      * @param absVol new volume
      * @param label label
      */
-    private native void sendAbsVolRspNative(byte[] address, int absVol, int label);
+    private native void sendSetAbsVolRspNative(
+            byte[] address, boolean accept, int absVol, int label);
 
     /**
      * Register for any volume level changes

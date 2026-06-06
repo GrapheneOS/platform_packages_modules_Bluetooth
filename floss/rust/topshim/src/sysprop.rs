@@ -1,9 +1,13 @@
 //! Shim to provide more structured access to sysprops from Rust.
 
-use std::ffi::CString;
-
-use crate::bindings::root as bindings;
-use crate::utils::LTCheckedPtr;
+#[cxx::bridge(namespace = bluetooth::topshim::rust)]
+mod ffi {
+    unsafe extern "C++" {
+        include!("topshim/sysprop/sysprop_shim.h");
+        fn get_system_property_int32(property_name: &String, default_value: i32) -> i32;
+        fn get_system_property_bool(property_name: &String, default_value: bool) -> bool;
+    }
+}
 
 /// List of properties accessible to Rust. Add new ones here as they become
 /// necessary.
@@ -21,10 +25,10 @@ pub enum PropertyI32 {
     VendorIdSource,
 }
 
-impl Into<(CString, i32)> for PropertyI32 {
+impl From<PropertyI32> for (&str, i32) {
     /// Convert the property into the property key name and a default value.
-    fn into(self) -> (CString, i32) {
-        let (key, default_value) = match self {
+    fn from(val: PropertyI32) -> Self {
+        match val {
             // Inquiry scan interval = N * 0.625 ms; value of 36 = 22.5ms
             PropertyI32::LeInquiryScanInterval => ("bluetooth.core.le.inquiry_scan_interval", 36),
 
@@ -45,19 +49,14 @@ impl Into<(CString, i32)> for PropertyI32 {
 
             // Vendor ID source defaults to Bluetooth Sig (0x1)
             PropertyI32::VendorIdSource => ("bluetooth.device_id.vendor_id_source", 0x1),
-        };
-
-        (CString::new(key).expect("CString::new failed on sysprop key"), default_value)
+        }
     }
 }
 
-/// Get the i32 value for a system property.
+/// Get the u32 value for a system property.
 pub fn get_i32(prop: PropertyI32) -> i32 {
-    let (key, default_value): (CString, i32) = prop.into();
-    let key_cptr = LTCheckedPtr::from(&key);
-
-    // SAFETY: Calling C++ function with compatible types (null terminated string and i32) is safe.
-    unsafe { bindings::osi_property_get_int32(key_cptr.into(), default_value) }
+    let (key, default_value): (&str, i32) = prop.into();
+    ffi::get_system_property_int32(&key.into(), default_value)
 }
 
 /// List of properties accessible to Rust. Add new ones here as they become
@@ -75,10 +74,10 @@ pub enum PropertyBool {
     LeAudioEnableLeAudioOnly,
 }
 
-impl Into<(CString, bool)> for PropertyBool {
+impl From<PropertyBool> for (&str, bool) {
     /// Convert the property into the property key name and a default value.
-    fn into(self) -> (CString, bool) {
-        let (key, default_value) = match self {
+    fn from(val: PropertyBool) -> Self {
+        match val {
             PropertyBool::LeAdvMonRtlQuirk => ("bluetooth.core.le.adv_mon_rtl_quirk", false),
             PropertyBool::LeAdvMonQcaQuirk => ("bluetooth.core.le.adv_mon_qca_quirk", false),
             PropertyBool::LeAudioEnableLeAudioOnly => {
@@ -88,17 +87,12 @@ impl Into<(CString, bool)> for PropertyBool {
             PropertyBool::LePrivacyOwnAddressTypeEnabled => {
                 ("bluetooth.core.gap.le.privacy.own_address_type.enabled", false)
             }
-        };
-
-        (CString::new(key).expect("CString::new failed on sysprop key"), default_value)
+        }
     }
 }
 
 /// Get the boolean value for a system property.
 pub fn get_bool(prop: PropertyBool) -> bool {
-    let (key, default_value): (CString, bool) = prop.into();
-    let key_cptr = LTCheckedPtr::from(&key);
-
-    // SAFETY: Calling C++ function with compatible types (null terminated string and bool) is safe.
-    unsafe { bindings::osi_property_get_bool(key_cptr.into(), default_value) }
+    let (key, default_value): (&str, bool) = prop.into();
+    ffi::get_system_property_bool(&key.into(), default_value)
 }

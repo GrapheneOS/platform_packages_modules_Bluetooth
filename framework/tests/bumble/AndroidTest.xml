@@ -22,12 +22,6 @@
         <option name="install-arg" value="-g" />
     </target_preparer>
 
-    <target_preparer class="com.android.tradefed.targetprep.PythonVirtualenvPreparer">
-        <!-- TODO(b/267785204): Import python dependencies -->
-        <option name="dep-module" value="grpcio==1.70.0" />
-        <option name="dep-module" value="cryptography==35" />
-    </target_preparer>
-
     <target_preparer class="com.android.tradefed.targetprep.RunHostCommandTargetPreparer">
       <option name="python-virtualenv" value="true"/>
 
@@ -42,12 +36,12 @@
 
       <option name="host-setup-command" value="adb -s $SERIAL reverse tcp:7999 tcp:7999" />
       <option name="host-background-command"
-        value="$EXTRA_FILE(host_testcases:testsdir)/BumbleBluetoothTests/bumble_pandora_server --rootcanal-port 6211 --config $EXTRA_FILE(host_testcases:testsdir)/BumbleBluetoothTests/bumble_config.json"/>
+        value="$EXTRA_FILE(host_testcases:testsdir)/BumbleBluetoothTests/bumble_pandora_server --adb-serial $SERIAL --rootcanal-port 6211 --config $EXTRA_FILE(host_testcases:testsdir)/BumbleBluetoothTests/bumble_config.json"/>
       <option name="host-teardown-command" value="adb -s $SERIAL reverse --remove tcp:7999" />
 
       <option name="host-setup-command" value="adb -s $SERIAL reverse tcp:7998 tcp:7998" />
       <option name="host-background-command"
-        value="$EXTRA_FILE(host_testcases:testsdir)/BumbleBluetoothTests/bumble_pandora_server --grpc-port 7998 --rootcanal-port 6211 --config $EXTRA_FILE(host_testcases:testsdir)/BumbleBluetoothTests/bumble_config_2.json"/>
+        value="$EXTRA_FILE(host_testcases:testsdir)/BumbleBluetoothTests/bumble_pandora_server --adb-serial $SERIAL --grpc-port 7998 --rootcanal-port 6211 --config $EXTRA_FILE(host_testcases:testsdir)/BumbleBluetoothTests/bumble_config_2.json"/>
       <option name="host-teardown-command" value="adb -s $SERIAL reverse --remove tcp:7998" />
     </target_preparer>
 
@@ -57,10 +51,12 @@
         <option name="run-command" value="device_config set_sync_disabled_for_tests persistent" />
         <option name="run-command" value="setprop log.tag.bluetooth VERBOSE" />
         <option name="run-command" value="settings put global ble_scan_always_enabled 0" />
+        <option name="run-command" value="pm disable com.android.settings" />
         <option name="run-command" value="cmd bluetooth_manager disable" />
         <option name="run-command" value="cmd bluetooth_manager wait-for-state:STATE_OFF" />
         <option name="run-command" value="cmd bluetooth_manager enable" />
         <option name="run-command" value="cmd bluetooth_manager wait-for-state:STATE_ON" />
+        <option name="teardown-command" value="pm enable com.android.settings" />
     </target_preparer>
 
     <option name="test-tag" value="BumbleBluetoothTests" />
@@ -88,4 +84,3 @@
         <option name="mainline-module-package-name" value="com.google.android.bt" />
     </object>
 </configuration>
-

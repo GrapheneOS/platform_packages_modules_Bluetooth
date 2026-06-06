@@ -18,9 +18,7 @@
 package com.android.bluetooth.leaudio;
 
 import android.Manifest;
-import android.animation.ObjectAnimator;
 import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -36,10 +34,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProviders;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.viewpager2.widget.ViewPager2;
 
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.tabs.TabLayout;
+import com.google.android.material.tabs.TabLayoutMediator;
 
 import java.util.List;
 import java.util.Objects;
@@ -53,7 +51,6 @@ public class MainActivity extends AppCompatActivity {
                         Manifest.permission.INTERACT_ACROSS_USERS_FULL,
                 Manifest.permission.ACCESS_FINE_LOCATION,
             };
-    LeAudioRecycleViewAdapter recyclerViewAdapter;
     private LeAudioViewModel leAudioViewModel;
 
     /** Returns true if any of the required permissions is missing. */
@@ -72,18 +69,28 @@ public class MainActivity extends AppCompatActivity {
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
-        // Setup each component
         setupLeAudioViewModel();
-        setupRecyclerViewAdapter();
-        setupViewModelObservers();
 
-        // The 'refresh devices' button
-        FloatingActionButton fab = findViewById(R.id.fab);
-        fab.setOnClickListener(
-                view -> {
-                    leAudioViewModel.queryDevices();
-                    ObjectAnimator.ofFloat(fab, "rotation", 0f, 360f).setDuration(500).start();
-                });
+        ViewPager2 viewPager = findViewById(R.id.view_pager);
+        TabLayout tabs = findViewById(R.id.tabs);
+
+        ViewPagerAdapter adapter = new ViewPagerAdapter(this);
+        viewPager.setAdapter(adapter);
+
+        new TabLayoutMediator(
+                        tabs,
+                        viewPager,
+                        (tab, position) -> {
+                            switch (position) {
+                                case 0:
+                                    tab.setText("Central");
+                                    break;
+                                case 1:
+                                    tab.setText("Peripheral");
+                                    break;
+                            }
+                        })
+                .attach();
     }
 
     /** Request permission if missing. */
@@ -123,11 +130,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         cleanupLeAudioViewModel();
-        cleanupRecyclerViewAdapter();
-        cleanupViewModelObservers();
-
-        FloatingActionButton fab = findViewById(R.id.fab);
-        fab.setOnClickListener(null);
     }
 
     @Override
@@ -135,6 +137,30 @@ public class MainActivity extends AppCompatActivity {
         MenuInflater inflater = getMenuInflater();
         inflater.inflate(R.menu.menu_main, menu);
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem advItem = menu.findItem(R.id.action_advertise);
+        MenuItem bapGenItem = menu.findItem(R.id.action_advertise_general_announcement);
+        MenuItem bapTgtItem = menu.findItem(R.id.action_advertise_targeted_announcement);
+
+        if (advItem != null) {
+            advItem.setChecked(
+                    Boolean.TRUE.equals(leAudioViewModel.getLeAudioAdvertisingState().getValue()));
+        }
+        if (bapGenItem != null) {
+            bapGenItem.setChecked(
+                    Boolean.TRUE.equals(
+                            leAudioViewModel.getBapGeneralAnnouncementState().getValue()));
+        }
+        if (bapTgtItem != null) {
+            bapTgtItem.setChecked(
+                    Boolean.TRUE.equals(
+                            leAudioViewModel.getBapTargetedAnnouncementState().getValue()));
+        }
+
+        return super.onPrepareOptionsMenu(menu);
     }
 
     @Override
@@ -165,6 +191,66 @@ public class MainActivity extends AppCompatActivity {
                             .show();
                 }
                 return true;
+
+            case R.id.action_advertise:
+                if (leAudioViewModel.getBluetoothEnabledLive().getValue() == null
+                        || !leAudioViewModel.getBluetoothEnabledLive().getValue()) {
+                    Toast.makeText(
+                                    MainActivity.this,
+                                    "Bluetooth is not enabled",
+                                    Toast.LENGTH_SHORT)
+                            .show();
+                    return true;
+                }
+                boolean enable = !item.isChecked();
+                leAudioViewModel.setAdvertising(enable);
+                Toast.makeText(
+                                MainActivity.this,
+                                (enable ? "Started" : "Stopped") + " Advertising LE Audio",
+                                Toast.LENGTH_SHORT)
+                        .show();
+                return true;
+
+            case R.id.action_advertise_general_announcement:
+                if (leAudioViewModel.getBluetoothEnabledLive().getValue() == null
+                        || !leAudioViewModel.getBluetoothEnabledLive().getValue()) {
+                    Toast.makeText(
+                                    MainActivity.this,
+                                    "Bluetooth is not enabled",
+                                    Toast.LENGTH_SHORT)
+                            .show();
+                    return true;
+                }
+                boolean enableGeneral = !item.isChecked();
+                leAudioViewModel.startBapAnnouncement(enableGeneral, false);
+                Toast.makeText(
+                                MainActivity.this,
+                                (enableGeneral ? "Started" : "Stopped")
+                                        + " BAP General Announcement",
+                                Toast.LENGTH_SHORT)
+                        .show();
+                return true;
+
+            case R.id.action_advertise_targeted_announcement:
+                if (leAudioViewModel.getBluetoothEnabledLive().getValue() == null
+                        || !leAudioViewModel.getBluetoothEnabledLive().getValue()) {
+                    Toast.makeText(
+                                    MainActivity.this,
+                                    "Bluetooth is not enabled",
+                                    Toast.LENGTH_SHORT)
+                            .show();
+                    return true;
+                }
+                boolean enableTargeted = !item.isChecked();
+                leAudioViewModel.startBapAnnouncement(enableTargeted, true);
+                Toast.makeText(
+                                MainActivity.this,
+                                (enableTargeted ? "Started" : "Stopped")
+                                        + " BAP Targeted Announcement",
+                                Toast.LENGTH_SHORT)
+                        .show();
+                return true;
+
             default:
                 // If we got here, the user's action was not recognized.
                 // Invoke the superclass to handle it.onCreate
@@ -224,540 +310,22 @@ public class MainActivity extends AppCompatActivity {
                                             Toast.LENGTH_SHORT)
                                     .show();
                         });
+
+        leAudioViewModel
+                .getLeAudioAdvertisingState()
+                .observe(this, state -> invalidateOptionsMenu());
+        leAudioViewModel
+                .getBapGeneralAnnouncementState()
+                .observe(this, state -> invalidateOptionsMenu());
+        leAudioViewModel
+                .getBapTargetedAnnouncementState()
+                .observe(this, state -> invalidateOptionsMenu());
     }
 
     private void cleanupLeAudioViewModel() {
         leAudioViewModel.getBluetoothEnabledLive().removeObservers(this);
-    }
-
-    void setupRecyclerViewAdapter() {
-        recyclerViewAdapter = new LeAudioRecycleViewAdapter(this);
-
-        // Set listeners
-        setupViewsListItemClickListener();
-        setupViewsProfileUiEventListeners();
-
-        // Generic stuff
-        RecyclerView recyclerView = findViewById(R.id.recycler_view);
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        recyclerView.setAdapter(recyclerViewAdapter);
-        recyclerView.setHasFixedSize(true);
-    }
-
-    void cleanupRecyclerViewAdapter() {
-        cleanupViewsListItemClickListener();
-        cleanupViewsProfileUiEventListeners();
-    }
-
-    private void setupViewsListItemClickListener() {
-        recyclerViewAdapter.setOnItemClickListener(
-                device -> {
-                    // Not used anymore
-                });
-    }
-
-    private void cleanupViewsListItemClickListener() {
-        recyclerViewAdapter.setOnItemClickListener(null);
-    }
-
-    private void setupViewsProfileUiEventListeners() {
-        recyclerViewAdapter.setOnLeAudioInteractionListener(
-                new LeAudioRecycleViewAdapter.OnLeAudioInteractionListener() {
-                    @Override
-                    public void onConnectClick(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Connecting Le Audio to "
-                                                + leAudioDeviceStateWrapper.device.toString(),
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                        leAudioViewModel.connectLeAudio(leAudioDeviceStateWrapper.device, true);
-                    }
-
-                    @Override
-                    public void onDisconnectClick(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Disconnecting Le Audio from "
-                                                + leAudioDeviceStateWrapper.device.toString(),
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                        leAudioViewModel.connectLeAudio(leAudioDeviceStateWrapper.device, false);
-                    }
-
-                    @Override
-                    public void onStreamActionClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            Integer group_id,
-                            Integer content_type,
-                            Integer action) {
-                        leAudioViewModel.streamAction(group_id, action, content_type);
-                    }
-
-                    @Override
-                    public void onGroupSetClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, Integer group_id) {
-                        leAudioViewModel.groupSet(leAudioDeviceStateWrapper.device, group_id);
-                    }
-
-                    @Override
-                    public void onGroupUnsetClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, Integer group_id) {
-                        leAudioViewModel.groupUnset(leAudioDeviceStateWrapper.device, group_id);
-                    }
-
-                    @Override
-                    public void onGroupDestroyClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, Integer group_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onGroupSetLockClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            Integer group_id,
-                            boolean lock) {
-                        leAudioViewModel.groupSetLock(group_id, lock);
-                    }
-
-                    @Override
-                    public void onMicrophoneMuteChanged(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            boolean mute,
-                            boolean is_from_user) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-                });
-
-        recyclerViewAdapter.setOnVolumeControlInteractionListener(
-                new LeAudioRecycleViewAdapter.OnVolumeControlInteractionListener() {
-                    @Override
-                    public void onConnectClick(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onDisconnectClick(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onVolumeChanged(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            int volume,
-                            boolean is_from_user) {
-                        if (is_from_user) {
-                            leAudioViewModel.setVolume(leAudioDeviceStateWrapper.device, volume);
-                        }
-                    }
-
-                    @Override
-                    public void onCheckedChanged(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            boolean is_checked) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputGetStateButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int input_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputGainValueChanged(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            int input_id,
-                            int value) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputMuteSwitched(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            int input_id,
-                            boolean is_muted) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputSetGainModeButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            int input_id,
-                            boolean is_auto) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputGetGainPropsButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int input_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputGetTypeButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int input_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputGetStatusButton(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int input_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputGetDescriptionButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int input_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onInputSetDescriptionButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            int input_id,
-                            String description) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onOutputGetGainButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int output_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onOutputGainOffsetGainValueChanged(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            int output_id,
-                            int value) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onOutputGetLocationButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int output_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onOutputSetLocationButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            int output_id,
-                            int location) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onOutputGetDescriptionButtonClicked(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int output_id) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-
-                    @Override
-                    public void onOutputSetDescriptionButton(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper,
-                            int output_id,
-                            String description) {
-                        // Not available anymore
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Operation not supported on this API version",
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                    }
-                });
-
-        recyclerViewAdapter.setOnGattBrConnectListener(
-                new LeAudioRecycleViewAdapter.OnGattBrListener() {
-                    @Override
-                    public void onToggleSwitch(
-                            LeAudioDeviceStateWrapper device_wrapper, boolean switchState) {
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Connecting GATT BR to " + device_wrapper.device.toString(),
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                        leAudioViewModel.connectGattBr(
-                                getApplicationContext(), device_wrapper, switchState);
-                    }
-                });
-        recyclerViewAdapter.setOnHapInteractionListener(
-                new LeAudioRecycleViewAdapter.OnHapInteractionListener() {
-                    @Override
-                    public void onConnectClick(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Connecting HAP to "
-                                                + leAudioDeviceStateWrapper.device.toString(),
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                        leAudioViewModel.connectHap(leAudioDeviceStateWrapper.device, true);
-                    }
-
-                    @Override
-                    public void onDisconnectClick(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Disconnecting HAP from "
-                                                + leAudioDeviceStateWrapper.device.toString(),
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                        leAudioViewModel.connectHap(leAudioDeviceStateWrapper.device, false);
-                    }
-
-                    @Override
-                    public void onReadPresetInfoClicked(BluetoothDevice device, int preset_index) {
-                        leAudioViewModel.hapReadPresetInfo(device, preset_index);
-                    }
-
-                    @Override
-                    public void onSetActivePresetClicked(BluetoothDevice device, int preset_index) {
-                        leAudioViewModel.hapSetActivePreset(device, preset_index);
-                    }
-
-                    @Override
-                    public void onSetActivePresetForGroupClicked(
-                            BluetoothDevice device, int preset_index) {
-                        leAudioViewModel.hapSetActivePresetForGroup(device, preset_index);
-                    }
-
-                    @Override
-                    public void onChangePresetNameClicked(
-                            BluetoothDevice device, int preset_index, String name) {
-                        leAudioViewModel.hapChangePresetName(device, preset_index, name);
-                    }
-
-                    @Override
-                    public void onPreviousDevicePresetClicked(BluetoothDevice device) {
-                        leAudioViewModel.hapPreviousDevicePreset(device);
-                    }
-
-                    @Override
-                    public void onNextDevicePresetClicked(BluetoothDevice device) {
-                        leAudioViewModel.hapNextDevicePreset(device);
-                    }
-
-                    @Override
-                    public void onPreviousGroupPresetClicked(BluetoothDevice device) {
-                        final int group_id = leAudioViewModel.hapGetHapGroup(device);
-                        final boolean sent = leAudioViewModel.hapPreviousGroupPreset(group_id);
-                        if (!sent)
-                            Toast.makeText(
-                                            MainActivity.this,
-                                            "Group " + group_id + " operation failed",
-                                            Toast.LENGTH_SHORT)
-                                    .show();
-                    }
-
-                    @Override
-                    public void onNextGroupPresetClicked(BluetoothDevice device) {
-                        final int group_id = leAudioViewModel.hapGetHapGroup(device);
-                        final boolean sent = leAudioViewModel.hapNextGroupPreset(group_id);
-                        if (!sent)
-                            Toast.makeText(
-                                            MainActivity.this,
-                                            "Group " + group_id + " operation failed",
-                                            Toast.LENGTH_SHORT)
-                                    .show();
-                    }
-                });
-
-        recyclerViewAdapter.setOnBassInteractionListener(
-                new LeAudioRecycleViewAdapter.OnBassInteractionListener() {
-                    @Override
-                    public void onConnectClick(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Connecting BASS to "
-                                                + leAudioDeviceStateWrapper.device.toString(),
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                        leAudioViewModel.connectBass(leAudioDeviceStateWrapper.device, true);
-                    }
-
-                    @Override
-                    public void onDisconnectClick(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
-                        Toast.makeText(
-                                        MainActivity.this,
-                                        "Disconnecting BASS from "
-                                                + leAudioDeviceStateWrapper.device.toString(),
-                                        Toast.LENGTH_SHORT)
-                                .show();
-                        leAudioViewModel.connectBass(leAudioDeviceStateWrapper.device, false);
-                    }
-
-                    @Override
-                    public void onReceiverSelected(
-                            LeAudioDeviceStateWrapper leAudioDeviceStateWrapper, int receiver_id) {
-                        // Do nothing here, the UI is updated elsewhere and we already have the
-                        // latest state value as well
-                    }
-
-                    @Override
-                    public void onBroadcastCodeEntered(
-                            BluetoothDevice device, int receiver_id, byte[] broadcast_code) {
-                        leAudioViewModel.setBroadcastCode(device, receiver_id, broadcast_code);
-                    }
-
-                    @Override
-                    public void onStopSyncReq(BluetoothDevice device, int receiver_id) {
-                        // TODO: When is onStopSyncReq called? and what does below code do?
-
-                        //                        List<BluetoothBroadcastAudioScanBaseConfig>
-                        // configs = new ArrayList<>();
-                        //                        // JT@CC: How come you can call this with null
-                        // metadata when the
-                        //                        // constructor has the @Nonull annotation for the
-                        // param?
-                        //                        BluetoothBroadcastAudioScanBaseConfig stop_config
-                        // =
-                        //                                new
-                        // BluetoothBroadcastAudioScanBaseConfig(0, new byte[] {});
-                        //                        configs.add(stop_config);
-                        //
-                        //                        leAudioViewModel.modifyBroadcastSource(device,
-                        // receiver_id, false, configs);
-                    }
-
-                    @Override
-                    public void onRemoveSourceReq(BluetoothDevice device, int receiver_id) {
-                        leAudioViewModel.removeBroadcastSource(device, receiver_id);
-                    }
-
-                    @Override
-                    public void onStopObserving() {
-                        leAudioViewModel.stopBroadcastObserving();
-                    }
-                });
-    }
-
-    private void cleanupViewsProfileUiEventListeners() {
-        recyclerViewAdapter.setOnLeAudioInteractionListener(null);
-        recyclerViewAdapter.setOnVolumeControlInteractionListener(null);
-        recyclerViewAdapter.setOnHapInteractionListener(null);
-        recyclerViewAdapter.setOnBassInteractionListener(null);
-    }
-
-    // This sets the initial values and set up the observers
-    private void setupViewModelObservers() {
-        List<LeAudioDeviceStateWrapper> devices =
-                leAudioViewModel.getAllLeAudioDevicesLive().getValue();
-
-        if (devices != null) recyclerViewAdapter.updateLeAudioDeviceList(devices);
-        leAudioViewModel
-                .getAllLeAudioDevicesLive()
-                .observe(
-                        this,
-                        bluetoothDevices -> {
-                            recyclerViewAdapter.updateLeAudioDeviceList(bluetoothDevices);
-                        });
-    }
-
-    private void cleanupViewModelObservers() {
-        leAudioViewModel.getAllLeAudioDevicesLive().removeObservers(this);
+        leAudioViewModel.getLeAudioAdvertisingState().removeObservers(this);
+        leAudioViewModel.getBapGeneralAnnouncementState().removeObservers(this);
+        leAudioViewModel.getBapTargetedAnnouncementState().removeObservers(this);
     }
 }

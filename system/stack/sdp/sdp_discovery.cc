@@ -35,8 +35,8 @@
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/sdp_discovery_db.h"
 #include "stack/include/sdpdefs.h"
-#include "stack/sdp/sdp_discovery_db.h"
 #include "stack/sdp/sdpint.h"
 
 using bluetooth::Uuid;
@@ -140,8 +140,8 @@ static void sdp_snd_service_search_req(tCONN_CB* p_ccb, uint8_t cont_len, uint8_
    * continuation state */
   const uint16_t base_bytes =
           (sizeof(BT_HDR) + L2CAP_MIN_OFFSET + 3u + /* service search request header */
-           2u +                                     /* param len */
-           3u + ((p_cont) ? cont_len : 0));
+           2u + 2u +                                /* param len, max service records */
+           1u + ((p_cont) ? cont_len : 0));         /* continuation state */
 
   if (base_bytes > bytes_left) {
     DCHECK(0) << "SDP: Overran SDP data buffer";
@@ -206,38 +206,48 @@ static bool sdp_copy_raw_data(tCONN_CB* p_ccb, bool offset) {
   uint8_t* p_end;
   uint8_t type;
 
-  if (p_ccb->p_db && p_ccb->p_db->raw_data) {
-    cpy_len = p_ccb->p_db->raw_size - p_ccb->p_db->raw_used;
-    list_len = p_ccb->list_len;
-    p = &p_ccb->rsp_list[0];
-    p_end = &p_ccb->rsp_list[0] + list_len;
-
-    if (offset) {
-      cpy_len -= 1;
-      type = *p++;
-      uint8_t* old_p = p;
-      p = sdpu_get_len_from_type(p, p_end, type, &list_len);
-      if (p == NULL || (p + list_len) > p_end) {
-        log::warn("bad length");
-        return false;
-      }
-      if ((int)cpy_len < (p - old_p)) {
-        log::warn("no bytes left for data");
-        return false;
-      }
-      cpy_len -= (p - old_p);
-    }
-    if (list_len < cpy_len) {
-      cpy_len = list_len;
-    }
-    rem_len = SDP_MAX_LIST_BYTE_COUNT - (unsigned int)(p - &p_ccb->rsp_list[0]);
-    if (cpy_len > rem_len) {
-      log::warn("rem_len :{} less than cpy_len:{}", rem_len, cpy_len);
-      cpy_len = rem_len;
-    }
-    memcpy(&p_ccb->p_db->raw_data[p_ccb->p_db->raw_used], p, cpy_len);
-    p_ccb->p_db->raw_used += cpy_len;
+  if (p_ccb->p_db == NULL || p_ccb->p_db->raw_data == NULL) {
+    return true;
   }
+
+  // Check on destination buffer bounds.
+  // Check raw_used against raw_size as a sanity check.
+  if (p_ccb->p_db->raw_used >= p_ccb->p_db->raw_size) {
+    log::error("MEMCPY ABORT: raw_used is at or beyond raw_size: raw_used: {}, raw_size: {}",
+               p_ccb->p_db->raw_used, p_ccb->p_db->raw_size);
+    return false;
+  }
+  cpy_len = p_ccb->p_db->raw_size - p_ccb->p_db->raw_used;
+  list_len = p_ccb->list_len;
+  p = &p_ccb->rsp_list[0];
+  p_end = &p_ccb->rsp_list[0] + list_len;
+
+  if (offset) {
+    cpy_len -= 1;
+    type = *p++;
+    uint8_t* old_p = p;
+    p = sdpu_get_len_from_type(p, p_end, type, &list_len);
+    if (p == NULL || (p + list_len) > p_end) {
+      log::warn("bad length");
+      return false;
+    }
+    if ((int)cpy_len < (p - old_p)) {
+      log::warn("no bytes left for data");
+      return false;
+    }
+    cpy_len -= (p - old_p);
+  }
+  if (list_len < cpy_len) {
+    cpy_len = list_len;
+  }
+  rem_len = SDP_MAX_LIST_BYTE_COUNT - (unsigned int)(p - &p_ccb->rsp_list[0]);
+  if (cpy_len > rem_len) {
+    log::warn("rem_len :{} less than cpy_len:{}", rem_len, cpy_len);
+    cpy_len = rem_len;
+  }
+
+  memcpy(&p_ccb->p_db->raw_data[p_ccb->p_db->raw_used], p, cpy_len);
+  p_ccb->p_db->raw_used += cpy_len;
   return true;
 }
 
@@ -644,9 +654,7 @@ static void process_service_search_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply,
 
     /* If we don't have a valid discovery database, we can't do anything. */
     if (p_ccb->p_db == NULL) {
-      log::warn(
-              "Attempted continuation or first time request with invalid discovery "
-              "database");
+      log::warn("Attempted continuation or first time request with invalid discovery database");
       sdp_disconnect(p_ccb, tSDP_STATUS::SDP_INVALID_CONT_STATE);
       osi_free(p_msg);
       return;
@@ -664,13 +672,11 @@ static void process_service_search_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply,
     p_param_len = p;
     p += 2;
 
-    /* Account for header size, max service record count and
-     * continuation state */
+    /* Account for header size, max attr count and continuation state */
     const uint16_t base_bytes =
-            (sizeof(BT_HDR) + L2CAP_MIN_OFFSET + 3u + /* service search request header */
-             2u +                                     /* param len */
-             3u +                                     /* max service record count */
-             ((p_reply) ? (*p_reply) : 0));
+            (sizeof(BT_HDR) + L2CAP_MIN_OFFSET + 3u + /* service search attr request header */
+             2u + 2u +                                /* param len, max attr count */
+             1u + ((p_reply) ? (*p_reply) : 0));      /* continuation state */
 
     if (base_bytes > bytes_left) {
       sdp_disconnect(p_ccb, tSDP_STATUS::SDP_INVALID_CONT_STATE);
@@ -689,9 +695,10 @@ static void process_service_search_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply,
 
     /* If no attribute filters, build a wildcard attribute sequence */
     if (p_ccb->p_db->num_attr_filters) {
-      p = sdpu_build_attrib_seq(p, p_ccb->p_db->attr_filters, p_ccb->p_db->num_attr_filters);
+      p = sdpu_build_attrib_seq(p, p_ccb->p_db->attr_filters, p_ccb->p_db->num_attr_filters,
+                                bytes_left);
     } else {
-      p = sdpu_build_attrib_seq(p, NULL, 0);
+      p = sdpu_build_attrib_seq(p, NULL, 0, bytes_left);
     }
 
     /* No continuation for first request */
@@ -838,6 +845,7 @@ static void process_service_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply, uint8_t*
   if (p_ccb->cur_handle < p_ccb->num_handles) {
     BT_HDR* p_msg = (BT_HDR*)osi_malloc(SDP_DATA_BUF_SIZE);
     uint8_t* p;
+    uint16_t bytes_left = SDP_DATA_BUF_SIZE;
 
     p_msg->offset = L2CAP_MIN_OFFSET;
     p = p_start = (uint8_t*)(p_msg + 1) + L2CAP_MIN_OFFSET;
@@ -851,6 +859,19 @@ static void process_service_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply, uint8_t*
     p_param_len = p;
     p += 2;
 
+    /* Account for header size, handles, max attr count and continuation state */
+    const uint16_t base_bytes =
+            (sizeof(BT_HDR) + L2CAP_MIN_OFFSET + 3u + /* service attr request header */
+             2u + 4u + 2u +                           /* param len, handles, max attr count */
+             1u + ((p_reply) ? (*p_reply) : 0));      /* continuation state */
+
+    if (base_bytes > bytes_left) {
+      sdp_disconnect(p_ccb, tSDP_STATUS::SDP_INVALID_CONT_STATE);
+      osi_free(p_msg);
+      return;
+    }
+    bytes_left -= base_bytes;
+
     UINT32_TO_BE_STREAM(p, p_ccb->handles[p_ccb->cur_handle]);
 
     /* Max attribute byte count */
@@ -858,9 +879,10 @@ static void process_service_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply, uint8_t*
 
     /* If no attribute filters, build a wildcard attribute sequence */
     if (p_ccb->p_db->num_attr_filters) {
-      p = sdpu_build_attrib_seq(p, p_ccb->p_db->attr_filters, p_ccb->p_db->num_attr_filters);
+      p = sdpu_build_attrib_seq(p, p_ccb->p_db->attr_filters, p_ccb->p_db->num_attr_filters,
+                                bytes_left);
     } else {
-      p = sdpu_build_attrib_seq(p, NULL, 0);
+      p = sdpu_build_attrib_seq(p, NULL, 0, bytes_left);
     }
 
     /* Was this a continuation request ? */

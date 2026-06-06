@@ -26,11 +26,15 @@
 #include "bta/include/bta_ag_api.h"
 #include "bta/include/bta_hh_api.h"
 #include "btcore/include/module.h"
+#include "btif_status.h"
 #include "include/hardware/bt_hh.h"
+#include "stack/include/gatt_api.h"
 #include "test/common/core_interface.h"
 #include "test/common/mock_functions.h"
 
 using namespace std::chrono_literals;
+
+void gatt_set_debug_conn_state_cb(void (*)(const RawAddress&, bool, const tGATT_DISCONN_REASON)) {}
 
 namespace bluetooth::testing {
 void set_hal_cbacks(bt_callbacks_t* callbacks);
@@ -65,14 +69,14 @@ std::array<uint8_t, 32> data32 = {
         0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20,
 };
 
-const RawAddress kDeviceAddress({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
-const RawAddress kDeviceAddressConnecting({0x66, 0x55, 0x44, 0x33, 0x22, 0x11});
+const RawAddress kDeviceAddress("11:22:33:44:55:66");
+const RawAddress kDeviceAddressConnecting("66:55:44:33:22:11");
 const uint16_t kHhHandle = 123;
 const tBLE_ADDR_TYPE kDeviceAddrType = BLE_ADDR_PUBLIC;
 const tBT_TRANSPORT kDeviceTransport = BT_TRANSPORT_AUTO;
-const tAclLinkSpec kDeviceConnecting = {.addrt.type = kDeviceAddrType,
-                                        .addrt.bda = kDeviceAddressConnecting,
-                                        .transport = kDeviceTransport};
+const AclLinkSpec kDeviceConnecting = {.addrt.type = kDeviceAddrType,
+                                       .addrt.bda = kDeviceAddressConnecting,
+                                       .transport = kDeviceTransport};
 // Callback parameters grouped into a structure
 struct get_report_cb_t {
   RawAddress raw_address;
@@ -87,7 +91,7 @@ struct connection_state_cb_t {
 
 // Globals allow usage within function pointers
 std::promise<bt_cb_thread_evt> g_thread_evt_promise;
-std::promise<bt_status_t> g_status_promise;
+std::promise<BtStatus> g_status_promise;
 std::promise<get_report_cb_t> g_bthh_callbacks_get_report_promise;
 std::promise<connection_state_cb_t> g_bthh_connection_state_promise;
 
@@ -95,7 +99,6 @@ std::promise<connection_state_cb_t> g_bthh_connection_state_promise;
 
 bt_callbacks_t bt_callbacks = {
         .size = sizeof(bt_callbacks_t),
-        .adapter_state_changed_cb = nullptr,     // adapter_state_changed_callback
         .adapter_properties_cb = nullptr,        // adapter_properties_callback
         .remote_device_properties_cb = nullptr,  // remote_device_properties_callback
         .device_found_cb = nullptr,              // device_found_callback
@@ -112,7 +115,6 @@ bt_callbacks_t bt_callbacks = {
         .energy_info_cb = nullptr,               // energy_info_callback
         .link_quality_report_cb = nullptr,       // link_quality_report_callback
         .generate_local_oob_data_cb = nullptr,   // generate_local_oob_data_callback
-        .switch_buffer_size_cb = nullptr,        // switch_buffer_size_callback
         .switch_codec_cb = nullptr,              // switch_codec_callback
         .le_rand_cb = nullptr,                   // le_rand_callback
 };
@@ -169,7 +171,7 @@ protected:
   void SetUp() override {
     BtifHhWithHalCallbacksTest::SetUp();
     test::mock::bluetooth_shim_is_gd_stack_started_up = true;
-    ASSERT_EQ(BT_STATUS_SUCCESS, btif_hh_get_interface()->init(&bthh_callbacks));
+    ASSERT_EQ(BtifStatus(), btif_hh_get_interface()->init(&bthh_callbacks));
   }
 
   void TearDown() override {
@@ -187,7 +189,7 @@ protected:
     btif_hh_cb.devices[0].link_spec.addrt.bda = kDeviceAddress;
     btif_hh_cb.devices[0].link_spec.addrt.type = kDeviceAddrType;
     btif_hh_cb.devices[0].link_spec.transport = kDeviceTransport;
-    btif_hh_cb.devices[0].dev_status = BTHH_CONN_STATE_CONNECTED;
+    btif_hh_cb.devices[0].state = BTHH_CONN_STATE_CONNECTED;
     btif_hh_cb.devices[0].dev_handle = kHhHandle;
   }
 
@@ -202,7 +204,7 @@ TEST_F(BtifHhWithDevice, BTA_HH_GET_RPT_EVT) {
   tBTA_HH data = {
           .hs_data =
                   {
-                          .status = BTA_HH_OK,
+                          .status = BTHH_OK,
                           .handle = kHhHandle,
                           .rsp_data =
                                   {
@@ -218,11 +220,11 @@ TEST_F(BtifHhWithDevice, BTA_HH_GET_RPT_EVT) {
 
   g_bthh_callbacks_get_report_promise = std::promise<get_report_cb_t>();
   auto future = g_bthh_callbacks_get_report_promise.get_future();
-  bthh_callbacks.get_report_cb = [](RawAddress* bd_addr, tBLE_ADDR_TYPE /* addr_type */,
+  bthh_callbacks.get_report_cb = [](RawAddress bd_addr, tBLE_ADDR_TYPE /* addr_type */,
                                     tBT_TRANSPORT /* transport */, bthh_status_t hh_status,
                                     uint8_t* rpt_data, int rpt_size) {
     get_report_cb_t report = {
-            .raw_address = *bd_addr,
+            .raw_address = bd_addr,
             .status = hh_status,
             .data = std::vector<uint8_t>(),
     };
@@ -248,21 +250,22 @@ class BtifHHVirtualUnplugTest : public BtifHhAdapterReady {
 protected:
   void SetUp() override {
     BtifHhAdapterReady::SetUp();
-    bthh_callbacks.connection_state_cb = [](RawAddress* bd_addr, tBLE_ADDR_TYPE /* addr_type */,
-                                            tBT_TRANSPORT /* transport */,
-                                            bthh_connection_state_t state) {
-      connection_state_cb_t connection_state = {
-              .raw_address = *bd_addr,
-              .state = state,
-      };
-      g_bthh_connection_state_promise.set_value(connection_state);
-    };
+    bthh_callbacks.connection_state_cb =
+            [](RawAddress bd_addr, tBLE_ADDR_TYPE /* addr_type */, tBT_TRANSPORT /* transport */,
+               bthh_connection_state_t state, bthh_status_t /* hh_status */) {
+              connection_state_cb_t connection_state = {
+                      .raw_address = bd_addr,
+                      .state = state,
+              };
+              g_bthh_connection_state_promise.set_value(connection_state);
+            };
   }
 
   void TearDown() override {
     bthh_callbacks.connection_state_cb =
-            [](RawAddress* /* bd_addr */, tBLE_ADDR_TYPE /* addr_type */,
-               tBT_TRANSPORT /* transport */, bthh_connection_state_t /* state */) {};
+            [](RawAddress /* bd_addr */, tBLE_ADDR_TYPE /* addr_type */,
+               tBT_TRANSPORT /* transport */, bthh_connection_state_t /* state */,
+               bthh_status_t /* hh_status */) {};
     BtifHhAdapterReady::TearDown();
   }
 };
@@ -273,7 +276,7 @@ TEST_F(BtifHHVirtualUnplugTest, test_btif_hh_virtual_unplug_device_not_open) {
   auto future = g_bthh_connection_state_promise.get_future();
 
   /* Make device in connecting state */
-  ASSERT_EQ(btif_hh_connect(kDeviceConnecting), BT_STATUS_SUCCESS);
+  ASSERT_EQ(btif_hh_connect(kDeviceConnecting, true), BtifStatus());
 
   ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
 

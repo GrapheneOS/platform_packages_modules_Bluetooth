@@ -16,6 +16,7 @@
 
 package android.hardware.bluetooth.offload.leaudio;
 
+import android.hardware.bluetooth.offload.leaudio.DataDirection;
 import android.hardware.bluetooth.offload.leaudio.StreamConfiguration;
 
 /**
@@ -26,12 +27,12 @@ interface IHciProxyCallbacks {
     /**
      * Start indication of a stream
      */
-    oneway void startStream(in int handle, in StreamConfiguration configuration);
+    oneway void startStream(in int handle, in DataDirection direction, in StreamConfiguration configuration);
 
     /**
      * Stop indication of a stream
      */
-    oneway void stopStream(in int handle);
+    oneway void stopStream(in int handle, in DataDirection direction);
 
     /**
      * ISO Link-feedback event
@@ -42,4 +43,9 @@ interface IHciProxyCallbacks {
         in int anchor_point_delay,
         in int sdu_input_status
     );
+
+    /**
+     * ISO Data received from the controller
+     */
+    oneway void onIsoDataReceived(in int handle, in byte[] data);
 }

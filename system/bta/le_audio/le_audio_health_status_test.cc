@@ -70,8 +70,8 @@ protected:
 
 static RawAddress GetTestAddress(uint8_t index) {
   EXPECT_LT(index, UINT8_MAX);
-  RawAddress result = {{0xC0, 0xDE, 0xC0, 0xDE, 0x00, index}};
-  return result;
+  std::array<uint8_t, 6> bytes{0xC0, 0xDE, 0xC0, 0xDE, 0x00, index};
+  return RawAddress(bytes);
 }
 
 TEST_F(LeAudioHealthStatusTest, test_initialize) {
@@ -211,6 +211,60 @@ TEST_F(LeAudioHealthStatusTest, test_inactivate_group) {
   ASSERT_TRUE(address_in_callback == RawAddress::kEmpty);
 
   for (int i = 0; i < 1; i++) {
+    le_audio_health_status_instance_->AddStatisticForGroup(
+            group_, LeAudioHealthGroupStatType::STREAM_CONTEXT_NOT_AVAILABLE);
+  }
+
+  ASSERT_TRUE(address_in_callback == RawAddress::kEmpty);
+  ASSERT_TRUE(group_id_in_callback == group_id_);
+  ASSERT_TRUE(recommendation_in_callback == LeAudioHealthBasedAction::INACTIVATE_GROUP);
+}
+
+TEST_F(LeAudioHealthStatusTest, test_inactivate_group_after_consider_disabling) {
+  set_com_android_bluetooth_flags_leaudio_health_status_allow_recommendations_change(true);
+  const RawAddress test_address0 = GetTestAddress(0);
+  auto device = std::make_shared<LeAudioDevice>(test_address0, DeviceConnectState::CONNECTED);
+  group_->AddNode(device);
+  for (int i = 0; i < 10; i++) {
+    le_audio_health_status_instance_->AddStatisticForGroup(
+            group_, LeAudioHealthGroupStatType::STREAM_CREATE_SUCCESS);
+  }
+
+  for (int i = 0; i < 7; i++) {
+    le_audio_health_status_instance_->AddStatisticForGroup(
+            group_, LeAudioHealthGroupStatType::STREAM_CREATE_CIS_FAILED);
+  }
+
+  ASSERT_TRUE(address_in_callback == RawAddress::kEmpty);
+  ASSERT_TRUE(group_id_in_callback == group_id_);
+  ASSERT_TRUE(recommendation_in_callback == LeAudioHealthBasedAction::CONSIDER_DISABLING);
+
+  for (int i = 0; i < 3; i++) {
+    le_audio_health_status_instance_->AddStatisticForGroup(
+            group_, LeAudioHealthGroupStatType::STREAM_CONTEXT_NOT_AVAILABLE);
+  }
+
+  ASSERT_TRUE(address_in_callback == RawAddress::kEmpty);
+  ASSERT_TRUE(group_id_in_callback == group_id_);
+  ASSERT_TRUE(recommendation_in_callback == LeAudioHealthBasedAction::INACTIVATE_GROUP);
+}
+
+TEST_F(LeAudioHealthStatusTest, test_cis_failed_context_not_available_recommend_inactivate) {
+  set_com_android_bluetooth_flags_leaudio_health_status_allow_recommendations_change(true);
+  const RawAddress test_address0 = GetTestAddress(0);
+  auto device = std::make_shared<LeAudioDevice>(test_address0, DeviceConnectState::CONNECTED);
+  group_->AddNode(device);
+
+  for (int i = 0; i < 3; i++) {
+    le_audio_health_status_instance_->AddStatisticForGroup(
+            group_, LeAudioHealthGroupStatType::STREAM_CREATE_CIS_FAILED);
+  }
+
+  ASSERT_TRUE(address_in_callback == RawAddress::kEmpty);
+  ASSERT_TRUE(group_id_in_callback == group_id_);
+  ASSERT_TRUE(recommendation_in_callback == LeAudioHealthBasedAction::DISABLE);
+
+  for (int i = 0; i < 3; i++) {
     le_audio_health_status_instance_->AddStatisticForGroup(
             group_, LeAudioHealthGroupStatType::STREAM_CONTEXT_NOT_AVAILABLE);
   }

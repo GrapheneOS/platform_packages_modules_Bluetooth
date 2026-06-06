@@ -23,14 +23,16 @@
 #include <unistd.h>
 
 #include <cfloat>
-#include <memory>
 
 #include "bta/ag/bta_ag_int.h"
 #include "btif/include/core_callbacks.h"
 #include "btif/include/stack_manager_t.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_sco.h"
+
+#if TARGET_FLOSS
 #include "udrv/include/uipc.h"
+#endif
 
 /* Per Bluetooth Core v5.0 and HFP 1.9 specification. */
 #define BTM_MSBC_H2_HEADER_0 0x01
@@ -589,10 +591,8 @@ public:
 
   size_t write(const std::vector<uint8_t>& input) {
     if (input.size() > decode_buf_avail_len()) {
-      log::warn(
-              "Cannot write input with size {} into decode_buf with {} empty "
-              "space.",
-              input.size(), decode_buf_avail_len());
+      log::warn("Cannot write input with size {} into decode_buf with {} empty space.",
+                input.size(), decode_buf_avail_len());
       return 0;
     }
 
@@ -1056,10 +1056,8 @@ public:
 
   size_t write(const std::vector<uint8_t>& input) {
     if (input.size() > decode_buf_avail_len()) {
-      log::warn(
-              "Cannot write input with size {} into decode_buf with {} empty "
-              "space.",
-              input.size(), decode_buf_avail_len());
+      log::warn("Cannot write input with size {} into decode_buf with {} empty space.",
+                input.size(), decode_buf_avail_len());
       return 0;
     }
 

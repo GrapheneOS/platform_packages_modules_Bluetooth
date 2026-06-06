@@ -21,23 +21,21 @@ import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
+import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID;
 
 import static com.android.bluetooth.BluetoothStatsLog.BROADCAST_AUDIO_SESSION_REPORTED__AUDIO_QUALITY__QUALITY_HIGH;
 import static com.android.bluetooth.BluetoothStatsLog.BROADCAST_AUDIO_SESSION_REPORTED__AUDIO_QUALITY__QUALITY_STANDARD;
 import static com.android.bluetooth.BluetoothStatsLog.BROADCAST_AUDIO_SESSION_REPORTED__AUDIO_QUALITY__QUALITY_UNKNOWN;
-import static com.android.bluetooth.bass_client.BassConstants.INVALID_BROADCAST_ID;
-import static com.android.bluetooth.flags.Flags.doNotHardcodeTmapRoleMask;
-import static com.android.bluetooth.flags.Flags.leaudioBroadcastApiManagePrimaryGroup;
-import static com.android.bluetooth.flags.Flags.leaudioBroadcastRemoveSinkMetadataOnSwitchToLocal;
+import static com.android.bluetooth.le_audio.LeAudioConstants.INVALID_BROADCAST_ID;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElseGet;
 
-import android.annotation.SuppressLint;
+import android.app.ActivityManager;
+import android.app.ActivityManager.RunningAppProcessInfo;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeAudio;
@@ -46,6 +44,7 @@ import android.bluetooth.BluetoothLeAudioCodecStatus;
 import android.bluetooth.BluetoothLeAudioContentMetadata;
 import android.bluetooth.BluetoothLeBroadcastMetadata;
 import android.bluetooth.BluetoothLeBroadcastSettings;
+import android.bluetooth.BluetoothLeBroadcastSubgroup;
 import android.bluetooth.BluetoothLeBroadcastSubgroupSettings;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothProtoEnums;
@@ -55,13 +54,14 @@ import android.bluetooth.IBluetoothLeAudio;
 import android.bluetooth.IBluetoothLeAudioCallback;
 import android.bluetooth.IBluetoothLeBroadcastCallback;
 import android.bluetooth.IBluetoothVolumeControl;
-import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.IScannerCallback;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -73,32 +73,32 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Parcel;
 import android.os.ParcelUuid;
+import android.os.Process;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.os.SystemClock;
-import android.os.UserHandle;
+import android.os.SystemProperties;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
 import android.util.Pair;
 
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.a2dp.A2dpService;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.audio_util.MediaData;
+import com.android.bluetooth.audio_util.MediaPlayerList;
 import com.android.bluetooth.bass_client.BassClientService;
+import com.android.bluetooth.bass_client.BassClientService.SetBigChannelMapClassificationAction;
+import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ConnectableProfile;
-import com.android.bluetooth.btservice.MetricsLogger;
-import com.android.bluetooth.btservice.ProfileService;
-import com.android.bluetooth.btservice.ServiceFactory;
-import com.android.bluetooth.csip.CsipSetCoordinatorService;
+import com.android.bluetooth.btservice.Config;
 import com.android.bluetooth.flags.Flags;
-import com.android.bluetooth.hap.HapClientService;
-import com.android.bluetooth.hearingaid.HearingAidService;
-import com.android.bluetooth.hfp.HeadsetService;
-import com.android.bluetooth.mcp.McpService;
+import com.android.bluetooth.le_scan.ScanController;
+import com.android.bluetooth.metrics.MetricsLogger;
+import com.android.bluetooth.profile.ConnectableProfile;
+import com.android.bluetooth.profile.ProfileService;
+import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.bluetooth.tbs.TbsGatt;
-import com.android.bluetooth.vc.VolumeControlService;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -113,7 +113,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
@@ -127,9 +127,6 @@ public class LeAudioService extends ConnectableProfile {
 
     /* 5 seconds timeout for Broadcast streaming state transition */
     @VisibleForTesting static final int CREATE_BROADCAST_TIMEOUT_MS = 5000;
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static LeAudioService sLeAudioService;
 
     /** Indicates group audio support for none direction */
     private static final int AUDIO_DIRECTION_NONE = 0x00;
@@ -170,11 +167,13 @@ public class LeAudioService extends ConnectableProfile {
             new ArrayDeque<>();
 
     private final LeAudioNativeInterface mNativeInterface;
+    private final Optional<LeAudioBroadcasterNativeInterface> mLeAudioBroadcasterNativeInterface;
+    private final ActiveDeviceManager mActiveDeviceManager;
+    private final ScanController mScanController;
     private final HandlerThread mStateMachinesThread;
     private final LeAudioCodecConfig mLeAudioCodecConfig;
     private final AudioManager mAudioManager;
     private final int mTmapRoleMask;
-    private final Optional<LeAudioBroadcasterNativeInterface> mLeAudioBroadcasterNativeInterface;
 
     private volatile BluetoothDevice mActiveAudioOutDevice;
     private volatile BluetoothDevice mActiveAudioInDevice;
@@ -182,14 +181,15 @@ public class LeAudioService extends ConnectableProfile {
     private BluetoothDevice mExposedActiveDevice;
     private CreateBroadcastTimeoutEvent mCreateBroadcastTimeoutEvent;
 
-    // TODO(b/422543753) Delete on flag cleanup
-    @VisibleForTesting ServiceFactory mServiceFactory = new ServiceFactory();
-
     boolean mLeAudioNativeIsInitialized = false;
     boolean mLeAudioInbandRingtoneSupportedByPlatform = true;
     boolean mBluetoothEnabled = false;
 
     private boolean mSystemSuspended = false;
+    private boolean mIsUidImportanceListenerRegistered = false;
+
+    private final ActivityManager mActivityManager;
+    private final PackageManager mPackageManager;
 
     /**
      * During a call that has LE Audio -> HFP handover, the HFP device that is going to connect SCO
@@ -202,7 +202,54 @@ public class LeAudioService extends ConnectableProfile {
 
     LeAudioTmapGattServer mTmapGattServer;
     int mUnicastGroupIdDeactivatedForBroadcastTransition = LE_AUDIO_GROUP_ID_INVALID;
+    int mBroadcastToUnicastFallbackGroup = LE_AUDIO_GROUP_ID_INVALID;
     int mCurrentAudioMode = AudioManager.MODE_NORMAL;
+
+    @VisibleForTesting
+    class GameTracker {
+        private int mUid;
+        private Handler mHandler;
+        static final int GAME_BACKGROUND_MONITOR_MS = 120000;
+
+        GameTracker(int uid) {
+            mUid = uid;
+            mHandler = null;
+        }
+
+        void backgroundTimeoutHandler() {
+            processGameImportanceChange(
+                    mUid, ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE);
+        }
+
+        void startBackgroundMonitor(Looper looper) {
+            if (mHandler != null) {
+                Log.e(TAG, "startBackgroundMonitor: already started");
+                return;
+            }
+            mHandler = new Handler(looper);
+            mHandler.postDelayed(() -> backgroundTimeoutHandler(), GAME_BACKGROUND_MONITOR_MS);
+        }
+
+        void stopBackgroundMonitor() {
+            if (mHandler == null) {
+                Log.e(TAG, "stopBackgroundMonitor: already stopped");
+                return;
+            }
+            mHandler.removeCallbacksAndMessages(null);
+            mHandler = null;
+        }
+
+        int getUid() {
+            return mUid;
+        }
+
+        boolean isBackgroundMonitorActive() {
+            return mHandler != null;
+        }
+    }
+
+    @VisibleForTesting final List<GameTracker> mGameTrackingList = new ArrayList<>();
+
     boolean mCurrentRecordingMode = false;
     Optional<Integer> mBroadcastIdDeactivatedForUnicastTransition = Optional.empty();
     Optional<Boolean> mQueuedInCallValue = Optional.empty();
@@ -210,6 +257,7 @@ public class LeAudioService extends ConnectableProfile {
     private boolean mAwaitingBroadcastCreateResponse = false;
     boolean mIsSourceStreamMonitorModeEnabled = false;
     boolean mIsBroadcastPausedFromOutside = false;
+    private final Looper mStateMachinesLooper;
 
     private static final int LOG_NB_EVENTS = 150;
     private final BluetoothEventLogger mEventLogger =
@@ -225,51 +273,90 @@ public class LeAudioService extends ConnectableProfile {
     final RemoteCallbackList<IBluetoothLeAudioCallback> mLeAudioCallbacks =
             new RemoteCallbackList<>();
 
-    BluetoothLeScanner mAudioServersScanner;
-
-    public LeAudioService(AdapterService adapterService) {
-        this(adapterService, null, null, null);
+    public LeAudioService(
+            AdapterService adapterService,
+            BluetoothStorageManager storage,
+            ActiveDeviceManager activeDeviceManager,
+            ScanController scanController) {
+        this(
+                adapterService,
+                storage,
+                null /* nativeInterface */,
+                null /* leAudioBroadcasterNativeInterface */,
+                activeDeviceManager,
+                scanController,
+                null /* looper */,
+                null /* activityManager */,
+                null /* packageManager */);
     }
 
     @VisibleForTesting
     LeAudioService(
             AdapterService adapterService,
-            Looper looper,
+            BluetoothStorageManager storage,
             LeAudioNativeInterface nativeInterface,
-            LeAudioBroadcasterNativeInterface leAudioBroadcasterNativeInterface) {
-        super(BluetoothProfile.LE_AUDIO, requireNonNull(adapterService));
+            LeAudioBroadcasterNativeInterface leAudioBroadcasterNativeInterface,
+            ActiveDeviceManager activeDeviceManager,
+            ScanController scanController,
+            Looper looper,
+            ActivityManager activityManager,
+            PackageManager packageManager) {
+        super(BluetoothProfile.LE_AUDIO, adapterService, storage);
         mNativeInterface =
                 requireNonNullElseGet(
                         nativeInterface, () -> new LeAudioNativeInterface(adapterService, this));
         mAudioManager = requireNonNull(obtainSystemService(AudioManager.class));
+        mActiveDeviceManager = activeDeviceManager;
+        mScanController = requireNonNull(scanController);
 
         if (looper == null) {
             mHandler = new Handler(Looper.getMainLooper());
+            // Start handler thread for state machines
+            mStateMachinesThread = new HandlerThread("LeAudioService.StateMachines");
+            mStateMachinesThread.start();
+            mStateMachinesLooper = mStateMachinesThread.getLooper();
         } else {
             mHandler = new Handler(looper);
+            mStateMachinesThread = null;
+            mStateMachinesLooper = looper;
         }
 
-        // Start handler thread for state machines
-        mStateMachinesThread = new HandlerThread("LeAudioService.StateMachines");
-        mStateMachinesThread.start();
-
         // Initialize Broadcast native interface
-        if (doNotHardcodeTmapRoleMask()) {
-            int mask = 0;
-            if (isProfileSupported(BluetoothProfile.LE_CALL_CONTROL)) {
-                // Table 3.5 of TMAP v1.0: CCP Server is mandatory for the TMAP CG role.
-                mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG;
-            }
-            if (isProfileSupported(BluetoothProfile.MCP_SERVER)) {
-                // Table 3.5 of TMAP v1.0: MCP Server is mandatory for the TMAP UMS role.
-                mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMS;
-            }
-            if (isProfileSupported(BluetoothProfile.LE_AUDIO_BROADCAST)) {
+        if (Flags.leaudioCentralizeTmap()) {
+            mTmapRoleMask = 0;
+
+            if (Config.isProfileSupported(BluetoothProfile.LE_AUDIO_BROADCAST)) {
                 Log.i(TAG, "Init Le Audio broadcaster");
                 final var broadcastNativeInterface =
                         requireNonNullElseGet(
                                 leAudioBroadcasterNativeInterface,
-                                () -> new LeAudioBroadcasterNativeInterface(mAdapterService, this));
+                                () ->
+                                        new LeAudioBroadcasterNativeInterface(
+                                                getAdapterService(), this));
+                broadcastNativeInterface.init();
+                mLeAudioBroadcasterNativeInterface = Optional.of(broadcastNativeInterface);
+            } else {
+                mLeAudioBroadcasterNativeInterface = Optional.empty();
+                Log.w(TAG, "Le Audio Broadcasts not supported.");
+            }
+        } else {
+            int mask = 0;
+            if (Config.isProfileSupported(BluetoothProfile.LE_CALL_CONTROL)) {
+                // Table 3.5 of TMAP v1.0: CCP Server is mandatory for the TMAP CG role.
+                mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG;
+            }
+            if (Config.isProfileSupported(BluetoothProfile.MCP_SERVER)) {
+                // Table 3.5 of TMAP v1.0: MCP Server is mandatory for the TMAP UMS role.
+                mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMS;
+            }
+            if (Config.isProfileSupported(BluetoothProfile.LE_AUDIO_BROADCAST)) {
+                Log.i(TAG, "Init Le Audio broadcaster");
+                final var broadcastNativeInterface =
+                        requireNonNullElseGet(
+                                leAudioBroadcasterNativeInterface,
+                                () ->
+                                        new LeAudioBroadcasterNativeInterface(
+                                                getAdapterService(), this));
                 broadcastNativeInterface.init();
                 mLeAudioBroadcasterNativeInterface = Optional.of(broadcastNativeInterface);
 
@@ -278,129 +365,163 @@ public class LeAudioService extends ConnectableProfile {
                 mLeAudioBroadcasterNativeInterface = Optional.empty();
                 Log.w(TAG, "Le Audio Broadcasts not supported.");
             }
-            mTmapRoleMask = mask;
-        } else {
-            if ((mAdapterService.getSupportedProfilesBitMask()
-                            & (1 << BluetoothProfile.LE_AUDIO_BROADCAST))
-                    != 0) {
-                Log.i(TAG, "Init Le Audio broadcaster");
-                final var broadcastNativeInterface =
-                        requireNonNullElseGet(
-                                leAudioBroadcasterNativeInterface,
-                                () -> new LeAudioBroadcasterNativeInterface(mAdapterService, this));
-                broadcastNativeInterface.init();
-                mLeAudioBroadcasterNativeInterface = Optional.of(broadcastNativeInterface);
-                mTmapRoleMask =
-                        LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG
-                                | LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMS
-                                | LeAudioTmapGattServer.TMAP_ROLE_FLAG_BMS;
-            } else {
-                mTmapRoleMask =
-                        LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG
-                                | LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMS;
-                mLeAudioBroadcasterNativeInterface = Optional.empty();
-                Log.w(TAG, "Le Audio Broadcasts not supported.");
-            }
-        }
+            if (Config.isProfileSupported(BluetoothProfile.LE_AUDIO_PERIPHERAL)) {
+                Log.i(TAG, "Check Le Audio server TMAP role");
+                if (SystemProperties.getBoolean(
+                        "bluetooth.profile.tmap.call_terminal.enabled", false)) {
+                    mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_CT;
+                }
 
-        mTmapStarted = registerTmap();
+                if (SystemProperties.getBoolean(
+                        "bluetooth.profile.tmap.unicast_media_receiver.enabled", false)) {
+                    mask |= LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMR;
+                }
+            } else {
+                Log.i(TAG, "Le Audio Peripheral not supported - initialization skipped");
+            }
+            mTmapRoleMask = mask;
+            mTmapStarted = registerTmap();
+        }
 
         mLeAudioInbandRingtoneSupportedByPlatform =
                 BluetoothProperties.isLeAudioInbandRingtoneSupported().orElse(true);
 
-        mAudioManager.registerAudioDeviceCallback(mAudioManagerAudioDeviceCallback, mHandler);
-
-        // Mark service as started
-        setLeAudioService(this);
+        if (!Flags.admCentralizeActiveDeviceHandling()) {
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                mHandler.post(
+                        () -> {
+                            mAudioManager.registerAudioDeviceCallback(
+                                    mAudioManagerAudioDeviceCallback, mHandler);
+                        });
+            } else {
+                mAudioManager.registerAudioDeviceCallback(
+                        mAudioManagerAudioDeviceCallback, mHandler);
+            }
+        }
 
         // Setup codec config
         mLeAudioCodecConfig = new LeAudioCodecConfig(this);
         mNativeInterface.init(mLeAudioCodecConfig.getCodecConfigOffloading());
 
-        mAudioManager.addOnModeChangedListener(getMainExecutor(), mAudioModeChangeListener);
-
-        mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<A2dpService> getA2dpService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getA2dpService();
+        if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+            mHandler.post(
+                    () -> {
+                        mAudioManager.addOnModeChangedListener(
+                                getMainExecutor(), mAudioModeChangeListener);
+                    });
         } else {
-            return Optional.ofNullable(mServiceFactory.getA2dpService());
+            mAudioManager.addOnModeChangedListener(getMainExecutor(), mAudioModeChangeListener);
+        }
+
+        if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+            mHandler.post(
+                    () -> {
+                        mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
+                    });
+        } else {
+            mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
+        }
+
+        if (activityManager != null) {
+            mActivityManager = activityManager;
+        } else {
+            mActivityManager = getAdapterService().getSystemService(ActivityManager.class);
+        }
+
+        if (packageManager != null) {
+            mPackageManager = packageManager;
+        } else {
+            mPackageManager = getAdapterService().getPackageManager();
+        }
+
+        if (!Flags.leaudioGameHandlingFixes()) {
+            registerOnUidImportanceListener();
         }
     }
 
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<BassClientService> getBassClientService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getBassClientService();
-        } else {
-            return Optional.ofNullable(mServiceFactory.getBassClientService());
+    private boolean isGameApplication(int uid) {
+        String[] packageNames = mPackageManager.getPackagesForUid(uid);
+        if (packageNames == null) {
+            return false;
         }
+
+        for (String packageName : packageNames) {
+            if (packageName == null || packageName.isEmpty()) {
+                continue;
+            }
+
+            try {
+                ApplicationInfo info = mPackageManager.getApplicationInfo(packageName, 0);
+                boolean isGameApp = info.category == ApplicationInfo.CATEGORY_GAME;
+                if (isGameApp) {
+                    return true;
+                }
+            } catch (PackageManager.NameNotFoundException e) {
+                Log.v(TAG, "isGameApplication, NameNotFoundException: " + packageName);
+            }
+        }
+
+        return false;
     }
 
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<CsipSetCoordinatorService> getCsipSetCoordinatorService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getCsipSetCoordinatorService();
-        } else {
-            return Optional.ofNullable(mServiceFactory.getCsipSetCoordinatorService());
+    private GameTracker getGameTracker(int uid) {
+        for (GameTracker g : mGameTrackingList) {
+            if (g.getUid() == uid) {
+                return g;
+            }
         }
+        return null;
     }
 
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<HapClientService> getHapClientService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getHapClientService();
-        } else {
-            return Optional.ofNullable(mServiceFactory.getHapClientService());
-        }
+    private boolean isGameTracking(int uid) {
+        return getGameTracker(uid) != null;
     }
 
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<HeadsetService> getHeadsetService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getHeadsetService();
-        } else {
-            return Optional.ofNullable(mServiceFactory.getHeadsetService());
-        }
-    }
+    private final ActivityManager.OnUidImportanceListener mUidImportanceListener =
+            new ActivityManager.OnUidImportanceListener() {
+                @Override
+                public void onUidImportance(final int uid, final int importance) {
+                    /* If app which is not tracked get was removed or went to background,
+                     * it is not interested for us
+                     */
+                    if ((importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE
+                                    || importance
+                                            == ActivityManager.RunningAppProcessInfo
+                                                    .IMPORTANCE_CACHED)
+                            && !isGameTracking(uid)) {
+                        return;
+                    }
 
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<HearingAidService> getHearingAidService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getHearingAidService();
-        } else {
-            return Optional.ofNullable(mServiceFactory.getHearingAidService());
-        }
-    }
+                    if (!isGameApplication(uid)) {
+                        return;
+                    }
 
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<McpService> getMcpService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getMcpService();
-        } else {
-            return Optional.ofNullable(mServiceFactory.getMcpService());
-        }
-    }
-
-    // TODO(b/422543753) Delete on flag cleanup
-    Optional<VolumeControlService> getVolumeControlService() {
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            return mAdapterService.getVolumeControlService();
-        } else {
-            return Optional.ofNullable(mServiceFactory.getVolumeControlService());
-        }
-    }
-
-    private boolean isProfileSupported(int profile) {
-        return (mAdapterService.getSupportedProfilesBitMask() & (1 << profile)) != 0;
-    }
+                    processGameImportanceChange(uid, importance);
+                }
+            };
 
     @VisibleForTesting
     int getTmapRoleMask() {
         return mTmapRoleMask;
+    }
+
+    private void evaluateGameDetectorRegistration() {
+        boolean isAnyGroupActive =
+                (getActiveGroupId() != LE_AUDIO_GROUP_ID_INVALID)
+                        || (getFirstGroupIdInGettingActiveState() != LE_AUDIO_GROUP_ID_INVALID);
+        if (isAnyGroupActive) {
+            registerOnUidImportanceListener();
+        } else {
+            unregisterOnUidImportanceListener();
+            if (!mGameTrackingList.isEmpty()) {
+                Log.d(TAG, "evaluateGameDetectorRegistration: Clearing game tracking list");
+                for (GameTracker tracker : mGameTrackingList) {
+                    tracker.stopBackgroundMonitor();
+                }
+                mGameTrackingList.clear();
+                mNativeInterface.setInGame(false, false);
+            }
+        }
     }
 
     private class LeAudioGroupDescriptor {
@@ -421,6 +542,7 @@ public class LeAudioService extends ConnectableProfile {
             mOutputSelectableConfig = new ArrayList<>();
             mInactivatedDueToContextType = false;
             mAutoActiveModeEnabled = true;
+            mIsLeAudioSuppressed = false;
         }
 
         final Integer mGroupId;
@@ -437,6 +559,7 @@ public class LeAudioService extends ConnectableProfile {
         List<BluetoothLeAudioCodecConfig> mOutputSelectableConfig;
         Boolean mInactivatedDueToContextType;
         Boolean mAutoActiveModeEnabled;
+        boolean mIsLeAudioSuppressed;
 
         private Integer mActiveState;
         private Integer mAllowedSinkContexts;
@@ -479,6 +602,10 @@ public class LeAudioService extends ConnectableProfile {
                     ("LeAudioGroupDescriptor.setActiveState (groupId: " + mGroupId + "): ")
                             + (getStateString(mActiveState) + " -> " + getStateString(state)));
             mActiveState = state;
+
+            if (Flags.leaudioGameHandlingFixes()) {
+                mHandler.post(() -> evaluateGameDetectorRegistration());
+            }
         }
 
         String getActiveStateString() {
@@ -545,11 +672,13 @@ public class LeAudioService extends ConnectableProfile {
             mState = LeAudioStackEvent.BROADCAST_STATE_STOPPED;
             mMetadata = null;
             mRequestedForDetails = false;
+            mAudioRecordingSessionId = AudioManager.AUDIO_SESSION_ID_GENERATE;
         }
 
-        Integer mState;
-        BluetoothLeBroadcastMetadata mMetadata;
-        Boolean mRequestedForDetails;
+        volatile int mState;
+        volatile BluetoothLeBroadcastMetadata mMetadata;
+        volatile boolean mRequestedForDetails;
+        int mAudioRecordingSessionId;
     }
 
     private static class LeAudioBroadcastSessionStats {
@@ -658,6 +787,8 @@ public class LeAudioService extends ConnectableProfile {
     List<BluetoothLeAudioCodecConfig> mInputLocalCodecCapabilities = new ArrayList<>();
     List<BluetoothLeAudioCodecConfig> mOutputLocalCodecCapabilities = new ArrayList<>();
 
+    Set<BluetoothDevice> mBroadcastReceivers = new HashSet<>();
+
     private final Map<Integer, Pair<BluetoothLeAudioCodecConfig, BluetoothLeAudioCodecConfig>>
             mActiveGroupCodecPreferences = new LinkedHashMap<>();
 
@@ -671,9 +802,28 @@ public class LeAudioService extends ConnectableProfile {
     private final Map<BluetoothDevice, LeAudioDeviceDescriptor> mDeviceDescriptors =
             new LinkedHashMap<>();
     private final Map<Integer, LeAudioBroadcastDescriptor> mBroadcastDescriptors =
-            new LinkedHashMap<>();
+            new ConcurrentHashMap<>();
     private final Map<Integer, LeAudioBroadcastSessionStats> mBroadcastSessionStats =
             new LinkedHashMap<>();
+
+    private final Object mMediaPlayerListLock = new Object();
+    @VisibleForTesting MediaPlayerList mMediaPlayerList = null;
+
+    @VisibleForTesting
+    final MediaPlayerList.MediaUpdateCallback mMediaPlayerCallback =
+            new MediaPlayerList.MediaUpdateCallback() {
+                @Override
+                public void run(MediaData data) {
+                    if (data == null || data.metadata == null || data.metadata.title == null) {
+                        return;
+                    }
+                    String title = data.metadata.title;
+                    mHandler.post(() -> updateStreamingBroadcastsProgramInfo(title));
+                }
+
+                @Override
+                public void run(boolean availablePlayers, boolean addressedPlayers, boolean uids) {}
+            };
 
     private final Handler mHandler;
     private final AudioManagerAudioDeviceCallback mAudioManagerAudioDeviceCallback =
@@ -689,29 +839,86 @@ public class LeAudioService extends ConnectableProfile {
         return BluetoothProperties.isProfileBapUnicastClientEnabled().orElse(false);
     }
 
-    public static boolean isBroadcastEnabled() {
-        return BluetoothProperties.isProfileBapBroadcastSourceEnabled().orElse(false);
-    }
-
     private boolean registerTmap() {
+        if (Flags.leaudioCentralizeTmap()) {
+            throw new IllegalStateException(
+                    "Decentralized TMAP GATT server start sequence was deprecated");
+        }
+
         if (mTmapGattServer != null) {
             throw new IllegalStateException("TMAP GATT server started before start() is called");
         }
-        mTmapGattServer = LeAudioObjectsFactory.getInstance().getTmapGattServer(this);
 
         try {
-            mTmapGattServer.start(mTmapRoleMask);
+            mTmapGattServer =
+                    LeAudioObjectsFactory.getInstance().getTmapGattServer(getAdapterService());
         } catch (IllegalStateException e) {
             Log.e(TAG, "Fail to start TmapGattServer", e);
-            mTmapGattServer = null;
             return false;
         }
 
         return true;
     }
 
-    void handleRecordingModeChange(boolean isRecording) {
-        Log.d(TAG, "Recording mode changed: " + mCurrentRecordingMode + " -> " + isRecording);
+    private boolean isAudioSessionIdMatchingAnyBroadcast(int sessionId) {
+        /*
+         * 1. Check against currently active (non-stopped) broadcast sessions.
+         * When a broadcast is actively streaming, we match the ongoing AudioRecord capture stream
+         * against active broadcast descriptors to prevent inadvertent suspension
+         * during active streaming.
+         */
+        for (LeAudioBroadcastDescriptor descriptor : mBroadcastDescriptors.values()) {
+            if (descriptor.mState != LeAudioStackEvent.BROADCAST_STATE_STOPPED
+                    && descriptor.mAudioRecordingSessionId == sessionId) {
+                return true;
+            }
+        }
+
+        /*
+         * 2. Check against pending (queued) broadcast creation requests.
+         * This defends against asynchronous startup race conditions. When a broadcast is initiated,
+         * Bluetooth proxy initialization introduces a slight delay, leaving the broadcast pending
+         * in mCreateBroadcastQueue before its descriptor is constructed. Meanwhile, the associated
+         * AudioRecord capture stream may already be active. Checking the pending queue ensures the
+         * broadcast is not prematurely aborted by early recording callbacks during startup.
+         */
+        for (BluetoothLeBroadcastSettings settings : mCreateBroadcastQueue) {
+            if (settings.getAudioRecordingSessionId() == sessionId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasExternalRecording(List<AudioRecordingConfiguration> configs) {
+        for (AudioRecordingConfiguration config : configs) {
+            int recordingSessionId = config.getClientAudioSessionId();
+
+            if (isAudioSessionIdMatchingAnyBroadcast(recordingSessionId)) {
+                continue;
+            }
+
+            Log.d(TAG,
+                    "hasExternalRecording: return true for audio source: "
+                    + config.getClientAudioSource());
+            return true;
+        }
+        Log.d(TAG, "hasExternalRecording: return false");
+        return false;
+    }
+
+    void handleRecordingModeChange(List<AudioRecordingConfiguration> configs) {
+        boolean isRecording = Flags.leaudioAuracastLiveMicFeature()
+                ? hasExternalRecording(configs)
+                : !configs.isEmpty();
+
+        if (Flags.leaudioFixStreamConfirmDatapathRace()) {
+            if (isRecording == mCurrentRecordingMode) {
+                return;
+            }
+        }
+
+        Log.v(TAG, "Recording mode changed: " + mCurrentRecordingMode + " -> " + isRecording);
         boolean previousRecordingMode = mCurrentRecordingMode;
 
         mCurrentRecordingMode = isRecording;
@@ -719,9 +926,7 @@ public class LeAudioService extends ConnectableProfile {
         if (isRecording) {
             if (!areBroadcastsAllStopped()) {
                 /* Request activation of unicast group */
-                handleUnicastStreamStatusChange(
-                        LeAudioStackEvent.DIRECTION_SINK,
-                        LeAudioStackEvent.STATUS_LOCAL_STREAM_REQUESTED);
+                pauseBroadcastDueToStartingUnicast();
             }
         } else {
             /* Remove broadcast if during handover active LE Audio device disappears
@@ -736,9 +941,7 @@ public class LeAudioService extends ConnectableProfile {
             }
 
             if (mBroadcastIdDeactivatedForUnicastTransition.isPresent()) {
-                handleUnicastStreamStatusChange(
-                        LeAudioStackEvent.DIRECTION_SINK,
-                        LeAudioStackEvent.STATUS_LOCAL_STREAM_SUSPENDED);
+                deactivateUnicastDueToActivatingBroadcast();
             }
         }
     }
@@ -753,7 +956,7 @@ public class LeAudioService extends ConnectableProfile {
                  */
                 @Override
                 public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) {
-                    handleRecordingModeChange(configs.size() != 0);
+                    handleRecordingModeChange(configs);
                 }
             };
 
@@ -761,16 +964,11 @@ public class LeAudioService extends ConnectableProfile {
     public void cleanup() {
         Log.i(TAG, "cleanup()");
 
-        if (sLeAudioService == null) {
-            Log.w(TAG, "cleanup() called before initialization");
-            return;
-        }
-
         mQueuedInCallValue = Optional.empty();
         mAudioManager.removeOnModeChangedListener(mAudioModeChangeListener);
-
         mAudioManager.unregisterAudioRecordingCallback(mAudioRecordingCallback);
 
+        mBroadcastReceivers.clear();
         mCreateBroadcastQueue.clear();
         mAwaitingBroadcastCreateResponse = false;
         mIsSourceStreamMonitorModeEnabled = false;
@@ -778,18 +976,22 @@ public class LeAudioService extends ConnectableProfile {
 
         clearCreateBroadcastTimeoutCallback();
 
+        mGameTrackingList.clear();
+        unregisterOnUidImportanceListener();
+
         removeActiveDevice(false);
 
-        if (mTmapGattServer == null) {
-            Log.w(TAG, "TMAP GATT server should never be null before stop() is called");
-        } else {
-            mTmapGattServer.stop();
-            mTmapGattServer = null;
-            mTmapStarted = false;
+        if (!Flags.leaudioCentralizeTmap()) {
+            if (mTmapGattServer == null) {
+                Log.w(TAG, "TMAP GATT server should never be null before stop() is called");
+            } else {
+                mTmapGattServer.close();
+                mTmapGattServer = null;
+                mTmapStarted = false;
+            }
         }
 
-        mScanCallback.stopBackgroundScan();
-        mAudioServersScanner = null;
+        mScanCallback.stop();
 
         // Don't wait for async call with INACTIVE group status, clean active
         // device for active group.
@@ -819,7 +1021,7 @@ public class LeAudioService extends ConnectableProfile {
                     if (sm == null) {
                         continue;
                     }
-                    sm.quit();
+                    sm.doQuit();
                     sm.cleanup();
                 }
             } finally {
@@ -844,9 +1046,6 @@ public class LeAudioService extends ConnectableProfile {
         mActiveAudioInDevice = null;
         mExposedActiveDevice = null;
 
-        // Set the service and BLE devices as inactive
-        setLeAudioService(null);
-
         // Unregister broadcast callbacks
         synchronized (mBroadcastCallbacks) {
             mBroadcastCallbacks.kill();
@@ -857,56 +1056,42 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         mBroadcastDescriptors.clear();
+        synchronized (mMediaPlayerListLock) {
+            if (mMediaPlayerList != null) {
+                mMediaPlayerList.cleanup();
+                mMediaPlayerList = null;
+            }
+        }
         logAllBroadcastSessionStatsAndCleanup();
 
         mLeAudioBroadcasterNativeInterface.ifPresent(LeAudioBroadcasterNativeInterface::cleanup);
 
-        try {
-            mStateMachinesThread.quitSafely();
-            mStateMachinesThread.join(SM_THREAD_JOIN_TIMEOUT_MS);
-        } catch (InterruptedException e) {
-            // Do not rethrow as we are shutting down anyway
+        if (mStateMachinesThread != null) {
+            try {
+                mStateMachinesThread.quitSafely();
+                mStateMachinesThread.join(SM_THREAD_JOIN_TIMEOUT_MS);
+            } catch (InterruptedException e) {
+                // Do not rethrow as we are shutting down anyway
+            }
         }
 
         mHandler.removeCallbacksAndMessages(null);
-
-        mAudioManager.unregisterAudioDeviceCallback(mAudioManagerAudioDeviceCallback);
-    }
-
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized LeAudioService getLeAudioService() {
-        if (sLeAudioService == null) {
-            Log.w(TAG, "getLeAudioService(): service is NULL");
-            return null;
+        if (!Flags.admCentralizeActiveDeviceHandling()) {
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                mHandler.post(
+                        () -> {
+                            mAudioManager.unregisterAudioDeviceCallback(
+                                    mAudioManagerAudioDeviceCallback);
+                        });
+            } else {
+                mAudioManager.unregisterAudioDeviceCallback(mAudioManagerAudioDeviceCallback);
+            }
         }
-        if (!sLeAudioService.isAvailable()) {
-            Log.w(TAG, "getLeAudioService(): service is not available");
-            return null;
-        }
-        return sLeAudioService;
-    }
-
-    // TODO(b/422543753) Hide on flag cleanup
-    @VisibleForTesting
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized void setLeAudioService(LeAudioService instance) {
-        Log.d(TAG, "setLeAudioService(): set to: " + instance);
-        sLeAudioService = instance;
     }
 
     @VisibleForTesting
     int getAudioDeviceGroupVolume(int groupId) {
-        if (Flags.vcpOnMainLooper()) {
-            int defaultValue = IBluetoothVolumeControl.VOLUME_CONTROL_UNKNOWN_VOLUME;
-            return getVolumeControlService()
-                    .map(
-                            vcs ->
-                                    vcs.syncPost(
-                                            v -> v.getAudioDeviceGroupVolume(groupId),
-                                            defaultValue))
-                    .orElse(defaultValue);
-        }
-        final var volumeControl = getVolumeControlService();
+        final var volumeControl = getAdapterService().getVolumeControlService();
         if (volumeControl.isEmpty()) {
             return IBluetoothVolumeControl.VOLUME_CONTROL_UNKNOWN_VOLUME;
         }
@@ -919,7 +1104,7 @@ public class LeAudioService extends ConnectableProfile {
         if (descriptor == null) {
             mDeviceDescriptors.put(device, new LeAudioDeviceDescriptor(isInbandRingtoneEnabled));
             descriptor = mDeviceDescriptors.get(device);
-            Log.d(TAG, "Created descriptor for device: " + device);
+            Log.v(TAG, "Created descriptor for device: " + device);
         } else {
             Log.w(TAG, "Device: " + device + ", already exists");
         }
@@ -936,41 +1121,35 @@ public class LeAudioService extends ConnectableProfile {
         mNativeInterface.setEnableState(device, enabled);
     }
 
+    // During a personal audio sharing session, the owner's device is assumed to be the first
+    // one that connected. Guests' devices connect later just to listen to the broadcast.
+    //
+    // When the session ends, we must fall back to a unicast group. For privacy reasons (calls..),
+    // we select the owner's group, which corresponds to the least recently connected device.
     private void setDefaultBroadcastToUnicastFallbackGroup() {
-        List<BluetoothDevice> devices = mDatabaseManager.getMostRecentlyConnectedDevices();
+        List<BluetoothDevice> connectedDevices = getConnectedDevices();
+        List<BluetoothDevice> availableDevices;
+        availableDevices =
+                connectedDevices.stream()
+                        .filter(device -> mBroadcastReceivers.contains(device))
+                        .toList();
 
-        int targetDeviceIdx = -1;
-        int targetGroupId = LE_AUDIO_GROUP_ID_INVALID;
-        for (BluetoothDevice device : getConnectedDevices()) {
-            LeAudioDeviceDescriptor descriptor = getDeviceDescriptor(device);
-            if (devices.contains(device)) {
-                int idx = devices.indexOf(device);
-                if (idx > targetDeviceIdx) {
-                    targetDeviceIdx = idx;
-                    targetGroupId = descriptor.mGroupId;
-                }
-            }
-        }
-
+        BluetoothDevice device =
+                getStorage().getLeastRecentlyConnectedDeviceInList(availableDevices);
+        LeAudioDeviceDescriptor descriptor = getDeviceDescriptor(device);
+        int targetGroupId = descriptor != null ? descriptor.mGroupId : LE_AUDIO_GROUP_ID_INVALID;
         updateFallbackUnicastGroupIdForBroadcast(targetGroupId);
     }
 
     @Override
     public boolean connect(BluetoothDevice device) {
-        Log.d(TAG, "connect(): " + device);
+        Log.i(TAG, "connect(): " + device);
 
-        if (Flags.validateConnectionPolicyBeforeAcceptingConnection()) {
-            if (!okToConnect(device)) {
-                return false;
-            }
-        } else {
-            if (getConnectionPolicy(device) == CONNECTION_POLICY_FORBIDDEN) {
-                Log.e(TAG, "Cannot connect to " + device + " : CONNECTION_POLICY_FORBIDDEN");
-                return false;
-            }
+        if (!okToConnect(device)) {
+            return false;
         }
-        final ParcelUuid[] featureUuids = mAdapterService.getRemoteUuids(device);
-        if (!Utils.arrayContains(featureUuids, BluetoothUuid.LE_AUDIO)) {
+        final ParcelUuid[] featureUuids = getAdapterService().getRemoteUuids(device);
+        if (!Util.arrayContains(featureUuids, BluetoothUuid.LE_AUDIO)) {
             Log.e(TAG, "Cannot connect to " + device + " : Remote does not have LE_AUDIO UUID");
             return false;
         }
@@ -1011,7 +1190,7 @@ public class LeAudioService extends ConnectableProfile {
      */
     @Override
     public boolean disconnect(BluetoothDevice device) {
-        Log.d(TAG, "disconnect(): " + device);
+        Log.i(TAG, "disconnect(): " + device);
 
         LeAudioStateMachine sm = null;
 
@@ -1061,20 +1240,58 @@ public class LeAudioService extends ConnectableProfile {
         return getLeadDeviceForTheGroup(groupId);
     }
 
+    boolean isGroupConnectingOrConnected(int groupId) {
+        Log.v(TAG, "isGroupConnectingOrConnected: " + groupId);
+        mGroupReadLock.lock();
+        try {
+            LeAudioGroupDescriptor groupDescriptor = getGroupDescriptor(groupId);
+            if (groupDescriptor == null) {
+                Log.e(TAG, "Group " + groupId + " does not exist");
+                return false;
+            }
+
+            // If group is not connected, check if any device from the group is connecting or
+            // connected
+            for (Map.Entry<BluetoothDevice, LeAudioDeviceDescriptor> deviceEntry :
+                    mDeviceDescriptors.entrySet()) {
+                LeAudioDeviceDescriptor deviceDescriptor = deviceEntry.getValue();
+                if (deviceDescriptor.mGroupId != groupId) {
+                    continue;
+                }
+
+                if (deviceDescriptor.mStateMachine == null) {
+                    /* Lack of state machine means device is not connecting. */
+                    continue;
+                }
+
+                int connectionState = deviceDescriptor.mStateMachine.getConnectionState();
+                if (connectionState == STATE_CONNECTING || connectionState == STATE_CONNECTED) {
+                    Log.d(
+                            TAG,
+                            "isGroupConnectingOrConnected: group: "
+                                    + groupId
+                                    + " is connecting/connected. Device:"
+                                    + deviceEntry.getKey());
+                    return true;
+                }
+            }
+        } finally {
+            mGroupReadLock.unlock();
+        }
+        return false;
+    }
+
     List<BluetoothDevice> getDevicesMatchingConnectionStates(int[] states) {
         ArrayList<BluetoothDevice> devices = new ArrayList<>();
         if (states == null) {
             return devices;
         }
-        final BluetoothDevice[] bondedDevices = mAdapterService.getBondedDevices();
-        if (bondedDevices == null) {
-            return devices;
-        }
+        final var bondedDevices = getAdapterService().getBondedDevices();
         mGroupReadLock.lock();
         try {
             for (BluetoothDevice device : bondedDevices) {
-                final ParcelUuid[] featureUuids = mAdapterService.getRemoteUuids(device);
-                if (!Utils.arrayContains(featureUuids, BluetoothUuid.LE_AUDIO)) {
+                final ParcelUuid[] featureUuids = getAdapterService().getRemoteUuids(device);
+                if (!Util.arrayContains(featureUuids, BluetoothUuid.LE_AUDIO)) {
                     continue;
                 }
                 int connectionState = STATE_DISCONNECTED;
@@ -1272,7 +1489,7 @@ public class LeAudioService extends ConnectableProfile {
         List<BluetoothLeBroadcastSubgroupSettings> settingsList =
                 broadcastSettings.getSubgroupSettings();
         if (settingsList == null || settingsList.size() < 1) {
-            Log.d(TAG, "subgroup settings is not valid value");
+            Log.v(TAG, "subgroup settings is not valid value");
             return BluetoothStatusCodes.ERROR_BAD_PARAMETERS;
         }
 
@@ -1285,7 +1502,7 @@ public class LeAudioService extends ConnectableProfile {
      * @param broadcastSettings broadcast settings for this broadcast source
      */
     public void createBroadcast(BluetoothLeBroadcastSettings broadcastSettings) {
-        if (!mLeAudioBroadcasterNativeInterface.isPresent()) {
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
             Log.w(TAG, "Native interface not available.");
             return;
         }
@@ -1347,7 +1564,7 @@ public class LeAudioService extends ConnectableProfile {
         int[] preferredQualityArray =
                 settingsList.stream().mapToInt(s -> s.getPreferredQuality()).toArray();
 
-        final var bassClient = getBassClientService();
+        final var bassClient = getAdapterService().getBassClientService();
         if (bassClient.isEmpty()) {
             return preferredQualityArray;
         }
@@ -1396,12 +1613,12 @@ public class LeAudioService extends ConnectableProfile {
      * @param broadcastId broadcast instance identifier
      */
     private void startBroadcast(int broadcastId) {
-        if (!mLeAudioBroadcasterNativeInterface.isPresent()) {
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
             Log.w(TAG, "Native interface not available.");
             return;
         }
 
-        Log.d(TAG, "startBroadcast");
+        Log.i(TAG, "startBroadcast");
         mLeAudioBroadcasterNativeInterface.get().startBroadcast(broadcastId);
     }
 
@@ -1412,7 +1629,7 @@ public class LeAudioService extends ConnectableProfile {
      * @param broadcastSettings broadcast settings for this broadcast source
      */
     public void updateBroadcast(int broadcastId, BluetoothLeBroadcastSettings broadcastSettings) {
-        if (!mLeAudioBroadcasterNativeInterface.isPresent()) {
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
             Log.w(TAG, "Native interface not available.");
             return;
         }
@@ -1431,14 +1648,14 @@ public class LeAudioService extends ConnectableProfile {
         List<BluetoothLeBroadcastSubgroupSettings> settingsList =
                 broadcastSettings.getSubgroupSettings();
         if (settingsList == null || settingsList.size() < 1) {
-            Log.d(TAG, "subgroup settings is not valid value");
+            Log.v(TAG, "subgroup settings is not valid value");
             return;
         }
 
         BluetoothLeAudioContentMetadata publicMetadata =
                 broadcastSettings.getPublicBroadcastMetadata();
 
-        Log.d(TAG, "updateBroadcast");
+        Log.i(TAG, "updateBroadcast");
         mLeAudioBroadcasterNativeInterface
                 .get()
                 .updateMetadata(
@@ -1456,7 +1673,7 @@ public class LeAudioService extends ConnectableProfile {
      * @param broadcastId broadcast instance identifier
      */
     private void pauseBroadcast(Integer broadcastId) {
-        if (!mLeAudioBroadcasterNativeInterface.isPresent()) {
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
             Log.w(TAG, "Native interface not available.");
             return;
         }
@@ -1468,13 +1685,13 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         if (isPlaying(broadcastId)) {
-            Log.d(TAG, "pauseBroadcast");
+            Log.i(TAG, "pauseBroadcast");
             mIsBroadcastPausedFromOutside = true;
             mLeAudioBroadcasterNativeInterface.get().pauseBroadcast(broadcastId);
         } else if (isPaused(broadcastId)) {
             transitionFromBroadcastToUnicast();
         } else {
-            Log.d(TAG, "pauseBroadcast: Broadcast is stopped, skip pause request");
+            Log.v(TAG, "pauseBroadcast: Broadcast is stopped, skip pause request");
         }
     }
 
@@ -1484,7 +1701,7 @@ public class LeAudioService extends ConnectableProfile {
      * @param broadcastId broadcast instance identifier
      */
     public void stopBroadcast(Integer broadcastId) {
-        if (!mLeAudioBroadcasterNativeInterface.isPresent()) {
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
             Log.w(TAG, "Native interface not available.");
             return;
         }
@@ -1499,11 +1716,16 @@ public class LeAudioService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, "stopBroadcast");
+        // CLEAR action does not require a sink device, as it applies to all sink devices
+        // associated with the BIG.
+        setBigChannelMapClassification(
+                SetBigChannelMapClassificationAction.CLEAR.getValue(), null, broadcastId);
+
+        Log.i(TAG, "stopBroadcast");
 
         // log group size before stop
         LeAudioBroadcastSessionStats sessionStats = mBroadcastSessionStats.get(broadcastId);
-        final var bassClient = getBassClientService();
+        final var bassClient = getAdapterService().getBassClientService();
         if (bassClient.isPresent() && sessionStats != null) {
             sessionStats.updateGroupSize(bassClient.get().getSyncedBroadcastSinks().size());
         }
@@ -1517,7 +1739,7 @@ public class LeAudioService extends ConnectableProfile {
      * @param broadcastId broadcast instance identifier
      */
     private void destroyBroadcast(int broadcastId) {
-        if (!mLeAudioBroadcasterNativeInterface.isPresent()) {
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
             Log.w(TAG, "Native interface not available.");
             return;
         }
@@ -1532,13 +1754,49 @@ public class LeAudioService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, "destroyBroadcast");
+        Log.i(TAG, "destroyBroadcast");
 
         if (mBroadcastIdDeactivatedForUnicastTransition.isPresent()
                 && mBroadcastIdDeactivatedForUnicastTransition.get().equals(broadcastId)) {
             mBroadcastIdDeactivatedForUnicastTransition = Optional.empty();
         }
         mLeAudioBroadcasterNativeInterface.get().destroyBroadcast(broadcastId);
+    }
+
+    /**
+     * Sends parameters to native stack to set the BIG Channel Map by channel classification of sink
+     * device.
+     *
+     * <p>This public method calls the native interface to bridge to JNI.
+     *
+     * @param action The action for set BIG channel map classification.
+     * @param sink The Bluetooth device of the sink device.
+     * @param broadcastId The Broadcast ID.
+     */
+    public void setBigChannelMapClassification(int action, BluetoothDevice sink, int broadcastId) {
+        if (!Flags.leaudioBroadcastSourceChannelMapClassification()) {
+            return;
+        }
+
+        if (!getAdapterService().isLeBigSetChannelClassificationSupported()) {
+            return;
+        }
+
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
+            Log.w(TAG, "Native interface not available.");
+            return;
+        }
+
+        LeAudioBroadcastDescriptor descriptor = mBroadcastDescriptors.get(broadcastId);
+        if (descriptor == null) {
+            Log.e(TAG, "No valid descriptor for broadcastId: " + broadcastId);
+            return;
+        }
+
+        // Call the Native Interface
+        mLeAudioBroadcasterNativeInterface
+                .get()
+                .setBigChannelMapClassification(action, sink, broadcastId);
     }
 
     /**
@@ -1554,7 +1812,7 @@ public class LeAudioService extends ConnectableProfile {
             return false;
         }
 
-        return (descriptor.mState.equals(LeAudioStackEvent.BROADCAST_STATE_STREAMING));
+        return (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_STREAMING);
     }
 
     /**
@@ -1570,7 +1828,7 @@ public class LeAudioService extends ConnectableProfile {
             return false;
         }
 
-        return (descriptor.mState.equals(LeAudioStackEvent.BROADCAST_STATE_PAUSED));
+        return (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_PAUSED);
     }
 
     /**
@@ -1592,7 +1850,6 @@ public class LeAudioService extends ConnectableProfile {
     public List<BluetoothLeBroadcastMetadata> getAllBroadcastMetadata() {
         return mBroadcastDescriptors.values().stream()
                 .map(s -> s.mMetadata)
-                .filter(m -> m != null)
                 .collect(Collectors.toList());
     }
 
@@ -1646,7 +1903,7 @@ public class LeAudioService extends ConnectableProfile {
 
     /** Active Broadcast Assistant notification handler */
     public void activeBroadcastAssistantNotification(boolean active) {
-        if (getBassClientService().isEmpty()) {
+        if (getAdapterService().getBassClientService().isEmpty()) {
             Log.w(TAG, "Ignore active Broadcast Assistant notification");
             return;
         }
@@ -1670,25 +1927,37 @@ public class LeAudioService extends ConnectableProfile {
             return false;
         }
 
-        return (descriptor.mGroupId == mUnicastGroupIdDeactivatedForBroadcastTransition)
+        return (descriptor.mGroupId == mBroadcastToUnicastFallbackGroup)
                 || device.equals(mActiveAudioInDevice)
                 || device.equals(mActiveAudioOutDevice);
     }
 
-    /** Return true if group is primary - is active or was active before switch to broadcast */
+    /**
+     * Checks if the given group ID is considered the primary audio group. A group is considered
+     * primary if: 1. It is currently {@code active}. 2. It is currently in the process of becoming
+     * {@code active} (getting active). 3. It is designated as the fallback group for the Broadcast
+     * to Unicast transition.
+     *
+     * <p>if is not active then return true if group is primary - is active or was active before
+     * switch to broadcast.
+     *
+     * @param groupId The ID of the LE Audio group.
+     * @return {@code true} if the group is primary, {@code false} otherwise.
+     */
     public boolean isPrimaryGroup(int groupId) {
-        return groupId != IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID
-                && groupId == mUnicastGroupIdDeactivatedForBroadcastTransition;
+        LeAudioGroupDescriptor descriptor = getGroupDescriptor(groupId);
+        if (descriptor == null) {
+            return false;
+        }
+
+        return descriptor.isActive()
+                || descriptor.isGettingActive()
+                || (groupId == mBroadcastToUnicastFallbackGroup);
     }
 
     /** Get local broadcast receiving devices */
     public Set<BluetoothDevice> getLocalBroadcastReceivers() {
-        if (mBroadcastDescriptors == null) {
-            Log.e(TAG, "getLocalBroadcastReceivers: Invalid Broadcast Descriptors");
-            return Collections.emptySet();
-        }
-
-        final var bassClient = getBassClientService();
+        final var bassClient = getAdapterService().getBassClientService();
         if (bassClient.isEmpty()) {
             Log.e(TAG, "getLocalBroadcastReceivers: Bass service not available");
             return Collections.emptySet();
@@ -1697,7 +1966,7 @@ public class LeAudioService extends ConnectableProfile {
         Set<BluetoothDevice> deviceList = new HashSet<>();
         for (Map.Entry<Integer, LeAudioBroadcastDescriptor> entry :
                 mBroadcastDescriptors.entrySet()) {
-            if (!entry.getValue().mState.equals(LeAudioStackEvent.BROADCAST_STATE_STOPPED)) {
+            if (entry.getValue().mState != LeAudioStackEvent.BROADCAST_STATE_STOPPED) {
                 List<BluetoothDevice> devices =
                         bassClient.get().getSyncedBroadcastSinks(entry.getKey());
                 deviceList.addAll(devices);
@@ -1706,25 +1975,25 @@ public class LeAudioService extends ConnectableProfile {
         return deviceList;
     }
 
-    private boolean areBroadcastsAllStopped() {
-        if (mBroadcastDescriptors == null) {
-            Log.e(TAG, "areBroadcastsAllStopped: Invalid Broadcast Descriptors");
-            return false;
-        }
+    /**
+     * Selects the default Bluetooth device for the unicast fallback group from a list of
+     * candidates.
+     */
+    public void selectDefaultBroadcastToUnicastFallbackGroup(Set<BluetoothDevice> devices) {
+        mBroadcastReceivers = devices;
 
+        setDefaultBroadcastToUnicastFallbackGroup();
+    }
+
+    private boolean areBroadcastsAllStopped() {
         return mBroadcastDescriptors.values().stream()
-                .allMatch(d -> d.mState.equals(LeAudioStackEvent.BROADCAST_STATE_STOPPED));
+                .allMatch(d -> d.mState == LeAudioStackEvent.BROADCAST_STATE_STOPPED);
     }
 
     private Optional<Integer> getFirstNotStoppedBroadcastId() {
-        if (mBroadcastDescriptors == null) {
-            Log.e(TAG, "getFirstNotStoppedBroadcastId: Invalid Broadcast Descriptors");
-            return Optional.empty();
-        }
-
         for (Map.Entry<Integer, LeAudioBroadcastDescriptor> entry :
                 mBroadcastDescriptors.entrySet()) {
-            if (!entry.getValue().mState.equals(LeAudioStackEvent.BROADCAST_STATE_STOPPED)) {
+            if (entry.getValue().mState != LeAudioStackEvent.BROADCAST_STATE_STOPPED) {
                 return Optional.of(entry.getKey());
             }
         }
@@ -1829,7 +2098,7 @@ public class LeAudioService extends ConnectableProfile {
          * Do not update input if neither previous nor current device support input
          */
         if (!oldSupportedByDeviceInput && !newSupportedByDeviceInput) {
-            Log.d(TAG, "updateActiveInDevice: Device does not support input.");
+            Log.v(TAG, "updateActiveInDevice: Device does not support input.");
             return false;
         }
 
@@ -1848,7 +2117,7 @@ public class LeAudioService extends ConnectableProfile {
                  * Therefore do not change the device we have connected to the group,
                  * unless, previous one is disconnected now
                  */
-                if (mAdapterService.isConnected(mActiveAudioInDevice)) {
+                if (getAdapterService().isConnected(mActiveAudioInDevice)) {
                     device = mActiveAudioInDevice;
                 }
             } else if (deviceDescriptor.mGroupId != LE_AUDIO_GROUP_ID_INVALID) {
@@ -1879,7 +2148,7 @@ public class LeAudioService extends ConnectableProfile {
             mActiveAudioInDevice = newSupportedByDeviceInput ? device : null;
             return true;
         }
-        Log.d(TAG, "updateActiveInDevice: Nothing to do.");
+        Log.v(TAG, "updateActiveInDevice: Nothing to do.");
         return false;
     }
 
@@ -1897,7 +2166,7 @@ public class LeAudioService extends ConnectableProfile {
          * Do not update output if neither previous nor current device support output
          */
         if (!oldSupportedByDeviceOutput && !newSupportedByDeviceOutput) {
-            Log.d(TAG, "updateActiveOutDevice: Device does not support output.");
+            Log.v(TAG, "updateActiveOutDevice: Device does not support output.");
             return false;
         }
 
@@ -1916,7 +2185,7 @@ public class LeAudioService extends ConnectableProfile {
                  * Therefore do not change the device we have connected to the group,
                  * unless, previous one is disconnected now
                  */
-                if (mAdapterService.getConnectionState(mActiveAudioOutDevice)
+                if (getAdapterService().getConnectionState(mActiveAudioOutDevice)
                         != BluetoothDevice.CONNECTION_STATE_DISCONNECTED) {
                     device = mActiveAudioOutDevice;
                 }
@@ -1948,7 +2217,7 @@ public class LeAudioService extends ConnectableProfile {
             mActiveAudioOutDevice = newSupportedByDeviceOutput ? device : null;
             return true;
         }
-        Log.d(TAG, "updateActiveOutDevice: Nothing to do.");
+        Log.v(TAG, "updateActiveOutDevice: Nothing to do.");
         return false;
     }
 
@@ -1967,13 +2236,15 @@ public class LeAudioService extends ConnectableProfile {
                         + newState
                         + ")");
 
-        mAdapterService.notifyProfileConnectionStateChangeToScan(mProfileId, prevState, newState);
-        mAdapterService.handleProfileConnectionStateChange(mProfileId, device, prevState, newState);
-        mAdapterService
-                .getActiveDeviceManager()
-                .profileConnectionStateChanged(mProfileId, device, prevState, newState);
-        mAdapterService.updateProfileConnectionAdapterProperties(
-                device, mProfileId, newState, prevState);
+        getAdapterService()
+                .notifyProfileConnectionStateChangeToScan(getProfileId(), prevState, newState);
+        getAdapterService()
+                .handleProfileConnectionStateChange(getProfileId(), device, prevState, newState);
+        mActiveDeviceManager.profileConnectionStateChanged(
+                getProfileId(), device, prevState, newState);
+        getAdapterService()
+                .updateProfileConnectionAdapterProperties(
+                        device, getProfileId(), newState, prevState);
 
         Intent intent = new Intent(BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED);
         intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState);
@@ -1982,12 +2253,7 @@ public class LeAudioService extends ConnectableProfile {
         intent.addFlags(
                 Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT
                         | Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
-        if (Flags.onlyBroadcastToLocalUser()) {
-            sendBroadcast(intent, BLUETOOTH_CONNECT, Utils.getTempBroadcastBundle());
-        } else {
-            sendBroadcastAsUser(
-                    intent, UserHandle.ALL, BLUETOOTH_CONNECT, Utils.getTempBroadcastBundle());
-        }
+        sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
     }
 
     void sendActiveDeviceChangeIntent(BluetoothDevice device) {
@@ -1996,22 +2262,16 @@ public class LeAudioService extends ConnectableProfile {
         intent.addFlags(
                 Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT
                         | Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
-        if (Flags.onlyBroadcastToLocalUser()) {
-            getBaseContext()
-                    .sendBroadcastWithMultiplePermissions(
-                            intent, new String[] {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED});
-        } else {
-            createContextAsUser(UserHandle.ALL, /* flags= */ 0)
-                    .sendBroadcastWithMultiplePermissions(
-                            intent, new String[] {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED});
-        }
+        getBaseContext()
+                .sendBroadcastWithMultiplePermissions(
+                        intent, new String[] {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED});
         mEventLogger.logd(
                 TAG, "[Intent] Active Device Changed:" + mExposedActiveDevice + " -> " + device);
         mExposedActiveDevice = device;
     }
 
     private void notifyVolumeControlServiceAboutActiveGroup(BluetoothDevice device) {
-        final var vcs = getVolumeControlService();
+        final var vcs = getAdapterService().getVolumeControlService();
         if (vcs.isEmpty()) {
             return;
         }
@@ -2040,9 +2300,12 @@ public class LeAudioService extends ConnectableProfile {
                         + " Currently exposed device "
                         + mExposedActiveDevice);
 
-        mAdapterService.handleActiveDeviceChange(mProfileId, device);
+        getAdapterService().handleActiveDeviceChange(getProfileId(), device);
         notifyVolumeControlServiceAboutActiveGroup(device);
         sendActiveDeviceChangeIntent(device);
+        if (device != null) {
+            mNativeInterface.groupConfirmActive(getGroupId(device));
+        }
     }
 
     boolean isAnyGroupDisabledFromAutoActiveMode() {
@@ -2073,36 +2336,36 @@ public class LeAudioService extends ConnectableProfile {
     public void setSystemSuspended(boolean suspended) {
         mSystemSuspended = suspended;
         if (suspended) {
-            Log.d(TAG, "system suspended, stop background scan");
-            mScanCallback.stopBackgroundScan();
+            Log.v(TAG, "system suspended, stop background scan");
+            mScanCallback.stop();
         } else if (isScannerNeeded()) {
-            Log.d(TAG, "system resumed, restore background scan");
-            mScanCallback.startBackgroundScan();
+            Log.v(TAG, "system resumed, restore background scan");
+            mScanCallback.start();
         }
     }
 
     boolean isScannerNeeded() {
         if (mDeviceDescriptors.isEmpty() || !mBluetoothEnabled) {
-            Log.d(TAG, "isScannerNeeded: false, mBluetoothEnabled: " + mBluetoothEnabled);
+            Log.v(TAG, "isScannerNeeded: false, mBluetoothEnabled: " + mBluetoothEnabled);
             return false;
         }
 
         if (isAnyGroupDisabledFromAutoActiveMode()) {
-            Log.d(TAG, "isScannerNeeded true, some group has disabled Auto Active Mode");
+            Log.v(TAG, "isScannerNeeded true, some group has disabled Auto Active Mode");
             return true;
         }
 
         if (allLeAudioDevicesConnected()) {
-            Log.d(TAG, "isScannerNeeded: all devices connected, scanner not needed");
+            Log.v(TAG, "isScannerNeeded: all devices connected, scanner not needed");
             return false;
         }
 
         if (mSystemSuspended) {
-            Log.d(TAG, "isScannerNeeded: system suspended, scanner not needed");
+            Log.v(TAG, "isScannerNeeded: system suspended, scanner not needed");
             return false;
         }
 
-        Log.d(TAG, "isScannerNeeded: true");
+        Log.v(TAG, "isScannerNeeded: true");
         return true;
     }
 
@@ -2130,75 +2393,58 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private class AudioServerScanCallback extends IScannerCallback.Stub {
-        // See BluetoothLeScanner.BleScanCallbackWrapper.mScannerId
-        static final int SCANNER_NOT_INITIALIZED = -2;
-        static final int SCANNER_INITIALIZING = -1;
-        int mScannerId = SCANNER_NOT_INITIALIZED;
+        @GuardedBy("this")
+        private boolean mIsRegistered = false;
 
-        synchronized void startBackgroundScan() {
-            if (mScannerId >= 0) {
-                Log.i(
-                        TAG,
-                        "startBackgroundScan: Scanner is already registered with id " + mScannerId);
+        synchronized void start() {
+            if (mIsRegistered) {
+                Log.i(TAG, "ScanCallback.start: Scanner is already registered");
                 return;
             }
 
-            if (mScannerId == SCANNER_INITIALIZING) {
-                Log.i(TAG, "startBackgroundScan: Scanner is already initializing");
-                return;
-            }
+            mIsRegistered = true;
 
-            mScannerId = SCANNER_INITIALIZING;
-            final var scanController = mAdapterService.getBluetoothScanController();
-            scanController.doOnScanThread(
-                    () -> {
-                        scanController.registerScannerInternal(this, null, getAttributionSource());
-                    });
-        }
-
-        synchronized void stopBackgroundScan() {
-            if (mScannerId < 0) {
-                Log.d(TAG, "Scanner is not running (mScannerId=" + mScannerId + ")");
-                return;
-            }
-            final var scanController = mAdapterService.getBluetoothScanController();
-            scanController.doOnScanThread(
-                    () -> {
-                        scanController.stopScan(mScannerId);
-                        scanController.unregisterScanner(mScannerId);
-                    });
-            mScannerId = SCANNER_NOT_INITIALIZED;
-        }
-
-        @Override
-        public synchronized void onScannerRegistered(int status, int scannerId) {
-            Log.d(TAG, "onScannerRegistered: status: " + status + ", id:" + scannerId);
-            if (status != ScanCallback.NO_ERROR) {
-                mScannerId = SCANNER_NOT_INITIALIZED;
-                return;
-            }
-            mScannerId = scannerId;
-
-            ScanFilter filter =
+            final int uid = Process.myUid();
+            final int pid = Process.myPid();
+            final var filter =
                     new ScanFilter.Builder()
                             .setServiceData(BluetoothUuid.CAP, CAP_TARGETED_ANNOUNCEMENT_PAYLOAD)
                             .build();
-
-            ScanSettings settings =
+            final var settings =
                     new ScanSettings.Builder()
                             .setLegacy(false)
                             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
                             .setScanMode(ScanSettings.SCAN_MODE_BALANCED)
                             .setPhy(BluetoothDevice.PHY_LE_1M)
                             .build();
+            mScanController.post(
+                    () ->
+                            mScanController.registerAndStartScanInternal(
+                                    uid,
+                                    pid,
+                                    LeAudioUtils.ATTRIBUTION_TAG,
+                                    this,
+                                    settings,
+                                    List.of(filter)));
+        }
 
-            final var scanController = mAdapterService.getBluetoothScanController();
-            scanController.startScanInternal(scannerId, settings, List.of(filter));
+        synchronized void stop() {
+            if (!mIsRegistered) {
+                Log.v(TAG, "ScanCallback.stop: Scanner is not running");
+                return;
+            }
+            mIsRegistered = false;
+            mScanController.post(() -> mScanController.stopScanAndUnregister(this));
         }
 
         @Override
         public void onScanResult(ScanResult scanResult) {
-            Log.d(TAG, "onScanResult: " + scanResult.getDevice());
+            synchronized (this) {
+                if (!mIsRegistered) {
+                    return;
+                }
+            }
+            Log.v(TAG, "onScanResult: " + scanResult.getDevice());
             BluetoothDevice device = scanResult.getDevice();
             if (device == null) {
                 return;
@@ -2226,11 +2472,26 @@ public class LeAudioService extends ConnectableProfile {
         public void onFoundOrLost(boolean onFound, ScanResult scanResult) {}
 
         @Override
-        public void onScanManagerErrorCallback(int errorCode) {}
+        public void onError(int error) {
+            if (error != ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
+                return;
+            }
+            Log.e(TAG, "ScanCallback.onError(): registration failed");
+            synchronized (this) {
+                mIsRegistered = false;
+            }
+        }
     }
 
-    @VisibleForTesting
-    boolean handleAudioDeviceAdded(
+    /**
+     * Handle when AudioManager adds audio device.
+     *
+     * @param device added audio device
+     * @param isSink if device is sink
+     * @param isSource if device is source
+     * @return true if the exposed active device changed, otherwise false
+     */
+    public boolean handleAudioDeviceAdded(
             BluetoothDevice device, int type, boolean isSink, boolean isSource) {
         mEventLogger.logd(
                 TAG,
@@ -2242,7 +2503,7 @@ public class LeAudioService extends ConnectableProfile {
 
         /* Don't expose already exposed active device */
         if (device.equals(mExposedActiveDevice)) {
-            Log.d(TAG, " onAudioDevicesAdded: " + device + " is already exposed");
+            Log.i(TAG, " onAudioDevicesAdded: " + device + " is already exposed");
             return true;
         }
 
@@ -2264,8 +2525,15 @@ public class LeAudioService extends ConnectableProfile {
         return true;
     }
 
-    @VisibleForTesting
-    void handleAudioDeviceRemoved(
+    /**
+     * Handle when AudioManager removes audio device.
+     *
+     * @param device added audio device
+     * @param type of device
+     * @param isSink if device is sink
+     * @param isSource if device is source
+     */
+    public void handleAudioDeviceRemoved(
             BluetoothDevice device, int type, boolean isSink, boolean isSource) {
         mEventLogger.logd(
                 TAG,
@@ -2313,6 +2581,9 @@ public class LeAudioService extends ConnectableProfile {
     private class AudioManagerAudioDeviceCallback extends AudioDeviceCallback {
         @Override
         public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+            if (Flags.admCentralizeActiveDeviceHandling()) {
+                throw new IllegalStateException("admCentralizeActiveDeviceHandling");
+            }
             if (!isAvailable()) {
                 Log.e(TAG, "Callback called when LeAudioService is stopped");
                 return;
@@ -2320,7 +2591,8 @@ public class LeAudioService extends ConnectableProfile {
 
             for (AudioDeviceInfo deviceInfo : addedDevices) {
                 if ((deviceInfo.getType() != AudioDeviceInfo.TYPE_BLE_HEADSET)
-                        && (deviceInfo.getType() != AudioDeviceInfo.TYPE_BLE_SPEAKER)) {
+                        && (deviceInfo.getType() != AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                        && (deviceInfo.getType() != AudioDeviceInfo.TYPE_BLE_HEARING_AID)) {
                     continue;
                 }
 
@@ -2329,8 +2601,8 @@ public class LeAudioService extends ConnectableProfile {
                     continue;
                 }
 
-                byte[] addressBytes = Utils.getBytesFromAddress(address);
-                BluetoothDevice device = mAdapterService.getDeviceFromByte(addressBytes);
+                byte[] addressBytes = Util.getBytesFromAddress(address);
+                BluetoothDevice device = getAdapterService().getDeviceFromByte(addressBytes);
 
                 if (handleAudioDeviceAdded(
                         device, deviceInfo.getType(), deviceInfo.isSink(), deviceInfo.isSource())) {
@@ -2341,6 +2613,9 @@ public class LeAudioService extends ConnectableProfile {
 
         @Override
         public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+            if (Flags.admCentralizeActiveDeviceHandling()) {
+                throw new IllegalStateException("admCentralizeActiveDeviceHandling");
+            }
             if (!isAvailable()) {
                 Log.e(TAG, "Callback called when LeAudioService is stopped");
                 return;
@@ -2348,7 +2623,8 @@ public class LeAudioService extends ConnectableProfile {
 
             for (AudioDeviceInfo deviceInfo : removedDevices) {
                 if ((deviceInfo.getType() != AudioDeviceInfo.TYPE_BLE_HEADSET)
-                        && (deviceInfo.getType() != AudioDeviceInfo.TYPE_BLE_SPEAKER)) {
+                        && (deviceInfo.getType() != AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                        && (deviceInfo.getType() != AudioDeviceInfo.TYPE_BLE_HEARING_AID)) {
                     continue;
                 }
 
@@ -2357,8 +2633,8 @@ public class LeAudioService extends ConnectableProfile {
                     continue;
                 }
 
-                byte[] addressBytes = Utils.getBytesFromAddress(address);
-                BluetoothDevice device = mAdapterService.getDeviceFromByte(addressBytes);
+                byte[] addressBytes = Util.getBytesFromAddress(address);
+                BluetoothDevice device = getAdapterService().getDeviceFromByte(addressBytes);
 
                 handleAudioDeviceRemoved(
                         device, deviceInfo.getType(), deviceInfo.isSink(), deviceInfo.isSource());
@@ -2384,8 +2660,18 @@ public class LeAudioService extends ConnectableProfile {
                         + newDevice
                         + ", previousDevice: "
                         + previousDevice);
-        mAudioManager.handleBluetoothActiveDeviceChanged(
-                newDevice, previousDevice, getBroadcastProfile(suppressNoisyIntent));
+        if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+            mHandler.post(
+                    () -> {
+                        mAudioManager.handleBluetoothActiveDeviceChanged(
+                                newDevice,
+                                previousDevice,
+                                getBroadcastProfile(suppressNoisyIntent));
+                    });
+        } else {
+            mAudioManager.handleBluetoothActiveDeviceChanged(
+                    newDevice, previousDevice, getBroadcastProfile(suppressNoisyIntent));
+        }
     }
 
     /**
@@ -2465,8 +2751,19 @@ public class LeAudioService extends ConnectableProfile {
             final BluetoothProfileConnectionInfo connectionInfo =
                     BluetoothProfileConnectionInfo.createLeAudioOutputInfo(
                             suppressNoisyIntent, volume);
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioOutDevice, previousActiveOutDevice, connectionInfo);
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioOutDevice = mActiveAudioOutDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioOutDevice,
+                                    previousActiveOutDevice,
+                                    connectionInfo);
+                        });
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioOutDevice, previousActiveOutDevice, connectionInfo);
+            }
         }
 
         if (isNewActiveInDevice) {
@@ -2476,10 +2773,21 @@ public class LeAudioService extends ConnectableProfile {
                             + previousActiveInDevice
                             + (", mActiveAudioInDevice: " + mActiveAudioInDevice)
                             + " isLeOutput: false");
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioInDevice,
-                    previousActiveInDevice,
-                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioInDevice = mActiveAudioInDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioInDevice,
+                                    previousActiveInDevice,
+                                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+                        });
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioInDevice,
+                        previousActiveInDevice,
+                        BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            }
         }
 
         if ((mActiveAudioOutDevice == null)
@@ -2488,23 +2796,7 @@ public class LeAudioService extends ConnectableProfile {
              * When adding new device, wait with notification until AudioManager is ready
              * with adding the device.
              */
-            if (!Flags.vcpOnMainLooper() || Looper.getMainLooper().isCurrentThread()) {
-                // Remove thread check when LeAudio is moved on the main thread
-                notifyActiveDeviceChanged(null);
-            } else {
-                Utils.enforceMainLooperIsNotUsed();
-                var future = new CompletableFuture<Void>();
-                mHandler.post(
-                        () -> {
-                            notifyActiveDeviceChanged(null);
-                            future.complete(null);
-                        });
-                try {
-                    future.get();
-                } catch (Exception e) {
-                    Log.wtf(TAG, "Can't execute notifyActiveDeviceChanged on main thread", e);
-                }
-            }
+            notifyActiveDeviceChanged(null);
         }
 
         return mActiveAudioOutDevice != null || mActiveAudioInDevice != null;
@@ -2597,13 +2889,6 @@ public class LeAudioService extends ConnectableProfile {
          */
         if (isAnyBroadcastInStreamingState()) {
             Log.w(TAG, "setActiveGroupWithDevice: Setting active device while broadcasting");
-
-            // If broadcast is ongoing and need to update unicast fallback active group
-            // we need to update the cached group id and skip changing the active device
-            if (!leaudioBroadcastApiManagePrimaryGroup()) {
-                updateFallbackUnicastGroupIdForBroadcast(groupId);
-            }
-
             return true;
         }
 
@@ -2700,8 +2985,8 @@ public class LeAudioService extends ConnectableProfile {
             return false;
         }
 
-        if (Utils.isDualModeAudioEnabled()) {
-            if (!mAdapterService.isAllSupportedClassicAudioProfilesActive(device)) {
+        if (Util.isDualModeAudioEnabled()) {
+            if (!getAdapterService().isAllSupportedClassicAudioProfilesActive(device)) {
                 Log.e(
                         TAG,
                         "setActiveDevice("
@@ -2852,7 +3137,7 @@ public class LeAudioService extends ConnectableProfile {
         if (action == LeAudioStackEvent.HEALTH_RECOMMENDATION_ACTION_DISABLE) {
             MetricsLogger.getInstance()
                     .count(
-                            mAdapterService.isLeAudioAllowed(device)
+                            getAdapterService().isLeAudioAllowed(device)
                                     ? BluetoothProtoEnums
                                             .LE_AUDIO_ALLOWLIST_DEVICE_HEALTH_STATUS_BAD
                                     : BluetoothProtoEnums
@@ -2867,32 +3152,69 @@ public class LeAudioService extends ConnectableProfile {
                 "Disabling LE Audio for group: "
                         + groupId
                         + " and falling back to legacy profiles");
-        final var a2dp = getA2dpService();
-        final var headset = getHeadsetService();
-        final var hearingAid = getHearingAidService();
-        boolean isDualMode = Utils.isDualModeAudioEnabled();
+        final var a2dp = getAdapterService().getA2dpService();
+        final var headset = getAdapterService().getHeadsetService();
+        final var hearingAid = getAdapterService().getHearingAidService();
+        boolean isDualMode = Util.isDualModeAudioEnabled();
+
+        if (Flags.softLeaudioHealthDisable()) {
+            setLeAudioSuppressed(groupId, true);
+
+            List<BluetoothDevice> devices = getGroupDevices(groupId);
+            if (devices.isEmpty()) {
+                return;
+            }
+
+            // We suppress the group, but we don't want to change the persistent storage for
+            // the classic fallback profiles. The getProfileConnectionPolicy() interception
+            // in AdapterService will handle the runtime 'ALLOWED' state.
+            // We only need to trigger the connection here.
+
+            // Disconnect LE Audio
+            disconnect(devices.get(0));
+
+            for (BluetoothDevice device : devices) {
+                final ParcelUuid[] uuids = getAdapterService().getRemoteUuids(device);
+                if (headset.isPresent() && Util.arrayContains(uuids, BluetoothUuid.HFP)) {
+                    Log.d(TAG, "Trigger fallback connection to HFP for device: " + device);
+                    headset.get().connect(device);
+                }
+                if (a2dp.isPresent()
+                        && (Util.arrayContains(uuids, BluetoothUuid.A2DP_SINK)
+                                || Util.arrayContains(uuids, BluetoothUuid.ADV_AUDIO_DIST))) {
+                    Log.d(TAG, "Trigger fallback connection to A2DP for device: " + device);
+                    a2dp.get().connect(device);
+                }
+                if (hearingAid.isPresent()
+                        && Util.arrayContains(uuids, BluetoothUuid.HEARING_AID)) {
+                    Log.d(TAG, "Trigger fallback connection to ASHA for device: " + device);
+                    hearingAid.get().connect(device);
+                }
+            }
+            return;
+        }
 
         List<BluetoothDevice> leAudioActiveGroupDevices = getGroupDevices(groupId);
 
         for (BluetoothDevice activeGroupDevice : leAudioActiveGroupDevices) {
             Log.d(TAG, "Disable LE_AUDIO for the device: " + activeGroupDevice);
-            final ParcelUuid[] uuids = mAdapterService.getRemoteUuids(activeGroupDevice);
+            final ParcelUuid[] uuids = getAdapterService().getRemoteUuids(activeGroupDevice);
 
             setConnectionPolicy(activeGroupDevice, CONNECTION_POLICY_FORBIDDEN);
             if (headset.isPresent()
                     && !isDualMode
-                    && Utils.arrayContains(uuids, BluetoothUuid.HFP)) {
+                    && Util.arrayContains(uuids, BluetoothUuid.HFP)) {
                 Log.d(TAG, "Enable HFP for the device: " + activeGroupDevice);
                 headset.get().setConnectionPolicy(activeGroupDevice, CONNECTION_POLICY_ALLOWED);
             }
             if (a2dp.isPresent()
                     && !isDualMode
-                    && (Utils.arrayContains(uuids, BluetoothUuid.A2DP_SINK)
-                            || Utils.arrayContains(uuids, BluetoothUuid.ADV_AUDIO_DIST))) {
+                    && (Util.arrayContains(uuids, BluetoothUuid.A2DP_SINK)
+                            || Util.arrayContains(uuids, BluetoothUuid.ADV_AUDIO_DIST))) {
                 Log.d(TAG, "Enable A2DP for the device: " + activeGroupDevice);
                 a2dp.get().setConnectionPolicy(activeGroupDevice, CONNECTION_POLICY_ALLOWED);
             }
-            if (hearingAid.isPresent() && Utils.arrayContains(uuids, BluetoothUuid.HEARING_AID)) {
+            if (hearingAid.isPresent() && Util.arrayContains(uuids, BluetoothUuid.HEARING_AID)) {
                 Log.d(TAG, "Enable ASHA for the device: " + activeGroupDevice);
                 hearingAid.get().setConnectionPolicy(activeGroupDevice, CONNECTION_POLICY_ALLOWED);
             }
@@ -2907,7 +3229,7 @@ public class LeAudioService extends ConnectableProfile {
                             .HEALTH_RECOMMENDATION_ACTION_DISABLE -> {
                 MetricsLogger.getInstance()
                         .count(
-                                mAdapterService.isLeAudioAllowed(device)
+                                getAdapterService().isLeAudioAllowed(device)
                                         ? BluetoothProtoEnums
                                                 .LE_AUDIO_ALLOWLIST_GROUP_HEALTH_STATUS_BAD
                                         : BluetoothProtoEnums
@@ -2918,7 +3240,7 @@ public class LeAudioService extends ConnectableProfile {
             case LeAudioStackEvent.HEALTH_RECOMMENDATION_ACTION_CONSIDER_DISABLING -> {
                 MetricsLogger.getInstance()
                         .count(
-                                mAdapterService.isLeAudioAllowed(device)
+                                getAdapterService().isLeAudioAllowed(device)
                                         ? BluetoothProtoEnums
                                                 .LE_AUDIO_ALLOWLIST_GROUP_HEALTH_STATUS_TRENDING_BAD
                                         : BluetoothProtoEnums
@@ -2981,7 +3303,19 @@ public class LeAudioService extends ConnectableProfile {
         }
     }
 
-    private boolean isBroadcastAllowedToBeActivateInCurrentAudioMode() {
+    /**
+     * Checks if starting or resuming a broadcast is allowed in the current audio and recording
+     * mode.
+     *
+     * @return {@code true} if broadcast is allowed to be active, {@code false} otherwise.
+     */
+    private boolean isBroadcastAllowedToActivateInCurrentMode() {
+        if (Flags.leaudioFixStreamConfirmDatapathRace()) {
+            if (mCurrentRecordingMode) {
+                return false;
+            }
+        }
+
         switch (mCurrentAudioMode) {
             case AudioManager.MODE_NORMAL:
                 return true;
@@ -2997,20 +3331,21 @@ public class LeAudioService extends ConnectableProfile {
         return areAllGroupsInNotGettingActiveState()
                 && (!mCreateBroadcastQueue.isEmpty()
                         || mBroadcastIdDeactivatedForUnicastTransition.isPresent())
-                && isBroadcastAllowedToBeActivateInCurrentAudioMode();
+                && isBroadcastAllowedToActivateInCurrentMode();
     }
 
     private boolean isBroadcastReadyToBeReActivated() {
         return areAllGroupsInNotGettingActiveState()
                 && mBroadcastIdDeactivatedForUnicastTransition.isPresent()
-                && isBroadcastAllowedToBeActivateInCurrentAudioMode();
+                && isBroadcastAllowedToActivateInCurrentMode();
     }
 
     private BluetoothDevice getBroadcastBluetoothDevice() {
-        return mAdapterService.getDeviceFromByte(Utils.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
+        return getAdapterService().getDeviceFromByte(Util.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
     }
 
     private void handleGroupTransitToInactive(int groupId) {
+        Log.i(TAG, "handleGroupTransitToInactive for group: " + groupId);
         mGroupReadLock.lock();
         try {
             LeAudioGroupDescriptor descriptor = getGroupDescriptor(groupId);
@@ -3035,10 +3370,10 @@ public class LeAudioService extends ConnectableProfile {
                     updateBroadcastActiveDevice(broadcastDevice, mActiveBroadcastAudioDevice, true);
                 }
 
-                /* After group de-activation a fallback broadcast to unicast device would be
-                 * potential ringtone streaming device.
+                /* After group de-activation a deactivated unicast device would be potential
+                 * ringtone streaming device.
                  */
-                updateInbandRingtoneForTheGroup(mUnicastGroupIdDeactivatedForBroadcastTransition);
+                updateInbandRingtoneForTheGroup(mBroadcastToUnicastFallbackGroup);
             }
 
             updateActiveDevices(
@@ -3062,37 +3397,43 @@ public class LeAudioService extends ConnectableProfile {
         }
     }
 
-    private void handleSinkStreamStatusChange(int status) {
-        Log.d(TAG, "handleSinkStreamStatusChange status: " + status);
+    private void pauseBroadcastDueToStartingUnicast() {
+        Log.d(TAG, "pauseBroadcastDueToUnicast ");
 
-        /* Streaming request of Unicast Sink stream should result in pausing broadcast and
-         * activating Unicast group.
-         *
-         * When stream is suspended there should be a reverse handover. Active Unicast group should
-         * become inactive and broadcast should be resumed from paused state.
-         */
-        if (status == LeAudioStackEvent.STATUS_LOCAL_STREAM_REQUESTED) {
-            Optional<Integer> broadcastId = getFirstNotStoppedBroadcastId();
-            if (broadcastId.isEmpty() || (mBroadcastDescriptors.get(broadcastId.get()) == null)) {
-                Log.e(
-                        TAG,
-                        "handleUnicastStreamStatusChange: Broadcast to Unicast handover not"
-                                + " possible");
-                return;
-            }
+        Optional<Integer> broadcastId = getFirstNotStoppedBroadcastId();
+        if (broadcastId.isEmpty() || (mBroadcastDescriptors.get(broadcastId.get()) == null)) {
+            Log.e(
+                    TAG,
+                    "pauseBroadcastDueToStartingUnicast: Broadcast to Unicast handover not"
+                            + " possible");
+            return;
+        }
 
-            mBroadcastIdDeactivatedForUnicastTransition = Optional.of(broadcastId.get());
-            pauseBroadcast(broadcastId.get());
-        } else if (status == LeAudioStackEvent.STATUS_LOCAL_STREAM_SUSPENDED) {
-            /* Deactivate unicast device if there is some and broadcast is ready to be activated */
-            if (!areAllGroupsInNotActiveState() && isBroadcastReadyToBeActivated()) {
-                removeActiveDevice(true);
-            }
+        mBroadcastIdDeactivatedForUnicastTransition = Optional.of(broadcastId.get());
+        pauseBroadcast(broadcastId.get());
+    }
+
+    private void deactivateUnicastDueToActivatingBroadcast() {
+        Log.d(TAG, "deactivateUnicastDueToActivatingBroadcast if needed");
+        if (!areAllGroupsInNotActiveState() && isBroadcastReadyToBeActivated()) {
+            removeActiveDevice(true);
+        }
+    }
+
+    private void handleSinkStreamStatusChange(int unicastStatus) {
+        Log.d(TAG, "handleSinkStreamStatusChange status: " + unicastStatus);
+
+        switch (unicastStatus) {
+            case LeAudioStackEvent.STATUS_LOCAL_STREAM_REQUESTED ->
+                    pauseBroadcastDueToStartingUnicast();
+            case LeAudioStackEvent.STATUS_LOCAL_STREAM_SUSPENDED ->
+                    deactivateUnicastDueToActivatingBroadcast();
+            default -> {}
         }
     }
 
     private void handleSourceStreamStatusChange(int status) {
-        final var bassClient = getBassClientService();
+        final var bassClient = getAdapterService().getBassClientService();
         if (bassClient.isEmpty()) {
             Log.e(TAG, "handleSourceStreamStatusChange: BASS Client service is not available");
 
@@ -3114,7 +3455,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private boolean isGroupReceivingBroadcast(int groupId) {
-        final var bassClient = getBassClientService();
+        final var bassClient = getAdapterService().getBassClientService();
         if (bassClient.isEmpty()) {
             return false;
         }
@@ -3154,7 +3495,14 @@ public class LeAudioService extends ConnectableProfile {
         }
     }
 
-    private void setGroupAllowedContextMask(
+    /**
+     * Set allowed context which should be considered while Audio Framework would request streaming.
+     *
+     * @param groupId LE Audio group id
+     * @param sinkContextTypes sink context types that would be allowed to stream
+     * @param sourceContextTypes source context types that would be allowed to stream
+     */
+    public void setGroupAllowedContextMask(
             int groupId, int sinkContextTypes, int sourceContextTypes) {
         if (!mLeAudioNativeIsInitialized) {
             Log.e(TAG, "Le Audio not initialized properly.");
@@ -3183,7 +3531,7 @@ public class LeAudioService extends ConnectableProfile {
             Log.d(TAG, "There is no HFP handover");
             return;
         }
-        final var headset = getHeadsetService();
+        final var headset = getAdapterService().getHeadsetService();
         if (headset.isEmpty()) {
             Log.d(TAG, "There is no HFP service available");
             return;
@@ -3205,7 +3553,8 @@ public class LeAudioService extends ConnectableProfile {
      */
     boolean isFallbackUnicastGroupDuringBroadcast(int groupId) {
         return (groupId != IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID)
-                && (groupId == mUnicastGroupIdDeactivatedForBroadcastTransition)
+                && (groupId == mBroadcastToUnicastFallbackGroup
+                        || groupId == mUnicastGroupIdDeactivatedForBroadcastTransition)
                 && isBroadcastStarted();
     }
 
@@ -3215,7 +3564,7 @@ public class LeAudioService extends ConnectableProfile {
             return;
         }
 
-        final var tbsService = mAdapterService.getTbsService();
+        final var tbsService = getAdapterService().getTbsService();
         if (tbsService.isEmpty()) {
             Log.w(TAG, "updateInbandRingtoneForTheGroup, tbsService not available");
             return;
@@ -3306,11 +3655,137 @@ public class LeAudioService extends ConnectableProfile {
 
     private boolean isAnyBroadcastInStreamingState() {
         return mBroadcastDescriptors.values().stream()
-                .anyMatch(d -> d.mState.equals(LeAudioStackEvent.BROADCAST_STATE_STREAMING));
+                .anyMatch(d -> d.mState == LeAudioStackEvent.BROADCAST_STATE_STREAMING);
+    }
+
+    private void startMediaUpdateListener() {
+        if (!Flags.leaudioBroadcastSourceProgramInfoUpdate()) {
+            return;
+        }
+        synchronized (mMediaPlayerListLock) {
+            if (mMediaPlayerList == null) {
+                Log.d(
+                        TAG,
+                        "startMediaUpdateListener: Starting media update listener for broadcast");
+                mMediaPlayerList =
+                        LeAudioObjectsFactory.getInstance()
+                                .getMediaPlayerList(getAdapterService(), mStateMachinesLooper);
+                mMediaPlayerList.init(mMediaPlayerCallback);
+            }
+        }
+    }
+
+    private void stopMediaUpdateListenerIfNeeded() {
+        synchronized (mMediaPlayerListLock) {
+            if (mMediaPlayerList != null && !isAnyBroadcastInStreamingState()) {
+                Log.d(TAG, "stopMediaUpdateListenerIfNeeded: Stopping media update listener");
+                mMediaPlayerList.cleanup();
+                mMediaPlayerList = null;
+            }
+        }
+    }
+
+    private void updateStreamingBroadcastsProgramInfo(String title) {
+        if (!Flags.leaudioBroadcastSourceProgramInfoUpdate()) {
+            return;
+        }
+        if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
+            Log.w(TAG, "updateStreamingBroadcastsProgramInfo: Native interface not available.");
+            return;
+        }
+
+        for (Map.Entry<Integer, LeAudioBroadcastDescriptor> entry :
+                mBroadcastDescriptors.entrySet()) {
+            int broadcastId = entry.getKey();
+            LeAudioBroadcastDescriptor descriptor = entry.getValue();
+
+            synchronized (descriptor) {
+                if (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_STREAMING) {
+                    Log.d(
+                            TAG,
+                            "Updating program info to '"
+                                    + title
+                                    + "' for broadcastId: "
+                                    + broadcastId);
+
+                    if (descriptor.mMetadata == null) {
+                        Log.w(
+                                TAG,
+                                "updateStreamingBroadcastsProgramInfo: mMetadata is null for"
+                                        + " broadcastId: "
+                                        + broadcastId);
+                        continue;
+                    }
+
+                    BluetoothLeAudioContentMetadata publicMetadata =
+                            descriptor.mMetadata.getPublicBroadcastMetadata();
+                    if (publicMetadata != null
+                            && Objects.equals(publicMetadata.getProgramInfo(), title)) {
+                        continue;
+                    }
+                    BluetoothLeAudioContentMetadata.Builder builder =
+                            publicMetadata == null
+                                    ? new BluetoothLeAudioContentMetadata.Builder()
+                                    : new BluetoothLeAudioContentMetadata.Builder(publicMetadata);
+                    builder.setProgramInfo(title);
+                    BluetoothLeAudioContentMetadata updatedPublicMetadata = builder.build();
+
+                    List<BluetoothLeBroadcastSubgroup> updatedSubgroups = new ArrayList<>();
+                    for (BluetoothLeBroadcastSubgroup subgroup :
+                            descriptor.mMetadata.getSubgroups()) {
+                        BluetoothLeAudioContentMetadata subMetadata = subgroup.getContentMetadata();
+                        BluetoothLeAudioContentMetadata.Builder subBuilder =
+                                new BluetoothLeAudioContentMetadata.Builder(subMetadata);
+                        subBuilder.setProgramInfo(title);
+
+                        BluetoothLeBroadcastSubgroup.Builder subgroupBuilder =
+                                new BluetoothLeBroadcastSubgroup.Builder(subgroup);
+                        subgroupBuilder.setContentMetadata(subBuilder.build());
+                        updatedSubgroups.add(subgroupBuilder.build());
+                    }
+
+                    BluetoothLeBroadcastMetadata.Builder metadataBuilder =
+                            new BluetoothLeBroadcastMetadata.Builder(descriptor.mMetadata);
+                    metadataBuilder.setPublicBroadcastMetadata(updatedPublicMetadata);
+                    metadataBuilder.clearSubgroup();
+                    for (BluetoothLeBroadcastSubgroup subgroup : updatedSubgroups) {
+                        metadataBuilder.addSubgroup(subgroup);
+                    }
+                    descriptor.mMetadata = metadataBuilder.build();
+
+                    byte[][] metadataArray =
+                            descriptor.mMetadata.getSubgroups().stream()
+                                    .map(s -> s.getContentMetadata().getRawMetadata())
+                                    .toArray(byte[][]::new);
+
+                    mLeAudioBroadcasterNativeInterface
+                            .get()
+                            .updateMetadata(
+                                    broadcastId,
+                                    descriptor.mMetadata.getBroadcastName(),
+                                    descriptor
+                                            .mMetadata
+                                            .getPublicBroadcastMetadata()
+                                            .getRawMetadata(),
+                                    metadataArray);
+                }
+            }
+        }
     }
 
     void transitionFromBroadcastToUnicast() {
-        if (mUnicastGroupIdDeactivatedForBroadcastTransition == LE_AUDIO_GROUP_ID_INVALID) {
+        int groupIdToActivate = mBroadcastToUnicastFallbackGroup;
+
+        /* If there were no set fallback group prior, pick deactivated group as backup.
+         * This may happen if broadcast is not started properly e.g. create broadcast failed
+         */
+        if (groupIdToActivate == LE_AUDIO_GROUP_ID_INVALID) {
+            groupIdToActivate = mUnicastGroupIdDeactivatedForBroadcastTransition;
+        }
+
+        mUnicastGroupIdDeactivatedForBroadcastTransition = LE_AUDIO_GROUP_ID_INVALID;
+
+        if (groupIdToActivate == LE_AUDIO_GROUP_ID_INVALID) {
             Log.d(TAG, "No deactivated group due for broadcast transmission");
             // Notify audio manager
             if (!isAnyBroadcastInStreamingState()) {
@@ -3319,14 +3794,13 @@ public class LeAudioService extends ConnectableProfile {
             return;
         }
 
-        BluetoothDevice unicastDevice =
-                getLeadDeviceForTheGroup(mUnicastGroupIdDeactivatedForBroadcastTransition);
+        BluetoothDevice unicastDevice = getLeadDeviceForTheGroup(groupIdToActivate);
         if (unicastDevice == null) {
             /* All devices from group were disconnected in meantime */
             Log.w(
                     TAG,
                     "transitionFromBroadcastToUnicast: No valid unicast device for group ID: "
-                            + mUnicastGroupIdDeactivatedForBroadcastTransition);
+                            + groupIdToActivate);
             updateBroadcastActiveDevice(null, mActiveBroadcastAudioDevice, false);
             return;
         }
@@ -3334,14 +3808,14 @@ public class LeAudioService extends ConnectableProfile {
         Log.d(
                 TAG,
                 "Transitioning to Unicast stream for group: "
-                        + mUnicastGroupIdDeactivatedForBroadcastTransition
+                        + groupIdToActivate
                         + ", with device: "
                         + unicastDevice);
 
         /* After group activation a fallback broadcast to unicast device should be no longer
          * potential ringtone streaming device.
          */
-        updateInbandRingtoneForTheGroup(mUnicastGroupIdDeactivatedForBroadcastTransition);
+        updateInbandRingtoneForTheGroup(groupIdToActivate);
         setActiveDevice(unicastDevice);
     }
 
@@ -3373,15 +3847,39 @@ public class LeAudioService extends ConnectableProfile {
             final BluetoothProfileConnectionInfo connectionInfo =
                     BluetoothProfileConnectionInfo.createLeAudioOutputInfo(true, volume);
 
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioOutDevice, mActiveAudioOutDevice, connectionInfo);
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioOutDevice = mActiveAudioOutDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioOutDevice,
+                                    finalActiveAudioOutDevice,
+                                    connectionInfo);
+                        });
+
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioOutDevice, mActiveAudioOutDevice, connectionInfo);
+            }
         }
 
         if (mActiveAudioInDevice != null && inputCodecOrFreqChanged) {
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioInDevice,
-                    mActiveAudioInDevice,
-                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioInDevice = mActiveAudioInDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioInDevice,
+                                    finalActiveAudioInDevice,
+                                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+                        });
+
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioInDevice,
+                        mActiveAudioInDevice,
+                        BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            }
         }
     }
 
@@ -3394,6 +3892,24 @@ public class LeAudioService extends ConnectableProfile {
 
         if ((previous == null) || (next == null)) {
             Log.d(TAG, previous + " != " + next);
+            return true;
+        }
+
+        if (previous.getOutputCodecConfig() == null
+                && next.getOutputCodecConfig() == null
+                && previous.getInputCodecConfig() == null
+                && next.getInputCodecConfig() == null) {
+            Log.d(TAG, "There is no input and output");
+            return false;
+        }
+
+        if (previous.getOutputCodecConfig() == null || next.getOutputCodecConfig() == null) {
+            Log.d(TAG, "Output differs: " + previous + " != " + next);
+            return true;
+        }
+
+        if (previous.getInputCodecConfig() == null || next.getInputCodecConfig() == null) {
+            Log.d(TAG, "Input differs: " + previous + " != " + next);
             return true;
         }
 
@@ -3575,8 +4091,6 @@ public class LeAudioService extends ConnectableProfile {
         return false;
     }
 
-    // Suppressed since this is part of a local process
-    @SuppressLint("AndroidFrameworkRequiresPermission")
     void messageFromNative(LeAudioStackEvent stackEvent) {
         Log.d(TAG, "Message from native: " + stackEvent);
         BluetoothDevice device = stackEvent.device;
@@ -3609,12 +4123,12 @@ public class LeAudioService extends ConnectableProfile {
                             deviceDescriptor.mAclConnected = false;
 
                             if (isScannerNeeded()) {
-                                mScanCallback.startBackgroundScan();
+                                mScanCallback.start();
                             }
 
                             boolean disconnectDueToUnbond =
                                     (BluetoothDevice.BOND_NONE
-                                            == mAdapterService.getBondState(device));
+                                            == getAdapterService().getBondState(device));
                             if (descriptor != null
                                     && (Objects.equals(device, mActiveAudioOutDevice)
                                             || Objects.equals(device, mActiveAudioInDevice))
@@ -3706,17 +4220,11 @@ public class LeAudioService extends ConnectableProfile {
                 Log.e(TAG, " Group not found " + groupId);
                 return;
             }
-            BluetoothLeAudioCodecConfig emptyConfig =
-                    new BluetoothLeAudioCodecConfig.Builder().build();
 
             BluetoothLeAudioCodecStatus status =
                     new BluetoothLeAudioCodecStatus(
-                            (stackEvent.valueCodec1.equals(emptyConfig)
-                                    ? null
-                                    : stackEvent.valueCodec1),
-                            (stackEvent.valueCodec2.equals(emptyConfig)
-                                    ? null
-                                    : stackEvent.valueCodec2),
+                            stackEvent.valueCodec1,
+                            stackEvent.valueCodec2,
                             mInputLocalCodecCapabilities,
                             mOutputLocalCodecCapabilities,
                             descriptor.mInputSelectableConfig,
@@ -3737,18 +4245,23 @@ public class LeAudioService extends ConnectableProfile {
                             + (", inputCodecOrFreqChanged: " + inputCodecOrFreqChanged));
 
             descriptor.mCodecStatus = status;
-            mHandler.post(() -> notifyUnicastCodecConfigChanged(groupId, status));
+            mHandler.post(
+                    () ->
+                            notifyUnicastCodecConfigChanged(
+                                    groupId, prepareCodecStatusForTheApi(status)));
 
-            /* For LC3 codec, the sample frequency change does not have to be notified to Audio Framework, as this is
-             * internal change done in Bluetooth which is internally synced with Audio HAL over Bluetooth Audio HAL.
-             * For other codecs we might want to to still notify Audio Manager e.g. for high res codecs.
+            /* For LC3 codec, the sample frequency change does not have to be notified to Audio
+             * Framework, as this is internal change done in Bluetooth which is internally synced
+             * with Audio HAL over Bluetooth Audio HAL. For other codecs we might want to to still
+             * notify Audio Manager e.g. for high res codecs.
              */
             if (descriptor.isActive()
                     && (codecTypeHasChanged
                             || (!isUsingLc3(descriptor.mCodecStatus)
                                     && (outputCodecOrFreqChanged || inputCodecOrFreqChanged)))) {
                 /* Audio framework needs to be notified so it get new codec config.
-                 * Note: this mostlikely will trigger device TearDown and Setup which will impact Bluetooth Audio Session
+                 * Note: this most likely will trigger device TearDown and Setup which will impact
+                 * Bluetooth Audio Session.
                  */
                 notifyAudioFrameworkForCodecConfigUpdate(
                         groupId, descriptor, outputCodecOrFreqChanged, inputCodecOrFreqChanged);
@@ -3910,12 +4423,21 @@ public class LeAudioService extends ConnectableProfile {
                                 BluetoothLeAudio.CONTEXTS_ALL);
                     }
 
-                    if (isBroadcastAllowedToBeActivateInCurrentAudioMode()) {
+                    if (isBroadcastAllowedToActivateInCurrentMode()) {
                         /* Check if broadcast was deactivated due to unicast */
                         if (mBroadcastIdDeactivatedForUnicastTransition.isPresent()) {
                             startBroadcast(mBroadcastIdDeactivatedForUnicastTransition.get());
                             mBroadcastIdDeactivatedForUnicastTransition = Optional.empty();
                         }
+                    }
+
+                    if (groupStatus == LeAudioStackEvent.GROUP_STATUS_AUTONOMOUS_INACTIVE) {
+                        getAdapterService()
+                                .getBassClientService()
+                                .ifPresent(
+                                        bassClient ->
+                                                bassClient.notifyLeAudioGroupAutonomousInactivated(
+                                                        getLeadDeviceForTheGroup(groupId)));
                     }
                 }
                 case LeAudioStackEvent.GROUP_STATUS_TURNED_IDLE_DURING_CALL -> {
@@ -3933,11 +4455,23 @@ public class LeAudioService extends ConnectableProfile {
             int broadcastId = stackEvent.valueInt1;
             boolean success = stackEvent.valueBool1;
 
-            mCreateBroadcastQueue.remove();
+            BluetoothLeBroadcastSettings currSettings = mCreateBroadcastQueue.poll();
 
             if (success) {
-                Log.d(TAG, "Broadcast broadcastId: " + broadcastId + " created.");
-                mBroadcastDescriptors.put(broadcastId, new LeAudioBroadcastDescriptor());
+                int audioRecordingSessionId = AudioManager.AUDIO_SESSION_ID_GENERATE;
+                if (Flags.leaudioAuracastLiveMicFeature() && currSettings != null) {
+                    audioRecordingSessionId = currSettings.getAudioRecordingSessionId();
+                }
+                Log.d(
+                        TAG,
+                        "Broadcast broadcastId: "
+                                + broadcastId
+                                + " created."
+                                + " audioRecordingSessionId: "
+                                + audioRecordingSessionId);
+                LeAudioBroadcastDescriptor descriptor = new LeAudioBroadcastDescriptor();
+                descriptor.mAudioRecordingSessionId = audioRecordingSessionId;
+                mBroadcastDescriptors.put(broadcastId, descriptor);
                 mHandler.post(
                         () ->
                                 notifyBroadcastStarted(
@@ -3973,9 +4507,7 @@ public class LeAudioService extends ConnectableProfile {
                 /* Disconnect Broadcast device which was connected to avoid non LE Audio sound
                  * leak in handover scenario.
                  */
-                if ((mUnicastGroupIdDeactivatedForBroadcastTransition != LE_AUDIO_GROUP_ID_INVALID)
-                        && mCreateBroadcastQueue.isEmpty()
-                        && (!Objects.equals(null, mActiveBroadcastAudioDevice))) {
+                if (mCreateBroadcastQueue.isEmpty() && mActiveBroadcastAudioDevice != null) {
                     transitionFromBroadcastToUnicast();
                 }
 
@@ -3989,6 +4521,14 @@ public class LeAudioService extends ConnectableProfile {
             clearCreateBroadcastTimeoutCallback();
             mAwaitingBroadcastCreateResponse = false;
 
+            /* Tracking of the deactivated group is no longer needed once the broadcast
+             * creation process has finished (regardless of success or failure),
+             * as the tracking was a temporary fallback mechanism.
+             */
+            int deactivatedGroupId = mUnicastGroupIdDeactivatedForBroadcastTransition;
+            mUnicastGroupIdDeactivatedForBroadcastTransition = LE_AUDIO_GROUP_ID_INVALID;
+            updateInbandRingtoneForTheGroup(deactivatedGroupId);
+
             // In case if there were additional calls to create broadcast
             if (!mCreateBroadcastQueue.isEmpty()) {
                 BluetoothLeBroadcastSettings settings = mCreateBroadcastQueue.remove();
@@ -3997,14 +4537,13 @@ public class LeAudioService extends ConnectableProfile {
 
         } else if (stackEvent.type == LeAudioStackEvent.EVENT_TYPE_BROADCAST_DESTROYED) {
             final Integer broadcastId = stackEvent.valueInt1;
-            LeAudioBroadcastDescriptor descriptor = mBroadcastDescriptors.get(broadcastId);
-            if (descriptor == null) {
+            if (mBroadcastDescriptors.remove(broadcastId) == null) {
                 Log.e(
                         TAG,
                         "EVENT_TYPE_BROADCAST_DESTROYED: No valid descriptor for broadcastId: "
                                 + broadcastId);
             } else {
-                mBroadcastDescriptors.remove(broadcastId);
+                stopMediaUpdateListenerIfNeeded();
             }
 
             /* Clean up the exposed broadcast device after destroy, skipping if a handover
@@ -4019,7 +4558,8 @@ public class LeAudioService extends ConnectableProfile {
                     () ->
                             notifyOnBroadcastStopped(
                                     broadcastId, BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST));
-            getBassClientService()
+            getAdapterService()
+                    .getBassClientService()
                     .ifPresent(
                             bassClient ->
                                     bassClient.stopReceiversSourceSynchronization(broadcastId));
@@ -4049,7 +4589,7 @@ public class LeAudioService extends ConnectableProfile {
             previousState = descriptor.mState;
             descriptor.mState = state;
 
-            final var bassClient = getBassClientService();
+            final var bassClient = getAdapterService().getBassClientService();
             switch (descriptor.mState) {
                 case LeAudioStackEvent.BROADCAST_STATE_STOPPED -> {
                     Log.d(TAG, "Broadcast broadcastId: " + broadcastId + " stopped.");
@@ -4071,13 +4611,6 @@ public class LeAudioService extends ConnectableProfile {
 
                     /* Stop here if Broadcast was not in Streaming state before */
                     if (previousState != LeAudioStackEvent.BROADCAST_STATE_STREAMING) {
-                        if (!leaudioBroadcastRemoveSinkMetadataOnSwitchToLocal()) {
-                            // Stop Broadcast Monitoring in case that was some actions on external
-                            // broadcast
-                            if (bassClient.isPresent()) {
-                                bassClient.get().stopBroadcastMonitoring();
-                            }
-                        }
                         return;
                     }
 
@@ -4088,9 +4621,7 @@ public class LeAudioService extends ConnectableProfile {
                                             broadcastId,
                                             BluetoothStatusCodes.REASON_LOCAL_STACK_REQUEST));
 
-                    if (bassClient.isPresent()) {
-                        bassClient.get().cacheSuspendingSources(broadcastId);
-                    }
+                    bassClient.ifPresent(bass -> bass.cacheSuspendingSources(broadcastId));
 
                     if (mIsBroadcastPausedFromOutside) {
                         mIsBroadcastPausedFromOutside = false;
@@ -4120,18 +4651,22 @@ public class LeAudioService extends ConnectableProfile {
                     }
 
                     if (previousState == LeAudioStackEvent.BROADCAST_STATE_PAUSED) {
-                        if (bassClient.isPresent()) {
-                            bassClient.get().resumeReceiversSourceSynchronization();
-                        }
+                        bassClient.ifPresent(
+                                BassClientService::resumeReceiversSourceSynchronization);
                     }
+                    startMediaUpdateListener();
                 }
                 default -> Log.e(TAG, "Invalid state of broadcast: " + descriptor.mState);
             }
 
-            // Notify broadcast assistant
-            if (bassClient.isPresent()) {
-                bassClient.get().notifyBroadcastStateChanged(descriptor.mState, broadcastId);
+            if (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_STOPPED
+                    || descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_PAUSED) {
+                stopMediaUpdateListenerIfNeeded();
             }
+
+            // Notify broadcast assistant
+            bassClient.ifPresent(
+                    bass -> bass.notifyBroadcastStateChanged(state, broadcastId));
         } else if (stackEvent.type == LeAudioStackEvent.EVENT_TYPE_BROADCAST_METADATA_CHANGED) {
             int broadcastId = stackEvent.valueInt1;
             if (stackEvent.broadcastMetadata == null) {
@@ -4146,7 +4681,9 @@ public class LeAudioService extends ConnectableProfile {
                                     + broadcastId);
                     return;
                 }
-                descriptor.mMetadata = stackEvent.broadcastMetadata;
+                synchronized (descriptor) {
+                    descriptor.mMetadata = stackEvent.broadcastMetadata;
+                }
                 mHandler.post(
                         () ->
                                 notifyBroadcastMetadataChanged(
@@ -4157,6 +4694,7 @@ public class LeAudioService extends ConnectableProfile {
             boolean success = stackEvent.valueBool1;
 
             if (!success) {
+                /* On fail, EVENT_TYPE_BROADCAST_CREATED will be send with fail too */
                 Log.e(TAG, "EVENT_TYPE_BROADCAST_AUDIO_SESSION_CREATED: failed to create");
 
                 if (mAwaitingBroadcastCreateResponse) {
@@ -4172,7 +4710,13 @@ public class LeAudioService extends ConnectableProfile {
              */
             if (mAwaitingBroadcastCreateResponse && !areAllGroupsInNotActiveState()) {
                 /* Broadcast would be created once unicast group became inactive */
-                Log.i(TAG, "Unicast group is active, deactivate due to pending broadcast");
+                Log.i(
+                        TAG,
+                        "Unicast group is active, deactivate group: "
+                                + getActiveGroupId()
+                                + " due to pending broadcast");
+
+                mUnicastGroupIdDeactivatedForBroadcastTransition = getActiveGroupId();
 
                 removeActiveDevice(true);
             }
@@ -4184,7 +4728,7 @@ public class LeAudioService extends ConnectableProfile {
                 Pair<Integer, Integer> ccidInformation = entry.getValue();
                 setCcidInformation(userUuid, ccidInformation.first, ccidInformation.second);
             }
-            if (!mTmapStarted) {
+            if (!Flags.leaudioCentralizeTmap() && !mTmapStarted) {
                 mTmapStarted = registerTmap();
             }
         } else if (stackEvent.type == LeAudioStackEvent.EVENT_TYPE_UNICAST_MONITOR_MODE_STATUS) {
@@ -4214,18 +4758,16 @@ public class LeAudioService extends ConnectableProfile {
             return sm;
         }
 
-        Log.d(TAG, "Creating a new state machine for " + device);
-
-        sm =
-                new LeAudioStateMachine(
-                        device, this, mNativeInterface, mStateMachinesThread.getLooper());
+        Log.v(TAG, "Creating a new state machine for " + device);
+        sm = new LeAudioStateMachine(device, this, mNativeInterface, mStateMachinesLooper);
         descriptor.mStateMachine = sm;
         return sm;
     }
 
     @Override
-    public void handleBondStateChanged(BluetoothDevice device, int fromState, int toState) {
-        mHandler.post(() -> bondStateChanged(device, toState));
+    public void handleBondStateChanged(
+            BluetoothDevice device, int fromState, int toState, int transport) {
+        mHandler.post(() -> bondStateChanged(device, toState, transport));
     }
 
     /**
@@ -4237,10 +4779,19 @@ public class LeAudioService extends ConnectableProfile {
      *     BluetoothDevice#BOND_BONDED}.
      */
     @VisibleForTesting
-    void bondStateChanged(BluetoothDevice device, int bondState) {
-        Log.d(TAG, "Bond state changed for device: " + device + " state: " + bondState);
+    void bondStateChanged(BluetoothDevice device, int bondState, int transport) {
+        Log.v(
+                TAG,
+                "Bond state changed for device: "
+                        + device
+                        + " state: "
+                        + bondState
+                        + " transport: "
+                        + transport);
         // Remove state machine if the bonding for a device is removed
-        if (bondState != BluetoothDevice.BOND_NONE) {
+        if (bondState != BluetoothDevice.BOND_NONE
+                || (Flags.manageBondsByTransport()
+                        && transport == BluetoothDevice.TRANSPORT_BREDR)) {
             return;
         }
 
@@ -4292,7 +4843,7 @@ public class LeAudioService extends ConnectableProfile {
                     return;
                 }
                 Log.i(TAG, "removeStateMachine: removing state machine for device: " + device);
-                sm.quit();
+                sm.doQuit();
                 sm.cleanup();
                 descriptor.mStateMachine = null;
             } finally {
@@ -4302,7 +4853,7 @@ public class LeAudioService extends ConnectableProfile {
             }
             mDeviceDescriptors.remove(device);
             if (!isScannerNeeded()) {
-                mScanCallback.stopBackgroundScan();
+                mScanCallback.stop();
             }
         } finally {
             mGroupWriteLock.unlock();
@@ -4336,18 +4887,22 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         if (!isScannerNeeded()) {
-            mScanCallback.stopBackgroundScan();
+            mScanCallback.stop();
         }
 
         /* Set by default earliest connected device */
-        if (mUnicastGroupIdDeactivatedForBroadcastTransition == LE_AUDIO_GROUP_ID_INVALID) {
+        if (mBroadcastToUnicastFallbackGroup == LE_AUDIO_GROUP_ID_INVALID) {
             setDefaultBroadcastToUnicastFallbackGroup();
+        }
+
+        if (Flags.leaudioAllowlistRefactor()) {
+            setAllowlistFlag(device, getAdapterService().isLeAudioAllowed(device));
         }
     }
 
     /** Process a change for disconnection of a device. */
     public synchronized void deviceDisconnected(BluetoothDevice device, boolean hasFallbackDevice) {
-        Log.d(TAG, "deviceDisconnected " + device);
+        Log.v(TAG, "deviceDisconnected " + device);
 
         int groupId = LE_AUDIO_GROUP_ID_INVALID;
         mGroupReadLock.lock();
@@ -4362,16 +4917,16 @@ public class LeAudioService extends ConnectableProfile {
             mGroupReadLock.unlock();
         }
 
-        int bondState = mAdapterService.getBondState(device);
+        int bondState = getAdapterService().getBondState(device);
         if (bondState == BluetoothDevice.BOND_NONE) {
-            Log.d(TAG, device + " is unbond. Remove state machine");
+            Log.v(TAG, device + " is unbond. Remove state machine");
 
             removeStateMachine(device);
             removeAuthorizationInfoForRelatedProfiles(device);
         }
 
         if (!isScannerNeeded()) {
-            mScanCallback.stopBackgroundScan();
+            mScanCallback.stop();
         }
 
         mGroupReadLock.lock();
@@ -4408,14 +4963,14 @@ public class LeAudioService extends ConnectableProfile {
                             hasFallbackDevice,
                             false);
                     /* Set by default earliest connected device */
-                    if (mUnicastGroupIdDeactivatedForBroadcastTransition == groupId) {
+                    if (mBroadcastToUnicastFallbackGroup == groupId) {
                         setDefaultBroadcastToUnicastFallbackGroup();
                     }
                     return;
                 }
 
                 /* Set by default earliest connected device */
-                if (mUnicastGroupIdDeactivatedForBroadcastTransition == groupId) {
+                if (mBroadcastToUnicastFallbackGroup == groupId) {
                     setDefaultBroadcastToUnicastFallbackGroup();
                 }
             }
@@ -4434,40 +4989,6 @@ public class LeAudioService extends ConnectableProfile {
         } finally {
             mGroupReadLock.unlock();
         }
-    }
-
-    /**
-     * Check whether can connect to a peer device. The check considers a number of factors during
-     * the evaluation.
-     *
-     * @param device the peer device to connect to
-     * @return true if connection is allowed, otherwise false
-     */
-    @Override
-    public boolean okToConnect(BluetoothDevice device) {
-        if (Flags.validateConnectionPolicyBeforeAcceptingConnection()) {
-            return super.okToConnect(device);
-        }
-        // Check if this is an incoming connection in Quiet mode.
-        if (mAdapterService.isQuietModeEnabled()) {
-            Log.e(TAG, "okToConnect: cannot connect to " + device + " : quiet mode enabled");
-            return false;
-        }
-        // Check connectionPolicy and accept or reject the connection.
-        int connectionPolicy = getConnectionPolicy(device);
-        int bondState = mAdapterService.getBondState(device);
-        // Allow this connection only if the device is bonded. Any attempt to connect while
-        // bonding would potentially lead to an unauthorized connection.
-        if (bondState != BluetoothDevice.BOND_BONDED) {
-            Log.w(TAG, "okToConnect: return false, bondState=" + bondState);
-            return false;
-        } else if (connectionPolicy != CONNECTION_POLICY_UNKNOWN
-                && connectionPolicy != CONNECTION_POLICY_ALLOWED) {
-            // Otherwise, reject the connection if connectionPolicy is not valid.
-            Log.w(TAG, "okToConnect: return false, connectionPolicy=" + connectionPolicy);
-            return false;
-        }
-        return true;
     }
 
     /**
@@ -4522,6 +5043,20 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         mNativeInterface.setInCall(inCall);
+    }
+
+    /**
+     * Set allowlist flag
+     *
+     * @param device the remote device to check
+     */
+    public void setAllowlistFlag(BluetoothDevice device, boolean allowed) {
+        if (!mLeAudioNativeIsInitialized) {
+            Log.e(TAG, "Le Audio not initialized properly.");
+            return;
+        }
+
+        mNativeInterface.setAllowlistFlag(device, allowed);
     }
 
     /**
@@ -4590,6 +5125,52 @@ public class LeAudioService extends ConnectableProfile {
         }
     }
 
+    private void setLeAudioSuppressed(int groupId, boolean suppressed) {
+        if (!Flags.softLeaudioHealthDisable()) {
+            return;
+        }
+        mGroupWriteLock.lock();
+        try {
+            LeAudioGroupDescriptor descriptor = getGroupDescriptor(groupId);
+            if (descriptor != null) {
+                descriptor.mIsLeAudioSuppressed = suppressed;
+            }
+        } finally {
+            mGroupWriteLock.unlock();
+        }
+    }
+
+    /**
+     * Check if the LE Audio profile is suppressed by health recommendations. This state is
+     * runtime-only and does not affect the persistent connection policy stored in {@link
+     * AdapterService#mStorage}. It is used to temporarily block LE Audio connections and trigger
+     * fallback to legacy profiles when health issues are detected.
+     *
+     * @param device the bluetooth device
+     * @return true if the LE Audio is suppressed
+     */
+    public boolean isLeAudioSuppressed(BluetoothDevice device) {
+        if (!Flags.softLeaudioHealthDisable() || device == null) {
+            return false;
+        }
+        mGroupReadLock.lock();
+        try {
+            LeAudioDeviceDescriptor deviceDescriptor = getDeviceDescriptor(device);
+            if (deviceDescriptor == null) {
+                Log.w(TAG, "isLeAudioSuppressed: No valid descriptor for device: " + device);
+                return false;
+            }
+            if (deviceDescriptor.mGroupId == LE_AUDIO_GROUP_ID_INVALID) {
+                Log.v(TAG, "isLeAudioSuppressed: device " + device + " group is invalid.");
+                return false;
+            }
+            LeAudioGroupDescriptor groupDescriptor = getGroupDescriptor(deviceDescriptor.mGroupId);
+            return groupDescriptor != null && groupDescriptor.mIsLeAudioSuppressed;
+        } finally {
+            mGroupReadLock.unlock();
+        }
+    }
+
     /**
      * Set connection policy of the profile and connects it if connectionPolicy is {@link
      * BluetoothProfile#CONNECTION_POLICY_ALLOWED} or disconnects if connectionPolicy is {@link
@@ -4606,10 +5187,54 @@ public class LeAudioService extends ConnectableProfile {
      */
     @Override
     public boolean setConnectionPolicy(BluetoothDevice device, int connectionPolicy) {
-        Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
+        if (Flags.softLeaudioHealthDisable()) {
+            int groupId = getGroupId(device);
+            if (groupId != LE_AUDIO_GROUP_ID_INVALID
+                    && connectionPolicy == CONNECTION_POLICY_ALLOWED) {
+                setLeAudioSuppressed(groupId, false);
+            }
+        }
 
-        if (!mAdapterService.setProfileConnectionPolicy(device, mProfileId, connectionPolicy)) {
-            return false;
+        return setConnectionPolicyInternal(device, connectionPolicy, true);
+    }
+
+    private boolean setConnectionPolicyInternal(
+            BluetoothDevice device, int connectionPolicy, boolean updateStorage) {
+        if (Flags.softLeaudioHealthDisable()) {
+            int groupId = getGroupId(device);
+            if (groupId != LE_AUDIO_GROUP_ID_INVALID) {
+                for (BluetoothDevice member : getGroupDevices(groupId)) {
+                    setSingleDeviceConnectionPolicy(member, connectionPolicy, updateStorage);
+                }
+            } else {
+                Log.d(
+                        TAG,
+                        "setConnectionPolicyInternal: device "
+                                + device
+                                + " belongs to an invalid group. "
+                                + "Updating policy for this device only.");
+                setSingleDeviceConnectionPolicy(device, connectionPolicy, updateStorage);
+            }
+        } else {
+            setSingleDeviceConnectionPolicy(device, connectionPolicy, updateStorage);
+        }
+        return true;
+    }
+
+    private void setSingleDeviceConnectionPolicy(
+            BluetoothDevice device, int connectionPolicy, boolean updateStorage) {
+        Log.d(
+                TAG,
+                "setSingleDeviceConnectionPolicy "
+                        + device
+                        + " = "
+                        + connectionPolicy
+                        + " updateStorage="
+                        + updateStorage);
+
+        if (updateStorage) {
+            getAdapterService()
+                    .setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
         }
 
         if (connectionPolicy == CONNECTION_POLICY_ALLOWED) {
@@ -4625,9 +5250,25 @@ public class LeAudioService extends ConnectableProfile {
             // Remove authorization for LEA GATT server services
             setAuthorizationForRelatedProfiles(device, false);
             disconnect(device);
+
+            if (Flags.softLeaudioHealthDisable() && isLeAudioSuppressed(device)) {
+                // Disconnect other related profiles
+                getAdapterService()
+                        .getCsipSetCoordinatorService()
+                        .ifPresent(csis -> csis.disconnect(device));
+                getAdapterService()
+                        .getVolumeControlService()
+                        .ifPresent(vcp -> vcp.disconnect(device));
+                getAdapterService().getHapClientService().ifPresent(hap -> hap.disconnect(device));
+                getAdapterService()
+                        .getBassClientService()
+                        .ifPresent(bass -> bass.disconnect(device));
+            }
         }
-        setLeAudioGattClientProfilesPolicy(device, connectionPolicy);
-        return true;
+
+        if (updateStorage) {
+            setLeAudioGattClientProfilesPolicy(device, connectionPolicy);
+        }
     }
 
     /**
@@ -4643,19 +5284,15 @@ public class LeAudioService extends ConnectableProfile {
                         + device
                         + " to policy="
                         + connectionPolicy);
-        final ParcelUuid[] featureUuids = mAdapterService.getRemoteUuids(device);
+        final ParcelUuid[] featureUuids = getAdapterService().getRemoteUuids(device);
 
-        final var vcs = getVolumeControlService();
-        if (vcs.isPresent() && Utils.arrayContains(featureUuids, BluetoothUuid.VOLUME_CONTROL)) {
-            if (Flags.vcpOnMainLooper()) {
-                vcs.get().syncPost(v -> v.setConnectionPolicy(device, connectionPolicy));
-            } else {
-                vcs.get().setConnectionPolicy(device, connectionPolicy);
-            }
+        final var vcs = getAdapterService().getVolumeControlService();
+        if (vcs.isPresent() && Util.arrayContains(featureUuids, BluetoothUuid.VOLUME_CONTROL)) {
+            vcs.get().setConnectionPolicy(device, connectionPolicy);
         }
 
-        final var hapClient = getHapClientService();
-        if (hapClient.isPresent() && Utils.arrayContains(featureUuids, BluetoothUuid.HAS)) {
+        final var hapClient = getAdapterService().getHapClientService();
+        if (hapClient.isPresent() && Util.arrayContains(featureUuids, BluetoothUuid.HAS)) {
             if (Flags.hapOnMainLooper()) {
                 hapClient.get().post(h -> h.setConnectionPolicy(device, connectionPolicy));
             } else {
@@ -4663,17 +5300,17 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        final var csipSetCoordinator = getCsipSetCoordinatorService();
+        final var csipSetCoordinator = getAdapterService().getCsipSetCoordinatorService();
         // Disallow setting CSIP to forbidden until characteristic reads are complete
         if (csipSetCoordinator.isPresent()
-                && Utils.arrayContains(featureUuids, BluetoothUuid.COORDINATED_SET)) {
+                && Util.arrayContains(featureUuids, BluetoothUuid.COORDINATED_SET)) {
             csipSetCoordinator.get().setConnectionPolicy(device, connectionPolicy);
         }
 
-        final var bassClient = getBassClientService();
+        final var bassClient = getAdapterService().getBassClientService();
         if (bassClient.isPresent()
                 && bassClient.get().isEnabled()
-                && Utils.arrayContains(featureUuids, BluetoothUuid.BASS)) {
+                && Util.arrayContains(featureUuids, BluetoothUuid.BASS)) {
             bassClient.get().setConnectionPolicy(device, connectionPolicy);
         }
     }
@@ -4741,12 +5378,21 @@ public class LeAudioService extends ConnectableProfile {
                 return false;
             }
 
+            if (descriptor.mAutoActiveModeEnabled == enabled) {
+                // Nothing has changed.
+                return true;
+            }
+
+            boolean isGroupConnectingOrConnected = isGroupConnectingOrConnected(groupId);
+
             /* Disabling Auto Active Mode is allowed only when all the devices from the group
-             * are disconnected */
-            if (!enabled && descriptor.mIsConnected) {
+             * are disconnected or disconnecting */
+            if (!enabled && isGroupConnectingOrConnected) {
                 Log.i(
                         TAG,
-                        "setAutoActiveModeState: GroupId: " + groupId + " is already connected ");
+                        "setAutoActiveModeState: GroupId: "
+                                + groupId
+                                + " is already connected or connecting");
                 return false;
             }
 
@@ -4830,9 +5476,10 @@ public class LeAudioService extends ConnectableProfile {
      * @param contextType context type
      */
     public void setCcidInformation(ParcelUuid userUuid, int ccid, int contextType) {
-        /* for the moment we care only for GMCS and GTBS */
+        /* for the moment we care only for GMCS, GTBS and VAP */
         if (!BluetoothUuid.GENERIC_MEDIA_CONTROL.equals(userUuid)
-                && !TbsGatt.UUID_GTBS.equals(userUuid.getUuid())) {
+                && !TbsGatt.UUID_GTBS.equals(userUuid.getUuid())
+                && !BluetoothUuid.VAP.equals(userUuid)) {
             return;
         }
         if (!mLeAudioNativeIsInitialized) {
@@ -4848,13 +5495,13 @@ public class LeAudioService extends ConnectableProfile {
      * @param volume volume to set
      */
     public void setVolume(int volume) {
-        Log.d(TAG, "SetVolume " + volume);
+        Log.v(TAG, "SetVolume " + volume);
 
         int currentlyActiveGroupId = getActiveGroupId();
         List<BluetoothDevice> activeBroadcastSinks = new ArrayList<>();
 
         if (currentlyActiveGroupId == LE_AUDIO_GROUP_ID_INVALID) {
-            final var bassClient = getBassClientService();
+            final var bassClient = getAdapterService().getBassClientService();
             if (bassClient.isPresent()) {
                 activeBroadcastSinks = bassClient.get().getSyncedBroadcastSinks();
             }
@@ -4865,7 +5512,7 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        final var vcs = getVolumeControlService();
+        final var vcs = getAdapterService().getVolumeControlService();
         if (vcs.isEmpty()) {
             return;
         }
@@ -4876,16 +5523,12 @@ public class LeAudioService extends ConnectableProfile {
                 Log.w(TAG, "Setting volume when no active or broadcast primary group");
                 return;
             }
-            groupForVolume = mUnicastGroupIdDeactivatedForBroadcastTransition;
+            groupForVolume = mBroadcastToUnicastFallbackGroup;
             Log.d(TAG, "Setting volume for broadcast sink primary group: " + groupForVolume);
         } else {
             groupForVolume = currentlyActiveGroupId;
         }
-        if (Flags.vcpOnMainLooper()) {
-            vcs.get().syncPost(v -> v.setGroupVolume(groupForVolume, volume));
-        } else {
-            vcs.get().setGroupVolume(groupForVolume, volume);
-        }
+        vcs.get().setGroupVolume(groupForVolume, volume);
     }
 
     public void registerCallback(IBluetoothLeAudioCallback callback) {
@@ -4916,17 +5559,29 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private void setAuthorizationForRelatedProfiles(BluetoothDevice device, boolean authorize) {
-        getMcpService().ifPresent(mcp -> mcp.setDeviceAuthorized(device, authorize));
+        getAdapterService()
+                .getMcpService()
+                .ifPresent(mcp -> mcp.setDeviceAuthorized(device, authorize));
 
-        mAdapterService
+        getAdapterService()
                 .getTbsService()
                 .ifPresent(tbsService -> tbsService.setDeviceAuthorized(device, authorize));
+
+        if (Flags.headtrackerConnectionPolicy()) {
+            getAdapterService()
+                    .getHidHostService()
+                    .ifPresent(
+                            hidHostService ->
+                                    hidHostService.setAndroidHeadTrackerEnabled(device, authorize));
+        }
     }
 
     private void removeAuthorizationInfoForRelatedProfiles(BluetoothDevice device) {
-        getMcpService().ifPresent(mcp -> mcp.removeDeviceAuthorizationInfo(device));
+        getAdapterService()
+                .getMcpService()
+                .ifPresent(mcp -> mcp.removeDeviceAuthorizationInfo(device));
 
-        mAdapterService
+        getAdapterService()
                 .getTbsService()
                 .ifPresent(tbsService -> tbsService.removeDeviceAuthorizationInfo(device));
     }
@@ -4940,7 +5595,7 @@ public class LeAudioService extends ConnectableProfile {
      */
     @VisibleForTesting
     void handleBluetoothEnabled() {
-        Log.d(TAG, "handleBluetoothEnabled ");
+        Log.i(TAG, "handleBluetoothEnabled ");
 
         mBluetoothEnabled = true;
 
@@ -4961,12 +5616,18 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         if (isScannerNeeded()) {
-            mScanCallback.startBackgroundScan();
+            mScanCallback.start();
         }
     }
 
     @VisibleForTesting
     void handleAudioModeChange(int mode) {
+        if (Flags.leaudioFixStreamConfirmDatapathRace()) {
+            if (mode == mCurrentAudioMode) {
+                return;
+            }
+        }
+
         mEventLogger.logd(
                 TAG,
                 "[From AudioManager]: Audio mode changed: " + mCurrentAudioMode + " -> " + mode);
@@ -4980,9 +5641,7 @@ public class LeAudioService extends ConnectableProfile {
                     AudioManager.MODE_IN_COMMUNICATION -> {
                 if (!areBroadcastsAllStopped()) {
                     /* Request activation of unicast group */
-                    handleUnicastStreamStatusChange(
-                            LeAudioStackEvent.DIRECTION_SINK,
-                            LeAudioStackEvent.STATUS_LOCAL_STREAM_REQUESTED);
+                    pauseBroadcastDueToStartingUnicast();
                 }
             }
             case AudioManager.MODE_NORMAL -> {
@@ -4999,9 +5658,7 @@ public class LeAudioService extends ConnectableProfile {
                 }
 
                 if (mBroadcastIdDeactivatedForUnicastTransition.isPresent()) {
-                    handleUnicastStreamStatusChange(
-                            LeAudioStackEvent.DIRECTION_SINK,
-                            LeAudioStackEvent.STATUS_LOCAL_STREAM_SUSPENDED);
+                    deactivateUnicastDueToActivatingBroadcast();
                 }
             }
             default -> Log.d(TAG, "Not handled audio mode set: " + mode);
@@ -5029,7 +5686,7 @@ public class LeAudioService extends ConnectableProfile {
     private void handleGroupNodeAdded(BluetoothDevice device, int groupId) {
         mGroupWriteLock.lock();
         try {
-            Log.d(TAG, "Device " + device + " added to group " + groupId);
+            Log.i(TAG, "Device " + device + " added to group " + groupId);
 
             LeAudioGroupDescriptor groupDescriptor = getGroupDescriptor(groupId);
             if (groupDescriptor == null) {
@@ -5067,20 +5724,22 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         /* Set by default earliest connected device */
-        if (mUnicastGroupIdDeactivatedForBroadcastTransition == LE_AUDIO_GROUP_ID_INVALID) {
+        if (mBroadcastToUnicastFallbackGroup == LE_AUDIO_GROUP_ID_INVALID) {
             setDefaultBroadcastToUnicastFallbackGroup();
         }
 
         if (mBluetoothEnabled) {
             setAuthorizationForRelatedProfiles(device, true);
             if (isScannerNeeded()) {
-                mScanCallback.startBackgroundScan();
+                mScanCallback.start();
             }
         }
     }
 
     private void notifyGroupNodeAdded(BluetoothDevice device, int groupId) {
-        getVolumeControlService().ifPresent(vcs -> vcs.handleGroupNodeAdded(groupId, device));
+        getAdapterService()
+                .getVolumeControlService()
+                .ifPresent(vcs -> vcs.handleGroupNodeAdded(groupId, device));
 
         synchronized (mLeAudioCallbacks) {
             int n = mLeAudioCallbacks.beginBroadcast();
@@ -5096,7 +5755,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private void handleGroupNodeRemoved(BluetoothDevice device, int groupId) {
-        Log.d(TAG, "Removing device " + device + " from group " + groupId);
+        Log.i(TAG, "Removing device " + device + " from group " + groupId);
 
         boolean isGroupEmpty = true;
         mGroupReadLock.lock();
@@ -5134,7 +5793,7 @@ public class LeAudioService extends ConnectableProfile {
                     handleGroupTransitToInactive(groupId);
                 }
 
-                if (mUnicastGroupIdDeactivatedForBroadcastTransition == groupId) {
+                if (mBroadcastToUnicastFallbackGroup == groupId) {
                     setDefaultBroadcastToUnicastFallbackGroup();
                 }
             }
@@ -5322,19 +5981,18 @@ public class LeAudioService extends ConnectableProfile {
      * @param groupId group id to update
      */
     private void updateFallbackUnicastGroupIdForBroadcast(int groupId) {
-        if (leaudioBroadcastApiManagePrimaryGroup()
-                && mUnicastGroupIdDeactivatedForBroadcastTransition == groupId) {
-            Log.d(TAG, "Skip updateFallbackUnicastGroupIdForBroadcast, already is primary");
+        if (mBroadcastToUnicastFallbackGroup == groupId) {
+            Log.d(TAG, "Skip mBroadcastToUnicastFallbackGroup, already is primary");
             return;
         }
         Log.i(
                 TAG,
                 "Update unicast fallback active group from: "
-                        + mUnicastGroupIdDeactivatedForBroadcastTransition
+                        + mBroadcastToUnicastFallbackGroup
                         + " to : "
                         + groupId);
-        int oldBroadcastToUnicastFallbackGroup = mUnicastGroupIdDeactivatedForBroadcastTransition;
-        mUnicastGroupIdDeactivatedForBroadcastTransition = groupId;
+        int oldBroadcastToUnicastFallbackGroup = mBroadcastToUnicastFallbackGroup;
+        mBroadcastToUnicastFallbackGroup = groupId;
 
         // Revise inband ringtone support for old and new Fallback Unicast group
         if (isBroadcastStarted()) {
@@ -5346,9 +6004,7 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        if (leaudioBroadcastApiManagePrimaryGroup()) {
-            mHandler.post(() -> notifyBroadcastToUnicastFallbackGroupChanged(groupId));
-        }
+        mHandler.post(() -> notifyBroadcastToUnicastFallbackGroupChanged(groupId));
     }
 
     private static boolean isAudioModeChangedFromCommunicationToNormal(
@@ -5384,6 +6040,30 @@ public class LeAudioService extends ConnectableProfile {
         mBroadcastSessionStats.clear();
     }
 
+    private static BluetoothLeAudioCodecStatus prepareCodecStatusForTheApi(
+            BluetoothLeAudioCodecStatus codecStatus) {
+        if (codecStatus == null) {
+            return null;
+        }
+        BluetoothLeAudioCodecConfig emptyConfig = new BluetoothLeAudioCodecConfig.Builder().build();
+
+        BluetoothLeAudioCodecStatus codecStatusForTheApi =
+                new BluetoothLeAudioCodecStatus(
+                        ((codecStatus.getInputCodecConfig() == null
+                                        || codecStatus.getInputCodecConfig().equals(emptyConfig))
+                                ? null
+                                : codecStatus.getInputCodecConfig()),
+                        ((codecStatus.getOutputCodecConfig() == null
+                                        || codecStatus.getOutputCodecConfig().equals(emptyConfig))
+                                ? null
+                                : codecStatus.getOutputCodecConfig()),
+                        codecStatus.getInputCodecLocalCapabilities(),
+                        codecStatus.getOutputCodecLocalCapabilities(),
+                        codecStatus.getInputCodecSelectableCapabilities(),
+                        codecStatus.getOutputCodecSelectableCapabilities());
+        return codecStatusForTheApi;
+    }
+
     /**
      * Gets the current codec status (configuration and capability).
      *
@@ -5391,12 +6071,18 @@ public class LeAudioService extends ConnectableProfile {
      * @return the current codec status
      */
     public BluetoothLeAudioCodecStatus getCodecStatus(int groupId) {
-        Log.d(TAG, "getCodecStatus(" + groupId + ")");
         LeAudioGroupDescriptor descriptor = getGroupDescriptor(groupId);
-        if (descriptor != null) {
-            return descriptor.mCodecStatus;
+        if (descriptor == null) {
+            Log.d(
+                    TAG,
+                    "getCodecStatus(" + groupId + ") = null because there is no group descriptor");
+            return null;
         }
-        return null;
+
+        BluetoothLeAudioCodecStatus codecStatus =
+                prepareCodecStatusForTheApi(descriptor.mCodecStatus);
+        Log.d(TAG, "getCodecStatus(" + groupId + ") = " + codecStatus);
+        return codecStatus;
     }
 
     private boolean shouldUpdateCodecConfigPreference(BluetoothLeAudioCodecConfig codecConfig) {
@@ -5427,102 +6113,36 @@ public class LeAudioService extends ConnectableProfile {
             int groupId,
             BluetoothLeAudioCodecConfig inputCodecConfig,
             BluetoothLeAudioCodecConfig outputCodecConfig) {
-        if (!Flags.leaudioAddOpusHiResCodecTypeApi()) {
-            Log.w(
-                    TAG,
-                    "storeActiveGroupCodecConfigPreference() skipped due to disabled feature flag");
-            return;
-        }
-
         Log.d(
                 TAG,
                 "storeActiveGroupCodecConfigPreference("
                         + groupId
                         + "): "
-                        + Objects.toString(inputCodecConfig)
-                        + Objects.toString(outputCodecConfig));
+                        + inputCodecConfig
+                        + outputCodecConfig);
 
         // Update the active group codec preference map
         mActiveGroupCodecPreferences.put(
                 Integer.valueOf(outputCodecConfig.getCodecType()),
                 new Pair<>(inputCodecConfig, outputCodecConfig));
 
-        for (Map.Entry<BluetoothDevice, LeAudioDeviceDescriptor> entry :
-                mDeviceDescriptors.entrySet()) {
-            if (entry.getValue().mGroupId != groupId) {
-                continue;
-            }
-
-            List<BluetoothLeAudioCodecConfig> output_configs = new ArrayList<>();
-            List<BluetoothLeAudioCodecConfig> input_configs = new ArrayList<>();
-            for (Pair<BluetoothLeAudioCodecConfig, BluetoothLeAudioCodecConfig> codecPreference :
-                    mActiveGroupCodecPreferences.values()) {
-                input_configs.add(codecPreference.first);
-                output_configs.add(codecPreference.second);
-            }
-
-            if (input_configs.size() > 0) {
-                mDatabaseManager.setLeAudioUnicastInputCodecPreferenceList(
-                        entry.getKey(), input_configs);
-            }
-
-            if (output_configs.size() > 0) {
-                mDatabaseManager.setLeAudioUnicastOutputCodecPreferenceList(
-                        entry.getKey(), output_configs);
-            }
-        }
+        getStorage()
+                .setLeAudioCodecPreferences(getGroupDevices(groupId), mActiveGroupCodecPreferences);
     }
 
     private void restoreActiveGroupCodecConfigPreference(int groupId) {
-        if (!Flags.leaudioAddOpusHiResCodecTypeApi()) {
-            Log.w(
-                    TAG,
-                    "storeActiveGroupCodecConfigPreference() skipped due to disabled feature flag");
-            return;
-        }
-
         Log.d(TAG, "restoreActiveGroupCodecConfigPreference(" + groupId + ")");
 
         // Reload the active group codec preferences map from storage
         mActiveGroupCodecPreferences.clear();
-        for (Map.Entry<BluetoothDevice, LeAudioDeviceDescriptor> entry :
-                mDeviceDescriptors.entrySet()) {
-            if (entry.getValue().mGroupId != groupId) {
-                continue;
-            }
-
-            List<BluetoothLeAudioCodecConfig> output_configs =
-                    mDatabaseManager.getLeAudioUnicastOutputCodecPreferenceList(entry.getKey());
-            List<BluetoothLeAudioCodecConfig> input_configs =
-                    mDatabaseManager.getLeAudioUnicastInputCodecPreferenceList(entry.getKey());
-
-            if (input_configs != null && output_configs != null) {
-                Log.d(
-                        TAG,
-                        "restoreActiveGroupCodecConfigPreference: restoring "
-                                + input_configs.size()
-                                + " input and "
-                                + output_configs.size()
-                                + " output codec preferences");
-
-                // Note: It is required to set Input and Output codec preferences at one call,
-                //       therefore it should be an equal amount of both.
-                if ((output_configs.size() != 0)
-                        && (output_configs.size() == input_configs.size())) {
-                    for (int i = 0; i < output_configs.size(); i++) {
-                        mActiveGroupCodecPreferences.put(
-                                Integer.valueOf(output_configs.get(i).getCodecType()),
-                                new Pair<>(input_configs.get(i), output_configs.get(i)));
-
-                        if (shouldUpdateCodecConfigPreference(output_configs.get(i))) {
-                            mNativeInterface.setCodecConfigPreference(
-                                    groupId, input_configs.get(i), output_configs.get(i));
-                        }
-                    }
-                }
-                break;
-            }
-        }
+        mActiveGroupCodecPreferences.putAll(
+                getStorage().getLeAudioCodecPreferences(getGroupDevices(groupId)));
+        mActiveGroupCodecPreferences.values().stream()
+                .filter(pair -> shouldUpdateCodecConfigPreference(pair.second))
+                .forEach(
+                        pair ->
+                                mNativeInterface.setCodecConfigPreference(
+                                        groupId, pair.first, pair.second));
     }
 
     /**
@@ -5579,19 +6199,15 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         if (shouldUpdateCodecConfigPreference(outputCodecConfig)) {
-            Log.d(TAG, "setCodecConfigPreference: Send codec preference to native.");
+            Log.i(TAG, "setCodecConfigPreference: Send codec preference to native.");
             mNativeInterface.setCodecConfigPreference(groupId, inputCodecConfig, outputCodecConfig);
         }
     }
 
     void setBroadcastToUnicastFallbackGroup(int groupId) {
-        if (!leaudioBroadcastApiManagePrimaryGroup()) {
-            return;
-        }
+        Log.v(TAG, "setBroadcastToUnicastFallbackGroup(" + groupId + ")");
 
-        Log.d(TAG, "setBroadcastToUnicastFallbackGroup(" + groupId + ")");
-
-        if (mUnicastGroupIdDeactivatedForBroadcastTransition == groupId) {
+        if (mBroadcastToUnicastFallbackGroup == groupId) {
             Log.d(TAG, "Requested Broadcast to Unicast fallback group is already set");
             return;
         }
@@ -5599,14 +6215,14 @@ public class LeAudioService extends ConnectableProfile {
         mGroupReadLock.lock();
         try {
             LeAudioGroupDescriptor oldFallbackGroupDescriptor =
-                    getGroupDescriptor(mUnicastGroupIdDeactivatedForBroadcastTransition);
+                    getGroupDescriptor(mBroadcastToUnicastFallbackGroup);
             LeAudioGroupDescriptor newFallbackGroupDescriptor = getGroupDescriptor(groupId);
             if (oldFallbackGroupDescriptor == null && newFallbackGroupDescriptor == null) {
                 Log.w(
                         TAG,
                         "Failed to set Broadcast to Unicast Fallback group "
                                 + "(lack of new and old group descriptors): "
-                                + mUnicastGroupIdDeactivatedForBroadcastTransition
+                                + mBroadcastToUnicastFallbackGroup
                                 + " -> "
                                 + groupId);
                 return;
@@ -5621,7 +6237,7 @@ public class LeAudioService extends ConnectableProfile {
                 Log.w(
                         TAG,
                         "Failed to set Broadcast to Unicast Fallback group (invalid new group): "
-                                + mUnicastGroupIdDeactivatedForBroadcastTransition
+                                + mBroadcastToUnicastFallbackGroup
                                 + " -> "
                                 + groupId);
                 return;
@@ -5634,13 +6250,12 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     int getBroadcastToUnicastFallbackGroup() {
-        if (!leaudioBroadcastApiManagePrimaryGroup()) {
-            return LE_AUDIO_GROUP_ID_INVALID;
-        }
+        Log.v(
+                TAG,
+                "getBroadcastToUnicastFallbackGroup(), group id:"
+                        + mBroadcastToUnicastFallbackGroup);
 
-        Log.v(TAG, "getBroadcastToUnicastFallbackGroup()");
-
-        return mUnicastGroupIdDeactivatedForBroadcastTransition;
+        return mBroadcastToUnicastFallbackGroup;
     }
 
     /**
@@ -5728,17 +6343,38 @@ public class LeAudioService extends ConnectableProfile {
                     BluetoothProfileConnectionInfo.createLeAudioOutputInfo(
                             suppressNoisyIntent, volume);
 
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioOutDevice, mActiveAudioOutDevice, connectionInfo);
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioOutDevice = mActiveAudioOutDevice;
+                mHandler.post(
+                        () ->
+                                mAudioManager.handleBluetoothActiveDeviceChanged(
+                                        finalActiveAudioOutDevice,
+                                        finalActiveAudioOutDevice,
+                                        connectionInfo));
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioOutDevice, mActiveAudioOutDevice, connectionInfo);
+            }
             audioFrameworkCalls++;
         }
 
         if (mActiveAudioInDevice != null) {
             Log.i(TAG, "Sending LE Audio Input active device changed for audio profile change");
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioInDevice,
-                    mActiveAudioInDevice,
-                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioInDevice = mActiveAudioInDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioInDevice,
+                                    finalActiveAudioInDevice,
+                                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+                        });
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioInDevice,
+                        mActiveAudioInDevice,
+                        BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            }
             audioFrameworkCalls++;
         }
 
@@ -5752,17 +6388,162 @@ public class LeAudioService extends ConnectableProfile {
         public void run() {
             Log.w(TAG, "Failed to start Broadcast in time");
 
-            if (getLeAudioService() == null) {
-                Log.e(TAG, "CreateBroadcastTimeoutEvent: No LE Audio service");
-                return;
-            }
+            mCreateBroadcastTimeoutEvent = null;
+            mCreateBroadcastQueue.remove();
+            mAwaitingBroadcastCreateResponse = false;
 
-            if (sLeAudioService.mHandler == null) {
-                Log.w(TAG, "CreateBroadcastTimeoutEvent: No handler");
-                return;
+            /* Disconnect Broadcast device which was connected to avoid non LE Audio sound
+             * leak in handover scenario.
+             */
+            if (mCreateBroadcastQueue.isEmpty() && (mActiveBroadcastAudioDevice != null)) {
+                transitionFromBroadcastToUnicast();
             }
 
             mHandler.post(() -> notifyBroadcastStartFailed(BluetoothStatusCodes.ERROR_TIMEOUT));
+            logBroadcastSessionStatsWithStatus(
+                    INVALID_BROADCAST_ID,
+                    BluetoothStatsLog
+                            .BROADCAST_AUDIO_SESSION_REPORTED__SESSION_SETUP_STATUS__SETUP_STATUS_CREATE_FAILED);
+
+            // In case if there were additional calls to create broadcast
+            if (!mCreateBroadcastQueue.isEmpty()) {
+                BluetoothLeBroadcastSettings settings = mCreateBroadcastQueue.remove();
+                createBroadcast(settings);
+            }
+        }
+    }
+
+    private static String getImportanceString(int importance) {
+        return switch (importance) {
+            case ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ->
+                    "Foreground (" + importance + ")";
+            case ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE ->
+                    "Visible (" + importance + ")";
+            case ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED ->
+                    "Background (" + importance + ")";
+            case ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE ->
+                    "Gone (" + importance + ")";
+            default -> "Unknown (" + importance + ")";
+        };
+    }
+
+    private boolean isAnyGameInForeground() {
+        for (GameTracker g : mGameTrackingList) {
+            if (!g.isBackgroundMonitorActive()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void processGameImportanceChange(int uid, int importance) {
+        GameTracker gameTracker = getGameTracker(uid);
+
+        // Capture state before update
+        boolean wasInGame = !mGameTrackingList.isEmpty();
+        boolean wasBackground = wasInGame && !isAnyGameInForeground();
+
+        Log.d(
+                TAG,
+                "processGameImportanceChange, uid: "
+                        + uid
+                        + (gameTracker != null ? " (known)" : " (unknown)")
+                        + ", wasInGame: "
+                        + wasInGame
+                        + ", wasBackground: "
+                        + wasBackground
+                        + ", importance: "
+                        + getImportanceString(importance));
+
+        updateGameTrackingList(uid, gameTracker, importance);
+
+        // Capture state after update
+        boolean isInGame = !mGameTrackingList.isEmpty();
+        boolean isBackground = isInGame && !isAnyGameInForeground();
+
+        if (wasInGame != isInGame || wasBackground != isBackground) {
+            Log.i(
+                    TAG,
+                    Util.formatSimple(
+                            "Game mode changed: [InGame: %b -> %b], [Background: %b -> %b]",
+                            wasInGame, isInGame, wasBackground, isBackground));
+            mNativeInterface.setInGame(isInGame, isBackground);
+        }
+    }
+
+    private void updateGameTrackingList(int uid, GameTracker gameTracker, int importance) {
+        boolean gameBecomeActive =
+                (importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+                        || importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE);
+        boolean gameMovedToBackground =
+                (importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED);
+        boolean gameIsGone = (importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE);
+
+        if (gameBecomeActive) {
+            if (gameTracker == null) {
+                mGameTrackingList.add(new GameTracker(uid));
+            } else {
+                gameTracker.stopBackgroundMonitor();
+            }
+        } else if (gameMovedToBackground) {
+            if (gameTracker != null) {
+                gameTracker.startBackgroundMonitor(Looper.getMainLooper());
+            }
+        } else if (gameIsGone) {
+            if (gameTracker != null) {
+                gameTracker.stopBackgroundMonitor();
+                mGameTrackingList.remove(gameTracker);
+            }
+        }
+    }
+
+    private void checkForGameApplications(List<RunningAppProcessInfo> processes) {
+        if (processes == null) {
+            Log.e(TAG, "checkForGameApplications, no processes");
+            return;
+        }
+
+        if (mPackageManager == null) {
+            Log.e(TAG, "checkForGameApplications, No PackageManager");
+            return;
+        }
+
+        for (RunningAppProcessInfo process : processes) {
+            if (!isGameApplication(process.uid)) {
+                continue;
+            }
+            processGameImportanceChange(process.uid, process.importance);
+        }
+    }
+
+    private void registerOnUidImportanceListener() {
+        if (!Flags.leaudioGameDetector() || mIsUidImportanceListenerRegistered) {
+            return;
+        }
+
+        if (mActivityManager != null) {
+            Log.v(TAG, "registerOnUidImportanceListener");
+            mActivityManager.addOnUidImportanceListener(
+                    mUidImportanceListener,
+                    ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE);
+            checkForGameApplications(mActivityManager.getRunningAppProcesses());
+            mIsUidImportanceListenerRegistered = true;
+        } else {
+            Log.e(TAG, "registerOnUidImportanceListener, No Activity Manager");
+        }
+    }
+
+    private void unregisterOnUidImportanceListener() {
+        if (!Flags.leaudioGameDetector() || !mIsUidImportanceListenerRegistered) {
+            return;
+        }
+
+        if (mActivityManager != null) {
+            Log.v(TAG, "unregisterOnUidImportanceListener");
+            mActivityManager.removeOnUidImportanceListener(mUidImportanceListener);
+            mIsUidImportanceListenerRegistered = false;
+        } else {
+            Log.e(TAG, "unregisterOnUidImportanceListener, No Activity Manager");
         }
     }
 
@@ -5776,11 +6557,13 @@ public class LeAudioService extends ConnectableProfile {
     @Override
     public void dump(StringBuilder sb) {
         super.dump(sb);
-        ProfileService.println(sb, "isDualModeAudioEnabled: " + Utils.isDualModeAudioEnabled());
-        ProfileService.println(sb, "Active Groups information: ");
+        ProfileService.println(sb, "isDualModeAudioEnabled: " + Util.isDualModeAudioEnabled());
+        ProfileService.println(sb, "Active Groups information:");
         ProfileService.println(sb, "  currentlyActiveGroupId: " + getActiveGroupId());
         ProfileService.println(sb, "  mActiveAudioOutDevice: " + mActiveAudioOutDevice);
         ProfileService.println(sb, "  mActiveAudioInDevice: " + mActiveAudioInDevice);
+        ProfileService.println(
+                sb, "  mBroadcastToUnicastFallbackGroup: " + mBroadcastToUnicastFallbackGroup);
         ProfileService.println(
                 sb,
                 "  mUnicastGroupIdDeactivatedForBroadcastTransition: "
@@ -5789,11 +6572,29 @@ public class LeAudioService extends ConnectableProfile {
                 sb,
                 "  mBroadcastIdDeactivatedForUnicastTransition: "
                         + mBroadcastIdDeactivatedForUnicastTransition);
+        if (mGameTrackingList.isEmpty()) {
+            ProfileService.println(sb, "  game mode not active");
+        } else {
+            ProfileService.println(sb, "  game mode is active, gameTrackList:");
+            String gameTrackingLog = "";
+            for (GameTracker g : mGameTrackingList) {
+                gameTrackingLog =
+                        gameTrackingLog.concat(
+                                "   game uid: "
+                                        + g.getUid()
+                                        + " state: "
+                                        + (g.isBackgroundMonitorActive()
+                                                ? "background monitor,\n\n"
+                                                : "foreground,\n\n"));
+            }
+            ProfileService.println(sb, gameTrackingLog);
+        }
+
         ProfileService.println(sb, "  mExposedActiveDevice: " + mExposedActiveDevice);
         ProfileService.println(sb, "  mHfpHandoverDevice:" + mHfpHandoverDevice);
         ProfileService.println(
                 sb,
-                " mLeAudioDeviceInactivatedForHfpHandover:"
+                "  mLeAudioDeviceInactivatedForHfpHandover:"
                         + mLeAudioDeviceInactivatedForHfpHandover);
         ProfileService.println(
                 sb,

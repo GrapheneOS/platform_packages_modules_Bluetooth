@@ -30,6 +30,7 @@ import java.util.List;
 
 public class LeAudioViewModel extends AndroidViewModel {
     private final BluetoothProxy bluetoothProxy;
+    private BluetoothDevice directedAdvTarget = null;
 
     public LeAudioViewModel(@NonNull Application application) {
         super(application);
@@ -48,6 +49,15 @@ public class LeAudioViewModel extends AndroidViewModel {
 
     public void connectLeAudio(BluetoothDevice device, boolean connect) {
         bluetoothProxy.connectLeAudio(device, connect);
+    }
+
+    public void setPeripheralStreamTypesEnabled(
+            BluetoothDevice device, int streamTypes, boolean enabled) {
+        bluetoothProxy.setPeripheralStreamTypesEnabled(device, streamTypes, enabled);
+    }
+
+    public void getPeripheralEnabledStreamTypes(BluetoothDevice device) {
+        bluetoothProxy.getPeripheralEnabledStreamTypes(device);
     }
 
     public void streamAction(Integer group_id, int action, Integer content_type) {
@@ -123,6 +133,18 @@ public class LeAudioViewModel extends AndroidViewModel {
         return bluetoothProxy.getAllLeAudioDevices();
     }
 
+    public LiveData<Boolean> getLeAudioAdvertisingState() {
+        return bluetoothProxy.getLeAudioAdvertisingState();
+    }
+
+    public LiveData<Boolean> getBapGeneralAnnouncementState() {
+        return bluetoothProxy.getBapGeneralAnnouncementState();
+    }
+
+    public LiveData<Boolean> getBapTargetedAnnouncementState() {
+        return bluetoothProxy.getBapTargetedAnnouncementState();
+    }
+
     public boolean isLeAudioBroadcastSourceSupported() {
         return bluetoothProxy.isLeAudioBroadcastSourceSupported();
     }
@@ -159,5 +181,38 @@ public class LeAudioViewModel extends AndroidViewModel {
         int sourceId = receiver_id;
         BluetoothLeBroadcastMetadata metadata = null;
         return bluetoothProxy.modifyBroadcastSource(sink, sourceId, metadata);
+    }
+
+    public void setAdvertising(boolean enable) {
+        bluetoothProxy.setAdvertising(enable);
+    }
+
+    public void setDirectedAdvTarget(LeAudioDeviceStateWrapper deviceWrapper, boolean isSelected) {
+        if (isSelected) {
+            // Deselect the previous target if it exists
+            if (directedAdvTarget != null && !directedAdvTarget.equals(deviceWrapper.device)) {
+                List<LeAudioDeviceStateWrapper> allDevices =
+                        bluetoothProxy.getAllLeAudioDevices().getValue();
+                if (allDevices != null) {
+                    for (LeAudioDeviceStateWrapper wrapper : allDevices) {
+                        if (wrapper.device.equals(directedAdvTarget)) {
+                            wrapper.isDirectedAdvTargetMutable.postValue(false);
+                            break;
+                        }
+                    }
+                }
+            }
+            directedAdvTarget = deviceWrapper.device;
+            deviceWrapper.isDirectedAdvTargetMutable.postValue(true);
+        } else {
+            if (directedAdvTarget != null && directedAdvTarget.equals(deviceWrapper.device)) {
+                directedAdvTarget = null;
+                deviceWrapper.isDirectedAdvTargetMutable.postValue(false);
+            }
+        }
+    }
+
+    public void startBapAnnouncement(boolean enable, boolean isTargeted) {
+        bluetoothProxy.startBapAnnouncement(enable, isTargeted, directedAdvTarget);
     }
 }

@@ -26,6 +26,7 @@
 
 #include <cstdint>
 
+#include "bt_status.h"
 #include "stack/include/avdtc_api.h"
 #include "test/common/mock_functions.h"
 
@@ -43,8 +44,6 @@ struct btif_av_clear_remote_suspend_flag btif_av_clear_remote_suspend_flag;
 struct btif_av_find_by_handle btif_av_find_by_handle;
 struct btif_av_get_audio_delay btif_av_get_audio_delay;
 struct btif_av_get_peer_sep btif_av_get_peer_sep;
-struct btif_av_is_a2dp_offload_enabled btif_av_is_a2dp_offload_enabled;
-struct btif_av_is_a2dp_offload_running btif_av_is_a2dp_offload_running;
 struct btif_av_is_connected btif_av_is_connected;
 struct btif_av_is_connected_addr btif_av_is_connected_addr;
 struct btif_av_is_peer_edr btif_av_is_peer_edr;
@@ -86,9 +85,7 @@ namespace btif_av {
 
 const RawAddress& btif_av_find_by_handle::return_value = RawAddress::kEmpty;
 uint16_t btif_av_get_audio_delay::return_value = 0;
-uint8_t btif_av_get_peer_sep::return_value = 0;
-bool btif_av_is_a2dp_offload_enabled::return_value = false;
-bool btif_av_is_a2dp_offload_running::return_value = false;
+tAVDT_TSEP btif_av_get_peer_sep::return_value = AVDT_TSEP_INVALID;
 bool btif_av_is_connected::return_value = false;
 bool btif_av_is_connected_addr::return_value = false;
 bool btif_av_is_peer_edr::return_value = false;
@@ -102,9 +99,9 @@ bool btif_av_peer_is_source::return_value = false;
 bool btif_av_peer_prefers_mandatory_codec::return_value = false;
 bool btif_av_peer_supports_3mbps::return_value = false;
 RawAddress btif_av_sink_active_peer::return_value;
-bt_status_t btif_av_sink_execute_service::return_value = BT_STATUS_SUCCESS;
+BtStatus btif_av_sink_execute_service::return_value = BtifStatus();
 RawAddress btif_av_source_active_peer::return_value;
-bt_status_t btif_av_source_execute_service::return_value = BT_STATUS_SUCCESS;
+BtStatus btif_av_source_execute_service::return_value = BtifStatus();
 bool btif_av_src_sink_coexist_enabled::return_value = false;
 bool btif_av_stream_ready::return_value = false;
 bool btif_av_stream_started_ready::return_value = false;
@@ -130,17 +127,9 @@ uint16_t btif_av_get_audio_delay(const A2dpType local_a2dp_type) {
   inc_func_call_count(__func__);
   return test::mock::btif_av::btif_av_get_audio_delay(local_a2dp_type);
 }
-uint8_t btif_av_get_peer_sep(const A2dpType local_a2dp_type) {
+tAVDT_TSEP btif_av_get_peer_sep(const A2dpType local_a2dp_type) {
   inc_func_call_count(__func__);
   return test::mock::btif_av::btif_av_get_peer_sep(local_a2dp_type);
-}
-bool btif_av_is_a2dp_offload_enabled() {
-  inc_func_call_count(__func__);
-  return test::mock::btif_av::btif_av_is_a2dp_offload_enabled();
-}
-bool btif_av_is_a2dp_offload_running() {
-  inc_func_call_count(__func__);
-  return test::mock::btif_av::btif_av_is_a2dp_offload_running();
 }
 bool btif_av_is_connected(const A2dpType local_a2dp_type) {
   inc_func_call_count(__func__);
@@ -216,7 +205,7 @@ RawAddress btif_av_sink_active_peer(void) {
   inc_func_call_count(__func__);
   return test::mock::btif_av::btif_av_sink_active_peer();
 }
-bt_status_t btif_av_sink_execute_service(bool enable) {
+BtStatus btif_av_sink_execute_service(bool enable) {
   inc_func_call_count(__func__);
   return test::mock::btif_av::btif_av_sink_execute_service(enable);
 }
@@ -224,7 +213,7 @@ RawAddress btif_av_source_active_peer(void) {
   inc_func_call_count(__func__);
   return test::mock::btif_av::btif_av_source_active_peer();
 }
-bt_status_t btif_av_source_execute_service(bool enable) {
+BtStatus btif_av_source_execute_service(bool enable) {
   inc_func_call_count(__func__);
   return test::mock::btif_av::btif_av_source_execute_service(enable);
 }

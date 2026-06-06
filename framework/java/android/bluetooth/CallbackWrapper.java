@@ -23,10 +23,10 @@ import static android.bluetooth.BluetoothUtils.executeFromBinder;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.CallbackExecutor;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
-import android.annotation.SuppressLint;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
@@ -45,8 +45,8 @@ import java.util.function.Consumer;
  *
  * @param <S> the type of binder used to register to the bluetooth app (e.g: IBluetoothHapClient)
  * @param <T> the type of the callback (e.g: BluetoothHapClient.Callback)
- * @hide
  */
+@Hide
 public class CallbackWrapper<T, S> {
     @GuardedBy("mCallbackExecutorMap")
     private final Map<T, Executor> mCallbackExecutorMap;
@@ -60,7 +60,7 @@ public class CallbackWrapper<T, S> {
      * @param unregisterConsumer is called when the last callback is removed
      */
     CallbackWrapper(Consumer<S> registerConsumer, Consumer<S> unregisterConsumer) {
-        this(registerConsumer, unregisterConsumer, new HashMap());
+        this(registerConsumer, unregisterConsumer, new HashMap<>());
     }
 
     /**
@@ -75,6 +75,13 @@ public class CallbackWrapper<T, S> {
         mCallbackExecutorMap = requireNonNull(map);
     }
 
+    /** Checks if there are any callbacks currently registered */
+    public boolean isEmpty() {
+        synchronized (mCallbackExecutorMap) {
+            return mCallbackExecutorMap.isEmpty();
+        }
+    }
+
     /** Dispatch the callback from the Bluetooth service to all the currently registered callback */
     public void forEach(Consumer<T> consumer) {
         synchronized (mCallbackExecutorMap) {
@@ -86,7 +93,6 @@ public class CallbackWrapper<T, S> {
 
     /** Register the callback and save the wrapper to the service if needed */
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
-    @SuppressLint("AndroidFrameworkRequiresPermission") // Consumer wrongly report permission
     public void registerCallback(
             @Nullable S service,
             @NonNull T callback,
@@ -109,7 +115,6 @@ public class CallbackWrapper<T, S> {
 
     /** Register the callback and remove the wrapper to the service if needed */
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
-    @SuppressLint("AndroidFrameworkRequiresPermission") // Consumer wrongly report permission
     public void unregisterCallback(@Nullable S service, @NonNull T callback) {
         requireNonNull(callback);
         synchronized (mCallbackExecutorMap) {

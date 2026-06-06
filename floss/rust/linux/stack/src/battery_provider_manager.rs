@@ -12,6 +12,12 @@ pub trait IBatteryProviderCallback: RPCProxy {
     fn refresh_battery_info(&mut self);
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IBatteryProviderCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBatteryProviderCallback>")
+    }
+}
+
 /// Interface for managing BatteryProvider instances.
 pub trait IBatteryProviderManager {
     /// Registers a BatteryProvider and generates a unique batttery provider ID for future calls.
@@ -67,9 +73,9 @@ impl BatteryProviderManager {
         match self.battery_info.get(&remote_address) {
             None => {
                 debug!("No battery info found for [{}]", DisplayAddress(&remote_address));
-                return None;
+                None
             }
-            Some(info) => return info.pick_best(),
+            Some(info) => info.pick_best(),
         }
     }
 
@@ -107,12 +113,7 @@ impl IBatteryProviderManager for BatteryProviderManager {
     }
 
     fn set_battery_info(&mut self, _battery_provider_id: u32, battery_set: BatterySet) {
-        debug!(
-            "BatteryProviderManager received BatterySet for [{}] from \"{}\": {:?}",
-            DisplayAddress(&battery_set.address),
-            battery_set.source_info.clone(),
-            battery_set.clone()
-        );
+        debug!("BatteryProviderManager received {}", bt_logger::LoggerFormatter::log(&battery_set));
 
         if battery_set.batteries.is_empty() {
             return;

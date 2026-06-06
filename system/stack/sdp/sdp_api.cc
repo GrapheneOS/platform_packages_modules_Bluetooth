@@ -26,18 +26,24 @@
 
 #include "stack/include/sdp_api.h"
 
+#include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
+#include <com_android_bluetooth_flags.h>
 #include <string.h>
 
+#include <chrono>
 #include <cstdint>
+#include <format>
+#include <future>
 #include <utility>
 
 #include "internal_include/bt_target.h"
 #include "main/shim/dumpsys.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
+#include "stack/include/main_thread.h"
 #include "stack/include/sdpdefs.h"
 #include "stack/sdp/internal/sdp_api.h"
 #include "stack/sdp/sdpint.h"
@@ -392,17 +398,13 @@ tSDP_DISC_REC* SDP_FindServiceInDb(const tSDP_DISCOVERY_DB* p_db, uint16_t servi
       if ((p_attr->attr_id == ATTR_ID_SERVICE_CLASS_ID_LIST) &&
           (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == DATA_ELE_SEQ_DESC_TYPE)) {
         for (p_sattr = p_attr->attr_value.v.p_sub_attr; p_sattr; p_sattr = p_sattr->p_next_attr) {
-          if ((SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UUID_DESC_TYPE) &&
-              (SDP_DISC_ATTR_LEN(p_sattr->attr_len_type) == 2)) {
-            log::verbose("SDP_FindServiceInDb - p_sattr value = 0x{:x} serviceuuid = 0x{:x}",
-                         p_sattr->attr_value.v.u16, service_uuid);
-            if (service_uuid == UUID_SERVCLASS_HDP_PROFILE) {
-              if ((p_sattr->attr_value.v.u16 == UUID_SERVCLASS_HDP_SOURCE) ||
-                  (p_sattr->attr_value.v.u16 == UUID_SERVCLASS_HDP_SINK)) {
-                log::verbose("SDP_FindServiceInDb found HDP source or sink\n");
-                return p_rec;
-              }
-            }
+          if (SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UUID_DESC_TYPE &&
+              SDP_DISC_ATTR_LEN(p_sattr->attr_len_type) == 2 &&
+              service_uuid == UUID_SERVCLASS_HDP_PROFILE &&
+              (p_sattr->attr_value.v.u16 == UUID_SERVCLASS_HDP_SOURCE ||
+               p_sattr->attr_value.v.u16 == UUID_SERVCLASS_HDP_SINK)) {
+            log::verbose("SDP_FindServiceInDb found HDP source or sink\n");
+            return p_rec;
           }
 
           if (SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UUID_DESC_TYPE &&
@@ -1063,48 +1065,33 @@ tSDP_STATUS SDP_SetLocalDiRecord(const tSDP_DI_RECORD* p_device_info, uint32_t* 
 
 namespace {
 bluetooth::legacy::stack::sdp::tSdpApi api_ = {
-        .service =
-                {
-                        .SDP_InitDiscoveryDb = ::SDP_InitDiscoveryDb,
-                        .SDP_CancelServiceSearch = ::SDP_CancelServiceSearch,
-                        .SDP_ServiceSearchRequest = ::SDP_ServiceSearchRequest,
-                        .SDP_ServiceSearchAttributeRequest = ::SDP_ServiceSearchAttributeRequest,
-                        .SDP_ServiceSearchAttributeRequest2 = ::SDP_ServiceSearchAttributeRequest2,
-                },
-        .db =
-                {
-                        .SDP_FindServiceInDb = ::SDP_FindServiceInDb,
-                        .SDP_FindServiceUUIDInDb = ::SDP_FindServiceUUIDInDb,
-                        .SDP_FindServiceInDb_128bit = ::SDP_FindServiceInDb_128bit,
-                },
-        .record =
-                {
-                        .SDP_FindAttributeInRec = ::SDP_FindAttributeInRec,
-                        .SDP_FindServiceUUIDInRec_128bit = ::SDP_FindServiceUUIDInRec_128bit,
-                        .SDP_FindProtocolListElemInRec = ::SDP_FindProtocolListElemInRec,
-                        .SDP_FindProfileVersionInRec = ::SDP_FindProfileVersionInRec,
-                        .SDP_FindServiceUUIDInRec = ::SDP_FindServiceUUIDInRec,
-                },
-        .handle =
-                {
-                        .SDP_CreateRecord = ::SDP_CreateRecord,
-                        .SDP_DeleteRecord = ::SDP_DeleteRecord,
-                        .SDP_AddAttribute = ::SDP_AddAttribute,
-                        .SDP_AddSequence = ::SDP_AddSequence,
-                        .SDP_AddUuidSequence = ::SDP_AddUuidSequence,
-                        .SDP_AddProtocolList = ::SDP_AddProtocolList,
-                        .SDP_AddAdditionProtoLists = ::SDP_AddAdditionProtoLists,
-                        .SDP_AddProfileDescriptorList = ::SDP_AddProfileDescriptorList,
-                        .SDP_AddLanguageBaseAttrIDList = ::SDP_AddLanguageBaseAttrIDList,
-                        .SDP_AddServiceClassIdList = ::SDP_AddServiceClassIdList,
-                },
-        .device_id =
-                {
-                        .SDP_SetLocalDiRecord = ::SDP_SetLocalDiRecord,
-                        .SDP_DiDiscover = ::SDP_DiDiscover,
-                        .SDP_GetNumDiRecords = ::SDP_GetNumDiRecords,
-                        .SDP_GetDiRecord = ::SDP_GetDiRecord,
-                },
+        .SDP_InitDiscoveryDb = ::SDP_InitDiscoveryDb,
+        .SDP_CancelServiceSearch = ::SDP_CancelServiceSearch,
+        .SDP_ServiceSearchRequest = ::SDP_ServiceSearchRequest,
+        .SDP_ServiceSearchAttributeRequest = ::SDP_ServiceSearchAttributeRequest,
+        .SDP_ServiceSearchAttributeRequest2 = ::SDP_ServiceSearchAttributeRequest2,
+        .SDP_FindServiceInDb = ::SDP_FindServiceInDb,
+        .SDP_FindServiceUUIDInDb = ::SDP_FindServiceUUIDInDb,
+        .SDP_FindServiceInDb_128bit = ::SDP_FindServiceInDb_128bit,
+        .SDP_FindAttributeInRec = ::SDP_FindAttributeInRec,
+        .SDP_FindServiceUUIDInRec_128bit = ::SDP_FindServiceUUIDInRec_128bit,
+        .SDP_FindProtocolListElemInRec = ::SDP_FindProtocolListElemInRec,
+        .SDP_FindProfileVersionInRec = ::SDP_FindProfileVersionInRec,
+        .SDP_FindServiceUUIDInRec = ::SDP_FindServiceUUIDInRec,
+        .SDP_CreateRecord = ::SDP_CreateRecord,
+        .SDP_DeleteRecord = ::SDP_DeleteRecord,
+        .SDP_AddAttribute = ::SDP_AddAttribute,
+        .SDP_AddSequence = ::SDP_AddSequence,
+        .SDP_AddUuidSequence = ::SDP_AddUuidSequence,
+        .SDP_AddProtocolList = ::SDP_AddProtocolList,
+        .SDP_AddAdditionProtoLists = ::SDP_AddAdditionProtoLists,
+        .SDP_AddProfileDescriptorList = ::SDP_AddProfileDescriptorList,
+        .SDP_AddLanguageBaseAttrIDList = ::SDP_AddLanguageBaseAttrIDList,
+        .SDP_AddServiceClassIdList = ::SDP_AddServiceClassIdList,
+        .SDP_SetLocalDiRecord = ::SDP_SetLocalDiRecord,
+        .SDP_DiDiscover = ::SDP_DiDiscover,
+        .SDP_GetNumDiRecords = ::SDP_GetNumDiRecords,
+        .SDP_GetDiRecord = ::SDP_GetDiRecord,
 };
 }  // namespace
 
@@ -1141,9 +1128,77 @@ void SDP_DumpConnectionControlBlock(int fd, const tCONN_CB& conn_cb) {
   }
 }
 
+constexpr std::chrono::seconds kDumpsysTimeout = std::chrono::seconds(2);
+
+void sdp_dumpsys_write_string(std::string& output, const std::string& line) {
+  output.append(std::format("{} {}\n", DUMPSYS_TAG, line));
+}
+
+void sdp_dump_ccb(std::string& output, const tCONN_CB& conn_cb) {
+  if (conn_cb.device_address == RawAddress::kEmpty) {
+    return;
+  }
+  sdp_dumpsys_write_string(output, std::format("peer:{} discovery_state:{}", conn_cb.device_address,
+                                               sdp_disc_wait_text(conn_cb.disc_state)));
+  sdp_dumpsys_write_string(output, std::format("  connection_state:{} connection_flags:0x{:02x} "
+                                               "mtu:{} l2cap_cid:{}",
+                                               sdp_state_text(conn_cb.con_state), conn_cb.con_flags,
+                                               conn_cb.rem_mtu_size, conn_cb.connection_id));
+
+  if (conn_cb.sdp_conn_timer != nullptr) {
+    const uint64_t remaining_ms = alarm_get_remaining_ms(conn_cb.sdp_conn_timer);
+    if (remaining_ms) {
+      sdp_dumpsys_write_string(output, std::format("  timer_set:{} ms", remaining_ms));
+    }
+  }
+
+  if (conn_cb.num_handles >= kMaxSdpRecords) {
+    sdp_dumpsys_write_string(output,
+                             std::format("  WARNING - Number handles:{} exceeds max handles:{}",
+                                         conn_cb.num_handles, kMaxSdpRecords));
+  } else {
+    for (int i = 0; i < conn_cb.num_handles; i++) {
+      sdp_dumpsys_write_string(output, std::format("  handle:{}", conn_cb.handles[i]));
+    }
+  }
+}
+
+void sdp_dumpsys_internal(std::string& output) {
+  output.append(std::format(" ----- {} -----\n", DUMPSYS_TAG));
+  sdp_dumpsys_write_string(output,
+                           std::format("max_attribute_list_size:{} max_records_per_search:{}",
+                                       sdp_cb.max_attr_list_size, sdp_cb.max_recs_per_search));
+  for (unsigned i = 0; i < kMaxSdpConnections; i++) {
+    sdp_dump_ccb(output, sdp_cb.ccb[i]);
+  }
+}
+
 }  // namespace
 
 void SDP_Dumpsys(int fd) {
+  if (com_android_bluetooth_flags_safe_sdp_dumpsys()) {
+    if (!is_main_thread()) {
+      std::promise<std::string> promise;
+      std::future<std::string> future = promise.get_future();
+
+      auto collect_task = [](std::promise<std::string> promise) {
+        std::string output;
+        sdp_dumpsys_internal(output);
+        promise.set_value(output);
+      };
+
+      do_in_main_thread(base::BindOnce(collect_task, std::move(promise)));
+
+      if (future.wait_for(kDumpsysTimeout) == std::future_status::ready) {
+        std::string output = future.get();
+        dprintf(fd, "%s", output.c_str());
+      } else {
+        log::error("{} dumpsys timed out after {}s", DUMPSYS_TAG, kDumpsysTimeout.count());
+      }
+      return;
+    }
+  }
+
   LOG_DUMPSYS_TITLE(fd, DUMPSYS_TAG);
   LOG_DUMPSYS(fd, "max_attribute_list_size:%hu max_records_per_search:%hu",
               sdp_cb.max_attr_list_size, sdp_cb.max_recs_per_search);

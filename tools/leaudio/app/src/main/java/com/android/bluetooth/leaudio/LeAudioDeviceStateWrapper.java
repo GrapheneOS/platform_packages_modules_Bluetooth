@@ -32,11 +32,13 @@ import java.util.TreeMap;
 public class LeAudioDeviceStateWrapper {
     public BluetoothDevice device;
     public LeAudioData leAudioData = null;
+    public LeAudioPeripheralData leAudioPeripheralData = null;
     public VolumeControlData volumeControlData = null;
     public BassData bassData = null;
     public HapData hapData = null;
 
     public MutableLiveData<Boolean> isGattBrConnectedMutable = new MutableLiveData<>();
+    public MutableLiveData<Boolean> isDirectedAdvTargetMutable = new MutableLiveData<>(false);
 
     public LeAudioDeviceStateWrapper(BluetoothDevice device) {
         this.device = device;
@@ -50,6 +52,14 @@ public class LeAudioDeviceStateWrapper {
         public MutableLiveData<Pair<Integer, Boolean>> groupLockStateMutable =
                 new MutableLiveData<>();
         public MutableLiveData<Integer> microphoneStateMutable = new MutableLiveData<>();
+
+        public Object viewsData = null;
+    }
+
+    public static class LeAudioPeripheralData {
+        public MutableLiveData<Boolean> isConnectedMutable = new MutableLiveData<>();
+        public MutableLiveData<Integer> activeStreamTypesMutable = new MutableLiveData<>(0);
+        public MutableLiveData<Integer> enabledStreamTypesMutable = new MutableLiveData<>(0);
 
         public Object viewsData = null;
     }

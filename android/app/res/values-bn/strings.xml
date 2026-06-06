@@ -21,6 +21,8 @@
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"অ্যাপ্লিকেশানটিকে BluetoothShare ম্যানেজার অ্যাক্সেস করতে ও ফাইলগুলি স্থানান্তর করতে এটি ব্যবহার করার অনুমতি দেয়।"</string>
     <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"অ্যাক্সেপ্ট করা হয়েছে এমন তালিকাভুক্ত ব্লুটুথ ডিভাইসের অ্যাক্সেস।"</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"অ্যাপটিকে অস্থায়ীভাবে কোনও ব্লুটুথ ডিভাইসকে অ্যাক্সেপ্ট করা হয়েছে এমন তালিকায় অন্তর্ভুক্ত করার অনুমতি দেয়, যার ফলে ব্যবহারকারীর নিশ্চিতকরণ ছাড়াই ওই ডিভাইস থেকে এই ডিভাইসে ফাইল পাঠানো যায়।"</string>
+    <string name="permlab_bluetoothBackup" msgid="49451988877877942">"ব্লুটুথ ব্যাক-আপ ব্রডকাস্ট করার অনুমতি দিন।"</string>
+    <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"সেটিংস ডেটা ব্যাক-আপ ট্রিগার করার জন্য ব্লুটুথ অ্যাপকে ব্রডকাস্ট গ্রহণ করার অনুমতি দেয়"</string>
     <string name="bt_share_picker_label" msgid="7464438494743777696">"ব্লুটুথ"</string>
     <string name="unknown_device" msgid="2317679521750821654">"অজানা ডিভাইস"</string>
     <string name="unknownNumber" msgid="1245183329830158661">"অজানা"</string>
@@ -112,10 +114,10 @@
     <string name="transfer_menu_open" msgid="5193344638774400131">"খুলুন"</string>
     <string name="transfer_menu_clear" msgid="7213491281898188730">"তালিকা থেকে সাফ করুন"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"সাফ করুন"</string>
-    <string name="bluetooth_a2dp_sink_queue_name" msgid="7521243473328258997">"এখন চলছে"</string>
+    <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"ব্লুটুথ অডিও"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"এখন চলছে"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"অ্যাপ্লিকেশান আইকন"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"ব্লুটুথ অডিওর সংযোগ বিচ্ছিন্ন হয়েছে"</string>
-    <string name="a2dp_sink_mbs_label" msgid="6035366346569127155">"ব্লুটুথ অডিও"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"৪GB থেকে বড় ফটো ট্রান্সফার করা যাবে না"</string>
     <string name="bluetooth_connect_action" msgid="2319449093046720209">"ব্লুটুথের সাথে কানেক্ট করুন"</string>
     <string name="bluetooth_enabled_apm_title" msgid="6914461147844949044">"\'বিমান মোড\'-এ থাকাকালীন ব্লুটুথ চালু থাকে"</string>
@@ -130,4 +132,17 @@
     <string name="bluetooth_enabled_auto_on_title" msgid="8983664142805050578">"ব্লুটুথ আবার চালু করা হয়েছে"</string>
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"সেটিংস থেকে যেকোনও সময় এটি পরিবর্তন করতে পারবেন"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"ব্লুটুথ অটোমেটিক চালু হওয়ার সেটিং পরিবর্তন করেছে"</string>
+    <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g> অডিও স্ট্রিম উপলভ্য"</string>
+    <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE অডিও"</string>
+    <string name="auracast_connect_device_message" msgid="4461776363082532493">"শোনা শুরু করতে, LE অডিও ডিভাইস কানেক্ট করুন"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"আপনার <xliff:g id="DEVICE_NAME">%2$s</xliff:g>-এ <xliff:g id="STREAM_NAME">%1$s</xliff:g> অডিও স্ট্রিম শুনুন"</string>
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"ওপেন অডিও স্ট্রিম উপলভ্য আছে"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"আপনার <xliff:g id="DEVICE_NAME">%1$s</xliff:g>-এ শোনার জন্য অডিও স্ট্রিম বেছে নিন"</string>
+    <string name="auracast_connect_action" msgid="7157544449029291355">"কানেক্ট করুন"</string>
+    <string name="auracast_connection_failed_message" msgid="6490085541428198952">"আপনার <xliff:g id="DEVICE_NAME">%2$s</xliff:g>-এ <xliff:g id="STREAM_NAME">%1$s</xliff:g> অডিও স্ট্রিমে কানেক্ট করা যায়নি।"</string>
+    <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"খারাপ সিগন্যালের কারণে অডিও স্ট্রিম ডিসকানেক্ট হয়ে গেছে"</string>
+    <string name="auracast_default_stream_name" msgid="2824625871526576239">"কাছাকাছি"</string>
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"অজানা স্ট্রিম"</string>
+    <string name="auracast_default_device_name" msgid="15748131701036354">"ডিভাইস"</string>
 </resources>

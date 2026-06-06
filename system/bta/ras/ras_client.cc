@@ -32,21 +32,21 @@
 
 #include "bluetooth/log.h"
 #include "bta/include/bta_gatt_api.h"
+#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_ras_api.h"
 #include "bta/ras/ras_types.h"
-#include "btm_ble_api_types.h"
 #include "com_android_bluetooth_flags.h"
-#include "gatt/database.h"
-#include "gatt_api.h"
-#include "gattdefs.h"
 #include "gd/hci/controller.h"
 #include "main/shim/entry.h"
 #include "osi/include/alarm.h"
 #include "stack/btm/btm_dev.h"
-#include "stack/btm/security_device_record.h"
+#include "stack/btm/btm_device_record.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_ble_addr.h"
+#include "stack/include/btm_ble_api_types.h"
 #include "stack/include/gap_api.h"
+#include "stack/include/gatt_api.h"
+#include "stack/include/gattdefs.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/main_thread.h"
 
@@ -61,6 +61,8 @@ namespace {
 
 class RasClientImpl;
 RasClientImpl* instance;
+
+extern const tBTA_GATTC_CBACK ras_gattc_callbacks;
 
 enum class CallbackDataType { VENDOR_SPECIFIC_REPLY };
 enum class TimeoutType { TIMEOUT_NONE, FIRST_SEGMENT, FOLLOWING_SEGMENT, RANGING_DATA_READY };
@@ -102,7 +104,7 @@ public:
     tCONN_ID conn_id_;
     RawAddress address_;
     RawAddress address_for_cs_;
-    const gatt::Service* service_ = nullptr;
+    gatt::Service service_;
     uint32_t remote_supported_features_;
     uint16_t latest_ranging_counter_ = 0;
     bool handling_on_demand_data_ = false;
@@ -118,11 +120,11 @@ public:
     uint16_t mtu = kDefaultGattMtu;
 
     const gatt::Characteristic* FindCharacteristicByUuid(Uuid uuid) {
-      if (service_ == nullptr) {
+      if (service_.uuid != kRangingService) {
         log::error("Can't find Ranging Service");
         return nullptr;
       }
-      for (auto& characteristic : service_->characteristics) {
+      for (auto& characteristic : service_.characteristics) {
         if (characteristic.uuid == uuid) {
           return &characteristic;
         }
@@ -131,7 +133,7 @@ public:
     }
 
     const gatt::Characteristic* FindCharacteristicByHandle(uint16_t handle) {
-      for (auto& characteristic : service_->characteristics) {
+      for (auto& characteristic : service_.characteristics) {
         if (characteristic.value_handle == handle) {
           return &characteristic;
         }
@@ -159,22 +161,14 @@ public:
       log::info("controller does not support channel sounding.");
       return;
     }
-    BTA_GATTC_AppRegister(
-            "ranging_service",
-            [](tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-              if (instance && p_data) {
-                instance->GattcCallback(event, p_data);
-              }
-            },
-            base::Bind([](uint8_t client_id, uint8_t status) {
-              if (status != GATT_SUCCESS) {
-                log::error("Can't start Gatt client for Ranging Service");
-                return;
-              }
-              log::info("Initialize, client_id {}", client_id);
-              instance->gatt_if_ = client_id;
-            }),
-            /*eatt_support=*/false);
+
+    app_id_ =
+            BTA_GATTC_AppRegister("ranging_service", &ras_gattc_callbacks, false /*eatt_support*/);
+    if (app_id_ == stack::APP_ID_INVALID) {
+      bluetooth::log::fatal("Can't start Gatt client for Ranging Service");
+      return;
+    }
+    log::info("Initialize, app_id {}", app_id_);
   }
 
   void RegisterCallbacks(bluetooth::ras::RasClientCallbacks* callbacks) { callbacks_ = callbacks; }
@@ -203,7 +197,7 @@ public:
                               tracker->vendor_specific_characteristics_, tracker->conn_interval_);
       return;
     }
-    BTA_GATTC_Open(gatt_if_, ble_bd_addr.bda, BTM_BLE_DIRECT_CONNECTION, true);
+    BTA_GATTC_Open(app_id_, ble_bd_addr.bda, BTM_BLE_OPPORTUNISTIC);
   }
 
   void SendVendorSpecificReply(
@@ -226,119 +220,98 @@ public:
                  vendor_specific_characteristic.characteristicUuid_,
                  vendor_specific_characteristic.value_.size());
       BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                               vendor_specific_characteristic.value_, GATT_AUTH_REQ_NO_MITM,
+                               vendor_specific_characteristic.value_, tGATT_AUTH_REQ::NO_MITM,
                                GattWriteCallback, &gatt_write_callback_data_);
     }
   }
 
-  void GattcCallback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-    log::debug("event: {}", gatt_client_event_text(event));
-    switch (event) {
-      case BTA_GATTC_OPEN_EVT: {
-        OnGattConnected(p_data->open);
-      } break;
-      case BTA_GATTC_CLOSE_EVT: {
-        OnGattDisconnected(p_data->close);
-        break;
-      }
-      case BTA_GATTC_SEARCH_CMPL_EVT: {
-        OnGattServiceSearchComplete(p_data->search_cmpl);
-      } break;
-      case BTA_GATTC_CFG_MTU_EVT: {
-        OnGattConfigMtu(p_data->cfg_mtu);
-      } break;
-      case BTA_GATTC_NOTIF_EVT: {
-        OnGattNotification(p_data->notify);
-      } break;
-      case BTA_GATTC_CONN_UPDATE_EVT: {
-        OnConnUpdated(p_data->conn_update);
-      } break;
-      default:
-        log::warn("Unhandled event: {}", gatt_client_event_text(event));
-    }
-  }
-
-  void OnConnUpdated(const tBTA_GATTC_CONN_UPDATE& evt) const {
-    auto tracker = FindTrackerByHandle(evt.conn_id);
+  void OnConnUpdated(tCONN_ID conn_id, uint16_t interval) const {
+    auto tracker = FindTrackerByHandle(conn_id);
     if (tracker == nullptr) {
       log::debug("no ongoing measurement, skip");
       return;
     }
-    if (tracker->conn_interval_ != evt.interval) {
-      tracker->conn_interval_ = evt.interval;
-      log::info("conn interval is updated as {}", evt.interval);
+    if (tracker->conn_interval_ != interval) {
+      tracker->conn_interval_ = interval;
+      log::info("conn interval is updated as {}", interval);
       callbacks_->OnConnIntervalUpdated(tracker->address_for_cs_, tracker->conn_interval_);
     } else {
       log::debug("conn interval was not updated");
     }
   }
 
-  void OnGattConnected(const tBTA_GATTC_OPEN& evt) {
-    log::info("{}, conn_id=0x{:04x}, transport:{}, status:{}", evt.remote_bda, evt.conn_id,
-              bt_transport_text(evt.transport), gatt_status_text(evt.status));
+  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, const RawAddress& remote_bda,
+                       tBT_TRANSPORT transport) {
+    log::info("{}, conn_id=0x{:04x}, transport:{}, status:{}", remote_bda, conn_id,
+              bt_transport_text(transport), gatt_status_text(status));
 
-    if (evt.transport != BT_TRANSPORT_LE) {
-      log::warn("Only LE connection is allowed (transport {})", bt_transport_text(evt.transport));
-      BTA_GATTC_Close(evt.conn_id);
+    if (transport != BT_TRANSPORT_LE) {
+      log::warn("Only LE connection is allowed (transport {})", bt_transport_text(transport));
+      BTA_GATTC_Close(conn_id);
       return;
     }
 
-    auto tracker = FindTrackerByAddress(evt.remote_bda);
+    auto tracker = FindTrackerByAddress(remote_bda);
     if (tracker == nullptr) {
-      log::warn("Skipping unknown device, address: {}", evt.remote_bda);
-      BTA_GATTC_Close(evt.conn_id);
+      log::warn("Skipping unknown device, address: {}", remote_bda);
+      BTA_GATTC_Close(conn_id);
       return;
     }
 
-    if (evt.status != GATT_SUCCESS) {
-      log::error("Failed to connect to server device {}", evt.remote_bda);
+    if (status != GATT_SUCCESS) {
+      log::error("Failed to connect to server device {}", remote_bda);
       callbacks_->OnDisconnected(tracker->address_for_cs_,
                                  RasDisconnectReason::SERVER_NOT_AVAILABLE);
       return;
     }
-    tracker->conn_id_ = evt.conn_id;
+    tracker->conn_id_ = conn_id;
     tracker->is_connected_ = true;
     tracker->conn_interval_ =
             bluetooth::stack::l2cap::get_interface().L2CA_GetBleConnInterval(tracker->address_);
     log::debug("The initial conn interval {}", tracker->conn_interval_);
     log::info("Search service");
-    BTA_GATTC_ServiceSearchRequest(tracker->conn_id_, kRangingService);
+    BTA_GATTC_ServiceSearchRequest(tracker->conn_id_);
   }
 
-  void OnGattDisconnected(const tBTA_GATTC_CLOSE& evt) {
-    log::info("{}, conn_id=0x{:04x}, status:{}, reason:{}", evt.remote_bda, evt.conn_id,
-              gatt_status_text(evt.status), gatt_disconnection_reason_text(evt.reason));
+  void OnGattDisconnected(tCONN_ID conn_id, const RawAddress& remote_bda, tGATT_STATUS status,
+                          tGATT_DISCONN_REASON reason) {
+    log::info("{}, conn_id=0x{:04x}, status:{}, reason:{}", remote_bda, conn_id,
+              gatt_status_text(status), gatt_disconnection_reason_text(reason));
 
-    auto tracker = FindTrackerByAddress(evt.remote_bda);
+    auto tracker = FindTrackerByAddress(remote_bda);
     if (tracker == nullptr) {
-      log::warn("Skipping unknown device, address: {}", evt.remote_bda);
-      BTA_GATTC_Close(evt.conn_id);
+      log::warn("Skipping unknown device, address: {}", remote_bda);
+      BTA_GATTC_Close(conn_id);
       return;
     }
     callbacks_->OnDisconnected(tracker->address_for_cs_, RasDisconnectReason::GATT_DISCONNECT);
     trackers_.remove(tracker);
   }
 
-  void OnGattServiceSearchComplete(const tBTA_GATTC_SEARCH_CMPL& evt) {
-    auto tracker = FindTrackerByHandle(evt.conn_id);
+  void OnGattServiceSearchComplete(tCONN_ID conn_id) {
+    auto tracker = FindTrackerByHandle(conn_id);
     if (tracker == nullptr) {
-      log::warn("Can't find tracker for conn_id:{}", evt.conn_id);
+      log::warn("Can't find tracker for conn_id:{}", conn_id);
       return;
     }
 
     // Get Ranging Service
     bool service_found = false;
-    const std::list<gatt::Service>* all_services = BTA_GATTC_GetServices(evt.conn_id);
-    for (const auto& service : *all_services) {
-      if (service.uuid == kRangingService) {
-        tracker->service_ = &service;
-        service_found = true;
-        break;
+    const std::list<gatt::Service>* all_services = BTA_GATTC_GetServices(conn_id);
+    if (all_services != nullptr) {
+      for (const auto& service : *all_services) {
+        if (service.uuid == kRangingService) {
+          tracker->service_ = service;
+          service_found = true;
+          break;
+        }
       }
+    } else {
+      log::warn("No GATT services found for conn_id: {}", conn_id);
     }
     // config mtu anyway, if it had been configured by others, it can get the current mtu.
     log::info("config the MTU size as RAP minimum value {}", kMinimumRasMtu);
-    BTA_GATTC_ConfigureMTU(evt.conn_id, kMinimumRasMtu);
+    BTA_GATTC_ConfigureMTU(conn_id, kMinimumRasMtu);
 
     if (tracker->service_search_complete_) {
       log::info("Service search already completed, ignore");
@@ -369,7 +342,7 @@ public:
         auto characteristic = tracker->FindCharacteristicByUuid(
                 vendor_specific_characteristic.characteristicUuid_);
         BTA_GATTC_ReadCharacteristic(
-                tracker->conn_id_, characteristic->value_handle, GATT_AUTH_REQ_NO_MITM,
+                tracker->conn_id_, characteristic->value_handle, tGATT_AUTH_REQ::NO_MITM,
                 [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                    uint8_t* value, void* data) {
                   instance->OnReadCharacteristicCallback(conn_id, status, handle, len, value, data);
@@ -387,7 +360,7 @@ public:
         return;
       }
       BTA_GATTC_ReadCharacteristic(
-              tracker->conn_id_, characteristic->value_handle, GATT_AUTH_REQ_NO_MITM,
+              tracker->conn_id_, characteristic->value_handle, tGATT_AUTH_REQ::NO_MITM,
               [](uint16_t conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                  uint8_t* value, void* data) {
                 instance->OnReadCharacteristicCallback(conn_id, status, handle, len, value, data);
@@ -400,17 +373,13 @@ public:
     }
   }
 
-  void OnGattConfigMtu(const tBTA_GATTC_CFG_MTU& evt) {
-    if (evt.status != GATT_SUCCESS) {
-      log::warn("Failed to config the MTU size:{}", evt.mtu);
-      return;
-    }
+  void OnGattConfigMtu(tCONN_ID conn_id, uint16_t mtu) {
     // the MTU is always 517 since android 14
-    log::info("conn_id=0x{:04x}, status:{}, mtu:{}", evt.conn_id, evt.status, evt.mtu);
-    auto tracker = FindTrackerByHandle(evt.conn_id);
+    log::info("conn_id=0x{:04x}, status:0, mtu:{}", conn_id, mtu);
+    auto tracker = FindTrackerByHandle(conn_id);
     if (tracker != nullptr) {
-      tracker->mtu = evt.mtu;
-      callbacks_->OnMtuChangedFromClient(tracker->address_for_cs_, evt.mtu);
+      tracker->mtu = mtu;
+      callbacks_->OnMtuChangedFromClient(tracker->address_for_cs_, mtu);
     }
   }
 
@@ -436,81 +405,96 @@ public:
     return true;
   }
 
-  void OnGattNotification(const tBTA_GATTC_NOTIFY& evt) {
-    auto tracker = FindTrackerByHandle(evt.conn_id);
+  void OnGattNotification(tCONN_ID conn_id, uint16_t handle, uint16_t len, const uint8_t* value) {
+    auto tracker = FindTrackerByHandle(conn_id);
     if (tracker == nullptr) {
-      log::warn("Can't find tracker for conn_id:{}", evt.conn_id);
+      log::warn("Can't find tracker for conn_id:{}", conn_id);
       return;
     }
-    auto characteristic = tracker->FindCharacteristicByHandle(evt.handle);
+    // Handle race condition where notification arrives before
+    // service discovery is complete.
+    if (tracker->service_.uuid != kRangingService) {
+      log::warn("Notification received before service discovery, ignoring. handle:{}", handle);
+      return;
+    }
+    auto characteristic = tracker->FindCharacteristicByHandle(handle);
     if (characteristic == nullptr) {
-      log::warn("Can't find characteristic for handle:{}", evt.handle);
+      log::warn("Can't find characteristic for handle:{}", handle);
       return;
     }
 
     uint16_t uuid_16bit = characteristic->uuid.As16Bit();
-    log::debug("Handle uuid 0x{:04x}, {}, size {}", uuid_16bit, getUuidName(characteristic->uuid),
-               evt.len);
+    log::verbose("Handle uuid 0x{:04x}, {}, size {}", uuid_16bit, getUuidName(characteristic->uuid),
+                 len);
 
     switch (uuid_16bit) {
       case kRasRealTimeRangingDataCharacteristic16bit:
       case kRasOnDemandDataCharacteristic16bit: {
-        OnRemoteData(evt, tracker);
-        break;
-      }
+        OnRemoteData(len, value, tracker);
+      } break;
       case kRasControlPointCharacteristic16bit: {
-        OnControlPointEvent(evt, tracker);
+        OnControlPointEvent(len, value, tracker);
       } break;
       case kRasRangingDataReadyCharacteristic16bit: {
-        OnRangingDataReady(evt, tracker);
+        OnRangingDataReady(len, value, tracker);
       } break;
       default:
         log::warn("Unexpected UUID");
     }
   }
 
-  void OnRemoteData(const tBTA_GATTC_NOTIFY& evt, std::shared_ptr<RasTracker> tracker) {
+  void OnRemoteData(uint16_t len, const uint8_t* value, std::shared_ptr<RasTracker> tracker) {
     std::vector<uint8_t> data;
-    data.resize(evt.len);
-    std::copy(evt.value, evt.value + evt.len, data.begin());
+    data.resize(len);
+    std::copy(value, value + len, data.begin());
     bool is_last = (data[0] >> 1 & 0x01);
-    alarm_cancel(tracker->ranging_data_timeout_timer_);
+    CancelRangingTimer(tracker);
     if (!is_last) {
       SetTimeOutAlarm(tracker, kFollowingSegmentTimeoutMs, TimeoutType::FOLLOWING_SEGMENT);
     }
     callbacks_->OnRemoteData(tracker->address_for_cs_, data);
   }
 
-  void OnControlPointEvent(const tBTA_GATTC_NOTIFY& evt, std::shared_ptr<RasTracker> tracker) {
-    switch (evt.value[0]) {
+  void OnControlPointEvent(uint16_t len, const uint8_t* value,
+                           std::shared_ptr<RasTracker> tracker) {
+    if (len < 1) {
+      return;
+    }
+    switch (value[0]) {
       case (uint8_t)EventCode::COMPLETE_RANGING_DATA_RESPONSE: {
-        uint16_t ranging_counter = evt.value[1];
-        ranging_counter |= (evt.value[2] << 8);
+        if (len < 3) {
+          return;
+        }
+        uint16_t ranging_counter = value[1];
+        ranging_counter |= (value[2] << 8);
         log::debug("Received complete ranging data response, ranging_counter: {}", ranging_counter);
         AckRangingData(ranging_counter, tracker);
       } break;
       case (uint8_t)EventCode::RESPONSE_CODE: {
+        if (len < 2) {
+          return;
+        }
         tracker->handling_on_demand_data_ = false;
-        log::debug("Received response code 0x{:02x}", evt.value[1]);
+        log::debug("Received response code 0x{:02x}", value[1]);
       } break;
       default:
-        log::warn("Unexpected event code 0x{:02x}", evt.value[0]);
+        log::warn("Unexpected event code 0x{:02x}", value[0]);
     }
   }
 
-  void OnRangingDataReady(const tBTA_GATTC_NOTIFY& evt, std::shared_ptr<RasTracker> tracker) {
-    if (evt.len != kRingingCounterSize) {
+  void OnRangingDataReady(uint16_t len, const uint8_t* value, std::shared_ptr<RasTracker> tracker) {
+    if (len != kRingingCounterSize) {
       log::error("Invalid len for ranging data ready");
       return;
     }
-    uint16_t ranging_counter = evt.value[0];
-    ranging_counter |= (evt.value[1] << 8);
+    uint16_t ranging_counter = value[0];
+    ranging_counter |= (value[1] << 8);
     log::debug("ranging_counter: {}", ranging_counter);
 
     // Send get ranging data command
     tracker->latest_ranging_counter_ = ranging_counter;
     if (tracker->timeout_type_ == TimeoutType::RANGING_DATA_READY) {
-      alarm_cancel(tracker->ranging_data_timeout_timer_);
+      CancelRangingTimer(tracker);
     }
     GetRangingData(ranging_counter, tracker);
   }
@@ -534,7 +518,7 @@ public:
     value[1] = (uint8_t)(ranging_counter & 0xFF);
     value[2] = (uint8_t)((ranging_counter >> 8) & 0xFF);
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, GATT_AUTH_REQ_NO_MITM, GattWriteCallback, nullptr);
+                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
     SetTimeOutAlarm(tracker, kFirstSegmentRangingDataTimeoutMs, TimeoutType::FIRST_SEGMENT);
   }
 
@@ -551,7 +535,7 @@ public:
     value[1] = (uint8_t)(ranging_counter & 0xFF);
     value[2] = (uint8_t)((ranging_counter >> 8) & 0xFF);
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, GATT_AUTH_REQ_NO_MITM, GattWriteCallback, nullptr);
+                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
     if (ranging_counter != tracker->latest_ranging_counter_) {
       GetRangingData(tracker->latest_ranging_counter_, tracker);
     }
@@ -567,7 +551,7 @@ public:
     tracker->handling_on_demand_data_ = false;
     std::vector<uint8_t> value{static_cast<uint8_t>(Opcode::ABORT_OPERATION)};
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, GATT_AUTH_REQ_NO_MITM, GattWriteCallback, nullptr);
+                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
   }
 
   void GattWriteCallbackForVendorSpecificData(tCONN_ID conn_id, tGATT_STATUS status,
@@ -582,18 +566,14 @@ public:
         if (status == GATT_SUCCESS) {
           tracker->write_reply_success_counter_++;
         } else {
-          log::error(
-                  "Fail to write vendor specific reply conn_id {}, status {}, "
-                  "handle {}",
-                  conn_id, gatt_status_text(status), handle);
+          log::error("Fail to write vendor specific reply conn_id {}, status {}, handle {}",
+                     conn_id, gatt_status_text(status), handle);
         }
         // All reply complete
         if (tracker->write_reply_counter_ == tracker->vendor_specific_characteristics_.size()) {
-          log::info(
-                  "All vendor specific reply write complete, size {} "
-                  "successCounter {}",
-                  tracker->vendor_specific_characteristics_.size(),
-                  tracker->write_reply_success_counter_);
+          log::info("All vendor specific reply write complete, size {} successCounter {}",
+                    tracker->vendor_specific_characteristics_.size(),
+                    tracker->write_reply_success_counter_);
           bool success = tracker->write_reply_success_counter_ ==
                          tracker->vendor_specific_characteristics_.size();
           tracker->write_reply_counter_ = 0;
@@ -656,7 +636,7 @@ public:
       return false;
     }
 
-    tGATT_STATUS register_status = BTA_GATTC_RegisterForNotifications(gatt_if_, tracker->address_,
+    tGATT_STATUS register_status = BTA_GATTC_RegisterForNotifications(app_id_, tracker->address_,
                                                                       characteristic->value_handle);
     if (register_status != GATT_SUCCESS) {
       log::error("Fail to register, {}", gatt_status_text(register_status));
@@ -672,7 +652,7 @@ public:
       UINT16_TO_STREAM(value_ptr, GATT_CHAR_CLIENT_CONFIG_INDICTION);
     }
     BTA_GATTC_WriteCharDescr(
-            tracker->conn_id_, ccc_handle, value, GATT_AUTH_REQ_NONE,
+            tracker->conn_id_, ccc_handle, value, tGATT_AUTH_REQ::NONE,
             [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                const uint8_t* value, void* data) {
               if (instance) {
@@ -696,7 +676,7 @@ public:
     }
 
     tGATT_STATUS register_status = BTA_GATTC_DeregisterForNotifications(
-            gatt_if_, tracker->address_, characteristic->value_handle);
+            app_id_, tracker->address_, characteristic->value_handle);
     if (register_status != GATT_SUCCESS) {
       log::error("Fail to deregister, {}", gatt_status_text(register_status));
       return;
@@ -705,7 +685,7 @@ public:
 
     std::vector<uint8_t> ccc_none(2, 0);
     BTA_GATTC_WriteCharDescr(
-            tracker->conn_id_, ccc_handle, ccc_none, GATT_AUTH_REQ_NONE,
+            tracker->conn_id_, ccc_handle, ccc_none, tGATT_AUTH_REQ::NONE,
             [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                const uint8_t* value, void* data) {
               if (instance) {
@@ -722,15 +702,12 @@ public:
 
   void ListCharacteristic(std::shared_ptr<RasTracker> tracker) {
     tracker->vendor_specific_characteristics_.clear();
-    for (auto& characteristic : tracker->service_->characteristics) {
+    for (auto& characteristic : tracker->service_.characteristics) {
       bool vendor_specific = !IsRangingServiceCharacteristic(characteristic.uuid);
-      log::info(
-              "{}Characteristic uuid:0x{:04x}, handle:0x{:04x}, "
-              "properties:0x{:02x}, "
-              "{}",
-              vendor_specific ? "Vendor Specific " : "", characteristic.uuid.As16Bit(),
-              characteristic.value_handle, characteristic.properties,
-              getUuidName(characteristic.uuid));
+      log::info("{}Characteristic uuid:0x{:04x}, handle:0x{:04x}, properties:0x{:02x}, {}",
+                vendor_specific ? "Vendor Specific " : "", characteristic.uuid.As16Bit(),
+                characteristic.value_handle, characteristic.properties,
+                getUuidName(characteristic.uuid));
       if (vendor_specific) {
         VendorSpecificCharacteristic vendor_specific_characteristic;
         vendor_specific_characteristic.characteristicUuid_ = characteristic.uuid;
@@ -813,8 +790,8 @@ public:
         return;
       }
       uint16_t first_segment_timeout_ms = kFirstSegmentRangingDataTimeoutMs;
-      tBTM_SEC_DEV_REC* p_dev_rec = btm_find_dev(tracker->address_);
-      if (p_dev_rec && (p_dev_rec->conn_params.peripheral_latency >= 2)) {
+      const BtmDevice* p_device = btm_find_dev(tracker->address_);
+      if (p_device && (p_device->ppcp.peripheral_latency >= 2)) {
         first_segment_timeout_ms = kLowPowerFirstSegmentRangingDataTimeoutMs;
       }
       SetTimeOutAlarm(tracker, first_segment_timeout_ms, TimeoutType::FIRST_SEGMENT);
@@ -866,6 +843,15 @@ public:
         }
       }
     }
+  }
+
+  void CancelRangingTimer(std::shared_ptr<RasTracker> tracker) {
+    if (tracker->ranging_data_timeout_timer_ != nullptr) {
+      alarm_cancel(tracker->ranging_data_timeout_timer_);
+      alarm_free(tracker->ranging_data_timeout_timer_);
+      tracker->ranging_data_timeout_timer_ = nullptr;
+    }
+    tracker->timeout_type_ = TimeoutType::TIMEOUT_NONE;
   }
 
   std::string GetFeaturesString(uint32_t value) {
@@ -922,17 +908,16 @@ public:
   void SetTimeOutAlarm(std::shared_ptr<RasTracker> tracker, uint16_t interval_ms,
                        TimeoutType timeout_type) {
     if (tracker->ranging_type_ == RangingType::REAL_TIME) {
-      if (com::android::bluetooth::flags::channel_sounding_offload() &&
-          is_ranging_hardware_offload_enabled_) {
-        log::info(
-                "Channel sounding offload is enabled and ranging type is "
-                "REAL_TIME, not setting timeout alarm for tracker address {}.",
-                tracker->address_for_cs_);
+      if (is_ranging_hardware_offload_enabled_) {
+        log::info("Ranging type is REAL_TIME, not setting timeout alarm for tracker address {}.",
+                  tracker->address_for_cs_);
         return;
       }
     }
-    log::debug("ranging_type_: {}, timeout_type: {}", (uint8_t)tracker->ranging_type_,
-               (uint8_t)timeout_type);
+    log::verbose("ranging_type_: {}, timeout_type: {}", (uint8_t)tracker->ranging_type_,
+                 (uint8_t)timeout_type);
+    // Clean up any previous timer first
+    CancelRangingTimer(tracker);
     tracker->timeout_type_ = timeout_type;
     tracker->ranging_data_timeout_timer_ = alarm_new("Ranging Data Timeout");
     alarm_set_on_mloop(
@@ -978,13 +963,57 @@ public:
   }
 
 private:
-  uint16_t gatt_if_;
+  uint16_t app_id_;
   std::list<std::shared_ptr<RasTracker>> trackers_;
   bluetooth::ras::RasClientCallbacks* callbacks_;
   std::unordered_map<RawAddress, CachedRasData> cached_data_;
   GattReadCallbackData gatt_read_callback_data_{true};
   GattWriteCallbackData gatt_write_callback_data_{CallbackDataType::VENDOR_SPECIFIC_REPLY};
   bool is_ranging_hardware_offload_enabled_{false};
+};
+
+const tBTA_GATTC_CBACK ras_gattc_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId /*app_id*/,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t /*mtu*/) {
+                  if (instance) {
+                    instance->OnGattConnected(conn_id, status, remote_bda, transport);
+                  }
+                },
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId /*app_id*/,
+                   const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                   tGATT_DISCONN_REASON reason) {
+                  if (instance) {
+                    instance->OnGattDisconnected(conn_id, remote_bda, status, reason);
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/) {
+                  if (instance) {
+                    instance->OnGattServiceSearchComplete(conn_id);
+                  }
+                },
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
+                   uint16_t len, const uint8_t* value, bool /*is_notify*/, uint16_t /*cid*/) {
+                  if (instance) {
+                    instance->OnGattNotification(conn_id, handle, len, value);
+                  }
+                },
+        .p_cfg_mtu_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnGattConfigMtu(conn_id, mtu);
+                  }
+                },
+        .p_conn_update_cb =
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint16_t interval, uint16_t /*latency*/,
+                   uint16_t /*timeout*/, tGATT_STATUS /*status*/) {
+                  if (instance) {
+                    instance->OnConnUpdated(conn_id, interval);
+                  }
+                },
 };
 
 }  // namespace

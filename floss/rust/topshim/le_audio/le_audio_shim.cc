@@ -16,13 +16,14 @@
 
 #include "topshim/le_audio/le_audio_shim.h"
 
+#include <audio_hal_interface/le_audio_software_host.h>
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
+#include <bta/le_audio/le_audio_types.h>
 #include <hardware/bluetooth.h>
 
 #include <vector>
 
-#include "bta/le_audio/le_audio_types.h"
 #include "src/profiles/le_audio.rs.h"
 
 namespace rusty = ::bluetooth::topshim::rust;
@@ -33,39 +34,6 @@ namespace rust {
 namespace internal {
 
 static LeAudioClientIntf* g_lea_client_if;
-
-static uint8_t from_rust_btle_audio_direction(BtLeAudioDirection direction) {
-  switch (direction) {
-    case BtLeAudioDirection::Sink:
-      return le_audio::types::kLeAudioDirectionSink;
-    case BtLeAudioDirection::Source:
-      return le_audio::types::kLeAudioDirectionSource;
-    case BtLeAudioDirection::Both:
-      return le_audio::types::kLeAudioDirectionBoth;
-    default:
-      log::assert_that(false, "Unhandled enum value from C++");
-  }
-  return 0;
-}
-
-static le_audio::btle_audio_codec_config_t from_rust_btle_audio_codec_config(
-        BtLeAudioCodecConfig codec_config) {
-  switch (codec_config.codec_type) {
-    case static_cast<int>(BtLeAudioCodecIndex::SrcLc3):
-      return le_audio::btle_audio_codec_config_t{
-              .codec_type = le_audio::btle_audio_codec_index_t::LE_AUDIO_CODEC_INDEX_SOURCE_LC3};
-    case static_cast<int>(BtLeAudioCodecIndex::SrcOpus):
-      return le_audio::btle_audio_codec_config_t{
-              .codec_type = le_audio::btle_audio_codec_index_t::LE_AUDIO_CODEC_INDEX_SOURCE_OPUS};
-    case static_cast<int>(BtLeAudioCodecIndex::SrcOpusHiRes):
-      return le_audio::btle_audio_codec_config_t{
-              .codec_type =
-                      le_audio::btle_audio_codec_index_t::LE_AUDIO_CODEC_INDEX_SOURCE_OPUS_HI_RES};
-    default:
-      log::assert_that(false, "Unhandled enum value from C++");
-  }
-  return le_audio::btle_audio_codec_config_t{};
-}
 
 static BtLeAudioCodecConfig to_rust_btle_audio_codec_config(
         le_audio::btle_audio_codec_config_t codec_config) {
@@ -145,7 +113,7 @@ static BtLeAudioUnicastMonitorModeStatus to_rust_btle_audio_unicast_monitor_mode
       return BtLeAudioUnicastMonitorModeStatus::StreamingRequested;
     case le_audio::UnicastMonitorModeStatus::STREAMING:
       return BtLeAudioUnicastMonitorModeStatus::Streaming;
-    case le_audio::UnicastMonitorModeStatus::STREAMING_SUSPENDED:
+    case le_audio::UnicastMonitorModeStatus::SUSPENDED:
       return BtLeAudioUnicastMonitorModeStatus::StreamingSuspended;
     default:
       log::assert_that(false, "Unhandled enum value from C++");
@@ -383,52 +351,17 @@ void LeAudioClientIntf::cleanup() { return intf_->Cleanup(); }
 
 void LeAudioClientIntf::remove_device(RawAddress addr) { return intf_->RemoveDevice(addr); }
 
-void LeAudioClientIntf::group_add_node(int group_id, RawAddress addr) {
-  return intf_->GroupAddNode(group_id, addr);
-}
-
-void LeAudioClientIntf::group_remove_node(int group_id, RawAddress addr) {
-  return intf_->GroupRemoveNode(group_id, addr);
-}
-
 void LeAudioClientIntf::group_set_active(int group_id) { return intf_->GroupSetActive(group_id); }
 
-void LeAudioClientIntf::set_codec_config_preference(int group_id,
-                                                    BtLeAudioCodecConfig input_codec_config,
-                                                    BtLeAudioCodecConfig output_codec_config) {
-  return intf_->SetCodecConfigPreference(
-          group_id, internal::from_rust_btle_audio_codec_config(input_codec_config),
-          internal::from_rust_btle_audio_codec_config(output_codec_config));
-}
-
-void LeAudioClientIntf::set_ccid_information(int ccid, int context_type) {
-  return intf_->SetCcidInformation(ccid, context_type);
-}
-
-void LeAudioClientIntf::set_in_call(bool in_call) { return intf_->SetInCall(in_call); }
-
-void LeAudioClientIntf::send_audio_profile_preferences(int group_id,
-                                                       bool is_output_preference_le_audio,
-                                                       bool is_duplex_preference_le_audio) {
-  return intf_->SendAudioProfilePreferences(group_id, is_output_preference_le_audio,
-                                            is_duplex_preference_le_audio);
-}
-
-void LeAudioClientIntf::set_unicast_monitor_mode(BtLeAudioDirection direction, bool enable) {
-  return intf_->SetUnicastMonitorMode(internal::from_rust_btle_audio_direction(direction), enable);
-}
-
-std::unique_ptr<LeAudioClientIntf> GetLeAudioClientProfile(const unsigned char* btif) {
+std::unique_ptr<LeAudioClientIntf> GetLeAudioClientProfile(const BtIntf& intf) {
   if (internal::g_lea_client_if) {
     std::abort();
   }
 
-  const bt_interface_t* btif_ = reinterpret_cast<const bt_interface_t*>(btif);
-
   auto lea_client_if =
           std::make_unique<LeAudioClientIntf>(const_cast<le_audio::LeAudioClientInterface*>(
                   reinterpret_cast<const le_audio::LeAudioClientInterface*>(
-                          btif_->get_profile_interface("le_audio"))));
+                          intf.get_profile_interface(BT_PROFILE_LE_AUDIO_ID))));
 
   internal::g_lea_client_if = lea_client_if.get();
 

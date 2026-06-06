@@ -16,8 +16,6 @@
 
 package com.android.bluetooth.avrcpcontroller;
 
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
 import static java.util.Objects.requireNonNull;
@@ -27,32 +25,33 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.content.Intent;
-import android.media.AudioManager;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.SystemProperties;
 import android.support.v4.media.MediaBrowserCompat.MediaItem;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothPrefs;
-import com.android.bluetooth.R;
-import com.android.bluetooth.Utils;
-import com.android.bluetooth.a2dpsink.A2dpSinkService;
-import com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService.BrowseResult;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.avrcpcontroller.AvrcpControllerNativeInterface.RemoteFeatures;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ConnectableProfile;
-import com.android.bluetooth.btservice.ProfileService;
 import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService;
+import com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService.BrowseResult;
+import com.android.bluetooth.media_audio.sink.MediaAudioServer;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Provides Bluetooth AVRCP Controller profile, as a service in the Bluetooth application. */
-public class AvrcpControllerService extends ConnectableProfile {
+public class AvrcpControllerService extends ProfileService {
     private static final String TAG = AvrcpControllerService.class.getSimpleName();
 
     static final int MAXIMUM_CONNECTED_DEVICES = 5;
@@ -98,10 +97,12 @@ public class AvrcpControllerService extends ConnectableProfile {
     public static final int DEVICE_STATE_INACTIVE = 0;
     public static final int DEVICE_STATE_ACTIVE = 1;
 
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    private static AvrcpControllerService sService;
+    private static final String COVERT_ART_ENABLED_PROPERTY =
+            "bluetooth.avrcp.controller.coverart.enabled";
 
     private final Object mActiveDeviceLock = new Object();
+
+    private MediaAudioServer mMediaAudioServer;
 
     private final AvrcpControllerNativeInterface mNativeInterface;
     private final AvrcpCoverArtManager mCoverArtManager;
@@ -115,27 +116,12 @@ public class AvrcpControllerService extends ConnectableProfile {
 
     private BluetoothDevice mActiveDevice = null;
 
-    private class ImageDownloadCallback implements AvrcpCoverArtManager.Callback {
-        @Override
-        public void onImageDownloadComplete(
-                BluetoothDevice device, AvrcpCoverArtManager.DownloadEvent event) {
-            Log.d(
-                    TAG,
-                    "Image downloaded [device: "
-                            + device
-                            + ", uuid: "
-                            + event.uuid()
-                            + ", uri: "
-                            + event.uri());
-            AvrcpControllerStateMachine stateMachine = getStateMachine(device);
-            if (stateMachine == null) {
-                Log.e(TAG, "No state machine found for device " + device);
-                mCoverArtManager.removeImage(device, event.uuid());
-                return;
-            }
-            stateMachine.sendMessage(
-                    AvrcpControllerStateMachine.MESSAGE_PROCESS_IMAGE_DOWNLOADED, event);
-        }
+    // ---------------------------------------------------------------------------------------------
+    // Lifecycle
+    // ---------------------------------------------------------------------------------------------
+
+    public static boolean isEnabled() {
+        return BluetoothProperties.isProfileAvrcpControllerEnabled().orElse(false);
     }
 
     public AvrcpControllerService(AdapterService adapterService) {
@@ -145,33 +131,34 @@ public class AvrcpControllerService extends ConnectableProfile {
     @VisibleForTesting
     public AvrcpControllerService(
             AdapterService adapterService, AvrcpControllerNativeInterface nativeInterface) {
-        super(BluetoothProfile.AVRCP_CONTROLLER, requireNonNull(adapterService));
+        super(BluetoothProfile.AVRCP_CONTROLLER, adapterService);
+
+        if (Flags.mediaAudioServer()) {
+            mMediaAudioServer = requireNonNull(adapterService.getMediaAudioServer().orElse(null));
+        }
+
         mNativeInterface =
                 requireNonNullElseGet(
                         nativeInterface,
-                        () -> new AvrcpControllerNativeInterface(mAdapterService, this));
+                        () -> new AvrcpControllerNativeInterface(getAdapterService(), this));
         mNativeInterface.init();
 
         setComponentAvailable(ON_ERROR_SETTINGS_ACTIVITY, true);
-        mCoverArtEnabled = getResources().getBoolean(R.bool.avrcp_controller_enable_cover_art);
+        mCoverArtEnabled = SystemProperties.getBoolean(COVERT_ART_ENABLED_PROPERTY, true);
         if (mCoverArtEnabled) {
             setComponentAvailable(COVER_ART_PROVIDER, true);
             mCoverArtManager =
-                    new AvrcpCoverArtManager(mAdapterService, this, new ImageDownloadCallback());
+                    new AvrcpCoverArtManager(
+                            getAdapterService(), this, new ImageDownloadCallback());
         } else {
             mCoverArtManager = null;
         }
 
-        mBrowseTree = new BrowseTree(mAdapterService, null);
-        setAvrcpControllerService(this);
+        mBrowseTree = new BrowseTree(getAdapterService(), null);
 
         // Start the media browser service.
         Intent startIntent = new Intent(this, BluetoothMediaBrowserService.class);
         startService(startIntent);
-    }
-
-    public static boolean isEnabled() {
-        return BluetoothProperties.isProfileAvrcpControllerEnabled().orElse(false);
     }
 
     @Override
@@ -186,7 +173,6 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
         mDeviceStateMap.clear();
 
-        setAvrcpControllerService(null);
         if (mCoverArtManager != null) {
             mCoverArtManager.cleanup();
             setComponentAvailable(COVER_ART_PROVIDER, false);
@@ -195,24 +181,73 @@ public class AvrcpControllerService extends ConnectableProfile {
         mNativeInterface.cleanup();
     }
 
-    BrowseTree getBrowseTree() {
-        return mBrowseTree;
+    // ---------------------------------------------------------------------------------------------
+    // State Machine Management
+    // ---------------------------------------------------------------------------------------------
+
+    protected AvrcpControllerStateMachine getStateMachine(BluetoothDevice device) {
+        if (device == null) {
+            return null;
+        }
+        return mDeviceStateMap.get(device);
     }
 
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized AvrcpControllerService getAvrcpControllerService() {
-        return sService;
+    protected AvrcpControllerStateMachine getOrCreateStateMachine(BluetoothDevice device) {
+        HandlerThread thread = new HandlerThread("AvrcpControllerStateMachine");
+        thread.start();
+        Looper looper = thread.getLooper();
+
+        AvrcpControllerStateMachine newStateMachine =
+                new AvrcpControllerStateMachine(
+                        getAdapterService(),
+                        this,
+                        mMediaAudioServer,
+                        device,
+                        mNativeInterface,
+                        looper);
+        AvrcpControllerStateMachine existingStateMachine =
+                mDeviceStateMap.putIfAbsent(device, newStateMachine);
+        // Given null is not a valid value in our map, ConcurrentHashMap will return null if the
+        // key was absent and our new value was added. We should then start and return it. Else
+        // we quit the new one so we don't leak a thread
+        if (existingStateMachine == null) {
+            newStateMachine.start();
+            return newStateMachine;
+        } else {
+            // If you try to quit a StateMachine that hasn't been constructed yet, the StateMachine
+            // spits out an NPE trying to read a state stack array that only gets made on start().
+            // We can just quit the thread made explicitly
+            newStateMachine.getHandler().getLooper().quit();
+        }
+        return existingStateMachine;
     }
 
-    /** Testing API to inject a mock AvrcpControllerService */
-    @VisibleForTesting
-    @Deprecated // TODO(b/422543753) Delete on flag cleanup
-    public static synchronized void setAvrcpControllerService(AvrcpControllerService service) {
-        sService = service;
+    /** Remove state machine from device map once it is no longer needed. */
+    void removeStateMachine(AvrcpControllerStateMachine stateMachine) {
+        if (stateMachine == null) {
+            return;
+        }
+        BluetoothDevice device = stateMachine.getDevice();
+        synchronized (mActiveDeviceLock) {
+            if (device.equals(getActiveDevice())) {
+                setActiveDevice(null);
+            }
+        }
+        mDeviceStateMap.remove(stateMachine.getDevice());
+        stateMachine.quitNow();
     }
+
+    // ---------------------------------------------------------------------------------------------
+    // Active Device Management
+    // ---------------------------------------------------------------------------------------------
 
     /** Get the current active device */
     public BluetoothDevice getActiveDevice() {
+        if (Flags.mediaAudioServer()) {
+            Log.d(TAG, "getActiveDevice(): Not available");
+            return null;
+        }
+
         synchronized (mActiveDeviceLock) {
             return mActiveDevice;
         }
@@ -222,13 +257,14 @@ public class AvrcpControllerService extends ConnectableProfile {
     @VisibleForTesting
     boolean setActiveDevice(BluetoothDevice device) {
         Log.d(TAG, "setActiveDevice(device=" + device + ")");
-        final Optional<A2dpSinkService> a2dpSinkService;
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            a2dpSinkService = mAdapterService.getA2dpSinkService();
-        } else {
-            a2dpSinkService = Optional.ofNullable(A2dpSinkService.getA2dpSinkService());
+
+        if (Flags.mediaAudioServer()) {
+            Log.d(TAG, "setActiveDevice(device=" + device + "): Not available");
+            return false;
         }
-        if (a2dpSinkService.isEmpty()) {
+
+        final var a2dpSink = getAdapterService().getA2dpSinkService();
+        if (a2dpSink.isEmpty()) {
             Log.w(TAG, "setActiveDevice(device=" + device + "): A2DP Sink not available");
             return false;
         }
@@ -241,7 +277,7 @@ public class AvrcpControllerService extends ConnectableProfile {
 
         // Try and update the active device
         synchronized (mActiveDeviceLock) {
-            if (a2dpSinkService.get().setActiveDevice(device)) {
+            if (a2dpSink.get().setActiveDevice(device)) {
                 mActiveDevice = device;
 
                 // Pause the old active device
@@ -267,14 +303,12 @@ public class AvrcpControllerService extends ConnectableProfile {
         return false;
     }
 
-    protected void getCurrentMetadataIfNoCoverArt(BluetoothDevice device) {
-        if (device == null) return;
-        AvrcpControllerStateMachine stateMachine = getStateMachine(device);
-        if (stateMachine == null) return;
-        AvrcpItem track = stateMachine.getCurrentTrack();
-        if (track != null && track.getCoverArtLocation() == null) {
-            mNativeInterface.getCurrentMetadata(Utils.getByteAddress(device));
-        }
+    // ---------------------------------------------------------------------------------------------
+    // Browse Command Management
+    // ---------------------------------------------------------------------------------------------
+
+    BrowseTree getBrowseTree() {
+        return mBrowseTree;
     }
 
     @VisibleForTesting
@@ -288,29 +322,6 @@ public class AvrcpControllerService extends ConnectableProfile {
             stateMachine.requestContents(node);
         }
     }
-
-    void playItem(String parentMediaId) {
-        Log.d(TAG, "playItem(" + parentMediaId + ")");
-        // Check if the requestedNode is a player rather than a song
-        BrowseTree.BrowseNode requestedNode = mBrowseTree.findBrowseNodeByID(parentMediaId);
-        if (requestedNode == null) {
-            for (AvrcpControllerStateMachine stateMachine : mDeviceStateMap.values()) {
-                // Check each state machine for the song and then play it
-                requestedNode = stateMachine.findNode(parentMediaId);
-                if (requestedNode != null) {
-                    Log.d(TAG, "Found a node, node=" + requestedNode);
-                    BluetoothDevice device = stateMachine.getDevice();
-                    if (device != null) {
-                        setActiveDevice(device);
-                    }
-                    stateMachine.playItem(requestedNode);
-                    break;
-                }
-            }
-        }
-    }
-
-    /*Java API*/
 
     /**
      * Get a List of MediaItems that are children of the specified media Id
@@ -336,7 +347,7 @@ public class AvrcpControllerService extends ConnectableProfile {
         // Return an empty list instead.
         if (requestedNode == null) {
             Log.e(TAG, "getContents(" + parentMediaId + "): Failed to find node");
-            return new BrowseResult(new ArrayList(0), BrowseResult.ERROR_MEDIA_ID_INVALID);
+            return new BrowseResult(new ArrayList<>(0), BrowseResult.ERROR_MEDIA_ID_INVALID);
         }
         Log.d(
                 TAG,
@@ -372,57 +383,71 @@ public class AvrcpControllerService extends ConnectableProfile {
         return new BrowseResult(contents, BrowseResult.SUCCESS);
     }
 
-    @Override
-    protected IProfileServiceBinder initBinder() {
-        return new AvrcpControllerServiceBinder(this);
-    }
-
-    // Called by JNI when a device has connected or disconnected.
-    synchronized void onConnectionStateChanged(
-            boolean remoteControlConnected, boolean browsingConnected, BluetoothDevice device) {
-        StackEvent event =
-                StackEvent.connectionStateChanged(remoteControlConnected, browsingConnected);
-        AvrcpControllerStateMachine stateMachine = getOrCreateStateMachine(device);
-        if (remoteControlConnected || browsingConnected) {
-            stateMachine.connect(event);
-            // The first device to connect gets to be the active device
-            if (getActiveDevice() == null) {
-                setActiveDevice(device);
-            }
-        } else {
-            stateMachine.disconnect();
-            if (device.equals(getActiveDevice())) {
-                setActiveDevice(null);
+    void playItem(String parentMediaId) {
+        Log.d(TAG, "playItem(" + parentMediaId + ")");
+        // Check if the requestedNode is a player rather than a song
+        BrowseTree.BrowseNode requestedNode = mBrowseTree.findBrowseNodeByID(parentMediaId);
+        if (requestedNode == null) {
+            for (AvrcpControllerStateMachine stateMachine : mDeviceStateMap.values()) {
+                // Check each state machine for the song and then play it
+                requestedNode = stateMachine.findNode(parentMediaId);
+                if (requestedNode != null) {
+                    Log.d(TAG, "Found a node, node=" + requestedNode);
+                    BluetoothDevice device = stateMachine.getDevice();
+                    if (device != null) {
+                        setActiveDevice(device);
+                    }
+                    stateMachine.playItem(requestedNode);
+                    break;
+                }
             }
         }
     }
 
-    // Called by JNI to notify Avrcp of a remote device's Cover Art PSM
-    @VisibleForTesting
-    void getRcPsm(BluetoothDevice device, int psm) {
-        AvrcpControllerStateMachine stateMachine = getOrCreateStateMachine(device);
-        stateMachine.sendMessage(
-                AvrcpControllerStateMachine.MESSAGE_PROCESS_RECEIVED_COVER_ART_PSM, psm);
+    // ---------------------------------------------------------------------------------------------
+    // Cover Art
+    // ---------------------------------------------------------------------------------------------
+
+    protected AvrcpCoverArtManager getCoverArtManager() {
+        return mCoverArtManager;
     }
 
-    // Called by JNI when remote wants to receive absolute volume notifications.
-    synchronized void handleRegisterNotificationAbsVol(BluetoothDevice device, byte label) {
-        AvrcpControllerStateMachine stateMachine = getStateMachine(device);
-        if (stateMachine != null) {
+    private class ImageDownloadCallback implements AvrcpCoverArtManager.Callback {
+        @Override
+        public void onImageDownloadComplete(
+                BluetoothDevice device, AvrcpCoverArtManager.DownloadEvent event) {
+            Log.d(
+                    TAG,
+                    "Image downloaded [device: "
+                            + device
+                            + ", uuid: "
+                            + event.uuid()
+                            + ", uri: "
+                            + event.uri());
+            AvrcpControllerStateMachine stateMachine = getStateMachine(device);
+            if (stateMachine == null) {
+                Log.e(TAG, "No state machine found for device " + device);
+                mCoverArtManager.removeImage(device, event.uuid());
+                return;
+            }
             stateMachine.sendMessage(
-                    AvrcpControllerStateMachine.MESSAGE_PROCESS_REGISTER_ABS_VOL_NOTIFICATION,
-                    label);
+                    AvrcpControllerStateMachine.MESSAGE_PROCESS_IMAGE_DOWNLOADED, event);
         }
     }
 
-    // Called by JNI when remote wants to set absolute volume.
-    synchronized void handleSetAbsVolume(BluetoothDevice device, byte absVol, byte label) {
+    protected void getCurrentMetadataIfNoCoverArt(BluetoothDevice device) {
+        if (device == null) return;
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
-        if (stateMachine != null) {
-            stateMachine.sendMessage(
-                    AvrcpControllerStateMachine.MESSAGE_PROCESS_SET_ABS_VOL_CMD, absVol, label);
+        if (stateMachine == null) return;
+        AvrcpItem track = stateMachine.getCurrentTrack();
+        if (track != null && track.getCoverArtLocation() == null) {
+            mNativeInterface.getCurrentMetadata(Util.getByteAddress(device));
         }
     }
+
+    // ---------------------------------------------------------------------------------------------
+    // Events from A2DP Sink
+    // ---------------------------------------------------------------------------------------------
 
     /**
      * Notify AVRCP Controller of an audio focus state change so we can make requests of the active
@@ -431,14 +456,14 @@ public class AvrcpControllerService extends ConnectableProfile {
     public void onAudioFocusStateChanged(int state) {
         Log.d(TAG, "onAudioFocusStateChanged(state=" + state + ")");
 
+        if (Flags.mediaAudioServer()) {
+            Log.d(TAG, "onAudioFocusStateChanged(state=" + state + "): Not available");
+            return;
+        }
+
         // Make sure the active device isn't changed while we're processing the event so play/pause
         // commands get routed to the correct device
         synchronized (mActiveDeviceLock) {
-            switch (state) {
-                case AudioManager.AUDIOFOCUS_GAIN -> BluetoothMediaBrowserService.setActive(true);
-                case AudioManager.AUDIOFOCUS_LOSS -> BluetoothMediaBrowserService.setActive(false);
-                default -> {} // Nothing to do
-            }
             BluetoothDevice device = getActiveDevice();
             if (device == null) {
                 Log.w(TAG, "No active device set, ignore focus change");
@@ -454,8 +479,70 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Events from Native
+    // ---------------------------------------------------------------------------------------------
+
+    // Called by JNI when a device has connected or disconnected.
+    void onConnectionStateChanged(
+            boolean remoteControlConnected, boolean browsingConnected, BluetoothDevice device) {
+        AvrcpControllerStateMachine stateMachine = getOrCreateStateMachine(device);
+        if (remoteControlConnected || browsingConnected) {
+            stateMachine.connect(remoteControlConnected, browsingConnected);
+            // The first device to connect gets to be the active device
+            synchronized (mActiveDeviceLock) {
+                if (getActiveDevice() == null) {
+                    setActiveDevice(device);
+                }
+            }
+        } else {
+            stateMachine.disconnect();
+            synchronized (mActiveDeviceLock) {
+                if (device.equals(getActiveDevice())) {
+                    setActiveDevice(null);
+                }
+            }
+        }
+    }
+
+    // Called by JNI to notify Avrcp of a remote device's Cover Art PSM
+    @VisibleForTesting
+    void onCoverArtPsmReceived(BluetoothDevice device, int psm) {
+        AvrcpControllerStateMachine stateMachine = getOrCreateStateMachine(device);
+        stateMachine.sendMessage(
+                AvrcpControllerStateMachine.MESSAGE_PROCESS_RECEIVED_COVER_ART_PSM, psm);
+    }
+
+    // Called by JNI to report remote device's features.
+    void onRemoteFeaturesChanged(BluetoothDevice device, RemoteFeatures features) {
+        AvrcpControllerStateMachine stateMachine = getStateMachine(device);
+        if (stateMachine != null) {
+            stateMachine.sendMessage(
+                    AvrcpControllerStateMachine.MESSAGE_PROCESS_RECEIVED_REMOTE_FEATURES, features);
+        }
+    }
+
+    // Called by JNI when remote wants to receive absolute volume notifications.
+    void onRegisterAbsoluteVolumeNotification(BluetoothDevice device, byte label) {
+        AvrcpControllerStateMachine stateMachine = getStateMachine(device);
+        if (stateMachine != null) {
+            stateMachine.sendMessage(
+                    AvrcpControllerStateMachine.MESSAGE_PROCESS_REGISTER_ABS_VOL_NOTIFICATION,
+                    label);
+        }
+    }
+
+    // Called by JNI when remote wants to set absolute volume.
+    void onSetAbsoluteVolumeRequest(BluetoothDevice device, byte absVol, byte label) {
+        AvrcpControllerStateMachine stateMachine = getStateMachine(device);
+        if (stateMachine != null) {
+            stateMachine.sendMessage(
+                    AvrcpControllerStateMachine.MESSAGE_PROCESS_SET_ABS_VOL_CMD, absVol, label);
+        }
+    }
+
     // Called by JNI when a track changes and local AvrcpController is registered for updates.
-    synchronized void onTrackChanged(
+    void onTrackChanged(
             BluetoothDevice device, byte numAttributes, int[] attributes, String[] attribVals) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
@@ -477,8 +564,7 @@ public class AvrcpControllerService extends ConnectableProfile {
     }
 
     // Called by JNI periodically based upon timer to update play position
-    synchronized void onPlayPositionChanged(
-            BluetoothDevice device, int songLen, int currSongPosition) {
+    void onPlaybackPositionChanged(BluetoothDevice device, int songLen, int currSongPosition) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.sendMessage(
@@ -489,7 +575,7 @@ public class AvrcpControllerService extends ConnectableProfile {
     }
 
     // Called by JNI on changes of play status
-    synchronized void onPlayStatusChanged(BluetoothDevice device, int playbackState) {
+    void onPlaybackStatusChanged(BluetoothDevice device, int playbackState) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.sendMessage(
@@ -498,7 +584,7 @@ public class AvrcpControllerService extends ConnectableProfile {
     }
 
     // Called by JNI to report remote Player's capabilities
-    synchronized void handlePlayerAppSetting(
+    void onSupportedPlayerAppSettingsReceived(
             BluetoothDevice device, byte[] playerAttribRsp, int rspLen) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
@@ -511,8 +597,7 @@ public class AvrcpControllerService extends ConnectableProfile {
     }
 
     @VisibleForTesting
-    synchronized void onPlayerAppSettingChanged(
-            BluetoothDevice device, byte[] playerAttribRsp, int rspLen) {
+    void onPlayerAppSettingChanged(BluetoothDevice device, byte[] playerAttribRsp, int rspLen) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
 
@@ -524,7 +609,7 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
     }
 
-    void onAvailablePlayerChanged(BluetoothDevice device) {
+    void onAvailablePlayersChanged(BluetoothDevice device) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.sendMessage(
@@ -533,11 +618,11 @@ public class AvrcpControllerService extends ConnectableProfile {
     }
 
     // Browsing related JNI callbacks.
-    void handleGetFolderItemsRsp(BluetoothDevice device, int status, AvrcpItem[] items) {
-        Log.d(TAG, "handleGetFolderItemsRsp(device=" + device + ", status=" + status);
+    void onGetFolderItemsResponse(BluetoothDevice device, int status, AvrcpItem[] items) {
+        Log.d(TAG, "onGetFolderItemsResponse(device=" + device + ", status=" + status);
         List<AvrcpItem> itemsList = new ArrayList<>();
         for (AvrcpItem item : items) {
-            Log.v(TAG, "handleGetFolderItemsRsp(device=" + device + "): item=" + item.toString());
+            Log.v(TAG, "onGetFolderItemsResponse(device=" + device + "): item=" + item.toString());
             if (mCoverArtManager != null) {
                 String handle = item.getCoverArtHandle();
                 if (handle != null) {
@@ -554,7 +639,7 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
     }
 
-    void handleGetPlayerItemsRsp(BluetoothDevice device, List<AvrcpPlayer> itemsList) {
+    void onGetPlayerItemsResponse(BluetoothDevice device, List<AvrcpPlayer> itemsList) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.sendMessage(
@@ -562,7 +647,7 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
     }
 
-    void handleChangeFolderRsp(BluetoothDevice device, int count) {
+    void onChangeFolderResponse(BluetoothDevice device, int count) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.sendMessage(
@@ -570,7 +655,7 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
     }
 
-    void handleSetBrowsedPlayerRsp(BluetoothDevice device, int items, int depth) {
+    void onSetBrowsedPlayerResponse(BluetoothDevice device, int items, int depth) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.sendMessage(
@@ -578,7 +663,7 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
     }
 
-    void handleSetAddressedPlayerRsp(BluetoothDevice device, int status) {
+    void onSetAddressedPlayerResponse(BluetoothDevice device, int status) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.sendMessage(
@@ -586,7 +671,7 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
     }
 
-    void handleAddressedPlayerChanged(BluetoothDevice device, int id) {
+    void onAddressedPlayerChanged(BluetoothDevice device, int id) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.sendMessage(
@@ -594,95 +679,36 @@ public class AvrcpControllerService extends ConnectableProfile {
         }
     }
 
-    void handleNowPlayingContentChanged(BluetoothDevice device) {
+    void onNowPlayingContentChanged(BluetoothDevice device) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
             stateMachine.nowPlayingContentChanged();
         }
     }
 
-    /* Generic Profile Code */
+    // ---------------------------------------------------------------------------------------------
+    // Java API/Binder Surface Implementation
+    // ---------------------------------------------------------------------------------------------
 
-    /**
-     * Disconnect the given Bluetooth device.
-     *
-     * @return true if disconnect is successful, false otherwise.
-     */
     @Override
-    public synchronized boolean disconnect(BluetoothDevice device) {
-        Log.d(TAG, "disconnect(device=" + device + ")");
-        AvrcpControllerStateMachine stateMachine = mDeviceStateMap.get(device);
-        // a map state machine instance doesn't exist. maybe it is already gone?
-        if (stateMachine == null) {
-            return false;
-        }
-        int connectionState = stateMachine.getState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
-            return false;
-        }
-        stateMachine.disconnect();
-        return true;
+    protected IProfileServiceBinder initBinder() {
+        return null;
     }
 
-    /** Remove state machine from device map once it is no longer needed. */
-    public void removeStateMachine(AvrcpControllerStateMachine stateMachine) {
-        if (stateMachine == null) {
-            return;
-        }
-        BluetoothDevice device = stateMachine.getDevice();
-        if (device.equals(getActiveDevice())) {
-            setActiveDevice(null);
-        }
-        mDeviceStateMap.remove(stateMachine.getDevice());
-        stateMachine.quitNow();
+    synchronized int getConnectionState(BluetoothDevice device) {
+        AvrcpControllerStateMachine stateMachine = mDeviceStateMap.get(device);
+        return (stateMachine == null) ? STATE_DISCONNECTED : stateMachine.getState();
     }
 
     public List<BluetoothDevice> getConnectedDevices() {
         return getDevicesMatchingConnectionStates(new int[] {BluetoothAdapter.STATE_CONNECTED});
     }
 
-    protected AvrcpControllerStateMachine getStateMachine(BluetoothDevice device) {
-        if (device == null) {
-            return null;
-        }
-        return mDeviceStateMap.get(device);
-    }
-
-    protected AvrcpControllerStateMachine getOrCreateStateMachine(BluetoothDevice device) {
-        AvrcpControllerStateMachine newStateMachine =
-                new AvrcpControllerStateMachine(
-                        mAdapterService,
-                        this,
-                        device,
-                        mNativeInterface,
-                        Utils.isAutomotive(getApplicationContext()));
-        AvrcpControllerStateMachine existingStateMachine =
-                mDeviceStateMap.putIfAbsent(device, newStateMachine);
-        // Given null is not a valid value in our map, ConcurrentHashMap will return null if the
-        // key was absent and our new value was added. We should then start and return it. Else
-        // we quit the new one so we don't leak a thread
-        if (existingStateMachine == null) {
-            newStateMachine.start();
-            return newStateMachine;
-        } else {
-            // If you try to quit a StateMachine that hasn't been constructed yet, the StateMachine
-            // spits out an NPE trying to read a state stack array that only gets made on start().
-            // We can just quit the thread made explicitly
-            newStateMachine.getHandler().getLooper().quit();
-        }
-        return existingStateMachine;
-    }
-
-    protected AvrcpCoverArtManager getCoverArtManager() {
-        return mCoverArtManager;
-    }
-
     List<BluetoothDevice> getDevicesMatchingConnectionStates(int[] states) {
         Log.d(TAG, "getDevicesMatchingConnectionStates(states=" + Arrays.toString(states) + ")");
         List<BluetoothDevice> deviceList = new ArrayList<>();
-        BluetoothDevice[] bondedDevices = mAdapterService.getBondedDevices();
         int connectionState;
-        for (BluetoothDevice device : bondedDevices) {
+        for (BluetoothDevice device : getAdapterService().getBondedDevices()) {
             connectionState = getConnectionState(device);
             for (int i = 0; i < states.length; i++) {
                 if (connectionState == states[i]) {
@@ -699,11 +725,9 @@ public class AvrcpControllerService extends ConnectableProfile {
         return deviceList;
     }
 
-    @Override
-    public synchronized int getConnectionState(BluetoothDevice device) {
-        AvrcpControllerStateMachine stateMachine = mDeviceStateMap.get(device);
-        return (stateMachine == null) ? STATE_DISCONNECTED : stateMachine.getState();
-    }
+    // ---------------------------------------------------------------------------------------------
+    // Utilities and Debug
+    // ---------------------------------------------------------------------------------------------
 
     @Override
     public void dump(StringBuilder sb) {
@@ -724,6 +748,12 @@ public class AvrcpControllerService extends ConnectableProfile {
             sb.append("\n  ").append(mCoverArtManager.toString());
         }
 
-        sb.append("\n  ").append(BluetoothMediaBrowserService.dump()).append("\n");
+        sb.append("\n  Desired Volume Strategy: ")
+                .append(AvrcpControllerVolumeHandler.getDesiredVolumeStrategy())
+                .append("\n");
+
+        if (!Flags.mediaAudioServer()) {
+            sb.append("\n  ").append(BluetoothMediaBrowserService.dump()).append("\n");
+        }
     }
 }

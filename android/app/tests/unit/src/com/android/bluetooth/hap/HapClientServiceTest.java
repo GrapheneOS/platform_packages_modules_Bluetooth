@@ -51,7 +51,6 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.mockito.hamcrest.MockitoHamcrest.argThat;
 
 import android.bluetooth.BluetoothDevice;
@@ -69,11 +68,12 @@ import android.platform.test.flag.junit.SetFlagsRule;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
+import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.ServiceFactory;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -87,7 +87,6 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
 import java.util.List;
@@ -96,14 +95,14 @@ import java.util.Optional;
 
 /** Test cases for {@link HapClientService}. */
 @MediumTest
-@RunWith(ParameterizedAndroidJunit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HapClientServiceTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private AdapterService mAdapterService;
+    @Mock private ActiveDeviceManager mActiveDeviceManager;
     @Mock private HapClientNativeInterface mNativeInterface;
-    @Mock private ServiceFactory mServiceFactory; // TODO(b/422543753) Delete on flag cleanup
     @Mock private CsipSetCoordinatorService mCsipService;
     @Mock private IBluetoothHapClientCallback mFrameworkCallback;
     @Mock private Binder mBinder;
@@ -140,13 +139,7 @@ public class HapClientServiceTest {
                 .when(mAdapterService)
                 .getProfileConnectionPolicy(any(), anyInt());
 
-        if (Flags.adapterServiceProfilesUseOptional()) {
-            doReturn(Optional.of(mCsipService))
-                    .when(mAdapterService)
-                    .getCsipSetCoordinatorService();
-        } else {
-            doReturn(mCsipService).when(mServiceFactory).getCsipSetCoordinatorService();
-        }
+        doReturn(Optional.of(mCsipService)).when(mAdapterService).getCsipSetCoordinatorService();
 
         doReturn(mBinder).when(mFrameworkCallback).asBinder();
 
@@ -183,21 +176,17 @@ public class HapClientServiceTest {
         mInOrder = inOrder(mAdapterService);
         mLooper = new TestLooper();
 
-        mService = new HapClientService(mAdapterService, mLooper.getLooper(), mNativeInterface);
+        mService =
+                new HapClientService(
+                        mAdapterService,
+                        mActiveDeviceManager,
+                        mLooper.getLooper(),
+                        mNativeInterface);
         mService.setAvailable(true);
 
-        mService.mFactory = mServiceFactory;
         synchronized (mService.mCallbacks) {
             mService.mCallbacks.register(mFrameworkCallback);
         }
-    }
-
-    @Test
-    public void getHapService() {
-        initTest();
-        assertThat(HapClientService.getHapClientService()).isEqualTo(mService);
-        mService.cleanup();
-        assertThat(HapClientService.getHapClientService()).isNull();
     }
 
     @Test
@@ -569,7 +558,7 @@ public class HapClientServiceTest {
         initTest();
         IBluetoothHapClientCallback callback = Mockito.mock(IBluetoothHapClientCallback.class);
         Binder binder = Mockito.mock(Binder.class);
-        when(callback.asBinder()).thenReturn(binder);
+        doReturn(binder).when(callback).asBinder();
 
         synchronized (mService.mCallbacks) {
             int size = mService.mCallbacks.getRegisteredCallbackCount();
@@ -640,10 +629,10 @@ public class HapClientServiceTest {
     /** Helper function to get byte array for a device address */
     private static byte[] getByteAddress(BluetoothDevice device) {
         if (device == null) {
-            return Utils.getBytesFromAddress("00:00:00:00:00:00");
+            return Util.getBytesFromAddress("00:00:00:00:00:00");
         }
         final String address = device.getAddress();
-        return Utils.getBytesFromAddress(address);
+        return Util.getBytesFromAddress(address);
     }
 
     @SafeVarargs

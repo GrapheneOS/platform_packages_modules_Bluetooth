@@ -22,11 +22,10 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.audio_util.Image;
 import com.android.bluetooth.tests.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.After;
 import org.junit.Before;
@@ -36,9 +35,8 @@ import org.junit.runner.RunWith;
 import java.io.InputStream;
 
 /** Test cases for {@link AvrcpCoverArtStorage}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class AvrcpCoverArtStorageTest {
-
     private final Resources mTestResources = TestUtils.getTestApplicationResources();
 
     private AvrcpCoverArtStorage mAvrcpCoverArtStorage;

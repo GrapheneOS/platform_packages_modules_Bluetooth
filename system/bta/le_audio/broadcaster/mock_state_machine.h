@@ -39,7 +39,6 @@ public:
             .WillByDefault(
                     [this](bluetooth::le_audio::broadcaster::BroadcastStateMachine::Message event,
                            const void* /*data*/) {
-                      const void* sent_data = nullptr;
                       switch (event) {
                         case Message::START:
                           if (GetState() != State::STREAMING && result_) {
@@ -109,6 +108,11 @@ public:
             .WillByDefault([this]() -> bluetooth::le_audio::PublicBroadcastAnnouncementData& {
               return this->cfg.public_announcement;
             });
+
+    ON_CALL(*this, GetBroadcastAnnouncement())
+            .WillByDefault([this]() -> bluetooth::le_audio::BasicAudioAnnouncementData& {
+              return this->cfg.announcement;
+            });
   }
 
   ~MockBroadcastStateMachine() { cb->OnStateMachineDestroyed(this->cfg.broadcast_id); }
@@ -121,7 +125,7 @@ public:
   MOCK_METHOD((bluetooth::le_audio::broadcaster::BroadcastStateMachineConfig const&),
               GetStateMachineConfig, (), (const override));
   MOCK_METHOD((void), RequestOwnAddress,
-              (base::Callback<void(uint8_t /* address_type*/, RawAddress /*address*/)> cb),
+              (base::OnceCallback<void(uint8_t /* address_type*/, RawAddress /*address*/)> cb),
               (override));
   MOCK_METHOD((const bluetooth::le_audio::broadcaster::BroadcastConfiguration&), GetBroadcastConfig,
               (), (const override));
@@ -166,6 +170,10 @@ public:
   void SetExpectedResult(bool result) { result_ = result; }
   void SetExpectedBigConfig(std::optional<bluetooth::le_audio::broadcaster::BigConfig> big_cfg) {
     big_config_ = big_cfg;
+  }
+  void ForceStreamingState() {
+    SetState(State::STREAMING);
+    this->cb->OnStateMachineEvent(this->cfg.broadcast_id, GetState(), &this->cfg.config.subgroups);
   }
 
   static MockBroadcastStateMachine* last_instance_;

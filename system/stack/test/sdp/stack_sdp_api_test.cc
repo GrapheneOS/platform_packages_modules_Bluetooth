@@ -23,12 +23,11 @@
 #include <memory>
 
 #include "btif/include/btif_common.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/sdp_api.h"
+#include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/sdp/sdpint.h"
-#include "test/fake/fake_osi.h"
-#include "test/mock/mock_osi_allocator.h"
-#include "test/mock/mock_stack_l2cap_interface.h"
 
 #ifndef BT_DEFAULT_BUFFER_SIZE
 #define BT_DEFAULT_BUFFER_SIZE (4096 + 16)
@@ -44,7 +43,7 @@ using ::testing::SaveArg;
 namespace {
 constexpr uint8_t kSDP_MAX_CONNECTIONS = static_cast<uint8_t>(SDP_MAX_CONNECTIONS);
 
-const RawAddress kRawAddress = RawAddress({0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6});
+const RawAddress kRawAddress = RawAddress("A1:A2:A3:A4:A5:A6");
 int L2CA_ConnectReqWithSecurity_cid = 0x42;
 
 class StackSdpWithMocksTest : public ::testing::Test {
@@ -92,14 +91,12 @@ TEST_F(StackSdpApiTest, SDP_ServiceSearchRequest) {
             return L2CA_ConnectReqWithSecurity_cid;
           }));
   for (uint8_t i = 0; i < kSDP_MAX_CONNECTIONS; i++) {
-    RawAddress bd_addr = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, i});
+    RawAddress bd_addr = RawAddress(std::array<uint8_t, 6>({0x11, 0x22, 0x33, 0x44, 0x55, i}));
     ASSERT_NE(nullptr, sdp_conn_originate(bd_addr));
   }
   tSDP_DISCOVERY_DB db;
-  ASSERT_FALSE(bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()
-                       ->service.SDP_ServiceSearchRequest(
-                               kRawAddress, &db,
-                               [](const RawAddress& /* bd_addr */, tSDP_RESULT /* result */) {}));
+  ASSERT_FALSE(bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()->SDP_ServiceSearchRequest(
+          kRawAddress, &db, [](const RawAddress& /* bd_addr */, tSDP_RESULT /* result */) {}));
 }
 
 TEST_F(StackSdpApiTest, SDP_ServiceSearchAttributeRequest) {
@@ -109,12 +106,12 @@ TEST_F(StackSdpApiTest, SDP_ServiceSearchAttributeRequest) {
             return L2CA_ConnectReqWithSecurity_cid;
           }));
   for (uint8_t i = 0; i < kSDP_MAX_CONNECTIONS; i++) {
-    RawAddress bd_addr = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, i});
+    RawAddress bd_addr = RawAddress(std::array<uint8_t, 6>({0x11, 0x22, 0x33, 0x44, 0x55, i}));
     ASSERT_NE(nullptr, sdp_conn_originate(bd_addr));
   }
   tSDP_DISCOVERY_DB db;
   ASSERT_FALSE(bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()
-                       ->service.SDP_ServiceSearchAttributeRequest(
+                       ->SDP_ServiceSearchAttributeRequest(
                                kRawAddress, &db,
                                [](const RawAddress& /* bd_addr */, tSDP_RESULT /* result */) {}));
 }
@@ -126,12 +123,12 @@ TEST_F(StackSdpApiTest, SDP_ServiceSearchAttributeRequest2) {
             return L2CA_ConnectReqWithSecurity_cid;
           }));
   for (uint8_t i = 0; i < kSDP_MAX_CONNECTIONS; i++) {
-    RawAddress bd_addr = RawAddress({0x11, 0x22, 0x33, 0x44, 0x55, i});
+    RawAddress bd_addr = RawAddress(std::array<uint8_t, 6>({0x11, 0x22, 0x33, 0x44, 0x55, i}));
     ASSERT_NE(nullptr, sdp_conn_originate(bd_addr));
   }
   tSDP_DISCOVERY_DB db;
   ASSERT_FALSE(bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()
-                       ->service.SDP_ServiceSearchAttributeRequest2(
+                       ->SDP_ServiceSearchAttributeRequest2(
                                kRawAddress, &db,
                                base::BindRepeating([](const RawAddress& /* bd_addr */,
                                                       tSDP_RESULT /* result */) {})));

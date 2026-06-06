@@ -16,6 +16,7 @@
 
 #include "os/queue.h"
 
+#include <com_android_bluetooth_flags.h>
 #include <sys/eventfd.h>
 
 #include <atomic>
@@ -47,10 +48,20 @@ protected:
     dequeue_handler_ = new Handler(dequeue_thread_);
   }
   void TearDown() override {
-    enqueue_handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      enqueue_handler_->ClearAndWaitUntilStopped();
+    } else {
+      enqueue_handler_->Clear();
+      enqueue_handler_->WaitUntilStopped(2s);
+    }
     delete enqueue_handler_;
     delete enqueue_thread_;
-    dequeue_handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      dequeue_handler_->ClearAndWaitUntilStopped();
+    } else {
+      dequeue_handler_->Clear();
+      dequeue_handler_->WaitUntilStopped(2s);
+    }
     delete dequeue_handler_;
     delete dequeue_thread_;
     enqueue_handler_ = nullptr;
@@ -63,20 +74,17 @@ protected:
   Handler* enqueue_handler_;
   Thread* dequeue_thread_;
   Handler* dequeue_handler_;
-
-  void sync_enqueue_handler() {
-    log::assert_that(enqueue_thread_ != nullptr, "assert failed: enqueue_thread_ != nullptr");
-    log::assert_that(enqueue_thread_->GetReactor()->WaitForIdle(2s),
-                     "assert failed: enqueue_thread_->GetReactor()->WaitForIdle(2s)");
-  }
 };
 
 class TestEnqueueEnd {
 public:
   explicit TestEnqueueEnd(Queue<std::string>* queue, Handler* handler)
-      : count(0), handler_(handler), queue_(queue), delay_(0) {}
+      : handler_(handler), queue_(queue) {}
 
-  ~TestEnqueueEnd() {}
+  ~TestEnqueueEnd() {
+    log::assert_that(handler_->thread().GetReactor()->WaitForIdle(2s),
+                     "assert failed: handler_->thread().GetReactor()->WaitForIdle(2s)");
+  }
 
   void RegisterEnqueue(std::unordered_map<int, std::promise<int>>* promise_map) {
     promise_map_ = promise_map;
@@ -94,8 +102,8 @@ public:
   }
 
   std::unique_ptr<std::string> EnqueueCallbackForTest() {
-    if (delay_ != 0) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(delay_));
+    if (delay_ > 0ms) {
+      std::this_thread::sleep_for(delay_);
     }
 
     count++;
@@ -115,16 +123,14 @@ public:
     return data;
   }
 
-  void setDelay(int value) { delay_ = value; }
-
   std::queue<std::unique_ptr<std::string>> buffer_;
-  int count;
+  int count = 0;
+  std::chrono::milliseconds delay_ = 0ms;
 
 private:
   Handler* handler_;
   Queue<std::string>* queue_;
   std::unordered_map<int, std::promise<int>>* promise_map_;
-  int delay_;
 
   void handle_register_enqueue() {
     queue_->RegisterEnqueue(handler_, common::Bind(&TestEnqueueEnd::EnqueueCallbackForTest,
@@ -140,9 +146,12 @@ private:
 class TestDequeueEnd {
 public:
   explicit TestDequeueEnd(Queue<std::string>* queue, Handler* handler, int capacity)
-      : count(0), handler_(handler), queue_(queue), capacity_(capacity), delay_(0) {}
+      : handler_(handler), queue_(queue), capacity_(capacity) {}
 
-  ~TestDequeueEnd() {}
+  ~TestDequeueEnd() {
+    log::assert_that(handler_->thread().GetReactor()->WaitForIdle(2s),
+                     "assert failed: handler_->thread().GetReactor()->WaitForIdle(2s)");
+  }
 
   void RegisterDequeue(std::unordered_map<int, std::promise<int>>* promise_map) {
     promise_map_ = promise_map;
@@ -160,8 +169,8 @@ public:
   }
 
   void DequeueCallbackForTest() {
-    if (delay_ != 0) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(delay_));
+    if (delay_ > 0ms) {
+      std::this_thread::sleep_for(delay_);
     }
 
     count++;
@@ -179,17 +188,15 @@ public:
     }
   }
 
-  void setDelay(int value) { delay_ = value; }
-
   std::queue<std::unique_ptr<std::string>> buffer_;
-  int count;
+  int count = 0;
+  std::chrono::milliseconds delay_ = 0ms;
 
 private:
   Handler* handler_;
   Queue<std::string>* queue_;
   std::unordered_map<int, std::promise<int>>* promise_map_;
   int capacity_;
-  int delay_;
 
   void handle_register_dequeue() {
     queue_->RegisterDequeue(handler_, common::Bind(&TestDequeueEnd::DequeueCallbackForTest,
@@ -229,7 +236,7 @@ TEST_F(QueueTest, register_enqueue_with_empty_queue) {
   test_enqueue_end.RegisterEnqueue(&enqueue_promise_map);
   enqueue_future.wait();
   EXPECT_EQ(enqueue_future.get(), 0);
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
 }
 
 // Enqueue end level : 1
@@ -242,7 +249,7 @@ TEST_F(QueueTest, register_dequeue_with_empty_queue) {
   // Register dequeue, DequeueCallback shouldn't be invoked
   std::unordered_map<int, std::promise<int>> dequeue_promise_map;
   test_dequeue_end.RegisterDequeue(&dequeue_promise_map);
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
   EXPECT_EQ(test_dequeue_end.count, 0);
 
   test_dequeue_end.UnregisterDequeue();
@@ -278,7 +285,7 @@ TEST_F(QueueTest, register_enqueue_with_full_queue) {
   test_enqueue_end.RegisterEnqueue(&enqueue_promise_map);
 
   // EnqueueCallback shouldn't be invoked
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
   EXPECT_EQ(test_enqueue_end.buffer_.size(), (size_t)kHalfOfQueueSize);
   EXPECT_EQ(test_enqueue_end.count, kQueueSize);
 
@@ -353,7 +360,6 @@ TEST_F(QueueTest, register_enqueue_with_half_empty_queue) {
   test_enqueue_end.RegisterEnqueue(&enqueue_promise_map);
   enqueue_future.wait();
   EXPECT_EQ(enqueue_future.get(), 0);
-  sync_enqueue_handler();
 }
 
 // Enqueue end level : 1
@@ -416,7 +422,7 @@ TEST_F(QueueTest, queue_becomes_full_enqueue_callback_only) {
   EXPECT_EQ(enqueue_future.get(), kQueueSize);
 
   // EnqueueCallback shouldn't be invoked and buffer size stay in kQueueSize
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
   EXPECT_EQ(test_enqueue_end.buffer_.size(), (size_t)kQueueSize);
   EXPECT_EQ(test_enqueue_end.count, kQueueSize);
 
@@ -458,7 +464,7 @@ TEST_F(QueueTest, queue_becomes_full_dequeue_callback_unregister) {
   // EnqueueCallback shouldn't be invoked and buffer size stay in kHalfOfQueueSize
   enqueue_future.wait();
   EXPECT_EQ(enqueue_future.get(), kHalfOfQueueSize);
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
   EXPECT_EQ(test_enqueue_end.buffer_.size(), (size_t)kHalfOfQueueSize);
   EXPECT_EQ(test_enqueue_end.count, kQueueSize + kHalfOfQueueSize);
 
@@ -481,7 +487,7 @@ TEST_F(QueueTest, queue_becomes_full_dequeue_callback_slower) {
 
   // Set 20 ms delay for callback and register dequeue
   std::unordered_map<int, std::promise<int>> dequeue_promise_map;
-  test_dequeue_end.setDelay(20);
+  test_dequeue_end.delay_ = 20ms;
   auto dequeue_future = dequeue_promise_map[kHalfOfQueueSize].get_future();
   test_dequeue_end.RegisterDequeue(&dequeue_promise_map);
 
@@ -557,7 +563,7 @@ TEST_F(QueueTest, queue_becomes_non_full_during_test) {
   EXPECT_EQ(enqueue_future.get(), kQueueSize);
 
   // Expect kQueueSize data block in enqueue end buffer
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
   EXPECT_EQ(test_enqueue_end.buffer_.size(), (size_t)kQueueSize);
 
   // Register dequeue
@@ -638,7 +644,7 @@ TEST_F(QueueTest, queue_becomes_empty_dequeue_callback_only) {
   EXPECT_EQ(dequeue_future.get(), kHalfOfQueueSize);
 
   // Expect DequeueCallback should stop to be invoked
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
   EXPECT_EQ(test_dequeue_end.count, kHalfOfQueueSize);
 }
 
@@ -680,7 +686,7 @@ TEST_F(QueueTest, queue_becomes_empty_enqueue_callback_unregister) {
   EXPECT_EQ(dequeue_future.get(), kQueueSize);
 
   // Expect DequeueCallback should stop to be invoked
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(20ms);
   EXPECT_EQ(test_dequeue_end.count, kQueueSize);
 }
 
@@ -755,7 +761,7 @@ TEST_F(QueueTest, pass_smart_pointer_and_unregister) {
 }
 
 std::unique_ptr<std::string> sleep_and_enqueue_callback(int* to_increase) {
-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  std::this_thread::sleep_for(100ms);
   (*to_increase)++;
   return std::make_unique<std::string>("Hello");
 }
@@ -765,7 +771,7 @@ TEST_F(QueueTest, unregister_enqueue_and_wait) {
   int* indicator = new int(100);
   queue.RegisterEnqueue(enqueue_handler_,
                         common::Bind(&sleep_and_enqueue_callback, common::Unretained(indicator)));
-  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  std::this_thread::sleep_for(50ms);
   queue.UnregisterEnqueue();
   EXPECT_EQ(*indicator, 101);
   delete indicator;
@@ -773,7 +779,7 @@ TEST_F(QueueTest, unregister_enqueue_and_wait) {
 
 std::unique_ptr<std::string> sleep_and_enqueue_callback_and_unregister(
         int* to_increase, Queue<std::string>* queue, std::atomic_bool* is_registered) {
-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  std::this_thread::sleep_for(100ms);
   (*to_increase)++;
   if (is_registered->exchange(false)) {
     queue->UnregisterEnqueue();
@@ -789,7 +795,7 @@ TEST_F(QueueTest, unregister_enqueue_and_wait_maybe_unregistered) {
           enqueue_handler_,
           common::Bind(&sleep_and_enqueue_callback_and_unregister, common::Unretained(indicator),
                        common::Unretained(&queue), common::Unretained(&is_registered)));
-  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  std::this_thread::sleep_for(50ms);
   if (is_registered.exchange(false)) {
     queue.UnregisterEnqueue();
   }
@@ -798,7 +804,7 @@ TEST_F(QueueTest, unregister_enqueue_and_wait_maybe_unregistered) {
 }
 
 void sleep_and_dequeue_callback(int* to_increase) {
-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  std::this_thread::sleep_for(100ms);
   (*to_increase)++;
 }
 
@@ -813,7 +819,7 @@ TEST_F(QueueTest, unregister_dequeue_and_wait) {
                                                   common::Unretained(&queue)));
   queue.RegisterDequeue(enqueue_handler_,
                         common::Bind(&sleep_and_dequeue_callback, common::Unretained(indicator)));
-  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  std::this_thread::sleep_for(50ms);
   queue.UnregisterDequeue();
   EXPECT_EQ(*indicator, 101);
   delete indicator;
@@ -857,7 +863,7 @@ public:
     EXPECT_FALSE(registered_);
     registered_ = true;
     handler->Post(common::BindOnce(&MockIQueueEnqueue::handle_register_enqueue,
-                                   common::Unretained(this), callback));
+                                   common::Unretained(this), std::move(callback)));
   }
 
   void handle_register_enqueue(EnqueueCallback callback) {
@@ -888,7 +894,12 @@ protected:
   }
 
   void TearDown() override {
-    handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
   }

@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
-use std::io::{Error, ErrorKind, Read, Result, Write};
+use std::io::{Error, Read, Result, Write};
 use std::sync::{Arc, Mutex};
 
 use crate::bluetooth::{Bluetooth, BluetoothDevice, IBluetooth, IBluetoothCallback};
@@ -12,10 +12,11 @@ use crate::socket_manager::BluetoothSocketManager;
 use crate::uuid::{Profile, UuidHelper};
 use crate::{APIMessage, BluetoothAPI, Message, RPCProxy};
 
-use bt_topshim::btif::{BtPropertyType, BtSspVariant, RawAddress, Uuid};
+use bt_logger_attr::LogRecursive;
+use bt_topshim::btif::{BtPropertyType, PairingVariant, RawAddress, Uuid};
 use bt_topshim::profiles::sdp::BtSdpRecord;
 use log::{info, warn};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::sync::mpsc::Sender;
 
 /// Defines the Admin API
@@ -40,7 +41,7 @@ pub trait IBluetoothAdmin {
 }
 
 /// Information of the effects to a remote device by the admin policies
-#[derive(PartialEq, Clone, Debug)]
+#[derive(PartialEq, Clone, Debug, LogRecursive)]
 pub struct PolicyEffect {
     /// Array of services that are blocked by policy
     pub service_blocked: Vec<Uuid>,
@@ -49,16 +50,10 @@ pub struct PolicyEffect {
 }
 
 /// A helper struct that tells whether a service or a profile is allowed.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct BluetoothAdminPolicyHelper {
     allowed_services: HashSet<Uuid>,
     accept_ssp_request: bool,
-}
-
-impl Default for BluetoothAdminPolicyHelper {
-    fn default() -> Self {
-        Self { allowed_services: HashSet::default(), accept_ssp_request: false }
-    }
 }
 
 impl BluetoothAdminPolicyHelper {
@@ -67,7 +62,7 @@ impl BluetoothAdminPolicyHelper {
     }
 
     pub(crate) fn is_profile_allowed(&self, profile: &Profile) -> bool {
-        self.is_service_allowed(UuidHelper::get_profile_uuid(&profile).unwrap())
+        self.is_service_allowed(UuidHelper::get_profile_uuid(profile).unwrap())
     }
 
     pub(crate) fn is_accept_ssp_request(&self) -> bool {
@@ -88,7 +83,7 @@ impl BluetoothAdminPolicyHelper {
         self.allowed_services.iter().cloned().collect()
     }
 
-    fn get_blocked_services(&self, remote_uuids: &Vec<Uuid>) -> Vec<Uuid> {
+    fn get_blocked_services(&self, remote_uuids: &[Uuid]) -> Vec<Uuid> {
         remote_uuids.iter().filter(|&uu| !self.is_service_allowed(uu)).cloned().collect()
     }
 
@@ -115,6 +110,12 @@ pub trait IBluetoothAdminPolicyCallback: RPCProxy {
         device: BluetoothDevice,
         new_policy_effect: Option<PolicyEffect>,
     );
+}
+
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothAdminPolicyCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothAdminPolicyCallback>")
+    }
 }
 
 pub struct BluetoothAdmin {
@@ -179,19 +180,15 @@ impl BluetoothAdmin {
         });
     }
 
-    fn get_blocked_services(&self, remote_uuids: &Vec<Uuid>) -> Vec<Uuid> {
+    fn get_blocked_services(&self, remote_uuids: &[Uuid]) -> Vec<Uuid> {
         self.admin_helper.get_blocked_services(remote_uuids)
     }
 
-    fn get_affected_status(&self, blocked_services: &Vec<Uuid>) -> bool {
+    fn get_affected_status(&self, blocked_services: &[Uuid]) -> bool {
         // return true if a supported profile is in blocked services.
-        blocked_services
-            .iter()
-            .find(|&uuid| {
-                UuidHelper::is_known_profile(uuid)
-                    .map_or(false, |p| UuidHelper::is_profile_supported(&p))
-            })
-            .is_some()
+        blocked_services.iter().any(|uuid| {
+            UuidHelper::is_known_profile(uuid).is_some_and(|p| UuidHelper::is_profile_supported(&p))
+        })
     }
 
     fn load_config(&mut self) -> Result<()> {
@@ -200,7 +197,7 @@ impl BluetoothAdmin {
         file.read_to_string(&mut contents)?;
         let json = serde_json::from_str::<Value>(contents.as_str())?;
         let (allowed_services, accept_ssp) = Self::get_config_from_json(&json)
-            .ok_or(Error::new(ErrorKind::Other, "Failed converting json to config"))?;
+            .ok_or(Error::other("Failed converting json to config"))?;
         if !self.admin_helper.set_allowed_services(allowed_services) {
             info!("Admin: load_config: allowed service unchanged");
         }
@@ -254,7 +251,7 @@ impl BluetoothAdmin {
     }
 
     pub fn on_device_found(&mut self, remote_device: &BluetoothDevice) {
-        self.device_policy_affect_cache.insert(remote_device.clone(), None).or_else(|| {
+        self.device_policy_affect_cache.entry(remote_device.clone()).or_insert_with(|| {
             self.callbacks.for_all_callbacks(|cb| {
                 cb.on_device_policy_effect_changed(remote_device.clone(), None);
             });
@@ -436,7 +433,7 @@ impl IBluetoothCallback for BluetoothDeviceCallbacks {
         &mut self,
         _remote_device: BluetoothDevice,
         _cod: u32,
-        _variant: BtSspVariant,
+        _variant: PairingVariant,
         _passkey: u32,
     ) {
     }
@@ -463,7 +460,7 @@ impl RPCProxy for BluetoothDeviceCallbacks {
 mod tests {
     use crate::bluetooth_admin::{BluetoothAdmin, BluetoothAdminPolicyHelper};
     use bt_topshim::btif::Uuid;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     #[test]
     fn test_set_service_allowed() {
@@ -516,7 +513,7 @@ mod tests {
 
     fn get_sorted_allowed_services(admin_helper: &BluetoothAdminPolicyHelper) -> Vec<Uuid> {
         let mut v = admin_helper.get_allowed_services();
-        v.sort_by(|lhs, rhs| lhs.uu.cmp(&rhs.uu));
+        v.sort_by(|lhs, rhs| lhs.uu.0.cmp(&rhs.uu.0));
         v
     }
 
@@ -534,7 +531,7 @@ mod tests {
         let mut allowed_services_uuid = vec![a2dp_sink_uuid, a2dp_source_uuid];
 
         allowed_services_str.sort();
-        allowed_services_uuid.sort_by(|lhs, rhs| lhs.uu.cmp(&rhs.uu));
+        allowed_services_uuid.sort_by(|lhs, rhs| lhs.uu.0.cmp(&rhs.uu.0));
 
         // Case 1: valid configuration with explicit accept_ssp_request = true
         let (services, accept_ssp) = BluetoothAdmin::get_config_from_json(&json!({
@@ -549,10 +546,10 @@ mod tests {
         assert_eq!(get_sorted_allowed_services_from_config(&admin_helper), allowed_services_str);
 
         // Case 2: invalid configuration for services (state should not change)
-        assert!(BluetoothAdmin::get_config_from_json(
-            &json!({ "allowed_services": a2dp_sink_str })
-        )
-        .is_none());
+        assert!(
+            BluetoothAdmin::get_config_from_json(&json!({ "allowed_services": a2dp_sink_str }))
+                .is_none()
+        );
         // config should remain unchanged
         assert!(admin_helper.is_accept_ssp_request());
         assert_eq!(get_sorted_allowed_services(&admin_helper), allowed_services_uuid);

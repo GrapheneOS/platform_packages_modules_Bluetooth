@@ -19,14 +19,13 @@ package com.android.server.bluetooth
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
 import android.sysprop.BluetoothProperties
+import com.android.bluetooth.util.registerReceiver
 import com.android.internal.annotations.VisibleForTesting
 
 private const val TAG = "SharingRestriction"
@@ -43,45 +42,44 @@ internal constructor(
     companion object {
         @JvmStatic
         val oppActivities =
-            listOf(
-                    "LauncherActivity", // Base sharing activity
-                    "BtEnableActivity",
-                    "BtEnablingActivity",
-                    "BtErrorActivity",
-                )
-                .map { "com.android.bluetooth.opp.BluetoothOpp$it" }
+            buildSet(4) {
+                val prefix = "com.android.bluetooth.opp.BluetoothOpp"
+                add("${prefix}LauncherActivity")
+                add("${prefix}BtEnableActivity")
+                add("${prefix}BtEnablingActivity")
+                add("${prefix}BtErrorActivity")
+            }
     }
 
-    private val receiver =
-        object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == UserManager.ACTION_USER_RESTRICTIONS_CHANGED) {
-                    Log.d(TAG, "Received user restriction changed event for user $user")
-                    updateOppLauncherComponentState()
-                }
-            }
-        }
+    private val receiver: BroadcastReceiver
 
     init {
         val filter = IntentFilter(UserManager.ACTION_USER_RESTRICTIONS_CHANGED)
-        userContext.registerReceiver(receiver, filter, null, Handler(looper))
-        updateOppLauncherComponentState()
+        receiver =
+            userContext.registerReceiver(looper, UserManager.ACTION_USER_RESTRICTIONS_CHANGED) {
+                _,
+                _ ->
+                updateRestriction()
+            }
+        updateRestriction()
     }
 
     fun stop() {
         userContext.unregisterReceiver(receiver)
     }
 
-    private fun updateOppLauncherComponentState() {
-        val previousSharingState = sharingState
-        sharingState = getBluetoothSharingState()
-        if (previousSharingState == sharingState) {
-            Log.v(TAG, "Bluetooth sharing state is already $sharingState")
+    fun updateRestriction() {
+        val oldState = sharingState
+        sharingState = getSharingState()
+        if (oldState == sharingState) {
+            Log.v(TAG, "Ignore $user change to same mode: $sharingState")
             return
         }
-        Log.i(TAG, "updateOppLauncherComponentState for user $user, sharing state: $sharingState")
+        Log.i(TAG, "Update $user state: $oldState -> $sharingState")
         val bluetoothPackageName = bluetoothComponent.packageName
 
+        // Disables Opp activities components, so the Bluetooth sharing option is not offered to the
+        // user if Bluetooth or if the Sharing is not allowed.
         oppActivities.forEach { activityName ->
             userContext.packageManager.setComponentEnabledSetting(
                 ComponentName(bluetoothPackageName, activityName),
@@ -91,8 +89,9 @@ internal constructor(
         }
     }
 
-    private fun getBluetoothSharingState(): Int {
+    private fun getSharingState(): Int {
         if (!BluetoothRestriction.isBluetoothAllowed) {
+            Log.v(TAG, "Disable: Bluetooth is disallowed")
             return PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
         if (
@@ -100,14 +99,14 @@ internal constructor(
                 .getSystemService(UserManager::class.java)
                 .hasUserRestriction(UserManager.DISALLOW_BLUETOOTH_SHARING)
         ) {
-            Log.v(TAG, "Sharing is disallowed due to user restriction")
+            Log.v(TAG, "Disable: $user has sharing restriction")
             return PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
         if (!BluetoothProperties.isProfileOppEnabled().orElse(false)) {
-            Log.v(TAG, "Sharing is set to default due to Opp profile not enabled")
+            Log.v(TAG, "Default: Opp profile is not enabled")
             return PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
         }
-        Log.v(TAG, "Sharing is allowed")
+        Log.v(TAG, "Enable")
         return PackageManager.COMPONENT_ENABLED_STATE_ENABLED
     }
 }

@@ -44,14 +44,11 @@ import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
-import android.platform.test.annotations.EnableFlags;
-import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.TestLooper;
-import com.android.bluetooth.flags.Flags;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.hamcrest.Matcher;
@@ -66,10 +63,9 @@ import org.mockito.hamcrest.MockitoHamcrest;
 
 /** Test cases for {@link HapClientStateMachine}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HapClientStateMachineTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private HapClientService mService;
     @Mock private HapClientNativeInterface mNativeInterface;
@@ -254,7 +250,6 @@ public class HapClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_IGNORE_MULTIPLE_CONNECT_REQUEST_IN_BT_SERVICES)
     public void handleMultipleConnectDisconnect_onDisconnectingState() {
         generateConnectionMessageFromNative(STATE_CONNECTED, STATE_DISCONNECTED);
 

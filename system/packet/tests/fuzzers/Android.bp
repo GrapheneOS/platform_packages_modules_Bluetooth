@@ -24,6 +24,7 @@ cc_defaults {
         "lib-bt-packets",
         "lib-bt-packets-avrcp",
         "lib-bt-packets-base",
+        "libbase",
         "libbluetooth_log",
         "libchrome",
         "libgmock",
@@ -33,7 +34,6 @@ cc_defaults {
         "-Wno-unused-parameter",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }

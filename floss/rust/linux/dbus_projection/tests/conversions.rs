@@ -3,8 +3,8 @@ use std::collections::HashMap;
 
 use dbus_macros::{dbus_propmap, generate_dbus_arg};
 
-use dbus::arg::{Arg, ArgType, IterAppend};
 use dbus::Signature;
+use dbus::arg::{Arg, ArgType, IterAppend};
 
 generate_dbus_arg!();
 

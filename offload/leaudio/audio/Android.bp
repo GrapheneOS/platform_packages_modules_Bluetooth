@@ -29,14 +29,28 @@ rust_defaults {
     rustlibs: [
         "android.hardware.bluetooth.offload.leaudio-rust",
         "libbinder_rs",
+        "libbluetooth_offload_hci",
+        "libbluetooth_swoffload_aconfig_flags_rust",
+        "liblibc",
         "liblog_rust",
-        "liblogger",
     ],
     static_libs: [
         "libclang_rt.ubsan_minimal",
         "liblc3",
         "libopus-experimental",
     ],
+    target: {
+        android: {
+            rustlibs: [
+                "libandroid_logger",
+            ],
+        },
+        host: {
+            rustlibs: [
+                "libenv_logger",
+            ],
+        },
+    },
 }
 
 rust_ffi {
@@ -51,6 +65,32 @@ rust_ffi {
 
 rust_test {
     name: "libbluetooth_offload_leaudio_audio_test",
+    rustlibs: [
+        "libmockall",
+    ],
+    target: {
+        android: {
+            test_config_template: ":BluetoothRustTestConfigTemplate",
+            test_suites: [
+                "general-tests",
+                "mts-bt",
+            ],
+        },
+        host: {
+            test_suites: [
+                "general-tests",
+            ],
+        },
+    },
+    compile_multilib: "both",
+    multilib: {
+        lib32: {
+            suffix: "32",
+        },
+        lib64: {
+            suffix: "64",
+        },
+    },
     defaults: ["bluetooth_offload_leaudio_audio_defaults"],
 }
 

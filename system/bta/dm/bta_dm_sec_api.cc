@@ -25,22 +25,23 @@
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
+#include <bluetooth/types/ble_address_with_type.h>
+#include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <future>
+
 #include "bta/dm/bta_dm_sec_int.h"
-#include "stack/btm/btm_sec.h"
-#include "stack/include/bt_octets.h"
-#include "stack/include/btm_ble_sec_api.h"
-#include "stack/include/btm_client_interface.h"
+#include "stack/include/bt_device_type.h"
+#include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/main_thread.h"
 
 using namespace bluetooth;
 
 /** This function initiates a bonding procedure with a peer device */
-void BTA_DmBond(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
-                tBT_DEVICE_TYPE device_type) {
-  bta_dm_bond(bd_addr, addr_type, transport, device_type);
+void BTA_DmBond(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport) {
+  bta_dm_bond(bd_addr, addr_type, transport);
 }
 
 /** This function cancels the bonding procedure with a peer device
@@ -65,7 +66,7 @@ void BTA_DmPinReply(const RawAddress& bd_addr, bool accept, uint8_t pin_len, uin
   msg->accept = accept;
   if (accept) {
     msg->pin_len = pin_len;
-    memcpy(msg->p_pin, p_pin, pin_len);
+    memcpy(msg->pin_code.data(), p_pin, pin_len);
   }
 
   bta_dm_pin_reply(std::move(msg));
@@ -84,7 +85,7 @@ void BTA_DmPinReply(const RawAddress& bd_addr, bool accept, uint8_t pin_len, uin
  * Returns          void
  *
  ******************************************************************************/
-void BTA_DmLocalOob(void) { BTM_ReadLocalOobData(); }
+void BTA_DmLocalOob(void) { get_security_client_interface().BTM_ReadLocalOobData(); }
 
 /*******************************************************************************
  *
@@ -108,12 +109,11 @@ void BTA_DmConfirm(const RawAddress& bd_addr, bool accept) { bta_dm_confirm(bd_a
  * Returns          void
  *
  ******************************************************************************/
-void BTA_DmAddDevice(RawAddress bd_addr, DEV_CLASS dev_class, LinkKey link_key, uint8_t key_type,
+void BTA_DmAddDevice(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
+                     const PairingType& pairing_type, const LinkKey& link_key, uint8_t key_type,
                      uint8_t pin_length) {
-  auto closure = base::Bind(get_btm_client_interface().security.BTM_SecAddDevice, bd_addr,
-                            dev_class, link_key, key_type, pin_length);
-
-  closure.Run();
+  get_security_client_interface().BTM_SecAddDevice(bd_addr, dev_class, pairing_type, link_key,
+                                                       key_type, pin_length);
 }
 
 /** This function removes a device from the security database list of peer
@@ -132,16 +132,14 @@ tBTA_STATUS BTA_DmRemoveDevice(const RawAddress& bd_addr) {
  *                  information stored in the NVRAM.
  *
  * Parameters:      bd_addr          - BD address of the peer
- *                  p_le_key         - LE key values.
- *                  key_type         - LE SMP key type.
- *
- * Returns          BTA_SUCCESS if successful
- *                  BTA_FAIL if operation failed.
+ *                  pairing_type     - Pairing type
+ *                  key_type         - Key type
+ *                  le_key           - Key value
  *
  ******************************************************************************/
-void BTA_DmAddBleKey(const RawAddress& bd_addr, tBTA_LE_KEY_VALUE* p_le_key,
-                     tBTM_LE_KEY_TYPE key_type) {
-  bta_dm_add_blekey(bd_addr, *p_le_key, key_type);
+void BTA_DmAddBleKey(const RawAddress& bd_addr, const PairingType& pairing_type,
+                     tBTM_LE_KEY_TYPE key_type, const tBTA_LE_KEY_VALUE& le_key) {
+  bta_dm_add_blekey(bd_addr, pairing_type, key_type, le_key);
 }
 
 /*******************************************************************************
@@ -161,7 +159,23 @@ void BTA_DmAddBleKey(const RawAddress& bd_addr, tBTA_LE_KEY_VALUE* p_le_key,
  ******************************************************************************/
 void BTA_DmAddBleDevice(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                         tBT_DEVICE_TYPE dev_type) {
-  bta_dm_add_ble_device(bd_addr, addr_type, dev_type);
+  if (is_main_thread()) {
+    bta_dm_add_ble_device(bd_addr, addr_type, dev_type);
+    return;
+  }
+
+  std::promise<void> promise;
+  std::future future = promise.get_future();
+  do_in_main_thread(base::BindOnce(
+          [](const RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_DEVICE_TYPE dev_type,
+             std::promise<void> promise) {
+            bta_dm_add_ble_device(bd_addr, addr_type, dev_type);
+            promise.set_value();
+          },
+          bd_addr, addr_type, dev_type, std::move(promise)));
+  if (future.wait_for(std::chrono::milliseconds(100)) == std::future_status::timeout) {
+    log::warn("Timed out waiting to add {}", bd_addr);
+  }
 }
 
 /*******************************************************************************
@@ -221,7 +235,7 @@ void BTA_DmBleSecurityGrant(const RawAddress& bd_addr, tBTA_DM_BLE_SEC_GRANT res
     }
   }(res);
 
-  BTM_SecurityGrant(bd_addr, btm_status);
+  get_security_client_interface().BTM_SecurityGrant(bd_addr, btm_status);
 }
 
 /*******************************************************************************
@@ -259,14 +273,14 @@ void BTA_DmSetEncryption(const RawAddress& bd_addr, tBT_TRANSPORT transport,
  * Description      This procedure registeres in requested a callback for
  *                  verification by CSIP potential set member.
  *
- * Parameters       p_cback     - callback to member verificator
+ * Parameters       cback     - callback to member verificator
  *
  * Returns          void
  *
  ******************************************************************************/
-void BTA_DmSirkSecCbRegister(tBTA_DM_SEC_CBACK* p_cback) {
+void BTA_DmSirkSecCbRegister(const tBTA_DM_SEC_CBACK& cback) {
   log::debug("");
-  bta_dm_ble_sirk_sec_cb_register(p_cback);
+  bta_dm_ble_sirk_sec_cb_register(cback);
 }
 
 /*******************************************************************************
@@ -294,12 +308,12 @@ void BTA_DmSirkConfirmDeviceReply(const RawAddress& bd_addr, bool accept) {
  * Description      This procedure registers in requested a callback for
  *                  authentication complete event.
  *
- * Parameters       p_cback     - callback to be called
+ * Parameters       cback     - callback to be called
  *
  * Returns          void
  *
  ******************************************************************************/
-void BTA_DmBleAuthCmplCbRegister(tBTA_DM_SEC_CBACK* p_cback) {
+void BTA_DmBleAuthCmplCbRegister(const tBTA_DM_SEC_CBACK& cback) {
   log::debug("");
-  bta_dm_ble_auth_cmpl_cb_register(p_cback);
+  bta_dm_ble_auth_cmpl_cb_register(cback);
 }

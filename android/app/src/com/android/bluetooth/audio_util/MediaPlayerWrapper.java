@@ -69,7 +69,7 @@ public class MediaPlayerWrapper {
 
     boolean isPlaybackStateReady() {
         if (getPlaybackState() == null) {
-            d("isPlaybackStateReady(): PlaybackState is null");
+            v("isPlaybackStateReady(): PlaybackState is null");
             return false;
         }
 
@@ -78,7 +78,7 @@ public class MediaPlayerWrapper {
 
     boolean isMetadataReady() {
         if (getMetadata() == null) {
-            d("isMetadataReady(): Metadata is null");
+            v("isMetadataReady(): Metadata is null");
             return false;
         }
 
@@ -283,16 +283,16 @@ public class MediaPlayerWrapper {
             // Check if current playing song in Queue matches current Metadata
             final Metadata mdata = data.metadata;
             if (qitem == null || !qitem.equals(mdata)) {
-                Log.d(TAG, "Metadata currently out of sync");
-                Log.d(TAG, "  └ Current queueItem: " + qitem);
-                Log.d(TAG, "  └ Current metadata : " + mdata);
+                Log.v(TAG, "Metadata currently out of sync");
+                Log.v(TAG, "  └ Current queueItem: " + qitem);
+                Log.v(TAG, "  └ Current metadata : " + mdata);
 
                 // Some player do not provide full song info in queue item, allow case
                 // that only title and artist match.
                 if (qitem != null
                         && Objects.equals(qitem.title, mdata.title)
                         && Objects.equals(qitem.artist, mdata.artist)) {
-                    Log.d(TAG, "Only Title and Artist info sync for metadata");
+                    Log.v(TAG, "Only Title and Artist info sync for metadata");
                     return true;
                 }
                 return false;
@@ -347,7 +347,7 @@ public class MediaPlayerWrapper {
 
         synchronized (mCallbackLock) {
             if (mRegisteredCallback == null || mControllerCallbacks == null) {
-                d("Controller for " + mPackageName + " maybe is not activated.");
+                v("Controller for " + mPackageName + " maybe is not activated.");
                 return;
             }
 
@@ -363,11 +363,10 @@ public class MediaPlayerWrapper {
 
             mControllerCallbacks = new MediaControllerListener(mMediaController, mLooper);
         }
-        d("Controller for " + mPackageName + " was updated.");
+        v("Controller for " + mPackageName + " was updated.");
     }
 
     private void sendMediaUpdate(MediaData newData) {
-
         if (newData.equals(mCurrentData)) {
             // This may happen if the controller is fully synced by the time the
             // first update is completed
@@ -458,7 +457,7 @@ public class MediaPlayerWrapper {
                 mTimeoutHandler.removeMessages(TimeoutHandler.MSG_TIMEOUT);
 
                 if (!isMetadataSynced(mdata)) {
-                    d("trySendMediaUpdate(): Starting media update timeout");
+                    v("trySendMediaUpdate(): Starting media update timeout");
                     mTimeoutHandler.sendEmptyMessageDelayed(
                             TimeoutHandler.MSG_TIMEOUT, TimeoutHandler.CALLBACK_TIMEOUT_MS);
                     return;
@@ -484,7 +483,7 @@ public class MediaPlayerWrapper {
                 Log.e(TAG, "The callback metadata doesn't match controller metadata");
             }
 
-            final Metadata mData = Util.toMetadata(mContext, mediaMetadata);
+            final Metadata mData = Util.toMetadata(mContext, metadata);
             Log.v(TAG, "onMetadataChanged(): " + mPackageName + " : " + mData);
 
             // TODO: Certain players update different metadata fields as they load, such as Album
@@ -568,14 +567,6 @@ public class MediaPlayerWrapper {
                 return;
             }
 
-            // The following is a large enough debug operation such that we want to guard it was an
-            // isLoggable check
-            if (Log.isLoggable(TAG, Log.DEBUG)) {
-                for (int i = 0; i < current_queue.size(); i++) {
-                    Log.d(TAG, "  └ QueueItem(" + i + "): " + current_queue.get(i));
-                }
-            }
-
             trySendMediaUpdate(mediaQueue, metadata, state);
         }
 
@@ -615,8 +606,8 @@ public class MediaPlayerWrapper {
         return false;
     }
 
-    private void d(String message) {
-        Log.d(TAG, mPackageName + ": " + message);
+    private void v(String message) {
+        Log.v(TAG, mPackageName + ": " + message);
     }
 
     @VisibleForTesting
