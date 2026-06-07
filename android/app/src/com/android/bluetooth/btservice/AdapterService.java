@@ -2377,12 +2377,10 @@ public class AdapterService extends Service {
                 () ->
                         mAdapterProperties.updateOnProfileConnectionChanged(
                                 device, profile, state, prevState));
-        if (Flags.leHidConnectionPolicySuspend()) {
-            mAdapterSuspend.ifPresent(
-                    adapterSuspend ->
-                            adapterSuspend.profileConnectionStateChanged(
-                                    profile, device, prevState, state));
-        }
+        mAdapterSuspend.ifPresent(
+                adapterSuspend ->
+                        adapterSuspend.profileConnectionStateChanged(
+                                profile, device, prevState, state));
     }
 
     /**
@@ -4402,10 +4400,8 @@ public class AdapterService extends Service {
      * for a given {@code transport}.
      */
     public void notifyAclDisconnected(BluetoothDevice device, int transport) {
-        if (Flags.leHidConnectionPolicySuspend()) {
-            mAdapterSuspend.ifPresent(
-                    adapterSuspend -> adapterSuspend.aclDisconnected(device, transport));
-        }
+        mAdapterSuspend.ifPresent(
+                adapterSuspend -> adapterSuspend.aclDisconnected(device, transport));
         getMapService().ifPresent(profile -> profile.aclDisconnected(device));
         getMapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
         getSapService().ifPresent(profile -> profile.aclDisconnected(device));
@@ -4436,14 +4432,7 @@ public class AdapterService extends Service {
         mPhonePolicy.ifPresent(
                 policy ->
                         policy.profileConnectionStateChanged(profile, device, fromState, toState));
-        if (!Flags.leHidConnectionPolicySuspend()) {
-            // When leHidConnectionPolicySuspend is true, the function call below is done by
-            // updateProfileConnectionAdapterProperties, so it can be safely removed.
-            mAdapterSuspend.ifPresent(
-                    adapterSuspend ->
-                            adapterSuspend.profileConnectionStateChanged(
-                                    profile, device, fromState, toState));
-        }
+
         boolean mediaConnected = isMediaProfileConnected();
         if (mIsMediaProfileConnected != mediaConnected) {
             mIsMediaProfileConnected = mediaConnected;

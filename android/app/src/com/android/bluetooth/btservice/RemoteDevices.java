@@ -1644,9 +1644,7 @@ public class RemoteDevices {
         Intent intent = null;
         if (newState == AbstractionLayer.BT_ACL_STATE_CONNECTED) {
             deviceProperties.setConnected(transport, handle);
-            if (Flags.leHidConnectionPolicySuspend()) {
-                mConnectedDevices.add(new AclLinkSpec(device, transport));
-            }
+            mConnectedDevices.add(new AclLinkSpec(device, transport));
 
             intent = new Intent(BluetoothDevice.ACTION_ACL_CONNECTED);
             intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
@@ -1661,9 +1659,7 @@ public class RemoteDevices {
                     "");
         } else {
             deviceProperties.setDisconnected(transport);
-            if (Flags.leHidConnectionPolicySuspend()) {
-                mConnectedDevices.remove(new AclLinkSpec(device, transport));
-            }
+            mConnectedDevices.remove(new AclLinkSpec(device, transport));
             if (getBondState(device) == BluetoothDevice.BOND_BONDING) {
                 // Send PAIRING_CANCEL intent to dismiss any dialog requesting bonding.
                 sendPairingCancelIntent(device);

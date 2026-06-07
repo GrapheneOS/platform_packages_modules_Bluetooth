@@ -841,9 +841,6 @@ static int restore_filter_accept_list() {
   // connections that have `is_direct=False`. Currently, we only restore LE hid
   // devices.
   std::vector<std::pair<RawAddress, uint8_t>> le_hid_addrs;
-  if (!com_android_bluetooth_flags_le_hid_connection_policy_suspend()) {
-    le_hid_addrs = btif_storage_get_le_hid_devices();
-  }
   btif_dm_restore_filter_accept_list(std::move(le_hid_addrs));
   return BT_STATUS_SUCCESS;
 }
@@ -853,9 +850,6 @@ static int allow_wake_by_hid() {
     return BT_STATUS_NOT_READY;
   }
   std::vector<std::pair<RawAddress, uint8_t>> le_hid_addrs;
-  if (!com_android_bluetooth_flags_le_hid_connection_policy_suspend()) {
-    le_hid_addrs = btif_storage_get_le_hid_devices();
-  }
   auto classic_hid_addrs = btif_storage_get_wake_capable_classic_hid_devices();
   btif_dm_allow_wake_by_hid(std::move(classic_hid_addrs), std::move(le_hid_addrs));
   return BT_STATUS_SUCCESS;

@@ -58,10 +58,6 @@ import java.util.stream.Collectors;
 public class AdapterSuspend {
     private static final String TAG = Util.BT_PREFIX + AdapterSuspend.class.getSimpleName();
 
-    // Event mask bits corresponding to specific HCI events
-    // as defined in Bluetooth core v5.4, Vol 4, Part E, 7.3.1.
-    private static final long MASK_DISCONNECT_CMPLT = 1 << 4;
-    private static final long MASK_MODE_CHANGE = 1 << 19;
 
     private static final int DEVICE_STATE_NONE = 0;
     private static final int DEVICE_STATE_DOCKED = 1;
@@ -234,8 +230,6 @@ public class AdapterSuspend {
 
     void handleSuspend(boolean allowWakeByHid) {
         mSuspendLogger.add("prepare for suspend");
-        long mask = MASK_DISCONNECT_CMPLT | MASK_MODE_CHANGE;
-        long leMask = 0;
 
         mDelayedSuspendTasks = EnumSet.noneOf(SuspendTasks.class);
         mAllowWakeByHid = allowWakeByHid;
@@ -255,12 +249,7 @@ public class AdapterSuspend {
             mAdapterService
                     .getLeAudioService()
                     .ifPresent(leAudio -> leAudio.setSystemSuspended(true));
-            if (!Flags.leHidConnectionPolicySuspend()) {
-                mAdapterNativeInterface.setDefaultEventMaskExcept(mask, leMask);
-                mAdapterNativeInterface.clearFilterAcceptList();
-            } else {
-                mAdapterNativeInterface.setSuspendState(true);
-            }
+            mAdapterNativeInterface.setSuspendState(true);
             mAdapterNativeInterface.clearEventFilter();
             storeActiveAudioDevices();
             storeDisconnectProfileDevices();
@@ -293,17 +282,9 @@ public class AdapterSuspend {
 
     void handleResume() {
         mSuspendLogger.add("prepare for resume");
-        long mask = 0;
-        long leMask = 0;
         if (mDisconnectAclOnSuspend) {
-            if (!Flags.leHidConnectionPolicySuspend()) {
-                mAdapterNativeInterface.setDefaultEventMaskExcept(mask, leMask);
-                mAdapterNativeInterface.restoreFilterAcceptList();
-                mAdapterNativeInterface.clearEventFilter();
-            } else {
-                mAdapterNativeInterface.setSuspendState(false);
-                manageHidHostConnection(false);
-            }
+            mAdapterNativeInterface.setSuspendState(false);
+            manageHidHostConnection(false);
             mAdapterService
                     .getLeAudioService()
                     .ifPresent(leAudio -> leAudio.setSystemSuspended(false));
@@ -389,9 +370,7 @@ public class AdapterSuspend {
         }
 
         storeDisconnectProfileDevice(BluetoothProfile.HEARING_AID);
-        if (Flags.leHidConnectionPolicySuspend()) {
-            storeDisconnectProfileDevice(BluetoothProfile.HID_HOST);
-        }
+        storeDisconnectProfileDevice(BluetoothProfile.HID_HOST);
     }
 
     /**
@@ -446,13 +425,7 @@ public class AdapterSuspend {
     }
 
     private void disconnectAllAcls() {
-        if (!Flags.leHidConnectionPolicySuspend()) {
-            mAdapterNativeInterface.disconnectAllAcls();
-            if (mAllowWakeByHid) {
-                mAdapterNativeInterface.allowWakeByHid();
-            }
-            return;
-        }
+
 
         Set<RemoteDevices.AclLinkSpec> connectedDevices =
                 mAdapterService.getRemoteDevices().getConnectedDevices();
@@ -464,9 +437,7 @@ public class AdapterSuspend {
     }
 
     private void manageHidHostConnection(boolean suspending) {
-        if (!Flags.leHidConnectionPolicySuspend()) {
-            return;
-        }
+
 
         if (suspending) {
             Log.i(TAG, "Configure allow wake by HID " + mAllowWakeByHid);

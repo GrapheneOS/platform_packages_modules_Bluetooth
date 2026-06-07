@@ -815,22 +815,6 @@ struct shim::Acl::impl {
       disconnect_handles.push_back(connection.first);
     }
 
-#ifndef TARGET_FLOSS
-    if (!com_android_bluetooth_flags_le_hid_connection_policy_suspend()) {
-      // Since this is a suspend disconnect, we immediately also call
-      // |OnClassicSuspendInitiatedDisconnect| without waiting for it to happen.
-      // We want the stack to clean up ahead of the link layer (since we will mask
-      // away that event). The reason we do this in a separate loop is that this
-      // will also remove the handle from the connection map.
-      for (auto& handle : disconnect_handles) {
-        auto found = handle_to_classic_connection_map_.find(handle);
-        if (found != handle_to_classic_connection_map_.end()) {
-          GetAclManagerClassic()->OnClassicSuspendInitiatedDisconnect(
-                  found->first, hci::ErrorCode::CONNECTION_TERMINATED_BY_LOCAL_HOST);
-        }
-      }
-    }
-#endif
     promise.set_value();
   }
 
@@ -851,22 +835,6 @@ struct shim::Acl::impl {
       disconnect_handles.push_back(connection.first);
     }
 
-#ifndef TARGET_FLOSS
-    if (!com_android_bluetooth_flags_le_hid_connection_policy_suspend()) {
-      // Since this is a suspend disconnect, we immediately also call
-      // |OnLeSuspendInitiatedDisconnect| without waiting for it to happen. We
-      // want the stack to clean up ahead of the link layer (since we will mask
-      // away that event). The reason we do this in a separate loop is that this
-      // will also remove the handle from the connection map.
-      for (auto& handle : disconnect_handles) {
-        auto found = handle_to_le_connection_map_.find(handle);
-        if (found != handle_to_le_connection_map_.end()) {
-          GetAclManagerLe()->OnLeSuspendInitiatedDisconnect(
-                  found->first, hci::ErrorCode::CONNECTION_TERMINATED_BY_LOCAL_HOST);
-        }
-      }
-    }
-#endif
     promise.set_value();
   }
 
