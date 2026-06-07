@@ -79,6 +79,7 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.AudioRecordingConfiguration;
 import android.media.BluetoothProfileConnectionInfo;
+import android.media.session.MediaSessionManager;
 import android.os.Binder;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
@@ -150,6 +151,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     @Mock private ActiveDeviceManager mActiveDeviceManager;
     @Mock private ScanController mScanController;
     @Mock private AudioManager mAudioManager;
+    @Mock private MediaSessionManager mMediaSessionManager;
     @Mock private LeAudioNativeInterface mNativeInterface;
     @Mock private LeAudioBroadcasterNativeInterface mLeAudioBroadcasterNativeInterface;
     @Mock private LeAudioTmapGattServer mTmapGattServer;
@@ -262,6 +264,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mBondedDevices.clear();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
+        mockGetSystemService(mAdapterService, MediaSessionManager.class, mMediaSessionManager);
         doReturn(mAdapterService).when(mAdapterService).getApplicationContext();
         doReturn(mAdapterService).when(mAdapterService).createContextAsUser(any(), anyInt());
         doAnswer(
