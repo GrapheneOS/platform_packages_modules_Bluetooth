@@ -26,12 +26,12 @@ class LeAudioBroadcastSinkNativeCallback(private val service: BroadcastSinkServi
 
     fun onSourceMetadataChanged(metadata: BluetoothLeBroadcastMetadata) {
         Log.d(TAG, "onSourceMetadataChanged: broadcastId=${metadata.broadcastId}")
-        service.notifySourceMetadataChanged(metadata)
+        service.callbacks.post { service.notifySourceMetadataChanged(metadata) }
     }
 
     fun onSyncStatusChanged(state: BluetoothLeBroadcastSinkSyncStatus, reason: Int) {
         Log.d(TAG, "onSyncStatusChanged: state=$state, reason=$reason")
-        service.notifySyncStatusChanged(state, reason)
+        service.callbacks.post { service.notifySyncStatusChanged(state, reason) }
     }
 
     companion object {
