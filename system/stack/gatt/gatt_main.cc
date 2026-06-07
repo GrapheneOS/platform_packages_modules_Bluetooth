@@ -377,16 +377,16 @@ void gatt_update_app_use_link_flag(AppId app_id, tGATT_TCB* p_tcb, bool is_add,
 
 /** This function is called to process the congestion callback from lcb */
 void gatt_channel_congestion(tGATT_TCB* p_tcb, bool congested) {
-  tCONN_ID conn_id;
+  log::assert_that(p_tcb != nullptr, "assert failed: p_tcb != nullptr");
 
   /* if uncongested, check to see if there is any more pending data */
-  if (p_tcb != NULL && !congested) {
+  if (!congested) {
     gatt_cl_send_next_cmd_inq(*p_tcb);
   }
   /* notifying all applications for the connection up event */
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->in_use && p_reg->app_cb.p_congestion_cb) {
-      conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
+      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
       (*p_reg->app_cb.p_congestion_cb)(conn_id, congested);
     }
   }

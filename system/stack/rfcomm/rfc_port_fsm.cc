@@ -242,10 +242,10 @@ void rfc_port_sm_sabme_wait_ua(tPORT* p_port, RfcommPortEvent event, void* p_dat
                   ccb->p_lcb->Handle(), lcid, p_port->dlci, p_port->uuid,
                   p_port->p_mcb->flow == PORT_FC_CREDIT);
         }
-      }
 
-      PORT_DlcEstablishCnf(p_port->p_mcb, p_port->dlci, p_port->p_mcb->peer_l2cap_mtu,
-                           RFCOMM_SUCCESS);
+        PORT_DlcEstablishCnf(p_port->p_mcb, p_port->dlci, p_port->p_mcb->peer_l2cap_mtu,
+                             RFCOMM_SUCCESS);
+      }
       return;
 
     case RFC_PORT_EVENT_DM:

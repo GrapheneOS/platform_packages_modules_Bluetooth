@@ -54,7 +54,7 @@ public:
 
 extern "C" void resample_i16(int channels, int bitdepth, double ratio, const int16_t* in,
                              size_t in_length, int16_t* out, size_t out_length) {
-  size_t in_count, out_count;
+  size_t in_count = 0, out_count = 0;
 
   SourceAudioHalAsrcTest(channels, bitdepth)
           .Resample<int16_t>(ratio, in, in_length, &in_count, out, out_length, &out_count);
@@ -69,7 +69,7 @@ extern "C" void resample_i16(int channels, int bitdepth, double ratio, const int
 
 extern "C" void resample_i32(int channels, int bitdepth, double ratio, const int32_t* in,
                              size_t in_length, int32_t* out, size_t out_length) {
-  size_t in_count, out_count;
+  size_t in_count = 0, out_count = 0;
 
   SourceAudioHalAsrcTest(channels, bitdepth)
           .Resample<int32_t>(ratio, in, in_length, &in_count, out, out_length, &out_count);

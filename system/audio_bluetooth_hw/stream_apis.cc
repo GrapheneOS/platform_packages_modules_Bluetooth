@@ -409,7 +409,7 @@ static char* out_get_parameters(const struct audio_stream* stream, const char* k
     return strdup("");
   }
 
-  audio_config_t audio_cfg;
+  audio_config_t audio_cfg = {};
   if (out->bluetooth_output_->LoadAudioConfig(&audio_cfg)) {
     LOG(VERBOSE) << __func__ << ": state=" << out->bluetooth_output_->GetState()
                  << " audio_cfg=" << audio_cfg;

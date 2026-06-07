@@ -83,7 +83,7 @@ static constexpr uint16_t kControlPointSynchronizedOpcodesBitmask =
 /* Represents HAS Control Point value notification */
 struct HasCtpNtf {
   PresetCtpOpcode opcode;
-  PresetCtpChangeId change_id;
+  PresetCtpChangeId change_id = PresetCtpChangeId::PRESET_DELETED;
   bool is_last;
   union {
     uint8_t index;
