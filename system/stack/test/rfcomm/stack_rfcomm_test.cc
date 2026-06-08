@@ -580,34 +580,8 @@ TEST_F(StackRfcommTest, rfc_port_sm_state_closed_RFC_PORT_EVENT_TIMEOUT) {
   tPORT* p_port = &rfc_cb.port.port[client_handle - 1];
   p_port->sm_cb.state = RFC_STATE_CLOSED;
 
-  // Case 1: Flag enabled
-  set_com_android_bluetooth_flags_release_port_instead_mux_when_timeout_after_closed(
-      true);
   EXPECT_CALL(rfcomm_callback_,
               PortManagementCallback(tPORT_RESULT::PORT_CLOSED, client_handle, 1));
-  rfc_port_sm_execute(p_port, RFC_PORT_EVENT_TIMEOUT, nullptr);
-
-  // Re-establish connection for Case 2
-  ASSERT_EQ(PORT_SUCCESS, RFCOMM_RemoveConnection(client_handle));
-  ASSERT_EQ(PORT_SUCCESS, RFCOMM_RemoveServer(server_handle));
-
-  tRFC_MCB* p_mcb_cleanup = rfc_find_lcid_mcb(outgoing_lcid);
-  if (p_mcb_cleanup) {
-    rfc_release_multiplexer_channel(p_mcb_cleanup);
-  }
-
-  rfc_cb.port.port[client_handle - 1].state = PORT_CONNECTION_STATE_CLOSED;
-  rfc_cb.port.port[client_handle - 1].in_use = false;
-
-  StartConnecting(test_scn, test_mtu, outgoing_lcid, test_peer_addr, server_handle, client_handle);
-  p_port = &rfc_cb.port.port[client_handle - 1];
-  p_port->sm_cb.state = RFC_STATE_CLOSED;
-
-  // Case 2: Flag disabled
-  set_com_android_bluetooth_flags_release_port_instead_mux_when_timeout_after_closed(
-      false);
-  EXPECT_CALL(rfcomm_callback_,
-              PortManagementCallback(tPORT_RESULT::PORT_PEER_TIMEOUT, client_handle, 1));
   rfc_port_sm_execute(p_port, RFC_PORT_EVENT_TIMEOUT, nullptr);
 }
 
