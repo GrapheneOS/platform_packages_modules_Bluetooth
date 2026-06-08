@@ -1,0 +1,16 @@
+{
+  "extensions": [
+    {
+      "scope": "perfetto.protos.TracePacket",
+      "ranges": [[114, 114]],
+      "allocations": [
+        {
+          "name": "bluetooth",
+          "comment": ["Bluetooth HCI snoop trace event (field 114, OOT)."],
+          "ranges": [[114, 114]],
+          "proto": "packages/modules/Bluetooth/system/gd/proto/bluetooth/tracing/bluetooth_trace.proto"
+        }
+      ]
+    }
+  ]
+}

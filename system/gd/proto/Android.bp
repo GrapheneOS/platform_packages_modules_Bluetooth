@@ -20,3 +20,44 @@ java_library_static {
     min_sdk_version: "36",
     sdk_version: "current",
 }
+
+genrule {
+    name: "bluetooth_trace_pbzero_gen",
+    tools: [
+        "aprotoc",
+        "protozero_plugin",
+    ],
+    srcs: [
+        "//external/perfetto:perfetto_protos_perfetto_trace_non_minimal_protos",
+        "bluetooth/tracing/bluetooth_trace.proto",
+    ],
+    out: ["bluetooth/tracing/bluetooth_trace.pbzero.h"],
+    cmd: "$(location aprotoc) " +
+        "  --plugin=protoc-gen-plugin=$(location protozero_plugin) " +
+        "  --plugin_out=wrapper_namespace=pbzero:$(genDir) " +
+        "  --proto_path=external/perfetto " +
+        "  --proto_path=packages/modules/Bluetooth/system/gd/proto " +
+        "  $(location bluetooth/tracing/bluetooth_trace.proto)",
+}
+
+cc_library_headers {
+    name: "libbluetooth_trace_pbzero_headers",
+    generated_headers: ["bluetooth_trace_pbzero_gen"],
+    export_generated_headers: ["bluetooth_trace_pbzero_gen"],
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "apex_inherit",
+    visibility: [
+        "//packages/modules/Bluetooth:__subpackages__",
+    ],
+}
+
+filegroup {
+    name: "bluetooth-tracing-protos",
+    srcs: [
+        "bluetooth/tracing/bluetooth_trace.proto",
+        "bluetooth/tracing/bluetooth_tracing_protos.json",
+    ],
+    visibility: [
+        "//system/extras/tracing:__subpackages__",
+    ],
+}

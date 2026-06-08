@@ -77,6 +77,9 @@ cc_defaults {
             static_libs: [
                 "libperfetto_client_experimental",
             ],
+            header_libs: [
+                "libbluetooth_trace_pbzero_headers",
+            ],
             whole_static_libs: [
                 "android.hardware.bluetooth-V1-ndk",
                 "android.hardware.bluetooth.gatt-V1-ndk",

@@ -17,7 +17,7 @@
 #pragma once
 #ifdef __ANDROID__
 
-#include <perfetto/trace/android/bluetooth_trace.pbzero.h>
+#include <bluetooth/tracing/bluetooth_trace.pbzero.h>
 #include <perfetto/tracing.h>
 
 #include "hal/snoop_logger.h"
@@ -66,7 +66,7 @@ public:
   void OnFlush(const FlushArgs&) override;
 
 private:
-  static perfetto::protos::pbzero::BluetoothTracePacketType HciToTracePacketType(
+  static bluetooth::tracing::pbzero::BluetoothTracePacketType HciToTracePacketType(
           SnoopLogger::PacketType hci_packet_type, SnoopLogger::Direction direction);
 
   // Records the packet into the internal buffers.
