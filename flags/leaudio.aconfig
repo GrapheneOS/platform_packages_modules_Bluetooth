@@ -622,3 +622,13 @@ flag {
     description: "Add AUDIO_VIDEO_HEARING_AID API Class of Device Type"
     bug: "519418613"
 }
+
+flag {
+    name: "protect_le_fallback_group_override"
+    namespace: "bluetooth"
+    description: "Prevent override of explicitly requested LE Audio fallback group"
+    bug: "521329712"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
