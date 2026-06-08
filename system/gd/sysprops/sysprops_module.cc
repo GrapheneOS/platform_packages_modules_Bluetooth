@@ -16,12 +16,12 @@
 
 #include "sysprops/sysprops_module.h"
 
+#include <bluetooth/storage/legacy_config_file.h>
 #include <bluetooth/sysprop.h>
 
 #include <filesystem>
 
 #include "os/parameter_provider.h"
-#include "storage/legacy_config_file.h"
 
 namespace bluetooth {
 namespace sysprops {
