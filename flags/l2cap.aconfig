@@ -20,3 +20,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "l2cap_fixed_channel_ubsan_fix"
+    namespace: "bluetooth"
+    description: "Fix undefined shift crash and bitmask truncation in fixed channel disconnection callback."
+    bug: "521361907"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
