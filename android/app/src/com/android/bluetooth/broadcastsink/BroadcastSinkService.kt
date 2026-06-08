@@ -1089,15 +1089,19 @@ class BroadcastSinkService(
         // If the feature is not enabled, do not handle the PA sync transitions.
         if (!Flags.leaudioBroadcastSinkFeature()) return
 
+        jniPaSyncingSources.remove(broadcastId)
+
         Log.d(
             TAG,
             "handlePaSyncTransitions() broadcastId: $broadcastId, " +
-                "prevPaState: ${BluetoothLeBroadcastSinkSyncStatus.paStateToString(prevPaState)}, " +
-                "newPaState: ${BluetoothLeBroadcastSinkSyncStatus.paStateToString(newPaState)}, " +
+                "prevPaState: " +
+                "${BluetoothLeBroadcastSinkSyncStatus.paStateToString(prevPaState)}, " +
+                "newPaState: " +
+                "${BluetoothLeBroadcastSinkSyncStatus.paStateToString(newPaState)}, " +
                 "statusCode: ${statusCodeToString(statusCode)}",
         )
-        // Remove the broadcast ID from the list of sources that are awaiting sync callback.
-        jniPaSyncingSources.remove(broadcastId)
+
+        if (prevPaState == newPaState) return
 
         when (prevPaState to newPaState) {
             SINK_PA_STATE_IDLE to SINK_PA_STATE_SYNCING -> {
@@ -1183,6 +1187,8 @@ class BroadcastSinkService(
                 "newBigState: ${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(newBigState)}, " +
                 "statusCode: ${statusCodeToString(statusCode)}",
         )
+
+        if (prevBigState == newBigState) return
         when (prevBigState to newBigState) {
             SINK_BIG_STATE_IDLE to SINK_BIG_STATE_SYNCING,
             SINK_BIG_STATE_SYNCED to SINK_BIG_STATE_LEAVING -> {

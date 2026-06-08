@@ -2078,6 +2078,27 @@ class BroadcastSinkServiceTest {
     }
 
     @Test
+    fun notifySyncStatusChanged_identicalState_returnsEarly() {
+        val broadcastId = 1
+        injectSourceState(broadcastId, SINK_PA_STATE_SYNCED, SINK_BIG_STATE_SYNCED)
+
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                broadcastId,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_SYNCED,
+                0,
+            )
+
+        // Trigger identical state transition (SYNCED to SYNCED)
+        service.notifySyncStatusChanged(syncStatus, BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        // Verify that callbacks are not invoked
+        verify(sinkCallback, never()).onSourceStreamSynced(any(), any())
+    }
+
+    @Test
     fun notifySyncStatusChanged_bigSynced_setsActiveDevice() {
         val broadcastId = 1
         injectSourceState(broadcastId, SINK_PA_STATE_SYNCED, SINK_BIG_STATE_SYNCING)
