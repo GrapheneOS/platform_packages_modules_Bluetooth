@@ -18,6 +18,8 @@
 
 #include "a2dp_encoding_aidl_utils.h"
 
+#include <bluetooth/log.h>
+
 #include <vector>
 
 #include "a2dp_encoding.h"
@@ -118,20 +120,25 @@ btav_a2dp_codec_bits_per_sample_t convertBitsPerSample(const std::vector<int32_t
  ***/
 bool convertCodecCapabilities(const CodecId& codec_id, const std::vector<uint8_t>& capabilities,
                               uint8_t* codec_info) {
+  size_t capabilities_size = capabilities.size();
   switch (codec_id.getTag()) {
     case CodecId::a2dp: {
+      log::assert_that(capabilities_size <= AVDT_CODEC_SIZE - 3,
+                       "capabilities_size > AVDT_CODEC_SIZE - 3");
       auto id = codec_id.get<CodecId::a2dp>();
-      codec_info[0] = 2 + capabilities.size();
+      codec_info[0] = 2 + capabilities_size;
       codec_info[1] = AVDT_MEDIA_TYPE_AUDIO << 4;
       codec_info[2] = static_cast<uint8_t>(id);
-      memcpy(codec_info + 3, capabilities.data(), capabilities.size());
+      memcpy(codec_info + 3, capabilities.data(), capabilities_size);
       return true;
     }
     case CodecId::vendor: {
+      log::assert_that(capabilities_size <= AVDT_CODEC_SIZE - 9,
+                       "capabilities_size > AVDT_CODEC_SIZE - 9");
       auto id = codec_id.get<CodecId::vendor>();
       uint32_t vendor_id = static_cast<uint32_t>(id.id);
       uint16_t codec_id = static_cast<uint16_t>(id.codecId);
-      codec_info[0] = 8 + capabilities.size();
+      codec_info[0] = 8 + capabilities_size;
       codec_info[1] = AVDT_MEDIA_TYPE_AUDIO << 4;
       codec_info[2] = A2DP_MEDIA_CT_NON_A2DP;
       codec_info[3] = static_cast<uint8_t>(vendor_id >> 0);
@@ -140,7 +147,7 @@ bool convertCodecCapabilities(const CodecId& codec_id, const std::vector<uint8_t
       codec_info[6] = static_cast<uint8_t>(vendor_id >> 24);
       codec_info[7] = static_cast<uint8_t>(codec_id >> 0);
       codec_info[8] = static_cast<uint8_t>(codec_id >> 8);
-      memcpy(codec_info + 9, capabilities.data(), capabilities.size());
+      memcpy(codec_info + 9, capabilities.data(), capabilities_size);
       return true;
     }
     case CodecId::core:

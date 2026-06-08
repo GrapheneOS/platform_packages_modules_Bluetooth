@@ -341,3 +341,21 @@ TEST_F(A2dpEncodingAidlUtilsTest, StackCodecInfo_Failure) {
   auto result = convertCodecInfo(aidl_codec_info);
   ASSERT_EQ(result, std::nullopt);
 }
+
+TEST_F(A2dpEncodingAidlUtilsTest, StackCodecCapabilitiesSbc_Oversized) {
+  uint8_t codec_info[AVDT_CODEC_SIZE] = {0};
+  std::vector<uint8_t> capabilities(AVDT_CODEC_SIZE, 0xA5);
+  CodecId sbc =
+          CodecId::make<CodecId::a2dp>(static_cast<CodecId::A2dp>(::bluetooth::a2dp::CodecId::SBC));
+
+  ASSERT_DEATH(convertCodecCapabilities(sbc, capabilities, codec_info), "");
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, StackCodecCapabilitiesVendor_Oversized) {
+  uint8_t codec_info[AVDT_CODEC_SIZE] = {0};
+  std::vector<uint8_t> capabilities(AVDT_CODEC_SIZE, 0x5A);
+  CodecId ldac = CodecId::make<CodecId::vendor>(
+          CodecId::Vendor({.id = (int32_t)A2DP_LDAC_VENDOR_ID, .codecId = A2DP_LDAC_CODEC_ID}));
+
+  ASSERT_DEATH(convertCodecCapabilities(ldac, capabilities, codec_info), "");
+}
