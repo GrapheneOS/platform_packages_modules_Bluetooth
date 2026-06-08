@@ -158,6 +158,33 @@ public class BaseDataTest {
     }
 
     @Test
+    public void parseBaseDataLvl2TruncatedMetadataLength() {
+        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
+
+        byte[] serviceData =
+                new byte[] {
+                    // LEVEL 1
+                    (byte) 0x01,
+                    (byte) 0x02,
+                    (byte) 0x03, // mPresentationDelay
+                    (byte) 0x01, // mNumSubGroups
+                    // LEVEL 2
+                    (byte) 0x01, // numBIS
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00, // UNKNOWN_CODEC
+                    (byte) 0x03, // mCodecConfigLength
+                    (byte) 0x01,
+                    (byte) 'A',
+                    (byte) 'B', // mCodecConfigInfo
+                };
+
+        assertThat(BaseData.parseBaseData(serviceData)).isNull();
+    }
+
+    @Test
     public void parseBaseDataLvl3TruncatedConfig() {
         assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
 
