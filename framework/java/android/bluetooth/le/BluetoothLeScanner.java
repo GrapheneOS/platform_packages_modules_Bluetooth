@@ -51,12 +51,11 @@ import android.os.WorkSource;
 import android.util.Log;
 
 import com.android.bluetooth.flags.Flags;
-import com.android.internal.annotations.GuardedBy;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * This class provides methods to perform scan related operations for Bluetooth LE devices. An
@@ -95,8 +94,7 @@ public final class BluetoothLeScanner {
      */
     public static final String EXTRA_CALLBACK_TYPE = "android.bluetooth.le.extra.CALLBACK_TYPE";
 
-    @GuardedBy("mScanClients")
-    private final Map<ScanCallback, CallbackWrapper> mScanClients = new HashMap<>();
+    private final Map<ScanCallback, CallbackWrapper> mScanClients = new ConcurrentHashMap<>();
 
     private final BluetoothAdapter mAdapter;
     private final AttributionSource mSource;
@@ -114,9 +112,7 @@ public final class BluetoothLeScanner {
     @Hide
     @RequiresNoPermission
     public void cleanup() {
-        synchronized (mScanClients) {
-            mScanClients.clear();
-        }
+        mScanClients.clear();
     }
 
     /**
@@ -211,24 +207,22 @@ public final class BluetoothLeScanner {
 
         final List<ScanFilter> finalFilters = requireNonNullElse(filters, Collections.emptyList());
 
-        synchronized (mScanClients) {
-            if (mScanClients.containsKey(callback)) {
-                postCallbackError(callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
-                return;
-            }
-            var wrapper = new CallbackWrapper(callback);
-            mScanClients.put(callback, wrapper);
-            int registrationError;
-            try {
-                registrationError = scan.startScan(mSource, wrapper, finalFilters, settings);
-            } catch (RemoteException e) {
-                logRemoteException(TAG, e);
-                registrationError = ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
-            }
-            if (registrationError != ScanCallback.NO_ERROR) {
-                mScanClients.remove(callback);
-                postCallbackError(callback, registrationError);
-            }
+        var wrapper = new CallbackWrapper(callback);
+        var existingWrapper = mScanClients.putIfAbsent(callback, wrapper);
+        if (existingWrapper != null) {
+            postCallbackError(callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
+            return;
+        }
+        int registrationError;
+        try {
+            registrationError = scan.startScan(mSource, wrapper, finalFilters, settings);
+        } catch (RemoteException e) {
+            logRemoteException(TAG, e);
+            registrationError = ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+        }
+        if (registrationError != ScanCallback.NO_ERROR) {
+            mScanClients.remove(callback);
+            postCallbackError(callback, registrationError);
         }
     }
 
@@ -400,26 +394,24 @@ public final class BluetoothLeScanner {
 
         final List<ScanFilter> finalFilters = requireNonNullElse(filters, Collections.emptyList());
 
-        synchronized (mScanClients) {
-            if (mScanClients.containsKey(callback)) {
-                postCallbackError(callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
-                return;
-            }
-            var wrapper = new CallbackWrapper(callback);
-            mScanClients.put(callback, wrapper);
-            int registrationError;
-            try {
-                registrationError =
-                        scan.startScanFromWorkSource(
-                                mSource, wrapper, finalFilters, settings, workSource);
-            } catch (RemoteException e) {
-                logRemoteException(TAG, e);
-                registrationError = ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
-            }
-            if (registrationError != ScanCallback.NO_ERROR) {
-                mScanClients.remove(callback);
-                postCallbackError(callback, registrationError);
-            }
+        var wrapper = new CallbackWrapper(callback);
+        var existingWrapper = mScanClients.putIfAbsent(callback, wrapper);
+        if (existingWrapper != null) {
+            postCallbackError(callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
+            return;
+        }
+        int registrationError;
+        try {
+            registrationError =
+                    scan.startScanFromWorkSource(
+                            mSource, wrapper, finalFilters, settings, workSource);
+        } catch (RemoteException e) {
+            logRemoteException(TAG, e);
+            registrationError = ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+        }
+        if (registrationError != ScanCallback.NO_ERROR) {
+            mScanClients.remove(callback);
+            postCallbackError(callback, registrationError);
         }
     }
 
@@ -428,10 +420,7 @@ public final class BluetoothLeScanner {
     @RequiresBluetoothScanPermission
     @RequiresPermission(BLUETOOTH_SCAN)
     public void stopScan(ScanCallback callback) {
-        CallbackWrapper wrapper;
-        synchronized (mScanClients) {
-            wrapper = mScanClients.remove(callback);
-        }
+        CallbackWrapper wrapper = mScanClients.remove(callback);
         if (wrapper == null) {
             Log.d(TAG, "could not find callback wrapper");
             return;
@@ -487,10 +476,7 @@ public final class BluetoothLeScanner {
         if (callback == null) {
             throw new IllegalArgumentException("callback cannot be null!");
         }
-        CallbackWrapper wrapper;
-        synchronized (mScanClients) {
-            wrapper = mScanClients.get(callback);
-        }
+        CallbackWrapper wrapper = mScanClients.get(callback);
         if (wrapper == null) {
             return;
         }
@@ -518,10 +504,8 @@ public final class BluetoothLeScanner {
             executeFromBinder(
                     mHandler::post,
                     () -> {
-                        synchronized (mScanClients) {
-                            if (mScanClients.containsKey(mCallback)) {
-                                runnable.run();
-                            }
+                        if (mScanClients.containsKey(mCallback)) {
+                            runnable.run();
                         }
                     });
         }
@@ -569,10 +553,8 @@ public final class BluetoothLeScanner {
                     () -> {
                         if (error == SCAN_FAILED_SCANNING_TOO_FREQUENTLY
                                 || error == SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
-                            synchronized (mScanClients) {
-                                Log.e(TAG, "onError(): Unregistering the app");
-                                mScanClients.remove(mCallback);
-                            }
+                            Log.e(TAG, "onError(): Unregistering the app");
+                            mScanClients.remove(mCallback);
                         } else if (VDBG) {
                             Log.d(TAG, "onError(" + error + ")");
                         }
