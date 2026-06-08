@@ -838,6 +838,8 @@ pub async fn run_data_path_task<T>(
     let mut sender_task = SenderTaskGuard(None);
     let is_running = Arc::new(AtomicBool::new(true));
     let is_running_clone = is_running.clone();
+    let is_streaming = Arc::new(AtomicBool::new(handler.is_streaming));
+    let is_streaming_clone = is_streaming.clone();
 
     if handler.is_hal_started {
         if let StreamMode::Sink { client, jitter_buffers, min_frames_to_start, .. } =
@@ -876,6 +878,9 @@ pub async fn run_data_path_task<T>(
                         if !is_running_clone.load(Ordering::Relaxed) {
                             info!("Sender task stopping");
                             break;
+                        }
+                        if !is_streaming_clone.load(Ordering::Relaxed) {
+                            continue;
                         }
 
                         let mut buffers_guard = jitter_buffers_clone.lock().unwrap();
@@ -1031,11 +1036,13 @@ pub async fn run_data_path_task<T>(
                 DataPathControl::ResumeRequest(responder) => {
                     info!("StreamHandler Loop: ResumeRequest received, starting stream paths");
                     handler.is_streaming = true;
+                    is_streaming.store(true, Ordering::Relaxed);
                     let _ = responder.send(Ok(()));
                 }
                 DataPathControl::SuspendRequest => {
                     info!("StreamHandler Loop: SuspendRequest received, pausing stream paths");
                     handler.is_streaming = false;
+                    is_streaming.store(false, Ordering::Relaxed);
                 }
                 DataPathControl::RemoveStreams(handles) => {
                     info!("StreamHandler Loop: RemoveStreams: handles={handles:?}");
@@ -1779,6 +1786,7 @@ mod test {
             octets_per_frame: TEST_OCTETS_PER_FRAME,
         });
         handler.is_hal_started = true;
+        handler.is_streaming = true;
 
         let (control_sender, control_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
         let (new_streams_sender, new_streams_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
@@ -1814,6 +1822,82 @@ mod test {
         control_sender.send(DataPathControl::RemoveStreams(vec![handle])).await.unwrap();
 
         let result = time::timeout(Duration::from_secs(1), task_handle).await;
+        expect_that!(result, ok(anything()));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn run_data_path_task_suspend_and_resume() {
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        mock_hal_client.expect_stop().times(1).returning(|| ());
+        mock_hal_client.expect_start().times(1).returning(|_, _, _| Ok(()));
+
+        let (hal_send_sender, mut hal_send_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        mock_hal_client.expect_send_data_to_hal().returning(move |data: &[u8]| {
+            let _ = hal_send_sender.try_send(());
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+            HashMap::new(),
+            lea_types::AudioSourceId::default(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config.clone(),
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_hal_started = true;
+        handler.is_streaming = true;
+
+        let (control_sender, control_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        let (_new_streams_sender, new_streams_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+
+        let task_handle = tokio::spawn(async move {
+            run_data_path_task(handler, control_receiver, new_streams_receiver).await;
+        });
+
+        let test_timeout = Duration::from_secs(1);
+
+        // Verify that the loop starts ticking and sending data to the HAL.
+        let result = time::timeout(test_timeout, hal_send_receiver.recv()).await;
+        expect_that!(result, ok(some(anything())));
+
+        // Suspend the streaming.
+        control_sender.send(DataPathControl::SuspendRequest).await.unwrap();
+
+        // Clear any pending sent notifications from before suspend.
+        while hal_send_receiver.try_recv().is_ok() {}
+
+        // Verify that sending halts (we expect a timeout on further sends).
+        let result = time::timeout(test_timeout, hal_send_receiver.recv()).await;
+        expect_that!(result, err(anything()));
+
+        // Resume the streaming.
+        let (resume_responder, resume_waiter) = oneshot::channel();
+        control_sender.send(DataPathControl::ResumeRequest(resume_responder)).await.unwrap();
+        resume_waiter.await.unwrap().unwrap();
+
+        // Verify that sending resumes.
+        let result = time::timeout(test_timeout, hal_send_receiver.recv()).await;
+        expect_that!(result, ok(some(anything())));
+
+        // Cleanup
+        control_sender.send(DataPathControl::Stop).await.unwrap();
+        let result = time::timeout(test_timeout, task_handle).await;
         expect_that!(result, ok(anything()));
     }
 }
