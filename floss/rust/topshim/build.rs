@@ -44,7 +44,7 @@ fn main() {
     }
 
     // "-x" and "c++" must be separate due to a bug
-    let clang_args: Vec<&str> = vec!["-x", "c++", "-std=c++20", "-DTARGET_FLOSS"];
+    let clang_args: Vec<&str> = vec!["-x", "c++", "-std=gnu++23", "-DTARGET_FLOSS"];
 
     // The bindgen::Builder is the main entry point
     // to bindgen, and lets you build up options for
