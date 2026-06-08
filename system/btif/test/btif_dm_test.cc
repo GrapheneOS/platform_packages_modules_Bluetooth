@@ -168,14 +168,7 @@ protected:
   void TearDown() override {
     cleanup_mock_config();
     s_StorageModule = nullptr;
-    if (handler_ != nullptr) {
-      if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-        handler_->ClearAndWaitUntilStopped();
-      } else {
-        handler_->Clear();
-        handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-      }
-    }
+    handler_->ClearAndWaitUntilStopped();
     delete storage_module_;
     delete handler_;
     delete thread_;

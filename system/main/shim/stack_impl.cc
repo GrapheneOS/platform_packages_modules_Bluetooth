@@ -121,12 +121,7 @@ void StackImpl::Stop() {
   is_running_ = false;
   log::info("GD stack is not running");
 
-  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-    stack_handler_->ClearAndWaitUntilStopped();
-  } else {
-    stack_handler_->Clear();
-    stack_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-  }
+  stack_handler_->ClearAndWaitUntilStopped();
 
   WakelockManager::Get().Acquire();
 

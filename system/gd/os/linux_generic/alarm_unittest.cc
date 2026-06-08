@@ -47,12 +47,7 @@ protected:
 
   void TearDown() override {
     alarm_.reset();
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(2s);
-    }
+    handler_->ClearAndWaitUntilStopped();
     delete handler_;
     delete thread_;
     fake_timerfd_reset();

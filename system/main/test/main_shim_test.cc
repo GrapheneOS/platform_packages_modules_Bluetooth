@@ -366,12 +366,7 @@ protected:
     delete test::mock_distance_measurement_manager_;
     test::mock_distance_measurement_manager_ = nullptr;
 
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(std::chrono::milliseconds(2000));
-    }
+    handler_->ClearAndWaitUntilStopped();
     delete handler_;
     delete thread_;
 

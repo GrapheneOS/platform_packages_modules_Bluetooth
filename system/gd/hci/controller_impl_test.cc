@@ -406,13 +406,7 @@ protected:
 
   void TearDown() override {
     bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "false");
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      client_handler_->ClearAndWaitUntilStopped();
-    } else {
-      client_handler_->Clear();
-      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-    }
-
+    client_handler_->ClearAndWaitUntilStopped();
     controller_.reset();
     test_hci_layer_.reset();
 
@@ -837,12 +831,7 @@ TEST_F(ControllerTest, aclCreditCallbackListenerUnregistered) {
   os::Handler handler(&thread);
   controller_->RegisterCompletedAclPacketsCallback(handler.Bind(&CheckReceivedCredits));
 
-  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-    handler.ClearAndWaitUntilStopped();
-  } else {
-    handler.Clear();
-    handler.WaitUntilStopped(100ms);
-  }
+  handler.ClearAndWaitUntilStopped();
   controller_->UnregisterCompletedAclPacketsCallback();
 
   test_hci_layer_->IncomingCredit();

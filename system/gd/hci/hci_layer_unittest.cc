@@ -96,12 +96,7 @@ protected:
   void TearDown() override {
     client_handler_->Synchronize(20ms);
 
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      client_handler_->ClearAndWaitUntilStopped();
-    } else {
-      client_handler_->Clear();
-      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-    }
+    client_handler_->ClearAndWaitUntilStopped();
 
     hci_.reset();
     hal_.reset();

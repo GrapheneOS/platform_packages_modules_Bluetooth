@@ -10,13 +10,3 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
-
-flag {
-    name: "threading_clear_and_wait_for_handler"
-    namespace: "bluetooth"
-    description: "Handler::Clear() and Handler::WaitUntilStopped() should be merged"
-    bug: "515090834"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}

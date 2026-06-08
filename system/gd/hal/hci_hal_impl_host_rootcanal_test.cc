@@ -156,12 +156,7 @@ protected:
 
   void TearDown() override {
     hal_->unregisterIncomingPacketCallback();
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-    }
+    handler_->ClearAndWaitUntilStopped();
     hal_.reset();
     link_clocker_.reset();
     delete handler_;
