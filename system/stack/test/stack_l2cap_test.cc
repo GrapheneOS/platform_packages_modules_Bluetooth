@@ -15,6 +15,7 @@
  */
 
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -411,4 +412,25 @@ TEST_F(StackL2capTest, test_for_max_incoming_sdp_connections) {
     // No free of p_buf here because ownership is passed to the L2CAP stack,
     // and the mock for the send function is set up to free it.
   }
+}
+
+TEST_F(StackL2capTest, TriggerL2capUtilsUbsanCrash) {
+  // Enable the fix flag
+  set_com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix(true);
+
+  // Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  // Allocate a mock LE LCB
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  // Trigger link closure cleanup which calls l2cu_process_fixed_disc_cback
+  l2cu_release_lcb(p_lcb);
+
+  // Reset flags
+  com_android_bluetooth_flags_reset_flags();
 }
