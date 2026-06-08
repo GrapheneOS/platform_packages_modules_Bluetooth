@@ -584,11 +584,9 @@ static void wl_direct_connect_timeout_cb(uint8_t app_id, const RawAddress& addre
   // Notify others about timeout
   on_connection_timed_out(app_id, address);
 
-  if (com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-    // Temporary mapping the error code to PAGE_TIMEOUT
-    bluetooth::metrics::LogLeAclCompletionEvent(address, bluetooth::hci::ErrorCode::PAGE_TIMEOUT,
-                                                true /* is locally initiated */);
-  }
+  // Temporary mapping the error code to PAGE_TIMEOUT
+  bluetooth::metrics::LogLeAclCompletionEvent(address, bluetooth::hci::ErrorCode::PAGE_TIMEOUT,
+                                              true /* is locally initiated */);
 }
 
 static void find_in_device_record(const RawAddress& bd_addr, tBLE_BD_ADDR* address_with_type) {
@@ -724,16 +722,8 @@ bool direct_connect_remove(uint8_t app_id, const RawAddress& address, bool conne
   if (is_anyone_interested_to_use_accept_list(it)) {
     log::debug("There is somebody interested in accept list for {}", address);
     if (connection_timeout) {
-      if (com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-        /* Cancel direct connect. Any pending background connect will be preserved. */
-        ACL_CancelDirectConnect(BTM_Sec_GetAddressWithType(address));
-      } else {
-        /* In such case we need to add device back to allow list because, when connection timeout
-         * out, the lower layer removes device from the allow list.
-         */
-        ACL_AcceptLeConnectionFrom(BTM_Sec_GetAddressWithType(address), false /* is_direct */,
-                                   false);
-      }
+      /* Cancel direct connect. Any pending background connect will be preserved. */
+      ACL_CancelDirectConnect(BTM_Sec_GetAddressWithType(address));
     }
     return true;
   }

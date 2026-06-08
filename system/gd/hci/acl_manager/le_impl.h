@@ -73,7 +73,6 @@ constexpr uint16_t kScanIntervalSlow = 0x0800;          /* 1.28 s = 2048 *0.625 
 constexpr uint16_t kScanWindowSlow = 0x00C0;            /* 120 ms = 192 *0.625 */
 constexpr uint16_t kScanIntervalSystemSuspend = 0x0400; /* 640 ms = 1024 * 0.625 */
 constexpr uint16_t kScanWindowSystemSuspend = 0x0012;   /* 11.25ms = 18 * 0.625 */
-constexpr uint32_t kCreateConnectionTimeoutMs = 30 * 1000;
 constexpr uint8_t kDefaultPhys = 0x00; /* All GFSK PHYs */
 constexpr uint8_t PHY_LE_NO_PACKET = 0x00;
 constexpr uint8_t PHY_LE_1M = 0x01;
@@ -818,44 +817,21 @@ public:
       return;
     }
     direct_connections_.insert(address_with_type);
-
-    if (!com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-      auto emplace_result = create_connection_timeout_alarms_.emplace(
-              std::piecewise_construct,
-              std::forward_as_tuple(address_with_type.GetAddress(),
-                                    address_with_type.GetAddressType()),
-              std::forward_as_tuple(&handler_->thread()));
-      uint32_t connection_timeout =
-              android::sysprop::bluetooth::Core::getLeDirectConnectionTimeout().value_or(
-                      kCreateConnectionTimeoutMs);
-      emplace_result.first->second.Schedule(
-              common::BindOnce(&le_impl::on_create_connection_timeout, common::Unretained(this),
-                               address_with_type),
-              std::chrono::milliseconds(connection_timeout));
-    }
   }
 
   void cancel_direct_connect(AddressWithType address_with_type) {
     direct_connect_remove(address_with_type);
-    if (com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-      if (background_connections_.contains(address_with_type)) {
-        disarm_connectability();
-      } else {
-        // no more connection attempt
-        remove_device_from_accept_list(address_with_type);
-      }
+
+    if (background_connections_.contains(address_with_type)) {
+      disarm_connectability();
+    } else {
+      // no more connection attempt
+      remove_device_from_accept_list(address_with_type);
     }
   }
 
   void direct_connect_remove(AddressWithType address_with_type) {
     log::debug("{}", address_with_type);
-    if (!com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-      auto it = create_connection_timeout_alarms_.find(address_with_type);
-      if (it != create_connection_timeout_alarms_.end()) {
-        it->second.Cancel();
-        create_connection_timeout_alarms_.erase(it);
-      }
-    }
     direct_connections_.erase(address_with_type);
     relaxed_direct_connections_.erase(address_with_type);
   }
@@ -1309,25 +1285,6 @@ public:
     }
   }
 
-  // TODO: delete with gd_conn_mgr_one_timeout
-  void on_create_connection_timeout(AddressWithType address_with_type) {
-    log::info("on_create_connection_timeout, address: {}", address_with_type);
-    direct_connect_remove(address_with_type);
-
-    if (background_connections_.find(address_with_type) != background_connections_.end()) {
-      disarm_connectability();
-    } else {
-      remove_device_from_accept_list(address_with_type);
-    }
-    // Temporary mapping the error code to PAGE_TIMEOUT
-    bluetooth::metrics::LogLeAclCompletionEvent(address_with_type.GetAddress(),
-                                                ErrorCode::PAGE_TIMEOUT,
-                                                true /* is locally initiated */);
-    le_client_handler_->Post(common::BindOnce(
-            &LeConnectionCallbacks::OnLeConnectFail, common::Unretained(le_client_callbacks_),
-            address_with_type, ErrorCode::CONNECTION_ACCEPT_TIMEOUT));
-  }
-
   void cancel_connect(AddressWithType address_with_type) {
     direct_connect_remove(address_with_type);
     // the connection will be canceled by LeAddressManager.OnPause()
@@ -1530,8 +1487,6 @@ public:
   bool system_suspend_ = false;
   bool is_using_system_suspend_scan_params_ = false;
   ConnectabilityState connectability_state_{ConnectabilityState::DISARMED};
-  // TODO: delete with gd_conn_mgr_one_timeout
-  std::map<AddressWithType, os::Alarm> create_connection_timeout_alarms_{};
 };
 
 }  // namespace acl_manager
