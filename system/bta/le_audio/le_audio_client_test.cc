@@ -70,8 +70,6 @@
 #include "test/common/mock_functions.h"
 #include "test/mock/mock_main_shim_entry.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using testing::_;
 using testing::AnyNumber;
 using testing::AtLeast;

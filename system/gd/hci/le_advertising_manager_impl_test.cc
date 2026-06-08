@@ -37,8 +37,6 @@
 #include "os/thread.h"
 #include "packet/raw_builder.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 namespace bluetooth {
 namespace hci {
 namespace {

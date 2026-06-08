@@ -28,8 +28,6 @@
 #include "hci/le_scanning_manager_mock.h"
 #include "os/handler.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using namespace std::chrono_literals;
 
 using testing::_;

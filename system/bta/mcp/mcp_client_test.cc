@@ -33,8 +33,6 @@
 #include "test/common/btm_api_mock.h"
 #include "test/common/mock_functions.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using namespace bluetooth;
 using namespace bluetooth::mcp;
 

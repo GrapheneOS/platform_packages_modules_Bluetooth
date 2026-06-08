@@ -39,8 +39,6 @@
 using namespace ::testing;
 using namespace bluetooth::vap;
 
-#define TEST_BT com::android::bluetooth::flags
-
 extern std::atomic<int> num_async_tasks;
 extern bluetooth::common::MessageLoopThread message_loop_thread;
 void init_message_loop_thread();

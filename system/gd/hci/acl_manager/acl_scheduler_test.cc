@@ -28,8 +28,6 @@
 #include "hci/address.h"
 #include "os/thread.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 namespace bluetooth {
 namespace hci {
 namespace acl_manager {

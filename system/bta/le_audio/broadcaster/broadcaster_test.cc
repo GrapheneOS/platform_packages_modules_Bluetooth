@@ -45,8 +45,6 @@
 #include "test/common/mock_functions.h"
 #include "test/mock/mock_main_shim_entry.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using namespace std::chrono_literals;
 
 using bluetooth::le_audio::types::AudioContexts;

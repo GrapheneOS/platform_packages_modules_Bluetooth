@@ -34,8 +34,6 @@
 #include "test/common/mock_functions.h"
 #include "test/mock/mock_main_shim_le_advertising_manager.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using namespace bluetooth::hci::iso_manager;
 
 using bluetooth::hci::IsoManager;
