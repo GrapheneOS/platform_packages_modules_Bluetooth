@@ -32,7 +32,6 @@ import androidx.annotation.VisibleForTesting;
 
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.flags.Flags;
 
 import java.util.Optional;
 
@@ -133,72 +132,39 @@ public class CompanionManager {
     public CompanionManager(AdapterService service) {
         mAdapterService = service;
         mGattConnHighDefault =
-                (Flags.leSubrateManager())
-                        ? new int[] {
-                            SystemProperties.getInt(
-                                    PROPERTY_HIGH_MIN_INTERVAL,
-                                    CONN_HIGH_MODE_INTERVAL_MIN_DEFAULT),
-                            SystemProperties.getInt(
-                                    PROPERTY_HIGH_MAX_INTERVAL,
-                                    CONN_HIGH_MODE_INTERVAL_MAX_DEFAULT),
-                            SystemProperties.getInt(
-                                    PROPERTY_HIGH_LATENCY, CONN_HIGH_MODE_MAX_LATENCY_DEFAULT)
-                        }
-                        : new int[] {
-                            getGattConfig(
-                                    PROPERTY_HIGH_MIN_INTERVAL,
-                                    R.integer.gatt_high_priority_min_interval),
-                            getGattConfig(
-                                    PROPERTY_HIGH_MAX_INTERVAL,
-                                    R.integer.gatt_high_priority_max_interval),
-                            getGattConfig(
-                                    PROPERTY_HIGH_LATENCY, R.integer.gatt_high_priority_latency)
-                        };
+                new int[] {
+                    SystemProperties.getInt(
+                            PROPERTY_HIGH_MIN_INTERVAL,
+                            CONN_HIGH_MODE_INTERVAL_MIN_DEFAULT),
+                    SystemProperties.getInt(
+                            PROPERTY_HIGH_MAX_INTERVAL,
+                            CONN_HIGH_MODE_INTERVAL_MAX_DEFAULT),
+                    SystemProperties.getInt(
+                            PROPERTY_HIGH_LATENCY, CONN_HIGH_MODE_MAX_LATENCY_DEFAULT)
+                };
         mGattConnBalanceDefault =
-                (Flags.leSubrateManager())
-                        ? new int[] {
-                            SystemProperties.getInt(
-                                    PROPERTY_BALANCED_MIN_INTERVAL,
-                                    CONN_BALANCED_MODE_INTERVAL_MIN_DEFAULT),
-                            SystemProperties.getInt(
-                                    PROPERTY_BALANCED_MAX_INTERVAL,
-                                    CONN_BALANCED_MODE_INTERVAL_MAX_DEFAULT),
-                            SystemProperties.getInt(
-                                    PROPERTY_BALANCED_LATENCY,
-                                    CONN_BALANCED_MODE_MAX_LATENCY_DEFAULT)
-                        }
-                        : new int[] {
-                            getGattConfig(
-                                    PROPERTY_BALANCED_MIN_INTERVAL,
-                                    R.integer.gatt_balanced_priority_min_interval),
-                            getGattConfig(
-                                    PROPERTY_BALANCED_MAX_INTERVAL,
-                                    R.integer.gatt_balanced_priority_max_interval),
-                            getGattConfig(
-                                    PROPERTY_BALANCED_LATENCY,
-                                    R.integer.gatt_balanced_priority_latency)
-                        };
+                new int[] {
+                    SystemProperties.getInt(
+                            PROPERTY_BALANCED_MIN_INTERVAL,
+                            CONN_BALANCED_MODE_INTERVAL_MIN_DEFAULT),
+                    SystemProperties.getInt(
+                            PROPERTY_BALANCED_MAX_INTERVAL,
+                            CONN_BALANCED_MODE_INTERVAL_MAX_DEFAULT),
+                    SystemProperties.getInt(
+                            PROPERTY_BALANCED_LATENCY,
+                            CONN_BALANCED_MODE_MAX_LATENCY_DEFAULT)
+                };
         mGattConnLowDefault =
-                (Flags.leSubrateManager())
-                        ? new int[] {
-                            SystemProperties.getInt(
-                                    PROPERTY_LOW_MIN_INTERVAL,
-                                    CONN_LOWPOWER_MODE_INTERVAL_MIN_DEFAULT),
-                            SystemProperties.getInt(
-                                    PROPERTY_LOW_MAX_INTERVAL,
-                                    CONN_LOWPOWER_MODE_INTERVAL_MAX_DEFAULT),
-                            SystemProperties.getInt(
-                                    PROPERTY_LOW_LATENCY, CONN_LOWPOWER_MODE_MAX_LATENCY_DEFAULT)
-                        }
-                        : new int[] {
-                            getGattConfig(
-                                    PROPERTY_LOW_MIN_INTERVAL,
-                                    R.integer.gatt_low_power_min_interval),
-                            getGattConfig(
-                                    PROPERTY_LOW_MAX_INTERVAL,
-                                    R.integer.gatt_low_power_max_interval),
-                            getGattConfig(PROPERTY_LOW_LATENCY, R.integer.gatt_low_power_latency)
-                        };
+                new int[] {
+                    SystemProperties.getInt(
+                            PROPERTY_LOW_MIN_INTERVAL,
+                            CONN_LOWPOWER_MODE_INTERVAL_MIN_DEFAULT),
+                    SystemProperties.getInt(
+                            PROPERTY_LOW_MAX_INTERVAL,
+                            CONN_LOWPOWER_MODE_INTERVAL_MAX_DEFAULT),
+                    SystemProperties.getInt(
+                            PROPERTY_LOW_LATENCY, CONN_LOWPOWER_MODE_MAX_LATENCY_DEFAULT)
+                };
         mGattConnDckDefault =
                 new int[] {
                     getGattConfig(

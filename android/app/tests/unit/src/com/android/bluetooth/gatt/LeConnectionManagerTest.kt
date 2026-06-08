@@ -25,7 +25,6 @@ import android.bluetooth.ILeConnectionCallback
 import android.content.AttributionSource
 import android.location.LocationManager
 import android.os.Binder
-import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
@@ -146,33 +145,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_LE_SUBRATE_MANAGER)
-    fun subrateModeRequest_withLeSubrateManagerDisabled() {
-        val inOrder = inOrder(nativeInterface)
-
-        for (subrateMode in BluetoothGatt.SUBRATE_MODE_OFF..BluetoothGatt.SUBRATE_MODE_HIGH) {
-            manager.subrateModeRequest(leConnectionCallback, device, subrateMode)
-
-            // With no cached latency, latency for SUBRATE_MODE_OFF is 0.
-            // For other modes, latency is hardcoded to 0.
-            val expectedLatency = 0
-            inOrder
-                .verify(nativeInterface)
-                .subrateRequest(
-                    eq(CLIENT_IF),
-                    eq(device),
-                    any<Int>(),
-                    any<Int>(),
-                    eq(expectedLatency),
-                    any<Int>(),
-                    any<Int>(),
-                )
-        }
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_LE_SUBRATE_MANAGER)
-    fun subrateModeRequest_withLeSubrateManagerEnabled() {
+    fun subrateModeRequest() {
         val inOrder = inOrder(nativeInterface)
 
         for (subrateMode in BluetoothGatt.SUBRATE_MODE_OFF..BluetoothGatt.SUBRATE_MODE_HIGH) {
@@ -181,66 +154,6 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
             inOrder
                 .verify(nativeInterface)
                 .subrateModeRequest(eq(CLIENT_IF), eq(device), eq(subrateMode))
-        }
-    }
-
-    @Test
-    fun subrateModeRequestDisablementLatencyParamRestore() {
-        val inOrder = inOrder(nativeInterface)
-        val implementInterval = 3
-        val peripheralLatency = 5
-        val supervisionTimeout = 6
-        val status = 0
-
-        val app = mock<ContextApp<IBluetoothGattCallback>>()
-        doReturn(app).whenever(clientMap).getByConnId(CLIENT_CONN_ID)
-        doReturn(gattCallback).whenever(app).callback
-        doReturn(device).whenever(clientMap).deviceByConnId(CLIENT_CONN_ID)
-
-        manager.onConnUpdate(
-            CLIENT_CONN_ID,
-            implementInterval,
-            peripheralLatency,
-            supervisionTimeout,
-            status,
-        )
-
-        manager.subrateModeRequest(leConnectionCallback, device, BluetoothGatt.SUBRATE_MODE_HIGH)
-        if (Flags.leSubrateManager()) {
-            inOrder
-                .verify(nativeInterface)
-                .subrateModeRequest(eq(CLIENT_IF), eq(device), eq(BluetoothGatt.SUBRATE_MODE_HIGH))
-        } else {
-            inOrder
-                .verify(nativeInterface)
-                .subrateRequest(
-                    eq(CLIENT_IF),
-                    eq(device),
-                    any<Int>(),
-                    any<Int>(),
-                    eq(0),
-                    any<Int>(),
-                    any<Int>(),
-                )
-        }
-
-        manager.subrateModeRequest(leConnectionCallback, device, BluetoothGatt.SUBRATE_MODE_OFF)
-        if (Flags.leSubrateManager()) {
-            inOrder
-                .verify(nativeInterface)
-                .subrateModeRequest(eq(CLIENT_IF), eq(device), eq(BluetoothGatt.SUBRATE_MODE_OFF))
-        } else {
-            inOrder
-                .verify(nativeInterface)
-                .subrateRequest(
-                    eq(CLIENT_IF),
-                    eq(device),
-                    any<Int>(),
-                    any<Int>(),
-                    eq(peripheralLatency),
-                    any<Int>(),
-                    any<Int>(),
-                )
         }
     }
 

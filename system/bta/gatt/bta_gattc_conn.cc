@@ -351,12 +351,10 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   tGATT_STATUS status = GATT_SUCCESS;
   tGATT_DISCONN_REASON reason = GATT_CONN_OK;
 
-  if (com_android_bluetooth_flags_le_subrate_manager()) {
-    if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->app_id)) {
-      log::debug("app_id:{} has request subrate in bda:{}", p_clcb->p_rcb->app_id, p_clcb->bda);
-      stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->app_id, p_clcb->bda,
-                                             GATT_SUBRATE_MODE_OFF, 0, 0, 0);
-    }
+  if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->app_id)) {
+    log::debug("app_id:{} has request subrate in bda:{}", p_clcb->p_rcb->app_id, p_clcb->bda);
+    stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->app_id, p_clcb->bda,
+                                           GATT_SUBRATE_MODE_OFF, 0, 0, 0);
   }
 
   /* Disable notification registration for closed connection */

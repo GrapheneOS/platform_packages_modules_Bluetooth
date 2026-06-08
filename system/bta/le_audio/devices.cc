@@ -1554,26 +1554,17 @@ void LeAudioDevice::StartConnSubrate() {
     return;
   }
 
-  if (com_android_bluetooth_flags_le_subrate_manager()) {
-    stack::l2cap::get_interface().L2CA_LockBleConnParamsForLeAudioSubrate(address_, true);
-    tGATT_STATUS status =
-            stack::leConnectionUpdateSubrateConfig(client_if_, address_, GATT_SUBRATE_MODE_LEA);
-
-    if (status != GATT_SUCCESS) {
-      stack::l2cap::get_interface().L2CA_LockBleConnParamsForLeAudioSubrate(address_, false);
-      SetSubrateState(SubrateState::DISABLED);
-      log::error("Fail to request subrate mode.");
-    } else {
-      SetSubrateState(SubrateState::PENDING_ENABLING_SUBRATE_UPDATE);
-    }
-
-    return;
-  }
-
   stack::l2cap::get_interface().L2CA_LockBleConnParamsForLeAudioSubrate(address_, true);
-  stack::l2cap::get_interface().L2CA_SubrateRequest(address_, min_subrate, max_subrate, 0,
-                                                    cont_number, supervision_timeout);
-  SetSubrateState(SubrateState::PENDING_ENABLING_SUBRATE_UPDATE);
+  tGATT_STATUS status =
+          stack::leConnectionUpdateSubrateConfig(client_if_, address_, GATT_SUBRATE_MODE_LEA);
+
+  if (status != GATT_SUCCESS) {
+    stack::l2cap::get_interface().L2CA_LockBleConnParamsForLeAudioSubrate(address_, false);
+    SetSubrateState(SubrateState::DISABLED);
+    log::error("Fail to request subrate mode.");
+  } else {
+    SetSubrateState(SubrateState::PENDING_ENABLING_SUBRATE_UPDATE);
+  }
 }
 
 void LeAudioDevice::StopConnSubrate() {
@@ -1584,9 +1575,7 @@ void LeAudioDevice::StopConnSubrate() {
 
   stack::l2cap::get_interface().L2CA_LockBleConnParamsForLeAudioSubrate(address_, false);
 
-  if (com_android_bluetooth_flags_le_subrate_manager()) {
-    stack::leConnectionUpdateSubrateConfig(client_if_, address_, GATT_SUBRATE_MODE_OFF);
-  }
+  stack::leConnectionUpdateSubrateConfig(client_if_, address_, GATT_SUBRATE_MODE_OFF);
 
   SetSubrateState(SubrateState::DISABLED);
 }
