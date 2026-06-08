@@ -592,6 +592,28 @@ protected:
     TestAppUnregister();
   }
 
+  void TestServiceSearchCompleteWithNullServices(const RawAddress& address, uint16_t conn_id) {
+    // 1. Setup minimal database (just to get passed connection logic)
+    SetSampleDatabaseCsis(conn_id, 1);
+    TestAppRegister();
+    TestConnect(address);
+    InjectConnectedEvent(address, conn_id);
+
+    // 2. Mock GetServices to return nullptr
+    // This simulates the condition that causes the crash
+    EXPECT_CALL(gatt_interface, GetServices(conn_id))
+        .WillRepeatedly(Return(nullptr));
+
+    // 3. Expectation: The client should close the connection safely
+    EXPECT_CALL(gatt_interface, Close(conn_id)).Times(1);
+
+    // 4. Trigger the Service Search Complete Event
+    GetSearchCompleteEvent(conn_id);
+
+    Mock::VerifyAndClearExpectations(&gatt_interface);
+    TestAppUnregister();
+  }
+
   void TestGattWriteCCC(uint16_t ccc_handle, GattStatus status, int deregister_times) {
     SetSampleDatabaseCsis(1, 1);
     TestAppRegister();
@@ -889,6 +911,10 @@ TEST_F(CsisClientTest, test_discovery_csis_broken) {
   GetSearchCompleteEvent(1);
   Mock::VerifyAndClearExpectations(callbacks.get());
   TestAppUnregister();
+}
+
+TEST_F(CsisClientTest, test_discovery_null_services) {
+  TestServiceSearchCompleteWithNullServices(test_address, 1);
 }
 
 TEST_F(CsisClientTest, test_ccc_reg_fail_handle_not_found) {
