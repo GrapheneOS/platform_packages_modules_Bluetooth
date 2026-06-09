@@ -32,7 +32,6 @@ import android.provider.Settings
 import android.util.Log
 import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
-import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.ScanUtil.SCAN_MODE_BALANCED_INTERVAL_MS
 import com.android.bluetooth.le_scan.ScanUtil.SCAN_MODE_BALANCED_WINDOW_MS
 import com.android.bluetooth.le_scan.ScanUtil.SCAN_MODE_LOW_POWER_INTERVAL_MS
@@ -212,29 +211,23 @@ object BatchScanUtil {
             position += 6
 
             var device: BluetoothDevice? = null
-            if (Flags.useAddressTypeFromBatchScanResult()) {
-                val convertedAddressType =
-                    when (val addressType = batchRecord[position++].toUnsignedInt()) {
-                        ADDRESS_TYPE_PUBLIC,
-                        ADDRESS_TYPE_RANDOM,
-                        ADDRESS_TYPE_ANONYMOUS -> addressType
-                        2 -> ADDRESS_TYPE_PUBLIC // AddressType::PUBLIC_IDENTITY_ADDRESS
-                        3 -> ADDRESS_TYPE_RANDOM // AddressType::RANDOM_IDENTITY_ADDRESS
-                        else -> {
-                            Log.w(TAG, "$addressType is not a valid Bluetooth address type.")
-                            ADDRESS_TYPE_UNKNOWN
-                        }
+            val convertedAddressType =
+                when (val addressType = batchRecord[position++].toUnsignedInt()) {
+                    ADDRESS_TYPE_PUBLIC,
+                    ADDRESS_TYPE_RANDOM,
+                    ADDRESS_TYPE_ANONYMOUS -> addressType
+                    2 -> ADDRESS_TYPE_PUBLIC // AddressType::PUBLIC_IDENTITY_ADDRESS
+                    3 -> ADDRESS_TYPE_RANDOM // AddressType::RANDOM_IDENTITY_ADDRESS
+                    else -> {
+                        Log.w(TAG, "$addressType is not a valid Bluetooth address type.")
+                        ADDRESS_TYPE_UNKNOWN
                     }
-
-                try {
-                    device = adapterService.getRemoteDevice(addressStr, convertedAddressType)
-                } catch (e: IllegalArgumentException) {
-                    Log.e(TAG, "Could not get BluetoothDevice.", e)
                 }
-            } else {
-                device = adapterService.getRemoteDevice(addressStr)
-                // Skip address type.
-                position++
+
+            try {
+                device = adapterService.getRemoteDevice(addressStr, convertedAddressType)
+            } catch (e: IllegalArgumentException) {
+                Log.e(TAG, "Could not get BluetoothDevice.", e)
             }
 
             // Skip tx power level
@@ -259,7 +252,7 @@ object BatchScanUtil {
                 advertisePacketLen,
                 scanResponsePacketLen,
             )
-            if (Flags.useAddressTypeFromBatchScanResult() && device == null) {
+            if (device == null) {
                 Log.w(TAG, "Dropping scan result due to invalid address / type")
                 continue
             }
