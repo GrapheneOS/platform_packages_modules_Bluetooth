@@ -495,20 +495,14 @@ void avct_bcb_free_msg_ind(tAVCT_BCB* /* p_bcb */, tAVCT_LCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
-  uint8_t* p;
-  uint8_t label, type, cr_ipid;
-  uint16_t pid;
-  tAVCT_CCB* p_ccb;
-  tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
-
   if ((p_data == nullptr) || (p_data->p_buf == nullptr)) {
-    log::warn("p_data is nullptr, returning!");
+    log::warn("Event or user data is nullptr dropping packet peer:{}", p_bcb->peer_addr);
     return;
   }
 
-  /* this p_buf is to be reported through p_msg_cback. The layer_specific
-   * needs to be set properly to indicate that it is received through
-   * browsing channel */
+  // this p_buf is to be reported through p_msg_cback. The layer_specific
+  // needs to be set properly to indicate that it is received through
+  // browsing channel
   p_data->p_buf->layer_specific = AVCT_DATA_BROWSE;
 
   if (p_data->p_buf->len == 0) {
@@ -527,38 +521,42 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   }
 
   if (p_data->p_buf->len < AVCT_HDR_LEN_SINGLE) {
-    log::warn("Invalid AVCTP packet length:{} must be at least:{}", p_data->p_buf->len,
-              AVCT_HDR_LEN_SINGLE);
+    log::warn("Invalid AVCTP packet peer:{} length:{} must be at least:{}", p_bcb->peer_addr,
+              p_data->p_buf->len, AVCT_HDR_LEN_SINGLE);
     osi_free_and_reset((void**)&p_data->p_buf);
     return;
   }
 
-  p = (uint8_t*)(p_data->p_buf + 1) + p_data->p_buf->offset;
+  const uint8_t* p = (uint8_t*)(p_data->p_buf + 1) + p_data->p_buf->offset;
 
-  /* parse header byte */
+  // parse header byte
+  uint8_t label, type, cr_ipid;
   AVCT_PARSE_HDR(p, label, type, cr_ipid);
-  /* parse PID */
+
+  // parse PID
+  uint16_t pid;
   BE_STREAM_TO_UINT16(pid, p);
 
-  /* check for invalid cr_ipid */
+  // check for invalid cr_ipid
   if (cr_ipid == AVCT_CR_IPID_INVALID) {
-    log::warn("Invalid cr_ipid:{}", cr_ipid);
+    log::warn("Invalid cr_ipid:{} peer:{}", cr_ipid, p_bcb->peer_addr);
     osi_free_and_reset((void**)&p_data->p_buf);
     return;
   }
 
-  bool bind = false;
+  tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
+
   if (btif_av_src_sink_coexist_enabled()) {
-    bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, pid);
+    bool bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, pid);
     osi_free_and_reset((void**)&p_data->p_buf);
     if (bind) {
       return;
     }
   } else {
-    /* lookup PID */
-    p_ccb = avct_lcb_has_pid(p_lcb, pid);
+    // lookup PID
+    tAVCT_CCB* p_ccb = avct_lcb_has_pid(p_lcb, pid);
     if (p_ccb) {
-      /* PID found; send msg up, adjust bt hdr and call msg callback */
+      // PID found; send msg up, adjust bt hdr and call msg callback
       p_data->p_buf->offset += AVCT_HDR_LEN_SINGLE;
       p_data->p_buf->len -= AVCT_HDR_LEN_SINGLE;
       (*p_ccb->cc.p_msg_cback)(avct_ccb_to_idx(p_ccb), label, cr_ipid, p_data->p_buf);
@@ -566,18 +564,18 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
     }
   }
 
-  /* PID not found; drop message */
-  log::warn("No ccb for PID=0x{:x}", pid);
+  // PID not found; drop message
+  log::warn("No ccb for PID=0x{:x} peer:{}", pid, p_bcb->peer_addr);
   osi_free_and_reset((void**)&p_data->p_buf);
 
-  /* if command send reject */
+  // if command send reject
   if (cr_ipid == AVCT_CMD) {
     BT_HDR* p_buf = (BT_HDR*)osi_malloc(AVRC_CMD_BUF_SIZE);
     p_buf->len = AVCT_HDR_LEN_SINGLE;
     p_buf->offset = AVCT_MSG_OFFSET - AVCT_HDR_LEN_SINGLE;
-    p = (uint8_t*)(p_buf + 1) + p_buf->offset;
-    AVCT_BUILD_HDR(p, label, AVCT_PKT_TYPE_SINGLE, AVCT_REJ);
-    UINT16_TO_BE_STREAM(p, pid);
+    uint8_t* p_hdr = (uint8_t*)(p_buf + 1) + p_buf->offset;
+    AVCT_BUILD_HDR(p_hdr, label, AVCT_PKT_TYPE_SINGLE, AVCT_REJ);
+    UINT16_TO_BE_STREAM(p_hdr, pid);
     p_buf->layer_specific = AVCT_DATA_BROWSE;
     if (stack::l2cap::get_interface().L2CA_DataWrite(p_bcb->ch_lcid, p_buf) !=
         tL2CAP_DW_RESULT::SUCCESS) {
