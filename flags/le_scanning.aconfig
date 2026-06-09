@@ -120,3 +120,10 @@ flag {
     description: "API change to remove exception from ScanFilter.Builder"
     bug: "521681469"
 }
+
+flag {
+    name: "test_flag_declaration_with_b_no_forward_slash"
+    namespace: "bluetooth"
+    description: "API change to remove exception from ScanFilter.Builder"
+    bug: "521681925"
+}
