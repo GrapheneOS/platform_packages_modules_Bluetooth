@@ -2426,7 +2426,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      *     an ACL connection to the remote device was started or cached UUIDs will be broadcast with
      *     the specific transport.
      */
-    @FlaggedApi(Flags.FLAG_EXPLICIT_UUID_TRANSPORT_API)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public boolean fetchUuids(@Transport int transport) {
