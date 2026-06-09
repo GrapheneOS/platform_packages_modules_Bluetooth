@@ -90,9 +90,7 @@ struct ahal_codec_configuration {
   std::string ToString() const;
 };
 
-bool update_codec_offloading_capabilities(
-        const std::vector<btav_a2dp_codec_config_t>& framework_preference,
-        bool supports_a2dp_hw_offload_v2);
+bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2);
 
 // Check if new bluetooth_audio is enabled
 bool is_hal_enabled();
@@ -102,7 +100,8 @@ bool is_hal_offloading();
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
-          StreamCallbacks const* stream_callbacks, bool offload_enabled);
+          StreamCallbacks const* stream_callbacks, bool offload_enabled,
+          const std::vector<btav_a2dp_codec_config_t>& offloading_preference);
 
 // Initialize BluetoothAudio HAL for decoding session
 bool init_decoder(StreamCallbacks const* stream_callbacks, bool offload_enabled);

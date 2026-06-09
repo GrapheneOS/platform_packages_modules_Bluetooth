@@ -53,6 +53,7 @@ using ::aidl::android::hardware::bluetooth::audio::SessionType;
 using ::bluetooth::audio::aidl::a2dp::BluetoothAudioClientInterface;
 using ::bluetooth::audio::aidl::a2dp::codec::getHalCodecConfiguration;
 using ::bluetooth::audio::aidl::a2dp::codec::getHalPcmConfiguration;
+using ::bluetooth::audio::aidl::a2dp::codec::UpdateOffloadingCapabilities;
 
 // Common interface to call-out into Bluetooth Audio HAL
 BluetoothAudioClientInterface* software_hal_interface = nullptr;
@@ -71,16 +72,16 @@ uint16_t remote_delay = 0;
 
 bool is_low_latency_mode_allowed = false;
 
+bool capabilities_updated = false;
+
 }  // namespace
 
-bool update_codec_offloading_capabilities(
-        const std::vector<btav_a2dp_codec_config_t>& framework_preference,
-        bool supports_a2dp_hw_offload_v2) {
+bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2) {
   /* Load the provider information if supported by the HAL. */
   provider_info = ::bluetooth::audio::aidl::a2dp::ProviderInfo::GetProviderInfo(
           supports_a2dp_hw_offload_v2);
 
-  return ::bluetooth::audio::aidl::a2dp::codec::UpdateOffloadingCapabilities(framework_preference);
+  return true;
 }
 
 // Checking if new bluetooth_audio is enabled
@@ -97,8 +98,14 @@ bool is_hal_offloading() {
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* /*message_loop*/,
-          StreamCallbacks const* stream_callbacks, bool offload_enabled) {
+          StreamCallbacks const* stream_callbacks, bool offload_enabled,
+          const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   log::info("");
+
+  if (offload_enabled && !capabilities_updated) {
+    UpdateOffloadingCapabilities(offloading_preference);
+    capabilities_updated = true;
+  }
 
   if (software_hal_interface != nullptr) {
     return true;
@@ -174,6 +181,8 @@ void cleanup() {
     return;
   }
   end_session();
+
+  capabilities_updated = false;
 
   auto transport = active_hal_interface->GetTransportInstance();
   transport->ResetPendingCmd();

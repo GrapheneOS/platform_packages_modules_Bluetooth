@@ -25,6 +25,7 @@
  ******************************************************************************/
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
@@ -37,7 +38,6 @@
 #include <utility>
 #include <vector>
 
-#include "btif/include/btif_config.h"
 #include "btif/include/stack_manager_t.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"

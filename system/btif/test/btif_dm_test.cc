@@ -16,19 +16,22 @@
 
 #include "btif/include/btif_dm.h"
 
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/sysprop_utils.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
 #include <flag_macros.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <vector>
 
 #include "bta/include/bta_api_data_types.h"
 #include "bta/include/bta_dm_api.h"
 #include "btif/include/btif_api.h"
-#include "btif/include/btif_config.h"
 #include "btif/include/btif_storage.h"
 #include "btif/include/mock_core_callbacks.h"
 #include "btif/include/stack_manager_t.h"
@@ -36,6 +39,7 @@
 #include "main/shim/entry.h"
 #include "main/shim/shim.h"
 #include "main/shim/stack.h"
+#include "mock_btif_config.h"
 #include "osi/fake/fake_osi.h"
 #include "stack/btm/btm_security.h"
 #include "stack/include/bt_dev_class.h"
@@ -156,9 +160,11 @@ protected:
     thread_ = new bluetooth::os::Thread("gd_stack_thread", bluetooth::os::Thread::Priority::NORMAL);
     storage_module_ = new bluetooth::storage::StorageModule(new bluetooth::os::Handler(thread_));
     s_StorageModule = storage_module_;
+    setup_mock_config();
   }
 
   void TearDown() override {
+    cleanup_mock_config();
     s_StorageModule = nullptr;
     delete storage_module_;
     delete thread_;
@@ -167,6 +173,73 @@ protected:
 
   bluetooth::os::Thread* thread_;
   bluetooth::storage::StorageModule* storage_module_;
+
+  std::map<std::string, int> mock_config_ints_;
+  std::map<std::string, std::vector<uint8_t>> mock_config_bins_;
+
+  void setup_mock_config() {
+    test::mock::btif_config::btif_config_set_int.body =
+            [this](const std::string& section, const std::string& key, int value) -> bool {
+      mock_config_ints_[section + "_" + key] = value;
+      return true;
+    };
+
+    test::mock::btif_config::btif_config_get_int.body =
+            [this](const std::string& section, const std::string& key, int* value) -> bool {
+      auto it = mock_config_ints_.find(section + "_" + key);
+      if (it != mock_config_ints_.end()) {
+        *value = it->second;
+        return true;
+      }
+      return false;
+    };
+
+    test::mock::btif_config::btif_config_set_bin.body =
+            [this](const std::string& section, const std::string& key, const uint8_t* value,
+                   size_t length) -> bool {
+      mock_config_bins_[section + "_" + key] = std::vector<uint8_t>(value, value + length);
+      return true;
+    };
+
+    test::mock::btif_config::btif_config_get_bin.body =
+            [this](const std::string& section, const std::string& key, uint8_t* value,
+                   size_t* length) -> bool {
+      auto it = mock_config_bins_.find(section + "_" + key);
+      if (it != mock_config_bins_.end()) {
+        if (*length < it->second.size()) {
+          return false;
+        }
+        *length = it->second.size();
+        std::copy(it->second.begin(), it->second.end(), value);
+        return true;
+      }
+      return false;
+    };
+
+    test::mock::btif_config::btif_config_get_bin_length.body =
+            [this](const std::string& section, const std::string& key) -> size_t {
+      auto it = mock_config_bins_.find(section + "_" + key);
+      if (it != mock_config_bins_.end()) {
+        return it->second.size();
+      }
+      return 0;
+    };
+  }
+
+  void cleanup_mock_config() {
+    mock_config_ints_.clear();
+    mock_config_bins_.clear();
+    test::mock::btif_config::btif_config_set_int.body = [](const std::string&, const std::string&,
+                                                           int) { return false; };
+    test::mock::btif_config::btif_config_get_int.body = [](const std::string&, const std::string&,
+                                                           int*) { return false; };
+    test::mock::btif_config::btif_config_set_bin.body =
+            [](const std::string&, const std::string&, const uint8_t*, size_t) { return false; };
+    test::mock::btif_config::btif_config_get_bin.body = [](const std::string&, const std::string&,
+                                                           uint8_t*, size_t*) { return false; };
+    test::mock::btif_config::btif_config_get_bin_length.body =
+            [](const std::string&, const std::string&) -> size_t { return 0; };
+  }
 };
 
 TEST_F(BtifDmWithStackTest, btif_dm_search_services_evt__BTA_DM_NAME_READ_EVT) {

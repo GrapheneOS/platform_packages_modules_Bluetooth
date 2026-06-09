@@ -27,6 +27,7 @@
 #define LOG_TAG "bluetooth-a2dp"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
@@ -44,7 +45,6 @@
 #include "btif/avrcp/avrcp_service.h"
 #include "btif/include/btif_av.h"
 #include "btif/include/btif_av_co.h"
-#include "btif/include/btif_config.h"
 #include "btif/include/btif_storage.h"
 #include "common/message_loop_thread.h"
 #include "device/include/device_iot_conf_defs.h"

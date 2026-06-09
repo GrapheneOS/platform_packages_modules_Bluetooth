@@ -25,6 +25,7 @@
 #define LOG_TAG "bluetooth-a2dp"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/hci_role.h>
 #include <com_android_bluetooth_flags.h>
@@ -44,7 +45,6 @@
 #include "btif/avrcp/avrcp_service.h"
 #include "btif/include/btif_av.h"
 #include "btif/include/btif_av_co.h"
-#include "btif/include/btif_config.h"
 #include "hardware/bt_av.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/alarm.h"

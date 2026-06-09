@@ -92,6 +92,7 @@ cc_library_shared {
         "libbluetooth_private_gatt_rs",
         "libbluetooth_private_gatt_rs_bridge",
         "libbluetooth_rs",
+        "libbluetooth_storage",
         "libbluetooth_sysprop",
         "libbluetooth_types",
         "libbt-audio-asrc",

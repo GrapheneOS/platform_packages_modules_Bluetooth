@@ -20,6 +20,7 @@
 
 #include "common/message_loop_thread.h"
 #include "hci/controller_mock.h"
+#include "mock_btif_config.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
@@ -31,7 +32,6 @@
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
 #include "stack/smp/smp_int.h"
-#include "test/mock/mock_btif_config.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using ::testing::_;

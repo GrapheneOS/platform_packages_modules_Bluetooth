@@ -22,6 +22,7 @@
 
 #include <alloca.h>
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_transport.h>
@@ -47,7 +48,6 @@
 #include "bta_vcp_controller_api.h"
 #include "btif/include/btif_dm.h"
 #include "btif/include/btif_jni_task.h"
-#include "btif_config.h"
 #include "btif_hh.h"
 #include "btif_storage.h"
 #include "hardware/bluetooth.h"

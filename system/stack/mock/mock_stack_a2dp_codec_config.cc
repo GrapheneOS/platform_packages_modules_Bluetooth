@@ -223,9 +223,9 @@ btav_a2dp_codec_index_t A2DP_SourceCodecIndex(const uint8_t* /* p_codec_info */)
   inc_func_call_count(__func__);
   return BTAV_A2DP_CODEC_INDEX_MAX;
 }
-const char* A2DP_CodecIndexStr(btav_a2dp_codec_index_t /* codec_index */) {
+std::string A2DP_CodecIndexStr(btav_a2dp_codec_index_t /* codec_index */) {
   inc_func_call_count(__func__);
-  return nullptr;
+  return "";
 }
 const char* A2DP_CodecName(const uint8_t* /* p_codec_info */) {
   inc_func_call_count(__func__);

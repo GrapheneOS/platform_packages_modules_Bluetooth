@@ -46,9 +46,9 @@
 #ifdef __ANDROID__
 #endif
 
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 
-#include "btif/include/btif_config.h"
 #include "device/include/device_iot_config.h"
 #include "device/include/interop_config.h"
 #include "stack/include/bt_uuid16.h"

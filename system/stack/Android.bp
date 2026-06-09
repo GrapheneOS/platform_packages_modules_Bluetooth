@@ -222,6 +222,7 @@ cc_library_static {
         "libbluetooth_log",
         "libbluetooth_metrics",
         "libbluetooth_private_gatt_rs",
+        "libbluetooth_storage",
         "libbluetooth_sysprop",
         "libbluetooth_types",
         "libbt-btu-main-thread",
@@ -335,6 +336,7 @@ cc_defaults {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-stack-mock",
@@ -394,6 +396,7 @@ cc_defaults {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-common",
@@ -453,6 +456,7 @@ cc_defaults {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-common",
@@ -507,6 +511,7 @@ cc_defaults {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-common",
@@ -554,6 +559,7 @@ cc_defaults {
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-stack-mock",
@@ -606,6 +612,7 @@ cc_defaults {
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-stack-mock",
@@ -735,6 +742,7 @@ cc_test {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs",
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-audio-asrc",
@@ -991,6 +999,7 @@ cc_test {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-btu-main-thread",
@@ -1392,6 +1401,7 @@ cc_test {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-btu-main-thread",
@@ -1629,6 +1639,7 @@ cc_test {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-btu-main-thread",
@@ -2389,6 +2400,7 @@ cc_test {
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
         "libbluetooth_private_gatt_rs_bridge",
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-btu-main-thread",
@@ -2469,6 +2481,7 @@ cc_test {
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-common",

@@ -32,6 +32,7 @@
 #include <base/functional/bind.h>
 #include <base/threading/platform_thread.h>
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
@@ -42,7 +43,6 @@
 
 #include "btif/include/btif_api.h"
 #include "btif/include/btif_common.h"
-#include "btif/include/btif_config.h"
 #include "btif/include/btif_dm.h"
 #include "btif/include/btif_jni_task.h"
 #include "btif/include/btif_profile_queue.h"

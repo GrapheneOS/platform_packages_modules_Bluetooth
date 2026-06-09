@@ -141,13 +141,18 @@ extern struct get_a2dp_configuration get_a2dp_configuration;
 struct init {
   static bool return_value;
   std::function<bool(bluetooth::common::MessageLoopThread* message_loop,
-                     bluetooth::audio::a2dp::StreamCallbacks const*, bool)>
+                     bluetooth::audio::a2dp::StreamCallbacks const*, bool,
+                     const std::vector<btav_a2dp_codec_config_t>&)>
           body{[](bluetooth::common::MessageLoopThread* /* message_loop */,
                   bluetooth::audio::a2dp::StreamCallbacks const* /* audio_port */,
-                  bool /* offload_enabled */) { return return_value; }};
+                  bool /* offload_enabled */,
+                  const std::vector<btav_a2dp_codec_config_t>& /* offloading_preference */) {
+            return return_value;
+          }};
   bool operator()(bluetooth::common::MessageLoopThread* message_loop,
-                  bluetooth::audio::a2dp::StreamCallbacks const* audio_port, bool offload_enabled) {
-    return body(message_loop, audio_port, offload_enabled);
+                  bluetooth::audio::a2dp::StreamCallbacks const* audio_port, bool offload_enabled,
+                  const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
+    return body(message_loop, audio_port, offload_enabled, offloading_preference);
   }
 };
 extern struct init init;
@@ -298,18 +303,12 @@ struct supports_codec {
 extern struct supports_codec supports_codec;
 
 // Name: update_codec_offloading_capabilities
-// Params: const std::vector<btav_a2dp_codec_config_t>& framework_preference
 // Return: bool
 struct update_codec_offloading_capabilities {
   static bool return_value;
-  std::function<bool(const std::vector<btav_a2dp_codec_config_t>& framework_preference,
-                     bool supports_a2dp_hw_offload_v2)>
-          body{[](const std::vector<btav_a2dp_codec_config_t>& /* framework_preference */,
-                  bool /*supports_a2dp_hw_offload_v2*/) { return return_value; }};
-  bool operator()(const std::vector<btav_a2dp_codec_config_t>& framework_preference,
-                  bool supports_a2dp_hw_offload_v2) {
-    return body(framework_preference, supports_a2dp_hw_offload_v2);
-  }
+  std::function<bool(bool supports_a2dp_hw_offload_v2)> body{
+          [](bool /*supports_a2dp_hw_offload_v2*/) { return return_value; }};
+  bool operator()(bool supports_a2dp_hw_offload_v2) { return body(supports_a2dp_hw_offload_v2); }
 };
 extern struct update_codec_offloading_capabilities update_codec_offloading_capabilities;
 

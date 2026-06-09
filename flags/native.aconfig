@@ -74,3 +74,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hci_callbacks_set_inherit_rt"
+    namespace: "bluetooth"
+    description: "Inherit priority from caller for HCI callbacks"
+    bug: "515355566"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

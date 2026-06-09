@@ -270,6 +270,13 @@ public:
     }
   }
 
+  static void OnGattWriteCccdStatic(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,
+                                    uint16_t /*len*/, const uint8_t* /*value*/, void* /*data*/) {
+    if (status != GATT_SUCCESS) {
+      log::error("CCCD descriptor write failed: conn_id={}, handle=0x{:04x}, status={}", conn_id,
+                 handle, gatt_status_text(status));
+    }
+  }
   void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] AppId app_id,
                        const RawAddress& remote_bda, [[maybe_unused]] tBT_TRANSPORT transport,
                        [[maybe_unused]] uint16_t mtu) {
@@ -340,7 +347,7 @@ public:
     if (device->service_found) {
       log::debug("Service already discovered, re-registering notifications for {}", device->addr);
       RegisterForNotifications(device);
-      if (com::android::bluetooth::flags::leaudio_peripheral_mcp_link_abstraction_layer()) {
+      if (com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
         ReadInitialState(device);
       }
     } else {
@@ -421,7 +428,7 @@ public:
       return;
     }
 
-    if (!com::android::bluetooth::flags::leaudio_peripheral_mcp_link_abstraction_layer()) {
+    if (!com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
       device->service_found = true;
     }
 
@@ -434,31 +441,51 @@ public:
         continue;
       }
 
+      auto get_ccc_handle = [](const gatt::Characteristic& chrc) -> uint16_t {
+        for (const auto& desc : chrc.descriptors) {
+          if (desc.uuid == kClientCharConfigUuid) {
+            return desc.handle;
+          }
+        }
+        return kInvalidGattHandle;
+      };
+
       for (const auto& chrc : service.characteristics) {
         if (chrc.uuid == kMediaPlayerNameUuid) {
           mcs->media_player_name_handle = chrc.value_handle;
+          mcs->media_player_name_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kTrackChangedUuid) {
           mcs->track_changed_handle = chrc.value_handle;
+          mcs->track_changed_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kTrackTitleUuid) {
           mcs->track_title_handle = chrc.value_handle;
+          mcs->track_title_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kTrackDurationUuid) {
           mcs->track_duration_handle = chrc.value_handle;
+          mcs->track_duration_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kTrackPositionUuid) {
           mcs->track_position_handle = chrc.value_handle;
+          mcs->track_position_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kPlaybackSpeedUuid) {
           mcs->playback_speed_handle = chrc.value_handle;
+          mcs->playback_speed_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kPlayingOrderUuid) {
           mcs->playing_order_handle = chrc.value_handle;
+          mcs->playing_order_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kPlayingOrderSupportedUuid) {
           mcs->playing_orders_supported_handle = chrc.value_handle;
         } else if (chrc.uuid == kSeekingSpeedUuid) {
           mcs->seeking_speed_handle = chrc.value_handle;
+          mcs->seeking_speed_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kMediaStateUuid) {
           mcs->media_state_handle = chrc.value_handle;
+          mcs->media_state_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kMediaControlPointUuid) {
           mcs->media_control_point_handle = chrc.value_handle;
+          mcs->media_control_point_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kMediaControlPointOpcodesSupportedUuid) {
           mcs->opcodes_supported_handle = chrc.value_handle;
+          mcs->opcodes_supported_ccc_handle = get_ccc_handle(chrc);
         } else if (chrc.uuid == kContentControlIdUuid) {
           mcs->content_control_id_handle = chrc.value_handle;
         }
@@ -484,7 +511,7 @@ public:
 
     callbacks_->OnDiscovered(device->addr);
 
-    if (com::android::bluetooth::flags::leaudio_peripheral_mcp_link_abstraction_layer()) {
+    if (com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
       device->service_found = true;
 
       /* Initial state would be read after encryption complete */
@@ -499,6 +526,32 @@ public:
   }
 
 private:
+  void ConfigureNotifications(const std::shared_ptr<McpDevice>& device, uint16_t handle,
+                              uint16_t ccc_handle, uint16_t cccd_value, bool subscribe) {
+    if (handle == kInvalidGattHandle) {
+      return;
+    }
+    if (subscribe) {
+      tGATT_STATUS status = BTA_GATTC_RegisterForNotifications(app_id_, device->addr, handle);
+      if (status != GATT_SUCCESS) {
+        log::error("{}, Failed to register for notifications on handle 0x{:04x}, status={}",
+                   device->addr, handle, gatt_status_text(status));
+        return;
+      }
+    } else {
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, handle);
+    }
+
+    if (com_android_bluetooth_flags_leaudio_peripheral_mcp_ccd_configuration() &&
+        ccc_handle != kInvalidGattHandle) {
+      std::vector<uint8_t> value(2);
+      uint8_t* ptr = value.data();
+      UINT16_TO_STREAM(ptr, cccd_value);
+      BtaGattQueue::WriteDescriptor(device->conn_id, ccc_handle, std::move(value), GATT_WRITE,
+                                    OnGattWriteCccdStatic, nullptr);
+    }
+  }
+
   void StartOpportunisticConnect(const RawAddress& address) {
     if (!com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
       return;
@@ -507,8 +560,8 @@ private:
     BTA_GATTC_Open(app_id_, address, BTM_BLE_OPPORTUNISTIC);
   }
 
-  void ParseMcpIndication(const std::shared_ptr<McpDevice>& device, const Mcs& service,
-                          uint16_t handle, uint16_t len, const uint8_t* value) {
+  void ParseMcpNotification(const std::shared_ptr<McpDevice>& device, const Mcs& service,
+                            uint16_t handle, uint16_t len, const uint8_t* value) {
     if (handle == service.media_control_point_handle) {
       if (len >= kMcpNotificationLen) {
         uint8_t opcode = value[kMcpNotificationOpcodeIndex];
@@ -637,10 +690,16 @@ public:
       return;
     }
 
-    if (!is_notify) {  // Indication
-      BTA_GATTC_SendIndConfirm(conn_id, cid);
-      ParseMcpIndication(device, *service, handle, len, value);
-      return;
+    if (!com_android_bluetooth_flags_leaudio_peripheral_mcp_ccd_configuration()) {
+      if (!is_notify) {  // Indication
+        BTA_GATTC_SendIndConfirm(conn_id, cid);
+        ParseMcpNotification(device, *service, handle, len, value);
+        return;
+      }
+    } else {
+      if (!is_notify) {  // Indication fallback
+        BTA_GATTC_SendIndConfirm(conn_id, cid);
+      }
     }
 
     if (handle == service->media_player_name_handle) {
@@ -661,6 +720,12 @@ public:
       ParsePlayingOrderNotification(device, *service, value, len);
     } else if (handle == service->media_state_handle) {
       ParseMediaStateNotification(device, *service, value, len);
+    } else if (com_android_bluetooth_flags_leaudio_peripheral_mcp_ccd_configuration() &&
+               handle == service->opcodes_supported_handle) {
+      ParseOpcodesSupported(device, *service, value, len);
+    } else if (com_android_bluetooth_flags_leaudio_peripheral_mcp_ccd_configuration() &&
+               handle == service->media_control_point_handle) {
+      ParseMcpNotification(device, *service, handle, len, value);
     } else {
       log::warn("Unhandled notification on handle 0x{:04x}", handle);
     }
@@ -713,42 +778,28 @@ public:
 
   void DeregisterNotifications(const std::shared_ptr<McpDevice>& device) {
     for (const auto& service : device->services) {
-      if (service.media_player_name_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
-                                             service.media_player_name_handle);
-      }
-      if (service.track_changed_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, service.track_changed_handle);
-      }
-      if (service.track_title_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, service.track_title_handle);
-      }
-      if (service.track_duration_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, service.track_duration_handle);
-      }
-      if (service.track_position_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, service.track_position_handle);
-      }
-      if (service.playback_speed_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, service.playback_speed_handle);
-      }
-      if (service.playing_order_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, service.playing_order_handle);
-      }
-      if (service.seeking_speed_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, service.seeking_speed_handle);
-      }
-      if (service.media_state_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, service.media_state_handle);
-      }
-      if (service.media_control_point_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
-                                             service.media_control_point_handle);
-      }
-      if (service.opcodes_supported_handle != kInvalidGattHandle) {
-        BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
-                                             service.opcodes_supported_handle);
-      }
+      ConfigureNotifications(device, service.media_player_name_handle,
+                             service.media_player_name_ccc_handle, 0, false);
+      ConfigureNotifications(device, service.track_changed_handle, service.track_changed_ccc_handle,
+                             0, false);
+      ConfigureNotifications(device, service.track_title_handle, service.track_title_ccc_handle, 0,
+                             false);
+      ConfigureNotifications(device, service.track_duration_handle,
+                             service.track_duration_ccc_handle, 0, false);
+      ConfigureNotifications(device, service.track_position_handle,
+                             service.track_position_ccc_handle, 0, false);
+      ConfigureNotifications(device, service.playback_speed_handle,
+                             service.playback_speed_ccc_handle, 0, false);
+      ConfigureNotifications(device, service.playing_order_handle, service.playing_order_ccc_handle,
+                             0, false);
+      ConfigureNotifications(device, service.seeking_speed_handle, service.seeking_speed_ccc_handle,
+                             0, false);
+      ConfigureNotifications(device, service.media_state_handle, service.media_state_ccc_handle, 0,
+                             false);
+      ConfigureNotifications(device, service.media_control_point_handle,
+                             service.media_control_point_ccc_handle, 0, false);
+      ConfigureNotifications(device, service.opcodes_supported_handle,
+                             service.opcodes_supported_ccc_handle, 0, false);
     }
   }
 
@@ -765,40 +816,34 @@ public:
 
   void RegisterForNotifications(const std::shared_ptr<McpDevice>& device) {
     for (const auto& service : device->services) {
-      if (service.media_player_name_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.media_player_name_handle);
-      }
-      if (service.track_changed_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.track_changed_handle);
-      }
-      if (service.track_title_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.track_title_handle);
-      }
-      if (service.track_duration_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.track_duration_handle);
-      }
-      if (service.track_position_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.track_position_handle);
-      }
-      if (service.playback_speed_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.playback_speed_handle);
-      }
-      if (service.playing_order_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.playing_order_handle);
-      }
-      if (service.seeking_speed_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.seeking_speed_handle);
-      }
-      if (service.media_state_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.media_state_handle);
-      }
-      if (service.media_control_point_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr,
-                                           service.media_control_point_handle);
-      }
-      if (service.opcodes_supported_handle != kInvalidGattHandle) {
-        BTA_GATTC_RegisterForNotifications(app_id_, device->addr, service.opcodes_supported_handle);
-      }
+      ConfigureNotifications(device, service.media_player_name_handle,
+                             service.media_player_name_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.track_changed_handle, service.track_changed_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.track_title_handle, service.track_title_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.track_duration_handle,
+                             service.track_duration_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.track_position_handle,
+                             service.track_position_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.playback_speed_handle,
+                             service.playback_speed_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.playing_order_handle, service.playing_order_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.seeking_speed_handle, service.seeking_speed_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.media_state_handle, service.media_state_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.media_control_point_handle,
+                             service.media_control_point_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      ConfigureNotifications(device, service.opcodes_supported_handle,
+                             service.opcodes_supported_ccc_handle,
+                             GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
     }
   }
 

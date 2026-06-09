@@ -60,14 +60,11 @@ std::string ahal_codec_configuration::ToString() const {
   return result_string;
 }
 
-bool update_codec_offloading_capabilities(
-        const std::vector<btav_a2dp_codec_config_t>& framework_preference,
-        bool supports_a2dp_hw_offload_v2) {
-  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
-    return hidl::a2dp::update_codec_offloading_capabilities(framework_preference);
+bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2) {
+  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
+    return aidl::a2dp::update_codec_offloading_capabilities(supports_a2dp_hw_offload_v2);
   }
-  return aidl::a2dp::update_codec_offloading_capabilities(framework_preference,
-                                                          supports_a2dp_hw_offload_v2);
+  return false;
 }
 
 // Check if new bluetooth_audio is enabled
@@ -88,11 +85,12 @@ bool is_hal_offloading() {
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
-          bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks, bool offload_enabled) {
+          bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks, bool offload_enabled,
+          const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
-    return hidl::a2dp::init(message_loop, stream_callbacks, offload_enabled);
+    return hidl::a2dp::init(message_loop, stream_callbacks, offload_enabled, offloading_preference);
   }
-  return aidl::a2dp::init(message_loop, stream_callbacks, offload_enabled);
+  return aidl::a2dp::init(message_loop, stream_callbacks, offload_enabled, offloading_preference);
 }
 
 // Initialize BluetoothAudio HAL for decoding session

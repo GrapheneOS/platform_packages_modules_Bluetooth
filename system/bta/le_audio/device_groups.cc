@@ -1312,8 +1312,9 @@ bool LeAudioDeviceGroup::UpdateAudioSetConfigurationCache(LeAudioContextType ctx
   std::unique_ptr<types::AudioSetConfiguration> new_conf = nullptr;
   if (use_preference) {
     new_conf = CodecManager::GetInstance()->GetCodecConfig(
-            requirements, std::bind(&LeAudioDeviceGroup::FindFirstSupportedConfiguration, this,
-                                    std::placeholders::_1, std::placeholders::_2, true));
+            requirements, [this, use_preference](auto const& arg1, auto const& arg2) {
+              return FindFirstSupportedConfiguration(arg1, arg2, use_preference);
+            });
   }
 
   if (!new_conf) {
@@ -1323,8 +1324,9 @@ bool LeAudioDeviceGroup::UpdateAudioSetConfigurationCache(LeAudioContextType ctx
       use_preference = false;
     }
     new_conf = CodecManager::GetInstance()->GetCodecConfig(
-            requirements, std::bind(&LeAudioDeviceGroup::FindFirstSupportedConfiguration, this,
-                                    std::placeholders::_1, std::placeholders::_2, false));
+            requirements, [this, use_preference](auto const& arg1, auto const& arg2) {
+              return FindFirstSupportedConfiguration(arg1, arg2, use_preference);
+            });
   }
 
   auto update_config = true;

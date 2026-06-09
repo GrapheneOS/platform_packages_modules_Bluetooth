@@ -51,6 +51,19 @@ struct Mcs {
   uint16_t media_control_point_handle = kInvalidGattHandle;
   uint16_t opcodes_supported_handle = kInvalidGattHandle;
   uint16_t content_control_id_handle = kInvalidGattHandle;
+
+  // CCCD descriptor handles for notifying/indicating characteristics.
+  uint16_t media_player_name_ccc_handle = kInvalidGattHandle;
+  uint16_t track_changed_ccc_handle = kInvalidGattHandle;
+  uint16_t track_title_ccc_handle = kInvalidGattHandle;
+  uint16_t track_duration_ccc_handle = kInvalidGattHandle;
+  uint16_t track_position_ccc_handle = kInvalidGattHandle;
+  uint16_t playback_speed_ccc_handle = kInvalidGattHandle;
+  uint16_t playing_order_ccc_handle = kInvalidGattHandle;
+  uint16_t seeking_speed_ccc_handle = kInvalidGattHandle;
+  uint16_t media_state_ccc_handle = kInvalidGattHandle;
+  uint16_t media_control_point_ccc_handle = kInvalidGattHandle;
+  uint16_t opcodes_supported_ccc_handle = kInvalidGattHandle;
 };
 
 // Base class for GATT service devices, holding common connection state.

@@ -28,6 +28,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
 
@@ -41,7 +42,6 @@
 #include "bta_ag_api.h"
 #include "bta_api.h"
 #include "bta_sys.h"
-#include "btif/include/btif_config.h"
 #include "common/time_util.h"
 #include "device/include/interop.h"
 #include "device/include/interop_config.h"

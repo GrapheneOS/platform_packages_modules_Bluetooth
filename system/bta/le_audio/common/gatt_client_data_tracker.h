@@ -17,6 +17,7 @@
 #pragma once
 
 #include <base/strings/string_number_conversions.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/hci_role.h>
 
 #include <cstdint>
@@ -28,7 +29,6 @@
 
 #include "bta/le_audio/le_audio_types.h"
 #include "bta_gatt_api.h"
-#include "btif/include/btif_config.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_client_interface.h"

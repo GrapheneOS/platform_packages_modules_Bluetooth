@@ -18,11 +18,10 @@
 
 #define LOG_TAG "bt_btif_config"
 
-#include "btif_config.h"
-
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/metric_id_api.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 #include <openssl/rand.h>
 #include <unistd.h>
@@ -35,8 +34,8 @@
 #include <unordered_map>
 
 #include "common/address_obfuscator.h"
-#include "main/shim/config.h"
 #include "main/shim/shim.h"
+#include "shim_config.h"
 #include "storage/config_keys.h"
 
 #define TEMPORARY_SECTION_CAPACITY 10000
@@ -136,32 +135,21 @@ static std::recursive_mutex config_lock;  // protects operations on |config|.
 
 // Module lifecycle functions
 
-static future_t* init(void) {
+void btif_config_init() {
   log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
                    "assert failed: bluetooth::shim::is_gd_stack_started_up()");
   // TODO (b/158035889) Migrate metrics module to GD
   read_or_set_metrics_salt();
   init_metric_id_allocator();
-  return future_new_immediate(FUTURE_SUCCESS);
 }
 
-static future_t* shut_down(void) { return future_new_immediate(FUTURE_SUCCESS); }
-
-static future_t* clean_up(void) {
+void btif_config_clean_up() {
   log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
                    "assert failed: bluetooth::shim::is_gd_stack_started_up()");
   // GD storage module cleanup by itself
   std::unique_lock<std::recursive_mutex> lock(config_lock);
   bluetooth::metrics::CloseMetricIdAllocator();
-  return future_new_immediate(FUTURE_SUCCESS);
 }
-
-extern module_t btif_config_module;
-EXPORT_SYMBOL module_t btif_config_module = {.name = BTIF_CONFIG_MODULE,
-                                             .init = init,
-                                             .start_up = NULL,
-                                             .shut_down = shut_down,
-                                             .clean_up = clean_up};
 
 bool btif_get_device_clockoffset(const RawAddress& bda, int* p_clock_offset) {
   if (p_clock_offset == NULL) {
@@ -308,4 +296,8 @@ void btif_config_remove_device_with_key(const std::string& key) {
   log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
                    "assert failed: bluetooth::shim::is_gd_stack_started_up()");
   bluetooth::shim::BtifConfigInterface::RemoveSectionWithProperty(key);
+}
+
+void btif_config_convert_encrypt_or_decrypt_key_if_needed() {
+  bluetooth::shim::BtifConfigInterface::ConvertEncryptOrDecryptKeyIfNeeded();
 }

@@ -18,13 +18,13 @@
 
 #include "bta_gatts_co.h"
 
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "bta_api.h"
-#include "btif_config.h"
 #include "btif_storage.h"
 #include "btif_util.h"
 #include "osi/include/osi.h"

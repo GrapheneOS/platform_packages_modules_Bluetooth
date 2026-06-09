@@ -24,6 +24,7 @@
 #include "stack/include/avrc_api.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
@@ -35,7 +36,6 @@
 #include "avrc_int.h"
 #include "avrcp_controller.sysprop.h"
 #include "avrcp_target.sysprop.h"
-#include "btif/include/btif_config.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"

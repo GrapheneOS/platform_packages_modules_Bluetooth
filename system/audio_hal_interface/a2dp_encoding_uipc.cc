@@ -245,11 +245,7 @@ PresentationPosition GetPresentationPosition() {
 void set_remote_delay(uint16_t delay_report) { remote_delay_report_ = delay_report; }
 
 // Inform audio server about offloading codec; not used for now
-bool update_codec_offloading_capabilities(
-        const std::vector<btav_a2dp_codec_config_t>& /*framework_preference*/,
-        bool /*supports_a2dp_hw_offload_v2*/) {
-  return false;
-}
+bool update_codec_offloading_capabilities(bool /*supports_a2dp_hw_offload_v2*/) { return false; }
 
 // Checking if new bluetooth_audio is enabled
 bool is_hal_enabled() { return true; }
@@ -261,8 +257,10 @@ static StreamCallbacks null_stream_callbacks_;
 static StreamCallbacks const* stream_callbacks_ = &null_stream_callbacks_;
 
 // Initialize BluetoothAudio HAL: openProvider
-bool init(bluetooth::common::MessageLoopThread* /*message_loop*/,
-          StreamCallbacks const* stream_callbacks, bool /*offload_enabled*/) {
+bool init([[maybe_unused]] bluetooth::common::MessageLoopThread* message_loop,
+          [[maybe_unused]] StreamCallbacks const* stream_callbacks,
+          [[maybe_unused]] bool offload_enabled,
+          [[maybe_unused]] const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   if (a2dp_uipc != nullptr) {
     log::warn("Re-init-ing UIPC that is already running");
     cleanup();

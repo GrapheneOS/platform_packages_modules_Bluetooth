@@ -15,11 +15,12 @@
  */
 
 #include <base/test/bind_test_util.h>
+#include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include "bluetooth/log.h"
 #include "bta/le_audio/audio_hal_client/mock_peripheral_audio_hal.h"
 #include "bta/le_audio/common/mock_iso_app_proxy.h"
 #include "bta/le_audio/test/mock_ascs.h"
@@ -34,9 +35,9 @@
 #include "hci/controller_mock.h"
 #include "main/shim/entry.h"
 #include "main/shim/le_advertising_manager.h"
+#include "mock_btif_config.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/mock/mock_stack_btm_interface.h"
-#include "test/mock/mock_btif_config.h"
 #include "test/mock/mock_btif_profile_storage.h"
 #include "test/mock/mock_main_shim_entry.h"
 

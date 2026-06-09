@@ -684,7 +684,7 @@ btav_a2dp_codec_index_t A2DP_SourceCodecIndex(const uint8_t* p_codec_info);
 btav_a2dp_codec_index_t A2DP_SinkCodecIndex(const uint8_t* p_codec_info);
 
 // Gets the A2DP codec name for a given |codec_index|.
-const char* A2DP_CodecIndexStr(btav_a2dp_codec_index_t codec_index);
+std::string A2DP_CodecIndexStr(btav_a2dp_codec_index_t codec_index);
 
 // Initializes A2DP codec-specific information into |AvdtpSepConfig|
 // configuration entry pointed by |p_cfg|. The selected codec is defined

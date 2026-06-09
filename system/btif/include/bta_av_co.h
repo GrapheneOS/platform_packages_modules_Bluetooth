@@ -86,11 +86,12 @@ public:
    * @param codec_priorities the codec priorities to use for the initialization
    * @param supported_pcm_sample_rates bitmap of the supported sample rates
    * @param optional_codecs_disabled_devices devices with optional codecs disabled
+   * @param offload_enabled true if offload is enabled
    * @param supported_codecs return the list of supported codecs
    */
   void Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
             btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
-            std::vector<RawAddress> optional_codecs_disabled_devices,
+            std::vector<RawAddress> optional_codecs_disabled_devices, bool offload_enabled,
             std::vector<btav_a2dp_codec_info_t>* supported_codecs);
 
   /**

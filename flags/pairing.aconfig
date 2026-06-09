@@ -321,3 +321,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "protect_policies_during_repair_success"
+    namespace: "bluetooth"
+    description: "Protect connection policies and permissions while processing repairing success"
+    bug: "519050637"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

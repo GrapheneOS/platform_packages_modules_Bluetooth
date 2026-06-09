@@ -19,6 +19,7 @@
 #include "bta_hh_co.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
@@ -41,7 +42,6 @@
 #include <cstring>
 
 #include "bta_hh_api.h"
-#include "btif_config.h"
 #include "btif_hh.h"
 #include "hardware/bt_hh.h"
 #include "hci/controller.h"
