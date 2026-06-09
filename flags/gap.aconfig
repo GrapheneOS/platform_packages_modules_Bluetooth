@@ -80,15 +80,6 @@ flag {
     }
 }
 
-flag {
-    name: "unify_device_type_verification_logic"
-    namespace: "bluetooth"
-    description: "Unify device type verification logic in GD and BTM"
-    bug: "471319424"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
 
 flag {
     name: "track_ad_type_flag_change"
