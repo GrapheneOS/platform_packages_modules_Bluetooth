@@ -17,12 +17,12 @@
 
 #include <bluetooth/storage/config_cache.h>
 #include <bluetooth/storage/config_keys.h>
+#include <bluetooth/storage/device.h>
 
 #include <string>
 #include <unordered_set>
 
 #include "hci/hci_packets.h"
-#include "storage/device.h"
 
 namespace bluetooth {
 namespace storage {
@@ -33,11 +33,8 @@ public:
       : config_(config), section_(std::move(section)) {}
 
   // for copy
-  LeDevice(const LeDevice& other) noexcept = default;
-  LeDevice& operator=(const LeDevice& other) noexcept = default;
-
-  // Property names that correspond to a link key used in Bluetooth LE device
-  static const std::unordered_set<std::string_view> kLinkKeyProperties;
+  LeDevice(const LeDevice& other) noexcept = delete;
+  LeDevice& operator=(const LeDevice& other) noexcept = delete;
 
 private:
   ConfigCache* config_;

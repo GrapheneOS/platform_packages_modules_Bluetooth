@@ -18,6 +18,7 @@
 
 #include <base/functional/bind.h>
 #include <base/functional/callback.h>
+#include <bluetooth/storage/device.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
@@ -43,7 +44,6 @@
 #include "os/thread.h"
 #include "packet/raw_builder.h"
 #include "stack/include/btm_client_interface.h"
-#include "storage/device.h"
 #include "storage/storage_module.h"
 
 using ::testing::_;
