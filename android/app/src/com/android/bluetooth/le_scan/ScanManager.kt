@@ -857,8 +857,11 @@ constructor(
         }
     }
 
-    @VisibleForTesting
     fun resumeScans() {
+        if (Flags.fixScanOrderOnResume() && scanController.isSystemSuspended()) {
+            Log.d(TAG, "resumeScans() called while system is suspended, skipping")
+            return
+        }
         val iterator = suspendedScanClients.iterator()
         while (iterator.hasNext()) {
             val client = iterator.next()

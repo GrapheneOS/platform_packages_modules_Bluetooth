@@ -17,6 +17,7 @@
 package com.android.bluetooth.le_scan
 
 import android.util.Log
+import com.android.bluetooth.flags.Flags
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanSuspendManager"
 
@@ -44,7 +45,13 @@ internal class ScanSuspendManager(private val scanManager: ScanManager) {
     }
 
     private fun systemResume() {
-        Log.d(TAG, "systemResume(): Scan will be resumed when screen is on")
         systemSuspended = false
+
+        if (Flags.fixScanOrderOnResume()) {
+            Log.d(TAG, "systemResume(): Resuming scans")
+            scanManager.resumeScans()
+        } else {
+            Log.d(TAG, "systemResume(): Scan will be resumed when screen is on")
+        }
     }
 }

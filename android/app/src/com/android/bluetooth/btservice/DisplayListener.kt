@@ -22,6 +22,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import android.view.Display
+import com.android.bluetooth.flags.Flags
 
 private const val TAG = "DisplayListener"
 
@@ -51,12 +52,30 @@ class DisplayListener(
         val isInteractive = powerManager.isInteractive
         Log.d(TAG, "Display=$displayId isScreenOn=$isScreenOn isInteractive=$isInteractive")
 
-        adapterService.bluetoothScanController?.let { scan ->
-            scan.post { scan.onDisplayChanged(isScreenOn) }
+        if (!Flags.fixScanOrderOnResume()) {
+            updateScanController(isScreenOn)
+            updateAdapterSuspend(isScreenOn)
+            return
         }
 
-        if (isInteractive == isScreenOn) {
+        if (isScreenOn) {
+            updateAdapterSuspend(true)
+            updateScanController(true)
+        } else {
+            updateScanController(false)
+            updateAdapterSuspend(false)
+        }
+    }
+
+    fun updateAdapterSuspend(isScreenOn: Boolean) {
+        if (powerManager.isInteractive == isScreenOn) {
             adapterService.adapterSuspend.ifPresent { it.onDisplayChanged(isScreenOn) }
+        }
+    }
+
+    fun updateScanController(isScreenOn: Boolean) {
+        adapterService.bluetoothScanController?.let { scan ->
+            scan.post { scan.onDisplayChanged(isScreenOn) }
         }
     }
 
