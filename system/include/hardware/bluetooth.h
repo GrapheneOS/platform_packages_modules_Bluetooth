@@ -1066,16 +1066,6 @@ typedef struct {
   int (*clear_event_filter)();
 
   /**
-   * Call to clear event mask
-   */
-  int (*clear_event_mask)();
-
-  /**
-   * Call to clear out the filter accept list
-   */
-  int (*clear_filter_accept_list)();
-
-  /**
    * Call to disconnect all ACL connections
    */
   int (*disconnect_all_acls)();
@@ -1086,45 +1076,11 @@ typedef struct {
   int (*disconnect_acl)(RawAddress bd_addr, int transport);
 
   /**
-   * Call to retrieve a generated random
-   */
-  int (*le_rand)();
-
-  /**
-   *
-   * Floss: Set the event filter to inquiry result device all
-   *
-   */
-  int (*set_event_filter_inquiry_result_all_devices)();
-
-  /**
-   *
-   * Floss: Set the default event mask for Classic and LE except the given
-   *        values (they will be disabled in the final set mask).
-   *
-   */
-  int (*set_default_event_mask_except)(uint64_t mask, uint64_t le_mask);
-
-  /**
-   *
-   * Floss: Restore the state of the for the filter accept list
-   *
-   */
-  int (*restore_filter_accept_list)();
-
-  /**
    *
    * Allow the device to be woken by HID devices
    *
    */
   int (*allow_wake_by_hid)();
-
-  /**
-   *
-   * Tell the controller to allow all devices
-   *
-   */
-  int (*set_event_filter_connection_setup_all_devices)();
 
   /**
    *

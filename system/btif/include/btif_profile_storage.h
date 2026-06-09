@@ -88,9 +88,6 @@ bt_status_t btif_storage_load_bonded_hid_info(void);
  ******************************************************************************/
 bt_status_t btif_storage_remove_hid_info(const AclLinkSpec& link_spec);
 
-/** Returns all bonded LE hid devices + their address types. */
-std::vector<std::pair<RawAddress, uint8_t>> btif_storage_get_le_hid_devices(void);
-
 /** Returns all bonded Classic HID devices capable of waking the system from
  * system suspend (i.e. Keyboards and Pointing devices).
  */

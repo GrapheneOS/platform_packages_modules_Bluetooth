@@ -1749,18 +1749,6 @@ static jboolean pbapPseDynamicVersionUpgradeIsEnabledNative(JNIEnv* /* env */, j
   return JNI_FALSE;
 }
 
-static jboolean setDefaultEventMaskExceptNative(JNIEnv* /* env */, jobject /* obj */, jlong mask,
-                                                jlong le_mask) {
-  log::verbose("");
-
-  if (!sBluetoothInterface) {
-    return JNI_FALSE;
-  }
-
-  int ret = sBluetoothInterface->set_default_event_mask_except(mask, le_mask);
-  return (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
-}
-
 static jboolean clearEventFilterNative(JNIEnv* /* env */, jobject /* obj */) {
   log::verbose("");
 
@@ -1769,17 +1757,6 @@ static jboolean clearEventFilterNative(JNIEnv* /* env */, jobject /* obj */) {
   }
 
   int ret = sBluetoothInterface->clear_event_filter();
-  return (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
-}
-
-static jboolean clearFilterAcceptListNative(JNIEnv* /* env */, jobject /* obj */) {
-  log::verbose("");
-
-  if (!sBluetoothInterface) {
-    return JNI_FALSE;
-  }
-
-  int ret = sBluetoothInterface->clear_filter_accept_list();
   return (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -1814,17 +1791,6 @@ static jboolean allowWakeByHidNative(JNIEnv* /* env */, jobject /* obj */) {
   }
 
   int ret = sBluetoothInterface->allow_wake_by_hid();
-  return (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
-}
-
-static jboolean restoreFilterAcceptListNative(JNIEnv* /* env */, jobject /* obj */) {
-  log::verbose("");
-
-  if (!sBluetoothInterface) {
-    return JNI_FALSE;
-  }
-
-  int ret = sBluetoothInterface->restore_filter_accept_list();
   return (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -1892,16 +1858,10 @@ static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) 
            reinterpret_cast<void*>(getRemotePbapPceVersionNative)},
           {"pbapPseDynamicVersionUpgradeIsEnabledNative", "()Z",
            reinterpret_cast<void*>(pbapPseDynamicVersionUpgradeIsEnabledNative)},
-          {"setDefaultEventMaskExceptNative", "(JJ)Z",
-           reinterpret_cast<void*>(setDefaultEventMaskExceptNative)},
           {"clearEventFilterNative", "()Z", reinterpret_cast<void*>(clearEventFilterNative)},
-          {"clearFilterAcceptListNative", "()Z",
-           reinterpret_cast<void*>(clearFilterAcceptListNative)},
           {"disconnectAllAclsNative", "()Z", reinterpret_cast<void*>(disconnectAllAclsNative)},
           {"disconnectAclNative", "([BI)Z", reinterpret_cast<void*>(disconnectAclNative)},
           {"allowWakeByHidNative", "()Z", reinterpret_cast<void*>(allowWakeByHidNative)},
-          {"restoreFilterAcceptListNative", "()Z",
-           reinterpret_cast<void*>(restoreFilterAcceptListNative)},
           {"setSuspendStateNative", "(Z)Z", reinterpret_cast<void*>(setSuspendStateNative)},
   };
   const int result = REGISTER_NATIVE_METHODS(

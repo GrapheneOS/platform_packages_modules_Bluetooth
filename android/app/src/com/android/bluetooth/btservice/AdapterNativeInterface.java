@@ -242,16 +242,8 @@ public class AdapterNativeInterface {
         return pbapPseDynamicVersionUpgradeIsEnabledNative();
     }
 
-    boolean setDefaultEventMaskExcept(long mask, long leMask) {
-        return setDefaultEventMaskExceptNative(mask, leMask);
-    }
-
     boolean clearEventFilter() {
         return clearEventFilterNative();
-    }
-
-    boolean clearFilterAcceptList() {
-        return clearFilterAcceptListNative();
     }
 
     boolean disconnectAllAcls() {
@@ -268,10 +260,6 @@ public class AdapterNativeInterface {
 
     boolean allowWakeByHid() {
         return allowWakeByHidNative();
-    }
-
-    boolean restoreFilterAcceptList() {
-        return restoreFilterAcceptListNative();
     }
 
     boolean setSuspendState(boolean suspend) {
@@ -385,19 +373,13 @@ public class AdapterNativeInterface {
 
     private native boolean pbapPseDynamicVersionUpgradeIsEnabledNative();
 
-    private native boolean setDefaultEventMaskExceptNative(long mask, long leMask);
-
     private native boolean clearEventFilterNative();
-
-    private native boolean clearFilterAcceptListNative();
 
     private native boolean disconnectAllAclsNative();
 
     private native boolean disconnectAclNative(byte[] address, int transport);
 
     private native boolean allowWakeByHidNative();
-
-    private native boolean restoreFilterAcceptListNative();
 
     private native boolean setSuspendStateNative(boolean suspend);
 }

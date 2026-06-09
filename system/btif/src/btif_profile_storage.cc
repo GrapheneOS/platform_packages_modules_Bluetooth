@@ -352,10 +352,6 @@ static bool btif_device_supports_profile(const RawAddress& bd_addr, const Uuid& 
   return std::find(remote_uuids.begin(), remote_uuids.end(), profile) != remote_uuids.end();
 }
 
-static bool btif_device_supports_hogp(const RawAddress& bd_addr) {
-  return btif_device_supports_profile(bd_addr, Uuid::From16Bit(UUID_SERVCLASS_LE_HID));
-}
-
 static bool btif_device_supports_classic_hid(const RawAddress& bd_addr) {
   return btif_device_supports_profile(bd_addr, Uuid::From16Bit(UUID_SERVCLASS_HUMAN_INTERFACE));
 }
@@ -366,31 +362,6 @@ static bool btif_device_supports_hearing_aid(const RawAddress& bd_addr) {
 
 static bool btif_device_supports_le_audio(const RawAddress& bd_addr) {
   return btif_device_supports_profile(bd_addr, Uuid("184E"));
-}
-
-/*******************************************************************************
- *
- * Function         btif_storage_get_le_hid_devices
- *
- * Description      BTIF storage API - Finds all bonded LE HID devices
- *
- * Returns          std::vector of (RawAddress, AddressType)
- *
- ******************************************************************************/
-
-std::vector<std::pair<RawAddress, uint8_t>> btif_storage_get_le_hid_devices(void) {
-  std::vector<std::pair<RawAddress, uint8_t>> hid_addresses;
-  for (const auto& bd_addr : btif_config_get_paired_devices()) {
-    if (btif_device_supports_hogp(bd_addr)) {
-      tBLE_ADDR_TYPE type = BLE_ADDR_PUBLIC;
-      btif_get_address_type(bd_addr, &type);
-
-      hid_addresses.push_back({bd_addr, type});
-      log::debug("Remote device: {}", bd_addr);
-    }
-  }
-
-  return hid_addresses;
 }
 
 std::vector<RawAddress> btif_storage_get_wake_capable_classic_hid_devices(void) {
