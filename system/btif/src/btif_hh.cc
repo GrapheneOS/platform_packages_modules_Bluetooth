@@ -1019,13 +1019,7 @@ static void btif_hh_remove_device_in_jni_thread(const AclLinkSpec& link_spec) {
   while ((p_dev = btif_hh_find_dev_by_link_spec(link_spec)) != nullptr) {
     announce_vup = true;
     // Notify service of disconnection to avoid state mismatch
-    if (com_android_bluetooth_flags_hidh_close_in_jni_thread()) {
-      BTHH_STATE_UPDATE(p_dev->link_spec, BTHH_CONN_STATE_DISCONNECTED, BTHH_OK);
-    } else {
-      do_in_jni_thread(base::BindOnce(
-              [](AclLinkSpec ls) { BTHH_STATE_UPDATE(ls, BTHH_CONN_STATE_DISCONNECTED, BTHH_OK); },
-              p_dev->link_spec));
-    }
+    BTHH_STATE_UPDATE(p_dev->link_spec, BTHH_CONN_STATE_DISCONNECTED, BTHH_OK);
 
     if (btif_hh_cb.device_num > 0) {
       btif_hh_cb.device_num--;
@@ -1051,19 +1045,9 @@ static void btif_hh_remove_device_in_jni_thread(const AclLinkSpec& link_spec) {
     return;
   }
 
-  if (com_android_bluetooth_flags_hidh_close_in_jni_thread()) {
-    RawAddress bd_addr = link_spec.addrt.bda;
-    HAL_CBACK(bt_hh_callbacks, virtual_unplug_cb, bd_addr, link_spec.addrt.type,
-              link_spec.transport, BTHH_OK);
-    return;
-  }
-
-  do_in_jni_thread(base::BindOnce(
-          [](AclLinkSpec ls) {
-            HAL_CBACK(bt_hh_callbacks, virtual_unplug_cb, ls.addrt.bda, ls.addrt.type, ls.transport,
-                      BTHH_OK);
-          },
-          link_spec));
+  RawAddress bd_addr = link_spec.addrt.bda;
+  HAL_CBACK(bt_hh_callbacks, virtual_unplug_cb, bd_addr, link_spec.addrt.type, link_spec.transport,
+            BTHH_OK);
 }
 
 /*******************************************************************************
@@ -1075,11 +1059,6 @@ static void btif_hh_remove_device_in_jni_thread(const AclLinkSpec& link_spec) {
  ** Returns          void
  ******************************************************************************/
 void btif_hh_remove_device(const AclLinkSpec& link_spec) {
-  if (!com_android_bluetooth_flags_hidh_close_in_jni_thread()) {
-    btif_hh_remove_device_in_jni_thread(link_spec);
-    return;
-  }
-
   if (!com_android_bluetooth_flags_jni_batch_memory_management()) {
     get_jni_thread()->DoInThreadSynchronously(&btif_hh_remove_device_in_jni_thread, link_spec);
   } else {
@@ -2181,14 +2160,7 @@ static void cleanup_in_jni_thread(void) {
  * Returns          void
  *
  ******************************************************************************/
-static void cleanup(void) {
-  if (!com_android_bluetooth_flags_hidh_close_in_jni_thread()) {
-    cleanup_in_jni_thread();
-    return;
-  }
-
-  do_in_jni_thread(base::BindOnce(cleanup_in_jni_thread));
-}
+static void cleanup(void) { do_in_jni_thread(base::BindOnce(cleanup_in_jni_thread)); }
 
 /*******************************************************************************
  *

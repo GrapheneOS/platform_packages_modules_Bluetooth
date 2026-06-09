@@ -12,16 +12,6 @@ flag {
 }
 
 flag {
-    name: "hidh_close_in_jni_thread"
-    namespace: "bluetooth"
-    description: "Handle incoming HID connection timeout in JNI thread"
-    bug: "441661424"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "hidd_handle_set_protocol_before_interrupt_connected"
     namespace: "bluetooth"
     description: "Handle incoming SET_PROTOCOL command even when the host hasn't established the interrupt channel"
