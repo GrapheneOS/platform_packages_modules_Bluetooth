@@ -887,6 +887,10 @@ bool btif_storage_get_leaudio_has_presets(const RawAddress& address,
   active_preset = value;
 
   auto bin_sz = btif_config_get_bin_length(name, BTIF_STORAGE_KEY_LEAUDIO_HAS_SERIALIZED_PRESETS);
+  if (bin_sz == 0) {
+    return false;
+  }
+
   presets_bin.resize(bin_sz);
   if (!btif_config_get_bin(name, BTIF_STORAGE_KEY_LEAUDIO_HAS_SERIALIZED_PRESETS,
                            presets_bin.data(), &bin_sz)) {
