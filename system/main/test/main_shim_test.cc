@@ -15,6 +15,7 @@
  */
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/storage_module_impl.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/hci_role.h>
@@ -69,7 +70,6 @@
 #include "stack/include/hci_error_code.h"
 #include "stack/include/main_thread.h"
 #include "stack/l2cap/l2c_int.h"
-#include "storage/storage_module_impl.h"
 #include "test/common/jni_thread.h"
 #include "test/common/mock_functions.h"
 #include "test/mock/mock_main_shim_entry.h"
@@ -94,6 +94,8 @@ constexpr double kMaxAbsoluteError = .0000001;
 constexpr double kTicksInMs = 20479.375;
 constexpr double kTicksInSec = 20.479375;
 constexpr uint16_t kTicks = 32767;
+
+bluetooth::storage::StorageModule* storage_module;
 
 struct DataLengthChangeParam {
   uint16_t handle;
@@ -132,6 +134,10 @@ private:
 };
 
 }  // namespace
+
+namespace bluetooth::storage {
+StorageModule* GetStorage() { return ::storage_module; }
+}  // namespace bluetooth::storage
 
 bluetooth::common::TimestamperInMilliseconds timestamper_in_milliseconds;
 
@@ -355,11 +361,11 @@ protected:
             new bluetooth::hci::testing::MockLeAdvertisingManager();
     /* extern */ hci_test::mock_distance_measurement_manager_ =
             new bluetooth::hci::testing::MockDistanceMeasurementManager();
-    /* extern */ hci_test::mock_storage_ = new bluetooth::storage::StorageModuleImpl(handler_);
+
+    ::storage_module = new bluetooth::storage::StorageModuleImpl(handler_);
   }
+
   void TearDown() override {
-    delete hci_test::mock_storage_;
-    hci_test::mock_storage_ = nullptr;
     hci_test::mock_acl_manager_.reset();
     hci_test::mock_acl_manager_classic_.reset();
     hci_test::mock_controller_.reset();
@@ -369,6 +375,8 @@ protected:
     hci_test::mock_le_scanning_manager_ = nullptr;
     delete hci_test::mock_distance_measurement_manager_;
     hci_test::mock_distance_measurement_manager_ = nullptr;
+    delete ::storage_module;
+    ::storage_module = nullptr;
 
     handler_->ClearAndWaitUntilStopped();
     delete handler_;
@@ -378,6 +386,7 @@ protected:
     main_thread_shut_down();
     reset_mock_function_count_map();
   }
+
   os::Thread* thread_{nullptr};
   os::Handler* handler_{nullptr};
 

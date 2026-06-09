@@ -18,6 +18,7 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
+#include <bluetooth/storage/storage_module_impl.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -36,8 +37,6 @@
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/thread.h"
 #include "packet/raw_builder.h"
-#include "storage/storage_module.h"
-#include "storage/storage_module_impl.h"
 
 using bluetooth::common::BidiQueue;
 using bluetooth::common::BidiQueueEnd;

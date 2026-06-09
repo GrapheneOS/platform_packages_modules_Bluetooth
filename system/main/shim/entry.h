@@ -72,7 +72,6 @@ hci::DistanceMeasurementManager* GetDistanceMeasurementManager();
 hci::LeScanningManager* GetScanning();
 lpp::LppOffloadInterface* GetLppOffloadManager();
 hal::SnoopLogger* GetSnoopLogger();
-storage::StorageModule* GetStorage();
 hci::acl_manager::AclManagerClassic* GetAclManagerClassic();
 hci::AclManagerLe* GetAclManagerLe();
 hci::MsftExtensionManager* GetMsftExtensionManager();

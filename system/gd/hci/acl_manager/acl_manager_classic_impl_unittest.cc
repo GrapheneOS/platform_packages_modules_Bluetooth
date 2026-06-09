@@ -16,6 +16,7 @@
 
 #include "hci/acl_manager/acl_manager_classic_impl.h"
 
+#include <bluetooth/storage/storage_module_impl.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -35,7 +36,6 @@
 #include "hci/remote_name_request_mock.h"
 #include "os/thread.h"
 #include "packet/raw_builder.h"
-#include "storage/storage_module_impl.h"
 
 using namespace std::chrono_literals;
 

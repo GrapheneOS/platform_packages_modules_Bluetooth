@@ -23,6 +23,8 @@
 #include <bluetooth/metrics/os_metrics.h>
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/storage/config_keys.h>
+#include <bluetooth/storage/storage_module.h>
+#include <bluetooth/storage/storage_module_impl.h>
 #include <bluetooth/types/address.h>
 #include <openssl/rand.h>
 #include <unistd.h>
@@ -135,20 +137,27 @@ static std::recursive_mutex config_lock;  // protects operations on |config|.
 
 // Module lifecycle functions
 
-void btif_config_init() {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+namespace bluetooth::storage {
+StorageModule* g_storage = nullptr;
+
+StorageModule* GetStorage() { return g_storage; }
+}  // namespace bluetooth::storage
+
+void btif_config_init(bluetooth::os::Handler* handler) {
+  log::assert_that(handler != nullptr, "Handler is not available");
+  bluetooth::storage::g_storage = new bluetooth::storage::StorageModuleImpl(handler);
+
   // TODO (b/158035889) Migrate metrics module to GD
   read_or_set_metrics_salt();
   init_metric_id_allocator();
 }
 
 void btif_config_clean_up() {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
-  // GD storage module cleanup by itself
   std::unique_lock<std::recursive_mutex> lock(config_lock);
   bluetooth::metrics::CloseMetricIdAllocator();
+
+  delete bluetooth::storage::g_storage;
+  bluetooth::storage::g_storage = nullptr;
 }
 
 bool btif_get_device_clockoffset(const RawAddress& bda, int* p_clock_offset) {
@@ -180,32 +189,32 @@ bool btif_set_device_clockoffset(const RawAddress& bda, int clock_offset) {
 }
 
 bool btif_config_exist(const std::string& section, const std::string& key) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::HasProperty(section, key);
 }
 
 bool btif_config_get_int(const std::string& section, const std::string& key, int* value) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::GetInt(section, key, value);
 }
 
 bool btif_config_set_int(const std::string& section, const std::string& key, int value) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::SetInt(section, key, value);
 }
 
 bool btif_config_get_uint64(const std::string& section, const std::string& key, uint64_t* value) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::GetUint64(section, key, value);
 }
 
 bool btif_config_set_uint64(const std::string& section, const std::string& key, uint64_t value) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::SetUint64(section, key, value);
 }
 
@@ -230,42 +239,42 @@ bool btif_config_set_uint64(const std::string& section, const std::string& key, 
 
 bool btif_config_get_str(const std::string& section, const std::string& key, char* value,
                          size_t* size_bytes) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::GetStr(section, key, value, size_bytes);
 }
 
 bool btif_config_set_str(const std::string& section, const std::string& key,
                          const std::string& value) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::SetStr(section, key, value);
 }
 
 bool btif_config_get_bin(const std::string& section, const std::string& key, uint8_t* value,
                          size_t* length) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::GetBin(section, key, value, length);
 }
 
 size_t btif_config_get_bin_length(const std::string& section, const std::string& key) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::GetBinLength(section, key);
 }
 
 bool btif_config_set_bin(const std::string& section, const std::string& key, const uint8_t* value,
                          size_t length) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::SetBin(section, key, value, length);
 }
 
 std::vector<RawAddress> btif_config_get_paired_devices() {
   std::vector<std::string> names;
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   names = bluetooth::shim::BtifConfigInterface::GetPersistentDevices();
 
   std::vector<RawAddress> result;
@@ -281,20 +290,20 @@ std::vector<RawAddress> btif_config_get_paired_devices() {
 }
 
 bool btif_config_remove(const std::string& section, const std::string& key) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   return bluetooth::shim::BtifConfigInterface::RemoveProperty(section, key);
 }
 
 void btif_config_remove_device(const std::string& section) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   bluetooth::shim::BtifConfigInterface::RemoveSection(section);
 }
 
 void btif_config_remove_device_with_key(const std::string& key) {
-  log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
-                   "assert failed: bluetooth::shim::is_gd_stack_started_up()");
+  log::assert_that(bluetooth::storage::g_storage != nullptr,
+                   "assert failed: bluetooth::storage::g_storage != nullptr");
   bluetooth::shim::BtifConfigInterface::RemoveSectionWithProperty(key);
 }
 

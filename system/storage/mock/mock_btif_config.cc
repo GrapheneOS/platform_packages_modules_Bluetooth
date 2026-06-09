@@ -25,10 +25,15 @@
 #include "mock_btif_config.h"
 
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
 #include <string>
+
+namespace bluetooth::storage {
+__attribute__((weak)) StorageModule* GetStorage() { return nullptr; }
+}  // namespace bluetooth::storage
 
 // Mocked compile conditionals, if any
 // Mocked internal structures, if any
@@ -112,7 +117,7 @@ void btif_config_remove_device(const std::string& section) {
 void btif_config_remove_device_with_key(const std::string& /*key*/) {}
 bool btif_config_clear(void) { return test::mock::btif_config::btif_config_clear(); }
 
-void btif_config_init() {}
+void btif_config_init(bluetooth::os::Handler* /*handler*/) {}
 void btif_config_clean_up() {}
 void btif_config_convert_encrypt_or_decrypt_key_if_needed() {}
 // END mockcify generation

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/sysprop.h>
 
 #include <functional>
@@ -44,7 +45,6 @@
 #include "main/shim/stack.h"
 #include "os/handler.h"
 #include "os/thread.h"
-#include "storage/storage_module_impl.h"
 
 #ifndef TARGET_FLOSS
 #include "hci/distance_measurement_manager_impl.h"
@@ -69,7 +69,6 @@ public:
   bool IsRunning() override;
 
   virtual Acl* GetAcl() const override;
-  virtual storage::StorageModule* GetStorage() const override;
   virtual hal::SnoopLogger* GetSnoopLogger() const override;
   virtual lpp::LppOffloadInterface* GetLppOffloadInterface() const override;
   virtual hci::HciInterface* GetHciLayer() const override;
@@ -87,10 +86,9 @@ public:
 
 private:
   struct Modules {
-    Modules(os::Handler* handler);
+    Modules(os::Handler* handler, bluetooth::storage::StorageModule* storage);
 
     Acl* acl_ = nullptr;
-    storage::StorageModuleImpl storage_;
     hal::SnoopLogger snoop_logger_;
     hal::LinkClocker link_clocker_;
     hal::HciHalImpl hci_hal_;

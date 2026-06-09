@@ -27,7 +27,7 @@
 #include "hci/address.h"
 #include "os/alarm.h"
 #include "os/handler.h"
-#include "storage/storage_module.h"
+#include "storage_module.h"
 
 namespace bluetooth::storage {
 

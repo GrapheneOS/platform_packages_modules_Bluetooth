@@ -145,11 +145,10 @@ void stack_init(bluetooth::core::CoreInterface* interface) {
   module_management_start();
 
   main_thread_start_up();
-
+  btif_config_init(get_main_thread()->GetHandler());
   module_init(get_local_module(DEVICE_IOT_CONFIG_MODULE));
   module_init(get_local_module(OSI_MODULE));
   module_start_up(get_local_module(GD_SHIM_MODULE));
-  btif_config_init();
   btif_init_bluetooth();
 
   module_init(get_local_module(INTEROP_MODULE));
@@ -258,11 +257,11 @@ void stack_cleanup() {
   module_clean_up(get_local_module(STACK_CONFIG_MODULE));
   module_clean_up(get_local_module(INTEROP_MODULE));
 
-  btif_config_clean_up();
   module_clean_up(get_local_module(DEVICE_IOT_CONFIG_MODULE));
 
   log::info("Gd shim module disabled");
   module_shut_down(get_local_module(GD_SHIM_MODULE));
+  btif_config_clean_up();
 
   module_clean_up(get_local_module(OSI_MODULE));
 

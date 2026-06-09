@@ -15,10 +15,10 @@
  */
 
 #pragma once
+#include <bluetooth/storage/storage_module.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/enums.pb.h>
 
 #include "hci/hci_packets.h"
-#include "storage/storage_module.h"
 
 namespace bluetooth {
 namespace hci {

@@ -37,6 +37,7 @@ cc_library_static {
         "src/device.cc",
         "src/legacy_config_file.cc",
         "src/shim_config.cc",
+        "src/storage_module.cc",
     ],
     static_libs: [
         "libbase",
@@ -71,16 +72,21 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/include",
     ],
+    cflags: [
+        "-DUSE_FAKE_TIMERS",
+    ],
     srcs: [
         "test/config_cache_helper_test.cc",
         "test/config_cache_test.cc",
         "test/device_test.cc",
         "test/le_device_test.cc",
         "test/legacy_config_file_test.cc",
+        "test/storage_module_test.cc",
     ],
     static_libs: [
+        "bluetooth_flags_c_lib_for_test",
         "libbase",
-        "libbluetooth_gd",
+        "libbluetooth_gd_unit_tests",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics",
@@ -91,6 +97,7 @@ cc_test {
         "libgtest",
     ],
     shared_libs: [
+        "libaconfig_storage_read_api_cc",
         "libcrypto",
         "liblog",
     ],
@@ -122,6 +129,7 @@ cc_library_static {
         "src/config_cache_helper.cc",
         "src/device.cc",
         "src/legacy_config_file.cc",
+        "src/storage_module.cc",
     ],
     static_libs: [
         "libbase",

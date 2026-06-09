@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <bluetooth/storage/storage_module_impl.h>
 #include <fuzzer/FuzzedDataProvider.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -29,7 +30,6 @@
 #include "hci/hci_layer.h"
 #include "hci/remote_name_request_mock.h"
 #include "os/fake_timer/fake_timerfd.h"
-#include "storage/storage_module_impl.h"
 
 using bluetooth::fuzz::GetArbitraryBytes;
 using bluetooth::hci::HciLayer;

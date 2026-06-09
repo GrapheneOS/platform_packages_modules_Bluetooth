@@ -24,6 +24,7 @@
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/storage/device.h>
 #include <bluetooth/storage/le_device.h>
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
@@ -54,7 +55,6 @@
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/main_thread.h"
-#include "storage/storage_module.h"
 
 using namespace bluetooth;
 
@@ -848,7 +848,7 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
     }
   }
 
-  auto* storage_module = bluetooth::shim::GetStorage();
+  auto* storage_module = bluetooth::storage::GetStorage();
   bluetooth::hci::Address address = bd_addr;
 
   bluetooth::storage::Device device = storage_module->GetDeviceByLegacyKey(address);

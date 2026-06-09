@@ -17,6 +17,8 @@
 #include "btif/include/btif_dm.h"
 
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/storage_module.h>
+#include <bluetooth/storage/storage_module_impl.h>
 #include <bluetooth/sysprop_utils.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
@@ -47,8 +49,6 @@
 #include "stack/include/btm_ble_api_types.h"
 #include "stack/include/hci_error_code.h"
 #include "stack/include/main_thread.h"
-#include "storage/storage_module.h"
-#include "storage/storage_module_impl.h"
 #include "test/common/mock_functions.h"
 
 #define TEST_BT com::android::bluetooth::flags
@@ -132,10 +132,6 @@ TEST_F(BtifDmWithUidTest, bta_energy_info_cb__with_uid) {
   ASSERT_TRUE(invoke_energy_info_cb_entered);
 }
 
-// Mock implementation for GetStorage()
-static bluetooth::storage::StorageModule* s_StorageModule = nullptr;
-bluetooth::storage::StorageModule* bluetooth::shim::GetStorage() { return s_StorageModule; }
-
 bluetooth::os::Handler* bluetooth::shim::GetGdShimHandler() { return nullptr; }
 bluetooth::hci::LeAdvertisingManager* bluetooth::shim::GetAdvertising() { return nullptr; }
 bluetooth::hci::Controller* bluetooth::shim::GetController() { return nullptr; }
@@ -152,6 +148,9 @@ bluetooth::hci::acl_manager::AclManagerClassic* bluetooth::shim::GetAclManagerCl
   return nullptr;
 }
 bluetooth::hci::MsftExtensionManager* bluetooth::shim::GetMsftExtensionManager() { return nullptr; }
+
+static bluetooth::storage::StorageModule* s_StorageModule = nullptr;
+bluetooth::storage::StorageModule* bluetooth::storage::GetStorage() { return s_StorageModule; }
 
 bool bluetooth::shim::is_gd_stack_started_up() { return s_StorageModule != nullptr; }
 

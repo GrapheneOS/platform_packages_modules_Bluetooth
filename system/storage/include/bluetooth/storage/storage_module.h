@@ -88,4 +88,6 @@ public:
                                                      const std::string& property) const = 0;
 };
 
+StorageModule* GetStorage();
+
 }  // namespace bluetooth::storage

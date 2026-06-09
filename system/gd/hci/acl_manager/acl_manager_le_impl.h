@@ -17,6 +17,7 @@
 #pragma once
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/storage_module.h>
 
 #include <future>
 #include <memory>
@@ -35,7 +36,6 @@
 #include "hci/le_address_manager.h"
 #include "hci/le_on_advertising_set_terminated_interface.h"
 #include "os/handler.h"
-#include "storage/storage_module.h"
 
 namespace bluetooth {
 namespace shim {

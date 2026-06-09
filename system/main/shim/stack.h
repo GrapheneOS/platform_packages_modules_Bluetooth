@@ -37,10 +37,6 @@ namespace hci {
 class MsftExtensionManager;
 }
 
-namespace storage {
-class StorageModule;
-}
-
 namespace shim {
 
 class Acl;
@@ -59,7 +55,6 @@ public:
   virtual bool IsRunning() = 0;
 
   virtual Acl* GetAcl() const = 0;
-  virtual storage::StorageModule* GetStorage() const = 0;
   virtual hal::SnoopLogger* GetSnoopLogger() const = 0;
   virtual lpp::LppOffloadInterface* GetLppOffloadInterface() const = 0;
   virtual hci::HciInterface* GetHciLayer() const = 0;

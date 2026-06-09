@@ -29,7 +29,6 @@
 #include "main/shim/shim.h"
 #include "main/shim/stack.h"
 #include "os/handler.h"
-#include "storage/storage_module.h"
 
 namespace bluetooth {
 namespace shim {
@@ -59,8 +58,6 @@ hal::SnoopLogger* GetSnoopLogger() { return Stack::GetInstance()->GetSnoopLogger
 lpp::LppOffloadInterface* GetLppOffloadManager() {
   return Stack::GetInstance()->GetLppOffloadInterface();
 }
-
-storage::StorageModule* GetStorage() { return Stack::GetInstance()->GetStorage(); }
 
 hci::acl_manager::AclManagerClassic* GetAclManagerClassic() {
   return Stack::GetInstance()->GetAclManagerClassic();
