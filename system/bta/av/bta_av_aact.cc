@@ -28,6 +28,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
@@ -79,7 +80,6 @@
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_types.h"
 #include "stack/include/sdpdefs.h"
-#include "storage/config_keys.h"
 
 using namespace bluetooth;
 

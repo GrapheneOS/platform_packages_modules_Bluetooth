@@ -18,6 +18,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/storage/config_cache.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/storage/legacy_config_file.h>
 #include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
@@ -33,7 +34,6 @@
 #include "os/files.h"
 #include "os/handler.h"
 #include "os/parameter_provider.h"
-#include "storage/config_keys.h"
 
 namespace bluetooth {
 namespace storage {

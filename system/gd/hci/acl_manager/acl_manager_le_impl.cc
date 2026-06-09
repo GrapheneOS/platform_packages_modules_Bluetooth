@@ -16,12 +16,13 @@
 
 #include "hci/acl_manager/acl_manager_le_impl.h"
 
+#include <bluetooth/storage/config_keys.h>
+
 #include <format>
 #include <string>
 
 #include "common/byte_array.h"
 #include "hci/acl_manager/le_impl.h"
-#include "storage/config_keys.h"
 #include "storage/storage_module.h"
 
 namespace bluetooth {

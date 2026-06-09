@@ -34,6 +34,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/metric_id_api.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
@@ -134,7 +135,6 @@
 #include "stack/include/main_thread.h"
 #include "stack/include/pan_api.h"
 #include "stack/include/sdp_api.h"
-#include "storage/config_keys.h"
 
 #ifdef TARGET_FLOSS
 #include "sysprops/sysprops_module.h"
