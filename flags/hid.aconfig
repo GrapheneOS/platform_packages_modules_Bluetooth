@@ -32,16 +32,6 @@ flag {
 }
 
 flag {
-    name: "hogp_cancel_gatt_if_policy_forbidden"
-    namespace: "bluetooth"
-    description: "Take out the bonded-but-not-connected HoGP device from the accept list when policy is changed to forbidden"
-    bug: "459303232"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "hid_always_unbond_on_virtual_unplug"
     namespace: "bluetooth"
     description: "Don't do additional checks of whether CoD is HID device when unbonding from VUP"
