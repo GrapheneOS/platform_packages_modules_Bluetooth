@@ -160,7 +160,7 @@ constructor(
 
     // Eagerly launch a coroutine to trigger the DataStore's serializer. This will perform the
     // initial disk read, run migrations, and populate the in-memory cache on a background thread.
-    // This operation require the Context to be ready, hence why it is not started during the
+    // This operation requires the Context to be ready, hence why it is not started during the
     // constructor as the AdapterService doesn't have an attached context yet
     fun initialize() = ioScope.launch {
         val userStorage = dataStore.data.first()
@@ -1068,7 +1068,7 @@ constructor(
         eventLog.logi(TAG, "${device.anonymizedAddress}: $log")
     }
 
-    // Serializer for the UserStorage proto to tells DataStore how to read and write the data.
+    // Serializer for the UserStorage proto to tell DataStore how to read and write the data.
     private object UserStorageSerializer : Serializer<UserStorage> {
         // The default value to be used if the file does not exist yet.
         override val defaultValue: UserStorage = UserStorage.getDefaultInstance()
