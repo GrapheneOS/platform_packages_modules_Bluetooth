@@ -39,9 +39,12 @@ public class BaseDataTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Test
-    public void parseBaseData() {
+    public void parseBaseData_null_throwsException() {
         assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
+    }
 
+    @Test
+    public void parseBaseData() {
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -103,8 +106,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseDataLvl2TruncatedConfig() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -129,8 +130,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseDataLvl2TruncatedMetadata() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -159,8 +158,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseDataLvl2TruncatedMetadataLength() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -186,8 +183,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseDataLvl3TruncatedConfig() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -222,8 +217,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseDataInvalidLtv() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -280,8 +273,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseVendorCodecBaseData() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -333,8 +324,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseVendorCodecBaseDataMinimal() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -376,8 +365,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseVendorCodecBaseDataInvalid() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -397,8 +384,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseData_longMetaData() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         int mMetaDataLength = 142;
 
         byte[] serviceDataLevel1 =
@@ -471,8 +456,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseData_multiple_subgroup() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
@@ -599,8 +582,6 @@ public class BaseDataTest {
 
     @Test
     public void parseBaseData_multiple_bis() {
-        assertThrows(IllegalArgumentException.class, () -> BaseData.parseBaseData(null));
-
         byte[] serviceData =
                 new byte[] {
                     // LEVEL 1
