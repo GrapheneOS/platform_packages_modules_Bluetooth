@@ -91,8 +91,7 @@ static void post_disc_evt(tBTA_DM_DISC_EVT event, std::unique_ptr<tBTA_DM_MSG> m
 
 static void bta_dm_gatt_disc_complete(tCONN_ID conn_id, tGATT_STATUS status);
 static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                                 const RawAddress& remote_bda, tBT_TRANSPORT transport,
-                                 uint16_t mtu);
+                                 const RawAddress& remote_bda, tBT_TRANSPORT transport);
 static void bta_dm_execute_queued_discovery_request();
 static void bta_dm_close_gatt_conn(uint16_t conn_id);
 
@@ -639,8 +638,7 @@ static void bta_dm_start_gatt_discovery(const RawAddress& bd_addr) {
 
 /* process p_open_cb in DM */
 static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                                 const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
-                                 uint16_t /*mtu*/) {
+                                 const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/) {
   log::verbose("DM Search state= {} bta_dm_discovery_cb.peer_dbaddr:{} connected_bda={}",
                bta_dm_discovery_get_state(), bta_dm_discovery_cb.peer_bdaddr, remote_bda);
 

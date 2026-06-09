@@ -169,8 +169,7 @@ public:
   static constexpr uint16_t kInvalidGattHandle = 0x0000;
 
   void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, AppId /*app_id*/,
-                       const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
-                       uint16_t /*mtu*/) {
+                       const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/) {
     log::info("Connected to {}, conn_id {}", remote_bda, conn_id);
 
     if (status != GATT_SUCCESS) {
@@ -793,9 +792,9 @@ private:
 const tBTA_GATTC_CBACK ccp_callbacks = {
         .p_open_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport) {
                   if (instance) {
-                    instance->OnGattConnected(conn_id, status, app_id, remote_bda, transport, mtu);
+                    instance->OnGattConnected(conn_id, status, app_id, remote_bda, transport);
                   }
                 },
         .p_close_cb =

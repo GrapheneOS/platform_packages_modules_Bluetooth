@@ -67,7 +67,6 @@ typedef struct {
   AppId app_id;
   RawAddress remote_bda;
   tBT_TRANSPORT transport;
-  uint16_t mtu;
 } tBTA_GATTC_OPEN;
 
 typedef struct {
@@ -86,7 +85,7 @@ typedef void(tBTA_GATTC_ENB_CBACK)(tGATT_STATUS status);
 /* Client callback function */
 struct tBTA_GATTC_CBACK {
   void (*p_open_cb)(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu){nullptr};
+                    const RawAddress& remote_bda, tBT_TRANSPORT transport){nullptr};
   void (*p_close_cb)(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                      const RawAddress& remote_bda, tBT_TRANSPORT transport,
                      tGATT_DISCONN_REASON reason){nullptr};

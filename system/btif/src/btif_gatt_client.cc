@@ -142,18 +142,17 @@ int to_java_transport(tBT_TRANSPORT transport) {
 static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
         .p_open_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport) {
                   do_in_jni_thread(base::BindOnce(
                           [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                             RawAddress remote_bda, tBT_TRANSPORT transport,
-                             [[maybe_unused]] uint16_t mtu) {
+                             RawAddress remote_bda, tBT_TRANSPORT transport) {
                             auto callbacks = bt_gatt_callbacks;
                             log::debug("p_open_cb connId={}, device={}, transport={}", conn_id,
                                        remote_bda, transport);
                             HAL_CBACK(callbacks, client->open_cb, static_cast<int>(conn_id), status,
                                       app_id, to_java_transport(transport), remote_bda);
                           },
-                          conn_id, status, app_id, remote_bda, transport, mtu));
+                          conn_id, status, app_id, remote_bda, transport));
                 },
 
         .p_close_cb =

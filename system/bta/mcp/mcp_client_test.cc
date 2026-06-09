@@ -107,7 +107,7 @@ public:
   }
 
   void SimulateGattConnect(const RawAddress& address, uint16_t conn_id) {
-    gatt_callback_->p_open_cb(conn_id, GATT_SUCCESS, kTestAppId, address, BT_TRANSPORT_LE, 0);
+    gatt_callback_->p_open_cb(conn_id, GATT_SUCCESS, kTestAppId, address, BT_TRANSPORT_LE);
   }
 
   void SimulateSearchCompleteAndDiscover(const RawAddress& address, uint16_t conn_id,
@@ -748,7 +748,7 @@ TEST_F(McpClientTest, reconnect_after_connection_failure) {
   // Expect re-connect (opportunistic)
   EXPECT_CALL(gatt_client_interface_, Open(kTestAppId, kTestAddress, BTM_BLE_OPPORTUNISTIC));
 
-  gatt_callback_->p_open_cb(kTestConnId, GATT_ERROR, kTestAppId, kTestAddress, BT_TRANSPORT_LE, 0);
+  gatt_callback_->p_open_cb(kTestConnId, GATT_ERROR, kTestAppId, kTestAddress, BT_TRANSPORT_LE);
 }
 
 TEST_F(McpClientTest, mcp_client_cccd_write_callback) {

@@ -652,7 +652,7 @@ protected:
 
   void GetConnectedEvent(const RawAddress& address, uint16_t conn_id,
                          tGATT_STATUS status = GATT_SUCCESS) {
-    gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE, 240);
+    gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE);
   }
 
   void GetDisconnectedEvent(const RawAddress& address, uint16_t conn_id) {

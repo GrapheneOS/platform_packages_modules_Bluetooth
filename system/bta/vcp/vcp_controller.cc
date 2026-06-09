@@ -158,7 +158,7 @@ public:
           callbacks_->OnConnectionState(ConnectionState::CONNECTED, device->address);
         } else {
           OnGattConnected(GATT_SUCCESS, device->connection_id, app_id_, device->address,
-                          BT_TRANSPORT_LE, GATT_MAX_MTU_SIZE);
+                          BT_TRANSPORT_LE);
         }
         return;
       }
@@ -174,7 +174,7 @@ public:
   }
 
   void OnGattConnected(tGATT_STATUS status, tCONN_ID connection_id, AppId /*app_id*/,
-                       RawAddress address, tBT_TRANSPORT transport, uint16_t mtu) {
+                       RawAddress address, tBT_TRANSPORT transport) {
     bluetooth::log::debug("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", address,
                           connection_id, bt_transport_text(transport), gatt_status_text(status),
                           status);
@@ -200,7 +200,6 @@ public:
     }
 
     device->connection_id = connection_id;
-    device->mtu_ = mtu;
 
     /* Make sure to remove device from background connect.
      * It will be added back if needed, when device got disconnected
@@ -1722,9 +1721,9 @@ DeviceGroupsCallbacksImpl deviceGroupsCallbacksImpl;
 const tBTA_GATTC_CBACK vcp_callbacks = {
         .p_open_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport) {
                   if (instance) {
-                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport, mtu);
+                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport);
                   }
                 },
         .p_close_cb =

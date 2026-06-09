@@ -510,7 +510,7 @@ public:
   }
 
   void OnGattConnected(tGATT_STATUS status, tCONN_ID conn_id, AppId /*app_id*/, RawAddress address,
-                       tBT_TRANSPORT /*transport*/, uint16_t /*mtu*/) {
+                       tBT_TRANSPORT /*transport*/) {
     HearingDevice* hearingDevice = hearingDevices.FindByAddress(address);
     if (!hearingDevice) {
       /* When Hearing Aid is quickly disabled and enabled in settings, this case
@@ -2112,9 +2112,9 @@ HearingAidAudioReceiverImpl audioReceiverImpl;
 const tBTA_GATTC_CBACK hearing_aid_callbacks = {
         .p_open_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport) {
                   if (instance) {
-                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport, mtu);
+                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport);
                   }
                 },
         .p_close_cb =

@@ -1875,8 +1875,7 @@ private:
 
 public:
   void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] AppId app_id,
-                       const RawAddress& remote_bda, tBT_TRANSPORT transport,
-                       [[maybe_unused]] uint16_t mtu) {
+                       const RawAddress& remote_bda, tBT_TRANSPORT transport) {
     log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", remote_bda, conn_id,
               bt_transport_text(transport), gatt_status_text(status), status);
 
@@ -2145,9 +2144,9 @@ public:
 const tBTA_GATTC_CBACK has_callbacks = {
         .p_open_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport) {
                   if (instance) {
-                    instance->OnGattConnected(conn_id, status, app_id, remote_bda, transport, mtu);
+                    instance->OnGattConnected(conn_id, status, app_id, remote_bda, transport);
                   }
                 },
         .p_close_cb =

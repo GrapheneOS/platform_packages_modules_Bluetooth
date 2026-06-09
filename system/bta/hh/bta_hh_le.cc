@@ -2242,7 +2242,6 @@ static void bta_hh_le_service_discovery_done(const RawAddress& remote_bda) {
             .app_id = bta_hh_cb.app_id,
             .remote_bda = link_spec.addrt.bda,
             .transport = BT_TRANSPORT_LE,
-            .mtu = 0,
     };
     bta_hh_sm_execute(p_cb, BTA_HH_GATT_OPEN_EVT, (tBTA_HH_DATA*)&open);
   } else {
@@ -2262,7 +2261,7 @@ static void bta_hh_le_service_discovery_done(const RawAddress& remote_bda) {
 const tBTA_GATTC_CBACK bta_hh_le_callbacks = {
         .p_open_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport) {
                   AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = remote_bda},
                                            .transport = transport};
                   tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
@@ -2273,7 +2272,6 @@ const tBTA_GATTC_CBACK bta_hh_le_callbacks = {
                             .app_id = app_id,
                             .remote_bda = remote_bda,
                             .transport = transport,
-                            .mtu = mtu,
                     };
                     bta_hh_sm_execute(p_dev_cb, BTA_HH_GATT_OPEN_EVT, (tBTA_HH_DATA*)&open);
                   }

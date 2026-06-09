@@ -975,7 +975,7 @@ private:
 const tBTA_GATTC_CBACK ras_gattc_callbacks = {
         .p_open_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status, AppId /*app_id*/,
-                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t /*mtu*/) {
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport) {
                   if (instance) {
                     instance->OnGattConnected(conn_id, status, remote_bda, transport);
                   }

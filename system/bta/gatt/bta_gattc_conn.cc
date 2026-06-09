@@ -49,7 +49,7 @@ static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS stat
                                       const RawAddress& remote_bda, tCONN_ID conn_id,
                                       tBT_TRANSPORT transport, uint16_t mtu) {
   if (p_clreg->cback.p_open_cb) {
-    p_clreg->cback.p_open_cb(conn_id, status, p_clreg->app_id, remote_bda, transport, mtu);
+    p_clreg->cback.p_open_cb(conn_id, status, p_clreg->app_id, remote_bda, transport);
   }
 
   if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
