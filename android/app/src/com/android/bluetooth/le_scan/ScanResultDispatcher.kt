@@ -23,7 +23,10 @@ import android.bluetooth.le.ScanSettings
 import android.net.MacAddress
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanResultDispatcher"
 
@@ -202,44 +205,255 @@ data class RawScanResult(
     }
 }
 
-object ScanResultDispatcher {
-    const val ET_SCANNABLE_MASK = 0x02
-    const val ET_SCAN_RESPONSE_MASK = 0x08
-    const val ET_LEGACY_MASK = 0x10
+class ScanResultDispatcher(private val adapterService: AdapterService) {
+    // Registry of buffers, indexed by device address.
+    private val scanResultBufferRegistry =
+        mutableMapOf<String, LinkedHashMap<RawScanResult.Key, RawScanResult>>()
 
-    fun isAssociatedDevice(client: ScanClient, device: BluetoothDevice): Boolean {
-        return client.associatedDevices.any { it.equals(device.address, ignoreCase = true) }
+    fun cleanup() {
+        scanResultBufferRegistry.clear()
     }
 
-    fun checkPermissionAndSanitize(
-        adapterService: AdapterService,
-        client: ScanClient,
-        scanResult: ScanResult,
-    ): ScanResult? {
-        val hasPermission =
-            ScanUtil.hasScanResultPermission(adapterService, client) ||
-                isAssociatedDevice(client, scanResult.device)
-        if (hasPermission) {
-            return scanResult
+    /**
+     * Records a new raw scan result.
+     *
+     * @return true if this device is considered "newly" discovered (not seen in recent threshold).
+     */
+    fun recordRawScanResult(result: RawScanResult): Boolean {
+        val freshnessLimit = result.timestampMs.milliseconds - SCAN_RESULT_FRESHNESS
+        val address = result.address
+
+        val activeBuffer = scanResultBufferRegistry.getOrPut(address) { LinkedHashMap() }
+
+        // Prune stale results for this specific device before adding the new one
+        pruneStaleResultsForDevice(activeBuffer, freshnessLimit)
+
+        val knownDeviceThreshold = result.timestampMs.milliseconds - KNOWN_DEVICE_THRESHOLD
+        // check if knownDeviceThreshold is passed since last seen result for this device
+        val lastResult = activeBuffer.values.lastOrNull()
+        val isNewDevice =
+            lastResult == null || lastResult.timestampMs.milliseconds < knownDeviceThreshold
+
+        // Deduplication: remove existing item with same key (advData)
+        activeBuffer.remove(result.key)
+
+        if (activeBuffer.size >= MAX_BUFFER_SIZE) {
+            val firstKey = activeBuffer.keys.first()
+            activeBuffer.remove(firstKey)
         }
-        if (client.isEligibleForSanitizedExposureNotification) {
-            val scanRecord = scanResult.scanRecord
-            if (scanRecord != null) {
-                val sanitized =
-                    ScanUtil.getSanitizedExposureNotification(scanRecord, scanResult.rssi)
-                if (sanitized != null) {
-                    return sanitized
-                }
+        activeBuffer[result.key] = result
+
+        return isNewDevice
+    }
+
+    private fun pruneStaleResultsForDevice(
+        deviceBuffer: LinkedHashMap<RawScanResult.Key, RawScanResult>,
+        freshnessLimit: Duration,
+    ) {
+        val it = deviceBuffer.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            if (entry.value.timestampMs.milliseconds < freshnessLimit) {
+                it.remove()
+            } else {
+                break
             }
         }
-        return null
     }
 
-    fun requiresScanResponse(
-        eventType: Int,
-        isScanResponse: Boolean,
+    /** Dispatches pending intents for the client with back-off mechanism. */
+    fun dispatchPendingIntentsWithBackOff(
+        client: ScanClient,
+        currentTime: Duration,
+        isNewDiscovery: Boolean,
         isMsftAdvMonitorEnabled: Boolean,
-    ): Boolean {
-        return (eventType and ET_SCANNABLE_MASK) != 0 && !isScanResponse && !isMsftAdvMonitorEnabled
+        validator: ScanResultValidator,
+        sendResultsByPendingIntent: (ScannerApp, List<ScanResult>) -> Unit,
+    ) {
+        val triggerBackOff = client.triggerBackOff
+        val previousSendTime = client.previousSendTime
+        val nextDispatchAllowedAt = previousSendTime + triggerBackOff
+
+        // Only dispatch if it is a new discovery or the back-off period has
+        // passed
+        if (!isNewDiscovery && currentTime < nextDispatchAllowedAt) {
+            return
+        }
+
+        // Clean up registry globally before collecting results
+        removeStaleResults(currentTime - SCAN_RESULT_FRESHNESS)
+
+        val matchedResults = mutableListOf<ScanResult>()
+
+        for (deviceBuffer in scanResultBufferRegistry.values) {
+            val deviceBufferIterator = deviceBuffer.reversed().values.iterator()
+            while (deviceBufferIterator.hasNext()) {
+                val rawResult = deviceBufferIterator.next()
+                if (rawResult.timestampMs.milliseconds <= previousSendTime) break
+
+                val processedResult =
+                    getProcessedResultForClient(
+                        client,
+                        rawResult,
+                        isMsftAdvMonitorEnabled,
+                        validator,
+                    ) ?: continue
+
+                // Insert at index 0 and push newest elements back since we reverse traverse
+                // the device buffer
+                matchedResults.add(0, processedResult)
+            }
+        }
+
+        if (matchedResults.isNotEmpty()) {
+            Log.d(
+                TAG,
+                "Dispatching PI results for $client uid=${client.appUid} " +
+                    "(isNewDiscovery=$isNewDiscovery, backoff=${client.triggerBackOff}ms)",
+            )
+            sendResultsByPendingIntent(client.app, matchedResults)
+            client.previousSendTime = currentTime
+            if (isNewDiscovery) {
+                client.triggerBackOff = TRIGGER_BACKOFF_1ST
+            }
+            client.triggerBackOff = calculateNextBackOff(client.triggerBackOff, currentTime)
+        }
+    }
+
+    private fun getProcessedResultForClient(
+        client: ScanClient,
+        rawResult: RawScanResult,
+        isMsftAdvMonitorEnabled: Boolean,
+        validator: ScanResultValidator,
+    ): ScanResult? {
+        val scanResult =
+            rawResult.toScanResult(adapterService, client, isMsftAdvMonitorEnabled, validator)
+                ?: return null
+
+        if (validator.checkLocationDenyList(adapterService, client, scanResult)) {
+            return null
+        }
+
+        val permittedResult =
+            ScanResultDispatcher.checkPermissionAndSanitize(adapterService, client, scanResult)
+                ?: run {
+                    validator.noPermission.add(client)
+                    return null
+                }
+
+        return if (matchesFilters(client, permittedResult, rawResult.originalAddress)) {
+            permittedResult
+        } else {
+            validator.noFilterMatched.add(client)
+            null
+        }
+    }
+
+    private fun removeStaleResults(freshnessLimit: Duration) {
+        val it = scanResultBufferRegistry.values.iterator()
+        while (it.hasNext()) {
+            val buffer = it.next()
+            pruneStaleResultsForDevice(buffer, freshnessLimit)
+            if (buffer.isEmpty()) it.remove()
+        }
+    }
+
+    private fun calculateNextBackOff(currentBackOff: Duration, currentTime: Duration): Duration {
+        if (currentBackOff == TRIGGER_BACKOFF_1ST) {
+            return TRIGGER_BACKOFF_2ND
+        }
+        if (currentBackOff == TRIGGER_BACKOFF_2ND) {
+            return TRIGGER_BACKOFF_3RD
+        }
+        // For TRIGGER_BACKOFF_3RD or any dynamically calculated minute-alignment values,
+        // we align to the next whole-minute boundary.
+        val currentMs = currentTime.inWholeMilliseconds
+        val nextMinuteMs = (currentMs / 60_000L + 1) * 60_000L
+        return (nextMinuteMs - currentMs).milliseconds
+    }
+
+    companion object {
+        private const val TAG = "ScanResultDispatcher"
+        private const val MAX_BUFFER_SIZE = 100
+
+        val TRIGGER_BACKOFF_1ST = Duration.ZERO
+        val TRIGGER_BACKOFF_2ND = 15.seconds
+        val TRIGGER_BACKOFF_3RD = 30.seconds
+        val SCAN_RESULT_FRESHNESS = 2.minutes
+        val KNOWN_DEVICE_THRESHOLD = 30.seconds
+
+        const val ET_LEGACY_MASK = 0x10
+        const val ET_SCANNABLE_MASK = 0x02
+        const val ET_SCAN_RESPONSE_MASK = 0x08
+
+        fun isAssociatedDevice(client: ScanClient, device: BluetoothDevice): Boolean {
+            return client.associatedDevices.any { it.equals(device.address, ignoreCase = true) }
+        }
+
+        fun checkPermissionAndSanitize(
+            adapterService: AdapterService,
+            client: ScanClient,
+            scanResult: ScanResult,
+        ): ScanResult? {
+            val hasPermission =
+                ScanUtil.hasScanResultPermission(adapterService, client) ||
+                    isAssociatedDevice(client, scanResult.device)
+            if (hasPermission) {
+                return scanResult
+            }
+            if (client.isEligibleForSanitizedExposureNotification) {
+                val scanRecord = scanResult.scanRecord
+                if (scanRecord != null) {
+                    val sanitized =
+                        ScanUtil.getSanitizedExposureNotification(scanRecord, scanResult.rssi)
+                    if (sanitized != null) {
+                        return sanitized
+                    }
+                }
+            }
+            return null
+        }
+
+        fun requiresScanResponse(
+            eventType: Int,
+            isScanResponse: Boolean,
+            isMsftAdvMonitorEnabled: Boolean,
+        ): Boolean {
+            return (eventType and ET_SCANNABLE_MASK) != 0 &&
+                !isScanResponse &&
+                !isMsftAdvMonitorEnabled
+        }
+
+        // Check if a scan record matches a specific filters or original address (defaults to
+        // `null`)
+        fun matchesFilters(
+            client: ScanClient,
+            scanResult: ScanResult,
+            originalAddress: String? = null,
+        ): Boolean {
+            val settings = client.settings
+            if (scanResult.rssi < settings.rssiThreshold) {
+                return false
+            }
+            if (!client.isFiltered) {
+                // TODO: Do we really wanna return true here?
+                return true
+            }
+            for (filter in client.filters) {
+                // Need to check the filter matches, and the originalAddress without changing the
+                // API
+                if (filter.matches(scanResult)) {
+                    return true
+                }
+                if (
+                    originalAddress != null &&
+                        originalAddress.equals(filter.deviceAddress, ignoreCase = true) &&
+                        filter.matchesWithoutAddress(scanResult)
+                ) {
+                    return true
+                }
+            }
+            return false
+        }
     }
 }

@@ -16,23 +16,35 @@
 
 package com.android.bluetooth.le_scan
 
+import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.location.LocationManager
 import android.os.UserHandle
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetRemoteDevice
+import com.android.bluetooth.mockGetSystemService
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /** Test cases for ScanResultDispatcher. */
@@ -44,13 +56,317 @@ class ScanResultDispatcherTest {
 
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var scannerMap: ScannerMap
+    @Mock private lateinit var locationManager: LocationManager
 
+    private lateinit var dispatcher: ScanResultDispatcher
     private lateinit var validator: ScanResultValidator
+    private val sendAction = mock<(ScannerApp, List<ScanResult>) -> Unit>()
 
     @Before
     fun setUp() {
+        dispatcher = ScanResultDispatcher(adapterService)
         validator = ScanResultValidator()
+
+        adapterService.mockGetSystemService(locationManager)
+        doReturn(true).whenever(locationManager).isLocationEnabledForUser(any())
+        // Mock a default device to avoid NPE in toScanResult()
         adapterService.mockGetRemoteDevice(getTestDevice(TEST_DEVICE_ADDRESS))
+    }
+
+    @Test
+    fun testExponentialBackoffPolicy_FirstTriggerImmediate() {
+        val client = createMockClient()
+        val time = 1.milliseconds
+        val isNewDiscovery =
+            dispatcher.recordRawScanResult(
+                createRawScanResult(timestampMs = time.inWholeMilliseconds)
+            )
+        assertThat(isNewDiscovery).isTrue()
+
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            time,
+            isNewDiscovery,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction).invoke(any(), any())
+    }
+
+    @Test
+    fun testExponentialBackoffPolicy_SecondTrigger15sDelay() {
+        val client = createMockClient()
+
+        // 1st trigger (Immediate)
+        val t1 = 1.milliseconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(client, t1, true, false, validator, sendAction)
+        // Clear previous dispatch history so we only verify new intents in the next step
+        clearInvocations(sendAction)
+
+        // 2nd trigger at 10s (Blocked by 15s backoff)
+        val t2 = t1 + 10.seconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t2,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction, never()).invoke(any(), any())
+
+        // Verify delivery occurs at 15s boundary
+        val t3 = t1 + ScanResultDispatcher.TRIGGER_BACKOFF_2ND
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t3,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction).invoke(any(), any())
+    }
+
+    @Test
+    fun testExponentialBackoffPolicy_ThirdTrigger30sDelay() {
+        val client = createMockClient()
+
+        // 1st trigger
+        val t1 = 1.milliseconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(client, t1, true, false, validator, sendAction)
+
+        // 2nd trigger at 15s
+        val t2 = t1 + ScanResultDispatcher.TRIGGER_BACKOFF_2ND
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t2,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        // Clear previous dispatch history so we only verify new intents in the next step
+        clearInvocations(sendAction)
+
+        // 3rd trigger at 40s (Blocked: needs 30s delay from last dispatch at 15s)
+        val t3 = t2 + 25.seconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t3.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t3,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction, never()).invoke(any(), any())
+
+        // Verify delivery occurs at 45s boundary
+        val t4 = t2 + ScanResultDispatcher.TRIGGER_BACKOFF_3RD
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t4,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction).invoke(any(), any())
+    }
+
+    @Test
+    fun testExponentialBackoffPolicy_SubsequentTriggers1MinDelay() {
+        val client = createMockClient()
+
+        // Establish the first three triggers (0s, 15s, 45s)
+        val t1 = 1.milliseconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(client, t1, true, false, validator, sendAction)
+
+        val t2 = t1 + ScanResultDispatcher.TRIGGER_BACKOFF_2ND
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t2,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+
+        val t3 = t2 + ScanResultDispatcher.TRIGGER_BACKOFF_3RD
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t3.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t3,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        // Clear previous dispatch history so we only verify new intents in the next step
+        clearInvocations(sendAction)
+
+        // 4th trigger at 55s (Blocked: should align forward to 60s)
+        val t4 = t1 + 55.seconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t4.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t4,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction, never()).invoke(any(), any())
+
+        // Verify delivery at 60s boundary
+        val t5 = t1 + 60.seconds
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t5,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction).invoke(any(), any())
+    }
+
+    @Test
+    fun testBypassingBackoff_NewDevice() {
+        val client = createMockClient()
+        val addressA = TEST_DEVICE_ADDRESS
+        val addressB = TEST_DEVICE_ADDRESS_B
+        adapterService.mockGetRemoteDevice(getTestDevice(addressA), getTestDevice(addressB))
+
+        // Device A sighting puts client into backoff
+        val t1 = 1.milliseconds
+        dispatcher.recordRawScanResult(
+            createRawScanResult(address = addressA, timestampMs = t1.inWholeMilliseconds)
+        )
+        dispatcher.dispatchPendingIntentsWithBackOff(client, t1, true, false, validator, sendAction)
+        // Clear previous dispatch history so we only verify new intents in the next step
+        clearInvocations(sendAction)
+
+        // sighting new Device B at 5s should bypass backoff
+        val t2 = t1 + 5.seconds
+        val isNewDiscovery =
+            dispatcher.recordRawScanResult(
+                createRawScanResult(address = addressB, timestampMs = t2.inWholeMilliseconds)
+            )
+        assertThat(isNewDiscovery).isTrue()
+
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t2,
+            isNewDiscovery,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction).invoke(any(), any())
+    }
+
+    @Test
+    fun testBypassingBackoff_NewScan() {
+        val clientA = createMockClient(scannerId = 1)
+        val clientB = createMockClient(scannerId = 2)
+
+        // establish backoff for client A
+        val t1 = 1.milliseconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            clientA,
+            t1,
+            true,
+            false,
+            validator,
+            sendAction,
+        )
+        // Clear previous dispatch history so we only verify new intents in the next step
+        clearInvocations(sendAction)
+
+        // new sighting at 10s should trigger Scan B immediately but keep Scan A throttled
+        val t2 = t1 + 10.seconds
+        val isNew =
+            dispatcher.recordRawScanResult(
+                createRawScanResult(timestampMs = t2.inWholeMilliseconds)
+            )
+
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            clientB,
+            t2,
+            isNewDiscovery = isNew,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction).invoke(any(), any())
+
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            clientA,
+            t2,
+            isNewDiscovery = isNew,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction, never())
+            .invoke(
+                argThat { app: ScannerApp ->
+                    app is ScannerApp.Registered && app.scannerId.value == 1
+                },
+                any(),
+            )
+    }
+
+    @Test
+    fun testDeduplication() {
+        val client = createMockClient()
+        val data = ByteArray(62) { 1 }
+
+        // sighting 2 identical packets rapidly
+        dispatcher.recordRawScanResult(createRawScanResult(advData = data, timestampMs = 1))
+        dispatcher.recordRawScanResult(createRawScanResult(advData = data, timestampMs = 100))
+
+        // verify only one result is dispatched
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            101.milliseconds,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+
+        val captor = argumentCaptor<List<ScanResult>>()
+        verify(sendAction).invoke(any(), captor.capture())
+        assertThat(captor.firstValue).hasSize(1)
+    }
+
+    @Test
+    fun testFreshness() {
+        val client = createMockClient()
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = 1))
+        // Advance past freshness threshold
+        val time = 1.milliseconds + ScanResultDispatcher.SCAN_RESULT_FRESHNESS + 1.milliseconds
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            time,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+
+        verify(sendAction, never()).invoke(any(), any())
     }
 
     @Test
@@ -138,6 +454,47 @@ class ScanResultDispatcherTest {
         assertThat(result1.key).isEqualTo(result2.key)
         assertThat(result1.key.hashCode()).isEqualTo(result2.key.hashCode())
         assertThat(result1.key).isNotEqualTo(result3.key)
+    }
+
+    @Test
+    fun testDispatch_matchedResultsAreChronologicallyOrdered() {
+        val client = createMockClient()
+        val app = client.app
+
+        val t1 = 100L
+        val t2 = 200L
+        val t3 = 300L
+
+        dispatcher.recordRawScanResult(
+            createRawScanResult(timestampMs = t1, advData = byteArrayOf(1))
+        )
+        dispatcher.recordRawScanResult(
+            createRawScanResult(timestampMs = t2, advData = byteArrayOf(2))
+        )
+        dispatcher.recordRawScanResult(
+            createRawScanResult(timestampMs = t3, advData = byteArrayOf(3))
+        )
+
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            400.milliseconds,
+            true,
+            // isNewDiscovery
+            false,
+            // isScreenOn
+            validator,
+            sendAction,
+        )
+
+        val captor = argumentCaptor<List<ScanResult>>()
+        verify(sendAction).invoke(eq(app), captor.capture())
+
+        val results = captor.firstValue
+        assertThat(results).hasSize(3)
+        // Verify chronological ordering
+        assertThat(results[0].timestampNanos).isEqualTo(t1.milliseconds.inWholeNanoseconds)
+        assertThat(results[1].timestampNanos).isEqualTo(t2.milliseconds.inWholeNanoseconds)
+        assertThat(results[2].timestampNanos).isEqualTo(t3.milliseconds.inWholeNanoseconds)
     }
 
     private fun createRawScanResult(
