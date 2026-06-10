@@ -191,6 +191,12 @@ BluetoothAudioCtrlAck HfpTransport::SuspendRequest() {
     return BluetoothAudioCtrlAck::SUCCESS_FINISHED;
   }
 
+  if (com_android_bluetooth_flags_donot_drop_sco_on_suspend_req_on_active_vr() &&
+      bta_ag_is_sco_managed_by_audio() && bluetooth::headset::IsDuringVoiceRecognition(addr)) {
+    log::info("Voice Assistant / VR session active, don't disconnect SCO");
+    return BluetoothAudioCtrlAck::SUCCESS_FINISHED;
+  }
+
   hfp_pending_cmd_ = HFP_CTRL_CMD_SUSPEND;
   auto instance = bluetooth::headset::GetInterface();
   if (instance == nullptr) {
