@@ -27,7 +27,7 @@ namespace avrcp {
 using TestGetElemAttrReqPacket = TestPacketType<GetElementAttributesRequest>;
 
 extern "C" int LLVMFuzzerTestOneInput(uint8_t* data, size_t size) {
-  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 7);
+  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   FuzzedDataProvider data_provider(data, size);
   std::string s = data_provider.ConsumeRemainingBytesAsString();
   builder->AddAttributeEntry(Attribute::TITLE, s);

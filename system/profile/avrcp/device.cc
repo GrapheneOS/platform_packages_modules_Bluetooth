@@ -271,7 +271,7 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
       }
       log::info("PACKET_CONTINUE attr_size: {}", attr_size);
 
-      auto response = GetElementAttributesResponseBuilder::MakeBuilder(ctrl_mtu_, type, 0);
+      auto response = GetElementAttributesResponseBuilder::MakeBuilder(ctrl_mtu_, type);
       if (last_attributes_requested_.size() != 0) {
         for (int i = 0; const auto& attribute : last_attributes_requested_) {
           i++;
@@ -954,9 +954,24 @@ void Device::GetPlayStatusResponse(uint8_t label, PlayStatus status) {
 void Device::GetElementAttributesResponse(uint8_t label,
                                           std::shared_ptr<GetElementAttributesRequest> pkt,
                                           SongInfo info) {
+  std::vector<Attribute> all_attributes = {Attribute::TITLE,
+                                           Attribute::ARTIST_NAME,
+                                           Attribute::ALBUM_NAME,
+                                           Attribute::TRACK_NUMBER,
+                                           Attribute::TOTAL_NUMBER_OF_TRACKS,
+                                           Attribute::GENRE,
+                                           Attribute::PLAYING_TIME,
+                                           Attribute::DEFAULT_COVER_ART};
+
   auto get_element_attributes_pkt = pkt;
   auto attributes_requested = get_element_attributes_pkt->GetAttributesRequested();
   bool all_attributes_flag = com_android_bluetooth_flags_get_all_element_attributes_empty();
+
+  // If the remote requested all attributes, and we return even the empty ones,
+  // we need to use the all_attributes list instead.
+  if (attributes_requested.size() == 0 && all_attributes_flag) {
+    attributes_requested = all_attributes;
+  }
 
   // Filter out DEFAULT_COVER_ART handle if this device has no client
   if (!HasBipClient()) {
@@ -966,29 +981,31 @@ void Device::GetElementAttributesResponse(uint8_t label,
   last_song_info_ = info;
 
   size_t attr_size = 0;
-  uint8_t attr_cnt = 0;
 
   if (attributes_requested.size() > 0) {
     for (const auto& attribute : attributes_requested) {
       auto it = info.attributes.find(attribute);
       if (it != info.attributes.end()) {
-        attr_cnt++;
         attr_size += it->size();
+      } else if (all_attributes_flag) {
+        // Return empty requested attributes
+        auto empty_attribute = AttributeEntry(attribute, std::string());
+        attr_size += empty_attribute.size();
       }
     }
   } else {
     for (const auto& attribute : info.attributes) {
-      attr_cnt++;
       attr_size += attribute.size();
     }
   }
 
   // VendorPacket::kMinSize(10) + num_of_attr(1)
   PacketType type = (attr_size > (ctrl_mtu_ - 11)) ? PacketType::START : PacketType::SINGLE;
-  auto response = GetElementAttributesResponseBuilder::MakeBuilder(ctrl_mtu_, type, attr_cnt);
+  auto response = GetElementAttributesResponseBuilder::MakeBuilder(ctrl_mtu_, type);
 
   last_song_info_ = info;
   last_attributes_requested_ = attributes_requested;
+
   if (attributes_requested.size() > 0) {
     for (int i = 0; const auto& attribute : attributes_requested) {
       if (info.attributes.find(attribute) != info.attributes.end()) {
@@ -999,36 +1016,21 @@ void Device::GetElementAttributesResponse(uint8_t label,
           break;
         }
       } else if (all_attributes_flag) {
-        response->AddAttributeEntry(attribute, std::string());
-      }
-    }
-  } else {  // zero attributes requested which means all attributes requested
-    if (!all_attributes_flag) {
-      for (int i = 0; const auto& attribute : info.attributes) {
-        if (response->AddAttributeEntry(attribute)) {
+        if (response->AddAttributeEntry(attribute, std::string())) {
           i++;
         } else {
           frag_attr_cnt_ = i;
           break;
         }
       }
-    } else {
-      std::vector<Attribute> all_attributes = {Attribute::TITLE,
-                                               Attribute::ARTIST_NAME,
-                                               Attribute::ALBUM_NAME,
-                                               Attribute::TRACK_NUMBER,
-                                               Attribute::TOTAL_NUMBER_OF_TRACKS,
-                                               Attribute::GENRE,
-                                               Attribute::PLAYING_TIME,
-                                               Attribute::DEFAULT_COVER_ART};
-      for (const auto& attribute : all_attributes) {
-        if (info.attributes.find(attribute) != info.attributes.end()) {
-          response->AddAttributeEntry(*info.attributes.find(attribute));
-        } else {
-          // If all attributes were requested, we send a response even for attributes that we don't
-          // have a value for.
-          response->AddAttributeEntry(attribute, std::string());
-        }
+    }
+  } else {  // zero attributes requested which means all attributes requested
+    for (int i = 0; const auto& attribute : info.attributes) {
+      if (response->AddAttributeEntry(attribute)) {
+        i++;
+      } else {
+        frag_attr_cnt_ = i;
+        break;
       }
     }
   }

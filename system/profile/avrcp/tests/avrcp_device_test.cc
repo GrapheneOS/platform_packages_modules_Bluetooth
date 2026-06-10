@@ -17,6 +17,7 @@
 #include <base/functional/bind.h>
 #include <base/threading/thread.h>
 #include <bluetooth/types/address.h>
+#include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -628,13 +629,13 @@ TEST_F(AvrcpDeviceTest, getElementAttributesTest) {
   }));
 
   auto compare_to_partial =
-          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 1);
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   compare_to_partial->AddAttributeEntry(Attribute::TITLE, "Test Song");
   EXPECT_CALL(response_cb, Call(2, false, matchPacket(std::move(compare_to_partial)))).Times(1);
   SendMessage(2, TestAvrcpPacket::Make(get_element_attributes_request_partial));
 
   auto compare_to_full =
-          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 7);
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   compare_to_full->AddAttributeEntry(Attribute::TITLE, "Test Song");
   compare_to_full->AddAttributeEntry(Attribute::ARTIST_NAME, "Test Artist");
   compare_to_full->AddAttributeEntry(Attribute::ALBUM_NAME, "Test Album");
@@ -669,7 +670,7 @@ TEST_F(AvrcpDeviceTest, getElementAttributesWithCoverArtTest) {
   SetBipClientStatus(false);
 
   auto compare_to_no_art =
-          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 7);
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   compare_to_no_art->AddAttributeEntry(Attribute::TITLE, "Test Song");
   compare_to_no_art->AddAttributeEntry(Attribute::ARTIST_NAME, "Test Artist");
   compare_to_no_art->AddAttributeEntry(Attribute::ALBUM_NAME, "Test Album");
@@ -677,13 +678,17 @@ TEST_F(AvrcpDeviceTest, getElementAttributesWithCoverArtTest) {
   compare_to_no_art->AddAttributeEntry(Attribute::TOTAL_NUMBER_OF_TRACKS, "2");
   compare_to_no_art->AddAttributeEntry(Attribute::GENRE, "Test Genre");
   compare_to_no_art->AddAttributeEntry(Attribute::PLAYING_TIME, "1000");
+  if (com_android_bluetooth_flags_get_all_element_attributes_empty()) {
+    // Flag enabled, cover art is an empty string
+    compare_to_no_art->AddAttributeEntry(Attribute::DEFAULT_COVER_ART, "");
+  }
   EXPECT_CALL(response_cb, Call(3, false, matchPacket(std::move(compare_to_no_art)))).Times(1);
   SendMessage(3, TestAvrcpPacket::Make(get_element_attributes_request_full_cover_art));
 
   SetBipClientStatus(true);
 
   auto compare_to_full =
-          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 8);
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   compare_to_full->AddAttributeEntry(Attribute::TITLE, "Test Song");
   compare_to_full->AddAttributeEntry(Attribute::ARTIST_NAME, "Test Artist");
   compare_to_full->AddAttributeEntry(Attribute::ALBUM_NAME, "Test Album");
@@ -698,7 +703,9 @@ TEST_F(AvrcpDeviceTest, getElementAttributesWithCoverArtTest) {
 
 TEST_F(AvrcpDeviceTest, getElementAttributesMtuTest) {
   auto truncated_packet =
-          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 1);
+          com_android_bluetooth_flags_get_all_element_attributes_empty()
+                  ? GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::START)
+                  : GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   truncated_packet->AddAttributeEntry(Attribute::TITLE, "1234");
 
   MockMediaInterface interface;
