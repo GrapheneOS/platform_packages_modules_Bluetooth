@@ -49,6 +49,7 @@ std::unique_ptr<LeAudioClientInterface> leAudioInstance;
 std::atomic_bool initialized = false;
 
 class LeAudioClientInterfaceImpl : public LeAudioClientInterface, public LeAudioClientCallbacks {
+public:
   ~LeAudioClientInterfaceImpl() = default;
 
   void OnInitialized(void) {

@@ -26,6 +26,9 @@
 #include "stack/include/avdt_api.h"
 
 class A2dpCodecConfigOpusBase : public A2dpCodecConfig {
+public:
+  int getTrackBitRate() const override;
+
 protected:
   A2dpCodecConfigOpusBase(btav_a2dp_codec_index_t codec_index, const std::string& name,
                           btav_a2dp_codec_priority_t codec_priority, bool is_source)
@@ -34,7 +37,6 @@ protected:
   tA2DP_STATUS setCodecConfig(const uint8_t* p_peer_codec_info, bool is_capability,
                               uint8_t* p_result_codec_config) override;
   bool setPeerCodecCapabilities(const uint8_t* p_peer_codec_capabilities) override;
-  int getTrackBitRate() const override;
 
 private:
   [[maybe_unused]] bool is_source_;  // True if local is Source
@@ -45,10 +47,10 @@ public:
   A2dpCodecConfigOpusSource(btav_a2dp_codec_priority_t codec_priority);
   virtual ~A2dpCodecConfigOpusSource();
 
-  bool init() override;
-
-private:
   bool useRtpHeaderMarkerBit() const override;
+
+protected:
+  bool init() override;
   void debug_codec_dump(int fd) override;
 };
 
@@ -57,10 +59,10 @@ public:
   A2dpCodecConfigOpusSink(btav_a2dp_codec_priority_t codec_priority);
   virtual ~A2dpCodecConfigOpusSink();
 
-  bool init() override;
-
-private:
   bool useRtpHeaderMarkerBit() const override;
+
+protected:
+  bool init() override;
 };
 
 // Checks whether the codec capabilities contain a valid A2DP Opus Source

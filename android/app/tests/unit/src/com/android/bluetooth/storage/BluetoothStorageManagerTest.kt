@@ -277,6 +277,34 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
         }
 
     @Test
+    fun cleanup_removesUnbondedDevices() =
+        runTest(testDispatcher) {
+            // Setup: device1 and device2 are initially bonded
+            doReturn(setOf(device1, device2)).whenever(adapterService).bondedDevices
+
+            // Add both devices to storage and active lists
+            storage.onDeviceConnected(device1, BluetoothProfile.A2DP)
+            storage.onDeviceConnected(device2, BluetoothProfile.A2DP)
+            storage.onDeviceConnected(device1, BluetoothProfile.HEADSET)
+            storage.onDeviceConnected(device2, BluetoothProfile.HEADSET)
+
+            // Verify both are in active lists
+            assertThat(storage.getMostRecentlyActiveA2dpDevice()).isEqualTo(device2)
+            assertThat(storage.getMostRecentlyActiveHfpDevices()).contains(device2)
+
+            // Simulate device2 being unbonded
+            doReturn(setOf(device1)).whenever(adapterService).bondedDevices
+
+            // Trigger cleanup, which should remove unbonded devices from persistent storage
+            // emulateBluetoothRestart() calls storage.cleanup() and re-initializes it
+            emulateBluetoothRestart()
+
+            // Verify device2 is removed from active lists
+            assertThat(storage.getMostRecentlyActiveA2dpDevice()).isEqualTo(device1)
+            assertThat(storage.getMostRecentlyActiveHfpDevices()).doesNotContain(device2)
+            assertThat(storage.getMostRecentlyActiveHfpDevices()).contains(device1)
+        }
+
     fun dump_withConnectedDevices_addressIsAnonymized() =
         runTest(testDispatcher) {
             deviceConnectionHistory()

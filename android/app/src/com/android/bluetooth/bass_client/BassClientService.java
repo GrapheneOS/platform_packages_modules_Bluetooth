@@ -4268,30 +4268,6 @@ public class BassClientService extends ConnectableProfile {
                 .forEach(staleBroadcastId -> removeSinkMetadata(device, staleBroadcastId));
     }
 
-    // TODO Delete it on leaudioBroadcastTreatEmptyRsExplicitly flag cleanup
-    private void checkIfBroadcastIsSuspendedBySourceRemovalAndClearData(
-            BluetoothDevice device, BassClientStateMachine stateMachine, int broadcastId) {
-        if (!mPausedBroadcastSinks.contains(device)) {
-            return;
-        }
-        Map<Integer, BluetoothLeBroadcastMetadata> entry = mBroadcastMetadataMap.get(device);
-        if (entry == null) {
-            return;
-        }
-        if (entry.keySet().size() >= stateMachine.getMaximumSourceCapacity()) {
-            for (Integer cachedBroadcastId : entry.keySet()) {
-                // Find broadcastId which is no synced and different from current
-                if (!getAllSources(device).stream()
-                                .anyMatch(rs -> (rs.getBroadcastId() == cachedBroadcastId))
-                        && (broadcastId != cachedBroadcastId)) {
-                    stopBroadcastMonitoring(cachedBroadcastId, /* hostInitiated */ false);
-                    removeSinkMetadata(device, cachedBroadcastId);
-                    return;
-                }
-            }
-        }
-    }
-
     private Boolean isAddedToSelectSourceRequest(int broadcastId, boolean priorityImportant) {
         synchronized (mSourceSyncRequestsQueue) {
             if (getBroadcastIdForSyncHandle(BassConstants.PENDING_SYNC_HANDLE) == broadcastId) {
@@ -4549,14 +4525,6 @@ public class BassClientService extends ConnectableProfile {
                             BluetoothStatusCodes.ERROR_REMOTE_NOT_ENOUGH_RESOURCES);
                 }
                 continue;
-            }
-
-            if (!Flags.leaudioBroadcastTreatEmptyRsExplicitly()) {
-                // Even if there is a room for broadcast, it could happen that all broadcasts were
-                // suspended via removing source. In that case, we have to found such broadcast and
-                // remove it from metadata.
-                checkIfBroadcastIsSuspendedBySourceRemovalAndClearData(
-                        device, stateMachine, broadcastId);
             }
 
             /* Store metadata for sink device */
@@ -5689,12 +5657,10 @@ public class BassClientService extends ConnectableProfile {
         // monitoring should be stopped for all broadcast Ids
         if (isEmptyBluetoothDevice(receiveState.getSourceDevice())) {
             Log.d(TAG, "handlePausedBroadcasts: empty RS");
-            if (Flags.leaudioBroadcastTreatEmptyRsExplicitly()) {
-                mPausedBroadcastSinks.remove(sink);
-                mSinksToRestoreFromPeer.remove(sink);
-                removeSinkMetadataForRemovedBroadcasts(sink);
-                logPausedBroadcastsAndSinks();
-            }
+            mPausedBroadcastSinks.remove(sink);
+            mSinksToRestoreFromPeer.remove(sink);
+            removeSinkMetadataForRemovedBroadcasts(sink);
+            logPausedBroadcastsAndSinks();
             synchronized (mSinksWaitingForMetadata) {
                 Integer broadcastIdForMetadata = mSinksWaitingForMetadata.remove(sink);
                 if (broadcastIdForMetadata != null) {

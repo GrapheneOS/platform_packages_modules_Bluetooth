@@ -3036,8 +3036,8 @@ public:
       return;
     }
 
-    if (!group->IsAnyDeviceConnected()) {
-      log::info("Group {} is not connected", group_id);
+    if (!group->IsAnyDeviceConnected() && !group->IsAnyDeviceGettingReady()) {
+      log::info("No device ACL connected from group {}.", group_id);
       /* Make sure all devices are in the default BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS */
       group->ApplyReconnectionMode(app_id_);
       return;
@@ -3162,6 +3162,8 @@ public:
     leAudioDevice->closing_stream_for_disconnection_ = false;
     leAudioDevice->encrypted_ = false;
     leAudioDevice->acl_phy_update_done_ = false;
+    leAudioDevice->service_changed_proc_ = false;
+    leAudioDevice->notify_connected_after_read_ = false;
 
     auto connection_state = leAudioDevice->GetConnectionState();
 
@@ -3229,12 +3231,12 @@ public:
       return;
     }
 
-    /* In other disconnect resons we act based on the autoconnect_flag_ */
+    /* In other disconnect reasons we act based on the autoconnect_flag_ */
     if (leAudioDevice->autoconnect_flag_) {
-      if (group->IsAnyDeviceConnected()) {
-        /* If all set is disconnecting, let's give it some time.
-         * If not all get disconnected, and there will be group member
-         * connected we want to put disconnected devices to allow list
+      if (group->IsAnyDeviceConnected() || group->IsAnyDeviceGettingReady()) {
+        /* If any device in the set is still connected or getting ready, let's
+         * give it some time before stack decides to put device into accept list
+         * or start TA reconnection mode for the device.
          */
         scheduleGroupConnectedCheck(leAudioDevice->group_id_);
       } else {
@@ -3314,12 +3316,14 @@ public:
       }
     }
 
-    if (leAudioDevice->known_service_handles_and_capa_ == false) {
+    if (leAudioDevice->known_service_handles_and_capa_ == false &&
+        leAudioDevice->notify_connected_after_read_ == false) {
       log::debug("Database already invalidated");
       return;
     }
 
     leAudioDevice->known_service_handles_and_capa_ = false;
+    leAudioDevice->notify_connected_after_read_ = false;
     BtaGattQueue::Clean(leAudioDevice->conn_id_);
     DeregisterNotifications(leAudioDevice);
 
@@ -3343,6 +3347,7 @@ public:
     log::info(" {}", address);
 
     if (leAudioDevice->conn_id_ != GATT_INVALID_CONN_ID) {
+      leAudioDevice->service_changed_proc_ = true;
       ClearDeviceInformationAndStartSearch(leAudioDevice, false /* search_request */);
       return;
     }
@@ -3419,14 +3424,15 @@ public:
       return;
     }
 
-    log::info("{}", address);
+    log::info("{}, service_changed_proc: {}", address, leAudioDevice->service_changed_proc_);
 
     if (!leAudioDevice->encrypted_) {
       log::debug("Wait for device to be encrypted");
       return;
     }
 
-    if (!leAudioDevice->known_service_handles_and_capa_) {
+    if (leAudioDevice->service_changed_proc_) {
+      leAudioDevice->service_changed_proc_ = false;
       BTA_GATTC_ServiceSearchRequest(leAudioDevice->conn_id_);
     }
   }
@@ -3462,6 +3468,14 @@ public:
 
     if (!leAudioDevice->encrypted_) {
       log::warn("Device not yet bonded - waiting for encryption");
+      return;
+    }
+
+    if (leAudioDevice->known_service_handles_and_capa_ ||
+        leAudioDevice->notify_connected_after_read_) {
+      log::info("Services already known or discovered for {}, known: {}, read_scheduled: {}",
+                leAudioDevice->address_, leAudioDevice->known_service_handles_and_capa_,
+                leAudioDevice->notify_connected_after_read_);
       return;
     }
 

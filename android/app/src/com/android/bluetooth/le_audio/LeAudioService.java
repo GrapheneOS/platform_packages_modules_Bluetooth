@@ -5567,13 +5567,11 @@ public class LeAudioService extends ConnectableProfile {
                 .getTbsService()
                 .ifPresent(tbsService -> tbsService.setDeviceAuthorized(device, authorize));
 
-        if (Flags.headtrackerConnectionPolicy()) {
-            getAdapterService()
-                    .getHidHostService()
-                    .ifPresent(
-                            hidHostService ->
-                                    hidHostService.setAndroidHeadTrackerEnabled(device, authorize));
-        }
+        getAdapterService()
+                .getHidHostService()
+                .ifPresent(
+                        hidHostService ->
+                                hidHostService.setAndroidHeadTrackerEnabled(device, authorize));
     }
 
     private void removeAuthorizationInfoForRelatedProfiles(BluetoothDevice device) {

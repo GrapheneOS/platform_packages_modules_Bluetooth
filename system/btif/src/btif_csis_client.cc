@@ -48,6 +48,7 @@ std::atomic_bool initialized = false;
 
 class CsipSetCoordinatorServiceInterfaceImpl : public CsisClientInterface,
                                                public CsisClientCallbacks {
+public:
   ~CsipSetCoordinatorServiceInterfaceImpl() override = default;
 
   void Init(CsisClientCallbacks* callbacks) override {

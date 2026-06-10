@@ -99,6 +99,17 @@ void LeAudioDeviceGroup::RemoveNode(const std::shared_ptr<LeAudioDevice>& leAudi
 bool LeAudioDeviceGroup::IsEmpty(void) const { return leAudioDevices_.size() == 0; }
 
 bool LeAudioDeviceGroup::IsAnyDeviceConnected(void) const { return NumOfConnected() != 0; }
+bool LeAudioDeviceGroup::IsAnyDeviceGettingReady(void) const {
+  for (const auto& dev : leAudioDevices_) {
+    auto dev_ptr = dev.lock();
+    if (dev_ptr && dev_ptr->conn_id_ != GATT_INVALID_CONN_ID &&
+        (dev_ptr->GetConnectionState() == DeviceConnectState::CONNECTED_AUTOCONNECT_GETTING_READY ||
+         dev_ptr->GetConnectionState() == DeviceConnectState::CONNECTED_BY_USER_GETTING_READY)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 int LeAudioDeviceGroup::Size(void) const { return leAudioDevices_.size(); }
 

@@ -568,4 +568,20 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
     // and there was no entry penging in the queue
   }
 }
+
+TEST_F(BleConnectionManager, test_re_add_bg_connect_after_local_disconnect) {
+  // 1. Add background connection
+  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
+  EXPECT_TRUE(background_connect_add(CLIENT1, address1));
+  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+
+  // 2. Simulate local disconnect (removed from accept list)
+  on_removed_from_accept_list(address1);
+
+  // 3. Re-add background connection (reconnect)
+  // It should call CreateLeConnection again because it was removed from accept list
+  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
+  EXPECT_TRUE(background_connect_add(CLIENT1, address1));
+  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+}
 }  // namespace connection_manager

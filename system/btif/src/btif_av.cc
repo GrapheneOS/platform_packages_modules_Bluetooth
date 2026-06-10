@@ -163,9 +163,11 @@ public:
   class StateIdle : public State {
   public:
     explicit StateIdle(BtifAvStateMachine& sm) : State(sm, kStateIdle), peer_(sm.Peer()) {}
+    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
 
   private:
     BtifAvPeer& peer_;
@@ -174,9 +176,11 @@ public:
   class StateOpening : public State {
   public:
     explicit StateOpening(BtifAvStateMachine& sm) : State(sm, kStateOpening), peer_(sm.Peer()) {}
+    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
 
   private:
     BtifAvPeer& peer_;
@@ -185,9 +189,11 @@ public:
   class StateOpened : public State {
   public:
     explicit StateOpened(BtifAvStateMachine& sm) : State(sm, kStateOpened), peer_(sm.Peer()) {}
+    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
 
   private:
     BtifAvPeer& peer_;
@@ -196,9 +202,11 @@ public:
   class StateStarted : public State {
   public:
     explicit StateStarted(BtifAvStateMachine& sm) : State(sm, kStateStarted), peer_(sm.Peer()) {}
+    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
 
   private:
     BtifAvPeer& peer_;
@@ -207,9 +215,11 @@ public:
   class StateClosing : public State {
   public:
     explicit StateClosing(BtifAvStateMachine& sm) : State(sm, kStateClosing), peer_(sm.Peer()) {}
+    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(tBTA_AV_EVT event, void* p_data) override;
 
   private:
     BtifAvPeer& peer_;

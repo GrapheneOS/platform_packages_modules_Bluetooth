@@ -801,7 +801,7 @@ static void hh_get_idle_handler(tBTA_HH_HSDATA& hs_data) {
 
   log::verbose("Handle = {}, status = {}, rate = {}", hs_data.handle, hs_data.status,
                hs_data.rsp_data.idle_rate);
-  if (!com_android_bluetooth_flags_hid_propagate_idle_handshake() || hs_data.status == BTHH_OK) {
+  if (hs_data.status == BTHH_OK) {
     HAL_CBACK(bt_hh_callbacks, idle_time_cb, p_dev->link_spec.addrt.bda,
               p_dev->link_spec.addrt.type, p_dev->link_spec.transport, hs_data.status,
               hs_data.rsp_data.idle_rate);
@@ -813,11 +813,6 @@ static void hh_get_idle_handler(tBTA_HH_HSDATA& hs_data) {
 }
 
 static void hh_set_idle_handler(tBTA_HH_CBDATA& dev_status) {
-  if (!com_android_bluetooth_flags_hid_propagate_idle_handshake()) {
-    log::verbose("Status = {}, handle = {}", dev_status.status, dev_status.handle);
-    return;
-  }
-
   btif_hh_device_t* p_dev = btif_hh_find_connected_dev_by_handle(dev_status.handle);
   if (p_dev == nullptr) {
     log::warn("Unknown device handle {}", dev_status.handle);

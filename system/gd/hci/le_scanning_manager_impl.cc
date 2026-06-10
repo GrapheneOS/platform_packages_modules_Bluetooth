@@ -103,6 +103,7 @@ struct Scanner {
 };
 
 class NullScanningCallback : public ScanningCallback {
+public:
   void OnScannerRegistered(const Uuid /* app_uuid */, ScannerId /* scanner_id */,
                            ScanningStatus /* status */) override {
     log::verbose("OnScannerRegistered in NullScanningCallback");

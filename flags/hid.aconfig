@@ -52,16 +52,6 @@ flag {
 }
 
 flag {
-    name: "le_hid_connection_policy_suspend"
-    namespace: "bluetooth"
-    description: "Change connection policy for LE hid to forbid reconnect and restore the policy after resume"
-    bug: "459908685"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "hid_always_unbond_on_virtual_unplug"
     namespace: "bluetooth"
     description: "Don't do additional checks of whether CoD is HID device when unbonding from VUP"
@@ -70,37 +60,6 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
-
-flag {
-    name: "headtracker_connection_policy"
-    namespace: "bluetooth"
-    description: "Link Android Headtracker Service connection policy to the LE Audio connection policy"
-    bug: "462191804"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "hid_propagate_idle_handshake"
-    namespace: "bluetooth"
-    description: "Propagate the handshake reply of get_idle and set_idle to the java layer"
-    bug: "464973851"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "hid_default_preferred_transport"
-    namespace: "bluetooth"
-    description: "Link default HID preferred transport to LE Audio system property"
-    bug: "467386258"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
 flag {
     name: "ignore_duplicate_hid_connect_request"
     namespace: "bluetooth"

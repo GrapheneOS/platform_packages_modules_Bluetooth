@@ -73,6 +73,7 @@ static void EventCallback(BluetoothHciVendorSpecificCallbacks* callbacks,
 
 class BluetoothHciVendorSpecificInterfaceImpl
     : public bluetooth::hci_vs::BluetoothHciVendorSpecificInterface {
+public:
   ~BluetoothHciVendorSpecificInterfaceImpl() override = default;
 
   void init(BluetoothHciVendorSpecificCallbacks* callbacks) override {

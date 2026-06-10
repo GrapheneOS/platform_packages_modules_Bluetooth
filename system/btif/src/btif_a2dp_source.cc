@@ -340,6 +340,7 @@ bool btif_a2dp_source_init(bool offload_enabled,
 }
 
 class A2dpStreamCallbacks : public bluetooth::audio::a2dp::StreamCallbacks {
+public:
   Status StartStream(bool low_latency) const override {
     // Check if a phone call is currently active.
     if (!bluetooth::headset::IsCallIdle()) {

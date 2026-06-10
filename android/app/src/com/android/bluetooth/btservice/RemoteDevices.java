@@ -149,12 +149,7 @@ public class RemoteDevices {
                     }
 
                     debugLog("MESSAGE_NOTIFY_UUIDS: " + device);
-                    if (Flags.broadcastUuidsFromMainLooper()) {
-                        notifyUuids(getDeviceProperties(device), true);
-                    } else {
-                        DeviceProperties prop = getDeviceProperties(device);
-                        sendUuidIntent(device, prop, true);
-                    }
+                    notifyUuids(getDeviceProperties(device), true);
                 }
                 case MESSAGE_SERVICE_DISCOVERY_TIMEOUT -> {
                     BluetoothDevice device = (BluetoothDevice) msg.obj;
@@ -166,12 +161,7 @@ public class RemoteDevices {
                     }
 
                     debugLog("MESSAGE_SERVICE_DISCOVERY_TIMEOUT: " + device);
-                    if (Flags.broadcastUuidsFromMainLooper()) {
-                        notifyUuids(getDeviceProperties(device), false);
-                    } else {
-                        DeviceProperties prop = getDeviceProperties(device);
-                        sendUuidIntent(device, prop, false);
-                    }
+                    notifyUuids(getDeviceProperties(device), false);
                 }
                 default -> {} // Nothing to do
             }
@@ -1159,30 +1149,6 @@ public class RemoteDevices {
         }
     }
 
-    // TODO (b/462533972): Remove once the flag broadcast_uuids_from_main_looper is shipped.
-    private void sendUuidIntent(BluetoothDevice device, DeviceProperties prop, boolean success) {
-        // Send uuids within the stack before the broadcast is sent out
-        ParcelUuid[] uuids = prop == null ? null : prop.getUuids();
-
-        if (success) {
-            mAdapterService.sendUuidsInternal(device, uuids);
-        }
-
-        Intent intent = new Intent(BluetoothDevice.ACTION_UUID);
-        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
-        intent.putExtra(BluetoothDevice.EXTRA_UUID, uuids);
-        mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-
-        // SDP Sent UUID Intent here
-        MetricsLogger.getInstance().cacheCount(BluetoothProtoEnums.SDP_SENT_UUID, 1);
-
-        // Remove the outstanding UUID request
-        // Handler.removeMessages() compares the object pointer so we cannot use the device
-        // directly. So we have to extract original BluetoothDevice object from DeviceProperties.
-        mHandler.removeMessages(
-                MESSAGE_SERVICE_DISCOVERY_TIMEOUT, prop == null ? device : prop.getDevice());
-    }
-
     /**
      * When bonding is initiated to remote device that we have never seen, i.e Out Of Band pairing,
      * we must add device first before setting it's properties. This is a helper method for doing
@@ -1515,45 +1481,7 @@ public class RemoteDevices {
         deviceProperties.setBondStatus(transport, pairingAlgorithm, pairingVariant);
     }
 
-    // TODO (b/462533972): Remove once the flag broadcast_uuids_from_main_looper is shipped.
-    private void notifyUuids_(DeviceProperties deviceProperties, boolean success) {
-        if (deviceProperties == null) {
-            errorLog("notifyUuids_: Device Properties is null");
-            return;
-        }
-
-        BluetoothDevice device = deviceProperties.getDevice();
-        switch (mAdapterService.getState()) {
-            case State.ON -> {
-                if (success) {
-                    MetricsLogger.getInstance()
-                            .cacheCount(BluetoothProtoEnums.SDP_ADD_UUID_WITH_INTENT, 1);
-                    // Adding UUIDs to property cache and sending intent
-                    mAdapterService.serviceDiscoveryNotificationToBondStateMachine(device);
-                } else {
-                    MetricsLogger.getInstance()
-                            .cacheCount(BluetoothProtoEnums.SDP_SENDING_DELAYED_UUID, 1);
-                }
-                sendUuidIntent(device, deviceProperties, success);
-            }
-            case State.BLE_ON -> {
-                if (success) {
-                    MetricsLogger.getInstance()
-                            .cacheCount(BluetoothProtoEnums.SDP_ADD_UUID_WITH_NO_INTENT, 1);
-                    // Adding UUIDs to property cache but with no intent
-                    mAdapterService.serviceDiscoveryNotificationToBondStateMachine(device);
-                }
-            }
-            default -> MetricsLogger.getInstance().cacheCount(BluetoothProtoEnums.SDP_DROP_UUID, 1);
-        }
-    }
-
     private void notifyUuids(DeviceProperties deviceProperties, boolean success) {
-        if (!Flags.broadcastUuidsFromMainLooper()) {
-            notifyUuids_(deviceProperties, success);
-            return;
-        }
-
         if (deviceProperties == null) {
             errorLog("uuidsUpdated: Device Properties is null");
             return;
@@ -1716,9 +1644,7 @@ public class RemoteDevices {
         Intent intent = null;
         if (newState == AbstractionLayer.BT_ACL_STATE_CONNECTED) {
             deviceProperties.setConnected(transport, handle);
-            if (Flags.leHidConnectionPolicySuspend()) {
-                mConnectedDevices.add(new AclLinkSpec(device, transport));
-            }
+            mConnectedDevices.add(new AclLinkSpec(device, transport));
 
             intent = new Intent(BluetoothDevice.ACTION_ACL_CONNECTED);
             intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
@@ -1733,9 +1659,7 @@ public class RemoteDevices {
                     "");
         } else {
             deviceProperties.setDisconnected(transport);
-            if (Flags.leHidConnectionPolicySuspend()) {
-                mConnectedDevices.remove(new AclLinkSpec(device, transport));
-            }
+            mConnectedDevices.remove(new AclLinkSpec(device, transport));
             if (getBondState(device) == BluetoothDevice.BOND_BONDING) {
                 // Send PAIRING_CANCEL intent to dismiss any dialog requesting bonding.
                 sendPairingCancelIntent(device);

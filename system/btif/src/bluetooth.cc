@@ -759,11 +759,7 @@ static int clear_event_filter() {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_clear_event_filter();
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_clear_event_filter));
+  btif_dm_clear_event_filter();
   return BT_STATUS_SUCCESS;
 }
 
@@ -772,11 +768,7 @@ static int clear_event_mask() {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_clear_event_mask();
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_clear_event_mask));
+  btif_dm_clear_event_mask();
   return BT_STATUS_SUCCESS;
 }
 
@@ -785,11 +777,7 @@ static int clear_filter_accept_list() {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_clear_filter_accept_list();
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_clear_filter_accept_list));
+  btif_dm_clear_filter_accept_list();
   return BT_STATUS_SUCCESS;
 }
 
@@ -798,11 +786,7 @@ static int disconnect_all_acls() {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_disconnect_all_acls();
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_disconnect_all_acls));
+  btif_dm_disconnect_all_acls();
   return BT_STATUS_SUCCESS;
 }
 
@@ -827,11 +811,7 @@ static int le_rand() {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_le_rand(get_main_thread()->BindOnce(&le_rand_btif_cb));
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_le_rand, get_main_thread()->BindOnce(&le_rand_btif_cb)));
+  btif_dm_le_rand(get_main_thread()->BindOnce(&le_rand_btif_cb));
   return BT_STATUS_SUCCESS;
 }
 
@@ -839,11 +819,7 @@ static int set_event_filter_inquiry_result_all_devices() {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_set_event_filter_inquiry_result_all_devices();
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_set_event_filter_inquiry_result_all_devices));
+  btif_dm_set_event_filter_inquiry_result_all_devices();
   return BT_STATUS_SUCCESS;
 }
 
@@ -851,11 +827,7 @@ static int set_default_event_mask_except(uint64_t mask, uint64_t le_mask) {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_set_default_event_mask_except(mask, le_mask);
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_set_default_event_mask_except, mask, le_mask));
+  btif_dm_set_default_event_mask_except(mask, le_mask);
   return BT_STATUS_SUCCESS;
 }
 
@@ -869,14 +841,7 @@ static int restore_filter_accept_list() {
   // connections that have `is_direct=False`. Currently, we only restore LE hid
   // devices.
   std::vector<std::pair<RawAddress, uint8_t>> le_hid_addrs;
-  if (!com_android_bluetooth_flags_le_hid_connection_policy_suspend()) {
-    le_hid_addrs = btif_storage_get_le_hid_devices();
-  }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_restore_filter_accept_list(std::move(le_hid_addrs));
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_restore_filter_accept_list, std::move(le_hid_addrs)));
+  btif_dm_restore_filter_accept_list(std::move(le_hid_addrs));
   return BT_STATUS_SUCCESS;
 }
 
@@ -885,16 +850,8 @@ static int allow_wake_by_hid() {
     return BT_STATUS_NOT_READY;
   }
   std::vector<std::pair<RawAddress, uint8_t>> le_hid_addrs;
-  if (!com_android_bluetooth_flags_le_hid_connection_policy_suspend()) {
-    le_hid_addrs = btif_storage_get_le_hid_devices();
-  }
   auto classic_hid_addrs = btif_storage_get_wake_capable_classic_hid_devices();
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_allow_wake_by_hid(std::move(classic_hid_addrs), std::move(le_hid_addrs));
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_allow_wake_by_hid, std::move(classic_hid_addrs),
-                                   std::move(le_hid_addrs)));
+  btif_dm_allow_wake_by_hid(std::move(classic_hid_addrs), std::move(le_hid_addrs));
   return BT_STATUS_SUCCESS;
 }
 
@@ -902,11 +859,7 @@ static int set_event_filter_connection_setup_all_devices() {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_set_event_filter_connection_setup_all_devices();
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_set_event_filter_connection_setup_all_devices));
+  btif_dm_set_event_filter_connection_setup_all_devices();
   return BT_STATUS_SUCCESS;
 }
 
@@ -914,11 +867,7 @@ static int set_suspend_state(bool suspend) {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
   }
-  if (com_android_bluetooth_flags_clean_up_posting_on_main_thread()) {
-    btif_dm_set_suspend_state(suspend);
-    return BT_STATUS_SUCCESS;
-  }
-  do_in_main_thread(base::BindOnce(btif_dm_set_suspend_state, suspend));
+  btif_dm_set_suspend_state(suspend);
   return BT_STATUS_SUCCESS;
 }
 

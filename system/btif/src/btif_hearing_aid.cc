@@ -52,6 +52,7 @@ namespace {
 std::unique_ptr<HearingAidInterface> hearingAidInstance;
 
 class HearingAidInterfaceImpl : public HearingAidInterface, public HearingAidCallbacks {
+public:
   ~HearingAidInterfaceImpl() override = default;
 
   void Init(HearingAidCallbacks* callbacks) override {

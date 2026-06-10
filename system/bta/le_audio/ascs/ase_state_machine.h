@@ -188,9 +188,11 @@ public:
   public:
     explicit StateIdle(AscsAseStateMachine& sm)
         : common::StateMachine<>::State(sm, StateId::IDLE), sm(&sm) {}
+    bool ProcessEvent(uint32_t event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(uint32_t event, void* p_data) override;
 
     // Exposed for state to access common data
     AscsAseStateMachine* sm;
@@ -204,9 +206,11 @@ public:
   public:
     explicit StateCodecConfigured(AscsAseStateMachine& sm)
         : common::StateMachine<>::State(sm, StateId::CODEC_CONFIGURED), sm(&sm) {}
+    bool ProcessEvent(uint32_t event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(uint32_t event, void* p_data) override;
 
     // Exposed for state to access common data
     AscsAseStateMachine* sm;
@@ -220,9 +224,11 @@ public:
   public:
     explicit StateQosConfigured(AscsAseStateMachine& sm)
         : common::StateMachine<>::State(sm, StateId::QOS_CONFIGURED), sm(&sm) {}
+    bool ProcessEvent(uint32_t event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(uint32_t event, void* p_data) override;
 
     // Exposed for state to access common data
     AscsAseStateMachine* sm;
@@ -236,9 +242,11 @@ public:
   public:
     explicit StateEnabling(AscsAseStateMachine& sm)
         : common::StateMachine<>::State(sm, StateId::ENABLING), sm(&sm) {}
+    bool ProcessEvent(uint32_t event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(uint32_t event, void* p_data) override;
 
     // Exposed for state to access common data
     AscsAseStateMachine* sm;
@@ -253,9 +261,11 @@ public:
   public:
     explicit StateDisabling(AscsAseStateMachine& sm)
         : common::StateMachine<>::State(sm, StateId::DISABLING), sm(&sm) {}
+    bool ProcessEvent(uint32_t event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(uint32_t event, void* p_data) override;
 
     // Exposed for state to access common data
     AscsAseStateMachine* sm;
@@ -269,9 +279,11 @@ public:
   public:
     explicit StateStreaming(AscsAseStateMachine& sm)
         : common::StateMachine<>::State(sm, StateId::STREAMING), sm(&sm) {}
+    bool ProcessEvent(uint32_t event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(uint32_t event, void* p_data) override;
 
     // Exposed for state to access common data
     AscsAseStateMachine* sm;
@@ -286,9 +298,11 @@ public:
   public:
     explicit StateReleasing(AscsAseStateMachine& sm)
         : common::StateMachine<>::State(sm, StateId::RELEASING), sm(&sm) {}
+    bool ProcessEvent(uint32_t event, void* p_data) override;
+
+  protected:
     void OnEnter() override;
     void OnExit() override;
-    bool ProcessEvent(uint32_t event, void* p_data) override;
 
     // Exposed for state to access common data
     AscsAseStateMachine* sm;

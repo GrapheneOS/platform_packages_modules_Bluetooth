@@ -35,6 +35,7 @@ namespace {
 std::unique_ptr<VapServerInterface> vap_server_instance;
 
 class VapServerServiceInterfaceImpl : public VapServerInterface, public VapServerCallbacks {
+public:
   ~VapServerServiceInterfaceImpl() override = default;
 
   void Init(VapServerCallbacks* callbacks) override {

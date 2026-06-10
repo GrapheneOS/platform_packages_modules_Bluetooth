@@ -24,6 +24,7 @@ namespace bluetooth {
 namespace hal {
 
 class SyscallWrapperImpl : public SyscallWrapperInterface {
+public:
   int Socket(int domain, int type, int protocol);
 
   int Bind(int fd, const struct sockaddr* addr, socklen_t len);

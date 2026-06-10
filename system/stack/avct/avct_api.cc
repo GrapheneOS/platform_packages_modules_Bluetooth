@@ -240,66 +240,63 @@ AvctResult AVCT_RemoveConn(uint8_t handle) {
  *
  ******************************************************************************/
 AvctResult AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role) {
-  AvctResult result = kAvctSuccess;
-  tAVCT_CCB* p_ccb;
-  tAVCT_BCB* p_bcb;
-  tL2C_LCB* p_l2c_lcb;
-  int index;
+  log::verbose("handle:{} role:{}", handle, avct_role_text(role));
 
-  log::verbose("AVCT_CreateBrowse: role:{}", avct_role_text(role));
-
-  /* map handle to ccb */
-  p_ccb = avct_ccb_by_idx(handle);
+  tAVCT_CCB* p_ccb = avct_ccb_by_idx(handle);
   if (p_ccb == nullptr) {
+    log::warn("No ccb mapped to handle:{}", handle);
     return kAvctBadHandle;
-  } else {
-    /* mark this CCB as supporting browsing channel */
-    if ((p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
-      p_ccb->allocated |= AVCT_ALOC_BCB;
-    }
   }
 
-  /* if initiator connection */
-  if (role == AVCT_ROLE_INITIATOR) {
-    /* the link control block must exist before this function is called as INT.
-     */
+  // mark this CCB as supporting browsing channel
+  p_ccb->allocated |= AVCT_ALOC_BCB;
 
-    if (p_ccb->p_lcb == nullptr) {
-      return kAvctNotOpen;
-    }
-    p_l2c_lcb = l2cu_find_lcb_by_bd_addr(p_ccb->p_lcb->peer_addr, BT_TRANSPORT_BR_EDR);
-    if (p_l2c_lcb == nullptr) {
-      log::warn("AVCT_CreateBrowse: l2cap lcb for peer does not exist");
-      return kAvctBadHandle;
-    } else if (!(p_l2c_lcb->peer_ext_fea & L2CAP_EXTFEA_ENH_RETRANS)) {
-      log::warn("AVCT_CreateBrowse: peer did not support ENH_RETRANS");
-      return kAvctBadHandle;
-    }
-    if (p_ccb->p_lcb->allocated == 0) {
-      result = kAvctNotOpen;
-    } else {
-      /* find link; if none allocate a new one */
-      index = p_ccb->p_lcb->allocated;
-      if (index > AVCT_NUM_LINKS) {
-        result = kAvctBadHandle;
-      } else {
-        p_bcb = &avct_cb.bcb[index - 1];
-        p_bcb->allocated = index;
-      }
-    }
-
-    if (result == kAvctSuccess) {
-      /* bind bcb to ccb */
-      p_ccb->p_bcb = p_bcb;
-      p_bcb->peer_addr = p_ccb->p_lcb->peer_addr;
-      log::verbose("Created BCB ch_state:{}", avct_ch_state_text(p_bcb->ch_state));
-      tAVCT_LCB_EVT avct_lcb_evt;
-      avct_lcb_evt.p_ccb = p_ccb;
-      avct_bcb_event(p_bcb, AVCT_LCB_UL_BIND_EVT, &avct_lcb_evt);
-    }
+  if (role != AVCT_ROLE_INITIATOR) {
+    return kAvctSuccess;
   }
 
-  return result;
+  // the link control block must exist before this function is called as INT
+  if (p_ccb->p_lcb == nullptr) {
+    log::warn("Link control block (LCB) does not exist for handle:{}", handle);
+    return kAvctNotOpen;
+  }
+
+  tL2C_LCB* p_l2c_lcb = l2cu_find_lcb_by_bd_addr(p_ccb->p_lcb->peer_addr, BT_TRANSPORT_BR_EDR);
+  if (p_l2c_lcb == nullptr) {
+    log::warn("L2CAP LCB for peer:{} does not exist, handle:{}", p_ccb->p_lcb->peer_addr, handle);
+    return kAvctBadHandle;
+  }
+
+  if (!(p_l2c_lcb->peer_ext_fea & L2CAP_EXTFEA_ENH_RETRANS)) {
+    log::warn("Peer:{} does not support ENH_RETRANS, handle:{}", p_ccb->p_lcb->peer_addr, handle);
+    return kAvctBadHandle;
+  }
+
+  uint8_t index = p_ccb->p_lcb->allocated;
+  if (index == 0) {
+    log::warn("Link control block is not allocated, peer:{} handle:{}", p_ccb->p_lcb->peer_addr,
+              handle);
+    return kAvctNotOpen;
+  }
+
+  if (index > AVCT_NUM_LINKS) {
+    log::warn("Link index:{} exceeds max allowed peer:{} max_links:{} handle:{}", index,
+              p_ccb->p_lcb->peer_addr, AVCT_NUM_LINKS, handle);
+    return kAvctBadHandle;
+  }
+
+  tAVCT_BCB* p_bcb = &avct_cb.bcb[index - 1];
+  p_bcb->allocated = index;
+
+  // bind bcb to ccb
+  p_ccb->p_bcb = p_bcb;
+  p_bcb->peer_addr = p_ccb->p_lcb->peer_addr;
+  log::verbose("Created BCB for peer:{}, ch_state:{}", p_bcb->peer_addr,
+               avct_ch_state_text(p_bcb->ch_state));
+  tAVCT_LCB_EVT avct_lcb_evt = {.p_ccb = p_ccb};
+  avct_bcb_event(p_bcb, AVCT_LCB_UL_BIND_EVT, &avct_lcb_evt);
+
+  return kAvctSuccess;
 }
 
 /*******************************************************************************

@@ -81,16 +81,6 @@ flag {
 }
 
 flag {
-    name: "rotate_address_when_connected"
-    namespace: "bluetooth"
-    description: "Rotate address whenever a BLE connection is made"
-    bug: "462281358"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "unify_device_type_verification_logic"
     namespace: "bluetooth"
     description: "Unify device type verification logic in GD and BTM"

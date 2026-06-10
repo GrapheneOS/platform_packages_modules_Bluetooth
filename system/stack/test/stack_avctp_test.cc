@@ -129,6 +129,53 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse) {
   ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
 }
 
+TEST_F(StackAvctpTest, AVCT_CreateBrowse_BadHandle) {
+  // Verifies that passing an invalid handle returns kAvctBadHandle
+  uint8_t invalid_handle = 99;
+  ASSERT_EQ(kAvctBadHandle, AVCT_CreateBrowse(invalid_handle, AVCT_ROLE_INITIATOR));
+}
+
+TEST_F(StackAvctpTest, AVCT_CreateBrowse_Acceptor) {
+  // Verifies that creating a browse channel as an acceptor succeeds immediately
+  uint8_t handle;
+  tAVCT_CC cc = {
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
+                             const RawAddress* /* peer_addr */) {},
+          .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                            BT_HDR* /* p_pkt */) {},
+          .pid = 0x1234,
+          .role = AVCT_ROLE_ACCEPTOR,
+          .control = AVRC_CT_TARGET,
+  };
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_ACCEPTOR));
+
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
+}
+
+TEST_F(StackAvctpTest, AVCT_CreateBrowse_NotOpen_NoLcb) {
+  // Verifies that creating a browse channel as an initiator fails if the link control block (LCB)
+  // is not open
+  uint8_t handle;
+  tAVCT_CC cc = {
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
+                             const RawAddress* /* peer_addr */) {},
+          .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                            BT_HDR* /* p_pkt */) {},
+          .pid = 0x1234,
+          .role = AVCT_ROLE_ACCEPTOR, // Acceptor connection does not create an LCB
+          .control = AVRC_CT_TARGET,
+  };
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+
+  // Attempting to create browse as initiator without an LCB should return kAvctNotOpen
+  ASSERT_EQ(kAvctNotOpen, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
+}
+
 TEST_F(StackAvctpTest, AVCT_RemoteInitiatesControl) {
   // AVCT Control
   callback_map_[BT_PSM_AVCTP].pL2CA_ConnectInd_Cb(kRawAddress, kRemoteCid, BT_PSM_AVCTP, 0);

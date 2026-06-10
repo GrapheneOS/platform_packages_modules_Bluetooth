@@ -638,7 +638,6 @@ TEST_F(LeImplTest, connection_complete_with_central_role) {
 
 TEST_F(LeImplTest, connection_complete_with_central_role__ADDRESS_ROTATION) {
   ON_CALL(*controller_, IsRpaGenerationSupported()).WillByDefault(Return(false));
-  set_com_android_bluetooth_flags_rotate_address_when_connected(true);
 
   set_resolvable_address_policy();
 
@@ -711,7 +710,6 @@ TEST_F(LeImplTest, enhanced_connection_complete_with_central_role) {
 
 TEST_F(LeImplTest, enhanced_connection_complete_with_central_role__ADDRESS_ROTATION) {
   ON_CALL(*controller_, IsRpaGenerationSupported()).WillByDefault(Return(false));
-  set_com_android_bluetooth_flags_rotate_address_when_connected(true);
 
   set_resolvable_address_policy();
 

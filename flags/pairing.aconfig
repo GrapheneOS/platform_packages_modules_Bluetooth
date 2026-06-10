@@ -113,16 +113,6 @@ flag {
 }
 
 flag {
-    name: "check_bond_status_before_pairing"
-    namespace: "bluetooth"
-    description: "Check bond status of the device and transport before proceeding with a new pairing request"
-    bug: "473128699"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "force_encryption_post_successful_pairing"
     namespace: "bluetooth"
     description: "Force encryption after successful pairing"

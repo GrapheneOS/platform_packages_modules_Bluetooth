@@ -1427,6 +1427,7 @@ void btsnd_hcic_configure_data_path(hci_data_direction_t data_path_direction, ui
 
 namespace bluetooth::legacy::hci {
 class InterfaceImpl : public Interface {
+public:
   void Disconnect(uint16_t handle, uint8_t reason) const override {
     btsnd_hcic_disconnect(handle, reason);
   }

@@ -6434,6 +6434,83 @@ TEST_F(UnicastTest, HandleDeviceReconfiguredToSinkOnlyAseRemoved) {
   SyncOnMainLoop();
 }
 
+TEST_F(UnicastTest, DoubleServiceSearchDone) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_size = 1;
+  int group_id = 1;
+  default_channel_cnt = 1;
+
+  // Test ends before service changed is completed, therefore AddLeaudioAutoconnect
+  // is called only once.
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address0, true)).Times(1);
+
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationStereo,
+                    codec_spec_conf::kLeAudioLocationStereo, group_size, group_id, 1 /* rank*/);
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  InjectServiceChangedEvent(test_address0, 1);
+  SyncOnMainLoop();
+
+  ON_CALL(mock_gatt_interface_, ServiceSearchRequest(_)).WillByDefault(Return());
+
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(_)).Times(1);
+  InjectServiceDiscoveryDone(test_address0);
+  log::info("Simulate unexpected second Service Discovery Done");
+  InjectServiceDiscoveryDone(test_address0);
+  SyncOnMainLoop();
+}
+
+TEST_F(UnicastTest, DoubleServiceSearchComplete) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_size = 1;
+  int group_id = 1;
+  default_channel_cnt = 1;
+
+  // Should be called second time after service changed.
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address0, true)).Times(2);
+
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationStereo,
+                    codec_spec_conf::kLeAudioLocationStereo, group_size, group_id, 1 /* rank*/);
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  InjectServiceChangedEvent(test_address0, 1);
+  SyncOnMainLoop();
+
+  ON_CALL(mock_gatt_interface_, ServiceSearchRequest(_)).WillByDefault(Return());
+
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(_)).Times(1);
+  InjectServiceDiscoveryDone(test_address0);
+  SyncOnMainLoop();
+
+  InjectSearchCompleteEvent(1);
+  log::info("Simulate unexpected second Service Search Complete");
+  InjectSearchCompleteEvent(1);
+  SyncOnMainLoop();
+}
+
+TEST_F(UnicastTest, UnexpectedServiceSearchComplete) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_size = 1;
+  int group_id = 1;
+  default_channel_cnt = 1;
+
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationStereo,
+                    codec_spec_conf::kLeAudioLocationStereo, group_size, group_id, 1 /* rank*/);
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  Mock::VerifyAndClearExpectations(&mock_gatt_queue_);
+
+  EXPECT_CALL(mock_gatt_queue_, ReadCharacteristic(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_gatt_queue_, WriteDescriptor(_, _, _, _, _, _)).Times(0);
+  log::info("Simulate unexpected Service Search Complete");
+  InjectSearchCompleteEvent(1);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_gatt_queue_);
+}
+
 TEST_F(UnicastTest, AutonomousDisable_ContextTypesAreStillAvailable) {
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -14263,6 +14340,156 @@ TEST_F(UnicastTestCsis, ResetToDefaultReconnectionMode) {
   SyncOnMainLoop();
 
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+}
+
+TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReady) {
+  group_id_1_size_ = 2;
+  group_id_1_ = 2;
+  auto conn_id_1 = 1;
+  auto conn_id_2 = 2;
+
+  // First earbud
+  const RawAddress test_address0 = GetTestAddress(0);
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address0, true)).Times(1);
+  ConnectCsisDevice(test_address0, conn_id_1, codec_spec_conf::kLeAudioLocationFrontLeft,
+                    codec_spec_conf::kLeAudioLocationFrontLeft, group_id_1_size_, group_id_1_,
+                    1 /* rank*/);
+
+  // Second earbud
+  const RawAddress test_address1 = GetTestAddress(1);
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address1, true)).Times(1);
+  ConnectCsisDevice(test_address1, conn_id_2, codec_spec_conf::kLeAudioLocationFrontRight,
+                    codec_spec_conf::kLeAudioLocationFrontRight, group_id_1_size_, group_id_1_,
+                    2 /* rank*/, true /*connect_through_csis*/);
+
+  SetUpMockCodecManager(::bluetooth::le_audio::types::CodecLocation::HOST);
+
+  // Start streaming
+  LeAudioClient::Get()->GroupSetActive(group_id_1_);
+  SyncOnMainLoop();
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id_1_);
+  auto group = streaming_groups.at(group_id_1_);
+  auto device1 = group->GetFirstDevice();
+  auto device2 = group->GetNextDevice(device1);
+
+  ASSERT_EQ(device1->conn_id_, conn_id_1);
+  ASSERT_EQ(device2->conn_id_, conn_id_2);
+
+  StopStreaming(group_id_1_);
+  SyncOnMainLoop();
+
+  // Enable delaying tasks to capture scheduleGroupConnectedCheck
+  hold_delayed_tasks = true;
+
+  log::debug("Disconnect device 1 {}", device1->address_);
+  // Disconnect device1 (test_address0)
+  InjectDisconnectedEvent(device1->conn_id_, GATT_CONN_TERMINATED_POWER_OFF);
+  SyncOnMainLoop();
+
+  // device1 should now be in DISCONNECTED state.
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::DISCONNECTED);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTED);
+
+  ON_CALL(mock_gatt_interface_, Open(_, device2->address_, _)).WillByDefault(Return());
+
+  InjectDisconnectedEvent(device2->conn_id_, GATT_CONN_TIMEOUT);
+  SyncOnMainLoop();
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::DISCONNECTED);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+
+  // We want device1 to quickly reconnect, but stay in GETTING_READY state.
+  // To do that, we can mock BTM_IsEncrypted to return false for test_address0.
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(device1->address_, _)).WillByDefault(Return(false));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(device2->address_, _)).WillByDefault(Return(false));
+
+  log::debug("Inject connection event for device 1 {}", device1->address_);
+  InjectConnectedEvent(device1->address_, conn_id_1);
+  SyncOnMainLoop();
+
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+
+  // Now, execute the delayed tasks (the scheduled checkGroupConnectionStateAfterMemberDisconnect)
+  execute_delayed_tasks();
+  SyncOnDelayedMainLoop();
+
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+}
+
+TEST_F(UnicastTestCsis, ReconnectCornerCaseGettingReadyV2) {
+  group_id_1_size_ = 2;
+  group_id_1_ = 2;
+  auto conn_id_1 = 1;
+  auto conn_id_2 = 2;
+
+  // First earbud
+  const RawAddress test_address0 = GetTestAddress(0);
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address0, true)).Times(1);
+  ConnectCsisDevice(test_address0, conn_id_1, codec_spec_conf::kLeAudioLocationFrontLeft,
+                    codec_spec_conf::kLeAudioLocationFrontLeft, group_id_1_size_, group_id_1_,
+                    1 /* rank*/);
+
+  // Second earbud
+  const RawAddress test_address1 = GetTestAddress(1);
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address1, true)).Times(1);
+  ConnectCsisDevice(test_address1, conn_id_2, codec_spec_conf::kLeAudioLocationFrontRight,
+                    codec_spec_conf::kLeAudioLocationFrontRight, group_id_1_size_, group_id_1_,
+                    2 /* rank*/, true /*connect_through_csis*/);
+
+  SetUpMockCodecManager(::bluetooth::le_audio::types::CodecLocation::HOST);
+
+  // Start streaming
+  LeAudioClient::Get()->GroupSetActive(group_id_1_);
+  SyncOnMainLoop();
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id_1_);
+  auto group = streaming_groups.at(group_id_1_);
+  auto device1 = group->GetFirstDevice();
+  auto device2 = group->GetNextDevice(device1);
+
+  ASSERT_EQ(device1->conn_id_, conn_id_1);
+  ASSERT_EQ(device2->conn_id_, conn_id_2);
+
+  StopStreaming(group_id_1_);
+  SyncOnMainLoop();
+
+  // Enable delaying tasks to capture scheduleGroupConnectedCheck
+  hold_delayed_tasks = true;
+
+  log::debug("Disconnect device 1 {}", device1->address_);
+  // Disconnect device1 (test_address0)
+  InjectDisconnectedEvent(device1->conn_id_, GATT_CONN_TERMINATED_POWER_OFF);
+  SyncOnMainLoop();
+
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::DISCONNECTED);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTED);
+
+  // We want device1 to quickly reconnect, but stay in GETTING_READY state.
+  // To do that, we can mock BTM_IsEncrypted to return false for test_address0.
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(device1->address_, _)).WillByDefault(Return(false));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(device2->address_, _)).WillByDefault(Return(false));
+
+  log::debug("Inject connection event for device 1 {}", device1->address_);
+  InjectConnectedEvent(device1->address_, conn_id_1);
+  SyncOnMainLoop();
+
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTED);
+
+  log::debug("Disconnect device 2 {}", device2->address_);
+  InjectDisconnectedEvent(device2->conn_id_, GATT_CONN_TERMINATED_POWER_OFF);
+  SyncOnMainLoop();
+
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::DISCONNECTED);
+
+  ON_CALL(mock_gatt_interface_, Open(_, _, _)).WillByDefault(Return());
+  // Now, execute the delayed tasks (the scheduled checkGroupConnectionStateAfterMemberDisconnect)
+  execute_delayed_tasks();
+  SyncOnDelayedMainLoop();
+
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
 }
 
 TEST_F(UnicastTestCsis, DisconnectAclBeforeGettingReadResponses) {

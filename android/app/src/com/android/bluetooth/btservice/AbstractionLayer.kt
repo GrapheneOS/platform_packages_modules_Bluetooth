@@ -71,6 +71,7 @@ object AbstractionLayer {
     const val BT_PAIRING_VARIANT_CONSENT = 0x02
     const val BT_PAIRING_VARIANT_PASSKEY_NOTIFICATION = 0x03
     const val BT_PAIRING_VARIANT_PARTICIPATION = 0x04 // Incoming LE pairing request
+    const val BT_PAIRING_VARIANT_OOB = 0x05
 
     const val BT_DISCOVERY_STOPPED = 0x00
     const val BT_DISCOVERY_STARTED = 0x01

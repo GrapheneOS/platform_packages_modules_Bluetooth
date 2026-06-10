@@ -31,3 +31,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "metrics_raw_bloomfilter"
+    namespace: "bluetooth"
+    description: "Read metrics bloomfilter from raw resource instead of /data/misc"
+    bug: "521206792"
+}

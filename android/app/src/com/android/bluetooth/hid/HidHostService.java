@@ -182,11 +182,6 @@ public class HidHostService extends ConnectableProfile {
     }
 
     public void setAndroidHeadTrackerEnabled(BluetoothDevice device, boolean enabled) {
-        if (!Flags.headtrackerConnectionPolicy()) {
-            Log.d(TAG, "setAndroidHeadTrackerEnabled: Operation not supported " + device);
-            return;
-        }
-
         final ParcelUuid[] uuids = getAdapterService().getRemoteUuids(device);
         if (!Util.arrayContains(uuids, HidHostService.ANDROID_HEADTRACKER_UUID)) {
             Log.d(
@@ -682,8 +677,7 @@ public class HidHostService extends ConnectableProfile {
 
         // Set default preferred transport to LE if the device supports both HID and Headtracker and
         // LE Audio is enabled for the device.
-        if (Flags.hidDefaultPreferredTransport()
-                && inputDevice.mSelectedTransport == TRANSPORT_AUTO) {
+        if (inputDevice.mSelectedTransport == TRANSPORT_AUTO) {
             final ParcelUuid[] uuids = getAdapterService().getRemoteUuids(device);
             boolean hidSupported = Util.arrayContains(uuids, BluetoothUuid.HID);
             boolean headtrackerSupported =
@@ -709,8 +703,7 @@ public class HidHostService extends ConnectableProfile {
             return;
         }
 
-        if (Flags.headtrackerConnectionPolicy()
-                && inputDevice.mSelectedTransport == TRANSPORT_LE
+        if (inputDevice.mSelectedTransport == TRANSPORT_LE
                 && !inputDevice.mAndroidHeadTrackerEnabled
                 && Util.arrayContains(
                         getAdapterService().getRemoteUuids(device),

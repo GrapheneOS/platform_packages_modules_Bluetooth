@@ -907,6 +907,8 @@ public:
     static Interface* instance = new HeadsetInterface();
     return instance;
   }
+
+private:
   BtStatus Init(Callbacks* callbacks, int max_hf_clients, bool inband_ringing_enabled) override;
   BtStatus Connect(RawAddress bd_addr) override;
   BtStatus Disconnect(const RawAddress bd_addr) override;

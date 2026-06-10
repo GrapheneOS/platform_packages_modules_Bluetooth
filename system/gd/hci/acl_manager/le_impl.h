@@ -583,8 +583,7 @@ public:
                                                 common::Unretained(le_client_callbacks_),
                                                 remote_address, std::move(connection)));
     }
-    if (com_android_bluetooth_flags_rotate_address_when_connected() &&
-        le_address_manager_->RotatingAddress() && !controller_.IsRpaGenerationSupported() &&
+    if (le_address_manager_->RotatingAddress() && !controller_.IsRpaGenerationSupported() &&
         role == hci::Role::CENTRAL) {
       le_address_manager_->PrepareToRotateAddress();
     }

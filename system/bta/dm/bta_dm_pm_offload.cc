@@ -105,15 +105,13 @@ public:
   }
 
   void Initialize();
+  void OnSniffOffloadStarted(tHCI_STATUS reason) override;
+  void OnLinkParamsUpdated(uint16_t connection_handle, sniff_offload::SniffOffloadParameters params,
+                           tHCI_STATUS reason) override;
 
 private:
   BtaDmPmOffload(std::shared_ptr<sniff_offload::SniffOffload> sniff_offload_instance);
   static std::shared_ptr<sniff_offload::SniffOffload> sniff_offload_instance_;
-
-  void OnSniffOffloadStarted(tHCI_STATUS reason) override;
-
-  void OnLinkParamsUpdated(uint16_t connection_handle, sniff_offload::SniffOffloadParameters params,
-                           tHCI_STATUS reason) override;
 
   // A static callback function to receive profile status changes from the BTA.
   // It feeds the received profile state changes directly to SniffOffload module by calling

@@ -1009,6 +1009,7 @@ static bt_remote_version_t btif_get_remote_version(const RawAddress& bd_addr) {
 }
 
 class BluetoothQualityReportInterfaceImpl : public bluetooth::bqr::BluetoothQualityReportInterface {
+public:
   ~BluetoothQualityReportInterfaceImpl() override = default;
 
   void init(BluetoothQualityReportCallbacks* callbacks) override {

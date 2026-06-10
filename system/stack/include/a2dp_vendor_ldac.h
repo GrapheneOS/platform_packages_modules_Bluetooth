@@ -31,6 +31,9 @@
 #include "stack/include/bt_hdr.h"
 
 class A2dpCodecConfigLdacBase : public A2dpCodecConfig {
+public:
+  int getTrackBitRate() const override;
+
 protected:
   A2dpCodecConfigLdacBase(btav_a2dp_codec_index_t codec_index, const std::string& name,
                           btav_a2dp_codec_priority_t codec_priority, bool is_source)
@@ -39,7 +42,6 @@ protected:
   tA2DP_STATUS setCodecConfig(const uint8_t* p_peer_codec_info, bool is_capability,
                               uint8_t* p_result_codec_config) override;
   bool setPeerCodecCapabilities(const uint8_t* p_peer_codec_capabilities) override;
-  int getTrackBitRate() const override;
 
 private:
   [[maybe_unused]] bool is_source_;  // True if local is Source
@@ -50,10 +52,10 @@ public:
   A2dpCodecConfigLdacSource(btav_a2dp_codec_priority_t codec_priority);
   virtual ~A2dpCodecConfigLdacSource();
 
-  bool init() override;
-
-private:
   bool useRtpHeaderMarkerBit() const override;
+
+protected:
+  bool init() override;
   void debug_codec_dump(int fd) override;
 };
 
