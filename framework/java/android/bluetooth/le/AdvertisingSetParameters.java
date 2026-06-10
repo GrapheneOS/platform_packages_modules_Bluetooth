@@ -18,7 +18,6 @@ package android.bluetooth.le;
 
 import static java.util.Objects.requireNonNull;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -31,7 +30,6 @@ import android.bluetooth.BluetoothDevice.AddressType;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -94,16 +92,11 @@ public final class AdvertisingSetParameters implements Parcelable {
      *
      * @deprecated Use {@link #TX_POWER_MAX_AVAILABLE}
      */
-    @FlaggedApi(Flags.FLAG_MAX_ADVERTISING_POWER)
     @Deprecated
     public static final int TX_POWER_MAX = 1;
 
     /** Use the maximum available power for TX. */
-    @FlaggedApi(Flags.FLAG_MAX_ADVERTISING_POWER)
     public static final int TX_POWER_MAX_AVAILABLE = 20;
-
-    // TODO(b/464003245): Remove when flag is cleaned up.
-    private static final int MAX_TX_POWER_VALUE = 20;
 
     @Hide
     @IntDef(
@@ -546,7 +539,7 @@ public final class AdvertisingSetParameters implements Parcelable {
          */
         @RequiresNoPermission
         public Builder setTxPowerLevel(int txPowerLevel) {
-            if (txPowerLevel < TX_POWER_MIN || txPowerLevel > MAX_TX_POWER_VALUE) {
+            if (txPowerLevel < TX_POWER_MIN || txPowerLevel > TX_POWER_MAX_AVAILABLE) {
                 throw new IllegalArgumentException("unknown txPowerLevel " + txPowerLevel);
             }
             mTxPowerLevel = txPowerLevel;
