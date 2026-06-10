@@ -38,6 +38,11 @@ import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.AttributionSource
+import android.content.Context
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.HwAudioSource
 import android.os.Binder
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
@@ -64,11 +69,14 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.capture
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doNothing
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
@@ -81,6 +89,7 @@ class BroadcastSinkServiceTest {
     @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var adapterService: AdapterService
+    @Mock private lateinit var audioManager: AudioManager
     @Mock private lateinit var scanController: ScanController
     @Mock private lateinit var bluetoothManager: BluetoothManager
     @Mock private lateinit var bluetoothAdapter: BluetoothAdapter
@@ -97,6 +106,9 @@ class BroadcastSinkServiceTest {
     private lateinit var service: BroadcastSinkService
     private lateinit var testLooper: TestLooper
     private lateinit var defaultDevice: BluetoothDevice
+    private lateinit var audioDeviceCallback: AudioDeviceCallback
+    private lateinit var broadcastSinkDevice: BluetoothDevice
+    private val audioDeviceCallbackCaptor = argumentCaptor<AudioDeviceCallback>()
 
     // Helper to simulate a successful scan start
     private fun simulateScanStarted() {
@@ -146,11 +158,19 @@ class BroadcastSinkServiceTest {
         doReturn(bluetoothManager)
             .whenever(adapterService)
             .getSystemService(BluetoothManager::class.java)
+        doReturn(Context.AUDIO_SERVICE)
+            .whenever(adapterService)
+            .getSystemServiceName(AudioManager::class.java)
+        doReturn(audioManager).whenever(adapterService).getSystemService(Context.AUDIO_SERVICE)
         doReturn(bluetoothAdapter).whenever(bluetoothManager).adapter
         doReturn(attributionSource).whenever(adapterService).getAttributionSource()
         doReturn(1234).whenever(attributionSource).getUid()
         doReturn(5678).whenever(attributionSource).getPid()
         doReturn("test_tag").whenever(attributionSource).getAttributionTag()
+
+        broadcastSinkDevice =
+            getTestDevice(TEST_BROADCAST_SINK_DEVICE_ADDRESS, BluetoothDevice.ADDRESS_TYPE_RANDOM)
+        doReturn(broadcastSinkDevice).whenever(adapterService).getDeviceFromByte(any())
         // Mock post to execute immediately for testing
         doAnswer { invocation ->
                 val block = invocation.getArgument<ScanController.() -> Unit>(0)
@@ -160,8 +180,16 @@ class BroadcastSinkServiceTest {
             .whenever(scanController)
             .post(any<ScanController.() -> Unit>())
 
+        doNothing()
+            .whenever(audioManager)
+            .handleBluetoothActiveDeviceChanged(anyOrNull(), anyOrNull(), any())
+
         service =
             BroadcastSinkService(adapterService, scanController, testLooper.looper, nativeInterface)
+        service.isAvailable = true
+        verify(audioManager).registerAudioDeviceCallback(audioDeviceCallbackCaptor.capture(), any())
+        audioDeviceCallback = audioDeviceCallbackCaptor.lastValue
+
         doReturn(binder).whenever(sinkCallback).asBinder()
         service.registerCallback(sinkCallback)
     }
@@ -1994,6 +2022,119 @@ class BroadcastSinkServiceTest {
             )
     }
 
+    @Test
+    fun notifySyncStatusChanged_bigSynced_setsActiveDevice() {
+        val broadcastId = 1
+        injectSourceState(broadcastId, SINK_PA_STATE_SYNCED, SINK_BIG_STATE_SYNCING)
+
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                broadcastId,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_SYNCED,
+                0,
+            )
+
+        // Trigger BIG synced status
+        service.notifySyncStatusChanged(syncStatus, BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        // Verify active device is set in AudioManager
+        val deviceCaptor = argumentCaptor<BluetoothDevice>()
+        verify(audioManager)
+            .handleBluetoothActiveDeviceChanged(deviceCaptor.capture(), anyOrNull(), any())
+        assertThat(deviceCaptor.lastValue.address).isEqualTo(TEST_BROADCAST_SINK_DEVICE_ADDRESS)
+    }
+
+    @Test
+    fun checkAndStopPlayer_noOtherActiveBig_stopsPlayerAndUnsetsActiveDevice() {
+        val broadcastId = 1
+        // 1. First trigger BIG synced to set active device to non-null
+        injectSourceState(broadcastId, SINK_PA_STATE_SYNCED, SINK_BIG_STATE_SYNCING)
+        val syncStatusSynced =
+            BluetoothLeBroadcastSinkSyncStatus(
+                broadcastId,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_SYNCED,
+                0,
+            )
+        service.notifySyncStatusChanged(syncStatusSynced, BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        // Verify it was set
+        verify(audioManager)
+            .handleBluetoothActiveDeviceChanged(eq(broadcastSinkDevice), anyOrNull(), any())
+        clearInvocations(audioManager)
+
+        // 2. Trigger BIG stream loss / unsynced status
+        val syncStatusIdle =
+            BluetoothLeBroadcastSinkSyncStatus(
+                broadcastId,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0,
+            )
+        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        // Verify active device is unset (null) in AudioManager
+        verify(audioManager)
+            .handleBluetoothActiveDeviceChanged(isNull(), eq(broadcastSinkDevice), any())
+    }
+
+    @Test
+    fun onAudioDevicesAdded_withMatchingActiveDevice_startsPlayer() {
+        val mockPlayer = mock(HwAudioSource::class.java)
+        service.playerFactory = { mockPlayer }
+
+        val broadcastId = 1
+        // 1. Inject SINK_BIG_STATE_SYNCING state into cache so transition callback is not ignored
+        injectSourceState(broadcastId, SINK_PA_STATE_SYNCED, SINK_BIG_STATE_SYNCING)
+
+        // 2. Transition SINK_BIG_STATE_SYNCING -> SINK_BIG_STATE_SYNCED
+        val syncStatusSynced =
+            BluetoothLeBroadcastSinkSyncStatus(
+                broadcastId,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_SYNCED,
+                0,
+            )
+        service.notifySyncStatusChanged(syncStatusSynced, BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        // Verify active device is set in AudioManager
+        verify(audioManager)
+            .handleBluetoothActiveDeviceChanged(eq(broadcastSinkDevice), anyOrNull(), any())
+
+        // Trigger audio device addition callback
+        val mockDeviceInfo = mock(AudioDeviceInfo::class.java)
+        doReturn(AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST).whenever(mockDeviceInfo).type
+        doReturn(TEST_BROADCAST_SINK_DEVICE_ADDRESS).whenever(mockDeviceInfo).address
+
+        audioDeviceCallback.onAudioDevicesAdded(arrayOf(mockDeviceInfo))
+        testLooper.dispatchAll()
+
+        // Verify player is constructed and started
+        verify(mockPlayer).start()
+    }
+
+    @Test
+    fun onAudioDevicesRemoved_triggersUnsyncForActiveBroadcasts() {
+        val broadcastId = 1
+        injectSourceState(broadcastId, SINK_PA_STATE_SYNCED, SINK_BIG_STATE_SYNCED)
+
+        // Trigger audio device removal callback
+        val mockDeviceInfo = mock(AudioDeviceInfo::class.java)
+        doReturn(AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST).whenever(mockDeviceInfo).type
+        doReturn(TEST_BROADCAST_SINK_DEVICE_ADDRESS).whenever(mockDeviceInfo).address
+
+        audioDeviceCallback.onAudioDevicesRemoved(arrayOf(mockDeviceInfo))
+        testLooper.dispatchAll()
+
+        // Verify it triggers native BIG unsync
+        verify(nativeInterface).unsyncSourceStream(eq(broadcastId))
+    }
+
     // Create a scan result with the given broadcast ID
     private fun createScanResult(broadcastId: Int): ScanResult {
         val scanRecordBytes = getScanRecordBytes(broadcastId)
@@ -2013,6 +2154,7 @@ class BroadcastSinkServiceTest {
     }
 
     private companion object {
+        const val TEST_BROADCAST_SINK_DEVICE_ADDRESS = "11:11:11:11:11:11"
         const val VALID_BROADCAST_ID = 0x123456
         const val VALID_BROADCAST_ID_2 = 0x654321
         const val INVALID_BROADCAST_ID = LeAudioConstants.INVALID_BROADCAST_ID

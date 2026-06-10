@@ -19,6 +19,7 @@ package com.android.bluetooth.broadcastsink
 import android.annotation.NonNull
 import android.annotation.Nullable
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeBroadcastMetadata
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus
@@ -37,15 +38,23 @@ import android.bluetooth.le.IScannerCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.BluetoothProfileConnectionInfo
+import android.media.HwAudioSource
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.Message
+import android.os.Parcel
 import android.os.RemoteCallbackList
 import android.os.RemoteException
 import android.os.SystemProperties
 import android.util.Log
 import android.util.SparseArray
+import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_audio.LeAudioConstants
@@ -76,7 +85,24 @@ class BroadcastSinkService(
     initNativeInterface: LeAudioBroadcastSinkNativeInterface? = null,
 ) : ProfileService(BluetoothProfile.LE_AUDIO_BROADCAST_SINK, btAdapterService) {
     internal lateinit var callbacks: Callbacks
-    private var callbackHandlerThread: HandlerThread? = null
+    private val audioManager: AudioManager = getSystemService(AudioManager::class.java)!!
+    @Volatile private var activeBroadcastSinkAudioDevice: BluetoothDevice? = null
+    private var audioDeviceInfo: AudioDeviceInfo? = null
+    private var player: HwAudioSource? = null
+
+    @VisibleForTesting
+    var playerFactory: (AudioDeviceInfo) -> HwAudioSource = { deviceInfo ->
+        HwAudioSource.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+            )
+            .setAudioDeviceInfo(deviceInfo)
+            .build()
+    }
+
+    private lateinit var handler: Handler
+    private val audioManagerAudioDeviceCallback = AudioManagerAudioDeviceCallback()
+    private var serviceHandlerThread: HandlerThread? = null
     private val scanLock = Any()
     private val stateLock = Any()
 
@@ -142,20 +168,22 @@ class BroadcastSinkService(
     ) : this(btAdapterService, scanController, null, null)
 
     init {
-        val callbackLooper =
+        val serviceLooper =
             looper
                 ?: run {
-                    val thread = HandlerThread(TAG + ".Callback")
-                    callbackHandlerThread = thread
+                    val thread = HandlerThread(TAG + ".Looper")
+                    serviceHandlerThread = thread
                     thread.start()
                     thread.looper
                 }
-        callbacks = Callbacks(callbackLooper)
+        callbacks = Callbacks(serviceLooper)
+        handler = Handler(serviceLooper)
         nativeCallback = LeAudioBroadcastSinkNativeCallback(this)
         nativeInterface = initNativeInterface ?: LeAudioBroadcastSinkNativeInterface(nativeCallback)
         if (initNativeInterface == null) {
             nativeInterface.init()
         }
+        audioManager.registerAudioDeviceCallback(audioManagerAudioDeviceCallback, handler)
     }
 
     override fun initBinder(): IProfileServiceBinder? {
@@ -188,7 +216,16 @@ class BroadcastSinkService(
 
         nativeInterface.cleanup()
         callbacks.cleanup()
-        callbackHandlerThread?.quitSafely()
+        audioManager.unregisterAudioDeviceCallback(audioManagerAudioDeviceCallback)
+        handler.post {
+            player?.let {
+                Log.d(TAG, "cleanUp: stopping player on handler thread")
+                it.stop()
+                player = null
+            }
+        }
+        serviceHandlerThread?.quitSafely()
+        updateBroadcastSinkActiveDevice(null, activeBroadcastSinkAudioDevice, false)
     }
 
     /**
@@ -1124,6 +1161,14 @@ class BroadcastSinkService(
             SINK_BIG_STATE_SYNCING to SINK_BIG_STATE_SYNCED -> {
                 // This should also trigger the onSourceMetadataChanged callback.
                 callbacks.notifySourceStreamSynced(broadcastId, statusCode)
+                val broadcastSinkDevice = getBroadcastSinkBluetoothDevice()
+                if (broadcastSinkDevice != activeBroadcastSinkAudioDevice) {
+                    updateBroadcastSinkActiveDevice(
+                        broadcastSinkDevice,
+                        activeBroadcastSinkAudioDevice,
+                        false,
+                    )
+                }
             }
             SINK_BIG_STATE_SYNCING to SINK_BIG_STATE_IDLE -> {
                 if (statusCode == BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST) {
@@ -1133,10 +1178,12 @@ class BroadcastSinkService(
                 } else {
                     callbacks.notifySourceStreamSyncFailed(broadcastId, statusCode)
                 }
+                checkAndStopPlayer(broadcastId)
             }
             SINK_BIG_STATE_SYNCED to SINK_BIG_STATE_IDLE -> {
                 // Source stream is lost.
                 callbacks.notifySourceStreamUnsynced(broadcastId, statusCode)
+                checkAndStopPlayer(broadcastId)
             }
             SINK_BIG_STATE_LEAVING to SINK_BIG_STATE_SYNCED -> {
                 callbacks.notifySourceStreamUnsyncFailed(broadcastId, statusCode)
@@ -1146,6 +1193,7 @@ class BroadcastSinkService(
                 // This should also trigger the onSourceMetadataChanged callback.
                 callbacks.notifySourceStreamUnsynced(broadcastId, statusCode)
                 unsyncSourceInfo(broadcastId)
+                checkAndStopPlayer(broadcastId)
             }
             else -> {
                 Log.e(
@@ -1515,6 +1563,161 @@ class BroadcastSinkService(
         }
     }
 
+    private fun getBroadcastSinkBluetoothDevice(): BluetoothDevice {
+        return btAdapterService.getDeviceFromByte(
+            Util.getBytesFromAddress(BROADCAST_SINK_DEVICE_ADDRESS)
+        )
+    }
+
+    private fun updateBroadcastSinkActiveDevice(
+        newDevice: BluetoothDevice?,
+        previousDevice: BluetoothDevice?,
+        suppressNoisyIntent: Boolean,
+    ) {
+        if (newDevice == previousDevice) {
+            Log.d(TAG, "updateBroadcastSinkActiveDevice: device unchanged: $newDevice")
+            return
+        }
+        activeBroadcastSinkAudioDevice = newDevice
+        Log.i(
+            TAG,
+            "[To AudioManager]: updateBroadcastActiveDevice: newDevice: " +
+                "$newDevice, previousDevice: $previousDevice",
+        )
+        audioManager.handleBluetoothActiveDeviceChanged(
+            newDevice,
+            previousDevice,
+            getBroadcastSinkProfile(suppressNoisyIntent),
+        )
+    }
+
+    // TODO: b/452247122 - Avoid manual parceling workaround. Create a proper System API in
+    // BluetoothProfileConnectionInfo (e.g., createLeAudioBroadcastSinkInfo) to support
+    // broadcast profiles cleanly.
+    fun getBroadcastSinkProfile(suppressNoisyIntent: Boolean): BluetoothProfileConnectionInfo {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeInt(BluetoothProfile.LE_AUDIO_BROADCAST_SINK)
+            parcel.writeBoolean(suppressNoisyIntent)
+            parcel.writeInt(-1 /* mVolume */)
+            parcel.writeBoolean(false /* mIsLeOutput */)
+            parcel.setDataPosition(0)
+
+            return BluetoothProfileConnectionInfo.CREATOR.createFromParcel(parcel)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    private fun checkAndStopPlayer(broadcastId: Int) {
+        val hasOtherActiveBig =
+            synchronized(stateLock) {
+                sourceStates.values.any {
+                    it.broadcastId != broadcastId && it.bigSyncState == SINK_BIG_STATE_SYNCED
+                }
+            }
+        if (!hasOtherActiveBig) {
+            player?.let {
+                Log.d(TAG, "Stop playing")
+                it.stop()
+                player = null
+            } ?: Log.w(TAG, "Failed to disable audio, no active player")
+            updateBroadcastSinkActiveDevice(null, activeBroadcastSinkAudioDevice, false)
+        } else {
+            Log.i(
+                TAG,
+                "Still have other active BIGs for broadcastId $broadcastId, not stopping player",
+            )
+        }
+    }
+
+    private inner class AudioManagerAudioDeviceCallback : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            Log.i(TAG, "onAudioDevicesAdded")
+            if (!isAvailable) {
+                Log.e(TAG, "Callback called when BroadcastSinkService is stopped.")
+                return
+            }
+
+            for (deviceInfo in addedDevices) {
+                if (deviceInfo.type != AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST) {
+                    Log.i(TAG, "Not a TYPE_BLE_CENTRAL_BROADCAST device: ${deviceInfo.type}")
+                    continue
+                }
+
+                val activeDevice = activeBroadcastSinkAudioDevice
+                if (activeDevice == null) {
+                    Log.i(TAG, "Got unexpected device: ${deviceInfo.address}")
+                    continue
+                }
+
+                if (!activeDevice.address.equals(deviceInfo.address, ignoreCase = true)) {
+                    Log.w(
+                        TAG,
+                        "Got device: ${deviceInfo.address}, expected: ${activeDevice.address}",
+                    )
+                    continue
+                }
+
+                audioDeviceInfo = deviceInfo
+
+                player?.let {
+                    Log.w(
+                        TAG,
+                        "Player already exists, stopping and releasing the previous one first.",
+                    )
+                    it.stop()
+                    player = null
+                }
+
+                try {
+                    player = playerFactory(deviceInfo)
+                    Log.i(TAG, "Start playing for remote input")
+                    player?.start()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to create or start HwAudioSource player", e)
+                    player = null
+                }
+            }
+            Log.i(TAG, "onAudioDevicesAdded finish")
+        }
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
+            Log.i(TAG, "onAudioDevicesRemoved")
+            if (!isAvailable) {
+                Log.e(TAG, "Callback called when BroadcastSinkService is stopped.")
+                return
+            }
+
+            for (deviceInfo in removedDevices) {
+                if (deviceInfo.type != AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST) {
+                    Log.i(TAG, "Not a TYPE_BLE_CENTRAL_BROADCAST device: ${deviceInfo.type}")
+                    continue
+                }
+                val info = audioDeviceInfo
+                if (info != null && !info.address.equals(deviceInfo.address, ignoreCase = true)) {
+                    continue
+                }
+                audioDeviceInfo = null
+
+                val activeBroadcasts =
+                    synchronized(stateLock) {
+                        sourceStates
+                            .filter { (_, status) ->
+                                status.bigSyncState == SINK_BIG_STATE_SYNCED ||
+                                    status.bigSyncState == SINK_BIG_STATE_SYNCING
+                            }
+                            .keys
+                            .toList()
+                    }
+                for (broadcastId in activeBroadcasts) {
+                    Log.i(TAG, "Audio device removed. Leaving broadcast $broadcastId")
+                    unsyncSourceStream(broadcastId)
+                }
+            }
+        }
+    }
+
     // Native BroadcastSinkStatusChangedReason mapping
     enum class NativeReason(val value: Int) {
         UNKNOWN(0),
@@ -1537,6 +1740,11 @@ class BroadcastSinkService(
     // Message constants for Handler
     companion object {
         private val TAG = BroadcastSinkService::class.java.simpleName
+
+        // Virtual/Sentinel MAC address used as a workaround to represent the local Broadcast
+        // Sink device as a virtual remote active device for AudioManager routing. This value
+        // is defined locally in the Bluetooth module and does not depend on external HAL configs.
+        private const val BROADCAST_SINK_DEVICE_ADDRESS = "11:11:11:11:11:11"
         private const val BROADCAST_SOURCE_LOST_TIMEOUT_MS: Long = 10000 // 10 seconds
         private const val MAX_ACTIVE_PA_SYNCED_SOURCES = 4
         private const val MAX_PA_SYNC_RETRIES = 3
