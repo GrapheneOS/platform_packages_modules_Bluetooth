@@ -983,9 +983,9 @@ def plot_acl_connection(
         else acl_packets[0].packet.timestamp
     )
     ended_ts = (
-        acl_connection.disconnected.timestamp
+        acl_connection.disconnected.timestamp_us
         if acl_connection.disconnected
-        else acl_packets[-1].packet.timestamp
+        else acl_packets[-1].packet.timestamp_us
     )
     print(f"---- {started_ts} | 0x{acl_connection.connection_handle:04x} ----")
 
