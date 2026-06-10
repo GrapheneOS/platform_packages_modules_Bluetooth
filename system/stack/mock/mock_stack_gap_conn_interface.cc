@@ -20,7 +20,7 @@
 #include "test/common/mock_functions.h"
 
 namespace {
-bluetooth::testing::stack::gap_conn::Mock mock_gap_conn_interface;
+::testing::NiceMock<bluetooth::testing::stack::gap_conn::Mock> mock_gap_conn_interface;
 bluetooth::testing::stack::gap_conn::Interface* interface_ = &mock_gap_conn_interface;
 }  // namespace
 
@@ -48,13 +48,13 @@ const RawAddress* GAP_ConnGetRemoteAddr(uint16_t gap_handle) {
 
   return interface_->GAP_ConnGetRemoteAddr(gap_handle);
 }
-int GAP_GetRxQueueCnt(uint16_t /* handle */, uint32_t* /* p_rx_queue_count */) {
+int GAP_GetRxQueueCnt(uint16_t handle, uint32_t* p_rx_queue_count) {
   inc_func_call_count(__func__);
-  return 0;
+  return interface_->GAP_GetRxQueueCnt(handle, p_rx_queue_count);
 }
-uint16_t GAP_ConnClose(uint16_t /* gap_handle */) {
+uint16_t GAP_ConnClose(uint16_t gap_handle) {
   inc_func_call_count(__func__);
-  return 0;
+  return interface_->GAP_ConnClose(gap_handle);
 }
 uint16_t GAP_ConnGetL2CAPCid(uint16_t /* gap_handle */) {
   inc_func_call_count(__func__);
@@ -64,10 +64,9 @@ uint16_t GAP_ConnGetRemMtuSize(uint16_t /* gap_handle */) {
   inc_func_call_count(__func__);
   return 0;
 }
-uint16_t GAP_ConnReadData(uint16_t /* gap_handle */, uint8_t* /* p_data */, uint16_t /* max_len */,
-                          uint16_t* /* p_len */) {
+uint16_t GAP_ConnReadData(uint16_t gap_handle, uint8_t* p_data, uint16_t max_len, uint16_t* p_len) {
   inc_func_call_count(__func__);
-  return 0;
+  return interface_->GAP_ConnReadData(gap_handle, p_data, max_len, p_len);
 }
 uint16_t GAP_ConnWriteData(uint16_t /* gap_handle */, BT_HDR* /* msg */) {
   inc_func_call_count(__func__);

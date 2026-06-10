@@ -18,13 +18,17 @@
 
 #include <bluetooth/types/string_helpers.h>
 
+#include <algorithm>
 #include <compare>
 #include <iomanip>
 #include <map>
 #include <utility>
 
 #include "bta_gatt_queue.h"
+#include "otp/otp_l2cap_channel.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/btm_sec_api_types.h"
+#include "stack/include/gap_api.h"
 
 namespace bluetooth {
 namespace otp {
@@ -83,11 +87,23 @@ OtpClient::OtpClient(const RawAddress& addr, uint16_t conn_id, const gatt::Servi
     }
   }
   active_clients[{conn_id_, start_handle_}] = this;
+
+  l2cap_channel_ = SharedL2capChannel::GetOrCreate(addr_);
   log::info("{}, OtpClient initialized: start_handle=0x{:04x}, end_handle=0x{:04x}", addr_,
             start_handle_, end_handle_);
 }
 
-OtpClient::~OtpClient() { active_clients.erase({conn_id_, start_handle_}); }
+OtpClient::~OtpClient() {
+  active_clients.erase({conn_id_, start_handle_});
+  if (active_procedure_ == ActiveProcedure::OACP_READ) {
+    log::warn("{}, Force closing L2CAP channel because read was in flight during destruction",
+              addr_);
+    CloseL2cap();
+  }
+  if (l2cap_channel_) {
+    l2cap_channel_->DeregisterClient(this);
+  }
+}
 
 static void OnGattReadStatic(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                              uint8_t* value, void* /*data*/) {
@@ -250,16 +266,18 @@ void OtpClient::OnNotification(uint16_t handle, uint16_t len, const uint8_t* val
     log::debug("{}, Received OACP Indication: Req Opcode=0x{:02x}, Result Code=0x{:02x}", addr_,
                req_op_code, result_code_raw);
     if (req_op_code == kOacpOpcodeRead) {
-      active_procedure_ = ActiveProcedure::NONE;
-      if (auto cb = callbacks_.lock()) {
-        cb->OnObjectRead(addr_,
-                         result_code_raw == static_cast<uint8_t>(OacpResultCode::SUCCESS)
-                                 ? OtsStatus::SUCCESS
-                                 : OtsStatus::READ_FAILED,
-                         {});
+      if (result_code_raw != static_cast<uint8_t>(OacpResultCode::SUCCESS)) {
+        if (active_procedure_ == ActiveProcedure::OACP_READ) {
+          active_procedure_ = ActiveProcedure::NONE;
+          ScheduleL2capInactivityClose();
+        }
+        if (auto cb = callbacks_.lock()) {
+          cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+        }
       }
     } else if (req_op_code == kOacpOpcodeAbort) {
       active_procedure_ = ActiveProcedure::NONE;
+      CloseL2cap();
       if (auto cb = callbacks_.lock()) {
         cb->OnObjectAborted(addr_, result_code_raw == static_cast<uint8_t>(OacpResultCode::SUCCESS)
                                            ? OtsStatus::SUCCESS
@@ -368,6 +386,11 @@ void OtpClient::OnControlPointWriteFailed(tGATT_STATUS status, uint16_t handle, 
              gatt_status_text(status));
   if (handle == oacp_handle_) {
     active_procedure_ = ActiveProcedure::NONE;
+    if (opcode == kOacpOpcodeRead) {
+      ScheduleL2capInactivityClose();
+    } else if (opcode == kOacpOpcodeAbort) {
+      CloseL2cap();
+    }
     if (auto cb = callbacks_.lock()) {
       if (opcode == kOacpOpcodeRead) {
         cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
@@ -461,7 +484,8 @@ void OtpClient::SelectObjectById(uint64_t object_id) {
 
 void OtpClient::ReadObject(uint32_t offset, uint32_t length) {
   if (active_procedure_ != ActiveProcedure::NONE) {
-    log::warn("{}, Procedure already in progress. Rejecting concurrent ReadObject request.", addr_);
+    log::warn("{}, Procedure already in flight ({}). Rejecting concurrent ReadObject request.",
+              addr_, ProcedureToString(active_procedure_));
     if (auto cb = callbacks_.lock()) {
       cb->OnObjectRead(addr_, OtsStatus::BUSY, {});
     }
@@ -490,12 +514,17 @@ void OtpClient::ReadObject(uint32_t offset, uint32_t length) {
     return;
   }
   active_procedure_ = ActiveProcedure::OACP_READ;
-  std::vector<uint8_t> value(kOacpReadLen);
-  uint8_t* p = value.data();
-  UINT8_TO_STREAM(p, kOacpOpcodeRead);
-  UINT32_TO_STREAM(p, offset);
-  UINT32_TO_STREAM(p, length);
-  WriteOacp(value);
+  expected_rx_size_ = length;
+  read_offset_ = offset;
+  rx_buffer_.clear();
+
+  if (!l2cap_channel_->Connect(this)) {
+    active_procedure_ = ActiveProcedure::NONE;
+    if (auto cb = callbacks_.lock()) {
+      cb->OnObjectRead(addr_, OtsStatus::BUSY, {});
+    }
+    return;
+  }
 }
 
 void OtpClient::AbortObject() {
@@ -601,6 +630,109 @@ void OtpClient::DebugDump(std::stringstream& stream) const {
          << "\n";
   stream << "        Current Size: " << metadata_.current_size << "\n";
   stream << "        Allocated Size: " << metadata_.allocated_size << "\n";
+}
+
+void OtpClient::CloseL2cap() {
+  if (l2cap_channel_) {
+    l2cap_channel_->Close();
+  }
+}
+
+void OtpClient::ScheduleL2capInactivityClose() {
+  if (l2cap_channel_) {
+    l2cap_channel_->ScheduleInactivityClose();
+  }
+}
+
+void OtpClient::OnL2capConnected() {
+  if (active_procedure_ != ActiveProcedure::OACP_READ) {
+    log::warn("{}, L2CAP CoC connected, but active procedure is not OACP_READ ({})", addr_,
+              ProcedureToString(active_procedure_));
+    ScheduleL2capInactivityClose();
+    return;
+  }
+
+  log::info("{}, L2CAP CoC connected, sending OACP Read command", addr_);
+  std::vector<uint8_t> value(kOacpReadLen);
+  uint8_t* p = value.data();
+  UINT8_TO_STREAM(p, kOacpOpcodeRead);
+  UINT32_TO_STREAM(p, read_offset_);
+  UINT32_TO_STREAM(p, expected_rx_size_);
+  WriteOacp(value);
+}
+
+void OtpClient::OnL2capDisconnected() {
+  if (active_procedure_ == ActiveProcedure::OACP_READ) {
+    active_procedure_ = ActiveProcedure::NONE;
+    log::error("{}, Connection closed before full object was read", addr_);
+    if (auto cb = callbacks_.lock()) {
+      cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+    }
+  }
+}
+
+void OtpClient::OnL2capConnectFailed() {
+  active_procedure_ = ActiveProcedure::NONE;
+  if (auto cb = callbacks_.lock()) {
+    cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+  }
+}
+
+void OtpClient::OnL2capDataAvailable(uint16_t gap_handle) {
+  uint32_t bytes_to_read = 0;
+  GAP_GetRxQueueCnt(gap_handle, &bytes_to_read);
+  if (bytes_to_read == 0) {
+    return;
+  }
+
+  if (active_procedure_ != ActiveProcedure::OACP_READ) {
+    log::warn("{}, Received L2CAP data while not reading, force closing channel", addr_);
+    CloseL2cap();
+    return;
+  }
+
+  uint32_t current_size = rx_buffer_.size();
+  uint32_t remaining = expected_rx_size_ - current_size;
+  bool extra_data = bytes_to_read > remaining;
+  uint32_t to_read = std::min(bytes_to_read, remaining);
+
+  while (to_read > 0) {
+    uint16_t chunk_size = static_cast<uint16_t>(std::min<uint32_t>(to_read, 0xFFFF));
+    std::vector<uint8_t> temp_buf(chunk_size);
+    uint16_t bytes_read = 0;
+    uint16_t result = GAP_ConnReadData(gap_handle, temp_buf.data(), chunk_size, &bytes_read);
+
+    if (result != BT_PASS) {
+      log::error("{}, GAP_ConnReadData failed with result 0x{:04x}", addr_, result);
+      active_procedure_ = ActiveProcedure::NONE;
+      CloseL2cap();
+      if (auto cb = callbacks_.lock()) {
+        cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+      }
+      return;
+    }
+
+    rx_buffer_.insert(rx_buffer_.end(), temp_buf.begin(), temp_buf.begin() + bytes_read);
+    to_read -= bytes_read;
+
+    if (bytes_read == 0) {
+      break;
+    }
+  }
+
+  if (rx_buffer_.size() >= expected_rx_size_) {
+    log::info("{}, Completed reading OTS object of size {}", addr_, expected_rx_size_);
+    active_procedure_ = ActiveProcedure::NONE;
+    if (extra_data) {
+      log::warn("{}, Server sent more data than expected, force closing L2CAP channel", addr_);
+      CloseL2cap();
+    } else {
+      ScheduleL2capInactivityClose();
+    }
+    if (auto cb = callbacks_.lock()) {
+      cb->OnObjectRead(addr_, OtsStatus::SUCCESS, rx_buffer_);
+    }
+  }
 }
 
 }  // namespace otp

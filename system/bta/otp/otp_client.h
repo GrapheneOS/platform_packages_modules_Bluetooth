@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "bta/include/bta_gatt_api.h"
+#include "otp/otp_l2cap_channel.h"
 #include "otp/otp_types.h"
 #include "stack/include/gatt_api.h"
 
@@ -44,7 +45,7 @@ public:
   virtual void OnObjectAborted(const RawAddress& address, OtsStatus status) = 0;
 };
 
-class OtpClient {
+class OtpClient : public OtpL2capClientInterface {
 public:
   OtpClient(const RawAddress& addr, uint16_t conn_id, const gatt::Service& service,
             std::weak_ptr<OtpClientCallbacks> callbacks);
@@ -157,6 +158,21 @@ private:
   void NotifyObjectSelected(OtsStatus status);
   void ConfigureNotifications(AppId app_id, uint16_t handle, uint16_t ccc_handle,
                               uint16_t cccd_value, bool subscribe);
+
+  // L2CAP CoC members
+  std::shared_ptr<SharedL2capChannel> l2cap_channel_;
+  std::vector<uint8_t> rx_buffer_;
+  uint32_t expected_rx_size_ = 0;
+  uint32_t read_offset_ = 0;
+
+  void CloseL2cap();
+  void ScheduleL2capInactivityClose();
+
+  // OtpL2capClientInterface overrides
+  void OnL2capConnected() override;
+  void OnL2capDisconnected() override;
+  void OnL2capConnectFailed() override;
+  void OnL2capDataAvailable(uint16_t gap_handle) override;
 
   std::weak_ptr<OtpClientCallbacks> callbacks_;
 };

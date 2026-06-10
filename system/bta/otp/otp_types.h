@@ -36,6 +36,7 @@ struct ObjectMetadata {
 // Service UUID for the Object Transfer Service
 static constexpr bluetooth::Uuid kObjectTransferServiceUuid = bluetooth::Uuid::From16Bit(0x1825);
 static constexpr bluetooth::Uuid kClientCharConfigUuid = bluetooth::Uuid::From16Bit(0x2902);
+static constexpr uint16_t kOtsL2capPsm = 0x0025;
 
 // Object Transfer Service Characteristics
 static constexpr bluetooth::Uuid kOtsFeatureUuid = bluetooth::Uuid::From16Bit(0x2ABD);

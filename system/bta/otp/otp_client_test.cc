@@ -25,7 +25,9 @@
 #include "bta/mock/bta_gatt_api_mock.h"
 #include "gatt/database_builder.h"
 #include "otp/otp_types.h"
+#include "stack/mock/mock_stack_gap_conn_interface.h"
 #include "test/common/bta_gatt_queue_mock.h"
+#include "test/common/mock_functions.h"
 
 using namespace bluetooth;
 using namespace bluetooth::otp;
@@ -65,9 +67,11 @@ public:
   void SetUp() override {
     gatt::SetMockBtaGattInterface(&gatt_client_interface_);
     gatt::SetMockBtaGattQueue(&gatt_queue_mock_);
+    bluetooth::testing::stack::gap_conn::set_interface(&gap_conn_mock_);
   }
 
   void TearDown() override {
+    bluetooth::testing::stack::gap_conn::reset_interface();
     gatt::SetMockBtaGattQueue(nullptr);
     gatt::SetMockBtaGattInterface(nullptr);
   }
@@ -127,6 +131,7 @@ protected:
 
   NiceMock<gatt::MockBtaGattInterface> gatt_client_interface_;
   NiceMock<gatt::MockBtaGattQueue> gatt_queue_mock_;
+  NiceMock<bluetooth::testing::stack::gap_conn::Mock> gap_conn_mock_;
   std::shared_ptr<DummyOtpCallbacks> otp_callbacks_ = std::make_shared<DummyOtpCallbacks>();
 };
 
@@ -163,9 +168,21 @@ TEST_F(OtpClientTest, otp_client_methods) {
           0x00,
           0x00  // length = 512 (0x200)
   };
+  tGAP_CONN_CALLBACK* gap_cb = nullptr;
+  EXPECT_CALL(gap_conn_mock_, GAP_ConnOpen(_, _, _, _, _, _, _, _, _, _))
+          .WillOnce(Invoke([&gap_cb](const char*, bool, const RawAddress*, uint16_t, uint16_t,
+                                     const tL2CAP_CFG_INFO&, tL2CAP_ERTM_INFO*, uint16_t,
+                                     tGAP_CONN_CALLBACK* cb, tBT_TRANSPORT) {
+            gap_cb = cb;
+            return 1;
+          }));
   EXPECT_CALL(gatt_queue_mock_,
               WriteCharacteristic(kTestConnId, kOtsOacpHandle, expected_read, GATT_WRITE, _, _));
   otp_client.ReadObject(offset, length);
+
+  ASSERT_NE(gap_cb, nullptr);
+  // Trigger L2CAP connection event manually to start transmission
+  gap_cb(1, GAP_EVT_CONN_OPENED, nullptr);
 
   // Test AbortObject (OACP Abort opcode 0x07)
   std::vector<uint8_t> expected_abort = {kOacpOpcodeAbort};
@@ -508,7 +525,18 @@ TEST_F(OtpClientTest, otp_client_write_failures) {
                                   prop_val);
 
   // Trigger writes
+  tGAP_CONN_CALLBACK* gap_cb = nullptr;
+  EXPECT_CALL(gap_conn_mock_, GAP_ConnOpen(_, _, _, _, _, _, _, _, _, _))
+          .WillOnce(Invoke([&gap_cb](const char*, bool, const RawAddress*, uint16_t, uint16_t,
+                                     const tL2CAP_CFG_INFO&, tL2CAP_ERTM_INFO*, uint16_t,
+                                     tGAP_CONN_CALLBACK* cb, tBT_TRANSPORT) {
+            gap_cb = cb;
+            return 1;
+          }));
   otp_client.ReadObject(0, 100);
+  ASSERT_NE(gap_cb, nullptr);
+  // Trigger L2CAP connection event manually to start transmission
+  gap_cb(1, GAP_EVT_CONN_OPENED, nullptr);
   ASSERT_NE(oacp_cb, nullptr);
 
   // Verify that an OACP write error triggers OnObjectRead callback
@@ -724,4 +752,130 @@ TEST_F(OtpClientTest, set_no_filter_clears_all_instances) {
                                                     GATT_WRITE_NO_RSP, nullptr, nullptr));
 
   otp_client.SetNoFilter();
+}
+
+TEST_F(OtpClientTest, concurrent_read_busy_rejection) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  uint8_t read_supported_features_val[] = {0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsFeaturesHandle,
+                                  sizeof(read_supported_features_val), read_supported_features_val);
+
+  uint8_t prop_val[] = {0x04, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(prop_val),
+                                  prop_val);
+
+  // 1. Initiate first read (transitions active_procedure_ to ActiveProcedure::OACP_READ)
+  otp_client.ReadObject(0, 100);
+
+  // 2. Attempt concurrent read while first read is active
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::BUSY, _));
+  otp_client.ReadObject(100, 200);
+}
+
+TEST_F(OtpClientTest, cross_operation_busy_rejection) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  uint8_t features_val[] = {0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
+                                  features_val);
+
+  uint8_t prop_val[] = {0x04, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(prop_val),
+                                  prop_val);
+
+  // 1. Initiate first read (transitions active_procedure_ to ActiveProcedure::OACP_READ)
+  otp_client.ReadObject(0, 100);
+
+  // 2. Attempt concurrent selection while read is active
+  EXPECT_CALL(*mock_callbacks, OnObjectSelected(kTestAddress, OtsStatus::BUSY, _));
+  otp_client.SelectFirstObject();
+}
+
+TEST_F(OtpClientTest, corrupted_notification_length_ignored) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  otp_client.InitializeState();
+
+  // Send short OACP indication (length 2 < 3)
+  uint8_t short_oacp[] = {kOacpOpcodeResponseCode, kOacpOpcodeRead};
+  otp_client.OnNotification(kOtsOacpHandle, sizeof(short_oacp), short_oacp, true);
+
+  // Send short OLCP indication (length 2 < 3)
+  uint8_t short_olcp[] = {kOlcpOpcodeResponseCode, kOlcpOpcodeFirst};
+  otp_client.OnNotification(kOtsOlcpHandle, sizeof(short_olcp), short_olcp, true);
+}
+
+TEST_F(OtpClientTest, otp_client_read_large_object_prevents_truncation) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  otp_client.InitializeState();
+  uint8_t read_supported_features_val[] = {0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsFeaturesHandle,
+                                  sizeof(read_supported_features_val), read_supported_features_val);
+
+  uint8_t prop_val[] = {0x04, 0x00, 0x00, 0x00};
+  otp_client.SelectFirstObject();
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(prop_val),
+                                  prop_val);
+
+  // Initiate a large read (transitions active_procedure_ to ActiveProcedure::OACP_READ)
+  uint32_t large_size = 70000;
+  tGAP_CONN_CALLBACK* gap_cb = nullptr;
+  EXPECT_CALL(gap_conn_mock_, GAP_ConnOpen(_, _, _, _, _, _, _, _, _, _))
+          .WillOnce(Invoke([&gap_cb](const char*, bool, const RawAddress*, uint16_t, uint16_t,
+                                     const tL2CAP_CFG_INFO&, tL2CAP_ERTM_INFO*, uint16_t,
+                                     tGAP_CONN_CALLBACK* cb, tBT_TRANSPORT) {
+            gap_cb = cb;
+            return 1;
+          }));
+
+  otp_client.ReadObject(0, large_size);
+
+  ASSERT_NE(gap_cb, nullptr);
+  gap_cb(1, GAP_EVT_CONN_OPENED, nullptr);
+
+  // Trigger OnL2capDataAvailable.
+  // First read: bytes_to_read = 70000, remaining = 70000.
+  // It should limit to_read to 0xFFFF (65535).
+  // Mock GAP_GetRxQueueCnt to return 70000 bytes available in the L2CAP queue.
+  EXPECT_CALL(gap_conn_mock_, GAP_GetRxQueueCnt(1, _))
+          .WillOnce(Invoke([](uint16_t, uint32_t* p_cnt) {
+            *p_cnt = 70000;
+            return BT_PASS;
+          }));
+
+  // Expect GAP_ConnReadData to be called with max_len = 65535 (0xFFFF) - preventing truncation.
+  // We simulate reading 65535 bytes.
+  EXPECT_CALL(gap_conn_mock_, GAP_ConnReadData(1, _, 65535, _))
+          .WillOnce(Invoke([](uint16_t, uint8_t*, uint16_t max_len, uint16_t* p_len) {
+            *p_len = max_len;
+            return BT_PASS;
+          }));
+
+  // Expect GAP_ConnReadData to be called with max_len = 4465 in the same loop execution.
+  // We simulate reading the remaining 4465 bytes.
+  EXPECT_CALL(gap_conn_mock_, GAP_ConnReadData(1, _, 4465, _))
+          .WillOnce(Invoke([](uint16_t, uint8_t*, uint16_t max_len, uint16_t* p_len) {
+            *p_len = max_len;
+            return BT_PASS;
+          }));
+
+  // The read completes, so mock_callbacks->OnObjectRead should be triggered with SUCCESS
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::SUCCESS, _));
+
+  auto l2cap_client = static_cast<OtpL2capClientInterface*>(&otp_client);
+  l2cap_client->OnL2capDataAvailable(1);
 }

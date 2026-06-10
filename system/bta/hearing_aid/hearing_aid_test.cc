@@ -447,7 +447,7 @@ protected:
   std::map<uint16_t, std::list<gatt::Service>> services_map;
   std::map<uint16_t, uint8_t> device_capabilities_;
   bluetooth::testing::stack::l2cap::Mock mock_stack_l2cap_interface_;
-  bluetooth::testing::stack::gap_conn::Mock mock_stack_gap_conn_interface_;
+  NiceMock<bluetooth::testing::stack::gap_conn::Mock> mock_stack_gap_conn_interface_;
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
   tGAP_CONN_CALLBACK* gap_conn_cb;
   uint16_t req_int;
