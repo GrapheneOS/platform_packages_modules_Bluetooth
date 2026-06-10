@@ -56,7 +56,7 @@ static void bta_dm_pm_timer_cback(void* data);
 static void bta_dm_pm_btm_cback(const RawAddress& bd_addr, tBTM_PM_STATUS status, uint16_t value,
                                 tHCI_STATUS hci_status);
 static void bta_dm_pm_sniff(BtaDmLink* p_link, uint8_t index);
-static void bta_dm_sniff_cback(uint8_t id, uint8_t app_id, const RawAddress& peer_addr);
+void bta_dm_sniff_cback(uint8_t id, uint8_t app_id, const RawAddress& peer_addr);
 static int bta_dm_get_sco_index();
 static void bta_dm_pm_stop_timer_by_index(tBTA_PM_TIMER* p_timer, uint8_t timer_idx);
 
@@ -201,7 +201,7 @@ static void bta_dm_pm_stop_timer(const RawAddress& peer_addr) {
  * Returns          index of the power mode delay timer
  *
  ******************************************************************************/
-static uint8_t bta_pm_action_to_timer_idx(uint8_t pm_action) {
+uint8_t bta_pm_action_to_timer_idx(uint8_t pm_action) {
   if (pm_action == BTA_DM_PM_SUSPEND) {
     return BTA_DM_PM_SUSPEND_TIMER_IDX;
   } else if ((pm_action & BTA_DM_PM_SNIFF) == BTA_DM_PM_SNIFF) {
@@ -279,8 +279,8 @@ static void bta_dm_pm_stop_timer_by_srvc_id(const RawAddress& peer_addr, uint8_t
  * Returns          void
  *
  ******************************************************************************/
-static void bta_dm_pm_start_timer(tBTA_PM_TIMER* p_timer, uint8_t timer_idx, uint64_t timeout_ms,
-                                  uint8_t srvc_id, uint8_t pm_action) {
+void bta_dm_pm_start_timer(tBTA_PM_TIMER* p_timer, uint8_t timer_idx, uint64_t timeout_ms,
+                           uint8_t srvc_id, uint8_t pm_action) {
   std::unique_lock<std::recursive_mutex> schedule_lock(pm_timer_schedule_mutex);
   std::unique_lock<std::recursive_mutex> state_lock(pm_timer_state_mutex);
   p_timer->in_use = true;
@@ -347,7 +347,7 @@ static void bta_dm_pm_stop_timer_by_index(tBTA_PM_TIMER* p_timer, uint8_t timer_
  * Returns          void
  *
  ******************************************************************************/
-static void bta_dm_sniff_cback(uint8_t id, uint8_t app_id, const RawAddress& peer_addr) {
+void bta_dm_sniff_cback(uint8_t id, uint8_t app_id, const RawAddress& peer_addr) {
   int i = 0, j = 0;
   uint64_t timeout_ms = 0;
 
