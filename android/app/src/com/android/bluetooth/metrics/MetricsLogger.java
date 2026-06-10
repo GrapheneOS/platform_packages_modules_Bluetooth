@@ -66,6 +66,8 @@ import com.android.bluetooth.BtRestrictedStatsLog;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
+import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.R;
 import com.android.bluetooth.le_audio.LeAudioConstants;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -76,6 +78,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -157,69 +160,113 @@ public class MetricsLogger {
     }
 
     public boolean initBloomFilter(String path) {
-        try {
-            File file = new File(path);
-            if (!file.exists()) {
-                Log.w(TAG, "MetricsLogger is creating a new Bloomfilter file");
-                DeviceBloomfilterGenerator.generateDefaultBloomfilter(path);
-            }
-
-            FileInputStream in = new FileInputStream(new File(path));
-            mBloomFilter = BloomFilter.readFrom(in, Funnels.byteArrayFunnel());
-            mBloomFilterInitialized = true;
-        } catch (IOException e1) {
-            Log.w(TAG, "MetricsLogger can't read the BloomFilter file.");
-            byte[] bloomfilterData =
-                    DeviceBloomfilterGenerator.hexStringToByteArray(
-                            DeviceBloomfilterGenerator.BLOOM_FILTER_DEFAULT);
-            try {
-                mBloomFilter =
-                        BloomFilter.readFrom(
-                                new ByteArrayInputStream(bloomfilterData),
-                                Funnels.byteArrayFunnel());
+        if (Flags.metricsRawBloomfilter()) {
+            try (InputStream inputStream =
+                    DeviceBloomfilterGenerator.getBloomfilterInputStream(
+                            mAdapterService, R.raw.default_bloomfilter)) {
+                if (inputStream == null) {
+                    Log.w(TAG, "The default bloomfilter can't be read: input stream is null.");
+                    return false;
+                }
+                mBloomFilter = BloomFilter.readFrom(inputStream, Funnels.byteArrayFunnel());
                 mBloomFilterInitialized = true;
-                Log.i(TAG, "The default bloomfilter is used");
+                Log.i(TAG, "The default bloomfilter is used from raw resource");
                 return true;
-            } catch (IOException e2) {
-                Log.w(TAG, "The default bloomfilter can't be used.");
+            } catch (IOException e) {
+                Log.w(TAG, "The default bloomfilter can't be used.", e);
+                return false;
             }
-            return false;
+        } else {
+            try {
+                File file = new File(path);
+                if (!file.exists()) {
+                    Log.w(TAG, "MetricsLogger is creating a new Bloomfilter file");
+                    DeviceBloomfilterGenerator.generateDefaultBloomfilter(path);
+                }
+
+                FileInputStream in = new FileInputStream(new File(path));
+                mBloomFilter = BloomFilter.readFrom(in, Funnels.byteArrayFunnel());
+                mBloomFilterInitialized = true;
+                Log.i(TAG, "Loaded BloomFilter from " + path + ", size=" + file.length());
+            } catch (IOException e1) {
+                Log.w(TAG, "MetricsLogger can't read the BloomFilter file.");
+                byte[] bloomfilterData =
+                        DeviceBloomfilterGenerator.hexStringToByteArray(
+                                DeviceBloomfilterGenerator.BLOOM_FILTER_DEFAULT);
+                try {
+                    mBloomFilter =
+                            BloomFilter.readFrom(
+                                    new ByteArrayInputStream(bloomfilterData),
+                                    Funnels.byteArrayFunnel());
+                    mBloomFilterInitialized = true;
+                    Log.i(TAG, "The default bloomfilter is used");
+                    return true;
+                } catch (IOException e2) {
+                    Log.w(TAG, "The default bloomfilter can't be used.");
+                }
+                return false;
+            }
+            return true;
         }
-        return true;
     }
 
     /** Initialize medical device bloom filter */
     public boolean initMedicalDeviceBloomFilter(String path) {
-        try {
-            File medicalDeviceFile = new File(path);
-            if (!medicalDeviceFile.exists()) {
-                Log.w(TAG, "MetricsLogger is creating a new medical device Bloomfilter file");
-                MedicalDeviceBloomfilterGenerator.generateDefaultBloomfilter(path);
-            }
-
-            FileInputStream inputStream = new FileInputStream(new File(path));
-            mMedicalDeviceBloomFilter =
-                    BloomFilter.readFrom(inputStream, Funnels.byteArrayFunnel());
-            mMedicalDeviceBloomFilterInitialized = true;
-        } catch (IOException e1) {
-            Log.w(TAG, "MetricsLogger can't read the medical device BloomFilter file.");
-            byte[] bloomfilterData =
-                    MedicalDeviceBloomfilterGenerator.hexStringToByteArray(
-                            MedicalDeviceBloomfilterGenerator.BLOOM_FILTER_DEFAULT);
-            try {
+        if (Flags.metricsRawBloomfilter()) {
+            try (InputStream inputStream =
+                    DeviceBloomfilterGenerator.getBloomfilterInputStream(
+                            mAdapterService, R.raw.medical_default_bloomfilter)) {
+                if (inputStream == null) {
+                    Log.w(TAG, "The medical device bloomfilter can't be read: input stream is null.");
+                    return false;
+                }
                 mMedicalDeviceBloomFilter =
-                        BloomFilter.readFrom(
-                                new ByteArrayInputStream(bloomfilterData),
-                                Funnels.byteArrayFunnel());
+                        BloomFilter.readFrom(inputStream, Funnels.byteArrayFunnel());
                 mMedicalDeviceBloomFilterInitialized = true;
-                Log.i(TAG, "The medical device bloomfilter is used");
+                Log.i(TAG, "The medical device bloomfilter is used from raw resource");
                 return true;
-            } catch (IOException e2) {
-                Log.w(TAG, "The medical device bloomfilter can't be used.");
+            } catch (IOException e) {
+                Log.w(TAG, "The medical device bloomfilter can't be used.", e);
+                return false;
             }
-            return false;
+        } else {
+            try {
+                File medicalDeviceFile = new File(path);
+                if (!medicalDeviceFile.exists()) {
+                    Log.w(TAG, "MetricsLogger is creating a new medical device Bloomfilter file");
+                    MedicalDeviceBloomfilterGenerator.generateDefaultBloomfilter(path);
+                }
+
+                FileInputStream inputStream = new FileInputStream(new File(path));
+                mMedicalDeviceBloomFilter =
+                        BloomFilter.readFrom(inputStream, Funnels.byteArrayFunnel());
+                mMedicalDeviceBloomFilterInitialized = true;
+                Log.i(
+                        TAG,
+                        "Loaded MedicalDeviceBloomFilter from "
+                                + path
+                                + ", size="
+                                + medicalDeviceFile.length());
+            } catch (IOException e1) {
+                Log.w(TAG, "MetricsLogger can't read the medical device BloomFilter file.");
+                byte[] bloomfilterData =
+                        MedicalDeviceBloomfilterGenerator.hexStringToByteArray(
+                                MedicalDeviceBloomfilterGenerator.BLOOM_FILTER_DEFAULT);
+                try {
+                    mMedicalDeviceBloomFilter =
+                            BloomFilter.readFrom(
+                                    new ByteArrayInputStream(bloomfilterData),
+                                    Funnels.byteArrayFunnel());
+                    mMedicalDeviceBloomFilterInitialized = true;
+                    Log.i(TAG, "The medical device bloomfilter is used");
+                    return true;
+                } catch (IOException e2) {
+                    Log.w(TAG, "The medical device bloomfilter can't be used.");
+                }
+                return false;
+            }
+            return true;
         }
-        return true;
     }
 
     protected void setBloomfilter(BloomFilter bloomfilter) {
