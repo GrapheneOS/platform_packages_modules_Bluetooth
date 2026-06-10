@@ -177,6 +177,8 @@ void btm_sec_add_ble_device(const RawAddress& bd_addr, tBT_DEVICE_TYPE dev_type,
  *                  key_type         - LE SMP key type.
  *                  key              - LE key value
  *
+ * Returns          void
+ *
  ******************************************************************************/
 void btm_sec_add_ble_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
                          const tBTM_LE_KEY_VALUE& key) {
@@ -208,7 +210,7 @@ void btm_sec_add_ble_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
  *                                             or BTM_BLE_KEY_TYPE_COUNTER.
  *                  p_key: pointer to the key.
  *
- * Returns          non2.
+ * Returns          void
  *
  ******************************************************************************/
 void btm_ble_load_local_keys(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key) {
@@ -253,7 +255,7 @@ const Octet16& btm_get_device_dhk() { return BtmSecurity::Get().devcb_.id_keys.d
  *                            Otherwise, BTM_REPEATED_ATTEMPTS if too many
  *                            attempts.
  *
- * Returns          None
+ * Returns          void
  *
  ******************************************************************************/
 void btm_security_grant(const RawAddress& bd_addr, tBTM_STATUS res) {
@@ -278,6 +280,8 @@ void btm_security_grant(const RawAddress& bd_addr, tBTM_STATUS res) {
  *                  res     - result of the operation tBTM_STATUS::BTM_SUCCESS if success
  *                  key_len - length in bytes of the Passkey
  *                  p_passkey    - pointer to array with the passkey
+ *
+ * Returns          void
  *
  ******************************************************************************/
 void btm_ble_passkey_reply(const RawAddress& bd_addr, tBTM_STATUS res, uint32_t passkey) {
@@ -308,6 +312,8 @@ void btm_ble_passkey_reply(const RawAddress& bd_addr, tBTM_STATUS res, uint32_t 
  * Parameters:      bd_addr      - Address of the device with which numeric
  *                                 comparison was requested
  *                  res          - comparison result tBTM_STATUS::BTM_SUCCESS if success
+ *
+ * Returns          void
  *
  ******************************************************************************/
 void btm_ble_confirm_reply(const RawAddress& bd_addr, tBTM_STATUS res) {
@@ -342,6 +348,8 @@ void btm_ble_confirm_reply(const RawAddress& bd_addr, tBTM_STATUS res) {
  *                                Might be "Simple Pairing Randomizer", or
  *                                "Security Manager TK Value".
  *
+ * Returns          void
+ *
  ******************************************************************************/
 void btm_ble_oob_data_reply(const RawAddress& bd_addr, tBTM_STATUS res, uint8_t len,
                             uint8_t* p_data) {
@@ -371,6 +379,8 @@ void btm_ble_oob_data_reply(const RawAddress& bd_addr, tBTM_STATUS res, uint8_t 
  * Parameters:      bd_addr     - Address of the peer device
  *                  p_c         - pointer to Confirmation.
  *                  p_r         - pointer to Randomizer
+ *
+ * Returns          void
  *
  ******************************************************************************/
 void btm_ble_secure_connection_oob_data_reply(const RawAddress& bd_addr, uint8_t* p_c,
@@ -486,7 +496,7 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool outgoing, const RawAd
  *                  p_callback : Pointer to the callback function.
  *                  p_ref_data : Pointer to be returned along with the callback.
  *
- * Returns          Returns  - tBTM_STATUS
+ * Returns          tBTM_STATUS
  *
  ******************************************************************************/
 tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
@@ -565,8 +575,9 @@ tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, boo
  *
  * Function         increment_sign_counter
  *
- * Description      This method is to increment the (local or peer) sign counter
- * Returns         None
+ * Description      This method is to increment the (local or peer) sign counter.
+ *
+ * Returns          void
  *
  ******************************************************************************/
 void BtmSecurityRecord::increment_sign_counter(bool local) {
@@ -610,6 +621,7 @@ bool btm_ble_get_enc_key_type(const RawAddress& bd_addr, uint8_t* p_key_types) {
  * Description      This function is called to read the local DIV
  *
  * Returns          TRUE - if a valid DIV is available
+ *
  ******************************************************************************/
 bool btm_get_local_div(const RawAddress& bd_addr, uint16_t* p_div) {
   const BtmDevice* p_device;
@@ -808,7 +820,7 @@ uint8_t btm_ble_read_sec_key_size(const RawAddress& bd_addr) {
  *
  * Description      Check BLE link security level match.
  *
- * Returns          true: check is OK and the *p_sec_req_act contain the action
+ * Returns          tBTM_BLE_SEC_REQ_ACT
  *
  ******************************************************************************/
 tBTM_BLE_SEC_REQ_ACT btm_ble_link_sec_check(const RawAddress& bd_addr, tBTM_LE_AUTH_REQ auth_req) {
@@ -864,8 +876,7 @@ tBTM_BLE_SEC_REQ_ACT btm_ble_link_sec_check(const RawAddress& bd_addr, tBTM_LE_A
  *                  Typically only needed for connections that first want to
  *                  bring up unencrypted links, then later encrypt them.
  *
- * Returns          void
- *                  the local device ER is copied into er
+ * Returns          tBTM_STATUS
  *
  ******************************************************************************/
 tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT sec_act,
