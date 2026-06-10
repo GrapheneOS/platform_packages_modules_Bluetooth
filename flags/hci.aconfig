@@ -12,9 +12,9 @@ flag {
 }
 
 flag {
-    name: "hci_le_read_all_supported_features"
+    name: "hci_le_read_all_local_and_remote_supported_features_command"
     namespace: "bluetooth"
-    description: "LE Read All Supported Features command support"
+    description: "LE Read All Local and Remote Supported Features command support"
     bug: "517929277"
     metadata {
         purpose: PURPOSE_BUGFIX
