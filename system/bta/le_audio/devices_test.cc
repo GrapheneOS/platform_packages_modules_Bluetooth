@@ -3085,7 +3085,7 @@ TEST_F(LeAudioDeviceSubrateTest, onSubrateChangedSuccess) {
   ASSERT_EQ(device_->GetSubrateState(), SubrateState::ENABLED);
 }
 
-TEST(LeAudioDeviceGroupTest, test_RemoveCisFromStreamIfNeeded_Normal) {
+TEST_F(LeAudioDeviceGroupTest, test_RemoveCisFromStreamIfNeeded_Normal) {
   LeAudioDeviceGroup* group = new LeAudioDeviceGroup(1);
   auto device = std::make_shared<LeAudioDevice>(RawAddress::kAny, DeviceConnectState::CONNECTED);
 
@@ -3118,7 +3118,7 @@ TEST(LeAudioDeviceGroupTest, test_RemoveCisFromStreamIfNeeded_Normal) {
   delete group;
 }
 
-TEST(LeAudioDeviceGroupTest, test_CleanupFlow_ResetsAllocation) {
+TEST_F(LeAudioDeviceGroupTest, test_CleanupFlow_ResetsAllocation) {
   LeAudioDeviceGroup* group = new LeAudioDeviceGroup(1);
   auto device = std::make_shared<LeAudioDevice>(RawAddress::kAny, DeviceConnectState::CONNECTED);
   group->AddNode(device);
@@ -3147,7 +3147,7 @@ TEST(LeAudioDeviceGroupTest, test_CleanupFlow_ResetsAllocation) {
   delete group;
 }
 
-TEST(LeAudioDeviceGroupTest, test_TWS_OneEarbudDisconnects) {
+TEST_F(LeAudioDeviceGroupTest, test_TWS_OneEarbudDisconnects) {
   LeAudioDeviceGroup* group = new LeAudioDeviceGroup(1);
   auto device_left =
           std::make_shared<LeAudioDevice>(GetTestAddress(0), DeviceConnectState::CONNECTED);
@@ -3192,7 +3192,7 @@ TEST(LeAudioDeviceGroupTest, test_TWS_OneEarbudDisconnects) {
   delete group;
 }
 
-TEST(LeAudioDeviceGroupTest, test_TWS_TimeoutAndReconnectSingle) {
+TEST_F(LeAudioDeviceGroupTest, test_TWS_TimeoutAndReconnectSingle) {
   LeAudioDeviceGroup* group = new LeAudioDeviceGroup(1);
   auto device_left =
           std::make_shared<LeAudioDevice>(GetTestAddress(0), DeviceConnectState::CONNECTED);
