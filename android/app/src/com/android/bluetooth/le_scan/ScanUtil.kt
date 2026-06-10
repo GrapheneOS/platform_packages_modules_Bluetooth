@@ -640,22 +640,6 @@ value class Type(val value: Int) {
         }
 }
 
-@Suppress("ArrayInDataClass")
-data class DeferredScanResult(
-    val eventType: Int,
-    val addressType: Int,
-    val address: String,
-    val primaryPhy: Int,
-    val secondaryPhy: Int,
-    val advertisingSid: Int,
-    val txPower: Int,
-    val rssi: Int,
-    val periodicAdvInt: Int,
-    val advData: ByteArray,
-    val originalAddress: String,
-    val timestampMs: Long,
-)
-
 object ScanTestUtil {
     /** Example raw beacons captured from a Blue Charm BC011 */
     private val TEST_MODE_BEACONS =

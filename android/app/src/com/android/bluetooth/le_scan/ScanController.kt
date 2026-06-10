@@ -102,7 +102,7 @@ constructor(
 
     private val filterIndexToMsftAdvMonitorMap = mutableMapOf<Int, Int>()
 
-    private val deferredScanResults = mutableMapOf<String, DeferredScanResult>()
+    private val deferredScanResults = mutableMapOf<String, RawScanResult>()
 
     private val testModeLock = Any()
 
@@ -308,13 +308,30 @@ constructor(
         // Aggregate skipped clients to reduce log spam
         val validator = ScanResultValidator()
 
+        val rawResult =
+            RawScanResult(
+                eventType,
+                addressType,
+                address,
+                primaryPhy,
+                secondaryPhy,
+                advertisingSid,
+                txPower,
+                rssi,
+                periodicAdvInt,
+                advData,
+                mutableOriginalAddress,
+                timeProvider.elapsedRealtime(),
+                isDeferred = isDeferredResult,
+            )
         // When a timeout occurs, treat it as if it were a scan response.
-        val isScanResponse =
-            (eventType and ScanResultDispatcher.ET_SCAN_RESPONSE_MASK) != 0 || isDeferredResult
+        val isScanResponse = rawResult.isScanResponse || isDeferredResult
         val requiresScanResponse =
-            (eventType and ScanResultDispatcher.ET_SCANNABLE_MASK) != 0 &&
-                !isScanResponse &&
-                !isMsftAdvMonitorEnabled
+            ScanResultDispatcher.requiresScanResponse(
+                eventType,
+                isScanResponse,
+                isMsftAdvMonitorEnabled,
+            )
 
         if (Flags.scanResultWithoutScanResponse() && !isDeferredResult) {
             if (isScanResponse) {
@@ -322,36 +339,14 @@ constructor(
                 deferredScanResults.remove(address)
             } else if (requiresScanResponse) {
                 // If this is a scannable advertisement, add it to the buffer
-                deferredScanResults.putIfAbsent(
-                    address,
-                    DeferredScanResult(
-                        eventType,
-                        addressType,
-                        address,
-                        primaryPhy,
-                        secondaryPhy,
-                        advertisingSid,
-                        txPower,
-                        rssi,
-                        periodicAdvInt,
-                        advData,
-                        mutableOriginalAddress,
-                        timeProvider.elapsedRealtime(),
-                    ),
-                )
+                deferredScanResults.putIfAbsent(address, rawResult)
             }
         }
 
         for (client in scanManager.regularScanQueue) {
             val settings = client.settings
 
-            if (
-                validator.checkScanTypeMismatch(
-                    client,
-                    isDeferredResult || isScanResponse,
-                    requiresScanResponse,
-                )
-            ) {
+            if (validator.checkScanTypeMismatch(client, isScanResponse, requiresScanResponse)) {
                 continue
             }
 

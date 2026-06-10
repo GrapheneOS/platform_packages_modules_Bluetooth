@@ -17,11 +17,13 @@
 package com.android.bluetooth.le_scan
 
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.net.MacAddress
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanResultDispatcher"
 
@@ -115,6 +117,91 @@ data class ScanResultValidator(
     }
 }
 
+// TODO(b/519571327): Remove ArrayInDataClass suppression
+@Suppress("ArrayInDataClass")
+data class RawScanResult(
+    val eventType: Int,
+    val addressType: Int,
+    val address: String,
+    val primaryPhy: Int,
+    val secondaryPhy: Int,
+    val advertisingSid: Int,
+    val txPower: Int,
+    val rssi: Int,
+    val periodicAdvInt: Int,
+    val advData: ByteArray,
+    val originalAddress: String,
+    val timestampMs: Long,
+    val isDeferred: Boolean = false,
+) {
+    private val legacyScanRecord: ScanRecord by lazy {
+        ScanRecord.parseFromBytes(advData.copyOf(62))
+    }
+
+    private val fullScanRecord: ScanRecord by lazy { ScanRecord.parseFromBytes(advData) }
+
+    val isScanResponse: Boolean
+        get() = (eventType and ScanResultDispatcher.ET_SCAN_RESPONSE_MASK) != 0
+
+    // Wrapper class to enable content-based equality for ByteArray in Map keys
+    data class Key(val advData: ByteArray) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Key) return false
+            return advData.contentEquals(other.advData)
+        }
+
+        override fun hashCode(): Int = advData.contentHashCode()
+    }
+
+    val key: Key
+        get() = Key(advData)
+
+    /**
+     * Reconstructs a ScanResult based on the client settings (legacy vs non-legacy). Parsed
+     * ScanRecord is cached to avoid expensive re-parsing.
+     */
+    fun toScanResult(
+        adapterService: AdapterService,
+        client: ScanClient,
+        isMsftAdvMonitorEnabled: Boolean,
+        validator: ScanResultValidator,
+    ): ScanResult? {
+        val isScanResponseOrDeferred = isScanResponse || isDeferred
+        val requiresScanResponse =
+            ScanResultDispatcher.requiresScanResponse(
+                eventType,
+                isScanResponseOrDeferred,
+                isMsftAdvMonitorEnabled,
+            )
+
+        if (
+            validator.checkScanTypeMismatch(client, isScanResponseOrDeferred, requiresScanResponse)
+        ) {
+            return null
+        }
+
+        if (validator.checkLegacyMismatch(client, eventType)) {
+            return null
+        }
+
+        val device = adapterService.getRemoteDevice(address, addressType)
+
+        return ScanResult(
+            device,
+            eventType,
+            primaryPhy,
+            secondaryPhy,
+            advertisingSid,
+            txPower,
+            rssi,
+            periodicAdvInt,
+            if (client.settings.legacy) legacyScanRecord else fullScanRecord,
+            timestampMs.milliseconds.inWholeNanoseconds,
+        )
+    }
+}
+
 object ScanResultDispatcher {
     const val ET_SCANNABLE_MASK = 0x02
     const val ET_SCAN_RESPONSE_MASK = 0x08
@@ -146,5 +233,13 @@ object ScanResultDispatcher {
             }
         }
         return null
+    }
+
+    fun requiresScanResponse(
+        eventType: Int,
+        isScanResponse: Boolean,
+        isMsftAdvMonitorEnabled: Boolean,
+    ): Boolean {
+        return (eventType and ET_SCANNABLE_MASK) != 0 && !isScanResponse && !isMsftAdvMonitorEnabled
     }
 }
