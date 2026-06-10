@@ -981,7 +981,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      *     should use {@link android.telecom.InCallService#requestBluetoothAudio(BluetoothDevice)}
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_DEPRECATE_CONNECT_AUDIO)
     @Deprecated
     @SystemApi
     @RequiresBluetoothConnectPermission
@@ -1035,7 +1034,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      *     should use {@link android.telecom.InCallService#requestBluetoothAudio(BluetoothDevice)}
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_DEPRECATE_CONNECT_AUDIO)
     @Deprecated
     @SystemApi
     @RequiresBluetoothConnectPermission
@@ -1083,7 +1081,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      *     android.media.AudioManager#setCommunicationDevice(android.media.AudioDeviceInfo)} instead
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_DEPRECATE_CONNECT_AUDIO)
     @Deprecated
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
@@ -1123,7 +1120,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      *     android.media.AudioManager#setCommunicationDevice(android.media.AudioDeviceInfo)} instead
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_DEPRECATE_CONNECT_AUDIO)
     @Deprecated
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
