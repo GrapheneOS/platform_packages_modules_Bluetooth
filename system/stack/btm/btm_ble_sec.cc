@@ -870,68 +870,65 @@ tBTM_BLE_SEC_REQ_ACT btm_ble_link_sec_check(const RawAddress& bd_addr, tBTM_LE_A
  ******************************************************************************/
 tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT sec_act,
                                    uint8_t link_role) {
-  tBTM_STATUS cmd = tBTM_STATUS::BTM_NO_RESOURCES;
   BtmDevice* p_device = btm_get_dev(bd_addr);
-
-  if (p_device == NULL) {
-    log::warn("NULL device record!! sec_act=0x{:x}", sec_act);
+  if (p_device == nullptr) {
+    log::warn("No record found bd_addr:{} sec_act=0x{:x}", bd_addr, sec_act);
     return tBTM_STATUS::BTM_WRONG_MODE;
   }
 
   log::verbose("sec_act=0x{:x} role_central={}", sec_act, p_device->role_central);
 
-  if (sec_act == BTM_BLE_SEC_ENCRYPT_MITM) {
-    p_device->sec_rec.security_required |= BTM_SEC_IN_MITM;
-  }
-
+  tBTM_LE_AUTH_REQ auth_req = 0;
   switch (sec_act) {
     case BTM_BLE_SEC_ENCRYPT:
       if (p_device->sec_rec.is_le_device_encrypted()) {
+        log::verbose("Already encrypted bd_addr:{}", bd_addr);
         return tBTM_STATUS::BTM_SUCCESS;
       }
 
       if (link_role == HCI_ROLE_CENTRAL) {
-        /* start link layer encryption using the security info stored */
-        cmd = btm_ble_start_encrypt(bd_addr, false, NULL);
-        break;
+        // Start link layer encryption using the security info stored
+        return btm_ble_start_encrypt(bd_addr, false, nullptr);
       }
-      /* if salve role then fall through to call SMP_Pair below which will send
-         a sec_request to request the central to encrypt the link */
-      FALLTHROUGH_INTENDED; /* FALLTHROUGH */
+      auth_req = SMP_AUTH_BOND | SMP_AUTH_YN_BIT;
+      break;
+
     case BTM_BLE_SEC_ENCRYPT_NO_MITM:
-    case BTM_BLE_SEC_ENCRYPT_MITM: {
-      tBTM_LE_AUTH_REQ auth_req = (sec_act == BTM_BLE_SEC_ENCRYPT_NO_MITM)
-                                          ? SMP_AUTH_BOND
-                                          : (SMP_AUTH_BOND | SMP_AUTH_YN_BIT);
-      tBTM_BLE_SEC_REQ_ACT sec_req_act = btm_ble_link_sec_check(bd_addr, auth_req);
-
-      if (sec_req_act == BTM_BLE_SEC_REQ_ACT_NONE || sec_req_act == BTM_BLE_SEC_REQ_ACT_DISCARD) {
-        log::verbose("no action needed. Ignore");
-        cmd = tBTM_STATUS::BTM_SUCCESS;
-        break;
-      }
-      if (link_role == HCI_ROLE_CENTRAL) {
-        if (sec_req_act == BTM_BLE_SEC_REQ_ACT_ENCRYPT) {
-          cmd = btm_ble_start_encrypt(bd_addr, false, NULL);
-          break;
-        }
-      }
-
-      tSMP_STATUS status = com_android_bluetooth_flags_separate_smp_encryption_request() &&
-                                           link_role == HCI_ROLE_PERIPHERAL
-                                   ? SMP_EncryptRequest(bd_addr)
-                                   : SMP_Pair(bd_addr);
-      if (status == SMP_STARTED) {
-        cmd = tBTM_STATUS::BTM_CMD_STARTED;
-        p_device->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
-      }
+      auth_req = SMP_AUTH_BOND;
       break;
-    }
+
+    case BTM_BLE_SEC_ENCRYPT_MITM:
+      auth_req = SMP_AUTH_BOND | SMP_AUTH_YN_BIT;
+      p_device->sec_rec.security_required |= BTM_SEC_IN_MITM;
+      break;
+
     default:
-      cmd = tBTM_STATUS::BTM_WRONG_MODE;
-      break;
+      log::warn("Unknown sec_act=0x{:x} for bd_addr:{}", sec_act, bd_addr);
+      return tBTM_STATUS::BTM_WRONG_MODE;
   }
-  return cmd;
+
+  tBTM_BLE_SEC_REQ_ACT sec_req_act = btm_ble_link_sec_check(bd_addr, auth_req);
+  if (sec_req_act == BTM_BLE_SEC_REQ_ACT_NONE || sec_req_act == BTM_BLE_SEC_REQ_ACT_DISCARD) {
+    log::verbose("No action needed bd_addr:{} sec_req_act:{}", bd_addr, sec_req_act);
+    return tBTM_STATUS::BTM_SUCCESS;
+  }
+
+  if (link_role == HCI_ROLE_CENTRAL && sec_req_act == BTM_BLE_SEC_REQ_ACT_ENCRYPT) {
+    return btm_ble_start_encrypt(bd_addr, false, nullptr);
+  }
+
+  tSMP_STATUS status = com_android_bluetooth_flags_separate_smp_encryption_request() &&
+                                       link_role == HCI_ROLE_PERIPHERAL
+                               ? SMP_EncryptRequest(bd_addr)
+                               : SMP_Pair(bd_addr);
+  if (status != SMP_STARTED) {
+    log::warn("Failed to start encryption bd_addr:{} sec_act:{} status:{}", bd_addr, sec_act,
+              status);
+    return tBTM_STATUS::BTM_NO_RESOURCES;
+  }
+
+  p_device->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
+  return tBTM_STATUS::BTM_CMD_STARTED;
 }
 
 /*******************************************************************************
