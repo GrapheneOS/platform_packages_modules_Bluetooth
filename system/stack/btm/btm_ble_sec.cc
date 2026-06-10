@@ -892,16 +892,18 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
   tBTM_LE_AUTH_REQ auth_req = 0;
   switch (sec_act) {
     case BTM_BLE_SEC_ENCRYPT:
-      if (p_device->sec_rec.is_le_device_encrypted()) {
-        log::verbose("Already encrypted bd_addr:{}", bd_addr);
-        return tBTM_STATUS::BTM_SUCCESS;
-      }
+      if (!com_android_bluetooth_flags_le_encrypt_security_requirements()) {
+        if (p_device->sec_rec.is_le_device_encrypted()) {
+          log::verbose("Already encrypted bd_addr:{}", bd_addr);
+          return tBTM_STATUS::BTM_SUCCESS;
+        }
 
-      if (link_role == HCI_ROLE_CENTRAL) {
-        // Start link layer encryption using the security info stored
-        return btm_ble_start_encrypt(bd_addr, false, nullptr);
+        if (link_role == HCI_ROLE_CENTRAL) {
+          // Start link layer encryption using the security info stored
+          return btm_ble_start_encrypt(bd_addr, false, nullptr);
+        }
+        auth_req = SMP_AUTH_BOND | SMP_AUTH_YN_BIT;
       }
-      auth_req = SMP_AUTH_BOND | SMP_AUTH_YN_BIT;
       break;
 
     case BTM_BLE_SEC_ENCRYPT_NO_MITM:
@@ -919,8 +921,15 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
   }
 
   tBTM_BLE_SEC_REQ_ACT sec_req_act = btm_ble_link_sec_check(bd_addr, auth_req);
+
   if (sec_req_act == BTM_BLE_SEC_REQ_ACT_NONE || sec_req_act == BTM_BLE_SEC_REQ_ACT_DISCARD) {
     log::verbose("No action needed bd_addr:{} sec_req_act:{}", bd_addr, sec_req_act);
+    return tBTM_STATUS::BTM_SUCCESS;
+  }
+
+  if (com_android_bluetooth_flags_le_encrypt_security_requirements() &&
+      sec_req_act == BTM_BLE_SEC_REQ_ACT_ENCRYPT && p_device->sec_rec.is_le_device_encrypted()) {
+    log::verbose("Already encrypted bd_addr:{}", bd_addr);
     return tBTM_STATUS::BTM_SUCCESS;
   }
 

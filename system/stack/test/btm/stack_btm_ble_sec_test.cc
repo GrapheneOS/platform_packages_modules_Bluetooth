@@ -655,3 +655,69 @@ TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_smp_encrypt_request) {
   EXPECT_EQ(get_func_call_count("SMP_Pair"), initial_smp_pair_calls);
   EXPECT_EQ(get_func_call_count("SMP_EncryptRequest"), initial_smp_encrypt_calls + 1);
 }
+
+TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_peripheral_no_mitm) {
+  set_com_android_bluetooth_flags_le_encrypt_security_requirements(true);
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;  // not encrypted
+  // Bonded but unauthenticated
+  p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_PENC;
+  p_device->sec_rec.ble_keys.sec_level = SMP_SEC_UNAUTHENTICATE;
+
+  int initial_smp_pair_calls = get_func_call_count("SMP_Pair");
+  int initial_smp_encrypt_calls = get_func_call_count("SMP_EncryptRequest");
+
+  EXPECT_EQ(tBTM_STATUS::BTM_NO_RESOURCES,
+            btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_ENCRYPT, HCI_ROLE_PERIPHERAL));
+
+  // With the flag enabled, btm_ble_set_encryption should only request encryption with
+  // the current security requirement (none for BTM_BLE_SEC_ENCRYPT), evaluating to
+  // BTM_BLE_SEC_REQ_ACT_ENCRYPT since the device is unauthenticated-bonded.
+  EXPECT_EQ(get_func_call_count("SMP_Pair"), initial_smp_pair_calls);
+  EXPECT_EQ(get_func_call_count("SMP_EncryptRequest"), initial_smp_encrypt_calls + 1);
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_central_unbonded_flag_true) {
+  set_com_android_bluetooth_flags_le_encrypt_security_requirements(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;  // not encrypted
+  // Unbonded
+  p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_NONE;
+
+  int initial_smp_pair_calls = get_func_call_count("SMP_Pair");
+
+  // Flag true -> BTM_BLE_SEC_REQ_ACT_PAIR evaluates -> hits SMP_Pair
+  EXPECT_EQ(tBTM_STATUS::BTM_NO_RESOURCES,
+            btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_ENCRYPT, HCI_ROLE_CENTRAL));
+
+  EXPECT_EQ(get_func_call_count("SMP_Pair"), initial_smp_pair_calls + 1);
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_central_unbonded_flag_false) {
+  set_com_android_bluetooth_flags_le_encrypt_security_requirements(false);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;  // not encrypted
+  // Unbonded
+  p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_NONE;
+
+  int initial_smp_pair_calls = get_func_call_count("SMP_Pair");
+
+  // Flag false -> directly calls btm_ble_start_encrypt -> fails with KEY_MISSING
+  EXPECT_EQ(tBTM_STATUS::BTM_ERR_KEY_MISSING,
+            btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_ENCRYPT, HCI_ROLE_CENTRAL));
+
+  EXPECT_EQ(get_func_call_count("SMP_Pair"), initial_smp_pair_calls);
+}
