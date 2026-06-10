@@ -820,3 +820,27 @@ TEST_F(StackL2capTest, L2CA_LockBleConnParamsForServiceDiscovery_DefersPpcpWhenP
   l2cu_release_lcb(p_lcb);
   com_android_bluetooth_flags_reset_flags();
 }
+
+TEST_F(StackL2capTest, L2CA_GetLocalLECocConfig) {
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(nullptr, 0);
+  ASSERT_NE(p_ccb, nullptr);
+  uint16_t test_cid = p_ccb->local_cid;
+
+  // Setup CCB
+  p_ccb->local_conn_cfg.mtu = 230;
+  p_ccb->local_conn_cfg.mps = 100;
+  p_ccb->local_conn_cfg.credits = 10;
+
+  // Test success case
+  tL2CAP_LE_CFG_INFO local_cfg;
+  ASSERT_TRUE(L2CA_GetLocalLECocConfig(test_cid, &local_cfg));
+  EXPECT_EQ(local_cfg.mtu, 230);
+  EXPECT_EQ(local_cfg.mps, 100);
+  EXPECT_EQ(local_cfg.credits, 10);
+
+  // Test failure case (non-existent CID)
+  EXPECT_FALSE(L2CA_GetLocalLECocConfig(test_cid + 1, &local_cfg));
+
+  // Clean up
+  l2cu_release_ccb(p_ccb);
+}

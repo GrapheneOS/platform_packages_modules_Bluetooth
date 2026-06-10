@@ -245,6 +245,17 @@ void L2CA_DeregisterLECoc(uint16_t psm);
 
 /*******************************************************************************
  *
+ *  Function         L2CA_GetLocalLECocConfig
+ *
+ *  Description      Get local configuration for LE Connection Oriented Channel.
+ *
+ *  Return value:    true if CCB is found for the given CID
+ *
+ ******************************************************************************/
+[[nodiscard]] bool L2CA_GetLocalLECocConfig(uint16_t lcid, tL2CAP_LE_CFG_INFO* local_cfg);
+
+/*******************************************************************************
+ *
  *  Function         L2CA_GetPeerLECocCredit
  *
  *  Description      Get peers current credit for LE Connection Oriented

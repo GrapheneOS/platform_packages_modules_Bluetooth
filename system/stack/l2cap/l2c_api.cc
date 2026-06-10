@@ -646,6 +646,35 @@ bool L2CA_GetPeerLECocConfig(uint16_t lcid, tL2CAP_LE_CFG_INFO* peer_cfg) {
 
 /*******************************************************************************
  *
+ *  Function         L2CA_GetLocalLECocConfig
+ *
+ *  Description      Get local configuration for LE Connection Oriented
+ *                   Channel.
+ *
+ *  Parameters:      local channel id
+ *                   Pointer to local configuration storage area
+ *
+ *  Return value:    true if CCB is found for the given CID
+ *
+ *******************************************************************************/
+bool L2CA_GetLocalLECocConfig(uint16_t lcid, tL2CAP_LE_CFG_INFO* local_cfg) {
+  log::verbose("CID: 0x{:04x}", lcid);
+
+  tL2C_CCB* p_ccb = l2cu_find_ccb_by_cid(nullptr, lcid);
+  if (p_ccb == nullptr) {
+    log::error("No CCB for CID:0x{:04x}", lcid);
+    return false;
+  }
+
+  if (local_cfg != nullptr) {
+    *local_cfg = p_ccb->local_conn_cfg;
+  }
+
+  return true;
+}
+
+/*******************************************************************************
+ *
  *  Function         L2CA_GetPeerLECocCredit
  *
  *  Description      Get peers current credit for LE Connection Oriented

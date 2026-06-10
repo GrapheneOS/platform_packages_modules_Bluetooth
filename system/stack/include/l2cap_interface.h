@@ -722,6 +722,21 @@ public:
 
   /*******************************************************************************
    **
+   ** Function         L2CA_GetLocalLECocConfig
+   **
+   ** Description      Request local configuration for LE Connection Oriented
+   **                  Channel.
+   **
+   ** Parameters:      cid: Local channel id of L2CAP connection
+   **                  local_cfg: Local LE CoC configuration
+   **
+   ** Return value:    true if CCB is found for the given CID
+   **
+   ******************************************************************************/
+  virtual bool L2CA_GetLocalLECocConfig(uint16_t cid, tL2CAP_LE_CFG_INFO* local_cfg) = 0;
+
+  /*******************************************************************************
+   **
    ** Function         L2CA_DisconnectReq
    **
    ** Description      Higher layers call this function to disconnect a channel.

@@ -754,6 +754,14 @@ static void gap_checks_con_flags(tGAP_CCB* p_ccb) {
                   p_ccb->local_cid);
       }
       p_ccb->rem_mtu_size = p_ccb->peer_coc_cfg.mtu;
+
+      if (com_android_bluetooth_flags_cache_lecoc_config_upon_connection()) {
+        if (!stack::l2cap::get_interface().L2CA_GetLocalLECocConfig(p_ccb->local_cid,
+                                                                    &p_ccb->local_coc_cfg)) {
+          log::warn("Unable to get L2CAP local le_coc config peer:{} lcid:{}",
+                    p_ccb->rem_dev_address, p_ccb->local_cid);
+        }
+      }
     }
 
     if (p_ccb->con_state == GAP_CCB_STATE_CONNECTED) {
