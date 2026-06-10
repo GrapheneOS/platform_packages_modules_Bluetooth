@@ -45,11 +45,14 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.os.BatteryManager;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -70,6 +73,7 @@ import java.util.UUID;
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class HeadsetClientServiceTest {
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private Context mContext;
@@ -214,7 +218,8 @@ public class HeadsetClientServiceTest {
     }
 
     @Test
-    public void testInitialize_notWatch_connectionServiceStarted() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyTestInitialize_notWatch_connectionServiceStarted() {
         doReturn(false).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
 
         HeadsetClientService service = new HeadsetClientService(mAdapterService, mNativeInterface);
@@ -225,6 +230,7 @@ public class HeadsetClientServiceTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
     public void testInitialize_isWatch_connectionServiceNotStarted() {
         doReturn(true).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
 

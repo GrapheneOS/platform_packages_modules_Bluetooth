@@ -37,6 +37,7 @@ import android.telecom.TelecomManager;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfpclient.HeadsetClientService;
 
 import java.util.Arrays;
@@ -48,6 +49,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class BluetoothCallingConnectionService extends ConnectionService {
@@ -113,6 +115,7 @@ public class BluetoothCallingConnectionService extends ConnectionService {
     // Calling Functions                                                                          //
     // -------------------------------------------------------------------------------------------//
 
+    // TODO(Flags.callAudioServer): Remove this on flag cleanup
     private static <T> T withHeadsetClient(
             Function<HeadsetClientService, T> action, T defaultValue) {
         var headsetClient =
@@ -126,34 +129,71 @@ public class BluetoothCallingConnectionService extends ConnectionService {
         return action.apply(headsetClient);
     }
 
+    private static <T> T withCallAudioServer(Function<CallAudioServer, T> action, T defaultValue) {
+        var server = CallAudioServer.getInstance();
+        if (server == null) {
+            Log.w(TAG, "CallAudioServer is not available");
+            return defaultValue;
+        }
+        return action.apply(server);
+    }
+
+    private static void withCallAudioServer(Consumer<CallAudioServer> action) {
+        var server = CallAudioServer.getInstance();
+        if (server == null) {
+            Log.w(TAG, "CallAudioServer is not available");
+            return;
+        }
+        action.accept(server);
+    }
+
     List<BluetoothDevice> getConnectedDevices() {
+        if (Flags.callAudioServer()) {
+            return withCallAudioServer(s -> s.getConnectedDevices(), Collections.emptyList());
+        }
         return withHeadsetClient(hC -> hC.getConnectedDevices(), Collections.emptyList());
     }
 
     List<DirectCall> getCurrentCalls(BluetoothDevice device) {
+        if (Flags.callAudioServer()) {
+            return withCallAudioServer(
+                    s -> Collections.unmodifiableList(s.getCalls(device)), Collections.emptyList());
+        }
         return withHeadsetClient(
                 hC -> Collections.unmodifiableList(hC.getCurrentCalls(device)),
                 Collections.emptyList());
     }
 
     List<ConferenceCall> getCurrentConferenceCalls(BluetoothDevice device) {
+        if (Flags.callAudioServer()) {
+            return withCallAudioServer(
+                    s -> Collections.unmodifiableList(s.getConferenceCalls(device)),
+                    Collections.emptyList());
+        }
         return withHeadsetClient(
                 hC -> Collections.unmodifiableList(hC.getCurrentConferenceCalls(device)),
                 Collections.emptyList());
     }
 
     DirectCall dial(BluetoothDevice device, String number) {
+        if (Flags.callAudioServer()) {
+            return withCallAudioServer(s -> s.dial(device, number), null);
+        }
         return withHeadsetClient(hC -> hC.dial(device, number), null);
     }
 
     boolean conference(BluetoothDevice device, Call call1, Call call2) {
+        if (Flags.callAudioServer()) {
+            withCallAudioServer(s -> s.conference(device, call1, call2));
+            return true;
+        }
         var uuid1 = call1 != null ? call1.getUuid() : null;
         var uuid2 = call2 != null ? call2.getUuid() : null;
         return withHeadsetClient(hC -> hC.conference(device, uuid1, uuid2), false);
     }
 
     // -------------------------------------------------------------------------------------------//
-    // MESSAGES FROM HEADSET CLIENT SERVICE                                                       //
+    // MESSAGES FROM HEADSET CLIENT SERVICE / CALL AUDIO SERVER (Based on Flags.callAudioServer)  //
     // -------------------------------------------------------------------------------------------//
 
     /** Send a device connection state changed event to this service */
@@ -629,6 +669,13 @@ public class BluetoothCallingConnectionService extends ConnectionService {
         if (instance == null) {
             sb.append("    null\n");
             return;
+        }
+
+        // TODO(Flags.callAudioServer): Remove this entire if/else on flag cleanup
+        if (Flags.callAudioServer()) {
+            sb.append("\n    provider=CallAudioServer\n");
+        } else {
+            sb.append("\n    provider=HeadsetClientService\n");
         }
 
         sb.append("    Devices (size=").append(instance.getCallingDevices().size()).append("):\n");

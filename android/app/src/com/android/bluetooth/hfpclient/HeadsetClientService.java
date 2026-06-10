@@ -44,6 +44,7 @@ import android.util.Log;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
@@ -114,7 +115,7 @@ public class HeadsetClientService extends ConnectableProfile {
 
         // Start the BluetoothCallingConnectionService to create connection with telecom when HFP
         // connection is available on non-wearable device.
-        if (!Util.isWatch(getAdapterService())) {
+        if (!Flags.callAudioServer() && !Util.isWatch(getAdapterService())) {
             Intent startIntent = new Intent(this, BluetoothCallingConnectionService.class);
             startService(startIntent);
         }
@@ -139,7 +140,7 @@ public class HeadsetClientService extends ConnectableProfile {
 
         synchronized (HeadsetClientService.class) {
             // Stop the BluetoothCallingConnectionService for non-wearables devices.
-            if (!Util.isWatch(getAdapterService())) {
+            if (!Flags.callAudioServer() && !Util.isWatch(getAdapterService())) {
                 Intent stopIntent = new Intent(this, BluetoothCallingConnectionService.class);
                 getAdapterService().stopService(stopIntent);
             }
@@ -917,8 +918,10 @@ public class HeadsetClientService extends ConnectableProfile {
                 }
             }
 
-            sb.append("\n");
-            BluetoothCallingConnectionService.dump(sb);
+            if (!Flags.callAudioServer()) {
+                sb.append("\n");
+                BluetoothCallingConnectionService.dump(sb);
+            }
         }
     }
 
