@@ -77,6 +77,7 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
 import com.android.bluetooth.call_audio.sink.ConferenceCall;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
@@ -112,6 +113,7 @@ public class HeadsetClientStateMachineTest {
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
     @Mock private AdapterService mAdapterService;
+    @Mock private CallAudioServer mCallAudioServer;
     @Mock private PbapClientService mPbapClientService;
     @Mock private Resources mMockHfpResources;
     @Mock private HeadsetService mHeadsetService;
@@ -2662,6 +2664,34 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void testConnectedState_registersCallSource() {
+        setUpServiceLevelConnection();
+        verify(mCallAudioServer).registerCallSource(any());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void testConnectedState_doesNotRegisterCallSource() {
+        setUpServiceLevelConnection();
+        verify(mCallAudioServer, never()).registerCallSource(any());
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
+    public void testDisconnectingState_unregistersCallSource() {
+        initToDisconnectingState();
+        verify(mCallAudioServer).unregisterCallSource(any());
+    }
+
+    @Test
+    @DisableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
+    public void testDisconnectingState_doesNotUnregistersCallSource() {
+        initToDisconnectingState();
+        verify(mCallAudioServer, never()).unregisterCallSource(any());
+    }
+
+    @Test
     public void testDisconnectingState_TransitionToDisconnected() {
         initToDisconnectingState();
 
@@ -2863,6 +2893,7 @@ public class HeadsetClientStateMachineTest {
                         mDevice,
                         mAdapterService,
                         mHeadsetClientService,
+                        mCallAudioServer,
                         Optional.of(mHeadsetService),
                         mTestLooper.getLooper(),
                         mNativeInterface);

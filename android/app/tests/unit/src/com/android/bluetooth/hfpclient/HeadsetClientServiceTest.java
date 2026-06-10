@@ -52,6 +52,7 @@ import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
 import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
@@ -67,6 +68,7 @@ import org.mockito.Mockito;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Test cases for {@link HeadsetClientService}. */
@@ -78,6 +80,7 @@ public class HeadsetClientServiceTest {
 
     @Mock private Context mContext;
     @Mock private AdapterService mAdapterService;
+    @Mock private CallAudioServer mCallAudioServer;
     @Mock private HeadsetClientStateMachine mStateMachine;
     @Mock private HeadsetClientNativeInterface mNativeInterface;
     @Mock private RemoteDevices mRemoteDevices;
@@ -94,6 +97,7 @@ public class HeadsetClientServiceTest {
         mockGetSystemService(mAdapterService, AudioManager.class, mMockAudioManager);
         mockGetSystemService(mAdapterService, BatteryManager.class, mBatteryManager);
         doReturn(mRemoteDevices).when(mAdapterService).getRemoteDevices();
+        doReturn(Optional.of(mCallAudioServer)).when(mAdapterService).getCallAudioServer();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
     }
 

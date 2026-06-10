@@ -75,6 +75,9 @@ import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService;
 import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
+import com.android.bluetooth.call_audio.sink.CallSource;
+import com.android.bluetooth.call_audio.sink.DirectCall;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.profile.ProfileService;
@@ -172,6 +175,9 @@ public class HeadsetClientStateMachine extends StateMachine {
     private final HeadsetClientService mService;
     private final Optional<HeadsetService> mHeadset;
 
+    private final CallAudioServer mCallAudioServer;
+    private final CallSource mCallSource;
+
     // Set of calls that represent the accurate state of calls that exists on AG and the calls that
     // are currently in process of being notified to the AG from HF.
     private final Map<Integer, HfpClientCall> mCalls = new ConcurrentHashMap<>();
@@ -232,6 +238,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             BluetoothDevice device,
             AdapterService adapterService,
             HeadsetClientService headsetClientService,
+            CallAudioServer callAudioServer,
             Optional<HeadsetService> headset,
             Looper looper,
             HeadsetClientNativeInterface nativeInterface) {
@@ -242,6 +249,14 @@ public class HeadsetClientStateMachine extends StateMachine {
         mNativeInterface = nativeInterface;
         mAudioManager = mService.getAudioManager();
         mHeadset = headset;
+
+        if (Flags.callAudioServer()) {
+            mCallAudioServer = callAudioServer;
+            mCallSource = new HeadsetClientCallSource();
+        } else {
+            mCallAudioServer = null;
+            mCallSource = null;
+        }
 
         mVendorProcessor = new VendorCommandResponseProcessor(mService, mNativeInterface);
 
@@ -840,6 +855,10 @@ public class HeadsetClientStateMachine extends StateMachine {
             mCommandedSpeakerVolume = -1;
             onConnectionStateChanged(STATE_CONNECTED);
 
+            if (Flags.callAudioServer()) {
+                mCallAudioServer.registerCallSource(mCallSource);
+            }
+
             mHeadset.ifPresent(headset -> headset.updateInbandRinging(mDevice, true));
             mService.updateBatteryLevel();
 
@@ -1270,6 +1289,9 @@ public class HeadsetClientStateMachine extends StateMachine {
         public void enter() {
             debug("Enter");
             onConnectionStateChanged(STATE_DISCONNECTING);
+            if (Flags.callAudioServer()) {
+                mCallAudioServer.unregisterCallSource(mCallSource);
+            }
             sendMessageDelayed(DISCONNECTING_TIMEOUT, DISCONNECTING_TIMEOUT_MS);
         }
 
@@ -2458,6 +2480,10 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAdapterService.updateProfileConnectionAdapterProperties(
                 mDevice, BluetoothProfile.HEADSET_CLIENT, newState, prevState);
 
+        if (Flags.callAudioServer()) {
+            return;
+        }
+
         BluetoothCallingConnectionService.onConnectionStateChanged(mDevice, newState, prevState);
     }
 
@@ -2506,13 +2532,22 @@ public class HeadsetClientStateMachine extends StateMachine {
         for (HfpClientCall call : mCalls.values()) {
             call.setAudioRoute(route);
             call.setFeature(Call.Feature.MUTE, muteCurrentlySupported);
-            BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+            if (Flags.callAudioServer()) {
+                mCallSource.updateCall(call);
+            } else {
+                BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+            }
         }
 
         if (mConference != null) {
             mConference.setAudioRoute(route);
             mConference.setFeature(Call.Feature.MUTE, muteCurrentlySupported);
-            BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, mConference);
+
+            if (Flags.callAudioServer()) {
+                mCallSource.updateConferenceCall(mConference);
+            } else {
+                BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, mConference);
+            }
         }
     }
 
@@ -2537,7 +2572,11 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        if (Flags.callAudioServer()) {
+            mCallSource.addCall(call);
+        } else {
+            BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        }
     }
 
     private void onCallRemoved(HfpClientCall call) {
@@ -2551,7 +2590,11 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        BluetoothCallingConnectionService.onCallRemoved(mDevice, call);
+        if (Flags.callAudioServer()) {
+            mCallSource.removeCall(call);
+        } else {
+            BluetoothCallingConnectionService.onCallRemoved(mDevice, call);
+        }
     }
 
     private void onCallChanged(HfpClientCall call) {
@@ -2565,22 +2608,38 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+        if (Flags.callAudioServer()) {
+            mCallSource.updateCall(call);
+        } else {
+            BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+        }
     }
 
     private void onConferenceAdded(HfpClientConferenceCall conference) {
         debug("onConferenceAdded(conference=" + conference + ")");
-        BluetoothCallingConnectionService.onConferenceCallAdded(mDevice, conference);
+        if (Flags.callAudioServer()) {
+            mCallSource.addConferenceCall(conference);
+        } else {
+            BluetoothCallingConnectionService.onConferenceCallAdded(mDevice, conference);
+        }
     }
 
     private void onConferenceRemoved(HfpClientConferenceCall conference) {
         debug("onConferenceRemoved(conference=" + conference + ")");
-        BluetoothCallingConnectionService.onConferenceCallRemoved(mDevice, conference);
+        if (Flags.callAudioServer()) {
+            mCallSource.removeConferenceCall(conference);
+        } else {
+            BluetoothCallingConnectionService.onConferenceCallRemoved(mDevice, conference);
+        }
     }
 
     private void onConferenceChanged(HfpClientConferenceCall conference) {
         debug("onConferenceChanged(conference=" + conference + ")");
-        BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, conference);
+        if (Flags.callAudioServer()) {
+            mCallSource.updateConferenceCall(conference);
+        } else {
+            BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, conference);
+        }
     }
 
     private void onInBandRingtoneStateChanged(int state) {
@@ -2724,6 +2783,37 @@ public class HeadsetClientStateMachine extends StateMachine {
         intent.putExtra(BluetoothHeadsetClient.EXTRA_VOICE_RECOGNITION, newState);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
         mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+    }
+
+    // -------------------------------------------------------------------------------------------//
+    // CALL SOURCE                                                                                //
+    // -------------------------------------------------------------------------------------------//
+
+    /*
+     * HFP Hands-Free's CallSource implementation for a given device
+     *
+     * Defines how to share call state with the server, and ultimately the connection service layer.
+     * The call and conference call implementations themselves contain the control interfaces.
+     */
+    private class HeadsetClientCallSource extends CallSource {
+
+        private HeadsetClientCallSource() {
+            super(mDevice, CallSource.Protocol.HFP_HF);
+        }
+
+        // -----------------------------------------------------------------------------------------
+        // Call Control Commands
+        // -----------------------------------------------------------------------------------------
+
+        /** Initiate an outgoing call */
+        public DirectCall dial(String uri) {
+            return HeadsetClientStateMachine.this.dial(uri);
+        }
+
+        /** Merge two calls into a conference */
+        public void conference(Call call1, Call call2) {
+            HeadsetClientStateMachine.this.conference(call1.getUuid(), call2.getUuid());
+        }
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -2955,6 +3045,10 @@ public class HeadsetClientStateMachine extends StateMachine {
             for (HfpClientCall call : mCallsUpdate.values()) {
                 ProfileService.println(sb, "    " + call);
             }
+        }
+
+        if (Flags.callAudioServer()) {
+            ProfileService.println(sb, "\nCallSource: " + mCallSource);
         }
 
         // Dump the state machine logs

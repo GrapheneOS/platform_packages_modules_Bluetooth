@@ -44,6 +44,7 @@ import android.util.Log;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.internal.annotations.GuardedBy;
@@ -67,6 +68,8 @@ public class HeadsetClientService extends ConnectableProfile {
     // Maximum number of devices we can try connecting to in one session
     private static final int MAX_STATE_MACHINES_POSSIBLE = 100;
 
+    private final CallAudioServer mCallAudioServer;
+
     // This is also used as a lock for shared data in {@link HeadsetClientService}
     @GuardedBy("mStateMachineMap")
     private final HashMap<BluetoothDevice, HeadsetClientStateMachine> mStateMachineMap =
@@ -89,6 +92,13 @@ public class HeadsetClientService extends ConnectableProfile {
     HeadsetClientService(
             AdapterService adapterService, HeadsetClientNativeInterface nativeInterface) {
         super(BluetoothProfile.HEADSET_CLIENT, adapterService);
+
+        if (Flags.callAudioServer()) {
+            mCallAudioServer = requireNonNull(adapterService.getCallAudioServer().orElse(null));
+        } else {
+            mCallAudioServer = null;
+        }
+
         mAudioManager = requireNonNull(obtainSystemService(AudioManager.class));
         mMaxAmVcVol = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
         mMinAmVcVol = mAudioManager.getStreamMinVolume(AudioManager.STREAM_VOICE_CALL);
@@ -628,6 +638,7 @@ public class HeadsetClientService extends ConnectableProfile {
         return sm.dial(number);
     }
 
+    // TODO(Flags.callAudioServer): Remove this function
     public boolean conference(BluetoothDevice device, UUID uuid1, UUID uuid2) {
         if (device == null || uuid1 == null || uuid2 == null) {
             Log.w(
@@ -873,6 +884,7 @@ public class HeadsetClientService extends ConnectableProfile {
                             device,
                             getAdapterService(),
                             this,
+                            mCallAudioServer,
                             getAdapterService().getHeadsetService(),
                             mSmThread.getLooper(),
                             mNativeInterface);
