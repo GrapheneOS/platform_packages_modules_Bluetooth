@@ -918,7 +918,8 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
   }
 
   tSMP_STATUS status = com_android_bluetooth_flags_separate_smp_encryption_request() &&
-                                       link_role == HCI_ROLE_PERIPHERAL
+                                       link_role == HCI_ROLE_PERIPHERAL &&
+                                       sec_req_act == BTM_BLE_SEC_REQ_ACT_ENCRYPT
                                ? SMP_EncryptRequest(bd_addr)
                                : SMP_Pair(bd_addr);
   if (status != SMP_STARTED) {

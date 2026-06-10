@@ -16,6 +16,7 @@
  */
 
 #include <bluetooth/types/address.h>
+#include <bluetooth/types/hci_role.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -31,6 +32,7 @@
 #include "stack/include/smp_api_types.h"
 #include "stack/mock/mock_stack_hcic_hciblecmds.h"
 #include "stack/test/btm/btm_test_fixtures.h"
+#include "test/common/mock_functions.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using namespace bluetooth;
@@ -579,4 +581,77 @@ TEST_F(StackBtmBleSecTest, btm_send_start_encryption_command_helper_v1_flag_disa
   bluetooth::hci::testing::mock_controller_.reset();
   bluetooth::hci::testing::mock_hci_layer_.reset();
   test::mock::stack_hcic_hciblecmds::btsnd_hcic_ble_start_enc.body = {};
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_set_encryption) {
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+
+  // 1. null device
+  EXPECT_EQ(
+      tBTM_STATUS::BTM_WRONG_MODE,
+      btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_ENCRYPT, HCI_ROLE_CENTRAL));
+
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  // 2. invalid mode
+  EXPECT_EQ(
+      tBTM_STATUS::BTM_WRONG_MODE,
+      btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_NONE, HCI_ROLE_CENTRAL));
+
+  // 3. already encrypted
+  p_device->sec_rec.sec_flags |=
+      BTM_SEC_LE_ENCRYPTED;  // is_le_device_encrypted() flag
+  EXPECT_EQ(
+      tBTM_STATUS::BTM_SUCCESS,
+      btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_ENCRYPT, HCI_ROLE_CENTRAL));
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_smp_pair_fallback) {
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  // By default without key materials, sec_req_act will evaluate to BTM_BLE_SEC_REQ_ACT_PAIR
+  p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;
+
+  int initial_smp_pair_calls = get_func_call_count("SMP_Pair");
+  int initial_smp_encrypt_calls = get_func_call_count("SMP_EncryptRequest");
+
+  // Since it evaluates to PAIR, the flag doesn't bypass SMP_Pair.
+  // It should fallback to SMP_Pair safely.
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(false);
+  EXPECT_EQ(tBTM_STATUS::BTM_NO_RESOURCES,
+            btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_ENCRYPT_NO_MITM, HCI_ROLE_PERIPHERAL));
+
+  EXPECT_EQ(get_func_call_count("SMP_Pair"), initial_smp_pair_calls + 1);
+  EXPECT_EQ(get_func_call_count("SMP_EncryptRequest"), initial_smp_encrypt_calls);
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_smp_encrypt_request) {
+  const RawAddress bd_addr = RawAddress("55:44:33:22:11:00");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  // We want to force btm_ble_link_sec_check to return BTM_BLE_SEC_REQ_ACT_ENCRYPT instead of PAIR,
+  // which will allow us to hit the true condition for invoking SMP_EncryptRequest.
+  p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;
+  // Satisfy bonded criteria
+  p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_PENC;
+  p_device->sec_rec.ble_keys.sec_level = SMP_SEC_AUTHENTICATED;
+
+  int initial_smp_pair_calls = get_func_call_count("SMP_Pair");
+  int initial_smp_encrypt_calls = get_func_call_count("SMP_EncryptRequest");
+
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  // This will try to start encryption by either SMP_Pair or SMP_EncryptRequest if our conditions
+  // hit. Because it calls SMP_EncryptRequest which returns SUCCESS instead of STARTED, we still
+  // expect NO_RESOURCES.
+  EXPECT_EQ(tBTM_STATUS::BTM_NO_RESOURCES,
+            btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_ENCRYPT_NO_MITM, HCI_ROLE_PERIPHERAL));
+
+  // Ensure we didn't fallback to Pair, and positively hit EncryptRequest!
+  EXPECT_EQ(get_func_call_count("SMP_Pair"), initial_smp_pair_calls);
+  EXPECT_EQ(get_func_call_count("SMP_EncryptRequest"), initial_smp_encrypt_calls + 1);
 }
