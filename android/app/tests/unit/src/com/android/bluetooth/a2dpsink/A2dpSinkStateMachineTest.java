@@ -36,6 +36,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
@@ -268,12 +269,28 @@ public class A2dpSinkStateMachineTest {
     }
 
     @Test
-    public void testConnectionTimeoutInConnecting() {
+    @DisableFlags(Flags.FLAG_A2DP_SINK_FORCE_DISCONNECT)
+    public void testConnectionTimeoutInConnecting_withForceDisconnectFlagDisabled() {
         testConnectInDisconnected();
 
         mLooper.moveTimeForward(120_000); // Skip time so the timeout fires
         syncHandler(A2dpSinkStateMachine.MESSAGE_CONNECT_TIMEOUT);
         assertThat(mStateMachine.getState()).isEqualTo(STATE_DISCONNECTED);
+        verify(mNativeInterface, never()).disconnectA2dpSink(any());
+
+        syncHandler(A2dpSinkStateMachine.CLEANUP);
+        verify(mService).removeStateMachine(mStateMachine);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_A2DP_SINK_FORCE_DISCONNECT)
+    public void testConnectionTimeoutInConnecting_withForceDisconnectFlagEnabled() {
+        testConnectInDisconnected();
+
+        mLooper.moveTimeForward(120_000); // Skip time so the timeout fires
+        syncHandler(A2dpSinkStateMachine.MESSAGE_CONNECT_TIMEOUT);
+        assertThat(mStateMachine.getState()).isEqualTo(STATE_DISCONNECTED);
+        verify(mNativeInterface).disconnectA2dpSink(mDevice);
 
         syncHandler(A2dpSinkStateMachine.CLEANUP);
         verify(mService).removeStateMachine(mStateMachine);
