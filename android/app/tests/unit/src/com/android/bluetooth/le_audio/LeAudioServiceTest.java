@@ -83,7 +83,6 @@ import android.media.session.MediaSessionManager;
 import android.os.Binder;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
-import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.sysprop.BluetoothProperties;
@@ -266,6 +265,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         mockGetSystemService(mAdapterService, MediaSessionManager.class, mMediaSessionManager);
         doReturn(mAdapterService).when(mAdapterService).getApplicationContext();
+        doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(mAdapterService).when(mAdapterService).createContextAsUser(any(), anyInt());
         doAnswer(
                         invocation -> {
