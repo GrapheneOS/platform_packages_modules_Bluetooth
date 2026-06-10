@@ -54,6 +54,20 @@ constexpr uint16_t kAclBufferCountClassic = 123;
 constexpr uint16_t kAclBufferCountBle = 45;
 constexpr uint16_t kAclBufferSizeBle = 45;
 
+class FixedConnCbMock {
+public:
+  MOCK_METHOD(void, Callback,
+              (uint16_t cid, const RawAddress& bd_addr, bool connected, uint16_t reason,
+               tBT_TRANSPORT transport));
+};
+FixedConnCbMock* g_fixed_conn_cb_mock = nullptr;
+void test_fixed_conn_cb(uint16_t cid, const RawAddress& bd_addr, bool connected, uint16_t reason,
+                        tBT_TRANSPORT transport) {
+  if (g_fixed_conn_cb_mock) {
+    g_fixed_conn_cb_mock->Callback(cid, bd_addr, connected, reason, transport);
+  }
+}
+
 }  // namespace
 
 class StackL2capTest : public ::testing::Test {
@@ -485,6 +499,48 @@ TEST_F(StackL2capTest, TriggerL2capUtilsUbsanCrash) {
   l2cu_release_lcb(p_lcb);
 
   // Reset flags
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, L2capFixedChannelUbsanFix_CallbackCalledForHighChannel) {
+  // Enable the fix flag
+  set_com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix(true);
+
+  // Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  // Allocate a mock LE LCB
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  // Test with a high channel ID that would cause UB and truncation in the legacy code
+  const int kHighChannelIndex = 28;
+  const uint16_t kHighChannelId = kHighChannelIndex + L2CAP_FIRST_FIXED_CHNL;
+
+  // Set the bit for the high channel in peer_chnl_mask.
+  p_lcb->peer_chnl_mask[kHighChannelId / 8] |= (1 << (kHighChannelId % 8));
+
+  FixedConnCbMock mock_cb;
+  g_fixed_conn_cb_mock = &mock_cb;
+  l2cb.fixed_reg[kHighChannelIndex].pL2CA_FixedConn_Cb = test_fixed_conn_cb;
+
+  EXPECT_CALL(mock_cb, Callback(kHighChannelId, _, false, _, BT_TRANSPORT_LE)).Times(1);
+
+  // Trigger link closure cleanup which calls l2cu_process_fixed_disc_cback
+  l2cu_process_fixed_disc_cback(p_lcb);
+
+  // Verify that the mask is cleared for LE transport
+  for (int i = 0; i < L2CAP_FIXED_CHNL_ARRAY_SIZE; i++) {
+    EXPECT_EQ(p_lcb->peer_chnl_mask[i], 0);
+  }
+
+  // Cleanup
+  l2cb.fixed_reg[kHighChannelIndex].pL2CA_FixedConn_Cb = nullptr;
+  g_fixed_conn_cb_mock = nullptr;
+  l2cu_release_lcb(p_lcb);
   com_android_bluetooth_flags_reset_flags();
 }
 
