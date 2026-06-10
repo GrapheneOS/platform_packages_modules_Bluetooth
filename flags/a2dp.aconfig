@@ -236,3 +236,13 @@ flag {
     bug: "506078845"
     is_exported: true
 }
+
+flag {
+    name: "a2dp_sink_force_disconnect"
+    namespace: "bluetooth"
+    description: "Force disconnect the remote device on connection timeout"
+    bug: "522223207"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
