@@ -1827,6 +1827,35 @@ class BroadcastSinkServiceTest {
     }
 
     @Test
+    fun syncSourceStream_inFlight_duplicateRequest_fails() {
+        // Given PA is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When: call syncSourceStream first time. JNI call is posted but not executed yet.
+        service.syncSourceStream(settings.parcel)
+
+        // Then: call syncSourceStream second time immediately (before looper runs)
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
+        // Verify that the second call failed.
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.NOT_ALLOWED)
+        // Verify that native JNI sync was only called once
+        verify(nativeInterface, times(1)).syncSourceStream(settings)
+    }
+
+    @Test
     fun unsyncSourceStream_success() {
         // Given BIG is synced
         injectSourceState(
@@ -1840,6 +1869,32 @@ class BroadcastSinkServiceTest {
         testLooper.dispatchAll()
 
         // Then JNI is called
+        verify(nativeInterface).unsyncSourceStream(VALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun unsyncSourceStream_inFlight_success() {
+        // Given PA is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When: call syncSourceStream. JNI call is posted.
+        service.syncSourceStream(settings.parcel)
+
+        // Call unsyncSourceStream immediately before looper runs.
+        // It should bypass the IDLE check because JNI sync is in-flight.
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Verify that native JNI unsync was called
         verify(nativeInterface).unsyncSourceStream(VALID_BROADCAST_ID)
     }
 

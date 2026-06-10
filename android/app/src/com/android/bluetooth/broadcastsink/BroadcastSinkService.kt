@@ -122,6 +122,10 @@ class BroadcastSinkService(
     // This set is used to avoid duplicate PA sync requests to the JNI layer.
     private val jniPaSyncingSources = HashSet<Int>()
 
+    // Broadcast ID currently sent to JNI for BIG sync, but haven't received a callback yet.
+    // This is used to avoid duplicate BIG sync requests to the JNI layer.
+    private var jniBigSyncingSource: Int? = null
+
     // Map of broadcast ID to PA sync failure count
     private val paSyncFailureCounters = HashMap<Int, Int>()
 
@@ -199,6 +203,7 @@ class BroadcastSinkService(
             queuedPaSyncRequests.clear()
             activePaSyncSources.clear()
             jniPaSyncingSources.clear()
+            jniBigSyncingSource = null
             paSyncFailureCounters.clear()
             sourceMetadata.clear()
             sourceStates.clear()
@@ -214,18 +219,19 @@ class BroadcastSinkService(
             sinkScanCallback.clear()
         }
 
-        nativeInterface.cleanup()
         callbacks.cleanup()
         audioManager.unregisterAudioDeviceCallback(audioManagerAudioDeviceCallback)
+        val currentActiveDevice = activeBroadcastSinkAudioDevice
         handler.post {
+            nativeInterface.cleanup()
             player?.let {
                 Log.d(TAG, "cleanUp: stopping player on handler thread")
                 it.stop()
                 player = null
             }
+            updateBroadcastSinkActiveDevice(null, currentActiveDevice, false)
         }
         serviceHandlerThread?.quitSafely()
-        updateBroadcastSinkActiveDevice(null, activeBroadcastSinkAudioDevice, false)
     }
 
     /**
@@ -240,14 +246,14 @@ class BroadcastSinkService(
                     TAG,
                     "unsyncAllActivePaSyncSources(): unsyncing active PA source $broadcastId",
                 )
-                nativeInterface.unsyncSourceInfo(broadcastId)
+                handler.post { nativeInterface.unsyncSourceInfo(broadcastId) }
             }
             for (broadcastId in jniPaSyncingSources) {
                 Log.d(
                     TAG,
                     "unsyncAllActivePaSyncSources(): unsyncing in-progress native PA sync $broadcastId",
                 )
-                nativeInterface.unsyncSourceInfo(broadcastId)
+                handler.post { nativeInterface.unsyncSourceInfo(broadcastId) }
             }
         }
     }
@@ -268,7 +274,7 @@ class BroadcastSinkService(
                         TAG,
                         "unsyncAllActiveBigSyncSources(): unsyncing active BIG source $broadcastId",
                     )
-                    nativeInterface.unsyncSourceStream(broadcastId)
+                    handler.post { nativeInterface.unsyncSourceStream(broadcastId) }
                 }
             }
         }
@@ -570,14 +576,16 @@ class BroadcastSinkService(
             }
 
             jniPaSyncingSources.add(broadcastId)
-            nativeInterface.syncSourceInfo(
-                broadcastId,
-                scanRes.advertisingSid,
-                scanRes.device.address,
-                scanRes.device.addressType,
-                PA_SYNC_SKIP,
-                PA_SYNC_TIMEOUT,
-            )
+            handler.post {
+                nativeInterface.syncSourceInfo(
+                    broadcastId,
+                    scanRes.advertisingSid,
+                    scanRes.device.address,
+                    scanRes.device.addressType,
+                    PA_SYNC_SKIP,
+                    PA_SYNC_TIMEOUT,
+                )
+            }
         }
     }
 
@@ -598,8 +606,7 @@ class BroadcastSinkService(
                 return
             }
             Log.i(TAG, "unsyncSourceInfo() broadcastId: $broadcastId")
-            nativeInterface.unsyncSourceInfo(broadcastId)
-            jniPaSyncingSources.remove(broadcastId)
+            handler.post { nativeInterface.unsyncSourceInfo(broadcastId) }
         }
     }
 
@@ -627,14 +634,19 @@ class BroadcastSinkService(
      * ID.
      */
     private fun getActiveBigSourceId(): Int? {
-        for ((id, syncStatus) in sourceStates) {
-            if (
-                syncStatus.bigSyncState == SINK_BIG_STATE_SYNCED ||
-                    syncStatus.bigSyncState == SINK_BIG_STATE_SYNCING ||
-                    syncStatus.bigSyncState == SINK_BIG_STATE_LEAVING ||
-                    syncStatus.bigSyncState == SINK_BIG_STATE_UPDATING
-            ) {
-                return id
+        synchronized(stateLock) {
+            jniBigSyncingSource?.let {
+                return it
+            }
+            for ((id, syncStatus) in sourceStates) {
+                if (
+                    syncStatus.bigSyncState == SINK_BIG_STATE_SYNCED ||
+                        syncStatus.bigSyncState == SINK_BIG_STATE_SYNCING ||
+                        syncStatus.bigSyncState == SINK_BIG_STATE_LEAVING ||
+                        syncStatus.bigSyncState == SINK_BIG_STATE_UPDATING
+                ) {
+                    return id
+                }
             }
         }
         return null
@@ -677,13 +689,14 @@ class BroadcastSinkService(
                 TAG,
                 "handlePendingBigSyncRequest: Executing queued BIG sync request for broadcastId: $broadcastId",
             )
+            jniBigSyncingSource = broadcastId
             val sinkSettings =
                 BluetoothLeBroadcastSinkSettings.Builder()
                     .setBroadcastId(broadcastId)
                     .setSelectedChannels(pendingSettings.selectedChannels)
                     .setBroadcastCode(pendingSettings.broadcastCode)
                     .build()
-            nativeInterface.syncSourceStream(sinkSettings)
+            handler.post { nativeInterface.syncSourceStream(sinkSettings) }
         }
     }
 
@@ -753,7 +766,12 @@ class BroadcastSinkService(
             }
 
             var activeBigId: Int? = getActiveBigSourceId()
-            var activeBigState: Int? = sourceStates[activeBigId]?.bigSyncState
+            var activeBigState: Int? =
+                if (activeBigId == jniBigSyncingSource && activeBigId != null) {
+                    SINK_BIG_STATE_SYNCING
+                } else {
+                    sourceStates[activeBigId]?.bigSyncState
+                }
 
             if (activeBigId == broadcastId && activeBigState == SINK_BIG_STATE_SYNCED) {
                 Log.w(TAG, "syncSourceStream: Already synced to the same source: $broadcastId")
@@ -890,7 +908,8 @@ class BroadcastSinkService(
                 return
             }
 
-            nativeInterface.syncSourceStream(sinkSettingsFromParcel)
+            jniBigSyncingSource = broadcastId
+            handler.post { nativeInterface.syncSourceStream(sinkSettingsFromParcel) }
         }
     }
 
@@ -931,18 +950,27 @@ class BroadcastSinkService(
             }
 
             val cachedSyncStatus = sourceStates[broadcastId]
+            val bigSyncState =
+                if (broadcastId == jniBigSyncingSource) {
+                    SINK_BIG_STATE_SYNCING
+                } else {
+                    cachedSyncStatus?.bigSyncState ?: SINK_BIG_STATE_IDLE
+                }
+            val isPaActive =
+                jniPaSyncingSources.contains(broadcastId) ||
+                    (cachedSyncStatus != null && cachedSyncStatus.paSyncState != SINK_PA_STATE_IDLE)
+
             if (
                 // Case 1: The broadcast source is not tracked or in the idle state.
-                cachedSyncStatus == null || cachedSyncStatus.bigSyncState == SINK_BIG_STATE_IDLE
+                (cachedSyncStatus == null && broadcastId != jniBigSyncingSource) ||
+                    bigSyncState == SINK_BIG_STATE_IDLE
             ) {
                 Log.d(TAG, "unsyncSourceStream: BIG is already idle for broadcastId: $broadcastId")
 
                 // Defensive check: even if the BIG stream is already IDLE, unsyncSourceStream will
                 // unsync both BIG and PA. If the PA is currently synced/syncing, we must unsync it
                 // here to prevent leaking the PA sync session.
-                if (
-                    cachedSyncStatus != null && cachedSyncStatus.paSyncState != SINK_PA_STATE_IDLE
-                ) {
+                if (isPaActive) {
                     Log.i(
                         TAG,
                         "unsyncSourceStream: BIG is idle but PA is active. Unsyncing PA for broadcastId: $broadcastId",
@@ -961,8 +989,7 @@ class BroadcastSinkService(
                 )
                 return
             } else if (
-                cachedSyncStatus.bigSyncState == SINK_BIG_STATE_LEAVING ||
-                    cachedSyncStatus.bigSyncState == SINK_BIG_STATE_UPDATING
+                bigSyncState == SINK_BIG_STATE_LEAVING || bigSyncState == SINK_BIG_STATE_UPDATING
             ) {
                 // Case 2: The broadcast source is leaving or updating.
                 Log.d(
@@ -976,7 +1003,7 @@ class BroadcastSinkService(
                 return
             }
 
-            nativeInterface.unsyncSourceStream(broadcastId)
+            handler.post { nativeInterface.unsyncSourceStream(broadcastId) }
         }
     }
 
@@ -1146,6 +1173,9 @@ class BroadcastSinkService(
         newBigState: Int,
         statusCode: Int,
     ) {
+        if (jniBigSyncingSource == broadcastId) {
+            jniBigSyncingSource = null
+        }
         Log.d(
             TAG,
             "handleBigSyncTransitions() broadcastId: $broadcastId, " +
