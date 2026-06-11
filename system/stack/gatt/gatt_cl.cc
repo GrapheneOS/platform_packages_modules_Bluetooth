@@ -833,6 +833,12 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
     handle_len = 4;
   }
 
+  if (value_len < handle_len) {
+    log::error("Illegal Gatt op Response value_len, discard");
+    gatt_end_operation(p_clcb, GATT_INVALID_PDU, NULL);
+    return;
+  }
+
   value_len -= handle_len; /* subtract the handle pairs bytes */
   len -= 1;
 
@@ -902,10 +908,25 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
       }
     } else if (p_clcb->operation == GATTC_OPTYPE_READ && p_clcb->op_subtype == GATT_READ_BY_TYPE) {
       /* read by type */
-      p_clcb->counter = len - 2;
+      if (com_android_bluetooth_flags_fix_gatt_read_by_type_cont()) {
+        p_clcb->counter = value_len;
+      } else {
+        p_clcb->counter = len - 2;
+      }
       p_clcb->s_handle = handle;
-
-      if (p_clcb->counter == (payload_size - 4)) {
+      /*
+       * A value can be truncated if it reaches the MTU limit (payload_size - 4)
+       * OR the ATT protocol limit for Read By Type responses (253 bytes).
+       *
+       * Per Bluetooth Core Spec Vol 3, Part F, 3.4.4.2, the 'Length' field in
+       * ATT_READ_BY_TYPE_RSP is 1 octet, limiting each handle-value pair to
+       * 255 octets. Since each pair includes a 2-octet handle, the maximum
+       * attribute value is 255 - 2 = 253 octets.
+       */
+      bool is_truncated = (p_clcb->counter == (payload_size - 4)) ||
+                          (com_android_bluetooth_flags_fix_gatt_read_by_type_cont() &&
+                           p_clcb->counter == 253);
+      if (is_truncated) {
         /* Continue reading rest of value */
         p_clcb->op_subtype = GATT_READ_BY_HANDLE;
         if (!p_clcb->p_attr_buf) {
