@@ -76,26 +76,17 @@ void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
 
 void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu, GATT_CONFIGURE_MTU_OP_CB callback,
                             void* cb_data) {
-  tBTA_GATTC_API_CFG_MTU* p_buf =
-          (tBTA_GATTC_API_CFG_MTU*)osi_malloc(sizeof(tBTA_GATTC_API_CFG_MTU));
+  tBTA_GATTC_DATA data{
+          .event = BTA_GATTC_API_CFG_MTU_EVT,
+          .data = tBTA_GATTC_API_CFG_MTU{.mtu = mtu, .mtu_cb = callback, .mtu_cb_data = cb_data}};
 
-  p_buf->hdr.event = BTA_GATTC_API_CFG_MTU_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->mtu = mtu;
-  p_buf->mtu_cb = callback;
-  p_buf->mtu_cb_data = cb_data;
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_ServiceSearchRequest(tCONN_ID conn_id) {
-  const size_t len = sizeof(tBTA_GATTC_API_SEARCH);
-  tBTA_GATTC_API_SEARCH* p_buf = (tBTA_GATTC_API_SEARCH*)osi_calloc(len);
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_SEARCH_EVT, .data = tBTA_GATTC_API_SEARCH{}};
 
-  p_buf->hdr.event = BTA_GATTC_API_SEARCH_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_DiscoverServiceByUuid(tCONN_ID conn_id, const Uuid& srvc_uuid) {
@@ -132,148 +123,101 @@ void BTA_GATTC_GetGattDb(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_h
 
 void BTA_GATTC_ReadCharacteristic(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ auth_req,
                                   GATT_READ_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_API_READ* p_buf = (tBTA_GATTC_API_READ*)osi_calloc(sizeof(tBTA_GATTC_API_READ));
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_READ_EVT,
+                       .data = tBTA_GATTC_API_READ{.auth_req = auth_req,
+                                                   .handle = handle,
+                                                   .read_cb = callback,
+                                                   .read_cb_data = cb_data}};
 
-  p_buf->hdr.event = BTA_GATTC_API_READ_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->is_multi_read = false;
-  p_buf->auth_req = auth_req;
-  p_buf->handle = handle;
-  p_buf->read_cb = callback;
-  p_buf->read_cb_data = cb_data;
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_ReadUsingCharUuid(tCONN_ID conn_id, const Uuid& uuid, uint16_t s_handle,
                                  uint16_t e_handle, tGATT_AUTH_REQ auth_req,
                                  GATT_READ_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_API_READ* p_buf = (tBTA_GATTC_API_READ*)osi_calloc(sizeof(tBTA_GATTC_API_READ));
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_READ_EVT,
+                       .data = tBTA_GATTC_API_READ{.auth_req = auth_req,
+                                                   .handle = 0,
+                                                   .uuid = uuid,
+                                                   .s_handle = s_handle,
+                                                   .e_handle = e_handle,
+                                                   .read_cb = callback,
+                                                   .read_cb_data = cb_data}};
 
-  p_buf->hdr.event = BTA_GATTC_API_READ_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->is_multi_read = false;
-  p_buf->auth_req = auth_req;
-  p_buf->handle = 0;
-  p_buf->uuid = uuid;
-  p_buf->s_handle = s_handle;
-  p_buf->e_handle = e_handle;
-  p_buf->read_cb = callback;
-  p_buf->read_cb_data = cb_data;
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_ReadCharDescr(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ auth_req,
                              GATT_READ_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_API_READ* p_buf = (tBTA_GATTC_API_READ*)osi_calloc(sizeof(tBTA_GATTC_API_READ));
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_READ_EVT,
+                       .data = tBTA_GATTC_API_READ{.auth_req = auth_req,
+                                                   .handle = handle,
+                                                   .read_cb = callback,
+                                                   .read_cb_data = cb_data}};
 
-  p_buf->hdr.event = BTA_GATTC_API_READ_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->is_multi_read = false;
-  p_buf->auth_req = auth_req;
-  p_buf->handle = handle;
-  p_buf->read_cb = callback;
-  p_buf->read_cb_data = cb_data;
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_ReadMultiple(tCONN_ID conn_id, tBTA_GATTC_MULTI& handles, bool variable_len,
                             tGATT_AUTH_REQ auth_req, GATT_READ_MULTI_OP_CB callback,
                             void* cb_data) {
-  tBTA_GATTC_API_READ_MULTI* p_buf =
-          (tBTA_GATTC_API_READ_MULTI*)osi_calloc(sizeof(tBTA_GATTC_API_READ_MULTI));
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_READ_MULTI_EVT,
+                       .data = tBTA_GATTC_API_READ_MULTI{.auth_req = auth_req,
+                                                         .handles = handles,
+                                                         .variable_len = variable_len,
+                                                         .read_cb = callback,
+                                                         .read_cb_data = cb_data}};
 
-  p_buf->hdr.event = BTA_GATTC_API_READ_MULTI_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->is_multi_read = true;
-  p_buf->auth_req = auth_req;
-  p_buf->handles = handles;
-  p_buf->variable_len = variable_len;
-  p_buf->read_cb = callback;
-  p_buf->read_cb_data = cb_data;
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_WriteCharValue(tCONN_ID conn_id, uint16_t handle, tGATT_WRITE_TYPE write_type,
                               std::vector<uint8_t> value, tGATT_AUTH_REQ auth_req,
                               GATT_WRITE_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_API_WRITE* p_buf =
-          (tBTA_GATTC_API_WRITE*)osi_calloc(sizeof(tBTA_GATTC_API_WRITE) + value.size());
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_WRITE_EVT,
+                       .data = tBTA_GATTC_API_WRITE{.auth_req = auth_req,
+                                                    .handle = handle,
+                                                    .write_type = write_type,
+                                                    .value = std::move(value),
+                                                    .write_cb = callback,
+                                                    .write_cb_data = cb_data}};
 
-  p_buf->hdr.event = BTA_GATTC_API_WRITE_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->auth_req = auth_req;
-  p_buf->handle = handle;
-  p_buf->write_type = write_type;
-  p_buf->len = value.size();
-  p_buf->write_cb = callback;
-  p_buf->write_cb_data = cb_data;
-
-  if (value.size() > 0) {
-    p_buf->p_value = (uint8_t*)(p_buf + 1);
-    memcpy(p_buf->p_value, value.data(), value.size());
-  }
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_WriteCharDescr(tCONN_ID conn_id, uint16_t handle, std::vector<uint8_t> value,
                               tGATT_AUTH_REQ auth_req, GATT_WRITE_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_API_WRITE* p_buf =
-          (tBTA_GATTC_API_WRITE*)osi_calloc(sizeof(tBTA_GATTC_API_WRITE) + value.size());
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_WRITE_EVT,
+                       .data = tBTA_GATTC_API_WRITE{.auth_req = auth_req,
+                                                    .handle = handle,
+                                                    .write_type = GATT_WRITE,
+                                                    .value = std::move(value),
+                                                    .write_cb = callback,
+                                                    .write_cb_data = cb_data}};
 
-  p_buf->hdr.event = BTA_GATTC_API_WRITE_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->auth_req = auth_req;
-  p_buf->handle = handle;
-  p_buf->write_type = GATT_WRITE;
-  p_buf->write_cb = callback;
-  p_buf->write_cb_data = cb_data;
-
-  if (value.size() != 0) {
-    p_buf->p_value = (uint8_t*)(p_buf + 1);
-    p_buf->len = value.size();
-    memcpy(p_buf->p_value, value.data(), value.size());
-  }
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_PrepareWrite(tCONN_ID conn_id, uint16_t handle, uint16_t offset,
                             std::vector<uint8_t> value, tGATT_AUTH_REQ auth_req,
                             GATT_WRITE_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_API_WRITE* p_buf =
-          (tBTA_GATTC_API_WRITE*)osi_calloc(sizeof(tBTA_GATTC_API_WRITE) + value.size());
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_WRITE_EVT,
+                       .data = tBTA_GATTC_API_WRITE{.auth_req = auth_req,
+                                                    .handle = handle,
+                                                    .write_type = BTA_GATTC_WRITE_PREPARE,
+                                                    .offset = offset,
+                                                    .value = std::move(value),
+                                                    .write_cb = callback,
+                                                    .write_cb_data = cb_data}};
 
-  p_buf->hdr.event = BTA_GATTC_API_WRITE_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->auth_req = auth_req;
-  p_buf->handle = handle;
-  p_buf->write_cb = callback;
-  p_buf->write_cb_data = cb_data;
-
-  p_buf->write_type = BTA_GATTC_WRITE_PREPARE;
-  p_buf->offset = offset;
-  p_buf->len = value.size();
-
-  if (value.size() > 0) {
-    p_buf->p_value = (uint8_t*)(p_buf + 1);
-    memcpy(p_buf->p_value, value.data(), value.size());
-  }
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
-  tBTA_GATTC_API_EXEC* p_buf = (tBTA_GATTC_API_EXEC*)osi_calloc(sizeof(tBTA_GATTC_API_EXEC));
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_EXEC_EVT,
+                       .data = tBTA_GATTC_API_EXEC{.is_execute = is_execute}};
 
-  p_buf->hdr.event = BTA_GATTC_API_EXEC_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->is_execute = is_execute;
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_SendIndConfirm(tCONN_ID conn_id, uint16_t cid) {

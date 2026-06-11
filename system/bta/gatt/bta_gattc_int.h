@@ -31,8 +31,10 @@
 
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <variant>
 
 #include "bta/gatt/database_builder.h"
 #include "bta/include/bta_gatt_api.h"
@@ -94,13 +96,6 @@ typedef enum : uint8_t {
 } tBTA_GATTC_SERV_STATE;
 
 typedef struct {
-  BT_HDR_RIGID hdr;
-
-  /* it is important that is_multi_read field stays at same position between
-   * tBTA_GATTC_API_READ and tBTA_GATTC_API_READ_MULTI, as it is read from
-   * parent union */
-  uint8_t is_multi_read;
-
   tGATT_AUTH_REQ auth_req;
 
   // read by handle data
@@ -116,41 +111,29 @@ typedef struct {
 } tBTA_GATTC_API_READ;
 
 typedef struct {
-  BT_HDR_RIGID hdr;
   tGATT_AUTH_REQ auth_req;
   uint16_t handle;
   tGATT_WRITE_TYPE write_type;
   uint16_t offset;
-  uint16_t len;
-  uint8_t* p_value;
+  std::vector<uint8_t> value;
   GATT_WRITE_OP_CB write_cb;
   void* write_cb_data;
 } tBTA_GATTC_API_WRITE;
 
 typedef struct {
-  BT_HDR_RIGID hdr;
   bool is_execute;
 } tBTA_GATTC_API_EXEC;
 
 typedef struct {
-  BT_HDR_RIGID hdr;
   tGATTC_OPTYPE op_code;
   tGATT_STATUS status;
-  tGATT_CL_COMPLETE* p_cmpl;
+  std::optional<tGATT_CL_COMPLETE> cmpl;
 } tBTA_GATTC_OP_CMPL;
 
 typedef struct {
-  BT_HDR_RIGID hdr;
 } tBTA_GATTC_API_SEARCH;
 
 typedef struct {
-  BT_HDR_RIGID hdr;
-
-  /* it is important that is_multi_read field stays at same position between
-   * tBTA_GATTC_API_READ and tBTA_GATTC_API_READ_MULTI, as it is read from
-   * parent union */
-  uint8_t is_multi_read;
-
   tGATT_AUTH_REQ auth_req;
   tBTA_GATTC_MULTI handles;
   uint8_t variable_len;
@@ -159,14 +142,12 @@ typedef struct {
 } tBTA_GATTC_API_READ_MULTI;
 
 typedef struct {
-  BT_HDR_RIGID hdr;
   uint16_t mtu;
   GATT_CONFIGURE_MTU_OP_CB mtu_cb;
   void* mtu_cb_data;
 } tBTA_GATTC_API_CFG_MTU;
 
 typedef struct {
-  BT_HDR_RIGID hdr;
   RawAddress remote_bda;
   AppId app_id;
   uint8_t role;
@@ -174,16 +155,13 @@ typedef struct {
   tGATT_DISCONN_REASON reason;
 } tBTA_GATTC_INT_CONN;
 
-typedef union {
-  BT_HDR_RIGID hdr;
-  tBTA_GATTC_API_READ api_read;
-  tBTA_GATTC_API_SEARCH api_search;
-  tBTA_GATTC_API_WRITE api_write;
-  tBTA_GATTC_API_EXEC api_exec;
-  tBTA_GATTC_API_READ_MULTI api_read_multi;
-  tBTA_GATTC_API_CFG_MTU api_mtu;
-  tBTA_GATTC_OP_CMPL op_cmpl;
-  tBTA_GATTC_INT_CONN int_conn;
+typedef struct {
+  tBTA_GATTC_INT_EVT event;
+
+  std::variant<std::monostate, tBTA_GATTC_API_READ, tBTA_GATTC_API_SEARCH, tBTA_GATTC_API_WRITE,
+               tBTA_GATTC_API_EXEC, tBTA_GATTC_API_READ_MULTI, tBTA_GATTC_API_CFG_MTU,
+               tBTA_GATTC_OP_CMPL, tBTA_GATTC_INT_CONN>
+          data;
 } tBTA_GATTC_DATA;
 
 typedef enum : uint8_t {
@@ -251,8 +229,8 @@ typedef struct {
   tBT_TRANSPORT transport;        /* channel transport */
   tBTA_GATTC_RCB* p_rcb;          /* pointer to the registration CB */
   tBTA_GATTC_SERV* p_srcb;        /* server cache CB */
-  const tBTA_GATTC_DATA* p_q_cmd; /* command in queue waiting for execution */
-  std::deque<const tBTA_GATTC_DATA*> p_q_cmd_queue;
+  std::optional<tBTA_GATTC_DATA> p_q_cmd; /* command in queue waiting for execution */
+  std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
 
 // request during discover state
 #define BTA_GATTC_DISCOVER_REQ_NONE 0
@@ -327,8 +305,8 @@ extern tBTA_GATTC_CB bta_gattc_cb;
  ****************************************************************************/
 void bta_gatt_client_dump(int fd);
 
-void bta_gatt_handle_msg(void* p_msg);
-bool bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, uint16_t event, const tBTA_GATTC_DATA* p_data);
+void bta_gatt_handle_msg(tCONN_ID conn_id, tBTA_GATTC_DATA data);
+void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 
 /* function processed outside SM */
 void bta_gattc_disable();
@@ -346,28 +324,26 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg);
 /* function within state machine */
 void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb);
 
-void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
+void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 
-void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
+void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_start_discover_internal(tBTA_GATTC_CLCB* p_clcb);
-void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
+void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_ci_open(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_ci_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_msg);
+void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA msg);
 void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda);
-void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_listen(tBTA_GATTC_DATA* p_msg);
-void bta_gattc_broadcast(tBTA_GATTC_DATA* p_msg);
+void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 
 /* utility functions */
 tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_cif(uint8_t app_id, const RawAddress& remote_bda,
@@ -385,8 +361,7 @@ tBTA_GATTC_RCB* bta_gattc_cl_get_regcb(uint8_t app_id);
 tBTA_GATTC_SERV* bta_gattc_find_srcb(const RawAddress& bda);
 tBTA_GATTC_SERV* bta_gattc_srcb_alloc(const RawAddress& bda);
 tBTA_GATTC_SERV* bta_gattc_find_scb_by_cid(tCONN_ID conn_id);
-tBTA_GATTC_CLCB* bta_gattc_find_int_conn_clcb(tBTA_GATTC_DATA* p_msg);
-tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tBTA_GATTC_DATA* p_msg);
+tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tCONN_ID conn_id, const tBTA_GATTC_DATA& msg);
 tBTA_GATTC_RCB* bta_gattc_get_regcb_by_notification_handle(uint16_t handle, const RawAddress& bda);
 
 enum BtaEnqueuedResult_t {
@@ -395,10 +370,9 @@ enum BtaEnqueuedResult_t {
 };
 
 void bta_gattc_set_state(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_STATE state);
-BtaEnqueuedResult_t bta_gattc_enqueue(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-bool bta_gattc_is_data_queued(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
+BtaEnqueuedResult_t bta_gattc_enqueue(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb);
-void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data,
+void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA& data,
                                  uint16_t current_mtu);
 void bta_gattc_cmpl_sendmsg(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
                             tGATT_CL_COMPLETE* p_data);

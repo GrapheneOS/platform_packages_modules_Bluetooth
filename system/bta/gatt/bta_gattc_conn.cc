@@ -302,7 +302,7 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
           p_clcb->p_srcb->srvc_hdl_db_hash = true;
 
           /* cache load failure, start discovery */
-          bta_gattc_start_discover(p_clcb, NULL);
+          bta_gattc_start_discover(p_clcb, tBTA_GATTC_DATA{});
         } else {
           if (p_clcb->transport == BT_TRANSPORT_LE) {
             log::info("Using cached database without robust caching.");
@@ -325,7 +325,7 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
       p_clcb->p_srcb->srvc_hdl_db_hash = true;
 
       /* start discovery */
-      bta_gattc_sm_execute(p_clcb, BTA_GATTC_INT_DISCOVER_EVT, NULL);
+      bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     }
   }
 
@@ -336,16 +336,13 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
 }
 
 void BTA_GATTC_Close(tCONN_ID conn_id) {
-  BT_HDR_RIGID* p_buf = (BT_HDR_RIGID*)osi_malloc(sizeof(BT_HDR_RIGID));
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_CLOSE_EVT};
 
-  p_buf->event = BTA_GATTC_API_CLOSE_EVT;
-  p_buf->layer_specific = static_cast<uint16_t>(conn_id);
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 /** close a GATTC connection */
-void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
+void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   tBTA_GATTC_RCB* p_clreg = p_clcb->p_rcb;
   tCONN_ID conn_id = p_clcb->bta_conn_id;
   tGATT_STATUS status = GATT_SUCCESS;
@@ -364,7 +361,7 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
     }
   }
 
-  if (p_data->hdr.event == BTA_GATTC_INT_DISCONN_EVT) {
+  if (data.event == BTA_GATTC_INT_DISCONN_EVT) {
     /* Since link has been disconnected by and it is possible that here are
      * already some new p_clcb created for the background connect, the number of
      * p_srcb->num_clcb is NOT 0. This will prevent p_srcb to be cleared inside
@@ -380,14 +377,15 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   auto transport = p_clcb->transport;
   bta_gattc_clcb_dealloc(p_clcb);
 
-  if (p_data->hdr.event == BTA_GATTC_API_CLOSE_EVT) {
-    status = GATT_Disconnect(static_cast<tCONN_ID>(p_data->hdr.layer_specific));
+  if (data.event == BTA_GATTC_API_CLOSE_EVT) {
+    status = GATT_Disconnect(conn_id);
     reason = GATT_CONN_TERMINATE_LOCAL_HOST;
     log::debug("Local close event app_id:{} conn_id:{} reason:{}", p_clreg->app_id, conn_id,
                gatt_disconnection_reason_text(reason));
-  } else if (p_data->hdr.event == BTA_GATTC_INT_DISCONN_EVT) {
-    status = static_cast<tGATT_STATUS>(p_data->int_conn.reason);
-    reason = static_cast<tGATT_DISCONN_REASON>(p_data->int_conn.reason);
+  } else if (data.event == BTA_GATTC_INT_DISCONN_EVT) {
+    const auto& int_conn = std::get<tBTA_GATTC_INT_CONN>(data.data);
+    status = static_cast<tGATT_STATUS>(int_conn.reason);
+    reason = static_cast<tGATT_DISCONN_REASON>(int_conn.reason);
     log::debug("Peer close disconnect event app_id:{} conn_id:{} reason:{}", p_clreg->app_id,
                conn_id, gatt_disconnection_reason_text(reason));
   }
@@ -445,20 +443,19 @@ void bta_gattc_conn_cback(AppId app_id, const RawAddress& remote_bda, tCONN_ID c
     return;
   }
 
-  tBTA_GATTC_DATA data;
-  tBTA_GATTC_DATA* p_buf = &data;
-  p_buf->int_conn.hdr.event = BTA_GATTC_INT_DISCONN_EVT;
-  p_buf->int_conn.hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->int_conn.app_id = app_id;
-  p_buf->int_conn.role = bluetooth::stack::l2cap::get_interface().L2CA_GetBleConnRole(remote_bda);
-  p_buf->int_conn.reason = reason;
-  p_buf->int_conn.transport = transport;
-  p_buf->int_conn.remote_bda = remote_bda;
+  tBTA_GATTC_DATA data{
+          .event = BTA_GATTC_INT_DISCONN_EVT,
+          .data = tBTA_GATTC_INT_CONN{
+                  .remote_bda = remote_bda,
+                  .app_id = app_id,
+                  .role = bluetooth::stack::l2cap::get_interface().L2CA_GetBleConnRole(remote_bda),
+                  .transport = transport,
+                  .reason = reason}};
 
-  auto p_clcb = bta_gattc_find_int_disconn_clcb(p_buf);
+  auto p_clcb = bta_gattc_find_int_disconn_clcb(conn_id, data);
   bool have_conn_id = (p_clcb && p_clcb->bta_conn_id != 0);
   if (have_conn_id) {
-    bta_gattc_close(p_clcb, p_buf);
+    bta_gattc_close(p_clcb, std::move(data));
     return;
   }
 

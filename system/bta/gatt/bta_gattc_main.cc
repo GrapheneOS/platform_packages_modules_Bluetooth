@@ -59,7 +59,7 @@ enum {
   BTA_GATTC_IGNORE
 };
 /* type for action functions */
-typedef void (*tBTA_GATTC_ACTION)(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
+typedef void (*tBTA_GATTC_ACTION)(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 
 /* action function list */
 const tBTA_GATTC_ACTION bta_gattc_action[] = {
@@ -81,7 +81,6 @@ const tBTA_GATTC_ACTION bta_gattc_action[] = {
 };
 
 /* state table information */
-#define BTA_GATTC_ACTIONS 1    /* number of actions */
 #define BTA_GATTC_NEXT_STATE 1 /* position of next state */
 #define BTA_GATTC_NUM_COLS 2   /* number of columns in state tables */
 
@@ -139,95 +138,57 @@ const tBTA_GATTC_ST_TBL bta_gattc_st_tbl[] = {
 /* GATTC control block */
 tBTA_GATTC_CB bta_gattc_cb;
 
-/*******************************************************************************
- *
- * Function         bta_gattc_sm_execute
- *
- * Description      State machine event handling function for GATTC
- *
- *
- * Returns          bool  : true if queued client request buffer can be
- *                          immediately released, else false
- *
- ******************************************************************************/
-bool bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, uint16_t event, const tBTA_GATTC_DATA* p_data) {
-  tBTA_GATTC_ST_TBL state_table;
-  uint8_t action;
-  int i;
-  bool rt = true;
+/* State machine event handling function for GATTC */
+void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   tBTA_GATTC_STATE in_state = p_clcb->state;
-  uint16_t in_event = event;
+  uint16_t event = data.event;
 
   log::verbose("State {:#x} [{}], Event {:#x}[{}], Addr {}", in_state,
-               bta_clcb_state_text(in_state), in_event, bta_gattc_evt_code_text(in_event),
-               p_clcb->bda);
+               bta_clcb_state_text(in_state), event, bta_gattc_evt_code_text(event), p_clcb->bda);
 
   /* look up the state table for the current state */
-  state_table = bta_gattc_st_tbl[p_clcb->state];
-
+  tBTA_GATTC_ST_TBL state_table = bta_gattc_st_tbl[p_clcb->state];
   event &= 0x00FF;
 
   /* set next state */
   bta_gattc_set_state(p_clcb, (tBTA_GATTC_STATE)(state_table[event][BTA_GATTC_NEXT_STATE]));
 
-  /* execute action functions */
-  for (i = 0; i < BTA_GATTC_ACTIONS; i++) {
-    action = state_table[event][i];
-    if (action != BTA_GATTC_IGNORE) {
-      (*bta_gattc_action[action])(p_clcb, p_data);
-      if (bta_gattc_is_data_queued(p_clcb, p_data)) {
-        /* buffer is queued, don't free in the bta dispatcher.
-         * we free it ourselves when a completion event is received.
-         */
-        rt = false;
-      }
-    } else {
-      break;
-    }
+  uint8_t action = state_table[event][0];
+  if (action == BTA_GATTC_IGNORE) {
+    return;
   }
 
-  return rt;
+  (*bta_gattc_action[action])(p_clcb, std::move(data));
 }
 
 /* GATT client main event handling function. */
-static bool bta_gattc_hdl_event(const BT_HDR_RIGID* p_msg) {
-  tBTA_GATTC_CLCB* p_clcb = NULL;
-  bool rt = true;
-  const auto p = (tBTA_GATTC_DATA*)p_msg;
+static void bta_gattc_hdl_event(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
+  log::verbose("Event:{}, conn_id: {:#x} ", bta_gattc_evt_code_text(data.event), conn_id);
+  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
 
-  log::verbose("Event:{}, conn_id: {:#x} ", bta_gattc_evt_code_text(p_msg->event),
-               p->int_conn.hdr.layer_specific);
-  p_clcb = bta_gattc_find_clcb_by_conn_id(static_cast<tCONN_ID>(p_msg->layer_specific));
-
-  if (p_clcb != nullptr) {
-    rt = bta_gattc_sm_execute(p_clcb, p_msg->event, p);
-  } else {
-    log::error("Ignore unknown conn ID: {}", p_msg->layer_specific);
+  if (p_clcb == nullptr) {
+    log::error("Ignore unknown conn ID: {}", conn_id);
+    return;
   }
 
-  return rt;
+  bta_gattc_sm_execute(p_clcb, std::move(data));
 }
 
-static void bta_gatt_event(BT_HDR_RIGID* p_msg) {
-  bool freebuf = true;
-  log::verbose("Event 0x{:x}", p_msg->event);
+static void bta_gatt_event(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
+  log::verbose("Event 0x{:x}", data.event);
   /* get subsystem id from event */
-  uint8_t id = (uint8_t)(p_msg->event >> 8);
+  uint8_t id = (uint8_t)(data.event >> 8);
 
   /* verify id and call subsystem event handler */
   if (id == BTA_ID_GATTC && bta_gattc_cb.state == BTA_GATTC_STATE_ENABLED) {
-    freebuf = bta_gattc_hdl_event(p_msg);
+    bta_gattc_hdl_event(conn_id, std::move(data));
   } else {
     log::error("Ignoring receipt of unregistered event id:{}", id);
   }
-
-  if (freebuf) {
-    osi_free(p_msg);
-  }
 }
 
-void bta_gatt_handle_msg(void* p_msg) {
-  if (!do_in_main_thread(base::BindOnce(&bta_gatt_event, static_cast<BT_HDR_RIGID*>(p_msg)))) {
+void bta_gatt_handle_msg(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
+  if (!do_in_main_thread(base::BindOnce(&bta_gatt_event, conn_id, std::move(data)))) {
     log::error("do_in_main_thread failed");
   }
 }

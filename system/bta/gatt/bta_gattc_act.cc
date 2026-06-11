@@ -215,14 +215,8 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
       if (!p_clcb->in_use || p_clcb->p_rcb != p_clreg) {
         continue;
       }
-      tBTA_GATTC_DATA gattc_data = {
-              .hdr =
-                      {
-                              .event = BTA_GATTC_API_CLOSE_EVT,
-                              .layer_specific = static_cast<uint16_t>(p_clcb->bta_conn_id),
-                      },
-      };
-      bta_gattc_close(p_clcb.get(), &gattc_data);
+      tBTA_GATTC_DATA gattc_data{.event = BTA_GATTC_API_CLOSE_EVT};
+      bta_gattc_close(p_clcb.get(), gattc_data);
     }
     // deallocated clcbs will not be accessed. Let them be cleaned up.
     bta_gattc_cleanup_clcb();
@@ -247,12 +241,12 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
       continue;
     }
     p_clcb->status = status;
-    bta_gattc_sm_execute(p_clcb.get(), BTA_GATTC_DISCOVER_CMPL_EVT, NULL);
+    bta_gattc_sm_execute(p_clcb.get(), tBTA_GATTC_DATA{.event = BTA_GATTC_DISCOVER_CMPL_EVT});
   }
 }
 
 /** close a GATTC connection while in discovery state */
-void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
+void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   log::verbose("Discovery cancel conn_id=0x{:x}", p_clcb->bta_conn_id);
 
   if (p_clcb->disc_active ||
@@ -268,7 +262,7 @@ void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data
   // connection itself still needs to be closed to resolve the original event.
   if (p_clcb->state == BTA_GATTC_CONN_ST) {
     log::verbose("State is back to BTA_GATTC_CONN_ST. Trigger connection close");
-    bta_gattc_close(p_clcb, p_data);
+    bta_gattc_close(p_clcb, std::move(data));
   }
 }
 
@@ -294,16 +288,19 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
 /** process service change in discovery state, mark up the auto update flag and
  * set status to be discovery cancel for current discovery.
  */
-void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_data */) {
+void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
   p_clcb->status = GATT_CANCEL;
   p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
 }
 
 /** Configure MTU size on the GATT connection */
-void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
+void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   uint16_t current_mtu = 0;
   auto result =
           GATTC_TryMtuRequest(p_clcb->bda, p_clcb->transport, p_clcb->bta_conn_id, &current_mtu);
+
+  const uint16_t mtu = std::get<tBTA_GATTC_API_CFG_MTU>(data.data).mtu;
+
   switch (result) {
     case MTU_EXCHANGE_DEVICE_DISCONNECTED:
       log::info("Device {} disconnected", p_clcb->bda);
@@ -319,8 +316,8 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
       /* Check if MTU is not already set, if so, just report it back to the user
        * and continue with other requests.
        */
-      GATTC_UpdateUserAttMtuIfNeeded(p_clcb->bda, p_clcb->transport, p_data->api_mtu.mtu);
-      bta_gattc_send_mtu_response(p_clcb, p_data, current_mtu);
+      GATTC_UpdateUserAttMtuIfNeeded(p_clcb->bda, p_clcb->transport, mtu);
+      bta_gattc_send_mtu_response(p_clcb, data, current_mtu);
       return;
     case MTU_EXCHANGE_IN_PROGRESS:
       log::info("Enqueue MTU Request  - waiting for response on p_clcb {}",
@@ -329,7 +326,7 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
        * device. Just push back on the queue and response will be sent up to
        * the upper layer when MTU Exchange will be completed.
        */
-      p_clcb->p_q_cmd_queue.push_back(p_data);
+      p_clcb->p_q_cmd_queue.push_back(std::move(data));
       return;
 
     case MTU_EXCHANGE_NOT_DONE_YET:
@@ -337,18 +334,16 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
       break;
   }
 
-  if (bta_gattc_enqueue(p_clcb, p_data) == ENQUEUED_FOR_LATER) {
+  if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
     return;
   }
 
-  tGATT_STATUS status = GATTC_ConfigureMTU(p_clcb->bta_conn_id, p_data->api_mtu.mtu);
+  tGATT_STATUS status = GATTC_ConfigureMTU(p_clcb->bta_conn_id, mtu);
 
   /* if failed, return callback here */
   if (status != GATT_SUCCESS && status != GATT_CMD_STARTED) {
     /* Dequeue the data, if it was enqueued */
-    if (p_clcb->p_q_cmd == p_data) {
-      p_clcb->p_q_cmd = NULL;
-    }
+    p_clcb->p_q_cmd.reset();
 
     bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, status, NULL);
     bta_gattc_continue(p_clcb);
@@ -376,11 +371,11 @@ static void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_CLCB* p_c
                                                             bool is_svc_chg);
 
 /** Start a discovery on server */
-void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_data */) {
+void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
   log::verbose("conn_id:0x{:x} p_clcb->p_srcb->state:{}", p_clcb->bta_conn_id,
                p_clcb->p_srcb->state);
 
-  if (((p_clcb->p_q_cmd == NULL || p_clcb->auto_update == BTA_GATTC_REQ_WAITING) &&
+  if (((!p_clcb->p_q_cmd.has_value() || p_clcb->auto_update == BTA_GATTC_REQ_WAITING) &&
        p_clcb->p_srcb->state == BTA_GATTC_SERV_IDLE) ||
       p_clcb->p_srcb->state == BTA_GATTC_SERV_DISC)
   /* no pending operation, start discovery right away */
@@ -484,9 +479,7 @@ static void bta_gatt_notify_clients_discovery_done(const RawAddress& bd_addr) {
 }
 
 /** discovery on server is finished */
-void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_data */) {
-  const tBTA_GATTC_DATA* p_q_cmd = p_clcb->p_q_cmd;
-
+void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
   log::verbose("conn_id=0x{:x}", p_clcb->bta_conn_id);
 
   if (p_clcb->transport == BT_TRANSPORT_LE) {
@@ -513,21 +506,15 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_da
   if (p_clcb->auto_update == BTA_GATTC_DISC_WAITING) {
     /* start discovery again */
     p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
-    bta_gattc_sm_execute(p_clcb, BTA_GATTC_INT_DISCOVER_EVT, NULL);
-  } else if (p_q_cmd != NULL) {
+    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+  } else if (p_clcb->p_q_cmd.has_value()) {
     /* get any queued command to proceed */
-    p_clcb->p_q_cmd = NULL;
+    tBTA_GATTC_DATA q_cmd = std::move(*p_clcb->p_q_cmd);
+    p_clcb->p_q_cmd.reset();
     /* execute pending operation of link block still present */
     if (bluetooth::stack::l2cap::get_interface().L2CA_IsLinkEstablished(p_clcb->p_srcb->server_bda,
                                                                         p_clcb->transport)) {
-      bta_gattc_sm_execute(p_clcb, p_q_cmd->hdr.event, p_q_cmd);
-    }
-    /* if the command executed requeued the cmd, we don't
-     * want to free the underlying buffer that's being
-     * referenced by p_clcb->p_q_cmd
-     */
-    if (!bta_gattc_is_data_queued(p_clcb, p_q_cmd)) {
-      osi_free_and_reset((void**)&p_q_cmd);
+      bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
     }
   }
 
@@ -545,35 +532,33 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_da
 }
 
 /** Read an attribute */
-void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  if (bta_gattc_enqueue(p_clcb, p_data) == ENQUEUED_FOR_LATER) {
+void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+  if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
     return;
   }
 
+  const auto& api_read = std::get<tBTA_GATTC_API_READ>(p_clcb->p_q_cmd->data);
+
   tGATT_STATUS status;
-  if (p_data->api_read.handle != 0) {
-    tGATT_READ_PARAM read_param;
-    memset(&read_param, 0, sizeof(tGATT_READ_PARAM));
-    read_param.by_handle.handle = p_data->api_read.handle;
-    read_param.by_handle.auth_req = p_data->api_read.auth_req;
+  if (api_read.handle != 0) {
+    tGATT_READ_PARAM read_param{};
+    read_param.by_handle.handle = api_read.handle;
+    read_param.by_handle.auth_req = api_read.auth_req;
     status = GATTC_Read(p_clcb->bta_conn_id, GATT_READ_BY_HANDLE, &read_param);
   } else {
-    tGATT_READ_PARAM read_param;
-    memset(&read_param, 0, sizeof(tGATT_READ_BY_TYPE));
+    tGATT_READ_PARAM read_param{};
 
-    read_param.char_type.s_handle = p_data->api_read.s_handle;
-    read_param.char_type.e_handle = p_data->api_read.e_handle;
-    read_param.char_type.uuid = p_data->api_read.uuid;
-    read_param.char_type.auth_req = p_data->api_read.auth_req;
+    read_param.char_type.s_handle = api_read.s_handle;
+    read_param.char_type.e_handle = api_read.e_handle;
+    read_param.char_type.uuid = api_read.uuid;
+    read_param.char_type.auth_req = api_read.auth_req;
     status = GATTC_Read(p_clcb->bta_conn_id, GATT_READ_BY_TYPE, &read_param);
   }
 
   /* read fail */
   if (status != GATT_SUCCESS) {
     /* Dequeue the data, if it was enqueued */
-    if (p_clcb->p_q_cmd == p_data) {
-      p_clcb->p_q_cmd = NULL;
-    }
+    p_clcb->p_q_cmd.reset();
 
     bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_READ, status, NULL);
     bta_gattc_continue(p_clcb);
@@ -581,24 +566,26 @@ void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
 }
 
 /** read multiple */
-void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  if (bta_gattc_enqueue(p_clcb, p_data) == ENQUEUED_FOR_LATER) {
+void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+  if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
     return;
   }
 
-  if (p_data->api_read_multi.handles.num_attr > GATT_MAX_READ_MULTI_HANDLES) {
+  const auto& api_read_multi = std::get<tBTA_GATTC_API_READ_MULTI>(p_clcb->p_q_cmd->data);
+
+  if (api_read_multi.handles.num_attr > GATT_MAX_READ_MULTI_HANDLES) {
     log::error("api_read_multi.num_attr > GATT_MAX_READ_MULTI_HANDLES");
+    p_clcb->p_q_cmd.reset();
     return;
   }
 
-  tGATT_READ_PARAM read_param;
-  memset(&read_param, 0, sizeof(tGATT_READ_PARAM));
+  tGATT_READ_PARAM read_param{};
 
-  read_param.read_multiple.num_handles = p_data->api_read_multi.handles.num_attr;
-  read_param.read_multiple.auth_req = p_data->api_read_multi.auth_req;
-  read_param.read_multiple.variable_len = p_data->api_read_multi.variable_len;
-  memcpy(&read_param.read_multiple.handles, p_data->api_read_multi.handles.handles,
-         sizeof(uint16_t) * p_data->api_read_multi.handles.num_attr);
+  read_param.read_multiple.num_handles = api_read_multi.handles.num_attr;
+  read_param.read_multiple.auth_req = api_read_multi.auth_req;
+  read_param.read_multiple.variable_len = api_read_multi.variable_len;
+  std::copy_n(api_read_multi.handles.handles, api_read_multi.handles.num_attr,
+              read_param.read_multiple.handles);
 
   tGATT_READ_TYPE read_type =
           (read_param.read_multiple.variable_len) ? GATT_READ_MULTIPLE_VAR_LEN : GATT_READ_MULTIPLE;
@@ -606,9 +593,7 @@ void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data
   /* read fail */
   if (status != GATT_SUCCESS) {
     /* Dequeue the data, if it was enqueued */
-    if (p_clcb->p_q_cmd == p_data) {
-      p_clcb->p_q_cmd = NULL;
-    }
+    p_clcb->p_q_cmd.reset();
 
     bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_READ, status, NULL);
     bta_gattc_continue(p_clcb);
@@ -616,37 +601,37 @@ void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data
 }
 
 /** Write an attribute */
-void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  if (bta_gattc_enqueue(p_clcb, p_data) == ENQUEUED_FOR_LATER) {
+void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+  if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
     return;
   }
 
+  const auto& api_write = std::get<tBTA_GATTC_API_WRITE>(p_clcb->p_q_cmd->data);
+
   tGATT_STATUS status = GATT_SUCCESS;
-  tGATT_VALUE attr;
+  tGATT_VALUE attr{};
 
   attr.conn_id = p_clcb->bta_conn_id;
-  attr.handle = p_data->api_write.handle;
-  attr.offset = p_data->api_write.offset;
-  attr.len = p_data->api_write.len;
-  attr.auth_req = p_data->api_write.auth_req;
+  attr.handle = api_write.handle;
+  attr.offset = api_write.offset;
+  attr.auth_req = api_write.auth_req;
 
   /* Before coping to the fixed array, make sure it fits. */
-  if (attr.len > GATT_MAX_ATTR_LEN) {
+  if (api_write.value.size() > GATT_MAX_ATTR_LEN) {
     status = GATT_INVALID_ATTR_LEN;
   } else {
-    if (p_data->api_write.p_value) {
-      memcpy(attr.value, p_data->api_write.p_value, p_data->api_write.len);
+    attr.len = static_cast<uint16_t>(api_write.value.size());
+    if (!api_write.value.empty()) {
+      std::copy(api_write.value.begin(), api_write.value.end(), attr.value);
     }
 
-    status = GATTC_Write(p_clcb->bta_conn_id, p_data->api_write.write_type, &attr);
+    status = GATTC_Write(p_clcb->bta_conn_id, api_write.write_type, &attr);
   }
 
   /* write fail */
   if (status != GATT_SUCCESS) {
     /* Dequeue the data, if it was enqueued */
-    if (p_clcb->p_q_cmd == p_data) {
-      p_clcb->p_q_cmd = NULL;
-    }
+    p_clcb->p_q_cmd.reset();
 
     bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_WRITE, status, NULL);
     bta_gattc_continue(p_clcb);
@@ -654,17 +639,16 @@ void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
 }
 
 /** send execute write */
-void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  if (bta_gattc_enqueue(p_clcb, p_data) == ENQUEUED_FOR_LATER) {
+void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+  if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
     return;
   }
 
-  tGATT_STATUS status = GATTC_ExecuteWrite(p_clcb->bta_conn_id, p_data->api_exec.is_execute);
+  const auto& api_exec = std::get<tBTA_GATTC_API_EXEC>(p_clcb->p_q_cmd->data);
+  tGATT_STATUS status = GATTC_ExecuteWrite(p_clcb->bta_conn_id, api_exec.is_execute);
   if (status != GATT_SUCCESS) {
     /* Dequeue the data, if it was enqueued */
-    if (p_clcb->p_q_cmd == p_data) {
-      p_clcb->p_q_cmd = NULL;
-    }
+    p_clcb->p_q_cmd.reset();
 
     bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_EXE_WRITE, status, NULL);
     bta_gattc_continue(p_clcb);
@@ -672,69 +656,72 @@ void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
 }
 
 /** read complete */
-static void bta_gattc_read_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
+static void bta_gattc_read_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_OP_CMPL* p_data) {
   void* my_cb_data;
 
-  if (!p_clcb->p_q_cmd->api_read.is_multi_read) {
-    GATT_READ_OP_CB cb = p_clcb->p_q_cmd->api_read.read_cb;
-    my_cb_data = p_clcb->p_q_cmd->api_read.read_cb_data;
+  if (std::holds_alternative<tBTA_GATTC_API_READ>(p_clcb->p_q_cmd->data)) {
+    const auto& api_read = std::get<tBTA_GATTC_API_READ>(p_clcb->p_q_cmd->data);
+    GATT_READ_OP_CB cb = api_read.read_cb;
+    my_cb_data = api_read.read_cb_data;
 
     /* if it was read by handle, return the handle requested, if read by UUID,
      * use handle returned from remote
      */
-    uint16_t handle = p_clcb->p_q_cmd->api_read.handle;
+    uint16_t handle = api_read.handle;
     if (handle == 0) {
-      handle = p_data->p_cmpl->att_value.handle;
+      handle = p_data->cmpl->att_value.handle;
     }
 
-    osi_free_and_reset((void**)&p_clcb->p_q_cmd);
+    p_clcb->p_q_cmd.reset();
 
     if (cb) {
-      cb(p_clcb->bta_conn_id, p_data->status, handle, p_data->p_cmpl->att_value.len,
-         p_data->p_cmpl->att_value.value, my_cb_data);
+      cb(p_clcb->bta_conn_id, p_data->status, handle, p_data->cmpl->att_value.len,
+         p_data->cmpl->att_value.value, my_cb_data);
     }
-  } else {
-    GATT_READ_MULTI_OP_CB cb = p_clcb->p_q_cmd->api_read_multi.read_cb;
-    my_cb_data = p_clcb->p_q_cmd->api_read_multi.read_cb_data;
-    tBTA_GATTC_MULTI handles = p_clcb->p_q_cmd->api_read_multi.handles;
+  } else if (std::holds_alternative<tBTA_GATTC_API_READ_MULTI>(p_clcb->p_q_cmd->data)) {
+    const auto& api_read_multi = std::get<tBTA_GATTC_API_READ_MULTI>(p_clcb->p_q_cmd->data);
+    GATT_READ_MULTI_OP_CB cb = api_read_multi.read_cb;
+    my_cb_data = api_read_multi.read_cb_data;
+    tBTA_GATTC_MULTI handles = api_read_multi.handles;
 
-    osi_free_and_reset((void**)&p_clcb->p_q_cmd);
+    p_clcb->p_q_cmd.reset();
 
     if (cb) {
-      cb(p_clcb->bta_conn_id, p_data->status, handles, p_data->p_cmpl->att_value.len,
-         p_data->p_cmpl->att_value.value, my_cb_data);
+      cb(p_clcb->bta_conn_id, p_data->status, handles, p_data->cmpl->att_value.len,
+         p_data->cmpl->att_value.value, my_cb_data);
     }
   }
 }
 
 /** write complete */
 static void bta_gattc_write_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
-  GATT_WRITE_OP_CB cb = p_clcb->p_q_cmd->api_write.write_cb;
-  void* my_cb_data = p_clcb->p_q_cmd->api_write.write_cb_data;
+  const auto& api_write = std::get<tBTA_GATTC_API_WRITE>(p_clcb->p_q_cmd->data);
+  GATT_WRITE_OP_CB cb = api_write.write_cb;
+  void* my_cb_data = api_write.write_cb_data;
 
   if (cb) {
-    if (p_data->status == 0 && p_clcb->p_q_cmd->api_write.write_type == BTA_GATTC_WRITE_PREPARE) {
+    if (p_data->status == 0 && api_write.write_type == BTA_GATTC_WRITE_PREPARE) {
       log::debug("Handling prepare write success response: handle 0x{:04x}",
-                 p_data->p_cmpl->att_value.handle);
+                 p_data->cmpl->att_value.handle);
       /* If this is successful Prepare write, lets provide to the callback the
        * data provided by server */
-      cb(p_clcb->bta_conn_id, p_data->status, p_data->p_cmpl->att_value.handle,
-         p_data->p_cmpl->att_value.len, p_data->p_cmpl->att_value.value, my_cb_data);
+      cb(p_clcb->bta_conn_id, p_data->status, p_data->cmpl->att_value.handle,
+         p_data->cmpl->att_value.len, p_data->cmpl->att_value.value, my_cb_data);
     } else {
-      log::debug("Handling write response type: {}: handle 0x{:04x}",
-                 p_clcb->p_q_cmd->api_write.write_type, p_data->p_cmpl->att_value.handle);
+      log::debug("Handling write response type: {}: handle 0x{:04x}", api_write.write_type,
+                 p_data->cmpl->att_value.handle);
       /* Otherwise, provide data which were intended to write. */
-      cb(p_clcb->bta_conn_id, p_data->status, p_data->p_cmpl->att_value.handle,
-         p_clcb->p_q_cmd->api_write.len, p_clcb->p_q_cmd->api_write.p_value, my_cb_data);
+      cb(p_clcb->bta_conn_id, p_data->status, p_data->cmpl->att_value.handle,
+         api_write.value.size(), api_write.value.data(), my_cb_data);
     }
   }
 
-  osi_free_and_reset((void**)&p_clcb->p_q_cmd);
+  p_clcb->p_q_cmd.reset();
 }
 
 /** execute write complete */
 static void bta_gattc_exec_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
-  osi_free_and_reset((void**)&p_clcb->p_q_cmd);
+  p_clcb->p_q_cmd.reset();
   p_clcb->status = GATT_SUCCESS;
 
   /* execute complete, callback */
@@ -746,14 +733,16 @@ static void bta_gattc_exec_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMP
 /** configure MTU operation complete */
 static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
   p_clcb->status = p_data->status;
-  if (p_clcb->p_q_cmd && p_clcb->p_q_cmd->hdr.event == BTA_GATTC_API_CFG_MTU_EVT) {
-    GATT_CONFIGURE_MTU_OP_CB cb = p_clcb->p_q_cmd->api_mtu.mtu_cb;
-    void* my_cb_data = p_clcb->p_q_cmd->api_mtu.mtu_cb_data;
+  if (p_clcb->p_q_cmd.has_value() &&
+      std::holds_alternative<tBTA_GATTC_API_CFG_MTU>(p_clcb->p_q_cmd->data)) {
+    const auto& api_mtu = std::get<tBTA_GATTC_API_CFG_MTU>(p_clcb->p_q_cmd->data);
+    GATT_CONFIGURE_MTU_OP_CB cb = api_mtu.mtu_cb;
+    void* my_cb_data = api_mtu.mtu_cb_data;
 
-    osi_free_and_reset((void**)&p_clcb->p_q_cmd);
+    p_clcb->p_q_cmd.reset();
 
-    if (p_data->p_cmpl && p_data->status == GATT_SUCCESS) {
-      p_clcb->p_srcb->mtu = p_data->p_cmpl->mtu;
+    if (p_data->cmpl && p_data->status == GATT_SUCCESS) {
+      p_clcb->p_srcb->mtu = p_data->cmpl->mtu;
     }
 
     if (cb) {
@@ -761,8 +750,8 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
     }
   }
 
-  if (p_data->p_cmpl && p_data->status == GATT_SUCCESS) {
-    p_clcb->p_srcb->mtu = p_data->p_cmpl->mtu;
+  if (p_data->cmpl && p_data->status == GATT_SUCCESS) {
+    p_clcb->p_srcb->mtu = p_data->cmpl->mtu;
   }
   /* configure MTU complete, callback */
   if (p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
@@ -771,14 +760,16 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
 }
 
 /** operation completed */
-void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  if (p_clcb->p_q_cmd == NULL) {
-    if (p_data->op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
-      if (p_data->op_cmpl.status != GATT_SUCCESS) {
+void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+  auto& op_cmpl = std::get<tBTA_GATTC_OP_CMPL>(data.data);
+
+  if (!p_clcb->p_q_cmd.has_value()) {
+    if (op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
+      if (op_cmpl.status != GATT_SUCCESS) {
         // MTU config failures, push it to only to the client which requested
         // Most likely this is due to invalid value of MTU as input
         // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
-        bta_gattc_cfg_mtu_cmpl(p_clcb, &p_data->op_cmpl);
+        bta_gattc_cfg_mtu_cmpl(p_clcb, &op_cmpl);
       } else {
         log::info("Push callbacks to clients which are not notified before");
         for (auto& clcb : bta_gattc_cb.clcb_set) {
@@ -788,9 +779,9 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
           if (clcb.get()->p_srcb != p_clcb->p_srcb) {
             continue;
           }
-          if (p_data->op_cmpl.p_cmpl && p_data->op_cmpl.p_cmpl->mtu != clcb.get()->reported_mtu) {
-            bta_gattc_cfg_mtu_cmpl(clcb.get(), &p_data->op_cmpl);
-            clcb.get()->reported_mtu = p_data->op_cmpl.p_cmpl->mtu;
+          if (op_cmpl.cmpl && op_cmpl.cmpl->mtu != clcb.get()->reported_mtu) {
+            bta_gattc_cfg_mtu_cmpl(clcb.get(), &op_cmpl);
+            clcb.get()->reported_mtu = op_cmpl.cmpl->mtu;
           } else {
             log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
               clcb.get()->p_rcb->app_id, clcb.get()->reported_mtu);
@@ -802,7 +793,8 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
     log::error("No pending command gatt client command");
     return;
   }
-  const tGATTC_OPTYPE op = p_data->op_cmpl.op_code;
+
+  const tGATTC_OPTYPE op = op_cmpl.op_code;
   switch (op) {
     case GATTC_OPTYPE_READ:
     case GATTC_OPTYPE_WRITE:
@@ -819,16 +811,16 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
       return;
   }
 
-  if (p_clcb->p_q_cmd->hdr.event != bta_gattc_opcode_to_int_evt[op - GATTC_OPTYPE_READ] &&
-      (p_clcb->p_q_cmd->hdr.event != BTA_GATTC_API_READ_MULTI_EVT || op != GATTC_OPTYPE_READ)) {
-    uint8_t mapped_op = p_clcb->p_q_cmd->hdr.event - BTA_GATTC_API_READ_EVT + GATTC_OPTYPE_READ;
+  if (p_clcb->p_q_cmd->event != bta_gattc_opcode_to_int_evt[op - GATTC_OPTYPE_READ] &&
+      (p_clcb->p_q_cmd->event != BTA_GATTC_API_READ_MULTI_EVT || op != GATTC_OPTYPE_READ)) {
+    uint8_t mapped_op = p_clcb->p_q_cmd->event - BTA_GATTC_API_READ_EVT + GATTC_OPTYPE_READ;
 
     if (mapped_op > GATTC_OPTYPE_INDICATION) {
       mapped_op = 0;
     }
 
     log::error("expect op:({} :0x{:04x}), receive unexpected operation ({}).",
-               bta_gattc_op_code_name[mapped_op], p_clcb->p_q_cmd->hdr.event,
+               bta_gattc_op_code_name[mapped_op], p_clcb->p_q_cmd->event,
                bta_gattc_op_code_name[op]);
     return;
   }
@@ -839,19 +831,18 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   if (p_clcb->auto_update == BTA_GATTC_DISC_WAITING && p_clcb->p_srcb->srvc_hdl_chg &&
       op != GATTC_OPTYPE_CONFIG) {
     log::verbose("Discard all responses when service change indication is received.");
-    // TODO Fix constness
-    const_cast<tBTA_GATTC_DATA*>(p_data)->op_cmpl.status = GATT_ERROR;
+    op_cmpl.status = GATT_ERROR;
   }
 
   /* service handle change void the response, discard it */
   if (op == GATTC_OPTYPE_READ) {
-    bta_gattc_read_cmpl(p_clcb, &p_data->op_cmpl);
+    bta_gattc_read_cmpl(p_clcb, &op_cmpl);
   } else if (op == GATTC_OPTYPE_WRITE) {
-    bta_gattc_write_cmpl(p_clcb, &p_data->op_cmpl);
+    bta_gattc_write_cmpl(p_clcb, &op_cmpl);
   } else if (op == GATTC_OPTYPE_EXE_WRITE) {
-    bta_gattc_exec_cmpl(p_clcb, &p_data->op_cmpl);
+    bta_gattc_exec_cmpl(p_clcb, &op_cmpl);
   } else if (op == GATTC_OPTYPE_CONFIG) {
-    bta_gattc_cfg_mtu_cmpl(p_clcb, &p_data->op_cmpl);
+    bta_gattc_cfg_mtu_cmpl(p_clcb, &op_cmpl);
 
     /* If there are more clients waiting for the MTU results on the same device,
      * lets trigger them now.
@@ -869,12 +860,12 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
 
   // If receive DATABASE_OUT_OF_SYNC error code, bta_gattc should start service
   // discovery immediately
-  if (p_data->op_cmpl.status == GATT_DATABASE_OUT_OF_SYNC) {
+  if (op_cmpl.status == GATT_DATABASE_OUT_OF_SYNC) {
     log::info("DATABASE_OUT_OF_SYNC, re-discover service");
     p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
     /* request read db hash first */
     p_clcb->p_srcb->srvc_hdl_db_hash = true;
-    bta_gattc_sm_execute(p_clcb, BTA_GATTC_INT_DISCOVER_EVT, NULL);
+    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     return;
   }
 
@@ -884,7 +875,7 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
     /* request read db hash first */
     p_clcb->p_srcb->srvc_hdl_db_hash = true;
 
-    bta_gattc_sm_execute(p_clcb, BTA_GATTC_INT_DISCOVER_EVT, NULL);
+    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     return;
   }
 
@@ -892,7 +883,7 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
 }
 
 /** start a search in the local server cache */
-void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
+void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   tGATT_STATUS status = GATT_INTERNAL_ERROR;
   log::verbose("conn_id=0x{:x} {}", p_clcb->bta_conn_id, p_clcb->p_srcb->server_bda);
   if (p_clcb->p_srcb && !p_clcb->p_srcb->gatt_database.IsEmpty()) {
@@ -908,7 +899,7 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
             "conn_id=0x{:x} {} service discovery scheduled or in progress. Not sending search "
             "callback yet",
             p_clcb->bta_conn_id, p_clcb->p_srcb->server_bda);
-    bta_gattc_enqueue(p_clcb, p_data);
+    bta_gattc_enqueue(p_clcb, std::move(data));
     bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
     return;
   }
@@ -921,12 +912,12 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
 
 /** enqueue a command into control block, usually because discovery operation is
  * busy */
-void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  bta_gattc_enqueue(p_clcb, p_data);
+void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+  bta_gattc_enqueue(p_clcb, std::move(data));
 }
 
 /** report API call failure back to apps */
-void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_data */) {
+void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
   if (p_clcb->status == GATT_SUCCESS) {
     log::error("operation not supported at current state {}", p_clcb->state);
   }
@@ -954,7 +945,7 @@ void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
         }
       }
       if (found) {
-        bta_gattc_sm_execute(p_clcb, BTA_GATTC_INT_DISCOVER_EVT, NULL);
+        bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
         return;
       }
     }
@@ -1031,9 +1022,9 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
      * If a discovering client is not found, an available clcb will be used to start discovery.
      */
     /* search for first available clcb and start discovery */
-    if (p_clcb == NULL || (p_clcb && p_clcb->p_q_cmd != NULL)) {
+    if (p_clcb == nullptr || p_clcb->p_q_cmd.has_value()) {
       for (auto& p_clcb_i : bta_gattc_cb.clcb_set) {
-        if (p_clcb_i->in_use && p_clcb_i->p_srcb == p_srcb && p_clcb_i->p_q_cmd == NULL) {
+        if (p_clcb_i->in_use && p_clcb_i->p_srcb == p_srcb && !p_clcb_i->p_q_cmd.has_value()) {
           p_clcb = p_clcb_i.get();
           if (p_clcb_i->disc_active) {
             log::info("will reuse disc_active client to ", p_srcb->server_bda);
@@ -1064,7 +1055,7 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
     if (p_clcb) {
       /* request read db hash first */
       p_srcb->srvc_hdl_db_hash = true;
-      bta_gattc_sm_execute(p_clcb, BTA_GATTC_INT_DISCOVER_EVT, NULL);
+      bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     } else {
       log::warn("No clcb is available to handle service change indication");
       // To respond to the next service change indication
@@ -1210,20 +1201,14 @@ static void bta_gattc_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATU
 /** client operation complete send message */
 void bta_gattc_cmpl_sendmsg(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
                             tGATT_CL_COMPLETE* p_data) {
-  const size_t len = sizeof(tBTA_GATTC_OP_CMPL) + sizeof(tGATT_CL_COMPLETE);
-  tBTA_GATTC_OP_CMPL* p_buf = (tBTA_GATTC_OP_CMPL*)osi_calloc(len);
+  tBTA_GATTC_DATA data{
+          .event = BTA_GATTC_OP_CMPL_EVT,
+          .data = tBTA_GATTC_OP_CMPL{
+                  .op_code = op,
+                  .status = status,
+                  .cmpl = p_data ? std::make_optional<tGATT_CL_COMPLETE>(*p_data) : std::nullopt}};
 
-  p_buf->hdr.event = BTA_GATTC_OP_CMPL_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->status = status;
-  p_buf->op_code = op;
-
-  if (p_data) {
-    p_buf->p_cmpl = (tGATT_CL_COMPLETE*)(p_buf + 1);
-    memcpy(p_buf->p_cmpl, p_data, sizeof(tGATT_CL_COMPLETE));
-  }
-
-  bta_gatt_handle_msg(p_buf);
+  bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {
@@ -1234,7 +1219,7 @@ static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {
     return;
   }
   p_clcb->p_srcb->srvc_hdl_db_hash = true;
-  bta_gattc_sm_execute(p_clcb, BTA_GATTC_INT_DISCOVER_EVT, NULL);
+  bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
 
   /* notify application for service change */
   if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_srvc_chg_cb) {
