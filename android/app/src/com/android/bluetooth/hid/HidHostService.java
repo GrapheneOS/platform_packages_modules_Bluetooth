@@ -56,10 +56,15 @@ import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.profile.ConnectableProfile;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -120,6 +125,8 @@ public class HidHostService extends ConnectableProfile {
     public static final int STATE_ACCEPTING = STATE_DISCONNECTING + 1;
 
     private static final int BTHH_ERR_TOD_UNSPT = 10; // Remote device not supported
+
+    private static final Duration SYNC_POST_TIMEOUT = Duration.ofSeconds(2);
 
     // LINT.IfChange
     @VisibleForTesting static final int RECONNECT_ALLOWED = 0;
@@ -782,6 +789,29 @@ public class HidHostService extends ConnectableProfile {
         return true;
     }
 
+    private boolean syncPost(Runnable runnable) {
+        Util.enforceMainLooperIsNotUsed();
+
+        FutureTask<Void> task = new FutureTask<>(runnable, null);
+        if (!mHandler.post(task)) {
+            Log.w(TAG, "syncPost: Failed to post task to handler");
+            return false;
+        }
+
+        try {
+            task.get(SYNC_POST_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+            return true;
+        } catch (TimeoutException e) {
+            Log.e(TAG, "syncPost: Timeout", e);
+        } catch (InterruptedException e) {
+            Log.e(TAG, "syncPost: Interrupted", e);
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            Log.e(TAG, "syncPost: Execution exception", e);
+        }
+        return false;
+    }
+
     /**
      * @see BluetoothHidHost#setPreferredTransport
      */
@@ -806,7 +836,7 @@ public class HidHostService extends ConnectableProfile {
             return false;
         }
 
-        return mHandler.post(() -> handleSetPreferredTransport(device, transport));
+        return syncPost(() -> handleSetPreferredTransport(device, transport));
     }
 
     /**
