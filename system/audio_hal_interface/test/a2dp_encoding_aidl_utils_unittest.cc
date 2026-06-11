@@ -18,6 +18,8 @@
 
 #include "aidl/a2dp/a2dp_encoding_aidl_utils.h"
 
+#include <aidl/android/hardware/bluetooth/audio/A2dpConfiguration.h>
+#include <aidl/android/hardware/bluetooth/audio/CodecParameters.h>
 #include <bluetooth/log.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -28,9 +30,11 @@
 #include "stack/include/a2dp_vendor_ldac_constants.h"
 #include "stack/include/a2dp_vendor_opus_constants.h"
 
+using ::aidl::android::hardware::bluetooth::audio::A2dpConfiguration;
 using ::aidl::android::hardware::bluetooth::audio::ChannelMode;
 using ::aidl::android::hardware::bluetooth::audio::CodecId;
 using ::aidl::android::hardware::bluetooth::audio::CodecInfo;
+using ::aidl::android::hardware::bluetooth::audio::CodecParameters;
 
 using bluetooth::audio::a2dp::Status;
 using ::testing::_;
@@ -342,6 +346,25 @@ TEST_F(A2dpEncodingAidlUtilsTest, StackCodecInfo_Failure) {
   ASSERT_EQ(result, std::nullopt);
 }
 
+TEST_F(A2dpEncodingAidlUtilsTest, StackChannelModeVector_Empty) {
+  std::vector<ChannelMode> aidl_channel_modes = {};
+  btav_a2dp_codec_channel_mode_t stack_channel_modes = convertChannelMode(aidl_channel_modes);
+  ASSERT_EQ(stack_channel_modes, BTAV_A2DP_CODEC_CHANNEL_MODE_NONE);
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, StackSampleRateVector_Empty) {
+  std::vector<int32_t> aidl_sample_rate = {};
+  btav_a2dp_codec_sample_rate_t stack_sample_rate = convertSampleRate(aidl_sample_rate);
+  ASSERT_EQ(stack_sample_rate, BTAV_A2DP_CODEC_SAMPLE_RATE_NONE);
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, StackBitsPerSampleVector_Empty) {
+  std::vector<int32_t> aidl_bits_per_sample = {};
+  btav_a2dp_codec_bits_per_sample_t stack_bits_per_sample =
+          convertBitsPerSample(aidl_bits_per_sample);
+  ASSERT_EQ(stack_bits_per_sample, BTAV_A2DP_CODEC_BITS_PER_SAMPLE_NONE);
+}
+
 TEST_F(A2dpEncodingAidlUtilsTest, StackCodecCapabilitiesSbc_Oversized) {
   uint8_t codec_info[AVDT_CODEC_SIZE] = {0};
   std::vector<uint8_t> capabilities(AVDT_CODEC_SIZE, 0xA5);
@@ -358,4 +381,109 @@ TEST_F(A2dpEncodingAidlUtilsTest, StackCodecCapabilitiesVendor_Oversized) {
           CodecId::Vendor({.id = (int32_t)A2DP_LDAC_VENDOR_ID, .codecId = A2DP_LDAC_CODEC_ID}));
 
   ASSERT_DEATH(convertCodecCapabilities(ldac, capabilities, codec_info), "");
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, ConvertA2dpConfiguration) {
+  A2dpConfiguration config;
+  config.remoteSeid = 42;
+  config.id =
+          CodecId::make<CodecId::a2dp>(static_cast<CodecId::A2dp>(::bluetooth::a2dp::CodecId::SBC));
+  config.configuration = {0x21, 0x15, 0x02, 0x35};
+  config.parameters.vendorSpecificParameters = {0x0A, 0x0B};
+  config.parameters.channelMode = ChannelMode::STEREO;
+  config.parameters.samplingFrequencyHz = 48000;
+  config.parameters.bitdepth = 24;
+
+  auto result = convertA2dpConfiguration(config);
+
+  ASSERT_EQ(result.remote_seid, 42);
+  ASSERT_EQ(result.vendor_specific_parameters, std::vector<uint8_t>({0x0A, 0x0B}));
+
+  uint8_t expected_codec_config[AVDT_CODEC_SIZE] = {0};
+  expected_codec_config[0] = 6;
+  expected_codec_config[1] = AVDT_MEDIA_TYPE_AUDIO << 4;
+  expected_codec_config[2] = static_cast<uint8_t>(::bluetooth::a2dp::CodecId::SBC);
+  expected_codec_config[3] = 0x21;
+  expected_codec_config[4] = 0x15;
+  expected_codec_config[5] = 0x02;
+  expected_codec_config[6] = 0x35;
+
+  ASSERT_EQ(memcmp(result.codec_config, expected_codec_config, AVDT_CODEC_SIZE), 0);
+  ASSERT_EQ(result.codec_parameters.channel_mode, BTAV_A2DP_CODEC_CHANNEL_MODE_STEREO);
+  ASSERT_EQ(result.codec_parameters.sample_rate, BTAV_A2DP_CODEC_SAMPLE_RATE_48000);
+  ASSERT_EQ(result.codec_parameters.bits_per_sample, BTAV_A2DP_CODEC_BITS_PER_SAMPLE_24);
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, ConvertCodecParameters) {
+  CodecParameters aidl_params;
+  aidl_params.channelMode = ChannelMode::MONO;
+  aidl_params.samplingFrequencyHz = 44100;
+  aidl_params.bitdepth = 16;
+
+  btav_a2dp_codec_config_t stack_params = {};
+  convertCodecParameters(aidl_params, &stack_params);
+
+  ASSERT_EQ(stack_params.channel_mode, BTAV_A2DP_CODEC_CHANNEL_MODE_MONO);
+  ASSERT_EQ(stack_params.sample_rate, BTAV_A2DP_CODEC_SAMPLE_RATE_44100);
+  ASSERT_EQ(stack_params.bits_per_sample, BTAV_A2DP_CODEC_BITS_PER_SAMPLE_16);
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, AidlCodecId_InvalidSbcValue) {
+  auto invalid_codec = static_cast<::bluetooth::a2dp::CodecId>(0x100);
+  auto result = convertCodecId(invalid_codec);
+  ASSERT_EQ(result, std::nullopt);
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, StackCodecInfo_Vendor) {
+  btav_a2dp_codec_info_t stack_codec_info = {
+          .codec_id = ::bluetooth::a2dp::CodecId::LDAC,
+          .name = "LDAC",
+          .media_codec_capabilities = {0x0a,                    // Length of service category: 10
+                                       0x00,                    // Media Type: Audio
+                                       0xff,                    // Media codec audio type: non-A2DP
+                                       0x2d, 0x01, 0x00, 0x00,  // Vendor ID: 0x0000012D
+                                       0xaa, 0x00,              // Codec ID: 0x00AA
+                                       0x04, 0x01,  // Vendor Specific Codec Capabilities
+                                       0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+          .codec_capabilities = {.codec_type = BTAV_A2DP_CODEC_INDEX_SOURCE_MIN,
+                                 .codec_priority = BTAV_A2DP_CODEC_PRIORITY_DEFAULT,
+                                 .sample_rate = static_cast<btav_a2dp_codec_sample_rate_t>(
+                                         BTAV_A2DP_CODEC_SAMPLE_RATE_96000),
+                                 .bits_per_sample = static_cast<btav_a2dp_codec_bits_per_sample_t>(
+                                         BTAV_A2DP_CODEC_BITS_PER_SAMPLE_24 |
+                                         BTAV_A2DP_CODEC_BITS_PER_SAMPLE_32),
+                                 .channel_mode = static_cast<btav_a2dp_codec_channel_mode_t>(
+                                         BTAV_A2DP_CODEC_CHANNEL_MODE_STEREO),
+                                 .codec_specific_1 = 0,
+                                 .codec_specific_2 = 0,
+                                 .codec_specific_3 = 0,
+                                 .codec_specific_4 = 0},
+          .lossless = true};
+
+  CodecInfo aidl_codec_info;
+  aidl_codec_info.id = CodecId::make<CodecId::vendor>(
+          CodecId::Vendor({.id = (int32_t)A2DP_LDAC_VENDOR_ID, .codecId = A2DP_LDAC_CODEC_ID}));
+  aidl_codec_info.name = "LDAC";
+  aidl_codec_info.transport = CodecInfo::Transport::make<CodecInfo::Transport::Tag::a2dp>();
+  auto& transport = aidl_codec_info.transport.get<CodecInfo::Transport::Tag::a2dp>();
+  transport.capabilities = {
+          0x04,  // Sampling Frequency: 96kHz
+          0x01   // Channel Mode: Stereo
+  };
+  transport.channelMode = {ChannelMode::STEREO};
+  transport.samplingFrequencyHz = {96000};
+  transport.bitdepth = {24, 32};
+  transport.lossless = true;
+
+  auto result = convertCodecInfo(aidl_codec_info);
+  ASSERT_TRUE(result.has_value());
+  btav_a2dp_codec_info_t stack_codec_info_result = result.value();
+  ASSERT_EQ(stack_codec_info_result.codec_id, stack_codec_info.codec_id);
+  ASSERT_EQ(stack_codec_info_result.name, stack_codec_info.name);
+  ASSERT_EQ(memcmp(stack_codec_info_result.media_codec_capabilities,
+                   stack_codec_info.media_codec_capabilities,
+                   sizeof(stack_codec_info_result.media_codec_capabilities)),
+            0);
+  ASSERT_EQ(stack_codec_info_result.codec_capabilities, stack_codec_info.codec_capabilities);
+  ASSERT_EQ(stack_codec_info_result.lossless, stack_codec_info.lossless);
 }
