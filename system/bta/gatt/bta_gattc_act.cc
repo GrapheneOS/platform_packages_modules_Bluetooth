@@ -775,27 +775,20 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
         // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
         bta_gattc_cfg_mtu_cmpl(p_clcb, &p_data->op_cmpl);
       } else {
-        if (p_data->op_cmpl.status != GATT_SUCCESS) {
-          // MTU config failures, push it to only to the client which requested
-          // Most likely this is due to invalid value of MTU as input
-          // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
-          bta_gattc_cfg_mtu_cmpl(p_clcb, &p_data->op_cmpl);
-        } else {
-          log::info("Push callbacks to clients which are not notified before");
-          for (auto& clcb : bta_gattc_cb.clcb_set) {
-            if (clcb.get()->in_use == false) {
-              continue;
-            }
-            if (clcb.get()->p_srcb != p_clcb->p_srcb) {
-              continue;
-            }
-            if (p_data->op_cmpl.p_cmpl && p_data->op_cmpl.p_cmpl->mtu != clcb.get()->reported_mtu) {
-              bta_gattc_cfg_mtu_cmpl(clcb.get(), &p_data->op_cmpl);
-              clcb.get()->reported_mtu = p_data->op_cmpl.p_cmpl->mtu;
-            } else {
-              log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
-                clcb.get()->p_rcb->app_id, clcb.get()->reported_mtu);
-            }
+        log::info("Push callbacks to clients which are not notified before");
+        for (auto& clcb : bta_gattc_cb.clcb_set) {
+          if (clcb.get()->in_use == false) {
+            continue;
+          }
+          if (clcb.get()->p_srcb != p_clcb->p_srcb) {
+            continue;
+          }
+          if (p_data->op_cmpl.p_cmpl && p_data->op_cmpl.p_cmpl->mtu != clcb.get()->reported_mtu) {
+            bta_gattc_cfg_mtu_cmpl(clcb.get(), &p_data->op_cmpl);
+            clcb.get()->reported_mtu = p_data->op_cmpl.p_cmpl->mtu;
+          } else {
+            log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
+              clcb.get()->p_rcb->app_id, clcb.get()->reported_mtu);
           }
         }
       }
