@@ -83,12 +83,14 @@ constexpr uint8_t kIsoEventBisDataAvailable = 0x03;
 constexpr uint8_t kIsoEventCisRequest = 0x04;
 constexpr uint8_t kIsoEventCisRequestRejectStatus = 0x05;
 constexpr uint8_t kIsoEventCisUpdateCmpl = 0x06;
+constexpr uint8_t kIsoEventUpdateCigRequest = 0x07;
 
 constexpr uint8_t kIsoEventCigOnCreateCmpl = 0x00;
 constexpr uint8_t kIsoEventCigOnReconfigureCmpl = 0x01;
 constexpr uint8_t kIsoEventCigOnRemoveCmpl = 0x02;
 constexpr uint8_t kIsoEventCigOnAddConfigCmpl = 0x03;
 constexpr uint8_t kIsoEventCigOnUpdateCmpl = 0x04;
+constexpr uint8_t kIsoEventCigOnUpdateRequestReplyCmpl = 0x05;
 
 enum class BigSourceEvent : uint8_t {
   kCreateCmpl = 0x00,
@@ -213,6 +215,12 @@ struct cis_update_evt {
   uint8_t hdt_mic_length;
 };
 
+struct update_cig_request_evt {
+  uint8_t cig_id;
+  uint16_t cis_conn_hdl;
+  uint8_t config_id;
+};
+
 struct cis_request_evt {
   uint16_t acl_conn_hdl;
   uint16_t cis_conn_hdl;
@@ -333,6 +341,13 @@ struct add_cig_config_cmpl_evt {
 struct cig_update_cmpl_evt {
   uint8_t status;
   uint8_t cig_id;
+  uint8_t config_id;
+};
+
+struct update_cig_request_reply_cmpl_evt {
+  uint8_t status;
+  uint8_t cig_id;
+  uint16_t cis_conn_hdl;
   uint8_t config_id;
 };
 

@@ -210,6 +210,14 @@ void IsoManager::UpdateCigFromCentral(uint8_t cig_id, uint8_t config_id, uint16_
   }
 }
 
+void IsoManager::UpdateCigRequestReply(uint8_t cig_id, uint8_t config_id, uint16_t conn_handle,
+                                       uint8_t update_status, uint16_t update_offset) {
+  if (pimpl_->IsRunning()) {
+    pimpl_->iso_impl_->update_cig_request_reply(cig_id, config_id, conn_handle, update_status,
+                                                update_offset);
+  }
+}
+
 void IsoManager::HandleHciEvent(uint8_t sub_code, uint8_t* params, uint16_t length) {
   if (pimpl_->IsRunning()) {
     pimpl_->iso_impl_->on_iso_event(sub_code, params, length);

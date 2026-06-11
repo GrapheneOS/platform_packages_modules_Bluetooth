@@ -4303,6 +4303,8 @@ TEST_F(IsoManagerDeathTestNoCleanup, HandleApiCallsWhenStopped) {
                                             cig_cfg_params);
     IsoManager::GetInstance()->UpdateCigFromCentral(volatile_test_cig_create_cmpl_evt_.cig_id, 1,
                                                     0);
+    IsoManager::GetInstance()->UpdateCigRequestReply(volatile_test_cig_create_cmpl_evt_.cig_id, 1,
+                                                     handle, 0, 0);
   }
 
   IsoManager::GetInstance()->CreateBig(client_handle, volatile_test_big_params_evt_.big_handle,
@@ -4517,6 +4519,56 @@ TEST_F(IsoManagerTest, DeregisterAfterRemoveCig) {
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
   ASSERT_EQ(evt.status, HCI_SUCCESS);
+}
+
+TEST_F(IsoManagerTest, UpdateCigRequestReply) {
+  const uint8_t cig_id = 1;
+  const uint16_t conn_handle = 0x0041;
+  const uint8_t config_id = 2;
+  const uint8_t update_status = 0;
+  const uint16_t update_offset = 0;
+
+  IsoManager::GetInstance()->CreateCig(client_handle_, cig_id, kDefaultCigParams);
+
+  EXPECT_CALL(hcic_interface_, UpdateCigPeripheralRequestReply(cig_id, config_id, conn_handle,
+                                                               update_status, update_offset, _))
+          .Times(1);
+
+  IsoManager::GetInstance()->UpdateCigRequestReply(cig_id, config_id, conn_handle, update_status,
+                                                   update_offset);
+}
+
+TEST_F(IsoManagerTest, UpdateCigRequestEvent) {
+  const uint8_t cig_id = 1;
+  const uint16_t cis_handle = 0x0EFF;  // From kDefaultCigParamsEvt
+  const uint8_t config_id = 2;
+
+  IsoManager::GetInstance()->CreateCig(client_handle_, cig_id, kDefaultCigParams);
+
+  // Establish CIS so we have a valid stream pointer
+  bluetooth::hci::iso_manager::cis_establish_params params;
+  params.conn_pairs.push_back({cis_handle, 1});
+  IsoManager::GetInstance()->EstablishCis(params);
+
+  // Expect the callback
+  EXPECT_CALL(*cig_callbacks_,
+              OnCisEvent(bluetooth::hci::iso_manager::kIsoEventUpdateCigRequest, _))
+          .WillOnce([&](uint8_t /* event */, void* data) {
+            auto* evt = static_cast<bluetooth::hci::iso_manager::update_cig_request_evt*>(data);
+            EXPECT_EQ(evt->cig_id, cig_id);
+            EXPECT_EQ(evt->cis_conn_hdl, cis_handle);
+            EXPECT_EQ(evt->config_id, config_id);
+          });
+
+  // Construct the HCI event
+  std::vector<uint8_t> buf(bluetooth::hci::iso_manager::kCigUpdateRequestEvtLen);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, cig_id);
+  UINT16_TO_STREAM(p, cis_handle);
+  UINT8_TO_STREAM(p, config_id);
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_UPDATE_CIG_PERIPHERAL_REQUEST_EVT, buf.data(),
+                                            buf.size());
 }
 
 TEST_F(IsoManagerTest, CisUpdateEvent) {

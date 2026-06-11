@@ -162,6 +162,21 @@ public:
   virtual void UpdateCigFromCentral(uint8_t cig_id, uint8_t config_id, uint16_t update_offset);
 
   /**
+   * Reply to a CIG update request from peripheral.
+   *
+   * @param cig_id CIG ID
+   * @param config_id The ID of the target configuration to apply
+   * @param conn_handle Connection handle of the CIS
+   * @param update_status 0x00 if accept, otherwise, the error code for the reject reason
+   * @param update_offset Minimum offset, in units of 1.25 milliseconds,
+   * between the time when this command is received and the start time of the
+   * CIS event associated with the update instant
+   *
+   */
+  virtual void UpdateCigRequestReply(uint8_t cig_id, uint8_t config_id, uint16_t conn_handle,
+                                     uint8_t update_status, uint16_t update_offset);
+
+  /**
    * Initiates creation of isochronous data path for connected isochronous
    * stream.
    *
