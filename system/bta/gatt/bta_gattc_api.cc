@@ -85,7 +85,7 @@ void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu, GATT_CONFIGURE_MTU_O
   p_buf->mtu_cb = callback;
   p_buf->mtu_cb_data = cb_data;
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_ServiceSearchRequest(tCONN_ID conn_id) {
@@ -95,7 +95,7 @@ void BTA_GATTC_ServiceSearchRequest(tCONN_ID conn_id) {
   p_buf->hdr.event = BTA_GATTC_API_SEARCH_EVT;
   p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_DiscoverServiceByUuid(tCONN_ID conn_id, const Uuid& srvc_uuid) {
@@ -142,7 +142,7 @@ void BTA_GATTC_ReadCharacteristic(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_
   p_buf->read_cb = callback;
   p_buf->read_cb_data = cb_data;
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_ReadUsingCharUuid(tCONN_ID conn_id, const Uuid& uuid, uint16_t s_handle,
@@ -161,7 +161,7 @@ void BTA_GATTC_ReadUsingCharUuid(tCONN_ID conn_id, const Uuid& uuid, uint16_t s_
   p_buf->read_cb = callback;
   p_buf->read_cb_data = cb_data;
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_ReadCharDescr(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ auth_req,
@@ -176,7 +176,7 @@ void BTA_GATTC_ReadCharDescr(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ a
   p_buf->read_cb = callback;
   p_buf->read_cb_data = cb_data;
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_ReadMultiple(tCONN_ID conn_id, tBTA_GATTC_MULTI& handles, bool variable_len,
@@ -193,7 +193,7 @@ void BTA_GATTC_ReadMultiple(tCONN_ID conn_id, tBTA_GATTC_MULTI& handles, bool va
   p_buf->variable_len = variable_len;
   p_buf->read_cb = callback;
   p_buf->read_cb_data = cb_data;
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_WriteCharValue(tCONN_ID conn_id, uint16_t handle, tGATT_WRITE_TYPE write_type,
@@ -216,7 +216,7 @@ void BTA_GATTC_WriteCharValue(tCONN_ID conn_id, uint16_t handle, tGATT_WRITE_TYP
     memcpy(p_buf->p_value, value.data(), value.size());
   }
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_WriteCharDescr(tCONN_ID conn_id, uint16_t handle, std::vector<uint8_t> value,
@@ -238,7 +238,7 @@ void BTA_GATTC_WriteCharDescr(tCONN_ID conn_id, uint16_t handle, std::vector<uin
     memcpy(p_buf->p_value, value.data(), value.size());
   }
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_PrepareWrite(tCONN_ID conn_id, uint16_t handle, uint16_t offset,
@@ -263,7 +263,7 @@ void BTA_GATTC_PrepareWrite(tCONN_ID conn_id, uint16_t handle, uint16_t offset,
     memcpy(p_buf->p_value, value.data(), value.size());
   }
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
@@ -273,7 +273,7 @@ void BTA_GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
   p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
   p_buf->is_execute = is_execute;
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 void BTA_GATTC_SendIndConfirm(tCONN_ID conn_id, uint16_t cid) {

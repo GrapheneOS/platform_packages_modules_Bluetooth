@@ -341,7 +341,7 @@ void BTA_GATTC_Close(tCONN_ID conn_id) {
   p_buf->event = BTA_GATTC_API_CLOSE_EVT;
   p_buf->layer_specific = static_cast<uint16_t>(conn_id);
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 /** close a GATTC connection */
