@@ -110,23 +110,12 @@ public class HidHostService extends ConnectableProfile {
 
     private final HidHostNativeInterface mNativeInterface;
 
-    private static final int MESSAGE_CONNECT = 1;
-    private static final int MESSAGE_DISCONNECT = 2;
     private static final int MESSAGE_CONNECT_STATE_CHANGED = 3;
-    private static final int MESSAGE_GET_PROTOCOL_MODE = 4;
     private static final int MESSAGE_ON_GET_PROTOCOL_MODE = 6;
-    private static final int MESSAGE_SET_PROTOCOL_MODE = 7;
-    private static final int MESSAGE_GET_REPORT = 8;
     private static final int MESSAGE_ON_GET_REPORT = 9;
-    private static final int MESSAGE_SET_REPORT = 10;
     private static final int MESSAGE_ON_VIRTUAL_UNPLUG = 12;
     private static final int MESSAGE_ON_HANDSHAKE = 13;
-    private static final int MESSAGE_GET_IDLE_TIME = 14;
     private static final int MESSAGE_ON_GET_IDLE_TIME = 15;
-    private static final int MESSAGE_SET_IDLE_TIME = 16;
-    private static final int MESSAGE_SET_PREFERRED_TRANSPORT = 17;
-    private static final int MESSAGE_SEND_DATA = 18;
-    private static final int MESSAGE_SET_ANDROID_HEADTRACKER_ENABLED = 19;
 
     public static final int STATE_ACCEPTING = STATE_DISCONNECTING + 1;
 
@@ -192,10 +181,7 @@ public class HidHostService extends ConnectableProfile {
             return;
         }
 
-        Message msg = mHandler.obtainMessage(MESSAGE_SET_ANDROID_HEADTRACKER_ENABLED);
-        msg.obj = device;
-        msg.arg1 = enabled ? 1 : 0;
-        mHandler.sendMessage(msg);
+        mHandler.post(() -> handleSetAndroidHeadTrackerEnabled(device, enabled));
     }
 
     private byte[] getByteAddress(BluetoothDevice device, int transport) {
@@ -345,45 +331,28 @@ public class HidHostService extends ConnectableProfile {
             Log.v(TAG, "handleMessage(): msg.what=" + msg.what);
 
             switch (msg.what) {
-                case MESSAGE_CONNECT -> handleMessageConnect(msg);
-                case MESSAGE_DISCONNECT -> handleMessageDisconnect(msg);
                 case MESSAGE_CONNECT_STATE_CHANGED -> handleMessageConnectStateChanged(msg);
-                case MESSAGE_GET_PROTOCOL_MODE -> handleMessageGetProtocolMode(msg);
                 case MESSAGE_ON_GET_PROTOCOL_MODE -> handleMessageOnGetProtocolMode(msg);
-                case MESSAGE_SET_PROTOCOL_MODE -> handleMessageSetProtocolMode(msg);
-                case MESSAGE_GET_REPORT -> handleMessageGetReport(msg);
                 case MESSAGE_ON_GET_REPORT -> handleMessageOnGetReport(msg);
                 case MESSAGE_ON_HANDSHAKE -> handleMessageOnHandshake(msg);
-                case MESSAGE_SET_REPORT -> handleMessageSetReport(msg);
                 case MESSAGE_ON_VIRTUAL_UNPLUG -> handleMessageOnVirtualUnplug(msg);
-                case MESSAGE_GET_IDLE_TIME -> handleMessageGetIdleTime(msg);
                 case MESSAGE_ON_GET_IDLE_TIME -> handleMessageOnGetIdleTime(msg);
-                case MESSAGE_SET_IDLE_TIME -> handleMessageSetIdleTime(msg);
-                case MESSAGE_SET_PREFERRED_TRANSPORT -> handleMessageSetPreferredTransport(msg);
-                case MESSAGE_SEND_DATA -> handleMessageSendData(msg);
-                case MESSAGE_SET_ANDROID_HEADTRACKER_ENABLED ->
-                        handleMessageSetAndroidHeadTrackerEnabled(msg);
                 default -> {} // Nothing to do
             }
         }
     }
 
-    private void handleMessageSetAndroidHeadTrackerEnabled(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        boolean enabled = msg.arg1 != 0;
-
+    private void handleSetAndroidHeadTrackerEnabled(BluetoothDevice device, boolean enabled) {
         InputDevice inputDevice = mInputDevices.get(device);
         if (inputDevice == null) {
-            Log.w(
-                    TAG,
-                    "handleMessageSetAndroidHeadTrackerEnabled: InputDevice not found: " + device);
+            Log.w(TAG, "handleSetAndroidHeadTrackerEnabled: InputDevice not found: " + device);
             return;
         }
 
         if (inputDevice.mAndroidHeadTrackerEnabled != enabled) {
             Log.d(
                     TAG,
-                    "handleMessageSetAndroidHeadTrackerEnabled: "
+                    "handleSetAndroidHeadTrackerEnabled: "
                             + device
                             + (enabled ? " enabled" : " disabled"));
             inputDevice.mAndroidHeadTrackerEnabled = enabled;
@@ -409,25 +378,11 @@ public class HidHostService extends ConnectableProfile {
         }
     }
 
-    private void handleMessageSendData(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        Bundle data = msg.getData();
-        String report = data.getString(BluetoothHidHost.EXTRA_REPORT);
-
-        if (!mNativeInterface.sendData(
-                getByteAddress(device), getAddressType(device), getTransport(device), report)) {
-            Log.w(TAG, "handleMessageSendData: Failed to send data");
-        }
-    }
-
-    private void handleMessageSetPreferredTransport(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        int transport = msg.arg1;
-
+    private void handleSetPreferredTransport(BluetoothDevice device, int transport) {
         int prevTransport = getTransport(device);
         Log.i(
                 TAG,
-                "handleMessageSetPreferredTransport: Transport changed"
+                "handleSetPreferredTransport: Transport changed"
                         + (" device=" + device)
                         + (" transport: prev=" + prevTransport + " -> new=" + transport));
 
@@ -439,7 +394,7 @@ public class HidHostService extends ConnectableProfile {
             if (prevTransport != transport) {
                 Log.i(
                         TAG,
-                        "handleMessageSetPreferredTransport: Connection switch"
+                        "handleSetPreferredTransport: Connection switch"
                                 + (" device=" + device)
                                 + (" transport: prev=" + prevTransport + " -> new=" + transport));
                 // Disconnect the other transport and disallow reconnections
@@ -458,16 +413,6 @@ public class HidHostService extends ConnectableProfile {
         inputDevice.mSelectedTransport = transport;
     }
 
-    private void handleMessageSetIdleTime(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        Bundle data = msg.getData();
-        byte idleTime = data.getByte(BluetoothHidHost.EXTRA_IDLE_TIME);
-        if (!mNativeInterface.setIdleTime(
-                getByteAddress(device), getAddressType(device), getTransport(device), idleTime)) {
-            Log.w(TAG, "Error: set idle time native returns false");
-        }
-    }
-
     private void handleMessageOnGetIdleTime(Message msg) {
         BluetoothDevice device = getAdapterService().getDeviceFromByte((byte[]) msg.obj);
         int transport = msg.arg1;
@@ -480,14 +425,6 @@ public class HidHostService extends ConnectableProfile {
         broadcastIdleTime(device, idleTime);
     }
 
-    private void handleMessageGetIdleTime(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        if (!mNativeInterface.getIdleTime(
-                getByteAddress(device), getAddressType(device), getTransport(device))) {
-            Log.w(TAG, "Error: get idle time native returns false");
-        }
-    }
-
     private void handleMessageOnVirtualUnplug(Message msg) {
         BluetoothDevice device = getAdapterService().getDeviceFromByte((byte[]) msg.obj);
 
@@ -496,21 +433,6 @@ public class HidHostService extends ConnectableProfile {
 
         int status = msg.arg2;
         broadcastVirtualUnplugStatus(device, status);
-    }
-
-    private void handleMessageSetReport(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        Bundle data = msg.getData();
-        byte reportType = data.getByte(BluetoothHidHost.EXTRA_REPORT_TYPE);
-        String report = data.getString(BluetoothHidHost.EXTRA_REPORT);
-        if (!mNativeInterface.setReport(
-                getByteAddress(device),
-                getAddressType(device),
-                getTransport(device),
-                reportType,
-                report)) {
-            Log.w(TAG, "Error: set report native returns false");
-        }
     }
 
     private void handleMessageOnHandshake(Message msg) {
@@ -537,36 +459,6 @@ public class HidHostService extends ConnectableProfile {
         broadcastReport(device, report, bufferSize);
     }
 
-    private void handleMessageGetReport(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        Bundle data = msg.getData();
-        byte reportType = data.getByte(BluetoothHidHost.EXTRA_REPORT_TYPE);
-        byte reportId = data.getByte(BluetoothHidHost.EXTRA_REPORT_ID);
-        int bufferSize = data.getInt(BluetoothHidHost.EXTRA_REPORT_BUFFER_SIZE);
-        if (!mNativeInterface.getReport(
-                getByteAddress(device),
-                getAddressType(device),
-                getTransport(device),
-                reportType,
-                reportId,
-                bufferSize)) {
-            Log.w(TAG, "Error: get report native returns false");
-        }
-    }
-
-    private void handleMessageSetProtocolMode(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        byte protocolMode = (byte) msg.arg1;
-        Log.d(TAG, "sending set protocol mode(" + protocolMode + ")");
-        if (!mNativeInterface.setProtocolMode(
-                getByteAddress(device),
-                getAddressType(device),
-                getTransport(device),
-                protocolMode)) {
-            Log.w(TAG, "Error: set protocol mode native returns false");
-        }
-    }
-
     private void handleMessageOnGetProtocolMode(Message msg) {
         BluetoothDevice device = getAdapterService().getDeviceFromByte((byte[]) msg.obj);
         int transport = msg.arg1;
@@ -577,14 +469,6 @@ public class HidHostService extends ConnectableProfile {
         }
 
         broadcastProtocolMode(device, protocolMode);
-    }
-
-    private void handleMessageGetProtocolMode(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        if (!mNativeInterface.getProtocolMode(
-                getByteAddress(device), getAddressType(device), getTransport(device))) {
-            Log.w(TAG, "Error: get protocol mode native returns false");
-        }
     }
 
     private void handleMessageConnectStateChanged(Message msg) {
@@ -660,10 +544,7 @@ public class HidHostService extends ConnectableProfile {
         updateConnectionState(device, transport, reportedState);
     }
 
-    private void handleMessageDisconnect(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        int connectionPolicy = msg.arg1;
-
+    private void handleDisconnect(BluetoothDevice device, int connectionPolicy) {
         int reconnectPolicy = RECONNECT_ALLOWED;
         if (connectionPolicy != CONNECTION_POLICY_ALLOWED) {
             reconnectPolicy = RECONNECT_NOT_ALLOWED;
@@ -671,8 +552,7 @@ public class HidHostService extends ConnectableProfile {
         nativeDisconnect(device, getTransport(device), reconnectPolicy);
     }
 
-    private void handleMessageConnect(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
+    private void handleConnect(BluetoothDevice device) {
         InputDevice inputDevice = getOrCreateInputDevice(device);
 
         // Set default preferred transport to LE if the device supports both HID and Headtracker and
@@ -696,7 +576,7 @@ public class HidHostService extends ConnectableProfile {
         if (connectionPolicy != CONNECTION_POLICY_ALLOWED) {
             Log.i(
                     TAG,
-                    "handleMessageConnect: Connection not allowed."
+                    "handleConnect: Connection not allowed."
                             + (" device=" + device)
                             + (" connectionPolicy=" + connectionPolicy));
 
@@ -708,7 +588,7 @@ public class HidHostService extends ConnectableProfile {
                 && Util.arrayContains(
                         getAdapterService().getRemoteUuids(device),
                         HidHostService.ANDROID_HEADTRACKER_UUID)) {
-            Log.i(TAG, "handleMessageConnect: " + device + " Android Headtracker is disabled");
+            Log.i(TAG, "handleConnect: " + device + " Android Headtracker is disabled");
             return;
         }
 
@@ -815,8 +695,7 @@ public class HidHostService extends ConnectableProfile {
             return false;
         }
 
-        Message msg = mHandler.obtainMessage(MESSAGE_CONNECT, device);
-        mHandler.sendMessage(msg);
+        mHandler.post(() -> handleConnect(device));
         return true;
     }
 
@@ -828,9 +707,7 @@ public class HidHostService extends ConnectableProfile {
      */
     private boolean disconnect(BluetoothDevice device, int connectionPolicy) {
         Log.i(TAG, "disconnect: device=" + device + " connectionPolicy=" + connectionPolicy);
-        Message msg = mHandler.obtainMessage(MESSAGE_DISCONNECT, device);
-        msg.arg1 = connectionPolicy;
-        mHandler.sendMessage(msg);
+        mHandler.post(() -> handleDisconnect(device, connectionPolicy));
         return true;
     }
 
@@ -929,11 +806,7 @@ public class HidHostService extends ConnectableProfile {
             return false;
         }
 
-        Message msg = mHandler.obtainMessage(MESSAGE_SET_PREFERRED_TRANSPORT, device);
-        msg.arg1 = transport;
-        mHandler.sendMessage(msg);
-
-        return true;
+        return mHandler.post(() -> handleSetPreferredTransport(device, transport));
     }
 
     /**
@@ -953,9 +826,13 @@ public class HidHostService extends ConnectableProfile {
         if (state != STATE_CONNECTED) {
             return false;
         }
-        Message msg = mHandler.obtainMessage(MESSAGE_GET_PROTOCOL_MODE, device);
-        mHandler.sendMessage(msg);
-        return true;
+        return mHandler.post(
+                () -> {
+                    if (!mNativeInterface.getProtocolMode(
+                            getByteAddress(device), getAddressType(device), getTransport(device))) {
+                        Log.w(TAG, "Error: get protocol mode native returns false");
+                    }
+                });
     }
 
     boolean setProtocolMode(BluetoothDevice device, int protocolMode) {
@@ -964,11 +841,17 @@ public class HidHostService extends ConnectableProfile {
         if (state != STATE_CONNECTED) {
             return false;
         }
-        Message msg = mHandler.obtainMessage(MESSAGE_SET_PROTOCOL_MODE);
-        msg.obj = device;
-        msg.arg1 = protocolMode;
-        mHandler.sendMessage(msg);
-        return true;
+        return mHandler.post(
+                () -> {
+                    Log.d(TAG, "sending set protocol mode(" + protocolMode + ")");
+                    if (!mNativeInterface.setProtocolMode(
+                            getByteAddress(device),
+                            getAddressType(device),
+                            getTransport(device),
+                            (byte) protocolMode)) {
+                        Log.w(TAG, "Error: set protocol mode native returns false");
+                    }
+                });
     }
 
     boolean getReport(BluetoothDevice device, byte reportType, byte reportId, int bufferSize) {
@@ -977,15 +860,18 @@ public class HidHostService extends ConnectableProfile {
         if (state != STATE_CONNECTED) {
             return false;
         }
-        Message msg = mHandler.obtainMessage(MESSAGE_GET_REPORT);
-        msg.obj = device;
-        Bundle data = new Bundle();
-        data.putByte(BluetoothHidHost.EXTRA_REPORT_TYPE, reportType);
-        data.putByte(BluetoothHidHost.EXTRA_REPORT_ID, reportId);
-        data.putInt(BluetoothHidHost.EXTRA_REPORT_BUFFER_SIZE, bufferSize);
-        msg.setData(data);
-        mHandler.sendMessage(msg);
-        return true;
+        return mHandler.post(
+                () -> {
+                    if (!mNativeInterface.getReport(
+                            getByteAddress(device),
+                            getAddressType(device),
+                            getTransport(device),
+                            reportType,
+                            reportId,
+                            bufferSize)) {
+                        Log.w(TAG, "Error: get report native returns false");
+                    }
+                });
     }
 
     boolean setReport(BluetoothDevice device, byte reportType, String report) {
@@ -994,14 +880,17 @@ public class HidHostService extends ConnectableProfile {
         if (state != STATE_CONNECTED) {
             return false;
         }
-        Message msg = mHandler.obtainMessage(MESSAGE_SET_REPORT);
-        msg.obj = device;
-        Bundle data = new Bundle();
-        data.putByte(BluetoothHidHost.EXTRA_REPORT_TYPE, reportType);
-        data.putString(BluetoothHidHost.EXTRA_REPORT, report);
-        msg.setData(data);
-        mHandler.sendMessage(msg);
-        return true;
+        return mHandler.post(
+                () -> {
+                    if (!mNativeInterface.setReport(
+                            getByteAddress(device),
+                            getAddressType(device),
+                            getTransport(device),
+                            reportType,
+                            report)) {
+                        Log.w(TAG, "Error: set report native returns false");
+                    }
+                });
     }
 
     boolean sendData(BluetoothDevice device, String report) {
@@ -1011,12 +900,16 @@ public class HidHostService extends ConnectableProfile {
             return false;
         }
 
-        Message msg = mHandler.obtainMessage(MESSAGE_SEND_DATA, device);
-        Bundle data = new Bundle();
-        data.putString(BluetoothHidHost.EXTRA_REPORT, report);
-        msg.setData(data);
-        mHandler.sendMessage(msg);
-        return true;
+        return mHandler.post(
+                () -> {
+                    if (!mNativeInterface.sendData(
+                            getByteAddress(device),
+                            getAddressType(device),
+                            getTransport(device),
+                            report)) {
+                        Log.w(TAG, "Error: send data native returns false");
+                    }
+                });
     }
 
     boolean getIdleTime(BluetoothDevice device) {
@@ -1025,9 +918,13 @@ public class HidHostService extends ConnectableProfile {
         if (state != STATE_CONNECTED) {
             return false;
         }
-        Message msg = mHandler.obtainMessage(MESSAGE_GET_IDLE_TIME, device);
-        mHandler.sendMessage(msg);
-        return true;
+        return mHandler.post(
+                () -> {
+                    if (!mNativeInterface.getIdleTime(
+                            getByteAddress(device), getAddressType(device), getTransport(device))) {
+                        Log.w(TAG, "Error: get idle time native returns false");
+                    }
+                });
     }
 
     boolean setIdleTime(BluetoothDevice device, byte idleTime) {
@@ -1036,13 +933,16 @@ public class HidHostService extends ConnectableProfile {
         if (state != STATE_CONNECTED) {
             return false;
         }
-        Message msg = mHandler.obtainMessage(MESSAGE_SET_IDLE_TIME);
-        msg.obj = device;
-        Bundle data = new Bundle();
-        data.putByte(BluetoothHidHost.EXTRA_IDLE_TIME, idleTime);
-        msg.setData(data);
-        mHandler.sendMessage(msg);
-        return true;
+        return mHandler.post(
+                () -> {
+                    if (!mNativeInterface.setIdleTime(
+                            getByteAddress(device),
+                            getAddressType(device),
+                            getTransport(device),
+                            idleTime)) {
+                        Log.w(TAG, "Error: set idle time native returns false");
+                    }
+                });
     }
 
     void onGetProtocolMode(byte[] address, int addressType, int transport, int mode) {

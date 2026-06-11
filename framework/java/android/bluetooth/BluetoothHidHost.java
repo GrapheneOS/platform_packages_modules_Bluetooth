@@ -154,14 +154,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
             "android.bluetooth.BluetoothHidHost.extra.PROTOCOL_MODE";
 
     @Hide
-    public static final String EXTRA_REPORT_TYPE =
-            "android.bluetooth.BluetoothHidHost.extra.REPORT_TYPE";
-
-    @Hide
-    public static final String EXTRA_REPORT_ID =
-            "android.bluetooth.BluetoothHidHost.extra.REPORT_ID";
-
-    @Hide
     public static final String EXTRA_REPORT_BUFFER_SIZE =
             "android.bluetooth.BluetoothHidHost.extra.REPORT_BUFFER_SIZE";
 
@@ -234,11 +226,7 @@ public final class BluetoothHidHost implements BluetoothProfile {
      */
     @Hide
     @RequiresBluetoothConnectPermission
-    @RequiresPermission(
-            allOf = {
-                BLUETOOTH_CONNECT,
-                BLUETOOTH_PRIVILEGED,
-            })
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public boolean connect(BluetoothDevice device) {
         log("connect(" + device + ")");
         final IBluetoothHidHost service = getService();
@@ -274,11 +262,7 @@ public final class BluetoothHidHost implements BluetoothProfile {
      */
     @Hide
     @RequiresBluetoothConnectPermission
-    @RequiresPermission(
-            allOf = {
-                BLUETOOTH_CONNECT,
-                BLUETOOTH_PRIVILEGED,
-            })
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public boolean disconnect(BluetoothDevice device) {
         log("disconnect(" + device + ")");
         final IBluetoothHidHost service = getService();
@@ -377,11 +361,7 @@ public final class BluetoothHidHost implements BluetoothProfile {
     @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
-    @RequiresPermission(
-            allOf = {
-                BLUETOOTH_CONNECT,
-                BLUETOOTH_PRIVILEGED,
-            })
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public boolean setConnectionPolicy(
             @NonNull BluetoothDevice device, @ConnectionPolicy int connectionPolicy) {
         log("setConnectionPolicy(" + device + ", " + connectionPolicy + ")");
@@ -418,11 +398,7 @@ public final class BluetoothHidHost implements BluetoothProfile {
     @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
-    @RequiresPermission(
-            allOf = {
-                BLUETOOTH_CONNECT,
-                BLUETOOTH_PRIVILEGED,
-            })
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public boolean setPreferredTransport(
             @NonNull BluetoothDevice device, @Transport int transport) {
         log("setPreferredTransport(" + device + ", " + transport + ")");
@@ -466,11 +442,7 @@ public final class BluetoothHidHost implements BluetoothProfile {
     @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
-    @RequiresPermission(
-            allOf = {
-                BLUETOOTH_CONNECT,
-                BLUETOOTH_PRIVILEGED,
-            })
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public @ConnectionPolicy int getConnectionPolicy(@NonNull BluetoothDevice device) {
         if (device == null) {
             throw new IllegalArgumentException("device must not be null");
@@ -499,11 +471,7 @@ public final class BluetoothHidHost implements BluetoothProfile {
     @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
-    @RequiresPermission(
-            allOf = {
-                BLUETOOTH_CONNECT,
-                BLUETOOTH_PRIVILEGED,
-            })
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public @Transport int getPreferredTransport(@NonNull BluetoothDevice device) {
         requireNonNull(device);
 
