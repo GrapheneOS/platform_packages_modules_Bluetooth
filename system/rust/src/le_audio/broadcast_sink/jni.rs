@@ -189,26 +189,17 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     env.with_env(|env| -> Result<jboolean> {
         let address_str: String = env.get_string(&advertiser_addr)?.into();
         let Ok(address) = address_str.parse::<Address>() else {
-            env.throw((
-                jni_str!("java/lang/IllegalArgumentException"),
-                jni_str!("Failed to parse address"),
-            ))?;
+            error!("syncSourceInfoNative: Failed to parse address: {}", address_str);
             return Ok(JNI_FALSE);
         };
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
-            env.throw((
-                jni_str!("java/lang/IllegalArgumentException"),
-                jni_str!("Invalid broadcast_id"),
-            ))?;
+            error!("syncSourceInfoNative: Invalid broadcast_id: {}", broadcast_id);
             return Ok(JNI_FALSE);
         };
         let Some(advertising_sid) =
             u8::try_from(advertising_sid).ok().and_then(|val| val.try_into().ok())
         else {
-            env.throw((
-                jni_str!("java/lang/IllegalArgumentException"),
-                jni_str!("Invalid advertising_sid"),
-            ))?;
+            error!("syncSourceInfoNative: Invalid advertising_sid: {}", advertising_sid);
             return Ok(JNI_FALSE);
         };
         let advertiser_addr_type = match advertiser_addr_type {
@@ -217,10 +208,10 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
             2 => AddressType::PublicIdentityAddress,
             3 => AddressType::RandomIdentityAddress,
             _ => {
-                env.throw((
-                    jni_str!("java/lang/IllegalArgumentException"),
-                    jni_str!("Invalid advertiser address type"),
-                ))?;
+                error!(
+                    "syncSourceInfoNative: Invalid advertiser address type: {}",
+                    advertiser_addr_type
+                );
                 return Ok(JNI_FALSE);
             }
         };
@@ -258,12 +249,9 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     _class: JClass<'local>,
     broadcast_id: jint,
 ) -> jboolean {
-    env.with_env(|env| -> Result<jboolean> {
+    env.with_env(|_env| -> Result<jboolean> {
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
-            env.throw((
-                jni_str!("java/lang/IllegalArgumentException"),
-                jni_str!("Invalid broadcast_id"),
-            ))?;
+            error!("unsyncSourceInfoNative: Invalid broadcast_id: {}", broadcast_id);
             return Ok(JNI_FALSE);
         };
         let mut state_guard = STATE.lock().unwrap();
@@ -296,10 +284,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 ) -> jboolean {
     env.with_env(|env| -> Result<jboolean> {
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
-            env.throw((
-                jni_str!("java/lang/IllegalArgumentException"),
-                jni_str!("Invalid broadcast_id"),
-            ))?;
+            error!("syncSourceStreamNative: Invalid broadcast_id: {}", broadcast_id);
             return Ok(JNI_FALSE);
         };
         let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
@@ -345,10 +330,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 ) -> jboolean {
     env.with_env(|env| -> Result<jboolean> {
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
-            env.throw((
-                jni_str!("java/lang/IllegalArgumentException"),
-                jni_str!("Invalid broadcast_id"),
-            ))?;
+            error!("updateSourceSettingsNative: Invalid broadcast_id: {}", broadcast_id);
             return Ok(JNI_FALSE);
         };
         let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
@@ -390,12 +372,9 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     _class: JClass<'local>,
     broadcast_id: jint,
 ) -> jboolean {
-    env.with_env(|env| -> Result<jboolean> {
+    env.with_env(|_env| -> Result<jboolean> {
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
-            env.throw((
-                jni_str!("java/lang/IllegalArgumentException"),
-                jni_str!("Invalid broadcast_id"),
-            ))?;
+            error!("unsyncSourceStreamNative: Invalid broadcast_id: {}", broadcast_id);
             return Ok(JNI_FALSE);
         };
         let mut state_guard = STATE.lock().unwrap();
