@@ -491,9 +491,6 @@ object PermissionUtil {
 
     /** Checks if the calling UID is a Private Compute Core (PCC) UID. */
     fun isPccUid(): Boolean {
-        if (!android.app.privatecompute.flags.Flags.enablePccFrameworkSupport()) {
-            return false
-        }
         if (!SdkLevel.isAtLeastC()) {
             return false
         }
