@@ -121,18 +121,18 @@ class BroadcastSinkServiceBinderTest {
     }
 
     @Test
-    fun isAnySearchInProgress() {
-        doReturn(true).whenever(service).isAnySearchInProgress()
-        assertThat(binder.isAnySearchInProgress(source)).isTrue()
+    fun isSearchInProgress_returnsTrueOrFalseBasedOnServiceState() {
+        doReturn(true).whenever(service).isSearchInProgress()
+        assertThat(binder.isSearchInProgress(source)).isTrue()
 
-        doReturn(false).whenever(service).isAnySearchInProgress()
-        assertThat(binder.isAnySearchInProgress(source)).isFalse()
+        doReturn(false).whenever(service).isSearchInProgress()
+        assertThat(binder.isSearchInProgress(source)).isFalse()
     }
 
     @Test
-    fun isAnySearchInProgress_afterCleanup_doNothing() {
+    fun isSearchInProgress_afterCleanup_doesNotCallService() {
         binder.cleanup()
-        assertThat(binder.isAnySearchInProgress(source)).isFalse()
-        verify(service, never()).isAnySearchInProgress()
+        assertThat(binder.isSearchInProgress(source)).isFalse()
+        verify(service, never()).isSearchInProgress()
     }
 }

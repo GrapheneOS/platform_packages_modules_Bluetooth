@@ -112,9 +112,9 @@ class BroadcastSinkServiceBinder(svc: BroadcastSinkService) :
     }
 
     @RequiresPermission(allOf = [BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED])
-    override fun isAnySearchInProgress(source: AttributionSource): Boolean {
-        val service = getServiceAndEnforceScan(source, "isAnySearchInProgress") ?: return false
-        return service.isAnySearchInProgress()
+    override fun isSearchInProgress(source: AttributionSource): Boolean {
+        val service = getServiceAndEnforceScan(source, "isSearchInProgress") ?: return false
+        return service.isSearchInProgress()
     }
 
     companion object {

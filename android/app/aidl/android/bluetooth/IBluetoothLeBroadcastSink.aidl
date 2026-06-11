@@ -36,5 +36,5 @@ interface IBluetoothLeBroadcastSink {
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
     void unregisterCallback(in IBluetoothLeBroadcastSinkCallback callback, in AttributionSource source);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.BLUETOOTH_SCAN})")
-    boolean isAnySearchInProgress(in AttributionSource source);
+    boolean isSearchInProgress(in AttributionSource source);
 }

@@ -326,7 +326,7 @@ class BroadcastSinkServiceTest {
 
         // Verify failure sinkCallback
         verify(sinkCallback).onSearchStopped(BluetoothStatusCodes.ERROR_UNKNOWN)
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
     }
 
     @Test
@@ -437,12 +437,12 @@ class BroadcastSinkServiceTest {
         inOrder.verify(scanController).stopScanAndUnregister(scannerCallback)
         inOrder.verify(sinkCallback).onSearchStopped(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST)
 
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
     }
 
     @Test
     fun stopSearchingForSources_notStarted() {
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
 
         // Stop the search
         service.stopSearchingForSources(attributionSource)
@@ -450,7 +450,7 @@ class BroadcastSinkServiceTest {
 
         // Verify that the sinkCallback is called with the correct failure reason
         verify(sinkCallback).onSearchStopFailed(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
     }
 
     @Test
@@ -665,17 +665,17 @@ class BroadcastSinkServiceTest {
     }
 
     @Test
-    fun isAnySearchInProgress_success() {
-        assertThat(service.isAnySearchInProgress()).isFalse()
+    fun isSearchInProgress_success() {
+        assertThat(service.isSearchInProgress()).isFalse()
 
         // Start a search
         simulateScanStarted()
-        assertThat(service.isAnySearchInProgress()).isTrue()
+        assertThat(service.isSearchInProgress()).isTrue()
 
         // Stop the search
         service.stopSearchingForSources(attributionSource)
         testLooper.dispatchAll()
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
     }
 
     @Test

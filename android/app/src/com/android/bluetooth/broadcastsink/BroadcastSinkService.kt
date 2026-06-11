@@ -160,7 +160,7 @@ class BroadcastSinkService(
         synchronized(scanLock) {
             isForegroundScan = false
             isBackgroundScan = false
-            if (isAnySearchInProgress()) {
+            if (isSearchInProgress()) {
                 sinkScanCallback.stop()
             }
             sinkScanCallback.clear()
@@ -319,7 +319,7 @@ class BroadcastSinkService(
             }
 
             // 3. Scanner transition (Upgrade Case only)
-            if (isAnySearchInProgress()) {
+            if (isSearchInProgress()) {
                 Log.i(
                     TAG,
                     "startSearchingForSourcesInternal: Upgrading scanner to LOW_LATENCY for foreground search.",
@@ -387,7 +387,7 @@ class BroadcastSinkService(
             }
 
             // 3. Scanner action (guarded by physical status check)
-            if (isAnySearchInProgress()) {
+            if (isSearchInProgress()) {
                 if (isForegroundScan) {
                     Log.d(
                         TAG,
@@ -419,7 +419,7 @@ class BroadcastSinkService(
     }
 
     /** Returns true if a search is currently in progress. */
-    fun isAnySearchInProgress(): Boolean {
+    fun isSearchInProgress(): Boolean {
         synchronized(scanLock) {
             return sinkScanCallback.isRegistered
         }
