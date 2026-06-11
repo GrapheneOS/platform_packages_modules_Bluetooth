@@ -266,8 +266,7 @@ public:
   static constexpr uint8_t kHdtPhy = 5;
 
   /* New Phy Parameters defined in the HCI_LE_Read_Suggested_Default_Data_Length [v2] */
-  static constexpr uint8_t kReadGFSKPhy = 0;
-  static constexpr uint8_t kReadHdtPhy = 1;
+  static constexpr uint8_t kReadSuggestedLengthHdtPhy = 1;
 };
 
 }  // namespace hci

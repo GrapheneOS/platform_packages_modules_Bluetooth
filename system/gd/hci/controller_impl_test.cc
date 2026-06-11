@@ -573,10 +573,22 @@ TEST_F(ControllerTest, read_controller_info) {
   ASSERT_EQ(0x16, controller_->GetLeBufferSize().le_data_packet_length_);
   ASSERT_EQ(0x08, controller_->GetLeBufferSize().total_num_le_packets_);
   ASSERT_EQ(0x001f123456789abeUL, controller_->GetLeSupportedStates());
-  ASSERT_EQ(0x12, controller_->GetLeMaximumDataLength().supported_max_tx_octets_);
-  ASSERT_EQ(0x34, controller_->GetLeMaximumDataLength().supported_max_tx_time_);
-  ASSERT_EQ(0x56, controller_->GetLeMaximumDataLength().supported_max_rx_octets_);
-  ASSERT_EQ(0x78, controller_->GetLeMaximumDataLength().supported_max_rx_time_);
+  if (controller_->IsLeHdtSupported() &&
+      controller_->IsSupported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2)) {
+    auto max_data_len_v2 = controller_->GetLeMaximumDataLengthV2(Controller::kHdtPhy);
+    ASSERT_EQ(0x1FEF, max_data_len_v2.supported_max_tx_octets_);
+    ASSERT_EQ(0x4290, max_data_len_v2.supported_max_tx_time_);
+    ASSERT_EQ(0x1FEF, max_data_len_v2.supported_max_rx_octets_);
+    ASSERT_EQ(0x4290, max_data_len_v2.supported_max_rx_time_);
+    ASSERT_EQ(0x02, max_data_len_v2.supported_max_tx_payload_window_size_);
+    ASSERT_EQ(0x02, max_data_len_v2.supported_max_rx_payload_window_size_);
+    ASSERT_EQ(0x1FEF, max_data_len_v2.supported_max_rx_octets_per_packet_);
+  } else {
+    ASSERT_EQ(0x12, controller_->GetLeMaximumDataLength().supported_max_tx_octets_);
+    ASSERT_EQ(0x34, controller_->GetLeMaximumDataLength().supported_max_tx_time_);
+    ASSERT_EQ(0x56, controller_->GetLeMaximumDataLength().supported_max_rx_octets_);
+    ASSERT_EQ(0x78, controller_->GetLeMaximumDataLength().supported_max_rx_time_);
+  }
   ASSERT_EQ(0x0672, controller_->GetLeMaximumAdvertisingDataLength());
   ASSERT_EQ(0xF0, controller_->GetLeNumberOfSupportedAdvertisingSets());
   ASSERT_GT(controller_->GetLocalSupportedBrEdrCodecIds().size(), 0u);
