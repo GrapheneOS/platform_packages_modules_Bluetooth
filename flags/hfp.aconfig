@@ -224,3 +224,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hfp_synchronous_phone_state_update"
+    namespace: "bluetooth"
+    description: "Update HeadsetPhoneState synchronously in phoneStateChanged to prevent SCO connection race condition."
+    bug: "522146058"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
