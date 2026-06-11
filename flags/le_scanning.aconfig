@@ -123,3 +123,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "scan_pi_optimization_enabled"
+    namespace: "bluetooth"
+    description: "Enable PendingIntent scan result optimization and back-off logic"
+    bug: "522782679"
+}
