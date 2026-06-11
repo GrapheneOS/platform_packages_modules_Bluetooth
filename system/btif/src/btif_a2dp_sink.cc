@@ -266,16 +266,15 @@ static bool btif_a2dp_sink_initialize_a2dp_control_block(const RawAddress& peer_
   // Release a previous track if already present.
   // The track cannot always be reused because the PCM configuration
   // varies based on the AVDTP codec configuration.
-  if (btif_a2dp_sink_cb.audio_track != nullptr) {
-    BtifAvrcpAudioTrackStop(btif_a2dp_sink_cb.audio_track);
-    BtifAvrcpAudioTrackDelete(btif_a2dp_sink_cb.audio_track);
-    btif_a2dp_sink_cb.audio_track = nullptr;
-  }
+  void* previous_audio_track = btif_a2dp_sink_cb.audio_track;
+  btif_a2dp_sink_cb.audio_track = nullptr;
 
-  // Release `g_mutex` before calling BtifAvrcpAudioTrackCreate which performs
+  // Release `g_mutex` before calling BtifAvrcpAudioTrack APIs which performs
   // binder calls to the media framework. BtifAvrcpAudioTrackCreate does not
   // modify the stack state and is not required to hold g_mutex.
   lock.unlock();
+  BtifAvrcpAudioTrackStop(previous_audio_track);
+  BtifAvrcpAudioTrackDelete(previous_audio_track);
   void* audio_track = BtifAvrcpAudioTrackCreate(sample_rate, bits_per_sample, channel_count);
   lock.lock();
 
@@ -484,13 +483,21 @@ static void btif_decode_alarm_cb(void* /* context */) {
 
 static void btif_a2dp_sink_clear_track_event() {
   log::info("");
-  LockGuard lock(g_mutex);
 
 #ifdef __ANDROID__
-  BtifAvrcpAudioTrackStop(btif_a2dp_sink_cb.audio_track);
-  BtifAvrcpAudioTrackDelete(btif_a2dp_sink_cb.audio_track);
+  void* audio_track = nullptr;
+
+  {
+    LockGuard lock(g_mutex);
+    audio_track = btif_a2dp_sink_cb.audio_track;
+    btif_a2dp_sink_cb.audio_track = nullptr;
+  }
+
+  BtifAvrcpAudioTrackStop(audio_track);
+  BtifAvrcpAudioTrackDelete(audio_track);
+#else
+    btif_a2dp_sink_cb.audio_track = nullptr;
 #endif
-  btif_a2dp_sink_cb.audio_track = nullptr;
 }
 
 // Must be called while locked.
