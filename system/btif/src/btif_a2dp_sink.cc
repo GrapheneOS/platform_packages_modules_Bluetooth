@@ -86,23 +86,6 @@ public:
         audio_track(nullptr),
         decoder_interface(nullptr) {}
 
-  void Reset() {
-    if (audio_track != nullptr) {
-      BtifAvrcpAudioTrackStop(audio_track);
-      BtifAvrcpAudioTrackDelete(audio_track);
-    }
-    audio_track = nullptr;
-    fixed_queue_free(rx_audio_queue, nullptr);
-    rx_audio_queue = nullptr;
-    alarm_free(decode_alarm);
-    decode_alarm = nullptr;
-    rx_flush = false;
-    rx_focus_state = BTIF_A2DP_SINK_FOCUS_NOT_GRANTED;
-    sample_rate = 0;
-    channel_count = 0;
-    decoder_interface = nullptr;
-  }
-
   MessageLoopThread worker_thread;
   fixed_queue_t* rx_audio_queue;
   bool rx_flush; /* discards any incoming data when true */
@@ -145,15 +128,37 @@ static void btif_a2dp_sink_on_suspend_event();
 
 bool btif_a2dp_sink_init(bool offload_enabled) {
   log::info("");
-  LockGuard lock(g_mutex);
+
+  std::unique_lock<std::mutex> lock(g_mutex);
 
   if (btif_a2dp_sink_state != BTIF_A2DP_SINK_STATE_OFF) {
     log::error("A2DP Sink media task already running");
     return false;
   }
 
-  btif_a2dp_sink_cb.Reset();
+  void* previous_audio_track = btif_a2dp_sink_cb.audio_track;
+  alarm_t* previous_decode_alarm = btif_a2dp_sink_cb.decode_alarm;
+
+  btif_a2dp_sink_cb.audio_track = nullptr;
+  fixed_queue_free(btif_a2dp_sink_cb.rx_audio_queue, osi_free);
+  btif_a2dp_sink_cb.rx_audio_queue = nullptr;
+  btif_a2dp_sink_cb.decode_alarm = nullptr;
+  btif_a2dp_sink_cb.rx_flush = false;
+  btif_a2dp_sink_cb.rx_focus_state = BTIF_A2DP_SINK_FOCUS_NOT_GRANTED;
+  btif_a2dp_sink_cb.sample_rate = 0;
+  btif_a2dp_sink_cb.bits_per_sample = 0;
+  btif_a2dp_sink_cb.channel_count = 0;
+  btif_a2dp_sink_cb.decoder_interface = nullptr;
+
   btif_a2dp_sink_state = BTIF_A2DP_SINK_STATE_STARTING_UP;
+
+  if (previous_audio_track || previous_decode_alarm) {
+    lock.unlock();
+    BtifAvrcpAudioTrackStop(previous_audio_track);
+    BtifAvrcpAudioTrackDelete(previous_audio_track);
+    alarm_free(previous_decode_alarm);
+    lock.lock();
+  }
 
   /* Start A2DP Sink media task */
   btif_a2dp_sink_cb.worker_thread.StartUp();
