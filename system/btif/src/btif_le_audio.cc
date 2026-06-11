@@ -358,6 +358,17 @@ public:
                                is_background));
   }
 
+  void SetInVoiceAssistant(bool in_voice_assistant) override {
+    if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
+      log::verbose(
+              "call ignored, due to already started cleanup procedure or service being not read");
+      return;
+    }
+
+    do_in_main_thread(BindOnce(&LeAudioClient::SetInVoiceAssistant,
+                               Unretained(LeAudioClient::Get()), in_voice_assistant));
+  }
+
 private:
   LeAudioClientCallbacks* callbacks;
 };

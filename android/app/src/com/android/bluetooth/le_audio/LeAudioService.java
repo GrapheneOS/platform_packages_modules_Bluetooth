@@ -5632,10 +5632,23 @@ public class LeAudioService extends ConnectableProfile {
 
         mCurrentAudioMode = mode;
 
+        if (Flags.leaudioVapDirectJniSynchronization()) {
+            if (mode == AudioManager.MODE_ASSISTANT_CONVERSATION) {
+                mNativeInterface.setInVoiceAssistant(true);
+            } else if (previousAudioMode == AudioManager.MODE_ASSISTANT_CONVERSATION) {
+                mNativeInterface.setInVoiceAssistant(false);
+            }
+        }
+
         switch (mode) {
             case AudioManager.MODE_RINGTONE,
                     AudioManager.MODE_IN_CALL,
-                    AudioManager.MODE_IN_COMMUNICATION -> {
+                    AudioManager.MODE_IN_COMMUNICATION,
+                    AudioManager.MODE_ASSISTANT_CONVERSATION -> {
+                if (mode == AudioManager.MODE_ASSISTANT_CONVERSATION
+                        && !Flags.leaudioVapDirectJniSynchronization()) {
+                    break;
+                }
                 if (!areBroadcastsAllStopped()) {
                     /* Request activation of unicast group */
                     pauseBroadcastDueToStartingUnicast();
@@ -6011,6 +6024,9 @@ public class LeAudioService extends ConnectableProfile {
                     AudioManager.MODE_IN_CALL,
                     AudioManager.MODE_IN_COMMUNICATION ->
                     currentMode == AudioManager.MODE_NORMAL;
+            case AudioManager.MODE_ASSISTANT_CONVERSATION ->
+                    Flags.leaudioVapDirectJniSynchronization()
+                            && currentMode == AudioManager.MODE_NORMAL;
             default -> false;
         };
     }

@@ -495,6 +495,9 @@ public:
 
   /* Set Game mode */
   virtual void SetInGame(bool in_game, bool is_background) = 0;
+
+  /* Set Voice Assistant mode */
+  virtual void SetInVoiceAssistant(bool in_voice_assistant) = 0;
 };
 
 /* Represents the broadcast source state. */

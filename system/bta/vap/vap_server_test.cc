@@ -272,6 +272,17 @@ TEST_F(VapServerTest, notify_vasession_stopped_session_not_active) {
   SyncOnMainLoop();
 }
 
+TEST_F(VapServerTest, notify_vasession_stopped_session_not_active_legacy) {
+  set_com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration(false);
+  GetVapServer()->SetVaName("MyVa");
+  SyncOnMainLoop();
+  // Session state is not ACTIVE here.
+
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
+}
+
 TEST_F(VapServerTest, notify_va_session_started_ignores_disconnected_devices) {
   RawAddress disconnected_device = RawAddress::FromString("aa:bb:cc:dd:ee:ff").value();
 
@@ -651,6 +662,90 @@ TEST_F(VapServerTest, on_read_descriptor_ccc_returns_restored_data) {
   const uint8_t* value_ptr = captured_rsp->attr_value.value;
   STREAM_TO_UINT16(read_value, value_ptr);
   EXPECT_EQ(read_value, 0x0001);
+}
+
+TEST_F(VapServerTest, is_va_session_active_arbitration_enabled) {
+  set_com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration(true);
+  GetVapServer()->SetVaName("MyVa");
+  SyncOnMainLoop();
+
+  // Enable notifications for Session State
+  uint16_t ss_ccc_handle = GetDescriptorHandle(::vap::uuid::kVaSessionStateCharacteristic);
+  uint8_t ccc_notification_value[] = {0x01, 0x00};  // Notification enabled
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(1, _, _, _));
+  captured_gatt_callback_->p_req_cb->write_descriptor_cb(1, 1, test_address_, ss_ccc_handle, 0,
+                                                         false, false, ccc_notification_value, 2);
+  SyncOnMainLoop();
+
+  // 1. Session is not active initially. NotifyVaSessionStopped should return early and not send
+  // notification.
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
+
+  // 2. Start session successfully -> session becomes active
+  EXPECT_CALL(mock_gatt_server_interface_,
+              HandleValueNotification(
+                      1, GetCharacteristicHandle(::vap::uuid::kVaSessionStateCharacteristic), _))
+          .WillOnce(Return(GATT_SUCCESS));
+  GetVapServer()->NotifyVaSessionStarted({test_address_}, true);
+  SyncOnMainLoop();
+
+  // 3. Session is now active. NotifyVaSessionStopped should proceed and send notification.
+  EXPECT_CALL(mock_gatt_server_interface_,
+              HandleValueNotification(
+                      1, GetCharacteristicHandle(::vap::uuid::kVaSessionStateCharacteristic), _))
+          .WillOnce(Return(GATT_SUCCESS));
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
+
+  // 4. Session is stopped. NotifyVaSessionStopped again should return early and not send
+  // notification.
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
+}
+
+TEST_F(VapServerTest, is_va_session_active_arbitration_disabled) {
+  set_com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration(false);
+  GetVapServer()->SetVaName("MyVa");
+  SyncOnMainLoop();
+
+  // Enable notifications for Session State
+  uint16_t ss_ccc_handle = GetDescriptorHandle(::vap::uuid::kVaSessionStateCharacteristic);
+  uint8_t ccc_notification_value[] = {0x01, 0x00};  // Notification enabled
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(1, _, _, _));
+  captured_gatt_callback_->p_req_cb->write_descriptor_cb(1, 1, test_address_, ss_ccc_handle, 0,
+                                                         false, false, ccc_notification_value, 2);
+  SyncOnMainLoop();
+
+  // 1. Session is not active initially. NotifyVaSessionStopped should return early and not send
+  // notification.
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
+
+  // 2. Start session successfully -> session becomes active
+  EXPECT_CALL(mock_gatt_server_interface_,
+              HandleValueNotification(
+                      1, GetCharacteristicHandle(::vap::uuid::kVaSessionStateCharacteristic), _))
+          .WillOnce(Return(GATT_SUCCESS));
+  GetVapServer()->NotifyVaSessionStarted({test_address_}, true);
+  SyncOnMainLoop();
+
+  // 3. Session is now active. NotifyVaSessionStopped should proceed and send notification.
+  EXPECT_CALL(mock_gatt_server_interface_,
+              HandleValueNotification(
+                      1, GetCharacteristicHandle(::vap::uuid::kVaSessionStateCharacteristic), _))
+          .WillOnce(Return(GATT_SUCCESS));
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
+
+  // 4. Session is stopped. NotifyVaSessionStopped again should return early and not send
+  // notification.
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
 }
 
 }  // namespace bluetooth::vap

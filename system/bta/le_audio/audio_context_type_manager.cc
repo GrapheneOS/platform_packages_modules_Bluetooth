@@ -180,6 +180,14 @@ public:
     printCurrentState("SetInGame");
   }
 
+  void SetInVoiceAssistant(bool in_voice_assistant) override {
+    log::verbose("in_voice_assistant: {}", in_voice_assistant);
+    in_voice_assistant_ = in_voice_assistant;
+    printCurrentState("SetInVoiceAssistant");
+  }
+
+  bool IsInVoiceAssistant(void) override { return in_voice_assistant_; }
+
   bool IsAnyMetadataSet(
           uint8_t local_directions = bluetooth::le_audio::types::kLeAudioDirectionBoth) {
     log::verbose("local_directions: {:#x}", local_directions);
@@ -289,9 +297,11 @@ public:
       }
     }
 
-    /* If there is no metadata set but call or game is happening, we can move forward. Othwerise
-     * lets return here.*/
-    if (!IsAnyMetadataSet() && !IsInCall() && !IsInGame()) {
+    /* If there is no metadata set but call, game or voice assistant is happening, we can move
+     * forward. Otherwise lets return here.*/
+    if (!IsAnyMetadataSet() && !IsInCall() && !IsInGame() &&
+        !(IsInVoiceAssistant() &&
+          com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization())) {
       log::error(
               "Called for group_id: {}, when HAL did not set any metadata. using Unspecified only "
               "for SINK",
@@ -351,6 +361,16 @@ public:
       log::info("Adding local sink: {} source: {}, IsInCall: {}, IsInVoip: {}",
                 ToString(additional_local_contexts_based_on_states.sink),
                 ToString(additional_local_contexts_based_on_states.source), IsInCall(), IsInVoip());
+    } else if (IsInVoiceAssistant() &&
+               com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+      additional_local_contexts_based_on_states.sink.set(LeAudioContextType::VOICEASSISTANTS);
+      additional_local_contexts_based_on_states.source.set(LeAudioContextType::VOICEASSISTANTS);
+
+      configuration_context_type = LeAudioContextType::VOICEASSISTANTS;
+
+      log::info("Adding local sink: {} source: {}, IsInVoiceAssistant: {}",
+                ToString(additional_local_contexts_based_on_states.sink),
+                ToString(additional_local_contexts_based_on_states.source), IsInVoiceAssistant());
     }
 
     BidirectionalPair<AudioContexts> remote_supported_contexts;
@@ -446,10 +466,10 @@ public:
 
     stream << std::format(
             "AudioContextTypeManager:\n IsInCall: {}, IsInVoip: {}, IsInGame: {}, "
-            "IsGameInBackground: {}\n "
+            "IsGameInBackground: {}, IsInVoiceAssistant: {}\n "
             "local_encoding_contexts_types_.source: {}\n local_encoding_contexts_types_.sink: {}\n "
             "local_decoding_context_types_(sink): {}\n",
-            IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
+            IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(), IsInVoiceAssistant(),
             ToString(local_encoding_contexts_types_.source),
             ToString(local_encoding_contexts_types_.sink), ToString(local_decoding_context_types_));
     dprintf(fd, "%s\n", stream.str().c_str());
@@ -477,6 +497,11 @@ private:
       // Prioritize GMAP if available
       if (gmap_available || (in_game_ && in_voip_)) {
         context_priority_list.push_front(LeAudioContextType::GAME);
+      }
+
+      if (in_voice_assistant_ &&
+          com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+        context_priority_list.push_front(LeAudioContextType::VOICEASSISTANTS);
       }
 
       for (auto ct : context_priority_list) {
@@ -537,6 +562,7 @@ private:
   bool in_voip_ = false;
   bool in_game_ = false;
   bool in_game_background_ = false;
+  bool in_voice_assistant_ = false;
 };
 }  // namespace
 
