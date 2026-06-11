@@ -32,6 +32,7 @@ import android.database.sqlite.SQLiteException;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Message;
 import android.os.ParcelFileDescriptor;
@@ -479,8 +480,22 @@ public class BluetoothMapContentObserver {
         return smsType;
     }
 
+    private final HandlerThread mObserverThread;
+    private final Handler mObserverHandler;
+
+    {
+        if (Flags.mapFixAnr()) {
+            mObserverThread = new HandlerThread("BluetoothMapObserverThread");
+            mObserverThread.start();
+            mObserverHandler = new Handler(mObserverThread.getLooper());
+        } else {
+            mObserverThread = null;
+            mObserverHandler = new Handler();
+        }
+    }
+
     private final ContentObserver mObserver =
-            new ContentObserver(new Handler()) {
+            new ContentObserver(mObserverHandler) {
                 @Override
                 public void onChange(boolean selfChange) {
                     onChange(selfChange, null);
@@ -3672,7 +3687,10 @@ public class BluetoothMapContentObserver {
 
     private class SmsBroadcastReceiver extends BroadcastReceiver {
         void register() {
-            Handler handler = new Handler(Looper.getMainLooper());
+            Handler handler =
+                    Flags.mapFixAnr()
+                            ? BluetoothMapContentObserver.this.mObserverHandler
+                            : new Handler(Looper.getMainLooper());
 
             IntentFilter intentFilter = new IntentFilter();
             intentFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
@@ -3831,7 +3849,10 @@ public class BluetoothMapContentObserver {
                 return;
             }
 
-            Handler handler = new Handler(Looper.getMainLooper());
+            Handler handler =
+                    Flags.mapFixAnr()
+                            ? BluetoothMapContentObserver.this.mObserverHandler
+                            : new Handler(Looper.getMainLooper());
             IntentFilter intentFilter = new IntentFilter();
             intentFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
             intentFilter.addAction(Intent.ACTION_BOOT_COMPLETED);
@@ -4115,6 +4136,9 @@ public class BluetoothMapContentObserver {
         unregisterObserver();
         if (mSmsBroadcastReceiver != null) {
             mSmsBroadcastReceiver.unregister();
+        }
+        if (Flags.mapFixAnr() && mObserverThread != null) {
+            mObserverThread.quitSafely();
         }
         unRegisterPhoneServiceStateListener();
         if (mContext.getSystemService(UserManager.class).isUserUnlocked()) {
