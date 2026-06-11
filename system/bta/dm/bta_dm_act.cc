@@ -51,7 +51,7 @@
 #include "bta/include/bta_sec_api.h"
 #include "bta/sys/bta_sys.h"
 #include "btif/include/btif_dm.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "gd/os/rand.h"
 #include "hci/controller.h"
 #include "internal_include/bt_target.h"

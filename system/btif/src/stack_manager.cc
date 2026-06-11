@@ -18,6 +18,8 @@
 
 #define LOG_TAG "bt_stack_manager"
 
+#include "btif/include/stack_manager.h"
+
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
 #include <com_android_bluetooth_flags.h>
@@ -38,7 +40,6 @@
 #include "btif/include/btif_debug_conn.h"
 #include "btif/include/btif_profile_queue.h"
 #include "btif/include/core_callbacks.h"
-#include "btif/include/stack_manager_t.h"
 #include "device/include/device_iot_config.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"

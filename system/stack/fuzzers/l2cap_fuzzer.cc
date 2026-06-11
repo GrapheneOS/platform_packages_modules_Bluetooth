@@ -24,7 +24,7 @@
 #include <vector>
 
 #include "bt_status.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "common/message_loop_thread.h"
 #include "hal/snoop_logger.h"
 #include "hci/controller_mock.h"

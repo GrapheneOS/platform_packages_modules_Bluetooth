@@ -25,7 +25,7 @@
 #include <gtest/gtest.h>
 
 #include "btif/include/btif_common.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "btif_status.h"
 
 typedef void(tBTIF_CBACK)(uint16_t event, char* p_param);

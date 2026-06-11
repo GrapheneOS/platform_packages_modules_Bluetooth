@@ -22,7 +22,7 @@
 #include <cstddef>
 
 #include "btif/include/btif_storage.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "device/include/interop.h"
 #include "device/include/interop_config.h"
 #include "mock_btif_config.h"

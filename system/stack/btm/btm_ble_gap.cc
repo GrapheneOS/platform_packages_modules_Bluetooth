@@ -42,7 +42,7 @@
 
 #include "ble_appearance.h"
 #include "bta/include/bta_api.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "common/time_util.h"
 #include "hci/controller.h"
 #include "hci/le_scanning_manager.h"

@@ -49,7 +49,7 @@
 #include "btif/include/btif_sock.h"
 #include "btif/include/btif_storage.h"
 #include "btif/include/core_callbacks.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "device/include/device_iot_config.h"
 #include "hci/controller.h"
 #include "lpp/lpp_offload_interface.h"

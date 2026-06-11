@@ -34,7 +34,7 @@
 #include "btif/include/btif_api.h"
 #include "btif/include/btif_storage.h"
 #include "btif/include/mock_core_callbacks.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "hardware/bluetooth.h"
 #include "main/shim/entry.h"
 #include "main/shim/shim.h"

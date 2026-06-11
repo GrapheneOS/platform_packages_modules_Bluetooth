@@ -54,7 +54,7 @@
 #include "btif/include/btif_common.h"
 #include "btif/include/btif_pan_internal.h"
 #include "btif/include/btif_sock_thread.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "btif_status.h"
 #include "hci/controller.h"
 #include "include/hardware/bt_pan.h"
