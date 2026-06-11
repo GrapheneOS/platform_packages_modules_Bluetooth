@@ -115,7 +115,7 @@ public:
   /**
    * Initiates creation of connected isochronous stream (CIS).
    *
-   * @param conn_params A set of cis and acl connection handles
+   * @param conn_params A set of cis and acl connection handles, including config_id
    */
   virtual void EstablishCis(struct iso_manager::cis_establish_params conn_params);
 

@@ -1631,6 +1631,7 @@ TEST_F(IsoManagerTest, EstablishCisV3Valid) {
                                   evt->cis_conn_hdl) !=
                         volatile_test_cig_create_cmpl_evt_.conn_handles.end());
             ASSERT_EQ(evt->mic_length, 8);
+            ASSERT_EQ(evt->encryption_enabled, 1);
             ASSERT_EQ(evt->config_id, 1);
             ASSERT_EQ(evt->framing, 0);
           });
@@ -1642,9 +1643,9 @@ TEST_F(IsoManagerTest, EstablishCisV3Valid) {
   }
   IsoManager::GetInstance()->EstablishCis(params);
 
-  // 4. Inject V3 events (size 50) for each connection handle
+  // 4. Inject V3 events (size kCisEstV3EvtLen) for each connection handle
   for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
-    std::vector<uint8_t> buf(50);
+    std::vector<uint8_t> buf(bluetooth::hci::iso_manager::kCisEstV3EvtLen);
     uint8_t* p = buf.data();
     UINT8_TO_STREAM(p, HCI_SUCCESS);  // status
     UINT16_TO_STREAM(p, handle);      // cis_conn_hdl
