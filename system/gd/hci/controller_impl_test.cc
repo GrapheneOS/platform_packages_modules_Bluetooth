@@ -249,6 +249,10 @@ public:
         event_builder = LeReadMaximumDataLengthV2CompleteBuilder::Create(
                 num_packets, ErrorCode::SUCCESS, le_maximum_data_length_v2);
       } break;
+      case (OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH): {
+        event_builder = LeReadSuggestedDefaultDataLengthCompleteBuilder::Create(
+                num_packets, ErrorCode::SUCCESS, 0x001B, 0x0148);
+      } break;
       case (OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2): {
         event_builder = LeReadSuggestedDefaultDataLengthV2CompleteBuilder::Create(
                 num_packets, ErrorCode::SUCCESS, 0x1FEF, 0x4290);
@@ -913,7 +917,7 @@ TEST_F(ControllerTest, GetLePeriodicAdvertiserListSize) {
 }
 
 TEST_F(ControllerTest, GetLeSuggestedDefaultDataLength) {
-  ASSERT_EQ(controller_->GetLeSuggestedDefaultDataLength(), 0);
+  ASSERT_EQ(controller_->GetLeSuggestedDefaultDataLength(), 0x001B);
 }
 
 TEST_F(ControllerTest, GetLeSuggestedDefaultAndMaxDataLengthV2) {
