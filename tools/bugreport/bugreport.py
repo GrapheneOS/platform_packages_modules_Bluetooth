@@ -75,6 +75,7 @@ def main():
     a2dp.add_argument("--stream-cid", type=lambda x: int(x,0), help="override the stream CID")
     a2dp.add_argument("--codec-type", type=str, help="override the codec type")
     a2dp.add_argument("--sampling-frequency", type=int, help="override the sampling frequency")
+    a2dp.add_argument("--guess-configuration", action='store_true', help="guess the stream configuration")
 
     asha = subparsers.add_parser('asha', description='Extract ASHA profile information')
     asha.set_defaults(func=run_asha)

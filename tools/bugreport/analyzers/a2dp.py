@@ -3,7 +3,7 @@ import dataclasses
 import enum
 from packets import avdtp
 from packets import l2cap
-from typing import Optional, List, Iterator
+from typing import Optional, Tuple, List, Iterator
 from btsnoop import Direction
 import struct
 import subprocess
@@ -922,6 +922,49 @@ def generate_media_codec_capability(
             raise ValueError(f"unknown codec type '{codec_type}'")
 
 
+def guess_stream_configuration(
+    acl_packets: List[AclPacket],
+) -> Optional[Tuple[int, avdtp.MediaCodecCapability]]:
+    """Emit an educated guess for the stream configuration.
+
+    Bugreport are often truncated and the stream initialization can be missing
+    from the snoop log, forcing manual intervention.
+    """
+
+    channel_stats = dict()
+    for packet in acl_packets:
+        if packet.direction == Direction.SENT:
+            channel = channel_stats.setdefault(packet.channel_id, dict())
+            count = channel.setdefault(len(packet.payload), 0)
+            channel[len(packet.payload)] = count + 1
+
+    candidate_channel_id = None
+    for channel_id, channel in channel_stats.items():
+        # Reject channels with too much size variance.
+        if len(channel) > 2:
+            continue
+        for size, count in channel.items():
+            # Reject packet sizes with too little usage.
+            if count < 1000:
+                continue
+
+            # Guesstimate the codec and sampling frequency based on the packet size.
+            match size:
+                case 672:
+                    codec_type = "aptx"
+                    sampling_frequency = 48000
+                case _:
+                    raise ValueError("TODO add support for more values")
+
+            print(
+                f"Guessed stream configuration: stream_cid={channel_id:#x} codec_type={codec_type} sampling_frequency={sampling_frequency}Hz"
+            )
+            return (
+                channel_id,
+                generate_media_codec_capability(codec_type, sampling_frequency),
+            )
+
+
 def plot_acl_connection(
     acl_connection: btsnoop.AclConnection,
     signal_lcid: Optional[int] = None,
@@ -929,6 +972,7 @@ def plot_acl_connection(
     stream_cid: Optional[int] = None,
     codec_type: Optional[str] = None,
     sampling_frequency: Optional[int] = None,
+    guess_configuration: bool = False,
     **kwargs,
 ):
 
@@ -987,7 +1031,30 @@ def plot_acl_connection(
         if acl_connection.disconnected
         else acl_packets[-1].packet.timestamp_us
     )
+
     print(f"---- {started_ts} | 0x{acl_connection.connection_handle:04x} ----")
+
+    if guess_configuration:
+        if configuration := guess_stream_configuration(acl_packets):
+            stream_cid, media_codec_capability = configuration
+            session = AvdtpSession(0x00, 0x00)
+            session.stream_cid = stream_cid
+            session.configuration = AvdtpSignalingPacket(
+                packet=None,
+                channel_id=0,
+                direction=btsnoop.Direction.SENT,
+                payload=bytes(),
+                signal=avdtp.SetConfigurationCommand(
+                    acp_seid=0,
+                    int_seid=0,
+                    service_capabilities=[media_codec_capability],
+                ),
+            )
+            active_stream = AvdtpStream(
+                media_codec_capability,
+                acl_packets[0],
+            )
+            all_streams = [active_stream]
 
     for packet in acl_packets:
         if isinstance(packet, L2capSignalingPacket):
