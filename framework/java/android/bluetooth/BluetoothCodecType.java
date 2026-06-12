@@ -248,7 +248,6 @@ public final class BluetoothCodecType implements Parcelable {
      * @return the codec type if valid
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_A2DP_CREATE_CODEC_TYPE_FROM_ID_API)
     @SuppressWarnings("FlaggedApi") // Due to deprecated CODEC_ID_LDAC
     @SystemApi
     public static @Nullable BluetoothCodecType createFromId(@CodecId long codecId) {
