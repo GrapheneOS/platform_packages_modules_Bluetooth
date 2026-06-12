@@ -29,4 +29,9 @@ interface IBluetoothLeBroadcastSinkCallback {
     void onSearchStopFailed(int reason);
     void onSourceFound(in BluetoothLeBroadcastMetadata metadata);
     void onSourceLost(int broadcastId);
+    void onSourceStreamSynced(int broadcastId, int reason);
+    void onSourceStreamSyncFailed(int broadcastId, int reason);
+    void onSourceStreamUnsynced(int broadcastId, int reason);
+    void onSourceStreamUnsyncFailed(int broadcastId, int reason);
+    void onSourceMetadataChanged(int broadcastId, in BluetoothLeBroadcastMetadata metadata);
 }
