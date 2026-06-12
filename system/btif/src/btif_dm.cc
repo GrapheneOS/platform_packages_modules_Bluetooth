@@ -2815,13 +2815,11 @@ void BTIF_dm_report_inquiry_status_change(tBTM_INQUIRY_STATE status) {
 }
 
 static void btif_dm_report_discovery_state_change(bt_discovery_state_t state) {
-  if (com_android_bluetooth_flags_fix_multiple_discovery_stopped_broadcast()) {
-    if (state == btif_dm_discovery_state) {
-      log::info("Skipping discovery state change broadcast, already in the current state");
-      return;
-    }
-    btif_dm_discovery_state = state;
+  if (state == btif_dm_discovery_state) {
+    log::info("Skipping discovery state change broadcast, already in the current state");
+    return;
   }
+  btif_dm_discovery_state = state;
   GetInterfaceToProfiles()->events->invoke_discovery_state_changed_cb(state);
 }
 
