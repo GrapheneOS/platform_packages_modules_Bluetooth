@@ -224,3 +224,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "donot_drop_sco_on_suspend_req_on_active_vr"
+    namespace: "bluetooth"
+    description: "Do not drop SCO when a suspend request is received while Voice Recognition (VR) is active."
+    bug: "523287055"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
