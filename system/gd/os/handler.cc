@@ -29,6 +29,9 @@
 namespace bluetooth {
 namespace os {
 
+BlockedThreads Handler::blocked_threads_;
+std::atomic<int> Handler::sync_task_posted_count_{0};
+
 Handler::Handler(Thread* thread)
     : tasks_(new std::queue<base::OnceClosure>()),
       thread_(thread),
