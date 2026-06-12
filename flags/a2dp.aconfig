@@ -83,13 +83,6 @@ flag {
 }
 
 flag {
-    name: "a2dp_sink_offload"
-    namespace: "bluetooth"
-    description: "API change for A2DP Sink Offload"
-    bug: "460665704"
-}
-
-flag {
     name: "cleanup_avdt_on_sdp_result_when_closing"
     namespace: "bluetooth"
     description: "Cleanup AVDT on SDP result in BTA stream closing state"

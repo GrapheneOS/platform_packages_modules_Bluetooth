@@ -183,10 +183,7 @@ static const A2dpSinkStreamCallbacks a2dp_sink_stream_callbacks;
 static void btif_a2dp_sink_init_delayed(bool offload_enabled) {
   log::info("");
   btif_a2dp_sink_state = BTIF_A2DP_SINK_STATE_RUNNING;
-
-  if (com_android_bluetooth_flags_a2dp_sink_offload()) {
-    bluetooth::audio::a2dp::init_decoder(&a2dp_sink_stream_callbacks, offload_enabled);
-  }
+  bluetooth::audio::a2dp::init_decoder(&a2dp_sink_stream_callbacks, offload_enabled);
 }
 
 bool btif_a2dp_sink_startup() {
