@@ -84,34 +84,17 @@ const tAVCT_BCB_ACTION avct_bcb_action[] = {
 
 /*******************************************************************************
  *
- * Function         avct_bcb_msg_asmbl
+ * Function         is_packet_fragment
  *
- * Description      Reassemble incoming message.
+ * Description      Check if the packet is fragmented.
  *
- *
- * Returns          Pointer to reassembled message;  nullptr if no message
- *                  available.
+ * Returns          true if the packet is fragmented; otherwise false.
  *
  ******************************************************************************/
-static BT_HDR* avct_bcb_msg_asmbl(tAVCT_BCB* /* p_bcb */, BT_HDR* p_buf) {
-  uint8_t* p;
-  uint8_t pkt_type;
-
-  if (p_buf->len == 0) {
-    osi_free_and_reset((void**)&p_buf);
-    return nullptr;
-  }
-
-  /* parse the message header */
-  p = (uint8_t*)(p_buf + 1) + p_buf->offset;
-  pkt_type = AVCT_PKT_TYPE(p);
-
-  /* must be single packet - can not fragment */
-  if (pkt_type != AVCT_PKT_TYPE_SINGLE) {
-    osi_free_and_reset((void**)&p_buf);
-    log::warn("Pkt type:{} - fragmentation not allowed. drop it", pkt_type);
-  }
-  return p_buf;
+static bool is_packet_fragment(BT_HDR* p_buf) {
+  uint8_t* p = (uint8_t*)(p_buf + 1) + p_buf->offset;
+  uint8_t pkt_type = AVCT_PKT_TYPE(p);
+  return pkt_type != AVCT_PKT_TYPE_SINGLE;
 }
 
 /*******************************************************************************
@@ -528,10 +511,18 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
    * browsing channel */
   p_data->p_buf->layer_specific = AVCT_DATA_BROWSE;
 
-  /* reassemble message; if no message available (we received a fragment) return
-   */
-  p_data->p_buf = avct_bcb_msg_asmbl(p_bcb, p_data->p_buf);
-  if (p_data->p_buf == nullptr) {
+  if (p_data->p_buf->len == 0) {
+    osi_free_and_reset((void**)&p_data->p_buf);
+    return;
+  }
+
+  // check for fragmented packet; browse packets cannot be fragmented
+  // Only the single packet type is allowed for the browsing channel.
+  // Primary citation: A/V Remote Control Profile 1.6.3, Section 5.1.2
+  // Supporting citation: A/V Remote Control Profile 1.6.3, Section 4.1.6
+  if (is_packet_fragment(p_data->p_buf)) {
+    log::warn("Fragmentation not allowed. drop it");
+    osi_free_and_reset((void**)&p_data->p_buf);
     return;
   }
 

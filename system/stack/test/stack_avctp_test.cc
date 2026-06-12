@@ -18,11 +18,15 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include <functional>
+
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
+#include "stack/avct/avct_defs.h"
 #include "stack/include/avct_api.h"
 #include "stack/include/avrc_api.h"
 #include "stack/include/bt_psm_types.h"
+#include "stack/include/bt_types.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/mock/mock_stack_l2cap_utils.h"
 
@@ -31,6 +35,8 @@ using ::testing::Args;
 using ::testing::DoAll;
 using ::testing::SaveArg;
 
+class StackAvctpTest;
+
 namespace {
 constexpr uint16_t kRemoteCid = 0x0123;
 constexpr uint16_t kRemoteBrowseCid = 0x0456;
@@ -38,6 +44,8 @@ constexpr uint16_t kControlCid = 0x1234;
 constexpr uint16_t kBrowseCid = 0x5678;
 const RawAddress kRawAddress = RawAddress("11:22:33:44:55:66");
 constexpr uint16_t kProfileId = 0x2468;
+StackAvctpTest* g_active_test = nullptr;
+
 }  // namespace
 
 class StackAvctpWithMocksTest : public ::testing::Test {
@@ -64,8 +72,25 @@ protected:
 };
 
 class StackAvctpTest : public StackAvctpWithMocksTest {
+public:
+  virtual void OnCtrlCback(uint8_t handle, tAVCT_EVENT event, AvctResult result,
+                           const RawAddress* peer_addr) {
+    if (ctrl_cback_) {
+      ctrl_cback_(handle, event, result, peer_addr);
+    }
+  }
+  virtual void OnMsgCback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
+    if (msg_cback_) {
+      msg_cback_(handle, label, cr, p_pkt);
+    }
+  }
+
+  std::function<void(uint8_t, tAVCT_EVENT, AvctResult, const RawAddress*)> ctrl_cback_ = nullptr;
+  std::function<void(uint8_t, uint8_t, uint8_t, BT_HDR*)> msg_cback_ = nullptr;
+
 protected:
   void SetUp() override {
+    g_active_test = this;
     StackAvctpWithMocksTest::SetUp();
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_RegisterWithSecurity(_, _, _, _, _, _, _))
             .WillRepeatedly([this](uint16_t psm, const tL2CAP_APPL_INFO& cb, bool /* c */,
@@ -87,6 +112,9 @@ protected:
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_Deregister(BT_PSM_AVCTP_BROWSE));
     AVCT_Deregister();
     StackAvctpWithMocksTest::TearDown();
+    ctrl_cback_ = nullptr;
+    msg_cback_ = nullptr;
+    g_active_test = nullptr;
   }
 
   std::map<uint16_t, tL2CAP_APPL_INFO> callback_map_;
@@ -105,10 +133,19 @@ protected:
                                             BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
             .WillOnce(::testing::Return(kControlCid));
     cc = {
-            .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */,
-                               AvctResult /* result */, const RawAddress* /* peer_addr */) {},
-            .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
-                              BT_HDR* /* p_pkt */) {},
+            .p_ctrl_cback =
+                    [](uint8_t handle, tAVCT_EVENT event, AvctResult result,
+                       const RawAddress* peer_addr) {
+                      if (g_active_test) {
+                        g_active_test->OnCtrlCback(handle, event, result, peer_addr);
+                      }
+                    },
+            .p_msg_cback =
+                    [](uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
+                      if (g_active_test) {
+                        g_active_test->OnMsgCback(handle, label, cr, p_pkt);
+                      }
+                    },
             .pid = kProfileId,
             .role = AVCT_ROLE_INITIATOR,
             .control = AVRC_CT_TARGET,
@@ -129,6 +166,28 @@ protected:
             .WillOnce(::testing::Return(true));
     ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle_));
     StackAvctpTest::TearDown();
+  }
+};
+
+class StackAvctpInitiatorBrowseTest : public StackAvctpInitiatorTest {
+protected:
+  void SetUp() override {
+    StackAvctpInitiatorTest::SetUp();
+    EXPECT_CALL(mock_stack_l2cap_interface_,
+                L2CA_ConnectReqWithSecurity(BT_PSM_AVCTP_BROWSE, kRawAddress,
+                                            BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
+            .WillOnce(::testing::Return(kBrowseCid));
+    ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle_, AVCT_ROLE_INITIATOR));
+    tL2CAP_CFG_INFO l2cap_cfg{};
+    callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kBrowseCid, tL2CAP_CONN::OK);
+    callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConfigCfm_Cb(kBrowseCid, 0, &l2cap_cfg);
+  }
+
+  void TearDown() override {
+    EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(kBrowseCid))
+            .WillOnce(::testing::Return(true));
+    ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle_));
+    StackAvctpInitiatorTest::TearDown();
   }
 };
 
@@ -263,23 +322,10 @@ TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Browse_BadHandle) {
   ASSERT_EQ(kAvctBadHandle, AVCT_MsgReq(handle_, 0, 0, p_msg));
 }
 
-TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Browse_Success) {
+TEST_F(StackAvctpInitiatorBrowseTest, AVCT_MsgReq_Browse_Success) {
   // Verifies that sending a browse message on an open browse channel succeeds
-  EXPECT_CALL(mock_stack_l2cap_interface_,
-              L2CA_ConnectReqWithSecurity(BT_PSM_AVCTP_BROWSE, kRawAddress,
-                                          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
-          .WillOnce(::testing::Return(kBrowseCid));
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(kBrowseCid, _))
           .WillOnce(::testing::Return(tL2CAP_DW_RESULT::SUCCESS));
-  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(kBrowseCid))
-          .WillOnce(::testing::Return(true));
-
-  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle_, AVCT_ROLE_INITIATOR));
-
-  // Open Browse channel
-  tL2CAP_CFG_INFO l2cap_cfg{};
-  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kBrowseCid, tL2CAP_CONN::OK);
-  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConfigCfm_Cb(kBrowseCid, 0, &l2cap_cfg);
 
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_BROWSE_OFFSET + 10);
   p_msg->len = 10;
@@ -287,8 +333,6 @@ TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Browse_Success) {
   p_msg->layer_specific = AVCT_DATA_BROWSE;
 
   ASSERT_EQ(kAvctSuccess, AVCT_MsgReq(handle_, 0, 0, p_msg));
-
-  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle_));
 }
 
 TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Control_Success) {
@@ -357,4 +401,55 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
   // thread or message loop do not fail
   ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle));
   ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
+}
+
+TEST_F(StackAvctpInitiatorBrowseTest, BrowseReceiveFragmented) {
+  // Test Case 1: Receive a Single Packet (Not Fragmented)
+  bool msg_received = false;
+  msg_cback_ = [&](uint8_t, uint8_t, uint8_t, BT_HDR* p_pkt) {
+    msg_received = true;
+    osi_free(p_pkt);
+  };
+
+  uint8_t packet_data_single[] = {
+          0x10,  // label=1, pkt_type=SINGLE, cr=CMD
+          0x24,
+          0x68,  // kProfileId (0x2468)
+          0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+          0x00  // 10 bytes of payload
+  };
+  BT_HDR* p_msg =
+          (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_BROWSE_OFFSET + sizeof(packet_data_single));
+  p_msg->len = sizeof(packet_data_single);
+  p_msg->offset = AVCT_BROWSE_OFFSET;
+  uint8_t* p = (uint8_t*)(p_msg + 1) + p_msg->offset;
+  memcpy(p, packet_data_single, sizeof(packet_data_single));
+
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_DataInd_Cb(kBrowseCid, p_msg);
+
+  EXPECT_TRUE(msg_received);
+
+  // Test Case 2: Receive a Fragmented Packet (START packet)
+  msg_received = false;
+  msg_cback_ = [&](uint8_t, uint8_t, uint8_t, BT_HDR* p_pkt) {
+    msg_received = true;
+    osi_free(p_pkt);
+  };
+
+  uint8_t packet_data_start[] = {
+          0x14,  // label=1, pkt_type=START, cr=CMD
+          0x24,
+          0x68,  // kProfileId (0x2468)
+          0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+          0x00  // 10 bytes of payload
+  };
+  p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_BROWSE_OFFSET + sizeof(packet_data_start));
+  p_msg->len = sizeof(packet_data_start);
+  p_msg->offset = AVCT_BROWSE_OFFSET;
+  p = (uint8_t*)(p_msg + 1) + p_msg->offset;
+  memcpy(p, packet_data_start, sizeof(packet_data_start));
+
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_DataInd_Cb(kBrowseCid, p_msg);
+
+  EXPECT_FALSE(msg_received);
 }
