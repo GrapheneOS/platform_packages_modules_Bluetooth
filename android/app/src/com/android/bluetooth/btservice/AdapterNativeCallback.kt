@@ -195,9 +195,6 @@ class AdapterNativeCallback(
             negativeAcknowledgementCount,
         )
 
-    fun switchCodecCallback(isLowLatencyBufferSize: Boolean) =
-        adapterService.switchCodecCallback(isLowLatencyBufferSize)
-
     fun acquireWakeLock(lockName: String) = adapterService.acquireWakeLock(lockName)
 
     fun releaseWakeLock(lockName: String) = adapterService.releaseWakeLock(lockName)

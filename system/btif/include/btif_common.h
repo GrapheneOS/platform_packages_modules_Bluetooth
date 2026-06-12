@@ -167,7 +167,6 @@ void invoke_link_quality_report_cb(uint64_t timestamp, int report_id, int rssi, 
                                    int retransmission_count, int packets_not_receive_count,
                                    int negative_acknowledgement_count);
 
-void invoke_switch_codec_cb(bool is_low_latency_buffer_size);
 void invoke_bond_loss_cb(RawAddress bd_addr, BondLossReason reason);
 void invoke_encryption_change_cb(bt_encryption_change_evt encryption_change);
 #endif /* BTIF_COMMON_H */

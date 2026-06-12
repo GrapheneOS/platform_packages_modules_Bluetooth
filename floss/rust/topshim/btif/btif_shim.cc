@@ -102,7 +102,6 @@ static void link_quality_report_cb(uint64_t timestamp, int report_id, int rssi, 
                                    int retransmission_count, int packets_not_receive_count,
                                    int negative_acknowledgement_count) {}
 static void generate_local_oob_data_cb(tBT_TRANSPORT transport, bt_oob_data_t oob_data) {}
-static void switch_codec_cb(bool is_low_latency_buffer_size) {}
 static void le_rand_cb(uint64_t random) {}
 static void encryption_change_cb(const bt_encryption_change_evt encryption_change) {}
 
@@ -124,7 +123,6 @@ bt_callbacks_t bt_callbacks = {
         energy_info_cb,
         link_quality_report_cb,
         generate_local_oob_data_cb,
-        switch_codec_cb,
         le_rand_cb,
         bond_loss_cb,
         encryption_change_cb,

@@ -1899,23 +1899,6 @@ public class AdapterService extends Service {
         return BluetoothStatusCodes.SUCCESS;
     }
 
-    void switchCodecCallback(boolean isLowLatencyBufferSize) {
-        if (Flags.a2dpHandleSaReconfigInNative()) {
-            throw new IllegalStateException("Reconfig is in native");
-        }
-        List<BluetoothDevice> activeDevices = getActiveDevices(BluetoothProfile.A2DP);
-        int size = activeDevices.size();
-        if (size != 1) {
-            Log.e(TAG, "Cannot switch buffer size. The number of A2DP active devices is " + size);
-            return;
-        }
-        getA2dpService()
-                .ifPresent(
-                        a2dp ->
-                                a2dp.switchCodecByBufferSize(
-                                        activeDevices.get(0), isLowLatencyBufferSize));
-    }
-
     /**
      * Checks whether the remote device is a dual mode audio sink device (supports both classic and
      * LE Audio sink roles.

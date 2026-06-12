@@ -781,9 +781,6 @@ typedef void (*link_quality_report_callback)(uint64_t timestamp, int report_id, 
                                              int packets_not_receive_count,
                                              int negative_acknowledgement_count);
 
-/** Switch the codec callback */
-typedef void (*switch_codec_callback)(bool is_low_latency_buffer_size);
-
 typedef void (*le_rand_callback)(uint64_t random);
 
 typedef enum { ASSOCIATE_JVM, DISASSOCIATE_JVM } bt_cb_thread_evt;
@@ -845,7 +842,6 @@ typedef struct {
   energy_info_callback energy_info_cb;
   link_quality_report_callback link_quality_report_cb;
   generate_local_oob_data_callback generate_local_oob_data_cb;
-  switch_codec_callback switch_codec_cb;
   le_rand_callback le_rand_cb;
   bond_loss_callback bond_loss_cb;
   encryption_change_callback encryption_change_cb;

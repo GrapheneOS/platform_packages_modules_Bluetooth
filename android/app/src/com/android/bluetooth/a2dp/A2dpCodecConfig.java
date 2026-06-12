@@ -377,30 +377,4 @@ class A2dpCodecConfig {
 
         return codecConfigArray;
     }
-
-    public void switchCodecByBufferSize(
-            BluetoothDevice device, boolean isLowLatency, int currentCodecType) {
-        if (Flags.a2dpHandleSaReconfigInNative()) {
-            throw new IllegalStateException("Reconfig is in native");
-        }
-        if ((isLowLatency && currentCodecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS)
-                || (!isLowLatency
-                        && currentCodecType != BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS)) {
-            return;
-        }
-        BluetoothCodecConfig[] codecConfigArray = assignCodecConfigPriorities();
-        for (int i = 0; i < codecConfigArray.length; i++) {
-            BluetoothCodecConfig codecConfig = codecConfigArray[i];
-            if (codecConfig.getCodecType() == BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS) {
-                if (isLowLatency) {
-                    codecConfig.setCodecPriority(BluetoothCodecConfig.CODEC_PRIORITY_HIGHEST);
-                } else {
-                    codecConfig.setCodecPriority(BluetoothCodecConfig.CODEC_PRIORITY_DISABLED);
-                }
-            } else {
-                codecConfigArray[i] = null;
-            }
-        }
-        mA2dpNativeInterface.setCodecConfigPreference(device, codecConfigArray);
-    }
 }
