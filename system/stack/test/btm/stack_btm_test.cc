@@ -109,18 +109,10 @@ protected:
     EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_, RegisterForDisconnects(_));
   }
   void TearDown() override {
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      up_handler_->ClearAndWaitUntilStopped();
-    } else {
-      up_handler_->Clear();
-    }
+    up_handler_->ClearAndWaitUntilStopped();
     delete up_handler_;
     delete up_thread_;
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      down_handler_->ClearAndWaitUntilStopped();
-    } else {
-      down_handler_->Clear();
-    }
+    down_handler_->ClearAndWaitUntilStopped();
     delete down_handler_;
     delete down_thread_;
     bluetooth::hci::testing::mock_hci_layer_.release();

@@ -68,12 +68,7 @@ protected:
 
   void TearDown() override {
     DeleteConfigFiles();
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(200ms);
-    }
+    handler_->ClearAndWaitUntilStopped();
     delete handler_;
     delete thread_;
     storage_.reset();

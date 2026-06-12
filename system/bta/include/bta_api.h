@@ -640,17 +640,6 @@ void BTA_DmClearEventFilter(void);
 
 /*******************************************************************************
  *
- * Function         BTA_DmClearEventMask
- *
- * Description      This function clears the event mask
- *
- * Returns          void
- *
- ******************************************************************************/
-void BTA_DmClearEventMask(void);
-
-/*******************************************************************************
- *
  * Function         BTA_DmDisconnectAllAcls
  *
  * Description      This function will disconnect all LE and Classic ACLs.
@@ -659,39 +648,6 @@ void BTA_DmClearEventMask(void);
  *
  ******************************************************************************/
 void BTA_DmDisconnectAllAcls(void);
-
-/*******************************************************************************
- *
- * Function         BTA_DmClearFilterAcceptList
- *
- * Description      This function clears the filter accept list
- *
- * Returns          void
- *
- ******************************************************************************/
-void BTA_DmClearFilterAcceptList(void);
-
-/*******************************************************************************
- *
- * Function         BTA_DmLeRand
- *
- * Description      This function clears the event filter
- *
- * Returns          cb: callback to receive the resulting random number
- *
- ******************************************************************************/
-void BTA_DmLeRand(bluetooth::hci::LeRandCallback cb);
-
-/*******************************************************************************
- *
- * Function        BTA_DmSetEventFilterConnectionSetupAllDevices
- *
- * Description    Tell the controller to allow all devices
- *
- * Parameters
- *
- *******************************************************************************/
-void BTA_DmSetEventFilterConnectionSetupAllDevices();
 
 /*******************************************************************************
  *
@@ -704,42 +660,6 @@ void BTA_DmSetEventFilterConnectionSetupAllDevices();
  *******************************************************************************/
 void BTA_DmAllowWakeByHid(std::vector<RawAddress> classic_hid_devices,
                           std::vector<std::pair<RawAddress, uint8_t>> le_hid_devices);
-
-/*******************************************************************************
- *
- * Function        BTA_DmRestoreFilterAcceptList
- *
- * Description    Floss: Restore the state of the for the filter accept list
- *
- * Parameters
- *
- *******************************************************************************/
-void BTA_DmRestoreFilterAcceptList(std::vector<std::pair<RawAddress, uint8_t>> le_devices);
-
-/*******************************************************************************
- *
- * Function       BTA_DmSetDefaultEventMaskExcept
- *
- * Description    Floss: Set the default event mask for Classic and LE except
- *                the given values (they will be disabled in the final set
- *                mask).
- *
- * Parameters     Bits set for event mask and le event mask that should be
- *                disabled in the final value.
- *
- *******************************************************************************/
-void BTA_DmSetDefaultEventMaskExcept(uint64_t mask, uint64_t le_mask);
-
-/*******************************************************************************
- *
- * Function        BTA_DmSetEventFilterInquiryResultAllDevices
- *
- * Description    Floss: Set the event filter to inquiry result device all
- *
- * Parameters
- *
- *******************************************************************************/
-void BTA_DmSetEventFilterInquiryResultAllDevices();
 
 /*******************************************************************************
  *

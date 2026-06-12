@@ -126,17 +126,6 @@ struct btif_storage_get_hearing_aid_prop {
 };
 extern struct btif_storage_get_hearing_aid_prop btif_storage_get_hearing_aid_prop;
 
-// Name: btif_storage_get_le_hid_devices
-// Params: void
-// Return: std::vector<std::pair<RawAddress, uint8_t>>
-struct btif_storage_get_le_hid_devices {
-  static std::vector<std::pair<RawAddress, uint8_t>> return_value;
-  std::function<std::vector<std::pair<RawAddress, uint8_t>>(void)> body{
-          [](void) { return return_value; }};
-  std::vector<std::pair<RawAddress, uint8_t>> operator()(void) { return body(); }
-};
-extern struct btif_storage_get_le_hid_devices btif_storage_get_le_hid_devices;
-
 // Name: btif_storage_get_leaudio_has_features
 // Params: const RawAddress& address, uint8_t& features
 // Return: bool

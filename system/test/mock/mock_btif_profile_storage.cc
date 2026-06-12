@@ -44,7 +44,6 @@ struct btif_storage_add_hearing_aid btif_storage_add_hearing_aid;
 struct btif_storage_add_hid_device_info btif_storage_add_hid_device_info;
 struct btif_storage_add_leaudio_has_device btif_storage_add_leaudio_has_device;
 struct btif_storage_get_hearing_aid_prop btif_storage_get_hearing_aid_prop;
-struct btif_storage_get_le_hid_devices btif_storage_get_le_hid_devices;
 struct btif_storage_get_leaudio_has_features btif_storage_get_leaudio_has_features;
 struct btif_storage_get_leaudio_has_presets btif_storage_get_leaudio_has_presets;
 struct btif_storage_get_wake_capable_classic_hid_devices
@@ -120,7 +119,6 @@ namespace btif_profile_storage {
 
 bt_status_t btif_storage_add_hid_device_info::return_value = BT_STATUS_SUCCESS;
 bool btif_storage_get_hearing_aid_prop::return_value = false;
-std::vector<std::pair<RawAddress, uint8_t>> btif_storage_get_le_hid_devices::return_value = {};
 bool btif_storage_get_leaudio_has_features::return_value = false;
 bool btif_storage_get_leaudio_has_presets::return_value = false;
 std::vector<RawAddress> btif_storage_get_wake_capable_classic_hid_devices::return_value = {};
@@ -174,10 +172,6 @@ bool btif_storage_get_hearing_aid_prop(const RawAddress& address,
                                        bluetooth::asha::ReadOnlyProperties* properties) {
   inc_func_call_count(__func__);
   return test::mock::btif_profile_storage::btif_storage_get_hearing_aid_prop(address, properties);
-}
-std::vector<std::pair<RawAddress, uint8_t>> btif_storage_get_le_hid_devices(void) {
-  inc_func_call_count(__func__);
-  return test::mock::btif_profile_storage::btif_storage_get_le_hid_devices();
 }
 bool btif_storage_get_leaudio_has_features(const RawAddress& address, uint8_t& features) {
   inc_func_call_count(__func__);

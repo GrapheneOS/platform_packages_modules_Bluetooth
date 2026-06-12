@@ -90,9 +90,9 @@ std::string GetElementAttributesRequest::ToString() const {
 }
 
 std::unique_ptr<GetElementAttributesResponseBuilder>
-GetElementAttributesResponseBuilder::MakeBuilder(size_t mtu, PacketType type, uint8_t attr_cnt) {
+GetElementAttributesResponseBuilder::MakeBuilder(size_t mtu, PacketType type) {
   std::unique_ptr<GetElementAttributesResponseBuilder> builder(
-          new GetElementAttributesResponseBuilder(mtu, type, attr_cnt));
+          new GetElementAttributesResponseBuilder(mtu, type));
 
   return builder;
 }
@@ -102,10 +102,6 @@ size_t GetElementAttributesResponseBuilder::AddAttributeEntry(AttributeEntry ent
 
   size_t remaining_space = mtu_ - size();
   if (entry.size() > remaining_space) {
-    return 0;
-  }
-
-  if (entry.empty()) {
     return 0;
   }
 
@@ -137,7 +133,10 @@ bool GetElementAttributesResponseBuilder::Serialize(
   VendorPacketBuilder::PushHeader(pkt, size() - VendorPacket::kMinSize());
 
   if (type_ == PacketType::SINGLE || type_ == PacketType::START) {
-    AddPayloadOctets1(pkt, attr_cnt_);
+    AddPayloadOctets1(pkt, entries_.size());
+  } else {
+    // Continuation and end packets should declare 0 attributes.
+    AddPayloadOctets1(pkt, 0);
   }
   for (const auto& attribute_entry : entries_) {
     PushAttributeValue(pkt, attribute_entry);

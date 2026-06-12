@@ -140,8 +140,7 @@ public:
         target_state_(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE),
         current_state_(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE),
         in_transition_(false),
-        active_confirmed_(false),
-        is_iso_parameter_update_supported_(false) {
+        active_confirmed_(false) {
 #ifdef __ANDROID__
     // 22 maps to BluetoothProfile#LE_AUDIO
     is_output_preference_le_audio =
@@ -414,7 +413,7 @@ public:
     DsaModes dsa_modes{};
     std::set<DsaMode> dsa_mode_set{};
 
-    for (auto leAudioDevice : leAudioDevices_) {
+    for (const auto& leAudioDevice : leAudioDevices_) {
       if (leAudioDevice.expired()) {
         continue;
       }
@@ -431,7 +430,7 @@ public:
 
   std::vector<DsaModes> GetAllowedDsaModesList() {
     std::vector<DsaModes> dsa_modes_list = {};
-    for (auto leAudioDevice : leAudioDevices_) {
+    for (const auto& leAudioDevice : leAudioDevices_) {
       DsaModes dsa_modes = {};
 
       if (!leAudioDevice.expired()) {
@@ -444,7 +443,7 @@ public:
 
   bool DsaReducedSduSizeSupported() {
     bool reduced_sdu = false;
-    for (auto leAudioDevice : leAudioDevices_) {
+    for (const auto& leAudioDevice : leAudioDevices_) {
       if (!leAudioDevice.expired()) {
         reduced_sdu |= leAudioDevice.lock()->DsaReducedSduSizeSupported();
       }
@@ -489,9 +488,12 @@ public:
 
   void StartConnSubrateIfNeeded();
   void StopConnSubrateIfNeeded();
-  bool IsIsoParameterUpdateSupported() const {
-    return com_android_bluetooth_flags_core_ipu_support() && is_iso_parameter_update_supported_;
-  }
+  bool IsIsoParameterUpdateSupported() const;
+  static bool IsIpuEnabled();
+#ifdef UNIT_TESTS
+  // For unit tests only
+  static void ClearIsIpuEnabledCacheForTest();
+#endif
 
 private:
   bool is_enabled_;
@@ -537,7 +539,6 @@ private:
   bool in_transition_;
   std::vector<std::weak_ptr<LeAudioDevice>> leAudioDevices_;
   bool active_confirmed_;
-  bool is_iso_parameter_update_supported_;
 };
 
 /* LeAudioDeviceGroup class represents a wraper helper over all device groups in

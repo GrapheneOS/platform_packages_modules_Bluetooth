@@ -28,8 +28,6 @@
 #include "hci/address.h"
 #include "os/thread.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 namespace bluetooth {
 namespace hci {
 namespace acl_manager {
@@ -77,13 +75,7 @@ protected:
   void TearDown() override {
     acl_scheduler_.reset();
 
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      client_handler_->ClearAndWaitUntilStopped();
-    } else {
-      client_handler_->Clear();
-      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-    }
-
+    client_handler_->ClearAndWaitUntilStopped();
     delete client_handler_;
     delete thread_;
   }

@@ -23,7 +23,6 @@ import android.bluetooth.le.IAdvertisingSetCallback
 import android.sysprop.bluetooth.Ble
 import android.util.Log
 import com.android.bluetooth.ActionOnDeathRecipient
-import com.android.bluetooth.flags.Flags
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 
@@ -258,9 +257,6 @@ object AdvertiseUtil {
 
     /** Determines the maximum TX power (in dBm) that's allowed for the system. */
     private fun getMaxTxPowerDbm(): Int {
-        if (!Flags.allowMoreTxPower()) {
-            return 1
-        }
         return Ble.max_tx_power_dbm().coerceAtMost(MAX_SUPPORTED_TX_POWER_DBM)
     }
 }

@@ -30,7 +30,6 @@
 #include <bluetooth/metrics/os_metrics.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
-#include <com_android_bluetooth_flags.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/enums.pb.h>
 #include <stdlib.h>
 #include <string.h>
@@ -443,13 +442,11 @@ tHID_STATUS HID_HostRemoveDev(uint8_t dev_handle) {
     HID_HostCloseDev(dev_handle);
   } else if (hh_cb.devices[dev_handle].state == HIDH_DEV_NO_CONN) {
     hidh_update_dev_state(dev_handle, HIDH_DEV_UNUSED);
-    if (com_android_bluetooth_flags_reset_state_when_removing_non_connected_hid_device()) {
-      // It's possible for us to be in the NO_CONN state while initiating an outgoing connection,
-      // therefore having nonzero CID. In this awkward state let's try our best to disconnect those
-      // CIDs and clean the state.
-      hidh_conn_force_disconnect(dev_handle);
-      hidh_conn_reset(dev_handle);
-    }
+    // It's possible for us to be in the NO_CONN state while initiating an outgoing connection,
+    // therefore having nonzero CID. In this awkward state let's try our best to disconnect those
+    // CIDs and clean the state.
+    hidh_conn_force_disconnect(dev_handle);
+    hidh_conn_reset(dev_handle);
   }
   return HID_SUCCESS;
 }

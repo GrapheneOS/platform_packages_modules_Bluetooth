@@ -2233,7 +2233,8 @@ public:
   }
 
   void OnGattNotification(tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
-                          uint16_t len, const uint8_t* value, bool is_notify, uint16_t /*cid*/) {
+                          uint16_t len, const uint8_t* value, bool is_notify, uint16_t /*cid*/,
+                          bool /*maybe_truncated*/) {
     /* Reject invalid lengths and indications as they are not supported */
     if (!is_notify || len > GATT_MAX_ATTR_LEN) {
       log::error(": rejected is_notify = {}, len= {}", is_notify, len);
@@ -2549,10 +2550,10 @@ const tBTA_GATTC_CBACK csis_callbacks = {
                 },
         .p_notif_cb =
                 [](tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
-                   const uint8_t* value, bool is_notify, uint16_t cid) {
+                   const uint8_t* value, bool is_notify, uint16_t cid, bool maybe_truncated) {
                   if (instance) {
                     instance->OnGattNotification(conn_id, remote_bda, handle, len, value, is_notify,
-                                                 cid);
+                                                 cid, maybe_truncated);
                   }
                 },
         .p_srvc_chg_cb =

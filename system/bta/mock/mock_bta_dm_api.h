@@ -63,29 +63,22 @@ public:
   MOCK_METHOD(void, BTA_DmBondCancel, (const RawAddress& bd_addr));
   MOCK_METHOD(bool, BTA_DmCheckLeAudioCapable, (const RawAddress& address));
   MOCK_METHOD(void, BTA_DmClearEventFilter, ());
-  MOCK_METHOD(void, BTA_DmClearEventMask, ());
-  MOCK_METHOD(void, BTA_DmClearFilterAcceptList, ());
   MOCK_METHOD(void, BTA_DmConfirm, (const RawAddress& bd_addr, bool accept));
   MOCK_METHOD(void, BTA_DmDisconnectAllAcls, ());
   MOCK_METHOD(void, BTA_DmDiscover,
               (const RawAddress& bd_addr, service_discovery_callbacks cbacks,
                tBT_TRANSPORT transport));
   MOCK_METHOD(bool, BTA_DmGetConnectionState, (const RawAddress& bd_addr));
-  MOCK_METHOD(void, BTA_DmLeRand, (bluetooth::hci::LeRandCallback cb));
   MOCK_METHOD(void, BTA_DmLocalOob, ());
   MOCK_METHOD(void, BTA_DmPinReply,
               (const RawAddress& bd_addr, bool accept, uint8_t pin_len, uint8_t* p_pin));
   MOCK_METHOD(tBTA_STATUS, BTA_DmRemoveDevice, (const RawAddress& bd_addr));
-  MOCK_METHOD(void, BTA_DmRestoreFilterAcceptList, (std::vector<LeAddressWithType> le_devices));
   MOCK_METHOD(void, BTA_DmSearch, (tBTA_DM_SEARCH_CBACK* p_cback));
   MOCK_METHOD(void, BTA_DmSearchCancel, ());
-  MOCK_METHOD(void, BTA_DmSetDefaultEventMaskExcept, (uint64_t mask, uint64_t le_mask));
   MOCK_METHOD(void, BTA_DmSetDeviceName, (const char* p_name));
   MOCK_METHOD(void, BTA_DmSetEncryption,
               (const RawAddress& bd_addr, tBT_TRANSPORT transport,
                tBTA_DM_ENCRYPT_CBACK* p_callback, tBTM_BLE_SEC_ACT sec_act));
-  MOCK_METHOD(void, BTA_DmSetEventFilterConnectionSetupAllDevices, ());
-  MOCK_METHOD(void, BTA_DmSetEventFilterInquiryResultAllDevices, ());
   MOCK_METHOD(bool, BTA_DmSetLocalDiRecord, (tSDP_DI_RECORD* p_device_info));
   MOCK_METHOD(void, BTA_DmSirkConfirmDeviceReply, (const RawAddress& bd_addr, bool accept));
   MOCK_METHOD(void, BTA_DmSirkSecCbRegister, (const tBTA_DM_SEC_CBACK& cback));

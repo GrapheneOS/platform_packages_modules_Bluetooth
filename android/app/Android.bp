@@ -30,7 +30,10 @@ java_library {
     name: "mmslib",
     defaults: ["bluetooth_lint_rules"],
     srcs: [":framework-mms-shared-srcs"],
-    libs: ["unsupportedappusage"],
+    libs: [
+        "framework-annotations-lib",
+        "unsupportedappusage",
+    ],
     apex_available: ["com.android.bt"],
     min_sdk_version: "36",
     sdk_version: "module_current",

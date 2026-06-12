@@ -30,6 +30,7 @@ namespace hci {
 
 using ::bluetooth::hci::iso_manager::big_create_params;
 using ::bluetooth::hci::iso_manager::big_create_sync_params;
+using ::bluetooth::hci::iso_manager::cig_config_params;
 using ::bluetooth::hci::iso_manager::cig_create_params;
 using ::bluetooth::hci::iso_manager::cis_establish_params;
 using ::bluetooth::hci::iso_manager::iso_data_path_params;
@@ -188,6 +189,32 @@ void IsoManager::HandleDisconnect(uint16_t handle, uint8_t reason) {
 void IsoManager::HandleNumComplDataPkts(uint16_t handle, uint16_t credits) {
   if (pimpl_->IsRunning()) {
     pimpl_->iso_impl_->handle_gd_num_completed_pkts(handle, credits);
+  }
+}
+
+void IsoManager::SetDefaultCisUpdateOffset(uint16_t update_offset) {
+  if (pimpl_->IsRunning()) {
+    pimpl_->iso_impl_->set_default_cis_update_offset(update_offset);
+  }
+}
+
+void IsoManager::AddCigConfig(uint8_t cig_id, struct cig_config_params cig_cfg_params) {
+  if (pimpl_->IsRunning()) {
+    pimpl_->iso_impl_->add_cig_config(cig_id, std::move(cig_cfg_params));
+  }
+}
+
+void IsoManager::UpdateCigFromCentral(uint8_t cig_id, uint8_t config_id, uint16_t update_offset) {
+  if (pimpl_->IsRunning()) {
+    pimpl_->iso_impl_->update_cig_from_central(cig_id, config_id, update_offset);
+  }
+}
+
+void IsoManager::UpdateCigRequestReply(uint8_t cig_id, uint8_t config_id, uint16_t conn_handle,
+                                       uint8_t update_status, uint16_t update_offset) {
+  if (pimpl_->IsRunning()) {
+    pimpl_->iso_impl_->update_cig_request_reply(cig_id, config_id, conn_handle, update_status,
+                                                update_offset);
   }
 }
 

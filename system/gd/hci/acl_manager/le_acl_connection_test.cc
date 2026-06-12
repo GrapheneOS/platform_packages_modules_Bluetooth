@@ -153,14 +153,8 @@ protected:
   }
 
   void TearDown() override {
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-      delete connection_;
-    } else {
-      handler_->Clear();
-      delete connection_;
-      handler_->WaitUntilStopped(2s);
-    }
+    handler_->ClearAndWaitUntilStopped();
+    delete connection_;
     delete handler_;
     delete thread_;
   }

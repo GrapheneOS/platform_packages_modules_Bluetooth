@@ -67,7 +67,7 @@ class GetElementAttributesResponseBuilder : public VendorPacketBuilder {
 public:
   virtual ~GetElementAttributesResponseBuilder() = default;
   using Builder = std::unique_ptr<GetElementAttributesResponseBuilder>;
-  static Builder MakeBuilder(size_t mtu, PacketType type, uint8_t attr_cnt);
+  static Builder MakeBuilder(size_t mtu, PacketType type);
 
   size_t AddAttributeEntry(AttributeEntry entry);
   size_t AddAttributeEntry(Attribute attribute, const std::string& value);
@@ -83,14 +83,12 @@ private:
   std::set<AttributeEntry> entries_;
   size_t mtu_;
   PacketType type_;
-  uint8_t attr_cnt_;
   friend class AttributesResponseBuilderTestUser<GetElementAttributesResponseBuilder>;
 
-  GetElementAttributesResponseBuilder(size_t mtu, PacketType type, uint8_t attr_cnt)
+  GetElementAttributesResponseBuilder(size_t mtu, PacketType type)
       : VendorPacketBuilder(CType::STABLE, CommandPdu::GET_ELEMENT_ATTRIBUTES, type),
         mtu_(mtu),
-        type_(type),
-        attr_cnt_(attr_cnt) {}
+        type_(type) {}
 };
 
 }  // namespace avrcp

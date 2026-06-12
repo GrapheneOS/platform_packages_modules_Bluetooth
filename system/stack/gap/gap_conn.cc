@@ -721,13 +721,6 @@ static void gap_connect_ind(const RawAddress& bd_addr, uint16_t l2cap_cid, uint1
   p_ccb->local_cid = l2cap_cid;
 
   if (p_ccb->transport == BT_TRANSPORT_LE) {
-    /* get the remote coc configuration */
-    if (!stack::l2cap::get_interface().L2CA_GetPeerLECocConfig(l2cap_cid, &p_ccb->peer_coc_cfg)) {
-      log::warn("Unable to get L2CAP peer le_coc config peer:{} cid:{}", p_ccb->rem_dev_address,
-                l2cap_cid);
-    }
-    p_ccb->rem_mtu_size = p_ccb->peer_coc_cfg.mtu;
-
     /* configuration is not required for LE COC */
     p_ccb->con_flags |= GAP_CCB_FLAGS_HIS_CFG_DONE;
     p_ccb->con_flags |= GAP_CCB_FLAGS_MY_CFG_DONE;
@@ -739,8 +732,11 @@ static void gap_connect_ind(const RawAddress& bd_addr, uint16_t l2cap_cid, uint1
  *
  * Function         gap_checks_con_flags
  *
- * Description      This function processes the L2CAP configuration indication
- *                  event.
+ * Description      Checks if all connection setup steps (configuration, security)
+ *                  are complete. If so, it transitions the channel to connected
+ *                  state, retrieves final channel parameters (ACL handle,
+ *                  remote CID, and remote LE CoC configuration if applicable),
+ *                  and notifies the callback.
  *
  * Returns          void
  *
@@ -750,6 +746,20 @@ static void gap_checks_con_flags(tGAP_CCB* p_ccb) {
   if ((p_ccb->con_flags & GAP_CCB_FLAGS_CONN_DONE) == GAP_CCB_FLAGS_CONN_DONE) {
     stack::l2cap::get_interface().L2CA_GetRemoteChannelId(p_ccb->local_cid, &p_ccb->remote_cid);
     stack::l2cap::get_interface().L2CA_GetAclHandle(p_ccb->local_cid, &p_ccb->acl_handle);
+
+    if (p_ccb->transport == BT_TRANSPORT_LE) {
+      if (!stack::l2cap::get_interface().L2CA_GetPeerLECocConfig(p_ccb->local_cid,
+                                                                 &p_ccb->peer_coc_cfg)) {
+        log::warn("Unable to get L2CAP peer le_coc config peer:{} lcid:{}", p_ccb->rem_dev_address,
+                  p_ccb->local_cid);
+      }
+      p_ccb->rem_mtu_size = p_ccb->peer_coc_cfg.mtu;
+    }
+
+    if (p_ccb->con_state == GAP_CCB_STATE_CONNECTED) {
+      log::warn("Sending open event callback for an already open channel peer:{} lcid:{}",
+                p_ccb->rem_dev_address, p_ccb->local_cid);
+    }
     p_ccb->con_state = GAP_CCB_STATE_CONNECTED;
 
     p_ccb->p_callback(p_ccb->gap_handle, GAP_EVT_CONN_OPENED, nullptr);
@@ -827,13 +837,6 @@ static void gap_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
     }
 
     if (p_ccb->transport == BT_TRANSPORT_LE) {
-      /* get the remote coc configuration */
-      if (!stack::l2cap::get_interface().L2CA_GetPeerLECocConfig(l2cap_cid, &p_ccb->peer_coc_cfg)) {
-        log::warn("Unable to get L2CAP peer le_coc config peer:{} cid:{}", p_ccb->rem_dev_address,
-                  l2cap_cid);
-      }
-      p_ccb->rem_mtu_size = p_ccb->peer_coc_cfg.mtu;
-
       /* configuration is not required for LE COC */
       p_ccb->con_flags |= GAP_CCB_FLAGS_HIS_CFG_DONE;
       p_ccb->con_flags |= GAP_CCB_FLAGS_MY_CFG_DONE;

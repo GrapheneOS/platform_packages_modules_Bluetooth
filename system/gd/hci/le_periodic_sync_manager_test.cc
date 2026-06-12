@@ -28,8 +28,6 @@
 #include "hci/le_scanning_manager_mock.h"
 #include "os/handler.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using namespace std::chrono_literals;
 
 using testing::_;
@@ -157,12 +155,7 @@ protected:
     periodic_sync_manager_ = nullptr;
     delete test_le_scanning_interface_;
     test_le_scanning_interface_ = nullptr;
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(2s);
-    }
+    handler_->ClearAndWaitUntilStopped();
     delete handler_;
     handler_ = nullptr;
     delete thread_;

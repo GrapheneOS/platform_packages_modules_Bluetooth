@@ -66,6 +66,15 @@ public:
               (bluetooth::hci::iso_manager::IsoClientHandle client_handle,
                struct bluetooth::hci::iso_manager::big_create_sync_params sync_params));
   MOCK_METHOD((void), BigTerminateSync, (uint8_t big_handle));
+  MOCK_METHOD((void), SetDefaultCisUpdateOffset, (uint16_t update_offset));
+  MOCK_METHOD((void), AddCigConfig,
+              (uint8_t cig_id,
+               struct bluetooth::hci::iso_manager::cig_config_params cig_cfg_params));
+  MOCK_METHOD((void), UpdateCigFromCentral,
+              (uint8_t cig_id, uint8_t config_id, uint16_t update_offset));
+  MOCK_METHOD((void), UpdateCigRequestReply,
+              (uint8_t cig_id, uint8_t config_id, uint16_t conn_handle, uint8_t update_status,
+               uint16_t update_offset));
   MOCK_METHOD((void), HandleIsoData, (void* p_msg));
   MOCK_METHOD((void), HandleDisconnect, (uint16_t handle, uint8_t reason));
   MOCK_METHOD((void), HandleNumComplDataPkts, (uint16_t handle, uint16_t credits));

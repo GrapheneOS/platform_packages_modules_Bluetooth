@@ -141,7 +141,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_conn_settings")
     fun fullGattClientLifecycleWithGattSettings(
         @TestParameter autoConnect: Boolean,
         @TestParameter autoMtu: Boolean,
@@ -173,7 +172,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_conn_settings")
     fun fullGattClientLifecycleWithGattSettingsWithMultipleClients(
         @TestParameter autoConnect: Boolean
     ) {

@@ -268,7 +268,12 @@ class A2dpSinkStateMachine extends StateMachine {
             debug("Handle msg=" + messageToString(msg.what));
             switch (msg.what) {
                 case MESSAGE_CONNECTION_STATE_CHANGED -> processConnectionEvent(msg.arg1);
-                case MESSAGE_CONNECT_TIMEOUT -> transitionTo(mDisconnected);
+                case MESSAGE_CONNECT_TIMEOUT -> {
+                    if (Flags.a2dpSinkForceDisconnect()) {
+                        mNativeInterface.disconnectA2dpSink(mDevice);
+                    }
+                    transitionTo(mDisconnected);
+                }
                 case MESSAGE_DISCONNECT -> {
                     debug("Received disconnect message while connecting. Deferred");
                     deferMessage(msg);

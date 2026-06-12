@@ -37,8 +37,6 @@
 #include "stack/include/stack_app.h"
 #include "stack/mock/mock_stack_sdp_legacy_api.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using namespace bluetooth;
 
 namespace bluetooth {

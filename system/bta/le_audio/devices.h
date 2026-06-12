@@ -20,6 +20,7 @@
 #include <bluetooth/types/address.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "bta_groups.h"
@@ -289,6 +290,7 @@ public:
 
   void StartLinkQualityReports(uint16_t cis_handle);
   void FreeLinkQualityReports(void);
+  bool IsIsoParameterUpdateSupported() const;
 
 private:
   types::BidirectionalPair<types::AudioContexts> avail_contexts_;
@@ -305,6 +307,10 @@ private:
 
   void DumpPacsDebugState(std::stringstream& stream, types::PublishedAudioCapabilities pacs);
   void ParseHeadtrackingCodec(const struct types::acs_ac_record& pac);
+
+  mutable std::optional<bool> local_ipu_supported_;
+  mutable std::optional<bool> peer_supports_cis_parameter_update_;
+  mutable std::optional<bool> peer_supports_cis_transport_latency_change_;
 };
 
 /* LeAudioDevices class represents a wraper helper over all devices in le audio

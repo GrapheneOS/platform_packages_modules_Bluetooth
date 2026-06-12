@@ -638,7 +638,7 @@ bool L2CA_GetPeerLECocConfig(uint16_t lcid, tL2CAP_LE_CFG_INFO* peer_cfg) {
   }
 
   if (peer_cfg != NULL) {
-    memcpy(peer_cfg, &p_ccb->peer_conn_cfg, sizeof(tL2CAP_LE_CFG_INFO));
+    *peer_cfg = p_ccb->peer_conn_cfg;
   }
 
   return true;

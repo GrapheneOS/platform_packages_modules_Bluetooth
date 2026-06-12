@@ -30,8 +30,6 @@
 #include "stack/include/a2dp_vendor_opus_constants.h"
 #include "stack/include/avdt_api.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using aidl::android::hardware::bluetooth::audio::ChannelMode;
 using aidl::android::hardware::bluetooth::audio::CodecId;
 using aidl::android::hardware::bluetooth::audio::CodecInfo;

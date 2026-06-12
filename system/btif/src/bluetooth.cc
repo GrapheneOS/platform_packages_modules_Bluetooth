@@ -763,24 +763,6 @@ static int clear_event_filter() {
   return BT_STATUS_SUCCESS;
 }
 
-static int clear_event_mask() {
-  log::verbose("");
-  if (!interface_ready()) {
-    return BT_STATUS_NOT_READY;
-  }
-  btif_dm_clear_event_mask();
-  return BT_STATUS_SUCCESS;
-}
-
-static int clear_filter_accept_list() {
-  log::verbose("");
-  if (!interface_ready()) {
-    return BT_STATUS_NOT_READY;
-  }
-  btif_dm_clear_filter_accept_list();
-  return BT_STATUS_SUCCESS;
-}
-
 static int disconnect_all_acls() {
   log::verbose("");
   if (!interface_ready()) {
@@ -800,51 +782,6 @@ static int disconnect_acl(RawAddress bd_addr, int transport) {
   return BT_STATUS_SUCCESS;
 }
 
-static void le_rand_btif_cb(uint64_t random_number) {
-  log::verbose("");
-  do_in_jni_thread(base::BindOnce(
-          [](uint64_t random) { HAL_CBACK(bt_hal_cbacks, le_rand_cb, random); }, random_number));
-}
-
-static int le_rand() {
-  log::verbose("");
-  if (!interface_ready()) {
-    return BT_STATUS_NOT_READY;
-  }
-  btif_dm_le_rand(get_main_thread()->BindOnce(&le_rand_btif_cb));
-  return BT_STATUS_SUCCESS;
-}
-
-static int set_event_filter_inquiry_result_all_devices() {
-  if (!interface_ready()) {
-    return BT_STATUS_NOT_READY;
-  }
-  btif_dm_set_event_filter_inquiry_result_all_devices();
-  return BT_STATUS_SUCCESS;
-}
-
-static int set_default_event_mask_except(uint64_t mask, uint64_t le_mask) {
-  if (!interface_ready()) {
-    return BT_STATUS_NOT_READY;
-  }
-  btif_dm_set_default_event_mask_except(mask, le_mask);
-  return BT_STATUS_SUCCESS;
-}
-
-static int restore_filter_accept_list() {
-  if (!interface_ready()) {
-    return BT_STATUS_NOT_READY;
-  }
-  // TODO(b/260922031) - When restoring the filter accept list after a system
-  // suspend, we need to re-arm the LE connections that had `is_direct=False`.
-  // This should be the list of bonded devices and potentially any GATT
-  // connections that have `is_direct=False`. Currently, we only restore LE hid
-  // devices.
-  std::vector<std::pair<RawAddress, uint8_t>> le_hid_addrs;
-  btif_dm_restore_filter_accept_list(std::move(le_hid_addrs));
-  return BT_STATUS_SUCCESS;
-}
-
 static int allow_wake_by_hid() {
   if (!interface_ready()) {
     return BT_STATUS_NOT_READY;
@@ -852,14 +789,6 @@ static int allow_wake_by_hid() {
   std::vector<std::pair<RawAddress, uint8_t>> le_hid_addrs;
   auto classic_hid_addrs = btif_storage_get_wake_capable_classic_hid_devices();
   btif_dm_allow_wake_by_hid(std::move(classic_hid_addrs), std::move(le_hid_addrs));
-  return BT_STATUS_SUCCESS;
-}
-
-static int set_event_filter_connection_setup_all_devices() {
-  if (!interface_ready()) {
-    return BT_STATUS_NOT_READY;
-  }
-  btif_dm_set_event_filter_connection_setup_all_devices();
   return BT_STATUS_SUCCESS;
 }
 
@@ -1218,17 +1147,9 @@ EXPORT_SYMBOL bt_interface_t bluetoothInterface = {
         .generate_local_oob_data = generate_local_oob_data,
         .allow_low_latency_audio = allow_low_latency_audio,
         .clear_event_filter = clear_event_filter,
-        .clear_event_mask = clear_event_mask,
-        .clear_filter_accept_list = clear_filter_accept_list,
         .disconnect_all_acls = disconnect_all_acls,
         .disconnect_acl = disconnect_acl,
-        .le_rand = le_rand,
-        .set_event_filter_inquiry_result_all_devices = set_event_filter_inquiry_result_all_devices,
-        .set_default_event_mask_except = set_default_event_mask_except,
-        .restore_filter_accept_list = restore_filter_accept_list,
         .allow_wake_by_hid = allow_wake_by_hid,
-        .set_event_filter_connection_setup_all_devices =
-                set_event_filter_connection_setup_all_devices,
         .set_suspend_state = set_suspend_state,
         .get_wbs_supported = get_wbs_supported,
         .get_swb_supported = get_swb_supported,

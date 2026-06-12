@@ -27,12 +27,16 @@
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_octets.h>
+#include <com_android_bluetooth_flags.h>
 #include <stddef.h>
 
 #include <bitset>
+#include <vector>
 
+#include "hci/controller.h"
 #include "hcimsgs.h"
 #include "internal_include/bt_target.h"
+#include "main/shim/entry.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
@@ -113,10 +117,19 @@ inline base::OnceCallback<void(bluetooth::hci::CommandCompleteView)> make_cmd_co
 
 #define HCIC_PARAM_SIZE_SET_CIG_PARAMS_BASE_LEN 15
 #define HCIC_PARAM_SIZE_SET_CIG_PARAMS_PER_CIS_LEN 9
+#define HCIC_PARAM_SIZE_SET_CIG_PARAMS_V2_PER_CIS_LEN 17
 #define HCIC_PARAM_SIZE_CREATE_CIS_BASE_LEN 1
+#define HCIC_PARAM_SIZE_CREATE_CIS_V2_BASE_LEN 2
 #define HCIC_PARAM_SIZE_CREATE_CIS_PER_CIS_LEN 4
 #define HCIC_PARAM_SIZE_BLE_SETUP_ISO_DATA_PATH_BASE_LEN 13
 #define HCIC_PARAM_SIZE_BLE_CREATE_BIG 31
+
+#define HCIC_PARAM_SIZE_ADD_CIG_CONFIG_BASE_LEN 18
+#define HCIC_PARAM_SIZE_ADD_CIG_CONFIG_PER_CIS_LEN 17
+#define HCIC_PARAM_SIZE_SET_DEFAULT_CIS_UPDATE_PARAMS 2
+#define HCIC_PARAM_SIZE_REMOVE_CIG_CONFIG 2
+#define HCIC_PARAM_SIZE_UPDATE_CIG 7
+#define HCIC_PARAM_SIZE_UPDATE_PERIPHERAL_REQUEST_REPLY 7
 
 #define HCIC_PARAM_SIZE_SET_BIG_CHANNEL_MAP_CLASSIFICATION_VSC_BASE 4
 
@@ -394,8 +407,12 @@ void btsnd_hcic_ble_set_cig_params(uint8_t cig_id, uint32_t sdu_interval_c_to_p,
                                    uint16_t max_trans_lat_p_to_c, uint8_t cis_cnt,
                                    const EXT_CIS_CFG* cis_cfg,
                                    base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
-  const int params_len = HCIC_PARAM_SIZE_SET_CIG_PARAMS_BASE_LEN +
-                         cis_cnt * HCIC_PARAM_SIZE_SET_CIG_PARAMS_PER_CIS_LEN;
+  const bool is_v2_supported = com_android_bluetooth_flags_core_ipu_support() &&
+                               bluetooth::shim::GetController()->IsSupported(
+                                       bluetooth::hci::OpCode::LE_SET_CIG_PARAMETERS_V2);
+  const int per_cis_len = is_v2_supported ? HCIC_PARAM_SIZE_SET_CIG_PARAMS_V2_PER_CIS_LEN
+                                          : HCIC_PARAM_SIZE_SET_CIG_PARAMS_PER_CIS_LEN;
+  int params_len = HCIC_PARAM_SIZE_SET_CIG_PARAMS_BASE_LEN + (cis_cnt * per_cis_len);
   bluetooth::log::assert_that(params_len <= kMaxParametersSize,
                               "assert failed: params_len={} <= kMaxParametersSize={}", params_len,
                               kMaxParametersSize);
@@ -420,21 +437,39 @@ void btsnd_hcic_ble_set_cig_params(uint8_t cig_id, uint32_t sdu_interval_c_to_p,
     UINT8_TO_STREAM(pp, cis_cfg[i].phy_p_to_c);
     UINT8_TO_STREAM(pp, cis_cfg[i].rtn_c_to_p);
     UINT8_TO_STREAM(pp, cis_cfg[i].rtn_p_to_c);
+    if (is_v2_supported) {
+      UINT8_TO_STREAM(pp, cis_cfg[i].coded_rates_c_to_p);
+      UINT8_TO_STREAM(pp, cis_cfg[i].coded_rates_p_to_c);
+      UINT16_TO_STREAM(pp, cis_cfg[i].hdt_rates_c_to_p);
+      UINT16_TO_STREAM(pp, cis_cfg[i].hdt_rates_p_to_c);
+      UINT8_TO_STREAM(pp, cis_cfg[i].hdt_mic_length);
+      UINT8_TO_STREAM(pp, cis_cfg[i].hdt_packet_format);
+    }
   }
 
-  btu_hcif_send_cmd_with_cb(HCI_LE_SET_CIG_PARAMS, param, params_len,
-                            make_cmd_complete_cb(std::move(cb)));
+  uint16_t opcode = is_v2_supported ? HCI_LE_SET_CIG_PARAMETERS_V2 : HCI_LE_SET_CIG_PARAMS;
+
+  btu_hcif_send_cmd_with_cb(opcode, param, params_len, make_cmd_complete_cb(std::move(cb)));
 }
 
-void btsnd_hcic_ble_create_cis(uint8_t num_cis, const EXT_CIS_CREATE_CFG* cis_cfg,
+void btsnd_hcic_ble_create_cis(uint8_t config_id, uint8_t num_cis,
+                               const EXT_CIS_CREATE_CFG* cis_cfg,
                                base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
-  const int params_len =
-          HCIC_PARAM_SIZE_CREATE_CIS_BASE_LEN + num_cis * HCIC_PARAM_SIZE_CREATE_CIS_PER_CIS_LEN;
+  const bool is_v2_supported =
+          com_android_bluetooth_flags_core_ipu_support() &&
+          bluetooth::shim::GetController()->IsSupported(bluetooth::hci::OpCode::LE_CREATE_CIS_V2);
+  const int base_params_len = is_v2_supported ? HCIC_PARAM_SIZE_CREATE_CIS_V2_BASE_LEN
+                                              : HCIC_PARAM_SIZE_CREATE_CIS_BASE_LEN;
+  int params_len = base_params_len + (num_cis * HCIC_PARAM_SIZE_CREATE_CIS_PER_CIS_LEN);
   bluetooth::log::assert_that(params_len <= kMaxParametersSize,
                               "assert failed: params_len={} <= kMaxParametersSize={}", params_len,
                               kMaxParametersSize);
   uint8_t param[kMaxParametersSize];
   uint8_t* pp = param;
+
+  if (is_v2_supported) {
+    UINT8_TO_STREAM(pp, config_id);
+  }
 
   UINT8_TO_STREAM(pp, num_cis);
 
@@ -443,7 +478,113 @@ void btsnd_hcic_ble_create_cis(uint8_t num_cis, const EXT_CIS_CREATE_CFG* cis_cf
     UINT16_TO_STREAM(pp, cis_cfg[i].acl_conn_handle);
   }
 
-  btu_hcif_send_cmd_with_cb(HCI_LE_CREATE_CIS, param, params_len,
+  uint16_t opcode = is_v2_supported ? HCI_LE_CREATE_CIS_V2 : HCI_LE_CREATE_CIS;
+
+  btu_hcif_send_cmd_with_cb(opcode, param, params_len, make_cmd_complete_cb(std::move(cb)));
+}
+
+void btsnd_hcic_ble_add_cig_configuration(
+        uint8_t cig_id, uint8_t config_id, uint8_t config_group_id, uint8_t tl_group_id,
+        uint32_t sdu_interval_c_to_p, uint32_t sdu_interval_p_to_c, uint8_t sca, uint8_t packing,
+        uint8_t framing, uint16_t max_trans_lat_c_to_p, uint16_t max_trans_lat_p_to_c,
+        uint8_t cis_cnt, const EXT_ADD_CIS_CFG* cis_cfg,
+        base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+  const int params_len = HCIC_PARAM_SIZE_ADD_CIG_CONFIG_BASE_LEN +
+                         cis_cnt * HCIC_PARAM_SIZE_ADD_CIG_CONFIG_PER_CIS_LEN;
+  bluetooth::log::assert_that(params_len <= kMaxParametersSize,
+                              "assert failed: params_len={} <= kMaxParametersSize={}", params_len,
+                              kMaxParametersSize);
+  uint8_t param[kMaxParametersSize];
+  uint8_t* pp = param;
+
+  UINT8_TO_STREAM(pp, cig_id);
+  UINT8_TO_STREAM(pp, config_id);
+  UINT8_TO_STREAM(pp, config_group_id);
+  UINT8_TO_STREAM(pp, tl_group_id);
+  UINT24_TO_STREAM(pp, sdu_interval_c_to_p);
+  UINT24_TO_STREAM(pp, sdu_interval_p_to_c);
+  UINT8_TO_STREAM(pp, sca);
+  UINT8_TO_STREAM(pp, packing);
+  UINT8_TO_STREAM(pp, framing);
+  UINT16_TO_STREAM(pp, max_trans_lat_c_to_p);
+  UINT16_TO_STREAM(pp, max_trans_lat_p_to_c);
+  UINT8_TO_STREAM(pp, cis_cnt);
+
+  for (int i = 0; i < cis_cnt; i++) {
+    UINT16_TO_STREAM(pp, cis_cfg[i].cis_conn_handle);
+    UINT16_TO_STREAM(pp, cis_cfg[i].max_sdu_size_c_to_p);
+    UINT16_TO_STREAM(pp, cis_cfg[i].max_sdu_size_p_to_c);
+    UINT8_TO_STREAM(pp, cis_cfg[i].phy_c_to_p);
+    UINT8_TO_STREAM(pp, cis_cfg[i].phy_p_to_c);
+    UINT8_TO_STREAM(pp, cis_cfg[i].rtn_c_to_p);
+    UINT8_TO_STREAM(pp, cis_cfg[i].rtn_p_to_c);
+    UINT8_TO_STREAM(pp, cis_cfg[i].coded_rates_c_to_p);
+    UINT8_TO_STREAM(pp, cis_cfg[i].coded_rates_p_to_c);
+    UINT16_TO_STREAM(pp, cis_cfg[i].hdt_rates_c_to_p);
+    UINT16_TO_STREAM(pp, cis_cfg[i].hdt_rates_p_to_c);
+    UINT8_TO_STREAM(pp, cis_cfg[i].hdt_mic_length);
+  }
+
+  btu_hcif_send_cmd_with_cb(HCI_LE_ADD_CIG_CONFIGURATION, param, params_len,
+                            make_cmd_complete_cb(std::move(cb)));
+}
+
+void btsnd_hcic_ble_remove_cig_configuration(uint8_t cig_id, uint8_t config_id,
+                                             base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+  constexpr int kParamsLen = HCIC_PARAM_SIZE_REMOVE_CIG_CONFIG;
+  uint8_t param[kParamsLen];
+  uint8_t* pp = param;
+
+  UINT8_TO_STREAM(pp, cig_id);
+  UINT8_TO_STREAM(pp, config_id);
+
+  btu_hcif_send_cmd_with_cb(HCI_LE_REMOVE_CIG_CONFIGURATION, param, kParamsLen,
+                            make_cmd_complete_cb(std::move(cb)));
+}
+
+void btsnd_hcic_ble_update_cig(uint8_t cig_id, uint8_t role, uint16_t conn_handle,
+                               uint8_t config_id, uint16_t suggested_update_offset,
+                               base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+  constexpr int kParamsLen = HCIC_PARAM_SIZE_UPDATE_CIG;
+  uint8_t param[kParamsLen];
+  uint8_t* pp = param;
+
+  UINT8_TO_STREAM(pp, cig_id);
+  UINT8_TO_STREAM(pp, role);
+  UINT16_TO_STREAM(pp, conn_handle);
+  UINT8_TO_STREAM(pp, config_id);
+  UINT16_TO_STREAM(pp, suggested_update_offset);
+
+  btu_hcif_send_cmd_with_cb(HCI_LE_UPDATE_CIG, param, kParamsLen,
+                            make_cmd_complete_cb(std::move(cb)));
+}
+
+void btsnd_hcic_ble_set_default_cis_update_params(uint16_t update_offset,
+                                                  base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+  constexpr int kParamsLen = HCIC_PARAM_SIZE_SET_DEFAULT_CIS_UPDATE_PARAMS;
+  uint8_t param[kParamsLen];
+  uint8_t* pp = param;
+
+  UINT16_TO_STREAM(pp, update_offset);
+
+  btu_hcif_send_cmd_with_cb(HCI_LE_SET_DEFAULT_CIS_UPDATE_PARAMS, param, kParamsLen,
+                            make_cmd_complete_cb(std::move(cb)));
+}
+
+void btsnd_hcic_ble_update_cig_peripheral_request_reply(
+        uint8_t cig_id, uint8_t config_id, uint16_t conn_handle, uint8_t update_status,
+        uint16_t update_offset, base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+  constexpr int kParamsLen = HCIC_PARAM_SIZE_UPDATE_PERIPHERAL_REQUEST_REPLY;
+  uint8_t param[kParamsLen];
+  uint8_t* pp = param;
+
+  UINT8_TO_STREAM(pp, cig_id);
+  UINT8_TO_STREAM(pp, config_id);
+  UINT16_TO_STREAM(pp, conn_handle);
+  UINT8_TO_STREAM(pp, update_status);
+  UINT16_TO_STREAM(pp, update_offset);
+
+  btu_hcif_send_cmd_with_cb(HCI_LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY, param, kParamsLen,
                             make_cmd_complete_cb(std::move(cb)));
 }
 

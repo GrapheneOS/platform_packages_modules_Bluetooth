@@ -40,6 +40,7 @@
 #include "main/shim/shim.h"
 #include "main/shim/stack.h"
 #include "mock_btif_config.h"
+#include "os/handler.h"
 #include "osi/fake/fake_osi.h"
 #include "stack/btm/btm_security.h"
 #include "stack/include/bt_dev_class.h"
@@ -158,7 +159,8 @@ protected:
   void SetUp() override {
     BtifDmTest::SetUp();
     thread_ = new bluetooth::os::Thread("gd_stack_thread", bluetooth::os::Thread::Priority::NORMAL);
-    storage_module_ = new bluetooth::storage::StorageModule(new bluetooth::os::Handler(thread_));
+    handler_ = new bluetooth::os::Handler(thread_);
+    storage_module_ = new bluetooth::storage::StorageModule(handler_);
     s_StorageModule = storage_module_;
     setup_mock_config();
   }
@@ -166,12 +168,15 @@ protected:
   void TearDown() override {
     cleanup_mock_config();
     s_StorageModule = nullptr;
+    handler_->ClearAndWaitUntilStopped();
     delete storage_module_;
+    delete handler_;
     delete thread_;
     BtifDmTest::TearDown();
   }
 
   bluetooth::os::Thread* thread_;
+  bluetooth::os::Handler* handler_;
   bluetooth::storage::StorageModule* storage_module_;
 
   std::map<std::string, int> mock_config_ints_;

@@ -234,12 +234,7 @@ struct CsModule {
   void Stop() {
     client_handler_->Synchronize(std::chrono::milliseconds(20));
 
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      client_handler_->ClearAndWaitUntilStopped();
-    } else {
-      client_handler_->Clear();
-      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-    }
+    client_handler_->ClearAndWaitUntilStopped();
     test_hci_layer_.reset();
 
     delete client_handler_;
@@ -1787,6 +1782,8 @@ TEST_F(DistanceMeasurementManagerTest, get_rssi_result_success) {
 
   uint8_t transmit_power_level = 20;
   cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_READ_REMOTE_TRANSMIT_POWER_LEVEL);
+  cs_requester_.test_hci_layer_->IncomingEvent(
+          LeReadRemoteTransmitPowerLevelStatusBuilder::Create(ErrorCode::SUCCESS, 128));
   cs_requester_.test_hci_layer_->IncomingLeMetaEvent(LeTransmitPowerReportingBuilder::Create(
           ErrorCode::SUCCESS, params.connection_handle, ReportingReason::READ_COMMAND_COMPLETE,
           /*phy=*/1, transmit_power_level, /*transmit_power_level_flag=*/0, /*delta*/ 0));
@@ -1825,6 +1822,51 @@ TEST_F(DistanceMeasurementManagerTest, get_rssi_result_success) {
           /*num_hci_command_packets=*/128, ErrorCode::SUCCESS, params.connection_handle, rssi));
   fake_timerfd_reset();
   cs_requester_.sync_client_handler();
+}
+
+TEST_F(DistanceMeasurementManagerTest, get_rssi_result_fail_with_retry) {
+  cs_requester_.ReceivedReadLocalCapabilitiesComplete();
+
+  StartMeasurementParameters params;
+  params.method = DistanceMeasurementMethod::METHOD_RSSI;
+  cs_requester_.StartMeasurement(params);
+
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_READ_REMOTE_TRANSMIT_POWER_LEVEL);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeReadRemoteTransmitPowerLevelStatusBuilder::Create(
+          ErrorCode::LINK_LAYER_COLLISION, 128));
+  cs_requester_.sync_client_handler();
+
+  EXPECT_CALL(cs_requester_.mock_dm_callbacks_,
+              OnDistanceMeasurementStarted(params.responder_addr,
+                                           DistanceMeasurementMethod::METHOD_RSSI));
+
+  // It should retry up to 3 times
+  for (int i = 0; i < 3; i++) {
+    auto future = cs_requester_.fake_timer_advance(kCommandRetryIntervalMs);
+    future.wait_for(kTimeout);
+    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_READ_REMOTE_TRANSMIT_POWER_LEVEL);
+    if (i < 2) {
+      cs_requester_.test_hci_layer_->IncomingEvent(
+              LeReadRemoteTransmitPowerLevelStatusBuilder::Create(ErrorCode::LINK_LAYER_COLLISION,
+                                                                  128));
+    } else {
+      cs_requester_.test_hci_layer_->IncomingEvent(
+              LeReadRemoteTransmitPowerLevelStatusBuilder::Create(ErrorCode::SUCCESS, 128));
+      uint8_t transmit_power_level = 20;
+      cs_requester_.test_hci_layer_->IncomingLeMetaEvent(LeTransmitPowerReportingBuilder::Create(
+              ErrorCode::SUCCESS, params.connection_handle, ReportingReason::READ_COMMAND_COMPLETE,
+              /*phy=*/1, transmit_power_level, /*transmit_power_level_flag=*/0, /*delta*/ 0));
+    }
+    cs_requester_.sync_client_handler();
+  }
+
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_SET_TRANSMIT_POWER_REPORTING_ENABLE);
+  cs_requester_.test_hci_layer_->IncomingEvent(
+          LeSetTransmitPowerReportingEnableCompleteBuilder::Create(
+                  /*num_hci_command_packets=*/128, ErrorCode::SUCCESS, params.connection_handle));
+
+  cs_requester_.sync_client_handler();
+  fake_timerfd_reset();
 }
 
 struct GetSupportedSessionTypesTestParams {

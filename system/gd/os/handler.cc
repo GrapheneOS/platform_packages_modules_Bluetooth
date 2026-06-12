@@ -78,19 +78,6 @@ std::optional<base::OnceClosure> Handler::Post(base::OnceClosure closure) {
 }
 
 void Handler::ClearAndWaitUntilStopped(std::chrono::milliseconds timeout) {
-  log::assert_that(com_android_bluetooth_flags_threading_clear_and_wait_for_handler(),
-                   "invalid call when threading_clear_and_wait_for_handler is disabled");
-  ClearInternal();
-  WaitUntilStoppedInternal(timeout);
-}
-
-void Handler::Clear() {
-  log::assert_that(!com_android_bluetooth_flags_threading_clear_and_wait_for_handler(),
-                   "invalid call when threading_clear_and_wait_for_handler is enabled");
-  ClearInternal();
-}
-
-void Handler::ClearInternal() {
   std::queue<base::OnceClosure>* tmp = nullptr;
   Reactor::Reactable* reactable = nullptr;
   DelayedTaskQueue* delayed_tasks = nullptr;
@@ -116,15 +103,7 @@ void Handler::ClearInternal() {
   event_->Clear();
 
   thread_->GetReactor()->Unregister(reactable);
-}
 
-void Handler::WaitUntilStopped(std::chrono::milliseconds timeout) {
-  log::assert_that(!com_android_bluetooth_flags_threading_clear_and_wait_for_handler(),
-                   "invalid call when threading_clear_and_wait_for_handler is enabled");
-  WaitUntilStoppedInternal(timeout);
-}
-
-void Handler::WaitUntilStoppedInternal(std::chrono::milliseconds timeout) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     log::assert_that(reactable_ == nullptr, "assert failed: reactable_ == nullptr, for thread: {}",

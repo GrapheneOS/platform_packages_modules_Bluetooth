@@ -18,6 +18,7 @@
 #include "devices.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <log/log.h>
@@ -116,10 +117,18 @@ protected:
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
     set_com_android_bluetooth_flags_leaudio_game_handling_fixes(true);
+    set_com_android_bluetooth_flags_core_ipu_support(true);
+    bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "true");
     devices_ = new LeAudioDevices();
     bluetooth::manager::SetMockBtmInterface(&btm_interface);
     set_mock_btm_client_interface(&mock_btm_client_interface);
     bluetooth::storage::SetMockBtifStorageInterface(&mock_btif_storage_);
+    bluetooth::hci::testing::mock_controller_ =
+            std::make_unique<NiceMock<bluetooth::hci::testing::MockController>>();
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+            .WillByDefault(Return(false));
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+            .WillByDefault(Return(false));
   }
 
   void TearDown() override {
@@ -127,6 +136,11 @@ protected:
     reset_mock_btm_client_interface();
     bluetooth::storage::SetMockBtifStorageInterface(nullptr);
     delete devices_;
+    bluetooth::hci::testing::mock_controller_.reset();
+    bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "");
+#ifdef UNIT_TESTS
+    LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest();
+#endif
   }
 
   LeAudioDevices* devices_ = nullptr;
@@ -134,6 +148,8 @@ protected:
   MockBtmClientInterface mock_btm_client_interface;
   bluetooth::storage::MockBtifStorageInterface mock_btif_storage_;
 };
+
+class LeAudioDeviceGroupTest : public LeAudioDevicesTest {};
 
 TEST_F(LeAudioDevicesTest, test_add) {
   RawAddress test_address_0 = GetTestAddress(0);
@@ -290,6 +306,154 @@ TEST_F(LeAudioDevicesTest, test_get_phy_bitmask) {
 
   bluetooth::hci::testing::mock_controller_.reset();
   set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
+TEST_F(LeAudioDevicesTest, test_ipu_capability_supported) {
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(true));
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Return(std::optional<bool>(true)));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Return(std::optional<bool>(true)));
+
+  LeAudioDevice device(GetTestAddress(0), DeviceConnectState::CONNECTING_BY_USER);
+  ASSERT_TRUE(device.IsIsoParameterUpdateSupported());
+}
+
+TEST_F(LeAudioDevicesTest, test_ipu_capability_controller_unsupported) {
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(false));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(true));
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Return(std::optional<bool>(true)));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Return(std::optional<bool>(true)));
+
+  LeAudioDevice device(GetTestAddress(0), DeviceConnectState::CONNECTING_BY_USER);
+  ASSERT_FALSE(device.IsIsoParameterUpdateSupported());
+}
+
+TEST_F(LeAudioDevicesTest, test_ipu_capability_peer_unsupported) {
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(true));
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Return(std::optional<bool>(false)));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Return(std::optional<bool>(true)));
+
+  LeAudioDevice device(GetTestAddress(0), DeviceConnectState::CONNECTING_BY_USER);
+  ASSERT_FALSE(device.IsIsoParameterUpdateSupported());
+}
+
+TEST_F(LeAudioDevicesTest, test_ipu_capability_flag_disabled) {
+  set_com_android_bluetooth_flags_core_ipu_support(false);  // Flag OFF
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(true));
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Return(std::optional<bool>(true)));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Return(std::optional<bool>(true)));
+
+  auto device = std::make_shared<LeAudioDevice>(GetTestAddress(0), DeviceConnectState::CONNECTED);
+
+  LeAudioDeviceGroup group(0);
+  group.AddNode(device);
+
+  // Getter on group should check the flag
+  ASSERT_FALSE(group.IsIsoParameterUpdateSupported());
+}
+
+TEST_F(LeAudioDevicesTest, test_ipu_capability_property_disabled) {
+  bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "false");  // Property OFF
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(true));
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Return(std::optional<bool>(true)));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Return(std::optional<bool>(true)));
+
+  auto device = std::make_shared<LeAudioDevice>(GetTestAddress(0), DeviceConnectState::CONNECTED);
+
+  LeAudioDeviceGroup group(0);
+  group.AddNode(device);
+
+  ASSERT_FALSE(group.IsIsoParameterUpdateSupported());
+}
+
+TEST_F(LeAudioDevicesTest, test_ipu_group_logic) {
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(true));
+
+  auto device1 = std::make_shared<LeAudioDevice>(GetTestAddress(0),
+                                                 DeviceConnectState::CONNECTING_BY_USER);
+  auto device2 = std::make_shared<LeAudioDevice>(GetTestAddress(1),
+                                                 DeviceConnectState::CONNECTING_BY_USER);
+
+  std::optional<bool> device1_supports;
+  std::optional<bool> device2_supports;
+
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Invoke([&](const RawAddress& peer_addr) {
+            if (peer_addr == device1->address_) {
+              return device1_supports;
+            }
+            if (peer_addr == device2->address_) {
+              return device2_supports;
+            }
+            return std::optional<bool>(false);
+          }));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Invoke([&](const RawAddress& peer_addr) {
+            if (peer_addr == device1->address_) {
+              return device1_supports;
+            }
+            if (peer_addr == device2->address_) {
+              return device2_supports;
+            }
+            return std::optional<bool>(false);
+          }));
+
+  LeAudioDeviceGroup group(0);
+  // CSIP size is 2 (add both nodes)
+  group.AddNode(device1);
+  group.AddNode(device2);
+
+  // Initially both are disconnected -> group should NOT support
+  ASSERT_FALSE(group.IsIsoParameterUpdateSupported());
+
+  // Scenario 1: Only device1 connects (supports IPU) -> group should support
+  device1_supports = true;
+  device1->SetConnectionState(DeviceConnectState::CONNECTED);
+  ASSERT_TRUE(group.IsIsoParameterUpdateSupported());
+
+  // Scenario 2: device2 connects, but features not read yet -> group should NOT support (ALL logic)
+  device2_supports = std::nullopt;
+  device2->SetConnectionState(DeviceConnectState::CONNECTED);
+  ASSERT_FALSE(group.IsIsoParameterUpdateSupported());
+
+  // Scenario 3: device2 features read completes and supports IPU -> group should support
+  device2_supports = true;
+  ASSERT_TRUE(group.IsIsoParameterUpdateSupported());
+
+  // Scenario 4: device1 disconnects -> group should still support (only device2 is connected and
+  // supports)
+  device1->SetConnectionState(DeviceConnectState::DISCONNECTED);
+  ASSERT_TRUE(group.IsIsoParameterUpdateSupported());
+
+  // Scenario 5: Both disconnect -> group should NOT support
+  device2->SetConnectionState(DeviceConnectState::DISCONNECTED);
+  ASSERT_FALSE(group.IsIsoParameterUpdateSupported());
 }
 
 /* TODO: Add FindByCisConnHdl test cases (ASE) */
@@ -2921,7 +3085,7 @@ TEST_F(LeAudioDeviceSubrateTest, onSubrateChangedSuccess) {
   ASSERT_EQ(device_->GetSubrateState(), SubrateState::ENABLED);
 }
 
-TEST(LeAudioDeviceGroupTest, test_RemoveCisFromStreamIfNeeded_Normal) {
+TEST_F(LeAudioDeviceGroupTest, test_RemoveCisFromStreamIfNeeded_Normal) {
   LeAudioDeviceGroup* group = new LeAudioDeviceGroup(1);
   auto device = std::make_shared<LeAudioDevice>(RawAddress::kAny, DeviceConnectState::CONNECTED);
 
@@ -2954,7 +3118,7 @@ TEST(LeAudioDeviceGroupTest, test_RemoveCisFromStreamIfNeeded_Normal) {
   delete group;
 }
 
-TEST(LeAudioDeviceGroupTest, test_CleanupFlow_ResetsAllocation) {
+TEST_F(LeAudioDeviceGroupTest, test_CleanupFlow_ResetsAllocation) {
   LeAudioDeviceGroup* group = new LeAudioDeviceGroup(1);
   auto device = std::make_shared<LeAudioDevice>(RawAddress::kAny, DeviceConnectState::CONNECTED);
   group->AddNode(device);
@@ -2983,7 +3147,7 @@ TEST(LeAudioDeviceGroupTest, test_CleanupFlow_ResetsAllocation) {
   delete group;
 }
 
-TEST(LeAudioDeviceGroupTest, test_TWS_OneEarbudDisconnects) {
+TEST_F(LeAudioDeviceGroupTest, test_TWS_OneEarbudDisconnects) {
   LeAudioDeviceGroup* group = new LeAudioDeviceGroup(1);
   auto device_left =
           std::make_shared<LeAudioDevice>(GetTestAddress(0), DeviceConnectState::CONNECTED);
@@ -3028,7 +3192,7 @@ TEST(LeAudioDeviceGroupTest, test_TWS_OneEarbudDisconnects) {
   delete group;
 }
 
-TEST(LeAudioDeviceGroupTest, test_TWS_TimeoutAndReconnectSingle) {
+TEST_F(LeAudioDeviceGroupTest, test_TWS_TimeoutAndReconnectSingle) {
   LeAudioDeviceGroup* group = new LeAudioDeviceGroup(1);
   auto device_left =
           std::make_shared<LeAudioDevice>(GetTestAddress(0), DeviceConnectState::CONNECTED);

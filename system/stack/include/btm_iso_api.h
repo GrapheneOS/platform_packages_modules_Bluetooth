@@ -115,7 +115,7 @@ public:
   /**
    * Initiates creation of connected isochronous stream (CIS).
    *
-   * @param conn_params A set of cis and acl connection handles
+   * @param conn_params A set of cis and acl connection handles, including config_id
    */
   virtual void EstablishCis(struct iso_manager::cis_establish_params conn_params);
 
@@ -129,6 +129,52 @@ public:
    * @param reason HCI reason for disconnection
    */
   virtual void DisconnectCis(uint16_t conn_handle, uint8_t reason);
+
+  /**
+   * Sets the default offset for CIS (Connected Isochronous Stream) updates.
+   *
+   * @param update_offset Update offset, in units of 1.25 milliseconds,
+   * from the time Connected Isochronous Stream Update procedure is initiated
+   * to the update instant.
+   *
+   */
+  virtual void SetDefaultCisUpdateOffset(uint16_t update_offset);
+
+  /**
+   * Adds a new configuration to an existing Connected Isochronous Group (CIG).
+   *
+   * @param cig_id CIG ID
+   * @param cig_cfg_params CIG config parameter
+   *
+   */
+  virtual void AddCigConfig(uint8_t cig_id, struct iso_manager::cig_config_params cig_cfg_params);
+
+  /**
+   * Initiates a parameter update for all CISes in a CIG.
+   *
+   * @param cig_id The id of the CIG to be updated.
+   * @param config_id The id of the target configuration to apply.
+   * @param update_offset Minimum offset, in units of 1.25 milliseconds,
+   * between the time when this command is received and the start time of the
+   * CIS event associated with the update instant
+   *
+   */
+  virtual void UpdateCigFromCentral(uint8_t cig_id, uint8_t config_id, uint16_t update_offset);
+
+  /**
+   * Reply to a CIG update request from peripheral.
+   *
+   * @param cig_id CIG ID
+   * @param config_id The ID of the target configuration to apply
+   * @param conn_handle Connection handle of the CIS
+   * @param update_status 0x00 if accept, otherwise, the error code for the reject reason
+   * @param update_offset Minimum offset, in units of 1.25 milliseconds,
+   * between the time when this command is received and the start time of the
+   * CIS event associated with the update instant
+   *
+   */
+  virtual void UpdateCigRequestReply(uint8_t cig_id, uint8_t config_id, uint16_t conn_handle,
+                                     uint8_t update_status, uint16_t update_offset);
 
   /**
    * Initiates creation of isochronous data path for connected isochronous

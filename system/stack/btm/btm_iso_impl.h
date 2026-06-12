@@ -59,6 +59,14 @@ namespace iso_manager {
 static constexpr uint8_t kIsoHeaderWithTsLen = 12;
 static constexpr uint8_t kIsoHeaderWithoutTsLen = 8;
 
+static constexpr uint8_t kCigConfigCmplEvtLen = 3;
+static constexpr uint8_t kCigUpdateRequestEvtLen = 4;
+static constexpr uint8_t kCigUpdateRequestReplyCmplEvtLen = 5;
+static constexpr uint8_t kCisEstEvtLen = 28;
+static constexpr uint8_t kCisEstV3EvtLen = 50;
+static constexpr uint8_t kCisUpdateEvtLen = 45;
+static constexpr uint8_t kHciStatusLen = 1;
+
 static constexpr uint16_t kStateFlagsNone = 0x00;
 static constexpr uint16_t kStateFlagIsConnecting = 0x01;
 static constexpr uint16_t kStateFlagIsConnected = 0x02;
@@ -578,6 +586,127 @@ struct iso_impl {
     notify_iso_traffic_active(false);
   }
 
+  void on_set_default_cis_update_offset_cmpl(uint8_t* stream, uint16_t len) {
+    // For now, just log it.
+    uint8_t status;
+
+    log::assert_that(len == kHciStatusLen, "Invalid packet length: {}", len);
+
+    STREAM_TO_UINT8(status, stream);
+
+    log::info("on_set_default_cis_update_offset_cmpl status: {}", status);
+  }
+
+  void on_add_cig_config_cmpl(uint8_t* stream, uint16_t len) {
+    log::assert_that(len == kCigConfigCmplEvtLen, "Invalid packet length: {}", len);
+
+    add_cig_config_cmpl_evt evt{};
+    STREAM_TO_UINT8(evt.status, stream);
+    STREAM_TO_UINT8(evt.cig_id, stream);
+    STREAM_TO_UINT8(evt.config_id, stream);
+
+    auto* iso_client = get_client_callbacks_from_cig(evt.cig_id);
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (iso_client == nullptr) {
+        log::error("Cannot find iso_client for cig_id: {}", evt.cig_id);
+        return;
+      }
+    } else {
+      log::assert_that(iso_client != nullptr, "Cannot find iso_client for cig_id: {}", evt.cig_id);
+    }
+    log::assert_that(iso_client->cig_callbacks != nullptr, "Invalid CIG callbacks");
+    iso_client->cig_callbacks->OnCigEvent(kIsoEventCigOnAddConfigCmpl, &evt);
+  }
+
+  void on_update_cig_from_central(uint8_t cig_id, uint8_t config_id, uint8_t* stream,
+                                  uint16_t len) {
+    log::assert_that(len == kHciStatusLen, "Invalid packet length: {}", len);
+
+    uint8_t status;
+    STREAM_TO_UINT8(status, stream);
+
+    if (status != HCI_SUCCESS) {
+      auto* client_cbs = get_client_callbacks_from_cig(cig_id);
+      if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+        if (client_cbs == nullptr) {
+          log::error("Cannot find client callbacks for cig {}", cig_id);
+          return;
+        }
+      } else {
+        log::assert_that(client_cbs != nullptr, "Invalid client callbacks");
+      }
+      log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+
+      cig_update_cmpl_evt evt{};
+      evt.status = status;
+      evt.cig_id = cig_id;
+      evt.config_id = config_id;
+      client_cbs->cig_callbacks->OnCigEvent(kIsoEventCigOnUpdateCmpl, &evt);
+    }
+
+    log::verbose("cig_id: {}, config_id: {}, status {}", cig_id, config_id,
+                 hci_status_code_text((tHCI_STATUS)(status)));
+  }
+
+  void on_update_cig_request_reply_cmpl(uint8_t* stream, uint16_t len) {
+    log::assert_that(len == kCigUpdateRequestReplyCmplEvtLen, "Invalid packet length: {}", len);
+
+    update_cig_request_reply_cmpl_evt evt{};
+    STREAM_TO_UINT8(evt.status, stream);
+    STREAM_TO_UINT8(evt.cig_id, stream);
+    STREAM_TO_UINT16(evt.cis_conn_hdl, stream);
+    STREAM_TO_UINT8(evt.config_id, stream);
+
+    auto* iso_client = get_client_callbacks_from_cig(evt.cig_id);
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (iso_client == nullptr) {
+        log::error("Cannot find iso_client for cig_id: {}", evt.cig_id);
+        return;
+      }
+    } else {
+      log::assert_that(iso_client != nullptr, "Cannot find iso_client for cig_id: {}", evt.cig_id);
+    }
+    log::assert_that(iso_client->cig_callbacks != nullptr, "Invalid CIG callbacks");
+    iso_client->cig_callbacks->OnCigEvent(kIsoEventCigOnUpdateRequestReplyCmpl, &evt);
+  }
+
+  void set_default_cis_update_offset(uint16_t update_offset) {
+    btsnd_hcic_ble_set_default_cis_update_params(
+            update_offset, base::BindOnce(&iso_impl::on_set_default_cis_update_offset_cmpl,
+                                          weak_factory_.GetWeakPtr()));
+  }
+
+  void add_cig_config(uint8_t cig_id, struct cig_config_params cig_cfg_params) {
+    log::assert_that(cig_id_to_group_map_.find(cig_id) != cig_id_to_group_map_.end(),
+                     "No such cig: {}", cig_id);
+    log::assert_that(cig_cfg_params.cis_cfgs.size() <= std::numeric_limits<uint8_t>::max(),
+                     "Too many CIS configurations");
+    btsnd_hcic_ble_add_cig_configuration(
+            cig_id, cig_cfg_params.config_id, cig_cfg_params.config_group_id,
+            cig_cfg_params.tl_group_id, cig_cfg_params.sdu_interval_c_to_p,
+            cig_cfg_params.sdu_interval_p_to_c, cig_cfg_params.sca, cig_cfg_params.packing,
+            cig_cfg_params.framing, cig_cfg_params.max_trans_lat_c_to_p,
+            cig_cfg_params.max_trans_lat_p_to_c, cig_cfg_params.cis_cfgs.size(),
+            cig_cfg_params.cis_cfgs.data(),
+            base::BindOnce(&iso_impl::on_add_cig_config_cmpl, weak_factory_.GetWeakPtr()));
+  }
+
+  void update_cig_from_central(uint8_t cig_id, uint8_t config_id, uint16_t update_offset) {
+    log::assert_that(IsCigKnown(cig_id), "No such cig: {}", cig_id);
+    btsnd_hcic_ble_update_cig(cig_id, kIsoCigUpdateRoleCentral, 0, config_id, update_offset,
+                              base::BindOnce(&iso_impl::on_update_cig_from_central,
+                                             weak_factory_.GetWeakPtr(), cig_id, config_id));
+  }
+
+  void update_cig_request_reply(uint8_t cig_id, uint8_t config_id, uint16_t conn_handle,
+                                uint8_t update_status, uint16_t update_offset) {
+    log::assert_that(IsCigKnown(cig_id), "No such cig: {}", cig_id);
+    btsnd_hcic_ble_update_cig_peripheral_request_reply(
+            cig_id, config_id, conn_handle, update_status, update_offset,
+            base::BindOnce(&iso_impl::on_update_cig_request_reply_cmpl,
+                           weak_factory_.GetWeakPtr()));
+  }
+
   void remove_cig(uint8_t cig_id, bool force) {
     if (!force) {
       log::assert_that(IsCigKnown(cig_id), "No such cig: {}", cig_id);
@@ -659,10 +788,12 @@ struct iso_impl {
         BTM_LogHistory(kBtmLogTag, p_device->ble.pseudo_addr, "Establish CIS",
                        std::format("handle:0x{:04x}", el.acl_conn_handle));
       }
-      log::verbose("{}, cis_handle: {:#x}, flags: {:#x}", cis_hdl_to_addr[el.cis_conn_handle],
-                   el.cis_conn_handle, stream_ptr->state_flags);
+      log::verbose("{}, cis_handle: {:#x}, flags: {:#x}, config_id: {}",
+                   cis_hdl_to_addr[el.cis_conn_handle], el.cis_conn_handle, stream_ptr->state_flags,
+                   conn_params.config_id);
     }
-    btsnd_hcic_ble_create_cis(conn_params.conn_pairs.size(), conn_params.conn_pairs.data(),
+    btsnd_hcic_ble_create_cis(conn_params.config_id, conn_params.conn_pairs.size(),
+                              conn_params.conn_pairs.data(),
                               base::BindOnce(&iso_impl::on_status_establish_cis,
                                              weak_factory_.GetWeakPtr(), conn_params));
   }
@@ -1337,14 +1468,42 @@ struct iso_impl {
     client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisRequest, &evt);
   }
 
-  void process_cis_est_pkt(uint8_t len, uint8_t* data) {
-    cis_establish_cmpl_evt evt{};
-
-    log::assert_that(len == 28, "Invalid packet length: {}", len);
-
+  void parse_cis_est_evt(cis_establish_cmpl_evt& evt, uint8_t*& data) {
     STREAM_TO_UINT8(evt.status, data);
     STREAM_TO_UINT16(evt.cis_conn_hdl, data);
+    STREAM_TO_UINT24(evt.cig_sync_delay, data);
+    STREAM_TO_UINT24(evt.cis_sync_delay, data);
+    STREAM_TO_UINT24(evt.trans_lat_c_to_p, data);
+    STREAM_TO_UINT24(evt.trans_lat_p_to_c, data);
+    STREAM_TO_UINT8(evt.phy_c_to_p, data);
+    STREAM_TO_UINT8(evt.phy_p_to_c, data);
+    STREAM_TO_UINT8(evt.nse, data);
+    STREAM_TO_UINT8(evt.bn_c_to_p, data);
+    STREAM_TO_UINT8(evt.bn_p_to_c, data);
+    STREAM_TO_UINT8(evt.ft_c_to_p, data);
+    STREAM_TO_UINT8(evt.ft_p_to_c, data);
+    STREAM_TO_UINT16(evt.max_pdu_c_to_p, data);
+    STREAM_TO_UINT16(evt.max_pdu_p_to_c, data);
+    STREAM_TO_UINT16(evt.iso_interval, data);
+  }
 
+  void parse_cis_est_evt_v3(cis_establish_cmpl_evt& evt, uint8_t*& data) {
+    parse_cis_est_evt(evt, data);
+    STREAM_TO_UINT24(evt.sub_itv, data);
+    STREAM_TO_UINT16(evt.max_sdu_c_to_p, data);
+    STREAM_TO_UINT16(evt.max_sdu_p_to_c, data);
+    STREAM_TO_UINT24(evt.sdu_itv_c_to_p, data);
+    STREAM_TO_UINT24(evt.sdu_itv_p_to_c, data);
+    STREAM_TO_UINT8(evt.framing, data);
+    STREAM_TO_UINT16(evt.rates_c_to_p, data);
+    STREAM_TO_UINT16(evt.rates_p_to_c, data);
+    STREAM_TO_UINT8(evt.config_id, data);
+    STREAM_TO_UINT8(evt.tl_group_id, data);
+    STREAM_TO_UINT8(evt.encryption_enabled, data);
+    STREAM_TO_UINT8(evt.mic_length, data);
+  }
+
+  void handle_cis_established(cis_establish_cmpl_evt& evt, bool is_v3) {
     auto stream_ptr = GetStream(evt.cis_conn_hdl);
     if (stream_ptr == nullptr) {
       log::error("Event status: {} ignored. No such cis: {} is being created or accepted",
@@ -1364,25 +1523,27 @@ struct iso_impl {
       client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(evt.cis_conn_hdl);
     }
 
+    if (!com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       evt.cis_conn_hdl);
+    }
+
+    if (client_cbs) {
+      log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+    }
+
     BTM_LogHistory(
             kBtmLogTag, cis_hdl_to_addr[evt.cis_conn_hdl], "CIS established event",
-            std::format("cis_handle:0x{:04x} status:{} flags:{:#x}", evt.cis_conn_hdl,
-                        hci_error_code_text((tHCI_STATUS)(evt.status)), stream_ptr->state_flags));
+            std::format("cis_handle:0x{:04x} status:{} flags:{:#x}{}", evt.cis_conn_hdl,
+                        hci_error_code_text((tHCI_STATUS)(evt.status)), stream_ptr->state_flags,
+                        is_v3 ? std::format(", config_id: {}", evt.config_id) : ""));
 
-    STREAM_TO_UINT24(evt.cig_sync_delay, data);
-    STREAM_TO_UINT24(evt.cis_sync_delay, data);
-    STREAM_TO_UINT24(evt.trans_lat_c_to_p, data);
-    STREAM_TO_UINT24(evt.trans_lat_p_to_c, data);
-    STREAM_TO_UINT8(evt.phy_c_to_p, data);
-    STREAM_TO_UINT8(evt.phy_p_to_c, data);
-    STREAM_TO_UINT8(evt.nse, data);
-    STREAM_TO_UINT8(evt.bn_c_to_p, data);
-    STREAM_TO_UINT8(evt.bn_p_to_c, data);
-    STREAM_TO_UINT8(evt.ft_c_to_p, data);
-    STREAM_TO_UINT8(evt.ft_p_to_c, data);
-    STREAM_TO_UINT16(evt.max_pdu_c_to_p, data);
-    STREAM_TO_UINT16(evt.max_pdu_p_to_c, data);
-    STREAM_TO_UINT16(evt.iso_interval, data);
+    if (is_v3) {
+      log::info("Processed V3 CIS established event for handle: 0x{:04x}, config_id: {}",
+                evt.cis_conn_hdl, evt.config_id);
+    } else {
+      log::info("Processed legacy CIS established event for handle: 0x{:04x}", evt.cis_conn_hdl);
+    }
 
     stream_ptr->state_flags &= ~kStateFlagIsConnecting;
 
@@ -1409,16 +1570,12 @@ struct iso_impl {
                       evt.cis_conn_hdl);
             if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
               if (client_cbs) {
-                log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
                 send_disconnect_complete_event(client_cbs, stream_ptr->group_id, evt.cis_conn_hdl,
                                                HCI_ERR_CONN_CAUSE_LOCAL_HOST);
               } else {
                 log::warn("Cannot find client callbacks for stream {}", stream_ptr->conn_handle);
               }
             } else {
-              log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                               stream_ptr->conn_handle);
-              log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
               send_disconnect_complete_event(client_cbs, stream_ptr->group_id, evt.cis_conn_hdl,
                                              HCI_ERR_CONN_CAUSE_LOCAL_HOST);
             }
@@ -1445,7 +1602,6 @@ struct iso_impl {
 
     if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
       if (client_cbs) {
-        log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
         client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
       } else {
         if (evt.status == HCI_SUCCESS) {
@@ -1455,61 +1611,60 @@ struct iso_impl {
         }
       }
     } else {
-      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                       stream_ptr->conn_handle);
-      log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
       client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
     }
   }
 
-  void process_cis_est_pkt_v3(uint8_t len, uint8_t* data) {
+  void process_cis_est_pkt(uint8_t len, uint8_t* data) {
+    log::assert_that(len == kCisEstEvtLen, "Invalid packet length: {}", len);
     cis_establish_cmpl_evt evt{};
+    parse_cis_est_evt(evt, data);
+    handle_cis_established(evt, false);
+  }
 
-    log::assert_that(len == 50, "Invalid packet length: {}", len);
+  void process_cis_est_pkt_v3(uint8_t len, uint8_t* data) {
+    log::assert_that(len == kCisEstV3EvtLen, "Invalid packet length: {}", len);
+    cis_establish_cmpl_evt evt{};
+    parse_cis_est_evt_v3(evt, data);
+    handle_cis_established(evt, true);
+  }
+
+  void process_cis_update_pkt(uint8_t len, uint8_t* data) {
+    cis_update_evt evt{};
+
+    log::assert_that(len == kCisUpdateEvtLen, "Invalid packet length: {}", len);
+
     STREAM_TO_UINT8(evt.status, data);
     STREAM_TO_UINT16(evt.cis_conn_hdl, data);
+    STREAM_TO_UINT8(evt.config_id, data);
+    STREAM_TO_UINT8(evt.tl_group_id, data);
+    STREAM_TO_UINT8(evt.state, data);
 
     auto stream_ptr = GetStream(evt.cis_conn_hdl);
     if (stream_ptr == nullptr) {
-      log::error("Event status: {} ignored. No such cis: {} is being created or accepted",
-                 hci_error_code_text((tHCI_STATUS)(evt.status)), evt.cis_conn_hdl);
-
-      if (evt.status == tHCI_STATUS::HCI_SUCCESS) {
-        log::warn("Rejecting a stray connection request for CIS connection {}", evt.cis_conn_hdl);
-        bluetooth::legacy::hci::GetInterface().Disconnect(
-                evt.cis_conn_hdl, tHCI_REASON::HCI_ERR_CANCELLED_BY_LOCAL_HOST);
-      }
+      log::error("Received CIS Update event for unknown cis_conn_hdl: {:#x}", evt.cis_conn_hdl);
       return;
     }
 
     auto* client_cbs = get_client_callbacks_from_stream(stream_ptr);
-    if (client_cbs == nullptr) {
-      log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
-      client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(evt.cis_conn_hdl);
-    }
-
     if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
       if (client_cbs == nullptr) {
-        log::error("Cannot find client callbacks for stream {}", evt.cis_conn_hdl);
-        if (evt.status == HCI_SUCCESS) {
-          log::warn("Disconnecting orphaned CIS connection {}", evt.cis_conn_hdl);
-          bluetooth::legacy::hci::GetInterface().Disconnect(
-                  evt.cis_conn_hdl, tHCI_REASON::HCI_ERR_CONN_CAUSE_LOCAL_HOST);
-        }
+        log::error("Cannot find client callbacks for stream {}", stream_ptr->conn_handle);
         return;
       }
     } else {
       log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                       evt.cis_conn_hdl);
+                       stream_ptr->conn_handle);
     }
-
     log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
 
     BTM_LogHistory(
-            kBtmLogTag, cis_hdl_to_addr[evt.cis_conn_hdl], "CIS established event",
-            std::format("cis_handle:0x{:04x} status:{} flags:{:#x}", evt.cis_conn_hdl,
-                        hci_error_code_text((tHCI_STATUS)(evt.status)), stream_ptr->state_flags));
+            kBtmLogTag, cis_hdl_to_addr[evt.cis_conn_hdl], "CIS Update event",
+            std::format("cis_handle:0x{:04x} status:{} flags:{:#x}, state: {}, config_id: {}",
+                        evt.cis_conn_hdl, hci_error_code_text((tHCI_STATUS)(evt.status)),
+                        stream_ptr->state_flags, evt.state, evt.config_id));
 
+    STREAM_TO_UINT16(evt.update_packet_sequence_number, data);
     STREAM_TO_UINT24(evt.cig_sync_delay, data);
     STREAM_TO_UINT24(evt.cis_sync_delay, data);
     STREAM_TO_UINT24(evt.trans_lat_c_to_p, data);
@@ -1527,63 +1682,49 @@ struct iso_impl {
     STREAM_TO_UINT24(evt.sub_itv, data);
     STREAM_TO_UINT16(evt.max_sdu_c_to_p, data);
     STREAM_TO_UINT16(evt.max_sdu_p_to_c, data);
-    STREAM_TO_UINT24(evt.sdu_itv_c_to_p, data);
-    STREAM_TO_UINT24(evt.sdu_itv_p_to_c, data);
-    STREAM_TO_UINT8(evt.framing, data);
     STREAM_TO_UINT16(evt.rates_c_to_p, data);
     STREAM_TO_UINT16(evt.rates_p_to_c, data);
-    STREAM_TO_UINT8(evt.config_id, data);
-    STREAM_TO_UINT8(evt.tl_group_id, data);
-    STREAM_TO_UINT8(evt.encryption_enabled, data);
-    STREAM_TO_UINT8(evt.mic_length, data);
+    STREAM_TO_UINT8(evt.hdt_mic_length, data);
 
-    stream_ptr->state_flags &= ~kStateFlagIsConnecting;
-
-    if (evt.status == HCI_SUCCESS) {
-      stream_ptr->state_flags |= kStateFlagIsConnected;
-    } else {
-      if (evt.status == HCI_ERR_CANCELLED_BY_LOCAL_HOST) {
-        /* kStateFlagIsCancelled is cleared in disconnection complete event
-         * which shall also arrive during CIS cancel procedure. If flag is
-         * cleared it means that Disconnect Complete Event arrived before this
-         * CIS established event. This is also fine. In such case clear address
-         * to handle mapping (which is used only for logs) and send
-         * Disconnect Complete event. Otherwise, wait with clearing it
-         * until Disconnect Complete event arrives
-         */
-
-        if (!(stream_ptr->state_flags & kStateFlagIsCancelled)) {
-          log::info(
-                  "Flag kStateFlagIsCancelled already cleared, means Disconnect Complete arrived "
-                  "before this event.");
-          cis_hdl_to_addr.erase(evt.cis_conn_hdl);
-          if (com_android_bluetooth_flags_btm_iso_improve_canceling_iso()) {
-            log::info("cis: {:#x} cancelation completed, send disconnect complete event",
-                      evt.cis_conn_hdl);
-            send_disconnect_complete_event(client_cbs, stream_ptr->group_id, evt.cis_conn_hdl,
-                                           HCI_ERR_CONN_CAUSE_LOCAL_HOST);
-            return;
-          }
-        } else if (com_android_bluetooth_flags_btm_iso_improve_canceling_iso()) {
-          log::info(
-                  "Skip sending Established event for canceled cis: {:#x} flags: {:#x}, wait for "
-                  "disconnect complete event",
-                  evt.cis_conn_hdl, stream_ptr->state_flags);
-          return;
-        }
-      } else {
-        cis_hdl_to_addr.erase(evt.cis_conn_hdl);
-      }
-    }
-
-    if (com_android_bluetooth_flags_btm_iso_improve_canceling_iso() &&
-        (stream_ptr->state_flags & kStateFlagIsCancelled)) {
-      handle_race_on_canceling_cis(stream_ptr, evt.cis_conn_hdl);
-      return;
-    }
     evt.cig_id = stream_ptr->group_id;
 
-    client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
+    client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisUpdateCmpl, &evt);
+  }
+
+  void process_update_cig_request(uint8_t len, uint8_t* data) {
+    update_cig_request_evt evt{};
+
+    log::assert_that(len == kCigUpdateRequestEvtLen, "Invalid packet length: {}", len);
+
+    STREAM_TO_UINT8(evt.cig_id, data);
+    STREAM_TO_UINT16(evt.cis_conn_hdl, data);
+    STREAM_TO_UINT8(evt.config_id, data);
+
+    auto stream_ptr = GetStream(evt.cis_conn_hdl);
+    if (stream_ptr == nullptr) {
+      log::error("Received Update CIG Request event for unknown cis_conn_hdl: {:#x}",
+                 evt.cis_conn_hdl);
+      return;
+    }
+
+    auto* client_cbs = get_client_callbacks_from_stream(stream_ptr);
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::error("Cannot find client callbacks for stream {}", stream_ptr->conn_handle);
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       stream_ptr->conn_handle);
+    }
+    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+
+    BTM_LogHistory(
+            kBtmLogTag, cis_hdl_to_addr[evt.cis_conn_hdl], "Update CIG Request event",
+            std::format("cig_id: {}, cis_handle:0x{:04x}, flags:{:#x}, config_id: {}", evt.cig_id,
+                        evt.cis_conn_hdl, stream_ptr->state_flags, evt.config_id));
+
+    client_cbs->cig_callbacks->OnCisEvent(kIsoEventUpdateCigRequest, &evt);
   }
 
   void disconnection_complete(uint16_t handle, uint8_t reason) {
@@ -2193,6 +2334,12 @@ struct iso_impl {
         break;
       case HCI_BLE_TERM_BIG_CPL_EVT:
         process_terminate_big_cmpl_pkt(packet_len, packet);
+        break;
+      case HCI_BLE_CIS_UPDATE_EVT:
+        process_cis_update_pkt(packet_len, packet);
+        break;
+      case HCI_BLE_UPDATE_CIG_PERIPHERAL_REQUEST_EVT:
+        process_update_cig_request(packet_len, packet);
         break;
       case HCI_BLE_CIS_REQ_EVT:
         process_cis_req_pkt(packet_len, packet);

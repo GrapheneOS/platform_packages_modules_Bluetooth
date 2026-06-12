@@ -16,9 +16,13 @@
 
 package com.android.bluetooth.metrics;
 
+import android.content.Context;
+import com.android.bluetooth.R;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 
 /** Class to generate a default Device Bloomfilter */
 public class DeviceBloomfilterGenerator {
@@ -386,5 +390,9 @@ public class DeviceBloomfilterGenerator {
         FileOutputStream fos = new FileOutputStream(filePath);
         fos.write(hexStringToByteArray(BLOOM_FILTER_DEFAULT));
         fos.close();
+    }
+
+    public static InputStream getBloomfilterInputStream(Context context, int resourceId) {
+        return context.getResources().openRawResource(resourceId);
     }
 }

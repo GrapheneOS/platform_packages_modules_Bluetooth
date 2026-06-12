@@ -30,7 +30,6 @@ from pandora_services.hid import HIDService
 from pandora_services.oob import OOBService
 from pandora_services.opp import OppService
 from pandora_services.rfcomm import RFCOMMService
-from pandora_services.hf import HFService
 from pandora.asha_grpc_aio import add_AshaServicer_to_server
 from pandora.avrcp_grpc_aio import add_AVRCPServicer_to_server
 from pandora.bumble_config_grpc_aio import \
@@ -41,7 +40,6 @@ from pandora.hid_grpc_aio import add_HIDServicer_to_server
 from pandora.oob_grpc_aio import add_OOBServicer_to_server
 from pandora.opp_grpc_aio import add_OppServicer_to_server
 from pandora.rfcomm_grpc_aio import add_RFCOMMServicer_to_server
-from pandora.hfp_grpc_aio import add_HFPServicer_to_server
 
 BUMBLE_SERVER_GRPC_PORT = 7999
 ROOTCANAL_PORT_CUTTLEFISH = 7300
@@ -88,7 +86,6 @@ def register_rfcomm_dependent_servicers(bumble, _, server) -> None:
     rfcomm_server = RFCOMMServer(bumble.device)
     add_RFCOMMServicer_to_server(RFCOMMService(bumble.device, rfcomm_server), server)
     add_OppServicer_to_server(OppService(bumble.device, rfcomm_server), server)
-    add_HFPServicer_to_server(HFService(bumble.device, rfcomm_server), server)
 
 
 def register_experimental_services() -> None:

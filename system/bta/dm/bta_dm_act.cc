@@ -1639,30 +1639,6 @@ void bta_dm_clear_event_filter(void) {
 
 /*******************************************************************************
  *
- * Function         bta_dm_clear_event_mask
- *
- * Description      Clears out the event mask in the controller.
- *
- ******************************************************************************/
-void bta_dm_clear_event_mask(void) {
-  log::verbose("bta_dm_clear_event_mask in bta_dm_act");
-  bluetooth::shim::BTM_ClearEventMask();
-}
-
-/*******************************************************************************
- *
- * Function         bta_dm_clear_filter_accept_list
- *
- * Description      Clears out the connect list in the controller.
- *
- ******************************************************************************/
-void bta_dm_clear_filter_accept_list(void) {
-  log::verbose("bta_dm_clear_filter_accept_list in bta_dm_act");
-  bluetooth::shim::BTM_ClearFilterAcceptList();
-}
-
-/*******************************************************************************
- *
  * Function         bta_dm_disconnect_all_acls
  *
  * Description      Disconnects all ACL connections.
@@ -1689,20 +1665,6 @@ void bta_dm_le_rand(bluetooth::hci::LeRandCallback cb) {
 
 /*******************************************************************************
  *
- * Function        BTA_DmSetEventFilterConnectionSetupAllDevices
- *
- * Description    Tell the controller to allow all devices
- *
- * Parameters
- *
- *******************************************************************************/
-void bta_dm_set_event_filter_connection_setup_all_devices() {
-  // Autoplumbed
-  bluetooth::shim::BTM_SetEventFilterConnectionSetupAllDevices();
-}
-
-/*******************************************************************************
- *
  * Function        BTA_DmAllowWakeByHid
  *
  * Description     Allow the device to be woken by HID devices
@@ -1721,51 +1683,6 @@ void bta_dm_allow_wake_by_hid(std::vector<RawAddress> classic_hid_devices,
   }
 
   bluetooth::shim::BTM_AllowWakeByHid(std::move(classic_hid_devices), std::move(le_hid_devices));
-}
-
-/*******************************************************************************
- *
- * Function        BTA_DmRestoreFilterAcceptList
- *
- * Description    Floss: Restore the state of the for the filter accept list
- *
- * Parameters
- *
- *******************************************************************************/
-void bta_dm_restore_filter_accept_list(std::vector<std::pair<RawAddress, uint8_t>> le_devices) {
-  // Autoplumbed
-  bluetooth::shim::BTM_RestoreFilterAcceptList(le_devices);
-}
-
-/*******************************************************************************
- *
- * Function       BTA_DmSetDefaultEventMaskExcept
- *
- * Description    Floss: Set the default event mask for Classic and LE except
- *                the given values (they will be disabled in the final set
- *                mask).
- *
- * Parameters     Bits set for event mask and le event mask that should be
- *                disabled in the final value.
- *
- *******************************************************************************/
-void bta_dm_set_default_event_mask_except(uint64_t mask, uint64_t le_mask) {
-  // Autoplumbed
-  bluetooth::shim::BTM_SetDefaultEventMaskExcept(mask, le_mask);
-}
-
-/*******************************************************************************
- *
- * Function        BTA_DmSetEventFilterInquiryResultAllDevices
- *
- * Description    Floss: Set the event filter to inquiry result device all
- *
- * Parameters
- *
- *******************************************************************************/
-void bta_dm_set_event_filter_inquiry_result_all_devices() {
-  // Autoplumbed
-  bluetooth::shim::BTM_SetEventFilterInquiryResultAllDevices();
 }
 
 /*******************************************************************************

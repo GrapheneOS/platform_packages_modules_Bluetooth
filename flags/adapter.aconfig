@@ -9,16 +9,6 @@ flag {
 }
 
 flag {
-    name: "adapter_dispatch_bredr_started"
-    namespace: "bluetooth"
-    description: "When BR_EDR profiles are all started, we should shortcut any queued TIMEOUT"
-    bug: "517669184"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "dont_mask_disconnection_complete_on_suspend"
     namespace: "bluetooth"
     description: "Wait for disconnect complete events when suspending, instead of masking them out"

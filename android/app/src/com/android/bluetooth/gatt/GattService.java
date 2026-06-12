@@ -28,7 +28,6 @@ import static com.android.bluetooth.ChangeIds.DONOT_STEAL_AUDIO_ON_GATT_CONN;
 import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.Util.transportToString;
 import static com.android.bluetooth.gatt.ContextMap.RemoveReason.REASON_BINDER_DIED;
-import static com.android.bluetooth.gatt.GattUtil.GATT_CLIENTS_NOTIFY_TO_ADAPTER_PACKAGES;
 import static com.android.bluetooth.gatt.GattUtil.GATT_CLIENTS_PREFER_RELAX_MODE;
 import static com.android.bluetooth.gatt.GattUtil.isAndroidHeadtrackerSrvcUuid;
 import static com.android.bluetooth.gatt.GattUtil.isAndroidTvRemoteSrvcUuid;
@@ -831,45 +830,31 @@ public class GattService extends ProfileService {
         }
 
         if (transport != TRANSPORT_BREDR && isDirect && !opportunistic) {
-            if (!Flags.gattConnSettings()) {
-                if (packageName != null) {
-                    for (Map.Entry<String, String> entry :
-                            GATT_CLIENTS_NOTIFY_TO_ADAPTER_PACKAGES.entrySet()) {
-                        if (packageName.contains(entry.getKey())
-                                && ((tag != null && tag.contains(entry.getValue()))
-                                        || entry.getValue().isEmpty())) {
-                            getAdapterService().notifyDirectLeGattClientConnect(clientIf, device);
-                            break;
-                        }
-                    }
-                }
+            // This logic prevents app-initiated GATT connections from hijacking an active LE
+            // Audio stream, controlled by the DONOT_STEAL_AUDIO_ON_GATT_CONN compatibility
+            // flag.
+            boolean disableLeAudio = false;
+            if (Flags.gattThread()) {
+                disableLeAudio =
+                        CompatChanges.isChangeEnabled(
+                                        DONOT_STEAL_AUDIO_ON_GATT_CONN, source.getUid())
+                                && SdkLevel.isAtLeastC();
             } else {
-                // This logic prevents app-initiated GATT connections from hijacking an active LE
-                // Audio stream, controlled by the DONOT_STEAL_AUDIO_ON_GATT_CONN compatibility
-                // flag.
-                boolean disableLeAudio = false;
-                if (Flags.gattThread()) {
+                final long token = Binder.clearCallingIdentity();
+                try {
                     disableLeAudio =
                             CompatChanges.isChangeEnabled(
                                             DONOT_STEAL_AUDIO_ON_GATT_CONN, source.getUid())
                                     && SdkLevel.isAtLeastC();
-                } else {
-                    final long token = Binder.clearCallingIdentity();
-                    try {
-                        disableLeAudio =
-                                CompatChanges.isChangeEnabled(
-                                                DONOT_STEAL_AUDIO_ON_GATT_CONN, source.getUid())
-                                        && SdkLevel.isAtLeastC();
-                    } finally {
-                        Binder.restoreCallingIdentity(token);
-                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
                 }
-                if (disableLeAudio) {
-                    // Notify gatt connection trigger from connectGatt to LeAudio so that It will
-                    // mark the device as not available for LeAudio
-                    Log.i(TAG, "clientConnect(): notifyDirectLeGattClientConnect");
-                    getAdapterService().notifyDirectLeGattClientConnect(clientIf, device);
-                }
+            }
+            if (disableLeAudio) {
+                // Notify gatt connection trigger from connectGatt to LeAudio so that It will
+                // mark the device as not available for LeAudio
+                Log.i(TAG, "clientConnect(): notifyDirectLeGattClientConnect");
+                getAdapterService().notifyDirectLeGattClientConnect(clientIf, device);
             }
         }
 

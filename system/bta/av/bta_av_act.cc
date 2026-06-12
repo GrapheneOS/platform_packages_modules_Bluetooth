@@ -378,13 +378,14 @@ uint8_t bta_av_rc_create(tBTA_AV_CB* p_cb, tAVCT_ROLE role, uint8_t shdl, uint8_
   }
 
   tAVRC_CONN_CB ccb = {
-          .ctrl_cback = base::Bind(bta_av_rc_ctrl_cback),
-          .msg_cback = base::Bind(bta_av_rc_msg_cback),
           .company_id = p_bta_av_cfg->company_id,
           .conn = role,
           .control = static_cast<uint8_t>(p_cb->features &
                                           (AVRC_CT_TARGET | AVRC_CT_CONTROL | AVCT_PASSIVE)),
   };
+
+  ccb.ctrl_cback = base::Bind(bta_av_rc_ctrl_cback);
+  ccb.msg_cback = base::Bind(bta_av_rc_msg_cback);
 
   if (AVRC_Open(&rc_handle, &ccb, bda) != AVRC_SUCCESS) {
     DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(bda, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);

@@ -15,6 +15,7 @@
  */
 
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -22,7 +23,9 @@
 
 #include <algorithm>
 
+#include "btif/include/core_callbacks.h"
 #include "hci/controller_mock.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/include/bt_psm_types.h"
@@ -35,11 +38,13 @@
 #include "stack/include/l2cdefs.h"
 #include "stack/l2cap/l2c_int.h"
 #include "stack/mock/mock_stack_acl.h"
+#include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_btm_sec.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 tBTM_CB btm_cb;
 extern tL2C_CB l2cb;
+extern bluetooth::core::CoreInterface* GetInterfaceToProfiles();
 
 using testing::_;
 using testing::Return;
@@ -54,6 +59,7 @@ constexpr uint16_t kAclBufferSizeBle = 45;
 class StackL2capTest : public ::testing::Test {
 protected:
   void SetUp() override {
+    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     test::mock::stack_acl::SetInstance(&mock_stack_acl_);
     bluetooth::hci::testing::mock_controller_ =
             std::make_unique<bluetooth::hci::testing::MockController>();
@@ -76,15 +82,19 @@ protected:
               }
               return tBTM_STATUS::BTM_SUCCESS;
             };
+    GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount = []() { return 0; };
   }
 
   void TearDown() override {
+    GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount = nullptr;
     test::mock::stack_btm_sec::btm_sec_l2cap_access_req.body = {};
     l2c_free();
     bluetooth::hci::testing::mock_controller_.reset();
     test::mock::stack_acl::SetInstance(nullptr);
+    fake_osi_.reset();
   }
   test::mock::stack_acl::MockStackAcl mock_stack_acl_;
+  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 };
 
 TEST_F(StackL2capTest, l2cble_process_data_length_change_event) {
@@ -411,4 +421,402 @@ TEST_F(StackL2capTest, test_for_max_incoming_sdp_connections) {
     // No free of p_buf here because ownership is passed to the L2CAP stack,
     // and the mock for the send function is set up to free it.
   }
+}
+
+TEST_F(StackL2capTest, TriggerL2capUtilsUbsanCrash) {
+  // Enable the fix flag
+  set_com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix(true);
+
+  // Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  // Allocate a mock LE LCB
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  // Trigger link closure cleanup which calls l2cu_process_fixed_disc_cback
+  l2cu_release_lcb(p_lcb);
+
+  // Reset flags
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, L2CA_LockBleConnParamsForServiceDiscovery_AppliesPpcpOnUnlock) {
+  // Enable PPCP fix flag
+  set_com_android_bluetooth_flags_fix_ppcp_behavior(true);
+  set_com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix(true);
+
+  // 0. Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  // 1. Allocate a fake LCB for an LE link
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  p_lcb->conn_update_blocked_by_service_discovery = false;
+  p_lcb->conn_update_mask = L2C_BLE_NOT_DEFAULT_PARAM | L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
+
+  // 2. Set up a fake BtmDevice containing valid PPCP connection parameters
+  BtmDevice fake_device;
+  fake_device.ppcp.min_conn_int = 16;  // 20ms
+  fake_device.ppcp.max_conn_int = 32;  // 40ms
+  fake_device.ppcp.peripheral_latency = 0;
+  fake_device.ppcp.supervision_tout = 500;
+  fake_device.has_app_pref_conn_params = false;
+
+  // Mock btm_find_dev and btm_find_or_alloc_dev to return our fake device
+  test::mock::stack_btm_dev::btm_find_dev.body = [&](const RawAddress& addr) -> const BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body =
+          [&](const RawAddress& addr) -> BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+
+  // Mock BTM_IsAclConnectionUp to return true
+  EXPECT_CALL(mock_stack_acl_, BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+
+  // 3. Lock connection parameters for service discovery
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, true);
+  ASSERT_TRUE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  // 4. Unlock connection parameters (Service discovery completed!)
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, false);
+  ASSERT_FALSE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  // 5. Verify that:
+  // - The connection update mask was updated to use the loaded PPCP parameters
+  // - The aggressive initial parameters were cleared
+  ASSERT_EQ(p_lcb->min_interval, 16);
+  ASSERT_EQ(p_lcb->max_interval, 32);
+  ASSERT_EQ(p_lcb->latency, 0);
+  ASSERT_EQ(p_lcb->timeout, 500);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_UPDATE_PENDING);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_NOT_DEFAULT_PARAM);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_NEW_CONN_PARAM);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_AGGRESSIVE_INITIAL_PARAM);
+
+  // Clean up mock body, reset flags, and LCB
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return nullptr; };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body = [](const RawAddress&) { return nullptr; };
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, L2CA_LockBleConnParamsForServiceDiscovery_AppliesPpcpOnSkippedDiscovery) {
+  // Enable PPCP fix flag
+  set_com_android_bluetooth_flags_fix_ppcp_behavior(true);
+  set_com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix(true);
+
+  // 0. Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  // 1. Allocate a fake LCB for an LE link
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  p_lcb->conn_update_blocked_by_service_discovery = false;  // Already unlocked!
+  p_lcb->conn_update_mask = L2C_BLE_NOT_DEFAULT_PARAM | L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
+
+  // 2. Set up a fake BtmDevice containing valid PPCP connection parameters
+  BtmDevice fake_device;
+  fake_device.ppcp.min_conn_int = 16;  // 20ms
+  fake_device.ppcp.max_conn_int = 32;  // 40ms
+  fake_device.ppcp.peripheral_latency = 0;
+  fake_device.ppcp.supervision_tout = 500;
+  fake_device.has_app_pref_conn_params = false;
+
+  // Mock btm_find_dev and btm_find_or_alloc_dev to return our fake device
+  test::mock::stack_btm_dev::btm_find_dev.body = [&](const RawAddress& addr) -> const BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body =
+          [&](const RawAddress& addr) -> BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+
+  // Mock BTM_IsAclConnectionUp to return true
+  EXPECT_CALL(mock_stack_acl_, BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+
+  // 3. Unlock connection parameters directly (skipping discovery)
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, false);
+  ASSERT_FALSE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  // 4. Verify that skipped discovery path triggered immediate PPCP application:
+  ASSERT_EQ(p_lcb->min_interval, 16);
+  ASSERT_EQ(p_lcb->max_interval, 32);
+  ASSERT_EQ(p_lcb->latency, 0);
+  ASSERT_EQ(p_lcb->timeout, 500);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_UPDATE_PENDING);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_NOT_DEFAULT_PARAM);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_NEW_CONN_PARAM);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_AGGRESSIVE_INITIAL_PARAM);
+
+  // Clean up mock body, reset flags, and LCB
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return nullptr; };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body = [](const RawAddress&) { return nullptr; };
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest,
+       L2CA_LockBleConnParamsForServiceDiscovery_AppliesPpcpOnNonAggressiveInitialParams) {
+  // Enable PPCP fix flag
+  set_com_android_bluetooth_flags_fix_ppcp_behavior(true);
+  set_com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix(true);
+
+  // 0. Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  // 1. Allocate a fake LCB for an LE link
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  p_lcb->conn_update_blocked_by_service_discovery = false;
+
+  // Ensure L2C_BLE_AGGRESSIVE_INITIAL_PARAM is NOT set in mask (non-aggressive initiation)
+  p_lcb->conn_update_mask = L2C_BLE_NOT_DEFAULT_PARAM;
+
+  // 2. Set up a fake BtmDevice containing valid PPCP connection parameters
+  BtmDevice fake_device;
+  fake_device.ppcp.min_conn_int = 16;  // 20ms
+  fake_device.ppcp.max_conn_int = 32;  // 40ms
+  fake_device.ppcp.peripheral_latency = 0;
+  fake_device.ppcp.supervision_tout = 500;
+  fake_device.has_app_pref_conn_params = false;
+
+  // Mock btm_find_dev and btm_find_or_alloc_dev to return our fake device
+  test::mock::stack_btm_dev::btm_find_dev.body = [&](const RawAddress& addr) -> const BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body =
+          [&](const RawAddress& addr) -> BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+
+  // Mock BTM_IsAclConnectionUp to return true
+  EXPECT_CALL(mock_stack_acl_, BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+
+  // 3. Lock connection parameters for service discovery
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, true);
+  ASSERT_TRUE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  // Simulate completion of the aggressive parameter update triggered by locking
+  l2cble_process_conn_update_evt(p_lcb->Handle(), HCI_SUCCESS, 8, 0, 500);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_UPDATE_PENDING);
+
+  // 4. Unlock connection parameters (Service discovery completed!)
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, false);
+  ASSERT_FALSE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  // 5. Verify that the cached PPCP was applied immediately upon unlock, even though
+  // it was a non-aggressive connection:
+  ASSERT_EQ(p_lcb->min_interval, 16);
+  ASSERT_EQ(p_lcb->max_interval, 32);
+  ASSERT_EQ(p_lcb->latency, 0);
+  ASSERT_EQ(p_lcb->timeout, 500);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_UPDATE_PENDING);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_NOT_DEFAULT_PARAM);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_NEW_CONN_PARAM);
+
+  // Clean up mock body, reset flags, and LCB
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return nullptr; };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body = [](const RawAddress&) { return nullptr; };
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest,
+       L2CA_LockBleConnParamsForServiceDiscovery_NoActionOnNonAggressiveInitialParamsWithoutPpcp) {
+  // Enable PPCP fix flag
+  set_com_android_bluetooth_flags_fix_ppcp_behavior(true);
+  set_com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix(true);
+
+  // 0. Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  // 1. Allocate a fake LCB for an LE link
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  p_lcb->conn_update_blocked_by_service_discovery = false;
+
+  // Initialize connection parameters to non-aggressive values
+  p_lcb->min_interval = 24;
+  p_lcb->max_interval = 40;
+  p_lcb->latency = 0;
+  p_lcb->timeout = 500;
+
+  // Ensure L2C_BLE_AGGRESSIVE_INITIAL_PARAM and L2C_BLE_NEW_CONN_PARAM are NOT set in mask
+  p_lcb->conn_update_mask = L2C_BLE_NOT_DEFAULT_PARAM;
+
+  // 2. Set up a fake BtmDevice with UNDEFINED PPCP parameters (no cached params)
+  BtmDevice fake_device;
+  fake_device.ppcp.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+  fake_device.ppcp.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+  fake_device.has_app_pref_conn_params = false;
+
+  // Mock btm_find_dev and btm_find_or_alloc_dev to return our fake device
+  test::mock::stack_btm_dev::btm_find_dev.body = [&](const RawAddress& addr) -> const BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body =
+          [&](const RawAddress& addr) -> BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+
+  // Mock BTM_IsAclConnectionUp to return true
+  EXPECT_CALL(mock_stack_acl_, BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+
+  // 3. Lock connection parameters for service discovery
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, true);
+  ASSERT_TRUE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  // Simulate completion of the aggressive parameter update triggered by locking
+  l2cble_process_conn_update_evt(p_lcb->Handle(), HCI_SUCCESS, 8, 0, 500);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_UPDATE_PENDING);
+
+  // 4. Unlock connection parameters (Service discovery completed!)
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, false);
+  ASSERT_FALSE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  // 5. Verify that connection parameters are restored to the initial non-aggressive values
+  // since PPCP is undefined, triggering a connection parameter update.
+  ASSERT_EQ(p_lcb->min_interval, 24);
+  ASSERT_EQ(p_lcb->max_interval, 40);
+  ASSERT_EQ(p_lcb->latency, 0);
+  ASSERT_EQ(p_lcb->timeout, 500);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_UPDATE_PENDING);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_NOT_DEFAULT_PARAM);
+
+  // Clean up mock body, reset flags, and LCB
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return nullptr; };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body = [](const RawAddress&) { return nullptr; };
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, L2CA_LockBleConnParamsForServiceDiscovery_DefersPpcpWhenProfileLocked) {
+  // Enable PPCP fix flag
+  set_com_android_bluetooth_flags_fix_ppcp_behavior(true);
+  set_com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix(true);
+
+  // 0. Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  // 1. Allocate a fake LCB for an LE link
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  p_lcb->conn_update_blocked_by_service_discovery = false;
+
+  // Ensure aggressive parameter flag is active
+  p_lcb->conn_update_mask = L2C_BLE_NOT_DEFAULT_PARAM | L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
+
+  // 2. Set up a fake BtmDevice containing valid PPCP connection parameters
+  BtmDevice fake_device;
+  fake_device.ppcp.min_conn_int = 16;  // 20ms
+  fake_device.ppcp.max_conn_int = 32;  // 40ms
+  fake_device.ppcp.peripheral_latency = 0;
+  fake_device.ppcp.supervision_tout = 500;
+  fake_device.has_app_pref_conn_params = false;
+
+  // Mock btm_find_dev and btm_find_or_alloc_dev to return our fake device
+  test::mock::stack_btm_dev::btm_find_dev.body = [&](const RawAddress& addr) -> const BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body =
+          [&](const RawAddress& addr) -> BtmDevice* {
+    if (addr == bd_addr) {
+      return &fake_device;
+    }
+    return nullptr;
+  };
+
+  // Mock BTM_IsAclConnectionUp to return true
+  EXPECT_CALL(mock_stack_acl_, BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+
+  // 3. Lock connection parameters for Audio Profile Connection FIRST!
+  L2CA_LockBleConnParamsForProfileConnection(bd_addr, true);
+  ASSERT_TRUE(p_lcb->conn_update_blocked_by_profile_connection);
+
+  // 4. Lock and then UNLOCK connection parameters for Service Discovery (Service discovery
+  // completes!)
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, true);
+  ASSERT_TRUE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  L2CA_LockBleConnParamsForServiceDiscovery(bd_addr, false);
+  ASSERT_FALSE(p_lcb->conn_update_blocked_by_service_discovery);
+
+  // 5. VERIFY: The PPCP parameters MUST NOT be applied OTA yet because the Profile connection
+  // is still locked!
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_UPDATE_PENDING);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_NOT_DEFAULT_PARAM);
+
+  // BUT VERIFY: The parameters are successfully loaded in memory, and L2C_BLE_NEW_CONN_PARAM is
+  // set!
+  ASSERT_EQ(p_lcb->min_interval, 16);
+  ASSERT_EQ(p_lcb->max_interval, 32);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_NEW_CONN_PARAM);
+
+  // 6. Now, UNLOCK connection parameters for the Profile Connection!
+  L2CA_LockBleConnParamsForProfileConnection(bd_addr, false);
+  ASSERT_FALSE(p_lcb->conn_update_blocked_by_profile_connection);
+
+  // 7. VERIFY: Now that all locks are released, the PPCP update must have been immediately
+  // dispatched OTA!
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_UPDATE_PENDING);
+  ASSERT_TRUE(p_lcb->conn_update_mask & L2C_BLE_NOT_DEFAULT_PARAM);
+  ASSERT_FALSE(p_lcb->conn_update_mask & L2C_BLE_NEW_CONN_PARAM);
+
+  // Clean up mock body, reset flags, and LCB
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return nullptr; };
+  test::mock::stack_btm_dev::btm_find_or_alloc_dev.body = [](const RawAddress&) { return nullptr; };
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
 }

@@ -103,18 +103,11 @@ bool btif_get_address_type(const RawAddress& bda, tBLE_ADDR_TYPE* p_addr_type);
 bool btif_get_device_type(const RawAddress& bda, int* p_device_type);
 
 void btif_dm_clear_event_filter();
-void btif_dm_clear_event_mask();
-void btif_dm_clear_filter_accept_list();
 void btif_dm_disconnect_all_acls();
 void btif_dm_disconnect_acl(const RawAddress& bd_addr, tBT_TRANSPORT transport);
 
-void btif_dm_le_rand(bluetooth::hci::LeRandCallback callback);
-void btif_dm_set_event_filter_connection_setup_all_devices();
 void btif_dm_allow_wake_by_hid(std::vector<RawAddress> classic_addrs,
                                std::vector<std::pair<RawAddress, uint8_t>> le_addrs);
-void btif_dm_restore_filter_accept_list(std::vector<std::pair<RawAddress, uint8_t>> le_devices);
-void btif_dm_set_default_event_mask_except(uint64_t mask, uint64_t le_mask);
-void btif_dm_set_event_filter_inquiry_result_all_devices();
 void btif_dm_set_suspend_state(bool suspend);
 void btif_dm_metadata_changed(const RawAddress& remote_bd_addr, int key,
                               std::vector<uint8_t> value);

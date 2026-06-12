@@ -1702,12 +1702,18 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
+        ":BluetoothPacketSources",
         ":TestCommonMockFunctions",
+        ":TestMockMainShimEntry",
+        "hcic/hciblecmds.cc",
+        "test/hci/hciblecmds_test.cc",
         "test/hci/stack_hci_test.cc",
     ],
     static_libs: [
+        "bluetooth_flags_c_lib_for_test",
         "libbase",
         "libbluetooth_crypto_toolbox",
+        "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
@@ -1719,8 +1725,13 @@ cc_test {
         "liblog",
         "libosi",
     ],
+    exclude_static_libs: [
+        "bluetooth_flags_c_lib",
+    ],
     shared_libs: [
+        "libaconfig_storage_read_api_cc",
         "libcrypto",
+        "server_configurable_flags",
     ],
     target: {
         host: {
@@ -2239,7 +2250,7 @@ cc_test {
         "libevent",
         "libgmock",
         "liblog",
-        "libosi",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",

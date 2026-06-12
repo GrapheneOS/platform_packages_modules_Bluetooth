@@ -493,6 +493,8 @@ typedef struct {
                                        command, ignore it */
   uint16_t len;                     /* length of attribute value */
   tGATT_AUTH_REQ auth_req;          /*  authentication request */
+  bool maybe_truncated; /* true if notification/indication value filled packet, and maybe
+                           truncated */
   uint8_t value[GATT_MAX_ATTR_LEN]; /* the actual attribute value */
 } tGATT_VALUE;
 

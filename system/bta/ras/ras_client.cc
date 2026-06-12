@@ -832,7 +832,7 @@ public:
       log::debug("Create new cached data {}", address);
       cached_data_[address].id_ = next_id;
       cached_data_[address].remote_supported_features_ = tracker->remote_supported_features_;
-      for (auto data : tracker->vendor_specific_characteristics_) {
+      for (const auto& data : tracker->vendor_specific_characteristics_) {
         cached_data_[address].vendor_specific_data_[data.characteristicUuid_] = data.value_;
       }
 
@@ -996,7 +996,8 @@ const tBTA_GATTC_CBACK ras_gattc_callbacks = {
                 },
         .p_notif_cb =
                 [](tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
-                   uint16_t len, const uint8_t* value, bool /*is_notify*/, uint16_t /*cid*/) {
+                   uint16_t len, const uint8_t* value, bool /*is_notify*/, uint16_t /*cid*/,
+                   bool /*maybe_truncated*/) {
                   if (instance) {
                     instance->OnGattNotification(conn_id, handle, len, value);
                   }

@@ -20,7 +20,6 @@
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
-#include <com_android_bluetooth_flags.h>
 #include <hardware/bluetooth.h>
 #include <hardware/bt_gatt.h>
 #include <hardware/bt_le_connection.h>
@@ -122,12 +121,10 @@ BtStatus btif_le_connection_subrate_request(const RawAddress& bd_addr, int subra
                                             int subrate_max, int max_latency, int cont_num,
                                             int sup_timeout) {
   CHECK_BTGATT_INIT();
-  if (com_android_bluetooth_flags_gatt_return_unsupported_when_not_support_subrating()) {
-    if (!bluetooth::shim::GetController()->SupportsBleConnectionSubrating() ||
-        !acl_peer_supports_ble_connection_subrating(bd_addr) ||
-        !acl_peer_supports_ble_connection_subrating_host(bd_addr)) {
-      return BtifStatus(UNSUPPORTED);
-    }
+  if (!bluetooth::shim::GetController()->SupportsBleConnectionSubrating() ||
+      !acl_peer_supports_ble_connection_subrating(bd_addr) ||
+      !acl_peer_supports_ble_connection_subrating_host(bd_addr)) {
+    return BtifStatus(UNSUPPORTED);
   }
   return do_in_main_thread(BindOnce(base::IgnoreResult(&stack::leConnectionSubrateRequest), bd_addr,
                                     subrate_min, subrate_max, max_latency, cont_num, sup_timeout));

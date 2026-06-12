@@ -16,16 +16,22 @@
 
 package com.android.bluetooth.storage
 
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothAdapter.AUDIO_MODE_DUPLEX
+import android.bluetooth.BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothDevice.BOND_BONDED
 import android.bluetooth.BluetoothDevice.BOND_NONE
 import android.bluetooth.BluetoothDevice.METADATA_MODEL_NAME
+import android.bluetooth.BluetoothLeAudioCodecConfig
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothSinkAudioPolicy
 import android.content.pm.PackageManager
+import android.os.Bundle
 import android.platform.test.flag.junit.SetFlagsRule
+import android.util.Pair
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.TestUtils.mockGetRemoteDevice
 import com.android.tests.bluetooth.BluetoothTestRunner
@@ -205,6 +211,286 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
         }
 
     @Test
+    fun setGetPhonebookAccessPermission() =
+        runTest(testDispatcher) {
+            assertThat(storage.getPhonebookAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_UNKNOWN)
+
+            storage.setPhonebookAccessPermission(device1, BluetoothDevice.ACCESS_ALLOWED)
+            assertThat(storage.getPhonebookAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_ALLOWED)
+
+            storage.setPhonebookAccessPermission(device1, BluetoothDevice.ACCESS_REJECTED)
+            assertThat(storage.getPhonebookAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_REJECTED)
+        }
+
+    @Test
+    fun setGetMessageAccessPermission() =
+        runTest(testDispatcher) {
+            assertThat(storage.getMessageAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_UNKNOWN)
+
+            storage.setMessageAccessPermission(device1, BluetoothDevice.ACCESS_ALLOWED)
+            assertThat(storage.getMessageAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_ALLOWED)
+
+            storage.setMessageAccessPermission(device1, BluetoothDevice.ACCESS_REJECTED)
+            assertThat(storage.getMessageAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_REJECTED)
+        }
+
+    @Test
+    fun setGetSimAccessPermission() =
+        runTest(testDispatcher) {
+            assertThat(storage.getSimAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_UNKNOWN)
+
+            storage.setSimAccessPermission(device1, BluetoothDevice.ACCESS_ALLOWED)
+            assertThat(storage.getSimAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_ALLOWED)
+
+            storage.setSimAccessPermission(device1, BluetoothDevice.ACCESS_REJECTED)
+            assertThat(storage.getSimAccessPermission(device1))
+                .isEqualTo(BluetoothDevice.ACCESS_REJECTED)
+        }
+
+    @Test
+    fun setGetA2dpOptionalCodecsSupported() =
+        runTest(testDispatcher) {
+            assertThat(storage.getA2dpOptionalCodecsSupported(device1))
+                .isEqualTo(BluetoothA2dp.OPTIONAL_CODECS_SUPPORT_UNKNOWN)
+
+            storage.setA2dpOptionalCodecsSupported(device1, BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED)
+            assertThat(storage.getA2dpOptionalCodecsSupported(device1))
+                .isEqualTo(BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED)
+
+            storage.setA2dpOptionalCodecsSupported(
+                device1,
+                BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED,
+            )
+            assertThat(storage.getA2dpOptionalCodecsSupported(device1))
+                .isEqualTo(BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED)
+        }
+
+    @Test
+    fun setGetA2dpOptionalCodecsEnabled() =
+        runTest(testDispatcher) {
+            assertThat(storage.getA2dpOptionalCodecsEnabled(device1))
+                .isEqualTo(BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN)
+
+            storage.setA2dpOptionalCodecsEnabled(
+                device1,
+                BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED,
+            )
+            assertThat(storage.getA2dpOptionalCodecsEnabled(device1))
+                .isEqualTo(BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED)
+
+            storage.setA2dpOptionalCodecsEnabled(
+                device1,
+                BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED,
+            )
+            assertThat(storage.getA2dpOptionalCodecsEnabled(device1))
+                .isEqualTo(BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED)
+        }
+
+    @Test
+    fun getA2dpDevicesWithOptionalCodecsDisabled() =
+        runTest(testDispatcher) {
+            doReturn(setOf(device1, device2)).whenever(adapterService).bondedDevices
+            assertThat(storage.getA2dpDevicesWithOptionalCodecsDisabled()).isEmpty()
+
+            // Enable optional codecs on device1 -> should not be in the list
+            storage.setA2dpOptionalCodecsEnabled(
+                device1,
+                BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED,
+            )
+            assertThat(storage.getA2dpDevicesWithOptionalCodecsDisabled()).isEmpty()
+
+            // Disable optional codecs on device2 -> should be in the list
+            storage.setA2dpOptionalCodecsEnabled(
+                device2,
+                BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED,
+            )
+            assertThat(storage.getA2dpDevicesWithOptionalCodecsDisabled()).containsExactly(device2)
+        }
+
+    @Test
+    fun setGetPreferredAudioProfiles() =
+        runTest(testDispatcher) {
+            val bundle =
+                Bundle().apply {
+                    putInt(AUDIO_MODE_OUTPUT_ONLY, BluetoothProfile.LE_AUDIO)
+                    putInt(AUDIO_MODE_DUPLEX, BluetoothProfile.LE_AUDIO)
+                }
+
+            // Default should be empty bundle (or bundle without these keys)
+            val defaultBundle = storage.getPreferredAudioProfiles(device1)
+            assertThat(defaultBundle.containsKey(AUDIO_MODE_OUTPUT_ONLY)).isFalse()
+            assertThat(defaultBundle.containsKey(AUDIO_MODE_DUPLEX)).isFalse()
+
+            storage.setPreferredAudioProfiles(listOf(device1), bundle)
+
+            val newBundle = storage.getPreferredAudioProfiles(device1)
+            assertThat(newBundle.getInt(AUDIO_MODE_OUTPUT_ONLY))
+                .isEqualTo(BluetoothProfile.LE_AUDIO)
+            assertThat(newBundle.getInt(AUDIO_MODE_DUPLEX)).isEqualTo(BluetoothProfile.LE_AUDIO)
+        }
+
+    @Test
+    fun setGetActiveAudioPolicy() =
+        runTest(testDispatcher) {
+            assertThat(storage.getActiveAudioPolicy(device1))
+                .isEqualTo(BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_DEFAULT)
+
+            storage.setActiveAudioPolicy(
+                device1,
+                BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_ACTIVE_UPON_CONNECTION,
+            )
+            assertThat(storage.getActiveAudioPolicy(device1))
+                .isEqualTo(
+                    BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_ACTIVE_UPON_CONNECTION
+                )
+
+            storage.setActiveAudioPolicy(
+                device1,
+                BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION,
+            )
+            assertThat(storage.getActiveAudioPolicy(device1))
+                .isEqualTo(
+                    BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION
+                )
+        }
+
+    @Test
+    fun keyMissingCount() =
+        runTest(testDispatcher) {
+            assertThat(storage.getKeyMissingCount(device1)).isEqualTo(-1)
+
+            storage.updateKeyMissingCount(device1, true)
+            assertThat(storage.getKeyMissingCount(device1)).isEqualTo(1)
+
+            storage.updateKeyMissingCount(device1, true)
+            assertThat(storage.getKeyMissingCount(device1)).isEqualTo(2)
+
+            storage.updateKeyMissingCount(device1, false)
+            assertThat(storage.getKeyMissingCount(device1)).isEqualTo(0)
+        }
+
+    @Test
+    fun microphonePreferredForCalls() =
+        runTest(testDispatcher) {
+            assertThat(storage.isMicrophonePreferredForCalls(device1)).isTrue()
+
+            storage.setMicrophonePreferredForCalls(device1, false)
+            assertThat(storage.isMicrophonePreferredForCalls(device1)).isFalse()
+
+            storage.setMicrophonePreferredForCalls(device1, true)
+            assertThat(storage.isMicrophonePreferredForCalls(device1)).isTrue()
+        }
+
+    @Test
+    fun avrcpVolume() =
+        runTest(testDispatcher) {
+            val defaultValue = 85
+            assertThat(storage.getAvrcpVolume(device1, defaultValue)).isEqualTo(defaultValue)
+
+            val newVolume = 100
+            storage.setAvrcpVolume(device1, newVolume)
+            assertThat(storage.getAvrcpVolume(device1, defaultValue)).isEqualTo(newVolume)
+        }
+
+    @Test
+    fun leAudioCodecPreferences() =
+        runTest(testDispatcher) {
+            val inputConfig =
+                BluetoothLeAudioCodecConfig.Builder()
+                    .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                    .setCodecPriority(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_DEFAULT)
+                    .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000)
+                    .setBitsPerSample(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_16)
+                    .setChannelCount(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2)
+                    .setFrameDuration(BluetoothLeAudioCodecConfig.FRAME_DURATION_10000)
+                    .setOctetsPerFrame(120)
+                    .build()
+
+            val outputConfig =
+                BluetoothLeAudioCodecConfig.Builder()
+                    .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                    .setCodecPriority(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_DEFAULT)
+                    .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000)
+                    .setBitsPerSample(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_16)
+                    .setChannelCount(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2)
+                    .setFrameDuration(BluetoothLeAudioCodecConfig.FRAME_DURATION_10000)
+                    .setOctetsPerFrame(120)
+                    .build()
+
+            val preferences =
+                mapOf(
+                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3 to
+                        Pair.create(inputConfig, outputConfig)
+                )
+
+            assertThat(storage.getLeAudioCodecPreferences(listOf(device1))).isEmpty()
+
+            storage.setLeAudioCodecPreferences(listOf(device1), preferences)
+
+            val retrievedPreferences = storage.getLeAudioCodecPreferences(listOf(device1))
+            assertThat(retrievedPreferences).hasSize(1)
+            val pair = retrievedPreferences[BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3]
+            assertThat(pair).isNotNull()
+            assertThat(pair!!.first.codecType).isEqualTo(inputConfig.codecType)
+            assertThat(pair.second.codecType).isEqualTo(outputConfig.codecType)
+        }
+
+    @Test
+    fun getMostRecentlyConnectedDeviceInList() =
+        runTest(testDispatcher) {
+            doReturn(setOf(device1, device2)).whenever(adapterService).bondedDevices
+            assertThat(storage.getMostRecentlyConnectedDeviceInList(listOf(device1, device2)))
+                .isNull()
+
+            storage.onDeviceConnected(device1, BluetoothProfile.A2DP)
+            assertThat(storage.getMostRecentlyConnectedDeviceInList(listOf(device1, device2)))
+                .isEqualTo(device1)
+
+            storage.onDeviceConnected(device2, BluetoothProfile.A2DP)
+            assertThat(storage.getMostRecentlyConnectedDeviceInList(listOf(device1, device2)))
+                .isEqualTo(device2)
+        }
+
+    @Test
+    fun getLeastRecentlyConnectedDeviceInList() =
+        runTest(testDispatcher) {
+            doReturn(setOf(device1, device2)).whenever(adapterService).bondedDevices
+            assertThat(storage.getLeastRecentlyConnectedDeviceInList(listOf(device1, device2)))
+                .isNull()
+
+            storage.onDeviceConnected(device1, BluetoothProfile.A2DP)
+            assertThat(storage.getLeastRecentlyConnectedDeviceInList(listOf(device1, device2)))
+                .isEqualTo(device1)
+
+            storage.onDeviceConnected(device2, BluetoothProfile.A2DP)
+            assertThat(storage.getLeastRecentlyConnectedDeviceInList(listOf(device1, device2)))
+                .isEqualTo(device1)
+        }
+
+    @Test
+    fun getMostRecentlyActiveHfpDevices() =
+        runTest(testDispatcher) {
+            doReturn(setOf(device1, device2)).whenever(adapterService).bondedDevices
+            assertThat(storage.getMostRecentlyActiveHfpDevices()).isEmpty()
+
+            storage.onDeviceConnected(device1, BluetoothProfile.HEADSET)
+            assertThat(storage.getMostRecentlyActiveHfpDevices()).containsExactly(device1)
+
+            storage.onDeviceConnected(device2, BluetoothProfile.HEADSET)
+            assertThat(storage.getMostRecentlyActiveHfpDevices())
+                .containsExactly(device2, device1)
+                .inOrder()
+        }
+
+    @Test
     fun memoryOnlyCache_evictsEldestUnbonded() =
         runTest(testDispatcher) {
             // Add 21 unbonded devices (MAX_UNBONDED_CACHE_SIZE is 20)
@@ -243,7 +529,7 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
             // Add unbonded devices
             storage.setCustomMetadata(device1, key, value)
 
-            // Bond it after the ma device
+            // Bond it after the metadata is set
             doReturn(setOf(device1)).whenever(adapterService).bondedDevices
             storage.onBondStateChanged(device1, BOND_NONE, BOND_BONDED)
 

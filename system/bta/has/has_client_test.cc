@@ -869,7 +869,7 @@ protected:
                                std::vector<uint8_t> value, bool indicate = false) {
     ASSERT_TRUE(value.size() < GATT_MAX_ATTR_LEN);
     gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), !indicate,
-                              0);
+                              0, false);
   }
 
   void InjectEncryptionEvent(const RawAddress& test_address) {

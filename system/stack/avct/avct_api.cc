@@ -401,55 +401,52 @@ uint16_t AVCT_GetPeerMtu(uint8_t handle) {
  *
  ******************************************************************************/
 AvctResult AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg) {
-  AvctResult result = kAvctSuccess;
-  tAVCT_CCB* p_ccb;
-  tAVCT_UL_MSG ul_msg;
-
-  log::verbose("");
-
-  /* verify p_msg parameter */
   if (p_msg == nullptr) {
+    log::warn("No data to send to handle:{}", handle);
     return kAvctNoResources;
   }
-  log::verbose("msg_len:{} msg_layer_specific:{}", p_msg->len, p_msg->layer_specific);
+  log::verbose("handle:{} msg_len:{} control/browse:{}", handle, p_msg->len, p_msg->layer_specific);
 
   /* map handle to ccb */
-  p_ccb = avct_ccb_by_idx(handle);
+  tAVCT_CCB* p_ccb = avct_ccb_by_idx(handle);
   if (p_ccb == nullptr) {
-    result = kAvctBadHandle;
+    log::warn("Channel not found handle:{} control/browse:{}", handle, p_msg->layer_specific);
     osi_free(p_msg);
-  } else if (p_ccb->p_lcb == nullptr) {
-    /* verify channel is bound to link */
-    result = kAvctNotOpen;
-    osi_free(p_msg);
+    return kAvctBadHandle;
   }
 
-  if (result == kAvctSuccess) {
-    ul_msg.p_buf = p_msg;
-    ul_msg.p_ccb = p_ccb;
-    ul_msg.label = label;
-    ul_msg.cr = cr;
+  if (p_ccb->p_lcb == nullptr) {
+    log::warn("Channel is not bound to link handle:{} control/browse:{}", handle,
+              p_msg->layer_specific);
+    osi_free(p_msg);
+    return kAvctNotOpen;
+  }
 
-    /* send msg event to bcb */
-    if (p_msg->layer_specific == AVCT_DATA_BROWSE) {
-      if (p_ccb->p_bcb == nullptr && (p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
-        /* BCB channel is not open and not allocated */
-        result = kAvctBadHandle;
-        osi_free(p_msg);
-      } else {
-        p_ccb->p_bcb = avct_bcb_by_lcb(p_ccb->p_lcb);
-        tAVCT_LCB_EVT avct_lcb_evt;
-        avct_lcb_evt.ul_msg = ul_msg;
-        avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_MSG_EVT, &avct_lcb_evt);
-      }
-    } else {
-      /* send msg event to lcb */
-      tAVCT_LCB_EVT avct_lcb_evt;
-      avct_lcb_evt.ul_msg = ul_msg;
-      avct_lcb_event(p_ccb->p_lcb, AVCT_LCB_UL_MSG_EVT, &avct_lcb_evt);
+  tAVCT_LCB_EVT avct_lcb_evt = {
+          .ul_msg =
+                  {
+                          .p_buf = p_msg,
+                          .p_ccb = p_ccb,
+                          .label = label,
+                          .cr = cr,
+                  },
+  };
+
+  // Send msg event to browse state machine
+  if (p_msg->layer_specific == AVCT_DATA_BROWSE) {
+    if (p_ccb->p_bcb == nullptr && (p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
+      log::warn("Browse channel is not open and not allocated handle:{}", handle);
+      osi_free(p_msg);
+      return kAvctBadHandle;
     }
+    p_ccb->p_bcb = avct_bcb_by_lcb(p_ccb->p_lcb);
+    avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_MSG_EVT, &avct_lcb_evt);
+    return kAvctSuccess;
   }
-  return result;
+
+  // Send msg event to control state machine
+  avct_lcb_event(p_ccb->p_lcb, AVCT_LCB_UL_MSG_EVT, &avct_lcb_evt);
+  return kAvctSuccess;
 }
 
 #define DUMPSYS_TAG "stack::avct"

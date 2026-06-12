@@ -48,7 +48,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -145,9 +144,7 @@ public class BluetoothPbapServiceTest {
 
         mService.onAcceptFailed();
 
-        if (Flags.pbapCleanupUseHandler()) {
-            mLooper.dispatchAll();
-        }
+        mLooper.dispatchAll();
         assertThat(mService.mPbapStateMachineMap).isEmpty();
     }
 

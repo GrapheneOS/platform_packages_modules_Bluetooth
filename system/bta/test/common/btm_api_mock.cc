@@ -72,3 +72,13 @@ bool acl_peer_supports_ble_connection_subrating_host(const RawAddress& random_ps
   log::assert_that(btm_interface != nullptr, "Mock btm interface not set!");
   return btm_interface->AclPeerSupportsBleConnectionSubratingHost(random_pseudo);
 }
+
+std::optional<bool> acl_peer_supports_cis_parameter_update(const RawAddress& remote_bda) {
+  log::assert_that(btm_interface != nullptr, "Mock btm interface not set!");
+  return btm_interface->AclPeerSupportsCisParameterUpdate(remote_bda);
+}
+
+std::optional<bool> acl_peer_supports_cis_transport_latency_change(const RawAddress& remote_bda) {
+  log::assert_that(btm_interface != nullptr, "Mock btm interface not set!");
+  return btm_interface->AclPeerSupportsCisTransportLatencyChange(remote_bda);
+}

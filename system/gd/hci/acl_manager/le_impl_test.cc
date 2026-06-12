@@ -373,12 +373,7 @@ protected:
 
     test_storage_.reset();
 
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(2s);
-    }
+    handler_->ClearAndWaitUntilStopped();
     delete handler_;
     delete thread_;
   }
@@ -1440,25 +1435,6 @@ TEST_F(LeImplTest, on_le_connection_canceled_on_pause) {
   ASSERT_EQ(ConnectabilityState::DISARMED, le_impl_->connectability_state_);
 }
 
-// TODO: delete with gd_conn_mgr_one_timeout
-TEST_F(LeImplTest, on_create_connection_timeout) {
-  if (com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-    GTEST_SKIP() << "Skipping test because gd_conn_mgr_one_timeout flag is enabled.";
-  }
-
-  EXPECT_CALL(mock_le_connection_callbacks_,
-              OnLeConnectFail(_, ErrorCode::CONNECTION_ACCEPT_TIMEOUT))
-          .Times(1);
-  le_impl_->create_connection_timeout_alarms_.emplace(
-          std::piecewise_construct,
-          std::forward_as_tuple(remote_public_address_with_type_.GetAddress(),
-                                remote_public_address_with_type_.GetAddressType()),
-          std::forward_as_tuple(&handler_->thread()));
-  le_impl_->on_create_connection_timeout(remote_public_address_with_type_);
-  sync_handler();
-  ASSERT_TRUE(le_impl_->create_connection_timeout_alarms_.empty());
-}
-
 // b/260917913
 TEST_F(LeImplTest, DISABLED_on_common_le_connection_complete__NoPriorConnection) {
   le_impl_->on_common_le_connection_complete(remote_public_address_with_type_);
@@ -1629,14 +1605,8 @@ TEST_F(LeImplTest, direct_connection_after_background_connection) {
   ASSERT_EQ(ConnectabilityState::ARMED, le_impl_->connectability_state_);
 
   // Simulate upper layer timeout on direct connect. Verify background connect is still in place
-  if (!com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-    EXPECT_CALL(mock_le_connection_callbacks_,
-                OnLeConnectFail(_, ErrorCode::CONNECTION_ACCEPT_TIMEOUT))
-            .Times(1);
-    le_impl_->on_create_connection_timeout(address);
-  } else {
-    le_impl_->cancel_direct_connect(address);
-  }
+  le_impl_->cancel_direct_connect(address);
+
   sync_handler();
   cancel_connection = hci_layer_->GetCommand(OpCode::LE_CREATE_CONNECTION_CANCEL);
   hci_layer_->IncomingEvent(
@@ -1699,15 +1669,9 @@ TEST_F(LeImplTest, direct_connection_after_direct_connection) {
 
   log::info("Simulate timeout");
 
-  if (!com_android_bluetooth_flags_gd_conn_mgr_one_timeout()) {
-    EXPECT_CALL(mock_le_connection_callbacks_,
-                OnLeConnectFail(_, ErrorCode::CONNECTION_ACCEPT_TIMEOUT))
-            .Times(1);
-    le_impl_->on_create_connection_timeout(address);
-  } else {
-    // upper layer requesting removal on timeout
-    le_impl_->cancel_direct_connect(address);
-  }
+  // upper layer requesting removal on timeout
+  le_impl_->cancel_direct_connect(address);
+
   sync_handler();
   cancel_connection = hci_layer_->GetCommand(OpCode::LE_CREATE_CONNECTION_CANCEL);
   EXPECT_TRUE(cancel_connection.IsValid());
@@ -1781,7 +1745,6 @@ TEST_F(LeImplTest, direct_connection_cancel_but_connected) {
 }
 
 TEST_F(LeImplTest, direct_connect_then_timeout_then_background_connect_scenario) {
-  set_com_android_bluetooth_flags_gd_conn_mgr_one_timeout(true);
   set_com_android_bluetooth_flags_move_conn_mgr_callbacks(false);
   set_random_device_address_policy();
   AddressWithType address = remote_public_address_with_type_;

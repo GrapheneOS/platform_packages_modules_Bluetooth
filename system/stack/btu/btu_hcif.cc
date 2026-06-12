@@ -344,6 +344,8 @@ static void btu_hcif_process_event(uint8_t /* controller_id */, const BT_HDR* p_
         case HCI_BLE_BIG_SYNC_LOST_EVT:
         case HCI_BLE_CIS_EST_EVT_V3:
         case HCI_BLE_CREATE_BIG_CPL_EVT_V2:
+        case HCI_BLE_CIS_UPDATE_EVT:
+        case HCI_BLE_UPDATE_CIG_PERIPHERAL_REQUEST_EVT:
           IsoManager::GetInstance()->HandleHciEvent(sub_code, p, ble_evt_len);
           break;
 

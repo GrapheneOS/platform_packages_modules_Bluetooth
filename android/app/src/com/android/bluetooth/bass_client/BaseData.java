@@ -31,6 +31,7 @@ record BaseData(Base base) {
     private static final int MIN_DATA_LENGTH = 14;
     private static final int MIN_SUBGROUP_DATA_LENGTH = 10;
     private static final int MIN_BIS_DATA_LENGTH = 2;
+    private static final int METADATA_LENGTH_FIELD_SIZE = 1;
 
     static class Base {
         int mPresentationDelay;
@@ -171,6 +172,14 @@ record BaseData(Base base) {
             offset += codecConfigurationLength;
 
             // Copy and validate metadata
+            if (serviceData.length - offset < METADATA_LENGTH_FIELD_SIZE) {
+                Log.w(
+                        TAG,
+                        "parseBaseData: Invalid remaining length for "
+                                + i
+                                + " subgroup metadata length");
+                return null;
+            }
             int metadataLength = (int) serviceData[offset++] & 0xFF;
             if (serviceData.length - offset < metadataLength) {
                 Log.w(

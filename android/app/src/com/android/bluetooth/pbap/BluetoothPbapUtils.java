@@ -35,7 +35,6 @@ import android.provider.ContactsContract.RawContactsEntity;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
-import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.vcard.VCardComposer;
 import com.android.vcard.VCardConfig;
@@ -176,10 +175,6 @@ class BluetoothPbapUtils {
     }
 
     static boolean shouldAttemptHighResPhoto(final Context ctx) {
-        if (!Flags.increaseContactImageResolution()) {
-            return false;
-        }
-
         ActivityManager am = ctx.getSystemService(ActivityManager.class);
         if (am != null && am.isLowRamDevice()) {
             return false;

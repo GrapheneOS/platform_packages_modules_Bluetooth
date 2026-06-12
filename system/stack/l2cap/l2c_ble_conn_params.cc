@@ -155,16 +155,37 @@ void L2CA_LockBleConnParamsForServiceDiscovery(const RawAddress& rem_bda, bool l
   if (lock == p_lcb->conn_update_blocked_by_service_discovery) {
     log::warn("{} service discovery already locked/unlocked conn params: {}", rem_bda, lock);
 
-    if (!lock && (p_lcb->conn_update_mask & L2C_BLE_AGGRESSIVE_INITIAL_PARAM)) {
-      p_lcb->conn_update_mask &= ~L2C_BLE_NOT_DEFAULT_PARAM;
-      p_lcb->conn_update_mask |= L2C_BLE_NEW_CONN_PARAM;
-      log::info("Service discovery is skipped. Relaxing connection parameters.");
+    bool has_pref_conn_params = false;
+    if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+      const BtmDevice* p_device = btm_find_dev(rem_bda);
+      if (p_device != nullptr) {
+        if (p_device->has_app_pref_conn_params ||
+            p_device->ppcp.min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
+          has_pref_conn_params = true;
+        }
+      }
+    }
+
+    if (!lock &&
+        ((p_lcb->conn_update_mask & L2C_BLE_AGGRESSIVE_INITIAL_PARAM) || has_pref_conn_params)) {
+      log::info(
+              "Service discovery is skipped. Checking if we need to change connection parameters.");
+      if (p_lcb->conn_update_mask & L2C_BLE_AGGRESSIVE_INITIAL_PARAM) {
+        p_lcb->conn_update_mask &= ~L2C_BLE_NOT_DEFAULT_PARAM;
+        p_lcb->conn_update_mask |= L2C_BLE_NEW_CONN_PARAM;
+      }
     } else {
       return;
     }
   }
 
   p_lcb->conn_update_blocked_by_service_discovery = lock;
+
+  if (com_android_bluetooth_flags_fix_ppcp_behavior() && !lock) {
+    log::info("Service discovery completed/skipped. Loading preferred connection parameters for {}",
+              rem_bda);
+    l2cble_use_preferred_conn_params(rem_bda);
+  }
 
   if (p_lcb->conn_update_blocked_by_profile_connection) {
     log::info("{} conn params stay locked because of audio setup", rem_bda);
@@ -177,6 +198,7 @@ void L2CA_LockBleConnParamsForServiceDiscovery(const RawAddress& rem_bda, bool l
   }
 
   log::info("{} Locking/unlocking conn params for service discovery: {}", rem_bda, lock);
+
   l2c_enable_update_ble_conn_params(p_lcb, !lock);
 }
 
@@ -561,7 +583,12 @@ void l2cble_use_preferred_conn_params(const RawAddress& bda) {
     p_lcb->latency = p_conn_params->peripheral_latency;
     p_lcb->conn_update_mask &= ~L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
     p_lcb->conn_update_mask |= L2C_BLE_NEW_CONN_PARAM;
-    l2cble_start_conn_update(p_lcb);
+
+    if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+      log::info("Preferred connection parameters are loaded. addr={}", bda);
+    } else {
+      l2cble_start_conn_update(p_lcb);
+    }
   }
 }
 

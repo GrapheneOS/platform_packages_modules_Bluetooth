@@ -38,12 +38,7 @@ protected:
   }
 
   void TearDown(State& st) override {
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(std::chrono::milliseconds(1000));
-    }
+    handler_->ClearAndWaitUntilStopped();
     handler_ = nullptr;
     thread_->Stop();
     thread_ = nullptr;

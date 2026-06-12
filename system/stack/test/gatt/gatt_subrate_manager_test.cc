@@ -29,8 +29,6 @@
 #include "stack/mock/mock_stack_sdp_legacy_api.h"
 #include "test/mock/mock_main_shim_entry.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 extern tGATT_CB gatt_cb;
 
 using ::testing::_;

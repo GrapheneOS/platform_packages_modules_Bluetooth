@@ -65,6 +65,7 @@
 #include "codec_manager.h"
 #include "common/le_conn_params.h"
 #include "common/time_util.h"
+#include "config_id_manager.h"
 #include "content_control_id_keeper.h"
 #include "devices.h"
 #include "gmap_client.h"
@@ -122,6 +123,7 @@ using bluetooth::hci::iso_manager::IsoClientHandle;
 using bluetooth::hci::iso_manager::IsoManagerCallbacks;
 using bluetooth::hci::iso_manager::kInvalidIsoClientHandle;
 using bluetooth::le_audio::CodecManager;
+using bluetooth::le_audio::ConfigIdManager;
 using bluetooth::le_audio::ConnectionState;
 using bluetooth::le_audio::ContentControlIdKeeper;
 using bluetooth::le_audio::DeviceConnectState;
@@ -7254,7 +7256,8 @@ const tBTA_GATTC_CBACK le_audio_gattc_callbacks = {
                 },
         .p_notif_cb =
                 [](tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
-                   uint16_t len, const uint8_t* value, bool is_notify, uint16_t cid) {
+                   uint16_t len, const uint8_t* value, bool is_notify, uint16_t cid,
+                   bool /*maybe_truncated*/) {
                   if (instance) {
                     instance->LeAudioCharValueHandle(conn_id, handle, len, value, true);
                     if (!is_notify) {
@@ -7606,6 +7609,7 @@ void LeAudioClient::Initialize(
 
   CodecManager::GetInstance()->Start(offloading_preference);
   ContentControlIdKeeper::GetInstance()->Start();
+  ConfigIdManager::GetInstance()->Start();
 
   callbacks_->OnInitialized();
 
@@ -7672,6 +7676,7 @@ void LeAudioClient::Cleanup(void) {
 
   CodecManager::GetInstance()->Stop();
   ContentControlIdKeeper::GetInstance()->Stop();
+  ConfigIdManager::GetInstance()->Stop();
   LeAudioGroupStateMachine::Cleanup();
   bluetooth::le_audio::AudioContextTypeManager::Cleanup();
 

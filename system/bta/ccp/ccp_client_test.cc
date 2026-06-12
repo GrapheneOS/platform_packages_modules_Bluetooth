@@ -266,7 +266,7 @@ TEST_F(CcpClientTest, notification_ccp_operation_result) {
   EXPECT_CALL(*mock_callbacks_, OnCallControlResult(kTestAddress, opcode, call_index, result));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCcpHandle, indication_value.size(),
-                             indication_value.data(), false, 0);
+                             indication_value.data(), false, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_call_state_multiple_calls) {
@@ -292,7 +292,7 @@ TEST_F(CcpClientTest, notification_call_state_multiple_calls) {
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
-                             call_state_value.data(), true, 0);
+                             call_state_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_call_state_empty) {
@@ -308,7 +308,7 @@ TEST_F(CcpClientTest, notification_call_state_empty) {
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
-                             call_state_value.data(), true, 0);
+                             call_state_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_call_state_invalid_state) {
@@ -333,7 +333,7 @@ TEST_F(CcpClientTest, notification_call_state_invalid_state) {
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
-                             call_state_value.data(), true, 0);
+                             call_state_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_call_state_invalid_flags) {
@@ -355,7 +355,7 @@ TEST_F(CcpClientTest, notification_call_state_invalid_flags) {
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
-                             call_state_value.data(), true, 0);
+                             call_state_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_call_state_malformed_data) {
@@ -380,7 +380,7 @@ TEST_F(CcpClientTest, notification_call_state_malformed_data) {
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
-                             call_state_value.data(), true, 0);
+                             call_state_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_bearer_list_current_calls_empty) {
@@ -396,7 +396,7 @@ TEST_F(CcpClientTest, notification_bearer_list_current_calls_empty) {
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kBearerListCurrentCallsHandle,
-                             empty_list_value.size(), empty_list_value.data(), true, 0);
+                             empty_list_value.size(), empty_list_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_bearer_provider_name) {
@@ -409,7 +409,8 @@ TEST_F(CcpClientTest, notification_bearer_provider_name) {
   std::string provider_name = "Test";
   std::vector<uint8_t> provider_name_value(provider_name.begin(), provider_name.end());
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kBearerProviderNameHandle,
-                             provider_name_value.size(), provider_name_value.data(), true, 0);
+                             provider_name_value.size(), provider_name_value.data(), true, 0,
+                             false);
 }
 
 TEST_F(CcpClientTest, notification_status_flags) {
@@ -422,7 +423,7 @@ TEST_F(CcpClientTest, notification_status_flags) {
   std::vector<uint8_t> status_flags_value = {0x03};
   EXPECT_CALL(*mock_callbacks_, OnStatusFlags(kTestAddress, 0x03));
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kStatusFlagsHandle,
-                             status_flags_value.size(), status_flags_value.data(), true, 0);
+                             status_flags_value.size(), status_flags_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_bearer_technology) {
@@ -435,7 +436,7 @@ TEST_F(CcpClientTest, notification_bearer_technology) {
   std::vector<uint8_t> tech_value = {0x01};
   EXPECT_CALL(*mock_callbacks_, OnBearerTechnology(kTestAddress, 0x01));
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kBearerTechnologyHandle, tech_value.size(),
-                             tech_value.data(), true, 0);
+                             tech_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_bearer_signal_strength) {
@@ -448,7 +449,7 @@ TEST_F(CcpClientTest, notification_bearer_signal_strength) {
   std::vector<uint8_t> strength_value = {100};
   EXPECT_CALL(*mock_callbacks_, OnBearerSignalStrength(kTestAddress, 100));
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kBearerSignalStrengthHandle,
-                             strength_value.size(), strength_value.data(), true, 0);
+                             strength_value.size(), strength_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_termination_reason) {
@@ -462,7 +463,7 @@ TEST_F(CcpClientTest, notification_termination_reason) {
   EXPECT_CALL(*mock_callbacks_,
               OnTerminationReason(kTestAddress, 1, TerminationReasonCode::REMOTE_ENDED_CALL));
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kTerminationReasonHandle,
-                             reason_value.size(), reason_value.data(), true, 0);
+                             reason_value.size(), reason_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_incoming_call) {
@@ -478,7 +479,7 @@ TEST_F(CcpClientTest, notification_incoming_call) {
   incoming_value.insert(incoming_value.end(), uri.begin(), uri.end());
   EXPECT_CALL(*mock_callbacks_, OnIncomingCall(kTestAddress, 2, uri));
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kIncomingCallHandle, incoming_value.size(),
-                             incoming_value.data(), true, 0);
+                             incoming_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_incoming_call_target) {
@@ -494,7 +495,7 @@ TEST_F(CcpClientTest, notification_incoming_call_target) {
   target_value.insert(target_value.end(), target_uri.begin(), target_uri.end());
   EXPECT_CALL(*mock_callbacks_, OnIncomingCallTarget(kTestAddress, 4, target_uri));
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kIncomingCallTargetBearerUriHandle,
-                             target_value.size(), target_value.data(), true, 0);
+                             target_value.size(), target_value.data(), true, 0, false);
 }
 
 TEST_F(CcpClientTest, notification_call_friendly_name) {
@@ -510,5 +511,5 @@ TEST_F(CcpClientTest, notification_call_friendly_name) {
   name_value.insert(name_value.end(), name.begin(), name.end());
   EXPECT_CALL(*mock_callbacks_, OnCallFriendlyName(kTestAddress, 3, name));
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallFriendlyNameHandle, name_value.size(),
-                             name_value.data(), true, 0);
+                             name_value.data(), true, 0, false);
 }

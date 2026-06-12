@@ -756,8 +756,7 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
     }
   }
 
-  if (com_android_bluetooth_flags_gatt_conn_settings() && p_data->p_cmpl &&
-      p_data->status == GATT_SUCCESS) {
+  if (p_data->p_cmpl && p_data->status == GATT_SUCCESS) {
     p_clcb->p_srcb->mtu = p_data->p_cmpl->mtu;
   }
   /* configure MTU complete, callback */
@@ -770,30 +769,26 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
 void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   if (p_clcb->p_q_cmd == NULL) {
     if (p_data->op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
-      if (!com_android_bluetooth_flags_gatt_conn_settings()) {
+      if (p_data->op_cmpl.status != GATT_SUCCESS) {
+        // MTU config failures, push it to only to the client which requested
+        // Most likely this is due to invalid value of MTU as input
+        // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
         bta_gattc_cfg_mtu_cmpl(p_clcb, &p_data->op_cmpl);
       } else {
-        if (p_data->op_cmpl.status != GATT_SUCCESS) {
-          // MTU config failures, push it to only to the client which requested
-          // Most likely this is due to invalid value of MTU as input
-          // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
-          bta_gattc_cfg_mtu_cmpl(p_clcb, &p_data->op_cmpl);
-        } else {
-          log::info("Push callbacks to clients which are not notified before");
-          for (auto& clcb : bta_gattc_cb.clcb_set) {
-            if (clcb.get()->in_use == false) {
-              continue;
-            }
-            if (clcb.get()->p_srcb != p_clcb->p_srcb) {
-              continue;
-            }
-            if (p_data->op_cmpl.p_cmpl && p_data->op_cmpl.p_cmpl->mtu != clcb.get()->reported_mtu) {
-              bta_gattc_cfg_mtu_cmpl(clcb.get(), &p_data->op_cmpl);
-              clcb.get()->reported_mtu = p_data->op_cmpl.p_cmpl->mtu;
-            } else {
-              log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
-                clcb.get()->p_rcb->app_id, clcb.get()->reported_mtu);
-            }
+        log::info("Push callbacks to clients which are not notified before");
+        for (auto& clcb : bta_gattc_cb.clcb_set) {
+          if (clcb.get()->in_use == false) {
+            continue;
+          }
+          if (clcb.get()->p_srcb != p_clcb->p_srcb) {
+            continue;
+          }
+          if (p_data->op_cmpl.p_cmpl && p_data->op_cmpl.p_cmpl->mtu != clcb.get()->reported_mtu) {
+            bta_gattc_cfg_mtu_cmpl(clcb.get(), &p_data->op_cmpl);
+            clcb.get()->reported_mtu = p_data->op_cmpl.p_cmpl->mtu;
+          } else {
+            log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
+              clcb.get()->p_rcb->app_id, clcb.get()->reported_mtu);
           }
         }
       }
@@ -1097,7 +1092,8 @@ static void bta_gattc_proc_other_indication(tBTA_GATTC_CLCB* p_clcb, uint8_t op,
   if (p_clcb->p_rcb->cback.p_notif_cb) {
     p_clcb->p_rcb->cback.p_notif_cb(p_clcb->bta_conn_id, p_clcb->bda, p_data->att_value.handle,
                                     p_data->att_value.len, p_data->att_value.value,
-                                    (op == GATTC_OPTYPE_INDICATION) ? false : true, p_data->cid);
+                                    (op == GATTC_OPTYPE_INDICATION) ? false : true, p_data->cid,
+                                    p_data->att_value.maybe_truncated);
   }
 }
 

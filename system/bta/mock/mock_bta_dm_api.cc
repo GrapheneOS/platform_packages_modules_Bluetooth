@@ -136,18 +136,6 @@ void BTA_DmClearEventFilter(void) {
   }
 }
 
-void BTA_DmClearEventMask(void) {
-  if (instance) {
-    instance->BTA_DmClearEventMask();
-  }
-}
-
-void BTA_DmClearFilterAcceptList(void) {
-  if (instance) {
-    instance->BTA_DmClearFilterAcceptList();
-  }
-}
-
 void BTA_DmConfirm(const RawAddress& bd_addr, bool accept) {
   if (instance) {
     instance->BTA_DmConfirm(bd_addr, accept);
@@ -171,12 +159,6 @@ bool BTA_DmGetConnectionState(const RawAddress& bd_addr) {
   return instance ? instance->BTA_DmGetConnectionState(bd_addr) : false;
 }
 
-void BTA_DmLeRand(bluetooth::hci::LeRandCallback cb) {
-  if (instance) {
-    instance->BTA_DmLeRand(std::move(cb));
-  }
-}
-
 void BTA_DmLocalOob(void) {
   if (instance) {
     instance->BTA_DmLocalOob();
@@ -193,12 +175,6 @@ tBTA_STATUS BTA_DmRemoveDevice(const RawAddress& bd_addr) {
   return instance ? instance->BTA_DmRemoveDevice(bd_addr) : BTA_SUCCESS;
 }
 
-void BTA_DmRestoreFilterAcceptList(std::vector<std::pair<RawAddress, uint8_t>> le_devices) {
-  if (instance) {
-    instance->BTA_DmRestoreFilterAcceptList(le_devices);
-  }
-}
-
 void BTA_DmSearch(tBTA_DM_SEARCH_CBACK* p_cback) {
   if (instance) {
     instance->BTA_DmSearch(p_cback);
@@ -208,12 +184,6 @@ void BTA_DmSearch(tBTA_DM_SEARCH_CBACK* p_cback) {
 void BTA_DmSearchCancel(void) {
   if (instance) {
     instance->BTA_DmSearchCancel();
-  }
-}
-
-void BTA_DmSetDefaultEventMaskExcept(uint64_t mask, uint64_t le_mask) {
-  if (instance) {
-    instance->BTA_DmSetDefaultEventMaskExcept(mask, le_mask);
   }
 }
 
@@ -227,18 +197,6 @@ void BTA_DmSetEncryption(const RawAddress& bd_addr, tBT_TRANSPORT transport,
                          tBTA_DM_ENCRYPT_CBACK* p_callback, tBTM_BLE_SEC_ACT sec_act) {
   if (instance) {
     instance->BTA_DmSetEncryption(bd_addr, transport, p_callback, sec_act);
-  }
-}
-
-void BTA_DmSetEventFilterConnectionSetupAllDevices() {
-  if (instance) {
-    instance->BTA_DmSetEventFilterConnectionSetupAllDevices();
-  }
-}
-
-void BTA_DmSetEventFilterInquiryResultAllDevices() {
-  if (instance) {
-    instance->BTA_DmSetEventFilterInquiryResultAllDevices();
   }
 }
 

@@ -115,15 +115,11 @@ flag {
 }
 
 flag {
-    name: "test_flag_declaration_with_b_forward_slash"
+    name: "fix_scan_order_on_resume"
     namespace: "bluetooth"
-    description: "API change to remove exception from ScanFilter.Builder"
-    bug: "521681469"
-}
-
-flag {
-    name: "test_flag_declaration_with_b_no_forward_slash"
-    namespace: "bluetooth"
-    description: "API change to remove exception from ScanFilter.Builder"
-    bug: "521681925"
+    description: "Forward the SCREEN_ON event to AdapterSuspend first then ScanController"
+    bug: "521737651"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }

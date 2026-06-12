@@ -131,19 +131,14 @@ static void gatt_le_connect_cback(uint16_t /* chan */, const RawAddress& bd_addr
    * is pushed to application layers so that MTU exchange
    * is the very first GATT exchange
    */
-  if (com_android_bluetooth_flags_gatt_conn_settings()) {
-    p_tcb->payload_size = GATT_DEF_BLE_MTU_SIZE;
-    // Set the default based on the APP's preference
-    GATTC_SetDefaultMtu(p_tcb->peer_bda);
-  }
+  p_tcb->payload_size = GATT_DEF_BLE_MTU_SIZE;
+  // Set the default based on the APP's preference
+  GATTC_SetDefaultMtu(p_tcb->peer_bda);
 
   /* this is incoming connection or background connection callback */
   if (gatt_get_ch_state(p_tcb) == GATT_CH_CONN) {
     /* send callback */
     gatt_set_ch_state(p_tcb, GATT_CH_OPEN);
-    if (!com_android_bluetooth_flags_gatt_conn_settings()) {
-      p_tcb->payload_size = GATT_DEF_BLE_MTU_SIZE;
-    }
 
     // Update connection state
     gatt_send_conn_cback(p_tcb);

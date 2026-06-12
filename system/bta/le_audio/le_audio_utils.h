@@ -22,11 +22,13 @@
 #include <hardware/audio.h>
 #endif
 
+#include <bluetooth/log.h>
 #include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 #include <hardware/bt_le_audio.h>
 
 #include <bitset>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -78,6 +80,33 @@ types::AudioContexts GetAudioContextsFromSourceMetadata(
         const std::vector<struct playback_track_metadata_v7>& source_metadata);
 size_t GetConfigurationHash(const bluetooth::le_audio::types::AudioSetConfiguration& conf);
 types::DataPathConfiguration GetDefaultDataPathConfiguration(bool offload_enabled);
+
+template <typename T>
+inline void hash_combine(std::size_t& seed, const T& v) {
+  std::hash<T> hasher;
+  seed ^= hasher(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+}
+
+inline size_t GetTransportLatencyGroupHash(
+        const bluetooth::le_audio::types::AudioSetConfiguration& conf, uint8_t framing) {
+  auto target_latency = conf.getTargetLatency();
+  auto sdu_interval = conf.getSduInterval();
+
+  size_t seed = 0;
+  hash_combine(seed, target_latency.sink);
+  hash_combine(seed, target_latency.source);
+  hash_combine(seed, sdu_interval.sink);
+  hash_combine(seed, sdu_interval.source);
+  hash_combine(seed, conf.packing);
+  hash_combine(seed, framing);
+
+  log::debug(
+          "{}, hash: {:#x}, target_latency.sink: {}, target_latency.source: {}, sdu_interval.sink: "
+          "{}, sdu_interval.source: {}, packing: {}, framing: {}",
+          conf.name, seed, target_latency.sink, target_latency.source, sdu_interval.sink,
+          sdu_interval.source, conf.packing, framing);
+  return seed;
+}
 
 inline uint8_t GetTargetLatencyForAudioContext(types::LeAudioContextType ctx) {
   switch (ctx) {

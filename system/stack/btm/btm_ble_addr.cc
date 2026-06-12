@@ -97,7 +97,7 @@ static bool rpa_matches_irk(const RawAddress& rpa, const Octet16& irk) {
  *  Returns true is resolvable; false otherwise.
  */
 bool btm_ble_addr_resolvable(const RawAddress& rpa, BtmDevice* p_device) {
-  if (p_device->ble.AddressType() == BLE_ADDR_PUBLIC || !rpa.IsRpa()) {
+  if (!rpa.IsRpa()) {
     return false;
   }
 

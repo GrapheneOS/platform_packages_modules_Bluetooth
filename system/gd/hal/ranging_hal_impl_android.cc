@@ -226,7 +226,7 @@ static void get_step_mode_data(
 static std::vector<StepData> get_group_step_data(
         const std::vector<StepSpecificData>& step_specific_data_list, hci::CsRole cs_role) {
   std::vector<StepData> group_step_data;
-  for (auto step_specific_data : step_specific_data_list) {
+  for (const auto& step_specific_data : step_specific_data_list) {
     StepData step_data{
             .stepChannel = static_cast<int8_t>(step_specific_data.step_channel_),
             .stepMode = static_cast<ModeType>(step_specific_data.mode_type_),
@@ -240,7 +240,7 @@ static std::vector<StepData> get_group_step_data(
 static std::vector<SubeventResultData> get_subevent_result_data(
         const std::vector<std::shared_ptr<SubeventResult>>& subevent_results, hci::CsRole cs_role) {
   std::vector<SubeventResultData> hal_subevents;
-  for (auto subevent_result : subevent_results) {
+  for (const auto& subevent_result : subevent_results) {
     SubeventResultData aidl_subevent_result{
             .startAclConnEventCounter = subevent_result->start_acl_conn_event_counter_,
             .frequencyCompensation = ConvertToSigned<kInitiatorMeasuredOffsetBits>(

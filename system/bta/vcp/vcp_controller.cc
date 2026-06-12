@@ -1749,7 +1749,8 @@ const tBTA_GATTC_CBACK vcp_callbacks = {
                 },
         .p_notif_cb =
                 [](tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
-                   uint16_t len, const uint8_t* value, bool is_notify, uint16_t /*cid*/) {
+                   uint16_t len, const uint8_t* value, bool is_notify, uint16_t /*cid*/,
+                   bool /*maybe_truncated*/) {
                   if (instance) {
                     if (!is_notify || len > GATT_MAX_ATTR_LEN) {
                       bluetooth::log::error("rejected p_notif_cb is_notify={}, len={}", is_notify,

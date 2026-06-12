@@ -1655,7 +1655,8 @@ static void bta_hh_le_srvc_search_cmpl(tCONN_ID conn_id, tGATT_STATUS status) {
  ******************************************************************************/
 static void bta_hh_le_input_rpt_notify(tCONN_ID conn_id, const RawAddress& /*remote_bda*/,
                                        uint16_t handle, uint16_t len, const uint8_t* value,
-                                       bool /*is_notify*/, uint16_t /*cid*/) {
+                                       bool /*is_notify*/, uint16_t /*cid*/,
+                                       bool /*maybe_truncated*/) {
   tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_conn_id(conn_id);
   uint8_t* p_buf;
   tBTA_HH_LE_RPT* p_rpt;
@@ -2161,10 +2162,6 @@ uint8_t bta_hh_le_add_device(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_MAINT_DEV* p_de
                             &p_dev_info->dscp_info.descriptor, p_dev_info->sub_class,
                             p_dev_info->dscp_info.ssr_max_latency,
                             p_dev_info->dscp_info.ssr_min_tout, p_dev_info->app_id);
-
-  if (!com_android_bluetooth_flags_hogp_cancel_gatt_if_policy_forbidden()) {
-    bta_hh_le_add_dev_bg_conn(p_cb);
-  }
 
   return p_cb->hid_handle;
 }

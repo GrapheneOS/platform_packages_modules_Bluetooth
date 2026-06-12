@@ -1177,7 +1177,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
           std::vector<std::unique_ptr<packet::RawBuilder>> fragments;
           packet::FragmentingInserter it(kLeMaximumFragmentLength,
                                          std::back_insert_iterator(fragments));
-          for (auto gap_data : data) {
+          for (const auto& gap_data : data) {
             gap_data.Serialize(it);
           }
           it.finalize();
@@ -1357,7 +1357,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       std::vector<std::unique_ptr<packet::RawBuilder>> fragments;
       packet::FragmentingInserter it(kLeMaximumPeriodicDataFragmentLength,
                                      std::back_insert_iterator(fragments));
-      for (auto gap_data : data) {
+      for (const auto& gap_data : data) {
         gap_data.Serialize(it);
       }
       it.finalize();
@@ -1584,7 +1584,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     if (advertising_callbacks_ == nullptr) {
       return;
     }
-    for (EnabledSet enabled_set : enabled_sets) {
+    for (const EnabledSet& enabled_set : enabled_sets) {
       uint8_t id = enabled_set.advertising_handle_;
       if (id == kInvalidHandle) {
         continue;
@@ -1638,7 +1638,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       return;
     }
 
-    for (EnabledSet enabled_set : enabled_sets) {
+    for (const EnabledSet& enabled_set : enabled_sets) {
       uint8_t id = enabled_set.advertising_handle_;
       if (id == kInvalidHandle) {
         continue;

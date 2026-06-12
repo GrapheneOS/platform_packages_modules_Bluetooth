@@ -93,7 +93,8 @@ struct tBTA_GATTC_CBACK {
   void (*p_search_cmpl_cb)(tCONN_ID conn_id, tGATT_STATUS status){nullptr};
   void (*p_srvc_disc_done_cb)(const RawAddress& remote_bda){nullptr};
   void (*p_notif_cb)(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
-                     const uint8_t* value, bool is_notify, uint16_t cid){nullptr};
+                     const uint8_t* value, bool is_notify, uint16_t cid,
+                     bool maybe_truncated){nullptr};
   void (*p_exec_cb)(tCONN_ID conn_id, tGATT_STATUS status){nullptr};
   void (*p_srvc_chg_cb)(const RawAddress& remote_bda, tCONN_ID conn_id){nullptr};
   bluetooth::stack::tGATT_ENC_CMPL_CB* p_enc_cmpl_cb{nullptr};

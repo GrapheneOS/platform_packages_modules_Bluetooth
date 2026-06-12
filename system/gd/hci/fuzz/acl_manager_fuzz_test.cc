@@ -118,12 +118,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
 
   fuzzHci.reset();
 
-  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-    client_handler_.ClearAndWaitUntilStopped();
-  } else {
-    client_handler_.Clear();
-    client_handler_.WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-  }
+  client_handler_.ClearAndWaitUntilStopped();
 
   thread_->GetReactor()->WaitForIdle(std::chrono::milliseconds(100));
 

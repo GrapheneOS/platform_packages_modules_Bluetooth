@@ -33,8 +33,6 @@
 #include "bta_api_data_types.h"
 #include "stack/btm/neighbor_inquiry.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using namespace bluetooth;
 
 using ::testing::_;

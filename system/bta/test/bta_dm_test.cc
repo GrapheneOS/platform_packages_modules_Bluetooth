@@ -48,8 +48,6 @@
 #include "test/common/sync_main_handler.h"
 #include "test/mock/mock_main_shim_entry.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 using ::testing::NiceMock;
 
 using namespace std::chrono_literals;

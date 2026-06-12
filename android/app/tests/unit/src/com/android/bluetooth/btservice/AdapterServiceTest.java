@@ -262,9 +262,7 @@ public class AdapterServiceTest {
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
-        return FlagsWrapper.progressionOf(
-                Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON,
-                Flags.FLAG_ADAPTER_DISPATCH_BREDR_STARTED);
+        return FlagsWrapper.progressionOf(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON);
     }
 
     public AdapterServiceTest(FlagsWrapper flags) {
@@ -485,7 +483,9 @@ public class AdapterServiceTest {
         mAdapter.bleOnToOn(false);
         syncHandler(AdapterState.USER_TURN_ON);
 
-        if (!onlyGatt) {
+        if (onlyGatt) {
+            syncHandler(AdapterState.BREDR_STARTED);
+        } else {
             List<ProfileService> services = listOfMockServices();
             // Start Mock (if Flags.onlyStartScanDuringBleOn GATT), PBAP, and PAN services
             assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(services.size());
@@ -500,9 +500,6 @@ public class AdapterServiceTest {
                 mAdapter.onProfileServiceStateChanged(service, State.ON);
                 syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
             }
-        }
-        if (!Flags.adapterDispatchBredrStarted()) {
-            syncHandler(AdapterState.BREDR_STARTED);
         }
         verifyStateChange(State.TURNING_ON, State.ON);
 
@@ -753,9 +750,6 @@ public class AdapterServiceTest {
             syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         }
 
-        if (!Flags.adapterDispatchBredrStarted()) {
-            syncHandler(AdapterState.BREDR_STARTED);
-        }
         verifyStateChange(State.TURNING_ON, State.ON);
 
         assertThat(mAdapter.getState()).isEqualTo(State.ON);
@@ -831,7 +825,6 @@ public class AdapterServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ADAPTER_DISPATCH_BREDR_STARTED)
     public void profileStarted_afterTimeout_ShortcutsTimeout() {
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
         offToBleOn();

@@ -307,16 +307,10 @@ uint8_t bta_dm_get_av_count(void);
 BtaDmLink* bta_dm_find_link(const RawAddress& peer_addr);
 
 void bta_dm_clear_event_filter(void);
-void bta_dm_clear_event_mask(void);
-void bta_dm_clear_filter_accept_list(void);
 void bta_dm_disconnect_all_acls(void);
 void bta_dm_le_rand(bluetooth::hci::LeRandCallback cb);
-void bta_dm_set_event_filter_connection_setup_all_devices();
 void bta_dm_allow_wake_by_hid(std::vector<RawAddress> classic_hid_devices,
                               std::vector<std::pair<RawAddress, uint8_t>> le_hid_devices);
-void bta_dm_restore_filter_accept_list(std::vector<std::pair<RawAddress, uint8_t>> le_devices);
-void bta_dm_set_default_event_mask_except(uint64_t mask, uint64_t le_mask);
-void bta_dm_set_event_filter_inquiry_result_all_devices();
 void bta_dm_set_suspend_state(bool suspend);
 
 void bta_dm_ble_reset_id(void);

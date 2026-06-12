@@ -2975,29 +2975,59 @@ void l2cu_process_fixed_chnl_resp(tL2C_LCB* p_lcb) {
  *
  ******************************************************************************/
 void l2cu_process_fixed_disc_cback(tL2C_LCB* p_lcb) {
-  /* Select peer channels mask to use depending on transport */
-  uint8_t peer_channel_mask = p_lcb->peer_chnl_mask[0];
+  if (com_android_bluetooth_flags_l2cap_fixed_channel_ubsan_fix()) {
+    /* Select peer channels mask to use depending on transport */
+    uint8_t peer_chnl_mask[L2CAP_FIXED_CHNL_ARRAY_SIZE];
+    std::copy_n(p_lcb->peer_chnl_mask, L2CAP_FIXED_CHNL_ARRAY_SIZE, peer_chnl_mask);
 
-  // For LE, reset the stored peer channel mask
-  if (p_lcb->transport == BT_TRANSPORT_LE) {
-    p_lcb->peer_chnl_mask[0] = 0;
-  }
+    // For LE, reset the stored peer channel mask
+    if (p_lcb->transport == BT_TRANSPORT_LE) {
+      std::fill_n(p_lcb->peer_chnl_mask, L2CAP_FIXED_CHNL_ARRAY_SIZE, 0);
+    }
 
-  for (int xx = 0; xx < L2CAP_NUM_FIXED_CHNLS; xx++) {
-    if (p_lcb->p_fixed_ccbs[xx]) {
-      if (p_lcb->p_fixed_ccbs[xx] != p_lcb->p_pending_ccb) {
-        tL2C_CCB* p_l2c_chnl_ctrl_block;
-        p_l2c_chnl_ctrl_block = p_lcb->p_fixed_ccbs[xx];
-        p_lcb->p_fixed_ccbs[xx] = NULL;
-        l2cu_release_ccb(p_l2c_chnl_ctrl_block);
+    for (int xx = 0; xx < L2CAP_NUM_FIXED_CHNLS; xx++) {
+      uint16_t channel_id = xx + L2CAP_FIRST_FIXED_CHNL;
+      if (p_lcb->p_fixed_ccbs[xx]) {
+        if (p_lcb->p_fixed_ccbs[xx] != p_lcb->p_pending_ccb) {
+          tL2C_CCB* p_l2c_chnl_ctrl_block;
+          p_l2c_chnl_ctrl_block = p_lcb->p_fixed_ccbs[xx];
+          p_lcb->p_fixed_ccbs[xx] = NULL;
+          l2cu_release_ccb(p_l2c_chnl_ctrl_block);
+          (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(channel_id, p_lcb->remote_bd_addr, false,
+                                                   p_lcb->DisconnectReason(), p_lcb->transport);
+        }
+      } else if ((peer_chnl_mask[channel_id / 8] & (1 << (channel_id % 8))) &&
+                 (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != NULL)) {
+        (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(channel_id, p_lcb->remote_bd_addr, false,
+                                                 p_lcb->DisconnectReason(), p_lcb->transport);
+      }
+    }
+  } else {
+    /* Select peer channels mask to use depending on transport */
+    uint8_t peer_channel_mask = p_lcb->peer_chnl_mask[0];
+
+    // For LE, reset the stored peer channel mask
+    if (p_lcb->transport == BT_TRANSPORT_LE) {
+      p_lcb->peer_chnl_mask[0] = 0;
+    }
+
+    for (int xx = 0; xx < L2CAP_NUM_FIXED_CHNLS; xx++) {
+      if (p_lcb->p_fixed_ccbs[xx]) {
+        if (p_lcb->p_fixed_ccbs[xx] != p_lcb->p_pending_ccb) {
+          tL2C_CCB* p_l2c_chnl_ctrl_block;
+          p_l2c_chnl_ctrl_block = p_lcb->p_fixed_ccbs[xx];
+          p_lcb->p_fixed_ccbs[xx] = NULL;
+          l2cu_release_ccb(p_l2c_chnl_ctrl_block);
+          (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(xx + L2CAP_FIRST_FIXED_CHNL,
+                                                   p_lcb->remote_bd_addr, false,
+                                                   p_lcb->DisconnectReason(), p_lcb->transport);
+        }
+      } else if ((peer_channel_mask & (1 << (xx + L2CAP_FIRST_FIXED_CHNL))) &&
+                 (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != NULL)) {
         (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(xx + L2CAP_FIRST_FIXED_CHNL, p_lcb->remote_bd_addr,
                                                  false, p_lcb->DisconnectReason(),
                                                  p_lcb->transport);
       }
-    } else if ((peer_channel_mask & (1 << (xx + L2CAP_FIRST_FIXED_CHNL))) &&
-               (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != NULL)) {
-      (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(xx + L2CAP_FIRST_FIXED_CHNL, p_lcb->remote_bd_addr,
-                                               false, p_lcb->DisconnectReason(), p_lcb->transport);
     }
   }
 }

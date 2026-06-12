@@ -74,7 +74,7 @@ TEST(GetElementAttributesRequestPacketTest, invalidTest) {
 
 TEST(GetElementAttributesResponseBuilderTest, builderLengthTest) {
   // Attributes have a size of 8 + string length
-  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 2);
+  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   ASSERT_EQ(builder->size(), 11u);
   builder->AddAttributeEntry(Attribute::TITLE, "test");
   ASSERT_EQ(builder->size(), 23u);
@@ -83,7 +83,7 @@ TEST(GetElementAttributesResponseBuilderTest, builderLengthTest) {
 }
 
 TEST(GetElementAttributesResponseBuilderTest, builderTest) {
-  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 7);
+  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   builder->AddAttributeEntry(Attribute::TITLE, "Test Song");
   builder->AddAttributeEntry(Attribute::ARTIST_NAME, "Test Artist");
   builder->AddAttributeEntry(Attribute::ALBUM_NAME, "Test Album");
@@ -106,7 +106,7 @@ TEST(GetElementAttributesResponseBuilderTest, truncateBuilderTest) {
   truncated_size += attribute.size();  // Attribute size
 
   auto truncated_builder =
-          GetElementAttributesResponseBuilder::MakeBuilder(truncated_size, PacketType::SINGLE, 1);
+          GetElementAttributesResponseBuilder::MakeBuilder(truncated_size, PacketType::SINGLE);
   ASSERT_TRUE(truncated_builder->AddAttributeEntry(Attribute::TITLE, "1234"));
   ASSERT_EQ(truncated_builder->size(), truncated_size);
 
@@ -115,7 +115,7 @@ TEST(GetElementAttributesResponseBuilderTest, truncateBuilderTest) {
   auto truncated_packet = TestGetElemAttrReqPacket::Make();
   truncated_builder->Serialize(truncated_packet);
 
-  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 1);
+  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE);
   builder->AddAttributeEntry(attribute);
   auto test_packet = TestGetElemAttrReqPacket::Make();
   builder->Serialize(test_packet);

@@ -43,7 +43,6 @@
 #include "bta/include/bta_gatt_api.h"
 #include "bta/include/bta_ras_api.h"
 #include "com_android_bluetooth.h"
-#include "com_android_bluetooth_flags.h"
 #include "hardware/ble_advertiser.h"
 #include "hardware/bluetooth.h"
 #include "hardware/bt_common_types.h"
@@ -1954,15 +1953,10 @@ static jint subrateRequestNative(JNIEnv* env, jobject /* object */, jint /* appI
     return 1;  // BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
   }
 
-  if (com_android_bluetooth_flags_gatt_return_unsupported_when_not_support_subrating()) {
-    BtStatus status = sGattIf->le_connection->subrate_request(
-            str2addr(env, address), subrate_min, subrate_max, max_latency, cont_num, timeout);
-    if (status.code() == UNSUPPORTED) {
-      return 11;  // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
-    }
-  } else {
-    sGattIf->le_connection->subrate_request(str2addr(env, address), subrate_min, subrate_max,
-                                            max_latency, cont_num, timeout);
+  BtStatus status = sGattIf->le_connection->subrate_request(
+          str2addr(env, address), subrate_min, subrate_max, max_latency, cont_num, timeout);
+  if (status.code() == UNSUPPORTED) {
+    return 11;  // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
   }
   return 0;  // BluetoothStatusCodes.SUCCESS
 }
@@ -1973,14 +1967,10 @@ static jint subrateModeRequestNative(JNIEnv* env, jobject /* object */, jint app
     return 1;  // BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
   }
 
-  if (com_android_bluetooth_flags_gatt_return_unsupported_when_not_support_subrating()) {
-    BtStatus status = sGattIf->le_connection->subrate_mode_request(appId, str2addr(env, address),
-                                                                   subrate_mode);
-    if (status.code() == UNSUPPORTED) {
-      return 11;  // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
-    }
-  } else {
-    sGattIf->le_connection->subrate_mode_request(appId, str2addr(env, address), subrate_mode);
+  BtStatus status = sGattIf->le_connection->subrate_mode_request(appId, str2addr(env, address),
+                                                                 subrate_mode);
+  if (status.code() == UNSUPPORTED) {
+    return 11;  // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
   }
   return 0;  // BluetoothStatusCodes.SUCCESS
 }

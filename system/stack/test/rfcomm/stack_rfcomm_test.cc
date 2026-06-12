@@ -31,8 +31,6 @@
 #include "stack/test/rfcomm/stack_rfcomm_test_utils.h"
 #include "test/mock/mock_main_shim_entry.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 #define UUID_SERIAL_PORT 0x1101
 #define UUID_AG_HANDSFREE 0x111F
 

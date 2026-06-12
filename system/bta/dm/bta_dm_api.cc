@@ -235,48 +235,6 @@ void BTA_DmClearEventFilter(void) {
 
 /*******************************************************************************
  *
- * Function         BTA_DmClearEventMask
- *
- * Description      This function clears the event mask
- *
- * Returns          void
- *
- ******************************************************************************/
-void BTA_DmClearEventMask(void) {
-  log::verbose("");
-  do_in_main_thread(base::BindOnce(bta_dm_clear_event_mask));
-}
-
-/*******************************************************************************
- *
- * Function         BTA_DmClearEventMask
- *
- * Description      This function clears the filter accept list
- *
- * Returns          void
- *
- ******************************************************************************/
-void BTA_DmClearFilterAcceptList(void) {
-  log::verbose("");
-  do_in_main_thread(base::BindOnce(bta_dm_clear_filter_accept_list));
-}
-
-/*******************************************************************************
- *
- * Function         BTA_DmLeRand
- *
- * Description      This function clears the event filter
- *
- * Returns          cb: callback to receive the resulting random number
- *
- ******************************************************************************/
-void BTA_DmLeRand(bluetooth::hci::LeRandCallback cb) {
-  log::verbose("");
-  do_in_main_thread(base::BindOnce(bta_dm_le_rand, std::move(cb)));
-}
-
-/*******************************************************************************
- *
  * Function         BTA_DmDisconnectAllAcls
  *
  * Description      This function will disconnect all LE and Classic ACLs.
@@ -289,31 +247,11 @@ void BTA_DmDisconnectAllAcls() {
   do_in_main_thread(base::BindOnce(bta_dm_disconnect_all_acls));
 }
 
-void BTA_DmSetEventFilterConnectionSetupAllDevices() {
-  log::verbose("");
-  do_in_main_thread(base::BindOnce(bta_dm_set_event_filter_connection_setup_all_devices));
-}
-
 void BTA_DmAllowWakeByHid(std::vector<RawAddress> classic_hid_devices,
                           std::vector<std::pair<RawAddress, uint8_t>> le_hid_devices) {
   log::verbose("");
   do_in_main_thread(base::BindOnce(bta_dm_allow_wake_by_hid, std::move(classic_hid_devices),
                                    std::move(le_hid_devices)));
-}
-
-void BTA_DmRestoreFilterAcceptList(std::vector<std::pair<RawAddress, uint8_t>> le_devices) {
-  log::verbose("");
-  do_in_main_thread(base::BindOnce(bta_dm_restore_filter_accept_list, std::move(le_devices)));
-}
-
-void BTA_DmSetDefaultEventMaskExcept(uint64_t mask, uint64_t le_mask) {
-  log::verbose("mask = {}, le_mask = {} ", mask, le_mask);
-  do_in_main_thread(base::BindOnce(bta_dm_set_default_event_mask_except, mask, le_mask));
-}
-
-void BTA_DmSetEventFilterInquiryResultAllDevices() {
-  log::verbose("");
-  do_in_main_thread(base::BindOnce(bta_dm_set_event_filter_inquiry_result_all_devices));
 }
 
 void BTA_DmSetSuspendState(bool suspend) {

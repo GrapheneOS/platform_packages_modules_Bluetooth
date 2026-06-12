@@ -18,15 +18,12 @@ package android.bluetooth;
 
 import static android.bluetooth.BluetoothDevice.Transport;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
 import android.os.Parcel;
 import android.os.Parcelable;
-
-import com.android.bluetooth.flags.Flags;
 
 /**
  * Defines parameters for creating BluetoothGatt connection.
@@ -38,7 +35,6 @@ import com.android.bluetooth.flags.Flags;
  *
  * @see BluetoothDevice#connectGatt
  */
-@FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
 public final class BluetoothGattConnectionSettings {
     /** Internal representation of the BluetoothGattConnectionSettings parameters. */
     private final InnerParcel mParcel;

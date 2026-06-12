@@ -52,7 +52,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -684,9 +683,6 @@ class HidHostTest {
      * Expectation: HID profile should connect successful after repairing.
      */
     @SuppressLint("MissingPermission")
-    @RequiresFlagsEnabled(
-        "com.android.bluetooth.flags.reset_state_when_removing_non_connected_hid_device"
-    )
     @Test
     fun hidRemoveBondWhenConnectionPendingTest(@TestParameter repair: Boolean) {
         assertThat(device.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS)

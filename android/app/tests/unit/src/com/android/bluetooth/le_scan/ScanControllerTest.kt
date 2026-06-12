@@ -474,11 +474,6 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 )
         }
 
-        // TODO(b/469914545): Remove this comment when cleaning up the flag.
-        // For the flag Flags.useAddressTypeFromBatchScanResult(),
-        // When it is false, the address type is ignored, and the address type is not checked.
-        // When it is true, the address type is converted, and the converted type should match.
-        // In both cases, the test should pass.
         adapterService.mockGetRemoteDevice(
             getTestDevice("02:00:00:00:00:00", expectedConvertedAddressType)
         )

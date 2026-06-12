@@ -37,8 +37,6 @@
 #include "os/thread.h"
 #include "packet/raw_builder.h"
 
-#define TEST_BT com::android::bluetooth::flags
-
 namespace bluetooth {
 namespace hci {
 namespace {
@@ -166,12 +164,7 @@ protected:
 
     client_handler_->Synchronize(std::chrono::milliseconds(20));
 
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      client_handler_->ClearAndWaitUntilStopped();
-    } else {
-      client_handler_->Clear();
-      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
-    }
+    client_handler_->ClearAndWaitUntilStopped();
 
     test_hci_layer_.reset();
 

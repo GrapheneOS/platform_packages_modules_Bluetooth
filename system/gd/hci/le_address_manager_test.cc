@@ -132,12 +132,7 @@ public:
     sync_handler(handler_);
     delete le_address_manager_;
     hci_layer_.reset();
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(2s);
-    }
+    handler_->ClearAndWaitUntilStopped();
     delete handler_;
     delete thread_;
   }
@@ -401,12 +396,7 @@ public:
     sync_handler(handler_);
     delete le_address_manager_;
     hci_layer_.reset();
-    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
-      handler_->ClearAndWaitUntilStopped();
-    } else {
-      handler_->Clear();
-      handler_->WaitUntilStopped(2s);
-    }
+    handler_->ClearAndWaitUntilStopped();
     delete handler_;
     delete thread_;
   }

@@ -651,19 +651,27 @@ static BT_HDR* smp_build_pairing_fail(uint8_t /* cmd_code */, tSMP_CB* p_cb) {
  *
  ******************************************************************************/
 static BT_HDR* smp_build_security_request(uint8_t /* cmd_code */, tSMP_CB* p_cb) {
-  uint8_t* p;
   BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + 2 + L2CAP_MIN_OFFSET);
+  uint8_t* p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
+  tSMP_AUTH_REQ auth_req = p_cb->loc_auth_req;
 
-  log::verbose("addr:{}", p_cb->pairing_bda);
+  if (com_android_bluetooth_flags_separate_smp_encryption_request() &&
+      (p_cb->flags & SMP_PAIR_FLAGS_ENCRYPTION_REQUEST)) {
+    // SMP Security Request for encrypting the link should not request MITM protection as that may
+    // be interpreted as a re-pairing request if the peer device was bonded with unauthenticated
+    // pairing
+    log::debug("Clearing MITM bit from auth_req:0x{:x} from BTM, addr:{}", auth_req,
+               p_cb->pairing_bda);
+    auth_req &= ~SMP_AUTH_YN_BIT;
+  }
 
-  p = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
   UINT8_TO_STREAM(p, SMP_OPCODE_SEC_REQ);
-  UINT8_TO_STREAM(p, p_cb->loc_auth_req);
+  UINT8_TO_STREAM(p, auth_req);
 
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_buf->len = SMP_SECURITY_REQUEST_SIZE;
 
-  log::verbose("opcode={} auth_req=0x{:x}", SMP_OPCODE_SEC_REQ, p_cb->loc_auth_req);
+  log::verbose("addr:{} auth_req=0x{:x}", p_cb->pairing_bda, auth_req);
 
   return p_buf;
 }

@@ -59,7 +59,8 @@ static void bta_gattc_search_cmpl_cb(tCONN_ID conn_id, tGATT_STATUS status) {
 }
 
 static void bta_gattc_notif_cb(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle,
-                               uint16_t len, const uint8_t* value, bool is_notify, uint16_t cid) {
+                               uint16_t len, const uint8_t* value, bool is_notify, uint16_t cid,
+                               bool /* maybe_truncated */) {
   bta_gattc_sys_on_notification(conn_id, remote_bda.ToUint64(), handle, len, value, is_notify, cid);
 }
 

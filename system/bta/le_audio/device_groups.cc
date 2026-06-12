@@ -72,6 +72,9 @@ using types::CisType;
 using types::DataPathState;
 using types::LeAudioContextType;
 
+static bool is_ipu_enabled_cached = false;
+static bool ipu_enabled_value = false;
+
 /* LeAudioDeviceGroup Class methods implementation */
 void LeAudioDeviceGroup::AddNode(const std::shared_ptr<LeAudioDevice>& leAudioDevice) {
   leAudioDevice->group_id_ = group_id_;
@@ -94,6 +97,23 @@ void LeAudioDeviceGroup::RemoveNode(const std::shared_ptr<LeAudioDevice>& leAudi
                          [&leAudioDevice](auto& d) { return d.lock() == leAudioDevice; }),
           leAudioDevices_.end());
   MetricsCollector::Get()->OnGroupSizeUpdate(group_id_, leAudioDevices_.size());
+}
+
+bool LeAudioDeviceGroup::IsIsoParameterUpdateSupported() const {
+  if (!IsIpuEnabled()) {
+    return false;
+  }
+  bool is_supported = false;
+  for (const auto& weak_dev : leAudioDevices_) {
+    auto dev = weak_dev.lock();
+    if (dev && dev->GetConnectionState() == DeviceConnectState::CONNECTED) {
+      if (!dev->IsIsoParameterUpdateSupported()) {
+        return false;
+      }
+      is_supported = true;
+    }
+  }
+  return is_supported;
 }
 
 bool LeAudioDeviceGroup::IsEmpty(void) const { return leAudioDevices_.size() == 0; }
@@ -209,7 +229,7 @@ void LeAudioDeviceGroup::Cleanup(void) {
 
     /* Take care of the non-bidirectional CISes */
     if (!source_stream_locations.empty()) {
-      for (auto info : source_stream_locations) {
+      for (const auto& info : source_stream_locations) {
         bluetooth::hci::IsoManager::GetInstance()->DisconnectCis(info.stream_handle,
                                                                  HCI_ERR_PEER_USER);
       }
@@ -254,7 +274,7 @@ bool LeAudioDeviceGroup::Activate(LeAudioContextType context_type,
     directions_allowed_to_activate = current_config->getDirections();
   }
 
-  for (auto leAudioDevice : leAudioDevices_) {
+  for (const auto& leAudioDevice : leAudioDevices_) {
     if (leAudioDevice.expired()) {
       continue;
     }
@@ -3192,5 +3212,20 @@ std::vector<int> LeAudioDeviceGroups::GetGroupsIds(void) const {
 
   return result;
 }
+
+bool LeAudioDeviceGroup::IsIpuEnabled() {
+  if (!is_ipu_enabled_cached) {
+    ipu_enabled_value = com_android_bluetooth_flags_core_ipu_support() &&
+                        android::sysprop::bluetooth::LeAudio::ipu_enabled();
+    is_ipu_enabled_cached = true;
+  }
+  return ipu_enabled_value;
+}
+#ifdef UNIT_TESTS
+void LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest() {
+  log::warn("Test API is used");
+  is_ipu_enabled_cached = false;
+}
+#endif
 
 }  // namespace bluetooth::le_audio

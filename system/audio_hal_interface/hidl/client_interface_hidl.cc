@@ -248,7 +248,7 @@ std::vector<AudioCapabilities> BluetoothAudioClientInterface::GetAudioCapabiliti
 
   auto getProviderCapabilities_cb =
           [&capabilities](const hidl_vec<AudioCapabilities>& audioCapabilities) {
-            for (auto capability : audioCapabilities) {
+            for (const auto& capability : audioCapabilities) {
               capabilities.push_back(capability);
             }
           };
@@ -274,7 +274,7 @@ std::vector<AudioCapabilities_2_1> BluetoothAudioClientInterface::GetAudioCapabi
 
   auto getProviderCapabilities_cb =
           [&capabilities_2_1](const hidl_vec<AudioCapabilities_2_1>& audioCapabilities_2_1) {
-            for (auto capability_2_1 : audioCapabilities_2_1) {
+            for (const auto& capability_2_1 : audioCapabilities_2_1) {
               capabilities_2_1.push_back(capability_2_1);
             }
           };
@@ -298,7 +298,7 @@ void BluetoothAudioClientInterface::FetchAudioProvider() {
   auto getProviderCapabilities_cb = [&capabilities = this->capabilities_](
                                             const hidl_vec<AudioCapabilities>& audioCapabilities) {
     capabilities.clear();
-    for (auto capability : audioCapabilities) {
+    for (const auto& capability : audioCapabilities) {
       capabilities.push_back(capability);
     }
   };
@@ -358,7 +358,7 @@ void BluetoothAudioClientInterface::FetchAudioProvider_2_1() {
           [&capabilities_2_1 = this->capabilities_2_1_](
                   const hidl_vec<AudioCapabilities_2_1>& audioCapabilities_2_1) {
             capabilities_2_1.clear();
-            for (auto capability_2_1 : audioCapabilities_2_1) {
+            for (const auto& capability_2_1 : audioCapabilities_2_1) {
               capabilities_2_1.push_back(capability_2_1);
             }
           };

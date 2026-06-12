@@ -4876,10 +4876,6 @@ void btif_check_device_in_inquiry_db(const RawAddress& address) {
 
 void btif_dm_clear_event_filter() { BTA_DmClearEventFilter(); }
 
-void btif_dm_clear_event_mask() { BTA_DmClearEventMask(); }
-
-void btif_dm_clear_filter_accept_list() { BTA_DmClearFilterAcceptList(); }
-
 void btif_dm_disconnect_all_acls() { BTA_DmDisconnectAllAcls(); }
 
 void btif_dm_disconnect_acl(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
@@ -4906,31 +4902,9 @@ void btif_dm_disconnect_acl(const RawAddress& bd_addr, tBT_TRANSPORT transport) 
   }
 }
 
-void btif_dm_le_rand(bluetooth::hci::LeRandCallback callback) { BTA_DmLeRand(std::move(callback)); }
-
-void btif_dm_set_event_filter_connection_setup_all_devices() {
-  // Autoplumbed
-  BTA_DmSetEventFilterConnectionSetupAllDevices();
-}
-
 void btif_dm_allow_wake_by_hid(std::vector<RawAddress> classic_addrs,
                                std::vector<std::pair<RawAddress, uint8_t>> le_addrs) {
   BTA_DmAllowWakeByHid(std::move(classic_addrs), std::move(le_addrs));
-}
-
-void btif_dm_restore_filter_accept_list(std::vector<std::pair<RawAddress, uint8_t>> le_devices) {
-  // Autoplumbed
-  BTA_DmRestoreFilterAcceptList(std::move(le_devices));
-}
-
-void btif_dm_set_default_event_mask_except(uint64_t mask, uint64_t le_mask) {
-  // Autoplumbed
-  BTA_DmSetDefaultEventMaskExcept(mask, le_mask);
-}
-
-void btif_dm_set_event_filter_inquiry_result_all_devices() {
-  // Autoplumbed
-  BTA_DmSetEventFilterInquiryResultAllDevices();
 }
 
 void btif_dm_set_suspend_state(bool suspend) {

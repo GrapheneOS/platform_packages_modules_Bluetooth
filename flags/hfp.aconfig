@@ -22,16 +22,6 @@ flag {
 }
 
 flag {
-    name: "hold_conference_call_from_remote"
-    namespace: "bluetooth"
-    description: "hold conference call from remote"
-    bug: "422315662"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "sco_state_machine_update_revision"
     namespace: "bluetooth"
     description: "Flag check correction for ag/33454932"
@@ -220,6 +210,16 @@ flag {
     namespace: "bluetooth"
     description: "Bug fix to vendor specific command framing"
     bug: "504963796"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "hfp_synchronous_phone_state_update"
+    namespace: "bluetooth"
+    description: "Update HeadsetPhoneState synchronously in phoneStateChanged to prevent SCO connection race condition."
+    bug: "522146058"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

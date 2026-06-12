@@ -133,6 +133,7 @@ cc_library_static {
         "le_audio/codec_manager.cc",
         "le_audio/common/iso_app_proxy.cc",
         "le_audio/common/le_audio_event_tracker.cc",
+        "le_audio/config_id_manager.cc",
         "le_audio/content_control_id_keeper.cc",
         "le_audio/device_groups.cc",
         "le_audio/devices.cc",
@@ -975,6 +976,9 @@ cc_test {
         "fluoride_defaults",
         "mts_defaults",
     ],
+    cflags: [
+        "-DUNIT_TESTS",
+    ],
     host_supported: true,
     target: {
         darwin: {
@@ -1009,6 +1013,8 @@ cc_test {
         "le_audio/broadcaster/broadcaster_types.cc",
         "le_audio/client_parser.cc",
         "le_audio/client_parser_test.cc",
+        "le_audio/config_id_manager.cc",
+        "le_audio/config_id_manager_test.cc",
         "le_audio/content_control_id_keeper.cc",
         "le_audio/content_control_id_keeper_test.cc",
         "le_audio/device_groups.cc",
@@ -1105,6 +1111,7 @@ cc_test {
         "le_audio/broadcaster/broadcaster_types.cc",
         "le_audio/client.cc",
         "le_audio/client_parser.cc",
+        "le_audio/config_id_manager.cc",
         "le_audio/content_control_id_keeper.cc",
         "le_audio/device_groups.cc",
         "le_audio/devices.cc",

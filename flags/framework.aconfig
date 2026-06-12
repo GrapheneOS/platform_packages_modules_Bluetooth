@@ -34,3 +34,10 @@ flag {
     is_exported: true
     bug: "470011145"
 }
+
+flag {
+    name: "powered_off_finding_callbacks"
+    namespace: "bluetooth"
+    description: "Gate the Powered Off Finding Callback APIs"
+    bug: "520554667"
+}
