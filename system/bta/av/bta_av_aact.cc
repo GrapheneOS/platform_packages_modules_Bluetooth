@@ -1404,7 +1404,7 @@ void bta_av_connect_req(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
  * Returns          void
  *
  ******************************************************************************/
-void bta_av_sdp_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
+void bta_av_sdp_failed(tBTA_AV_SCB* p_scb, [[maybe_unused]] tBTA_AV_DATA* p_data) {
   log::error("peer_addr={} open_status={}", p_scb->PeerAddress(), p_scb->open_status);
 
   if (p_scb->open_status == BTA_AV_SUCCESS) {
@@ -1412,9 +1412,6 @@ void bta_av_sdp_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   }
 
   bta_av_free_sdb(p_scb, NULL);
-  if (!com_android_bluetooth_flags_cleanup_avdt_on_sdp_result_when_closing()) {
-    bta_av_str_closed(p_scb, p_data);
-  }
 }
 
 /**
