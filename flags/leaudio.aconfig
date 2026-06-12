@@ -614,6 +614,13 @@ flag {
 }
 
 flag {
+    name: "leaudio_streaming_audio_location"
+    namespace: "bluetooth"
+    description: "Emits real-time active streaming audio locations and context for LE Audio groups"
+    bug: "523168866"
+}
+
+flag {
     name: "protect_le_fallback_group_override"
     namespace: "bluetooth"
     description: "Prevent override of explicitly requested LE Audio fallback group"
