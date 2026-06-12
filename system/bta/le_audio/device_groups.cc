@@ -785,8 +785,12 @@ bool LeAudioDeviceGroup::HasValidatedQosConfig(LeAudioContextType context_type,
 
 void LeAudioDeviceGroup::StoreValidatedQosConfig(LeAudioContextType context_type) {
   std::shared_ptr<types::AudioSetConfiguration> current_config = nullptr;
-  if (context_to_configuration_cache_map_.count(context_type) != 0) {
-    current_config = context_to_configuration_cache_map_.at(context_type).second;
+  auto map_ptr = GetContextToCacheConfigurationsMap();
+  if (map_ptr) {
+    auto it = map_ptr->find(context_type);
+    if (it != map_ptr->end()) {
+      current_config = it->second.second;
+    }
   }
 
   if (!current_config) {
@@ -1374,22 +1378,29 @@ bool LeAudioDeviceGroup::UpdateAudioSetConfigurationCache(LeAudioContextType ctx
             });
   }
 
-  auto update_config = true;
-  auto& cached_map = context_to_configuration_cache_map_;
+  auto old_map = GetContextToCacheConfigurationsMap();
 
-  if (cached_map.count(ctx_type) != 0) {
-    auto& [is_preferred, existing_conf] = cached_map.at(ctx_type);
+  bool update_config = true;
+
+  auto it = old_map->find(ctx_type);
+  if (it != old_map->end()) {
+    const auto& [is_preferred, existing_conf] = it->second;
     update_config = (new_conf.get() != existing_conf.get()) || (is_preferred != use_preference);
   }
 
   if (update_config) {
     log::info("config: {} -> {}, use_preference: {}", common::ToString(ctx_type),
               new_conf ? new_conf->name.c_str() : "(none)", use_preference);
-    cached_map.erase(ctx_type);
+
+    auto new_map = std::make_shared<CacheMap>(*old_map);
+
+    new_map->erase(ctx_type);
+
     if (new_conf) {
-      cached_map.insert(
-              std::make_pair(ctx_type, std::make_pair(use_preference, std::move(new_conf))));
+      new_map->insert({ctx_type, {use_preference, std::move(new_conf)}});
     }
+
+    SetContextToCacheConfigurationsMap(new_map);
   }
 
   return update_config;
@@ -1397,7 +1408,7 @@ bool LeAudioDeviceGroup::UpdateAudioSetConfigurationCache(LeAudioContextType ctx
 
 bool LeAudioDeviceGroup::SetPreferredAudioSetConfiguration(
         const bluetooth::le_audio::btle_audio_codec_config_t& input_codec_config,
-        const bluetooth::le_audio::btle_audio_codec_config_t& output_codec_config) const {
+        const bluetooth::le_audio::btle_audio_codec_config_t& output_codec_config) {
   if (input_codec_config.codec_priority == -1 || output_codec_config.codec_priority == -1) {
     log::info("Clear codec config");
     ResetPreferredAudioSetConfiguration();
@@ -1427,8 +1438,9 @@ bool LeAudioDeviceGroup::IsUsingPreferredAudioSetConfiguration(
     return false;
   }
 
-  if (context_to_configuration_cache_map_.count(context_type) != 0) {
-    return context_to_configuration_cache_map_.at(context_type).first;
+  auto map_ptr = GetContextToCacheConfigurationsMap();
+  if (map_ptr->count(context_type) != 0) {
+    return map_ptr->at(context_type).first;
   }
 
   return false;
@@ -1438,17 +1450,17 @@ void LeAudioDeviceGroup::ResetPreferredAudioSetConfiguration(void) const {
   log::info("Reset preferred configuration cached for all cotexts.");
   preferred_config_.sink = nullptr;
   preferred_config_.source = nullptr;
-  context_to_configuration_cache_map_.clear();
+  ClearContextToCacheConfigurationsMap();
 }
 
 void LeAudioDeviceGroup::InvalidateCachedConfigurations(void) {
   log::info("Group id: {}", group_id_);
-  context_to_configuration_cache_map_.clear();
+  ClearContextToCacheConfigurationsMap();
 }
 
 void LeAudioDeviceGroup::InvalidateCachedConfigurations(LeAudioContextType context_type) {
   log::info("Group id: {} context_type: {}", group_id_, common::ToString(context_type));
-  context_to_configuration_cache_map_.erase(context_type);
+  RemoveFromContextToCacheConfigurationsMap(context_type);
 }
 
 types::BidirectionalPair<AudioContexts> LeAudioDeviceGroup::GetLatestAvailableContexts() const {
@@ -2652,10 +2664,11 @@ bool LeAudioDeviceGroup::ConfigureAses(
 
 std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetCachedConfiguration(
         LeAudioContextType context_type) const {
-  if (context_to_configuration_cache_map_.count(context_type) != 0) {
+  auto map_ptr = GetContextToCacheConfigurationsMap();
+  if (map_ptr->count(context_type) != 0) {
     log::verbose("group_id: {} found configuration for {}", group_id_,
                  common::ToString(context_type));
-    return context_to_configuration_cache_map_.at(context_type).second;
+    return map_ptr->at(context_type).second;
   }
   log::verbose("group_id:  {} NO configuration for {}", group_id_, common::ToString(context_type));
   return nullptr;
@@ -2676,8 +2689,9 @@ std::shared_ptr<const types::AudioSetConfiguration> LeAudioDeviceGroup::GetConfi
   const types::AudioSetConfiguration* conf = nullptr;
 
   /* Refresh the cache if there is no configuration */
-  if (context_to_configuration_cache_map_.count(context_type) != 0) {
-    conf = context_to_configuration_cache_map_.at(context_type).second.get();
+  auto map_ptr = GetContextToCacheConfigurationsMap();
+  if (map_ptr->count(context_type) != 0) {
+    conf = map_ptr->at(context_type).second.get();
   }
   if (conf == nullptr) {
     log::verbose("group_id: {}, {} - need to update configuration cache.", group_id_,
@@ -3115,7 +3129,8 @@ static void dumpAdditionalConfigurationData(
 }
 
 void LeAudioDeviceGroup::DumpCachedConfigurations(std::stringstream& stream) const {
-  if (context_to_configuration_cache_map_.empty()) {
+  auto map_ptr = GetContextToCacheConfigurationsMap();
+  if (map_ptr->empty()) {
     return;
   }
   auto dev = GetFirstDevice();
@@ -3127,7 +3142,7 @@ void LeAudioDeviceGroup::DumpCachedConfigurations(std::stringstream& stream) con
   BTM_GetRemoteDeviceName(dev->address_, dev_name);
 
   stream << "■ Cached configuration for Group (gID): " << group_id_ << ", " << dev_name << "\n";
-  for (auto& [ctx, conf] : context_to_configuration_cache_map_) {
+  for (auto& [ctx, conf] : *map_ptr) {
     stream << "\tctx: " << common::ToString(ctx) << " is_valid: " << conf.first << " conf: \n";
     dumpAdditionalConfigurationData(stream, conf.second);
   }
