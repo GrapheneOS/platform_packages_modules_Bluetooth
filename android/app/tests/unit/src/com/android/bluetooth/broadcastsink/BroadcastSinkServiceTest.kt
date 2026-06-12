@@ -184,6 +184,13 @@ class BroadcastSinkServiceTest {
             .whenever(audioManager)
             .handleBluetoothActiveDeviceChanged(anyOrNull(), anyOrNull(), any())
 
+        doReturn(true)
+            .whenever(nativeInterface)
+            .syncSourceInfo(any(), any(), any(), any(), any(), any())
+        doReturn(true).whenever(nativeInterface).unsyncSourceInfo(any())
+        doReturn(true).whenever(nativeInterface).syncSourceStream(any())
+        doReturn(true).whenever(nativeInterface).unsyncSourceStream(any())
+
         service =
             BroadcastSinkService(adapterService, scanController, testLooper.looper, nativeInterface)
         service.isAvailable = true
@@ -1350,6 +1357,35 @@ class BroadcastSinkServiceTest {
     }
 
     @Test
+    fun syncSourceStream_jniCallFails_triggersSyncFailed() {
+        // Given PA is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // Mock JNI syncSourceStream call to fail
+        doReturn(false).whenever(nativeInterface).syncSourceStream(any())
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then fails with generic error
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+            )
+    }
+
+    @Test
     fun syncSourceStream_alreadyBigSynced_fails() {
         // Given BIG is synced
         injectSourceState(
@@ -1959,6 +1995,30 @@ class BroadcastSinkServiceTest {
 
         // Verify that native JNI unsync was called
         verify(nativeInterface).unsyncSourceStream(VALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun unsyncSourceStream_jniCallFails_triggersUnsyncFailed() {
+        // Given BIG is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // Mock JNI unsyncSourceStream call to fail
+        doReturn(false).whenever(nativeInterface).unsyncSourceStream(anyInt())
+
+        // When
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then fails with generic error
+        verify(sinkCallback)
+            .onSourceStreamUnsyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+            )
     }
 
     @Test

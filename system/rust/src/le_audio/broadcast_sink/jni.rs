@@ -16,7 +16,7 @@
 
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JString, JValue};
-use jni::sys::{jint, jlong};
+use jni::sys::{JNI_FALSE, JNI_TRUE, jboolean, jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 use log::{error, info, warn};
 use std::sync as std_sync;
@@ -185,22 +185,22 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     advertiser_addr_type: jint,
     skip: jint,
     timeout: jint,
-) {
-    env.with_env(|env| -> Result<()> {
+) -> jboolean {
+    env.with_env(|env| -> Result<jboolean> {
         let address_str: String = env.get_string(&advertiser_addr)?.into();
         let Ok(address) = address_str.parse::<Address>() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Failed to parse address"),
             ))?;
-            return Ok(());
+            return Ok(JNI_FALSE);
         };
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Invalid broadcast_id"),
             ))?;
-            return Ok(());
+            return Ok(JNI_FALSE);
         };
         let Some(advertising_sid) =
             u8::try_from(advertising_sid).ok().and_then(|val| val.try_into().ok())
@@ -209,7 +209,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Invalid advertising_sid"),
             ))?;
-            return Ok(());
+            return Ok(JNI_FALSE);
         };
         let advertiser_addr_type = match advertiser_addr_type {
             0 => AddressType::PublicDeviceAddress,
@@ -221,7 +221,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
                     jni_str!("java/lang/IllegalArgumentException"),
                     jni_str!("Invalid advertiser address type"),
                 ))?;
-                return Ok(());
+                return Ok(JNI_FALSE);
             }
         };
         let params = PeriodicAdvertisingCreateSyncParameters {
@@ -235,14 +235,18 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
         };
 
         let mut state_guard = STATE.lock().unwrap();
-        if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.create_pa_sync(broadcast_id, params)
-        {
+        let Some(state) = state_guard.as_mut() else {
+            warn!("syncSourceInfoNative: LeAudioBroadcastSink native interface is not initialized");
+            return Ok(JNI_FALSE);
+        };
+
+        if let Err(error) = state.sink.create_pa_sync(broadcast_id, params) {
             error!("Failed to create PA sync: {error:?}");
+            return Ok(JNI_FALSE);
         }
-        Ok(())
+        Ok(JNI_TRUE)
     })
-    .resolve::<ThrowRuntimeExAndDefault>();
+    .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Removes a broadcast source.
@@ -253,24 +257,30 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     broadcast_id: jint,
-) {
-    env.with_env(|env| -> Result<()> {
+) -> jboolean {
+    env.with_env(|env| -> Result<jboolean> {
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Invalid broadcast_id"),
             ))?;
-            return Ok(());
+            return Ok(JNI_FALSE);
         };
         let mut state_guard = STATE.lock().unwrap();
-        if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.terminate_pa_sync(broadcast_id)
-        {
+        let Some(state) = state_guard.as_mut() else {
+            warn!(
+                "unsyncSourceInfoNative: LeAudioBroadcastSink native interface is not initialized"
+            );
+            return Ok(JNI_FALSE);
+        };
+
+        if let Err(error) = state.sink.terminate_pa_sync(broadcast_id) {
             error!("Failed to terminate PA sync: {error:?}");
+            return Ok(JNI_FALSE);
         }
-        Ok(())
+        Ok(JNI_TRUE)
     })
-    .resolve::<ThrowRuntimeExAndDefault>();
+    .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Joins a broadcast source.
@@ -283,14 +293,14 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     broadcast_id: jint,
     bis_index_mask: jlong,
     broadcast_code: JByteArray<'local>,
-) {
-    env.with_env(|env| -> Result<()> {
+) -> jboolean {
+    env.with_env(|env| -> Result<jboolean> {
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Invalid broadcast_id"),
             ))?;
-            return Ok(());
+            return Ok(JNI_FALSE);
         };
         let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
         let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
@@ -306,14 +316,20 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
         }
 
         let mut state_guard = STATE.lock().unwrap();
-        if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.join_source(broadcast_id, bis_index_mask, code)
-        {
+        let Some(state) = state_guard.as_mut() else {
+            warn!(
+                "syncSourceStreamNative: LeAudioBroadcastSink native interface is not initialized"
+            );
+            return Ok(JNI_FALSE);
+        };
+
+        if let Err(error) = state.sink.join_source(broadcast_id, bis_index_mask, code) {
             error!("Failed to join source: {error:?}");
+            return Ok(JNI_FALSE);
         }
-        Ok(())
+        Ok(JNI_TRUE)
     })
-    .resolve::<ThrowRuntimeExAndDefault>();
+    .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Updates a broadcast source.
@@ -326,14 +342,14 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     broadcast_id: jint,
     bis_index_mask: jlong,
     broadcast_code: JByteArray<'local>,
-) {
-    env.with_env(|env| -> Result<()> {
+) -> jboolean {
+    env.with_env(|env| -> Result<jboolean> {
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Invalid broadcast_id"),
             ))?;
-            return Ok(());
+            return Ok(JNI_FALSE);
         };
         let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
         let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
@@ -349,14 +365,20 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
         }
 
         let mut state_guard = STATE.lock().unwrap();
-        if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.update_source(broadcast_id, bis_index_mask, code)
-        {
+        let Some(state) = state_guard.as_mut() else {
+            warn!(
+                "updateSourceSettingsNative: LeAudioBroadcastSink native interface is not initialized"
+            );
+            return Ok(JNI_FALSE);
+        };
+
+        if let Err(error) = state.sink.update_source(broadcast_id, bis_index_mask, code) {
             error!("Failed to update source: {error:?}");
+            return Ok(JNI_FALSE);
         }
-        Ok(())
+        Ok(JNI_TRUE)
     })
-    .resolve::<ThrowRuntimeExAndDefault>();
+    .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Leaves a broadcast source.
@@ -367,24 +389,30 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     broadcast_id: jint,
-) {
-    env.with_env(|env| -> Result<()> {
+) -> jboolean {
+    env.with_env(|env| -> Result<jboolean> {
         let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Invalid broadcast_id"),
             ))?;
-            return Ok(());
+            return Ok(JNI_FALSE);
         };
         let mut state_guard = STATE.lock().unwrap();
-        if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.leave_source(broadcast_id)
-        {
+        let Some(state) = state_guard.as_mut() else {
+            warn!(
+                "unsyncSourceStreamNative: LeAudioBroadcastSink native interface is not initialized"
+            );
+            return Ok(JNI_FALSE);
+        };
+
+        if let Err(error) = state.sink.leave_source(broadcast_id) {
             error!("Failed to leave source: {error:?}");
+            return Ok(JNI_FALSE);
         }
-        Ok(())
+        Ok(JNI_TRUE)
     })
-    .resolve::<ThrowRuntimeExAndDefault>();
+    .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 // --- JNI Object Preparation Layered Helpers ---

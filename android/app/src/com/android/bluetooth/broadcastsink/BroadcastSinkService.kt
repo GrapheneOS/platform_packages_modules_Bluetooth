@@ -577,14 +577,29 @@ class BroadcastSinkService(
 
             jniPaSyncingSources.add(broadcastId)
             handler.post {
-                nativeInterface.syncSourceInfo(
-                    broadcastId,
-                    scanRes.advertisingSid,
-                    scanRes.device.address,
-                    scanRes.device.addressType,
-                    PA_SYNC_SKIP,
-                    PA_SYNC_TIMEOUT,
-                )
+                val success =
+                    nativeInterface.syncSourceInfo(
+                        broadcastId,
+                        scanRes.advertisingSid,
+                        scanRes.device.address,
+                        scanRes.device.addressType,
+                        PA_SYNC_SKIP,
+                        PA_SYNC_TIMEOUT,
+                    )
+                if (!success) {
+                    Log.e(TAG, "syncSourceInfo JNI call failed for broadcastId: $broadcastId")
+                    synchronized(stateLock) {
+                        jniPaSyncingSources.remove(broadcastId)
+                        if (pendingBigSyncRequest?.broadcastId == broadcastId) {
+                            pendingBigSyncRequest = null
+                            callbacks.notifySourceStreamSyncFailed(
+                                broadcastId,
+                                BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                            )
+                        }
+                        handlePendingPaSyncRequest()
+                    }
+                }
             }
         }
     }
@@ -606,7 +621,12 @@ class BroadcastSinkService(
                 return
             }
             Log.i(TAG, "unsyncSourceInfo() broadcastId: $broadcastId")
-            handler.post { nativeInterface.unsyncSourceInfo(broadcastId) }
+            handler.post {
+                val success = nativeInterface.unsyncSourceInfo(broadcastId)
+                if (!success) {
+                    Log.e(TAG, "unsyncSourceInfo JNI call failed for broadcastId: $broadcastId")
+                }
+            }
         }
     }
 
@@ -696,7 +716,21 @@ class BroadcastSinkService(
                     .setSelectedChannels(pendingSettings.selectedChannels)
                     .setBroadcastCode(pendingSettings.broadcastCode)
                     .build()
-            handler.post { nativeInterface.syncSourceStream(sinkSettings) }
+            handler.post {
+                val success = nativeInterface.syncSourceStream(sinkSettings)
+                if (!success) {
+                    Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
+                    synchronized(stateLock) {
+                        if (jniBigSyncingSource == broadcastId) {
+                            jniBigSyncingSource = null
+                        }
+                    }
+                    callbacks.notifySourceStreamSyncFailed(
+                        broadcastId,
+                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                    )
+                }
+            }
         }
     }
 
@@ -909,7 +943,21 @@ class BroadcastSinkService(
             }
 
             jniBigSyncingSource = broadcastId
-            handler.post { nativeInterface.syncSourceStream(sinkSettingsFromParcel) }
+            handler.post {
+                val success = nativeInterface.syncSourceStream(sinkSettingsFromParcel)
+                if (!success) {
+                    Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
+                    synchronized(stateLock) {
+                        if (jniBigSyncingSource == broadcastId) {
+                            jniBigSyncingSource = null
+                        }
+                    }
+                    callbacks.notifySourceStreamSyncFailed(
+                        broadcastId,
+                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                    )
+                }
+            }
         }
     }
 
@@ -1003,7 +1051,16 @@ class BroadcastSinkService(
                 return
             }
 
-            handler.post { nativeInterface.unsyncSourceStream(broadcastId) }
+            handler.post {
+                val success = nativeInterface.unsyncSourceStream(broadcastId)
+                if (!success) {
+                    Log.e(TAG, "unsyncSourceStream JNI call failed for broadcastId: $broadcastId")
+                    callbacks.notifySourceStreamUnsyncFailed(
+                        broadcastId,
+                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                    )
+                }
+            }
         }
     }
 
