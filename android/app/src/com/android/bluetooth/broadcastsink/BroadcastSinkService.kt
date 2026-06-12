@@ -1010,25 +1010,36 @@ class BroadcastSinkService(
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     fun notifySourceMetadataChanged(metadata: BluetoothLeBroadcastMetadata) {
         val broadcastId = metadata.broadcastId
-        synchronized(stateLock) {
-            val syncStatus = sourceStates[broadcastId]
-            if (syncStatus == null) {
-                Log.d(
-                    TAG,
-                    "notifySourceMetadataChanged: Ignored metadata for broadcastId: $broadcastId " +
-                        "because the source is not tracked",
-                )
-                return
-            }
+        var isFirstMetadata = false
+        var isSourceTracked = false
+        var hasPendingRequest = false
 
-            val lastMetadata = sourceMetadata[broadcastId]
-            if (lastMetadata == null) {
+        synchronized(stateLock) {
+            if (sourceStates.containsKey(broadcastId)) {
+                isSourceTracked = true
+                isFirstMetadata = !sourceMetadata.containsKey(broadcastId)
                 sourceMetadata[broadcastId] = metadata
-                callbacks.notifySourceFound(metadata)
-            } else {
-                sourceMetadata[broadcastId] = metadata
-                callbacks.notifySourceMetadataChanged(metadata)
+                hasPendingRequest = pendingBigSyncRequest?.broadcastId == broadcastId
             }
+        }
+
+        if (!isSourceTracked) {
+            Log.d(
+                TAG,
+                "notifySourceMetadataChanged: Ignored metadata for broadcastId: $broadcastId " +
+                    "because the source is not tracked",
+            )
+            return
+        }
+
+        if (isFirstMetadata) {
+            callbacks.notifySourceFound(metadata)
+        } else {
+            callbacks.notifySourceMetadataChanged(metadata)
+        }
+
+        if (hasPendingRequest) {
+            handlePendingBigSyncRequest(broadcastId)
         }
     }
 
@@ -1111,7 +1122,6 @@ class BroadcastSinkService(
                 // Metadata change will be received and handled in the next
                 // notifySourceMetadataChanged callback.
                 paSyncFailureCounters.remove(broadcastId)
-                handlePendingBigSyncRequest(broadcastId)
             }
             SINK_PA_STATE_SYNCING to SINK_PA_STATE_IDLE -> {
                 Log.i(TAG, "PA sync failed to establish for broadcastId $broadcastId")

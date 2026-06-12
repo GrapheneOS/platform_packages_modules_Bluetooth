@@ -1640,7 +1640,7 @@ class BroadcastSinkServiceTest {
         // Then request is queued
         verify(nativeInterface, never()).syncSourceStream(any())
 
-        // Transition to SYNCED executes queued request
+        // Transition to SYNCED does not execute queued request immediately
         val syncStatus =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
@@ -1652,6 +1652,16 @@ class BroadcastSinkServiceTest {
             syncStatus,
             BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
         )
+        testLooper.dispatchAll()
+
+        // Verify native sync stream not triggered yet
+        verify(nativeInterface, never()).syncSourceStream(any())
+
+        // Delivering metadata triggers the queued request
+        val mockMetadata = mock(BluetoothLeBroadcastMetadata::class.java)
+        doReturn(VALID_BROADCAST_ID).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+        service.notifySourceMetadataChanged(mockMetadata)
         testLooper.dispatchAll()
 
         // Verify native sync stream triggered
@@ -1789,6 +1799,15 @@ class BroadcastSinkServiceTest {
 
         // Verify native sync stream was NEVER triggered
         verify(nativeInterface, never()).syncSourceStream(any())
+
+        // Delivering metadata also does NOT execute the cleared request
+        val mockMetadata = mock(BluetoothLeBroadcastMetadata::class.java)
+        doReturn(VALID_BROADCAST_ID).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+        service.notifySourceMetadataChanged(mockMetadata)
+        testLooper.dispatchAll()
+
+        verify(nativeInterface, never()).syncSourceStream(any())
     }
 
     @Test
@@ -1853,6 +1872,50 @@ class BroadcastSinkServiceTest {
             .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.NOT_ALLOWED)
         // Verify that native JNI sync was only called once
         verify(nativeInterface, times(1)).syncSourceStream(settings)
+    }
+
+    @Test
+    fun syncSourceStream_queued_encryptedButNoBroadcastCode_fails() {
+        // Given PA is SYNCING
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCING,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .setBroadcastCode(null)
+                .build()
+
+        // When stream sync is requested (queued)
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Transition to PA synced
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        service.notifySyncStatusChanged(syncStatus, BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        // Notify metadata is encrypted
+        val mockMetadata = mock(BluetoothLeBroadcastMetadata::class.java)
+        doReturn(VALID_BROADCAST_ID).whenever(mockMetadata).broadcastId
+        doReturn(true).whenever(mockMetadata).isEncrypted
+        service.notifySourceMetadataChanged(mockMetadata)
+        testLooper.dispatchAll()
+
+        // Verify fails with code required
+        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_CODE_REQUIRED instead.
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.ERROR_BAD_PARAMETERS)
+        verify(nativeInterface, never()).syncSourceStream(any())
     }
 
     @Test
