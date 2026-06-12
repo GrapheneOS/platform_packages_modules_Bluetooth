@@ -106,7 +106,7 @@ impl BroadcastSinkBackend for LeAudioBroadcastSinkBackendImpl {
     type Callbacks = LeAudioBroadcastSinkJniCallbacks;
 }
 
-// Initializes the native broadcast sink.
+/// Initializes the native broadcast sink.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_initNative<
     'local,
@@ -158,7 +158,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Cleans up the native broadcast sink.
+/// Cleans up the native broadcast sink.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_cleanupNative<
     'local,
@@ -172,7 +172,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     }
 }
 
-// Adds a broadcast source.
+/// Adds a broadcast source.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_syncSourceInfoNative<
     'local,
@@ -245,7 +245,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Removes a broadcast source.
+/// Removes a broadcast source.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_unsyncSourceInfoNative<
     'local,
@@ -273,7 +273,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Joins a broadcast source.
+/// Joins a broadcast source.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_syncSourceStreamNative<
     'local,
@@ -316,7 +316,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Updates a broadcast source.
+/// Updates a broadcast source.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_updateSourceSettingsNative<
     'local,
@@ -359,7 +359,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Leaves a broadcast source.
+/// Leaves a broadcast source.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_unsyncSourceStreamNative<
     'local,

@@ -53,7 +53,7 @@ struct JniState {
 
 static STATE: Mutex<Option<JniState>> = Mutex::new(None);
 
-// Initializes the native PA sync interface.
+/// Initializes the native PA sync interface.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSyncNativeInterface_initializeNative<
     'local,
@@ -91,7 +91,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Cleans up the native PA sync interface.
+/// Cleans up the native PA sync interface.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSyncNativeInterface_cleanupNative<
     'local,
@@ -107,7 +107,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
     }
 }
 
-// Starts synchronization for a broadcast source.
+/// Starts synchronization for a broadcast source.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSyncNativeInterface_createSyncNative<
     'local,
@@ -188,7 +188,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Stops synchronization for a broadcast source.
+/// Stops synchronization for a broadcast source.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSyncNativeInterface_terminateSyncNative<
     'local,
@@ -206,7 +206,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
     }
 }
 
-// Cancels a pending synchronization.
+/// Cancels a pending synchronization.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSyncNativeInterface_createSyncCancelNative<
     'local,
@@ -264,7 +264,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Transfers an established synchronization to a remote device.
+/// Transfers an established synchronization to a remote device.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSyncNativeInterface_syncTransferNative<
     'local,
@@ -315,7 +315,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-// Transfers local advertising set info to a remote device.
+/// Transfers local advertising set info to a remote device.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSyncNativeInterface_setInfoTransferNative<
     'local,

@@ -24,7 +24,7 @@ pub mod inner_ffi {
     unsafe extern "C++" {
         include!("bta/le_audio/le_audio_types.h");
 
-        // Codec Location.
+        /// Codec Location.
         #[namespace = "bluetooth::le_audio::types"]
         type CodecLocation = crate::le_audio::types::CodecLocation;
 

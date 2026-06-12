@@ -27,7 +27,7 @@ use crate::le_audio::types as lea_types;
 
 const COMMAND_ACK_TIMEOUT: Duration = Duration::from_secs(2);
 
-// A handle to the LeAudioBroadcastSink.
+/// A handle to the LeAudioBroadcastSink.
 pub struct LeAudioBroadcastSinkHandle(async_mpsc::Sender<WorkerMessage>);
 
 impl LeAudioBroadcastSinkHandle {

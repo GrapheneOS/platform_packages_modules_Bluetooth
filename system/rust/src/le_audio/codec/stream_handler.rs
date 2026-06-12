@@ -105,11 +105,11 @@ use crate::le_audio::types as lea_types;
 
 use crate::utils::{Pool, Pooled};
 
-// Maximum number of sequence numbers to cache for mixing before dropping old ones.
+/// Maximum number of sequence numbers to cache for mixing before dropping old ones.
 const MAX_MIXING_CACHE_SIZE: usize = 10;
-// Minimum number of frames to accumulate before starting playback.
+/// Minimum number of frames to accumulate before starting playback.
 const MIN_FRAMES_TO_START: usize = 5;
-// Maximum number of frames to store in Jitter Buffer before dropping old ones.
+/// Maximum number of frames to store in Jitter Buffer before dropping old ones.
 const MAX_JITTER_BUFFER_SIZE: usize = 10;
 
 /// Control commands for the data path task.
@@ -125,13 +125,13 @@ pub enum DataPathControl {
     RemoveStreams(Vec<IsoConnectionHandle>),
 }
 
-// Unified event source for the data path task loop.
+/// Unified event source for the data path task loop.
 enum DataPathEvent {
-    // Audio data received from ISO (Incoming).
+    /// Audio data received from ISO (Incoming).
     IsoData { conn_handle: IsoConnectionHandle, seq_nb: u16, data: Vec<u8> },
-    // Audio data pushed from HAL (Outgoing).
+    /// Audio data pushed from HAL (Outgoing).
     HalData(AudioBuffer),
-    // Control command or HAL lifecycle callback.
+    /// Control command or HAL lifecycle callback.
     Control(DataPathControl),
 }
 
@@ -190,43 +190,43 @@ impl SourceAudioHalClientCallbacks for DataPathCallbacks {
     }
 }
 
-// Represents the streaming mode of the handler (Sink, Source, or Offloaded variants).
+/// Represents the streaming mode of the handler (Sink, Source, or Offloaded variants).
 enum StreamMode {
-    // Host decoding mode for Sink (Remote to Local).
+    /// Host decoding mode for Sink (Remote to Local).
     Sink {
-        // HAL client to send decoded data.
+        /// HAL client to send decoded data.
         client: Option<Arc<dyn SinkAudioHalClient>>,
-        // Decoders mapping from connection handles.
+        /// Decoders mapping from connection handles.
         decoders: BTreeMap<IsoConnectionHandle, Box<dyn AudioDecoder>>,
-        // Cache to mix incoming SDU sequence numbers, per source.
+        /// Cache to mix incoming SDU sequence numbers, per source.
         mixing_cache: HashMap<
             lea_types::AudioSourceId,
             BTreeMap<u16, BTreeMap<IsoConnectionHandle, Pooled<Vec<i16>>>>,
         >,
-        // Jitter buffers for each source, storing decoded frames.
+        /// Jitter buffers for each source, storing decoded frames.
         jitter_buffers: Arc<Mutex<HashMap<lea_types::AudioSourceId, VecDeque<Pooled<Vec<i16>>>>>>,
-        // Pool for recycling PCM buffers.
+        /// Pool for recycling PCM buffers.
         pcm_pool: Arc<Pool<Vec<i16>>>,
-        // Minimum number of frames to accumulate before starting playback.
+        /// Minimum number of frames to accumulate before starting playback.
         min_frames_to_start: usize,
     },
-    // Host encoding mode for Source (Local to Remote).
+    /// Host encoding mode for Source (Local to Remote).
     Source {
-        // HAL client to receive data to be encoded.
+        /// HAL client to receive data to be encoded.
         client: Arc<dyn SourceAudioHalClient>,
-        // Encoders mapping from connection handles.
+        /// Encoders mapping from connection handles.
         encoders: BTreeMap<IsoConnectionHandle, Box<dyn AudioEncoder>>,
-        // Preallocated scratch buffers for PCM data de-interleaving.
+        /// Preallocated scratch buffers for PCM data de-interleaving.
         scratch_buffers: BTreeMap<IsoConnectionHandle, Vec<i16>>,
     },
-    // Offloaded mode for Sink.
+    /// Offloaded mode for Sink.
     OffloadSink {
-        // HAL client interface for offload control.
+        /// HAL client interface for offload control.
         client: Option<Arc<dyn SinkAudioHalClient>>,
     },
-    // Offloaded mode for Source.
+    /// Offloaded mode for Source.
     OffloadSource {
-        // HAL client interface for offload control.
+        /// HAL client interface for offload control.
         client: Arc<dyn SourceAudioHalClient>,
     },
 }
@@ -239,18 +239,18 @@ struct IsoTransport<T> {
     receivers: BTreeMap<IsoConnectionHandle, T>,
 }
 
-// Audio and codec related parameters, this is primarily used for software encoding and decoding.
+/// Audio and codec related parameters, this is primarily used for software encoding and decoding.
 #[derive(Clone, Debug)]
 struct AudioParams {
-    // Selected codec configuration.
+    /// Selected codec configuration.
     codec_config: lea_types::LeAudioCodecConfiguration,
-    // Negotiated PCM configuration.
+    /// Negotiated PCM configuration.
     pcm_config: lea_types::LeAudioCodecConfiguration,
-    // Expected number of PCM samples per frame.
+    /// Expected number of PCM samples per frame.
     samples_per_frame: usize,
-    // Expected bits per PCM sample.
+    /// Expected bits per PCM sample.
     bits_per_sample: lea_types::BitsPerSample,
-    // Number of octets per compressed frame.
+    /// Number of octets per compressed frame.
     octets_per_frame: usize,
 }
 

@@ -38,7 +38,7 @@ pub mod inner_ffi {
     unsafe extern "C++" {
         include!("periodic_advertising_sync/shim.h");
 
-        // A C++ Address (mapped from Rust).
+        /// A C++ Address (mapped from Rust).
         #[namespace = "ffi"]
         type Address = crate::types::address::Address;
 

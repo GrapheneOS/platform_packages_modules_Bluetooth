@@ -47,134 +47,134 @@ use crate::pdl::hci::HciStatus;
 // Event data for CIS establishment completion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct CisEstablishedEvent {
-    // CIG ID.
+    /// CIG ID.
     pub cig_id: CigId,
-    // CIS connection handle.
+    /// CIS connection handle.
     pub cis_conn_handle: IsoConnectionHandle,
-    // CIG sync delay.
+    /// CIG sync delay.
     pub cig_sync_delay: u32,
-    // CIS sync delay.
+    /// CIS sync delay.
     pub cis_sync_delay: u32,
-    // Transport latency (Central to Peripheral).
+    /// Transport latency (Central to Peripheral).
     pub transport_latency_c_to_p: u32,
-    // Transport latency (Peripheral to Central).
+    /// Transport latency (Peripheral to Central).
     pub transport_latency_p_to_c: u32,
-    // PHY (Central to Peripheral).
+    /// PHY (Central to Peripheral).
     pub phy_c_to_p: u8,
-    // PHY (Peripheral to Central).
+    /// PHY (Peripheral to Central).
     pub phy_p_to_c: u8,
-    // Number of subevents.
+    /// Number of subevents.
     pub nse: u8,
-    // Burst number (Central to Peripheral).
+    /// Burst number (Central to Peripheral).
     pub bn_c_to_p: u8,
-    // Burst number (Peripheral to Central).
+    /// Burst number (Peripheral to Central).
     pub bn_p_to_c: u8,
-    // Flush timeout (Central to Peripheral).
+    /// Flush timeout (Central to Peripheral).
     pub ft_c_to_p: u8,
-    // Flush timeout (Peripheral to Central).
+    /// Flush timeout (Peripheral to Central).
     pub ft_p_to_c: u8,
-    // Maximum PDU (Central to Peripheral).
+    /// Maximum PDU (Central to Peripheral).
     pub max_pdu_c_to_p: u16,
-    // Maximum PDU (Peripheral to Central).
+    /// Maximum PDU (Peripheral to Central).
     pub max_pdu_p_to_c: u16,
-    // ISO interval.
+    /// ISO interval.
     pub iso_interval: u16,
 }
 
 // Event data for CIS disconnection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct CisDisconnectedEvent {
-    // Reason for disconnection.
+    /// Reason for disconnection.
     pub reason: HciStatus,
-    // CIG ID.
+    /// CIG ID.
     pub cig_id: CigId,
-    // CIS connection handle.
+    /// CIS connection handle.
     pub cis_conn_handle: IsoConnectionHandle,
 }
 
 // Event data for setting CIG parameters completion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct CreateCigCmplEvent {
-    // CIG ID.
+    /// CIG ID.
     pub cig_id: CigId,
-    // ISO Connection handles for CIS.
+    /// ISO Connection handles for CIS.
     pub cis_conn_handles: Vec<IsoConnectionHandle>,
 }
 
 // Event data for BIG creation completion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct CreateBigCmplEvent {
-    // BIG handle.
+    /// BIG handle.
     pub big_handle: BigHandle,
-    // Sync delay.
+    /// Sync delay.
     pub big_sync_delay: u32,
-    // Transport latency.
+    /// Transport latency.
     pub transport_latency_big: u32,
-    // PHY.
+    /// PHY.
     pub phy: u8,
-    // Number of subevents.
+    /// Number of subevents.
     pub nse: u8,
-    // Burst number.
+    /// Burst number.
     pub bn: u8,
-    // Pre-transmission offset.
+    /// Pre-transmission offset.
     pub pto: u8,
-    // Immediate repetition count.
+    /// Immediate repetition count.
     pub irc: u8,
-    // Maximum PDU.
+    /// Maximum PDU.
     pub max_pdu: u16,
-    // ISO interval.
+    /// ISO interval.
     pub iso_interval: u16,
-    // Connection handles.
+    /// Connection handles.
     pub bis_conn_handles: Vec<IsoConnectionHandle>,
 }
 
 // Event data for BIG sync establishment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct BigSyncEstablishedEvent {
-    // BIG handle.
+    /// BIG handle.
     pub big_handle: BigHandle,
-    // Transport latency.
+    /// Transport latency.
     pub transport_latency_big: u32,
-    // Number of subevents.
+    /// Number of subevents.
     pub nse: u8,
-    // Burst number.
+    /// Burst number.
     pub bn: u8,
-    // Pre-transmission offset.
+    /// Pre-transmission offset.
     pub pto: u8,
-    // Immediate repetition count.
+    /// Immediate repetition count.
     pub irc: u8,
-    // Maximum PDU.
+    /// Maximum PDU.
     pub max_pdu: u16,
-    // ISO interval.
+    /// ISO interval.
     pub iso_interval: u16,
-    // Connection handles.
+    /// Connection handles.
     pub bis_conn_handles: Vec<IsoConnectionHandle>,
 }
 
 // Internal state for tracking asynchronous pending requests.
 #[derive(Default)]
 pub(super) struct PendingRequests {
-    // Maps CIG ID to a sender for CIG creation completion results.
+    /// Maps CIG ID to a sender for CIG creation completion results.
     pub create_cig: HashMap<CigId, oneshot::Sender<Result<CreateCigCmplEvent>>>,
-    // Maps CIG ID to a sender for CIG removal completion results.
+    /// Maps CIG ID to a sender for CIG removal completion results.
     pub remove_cig: HashMap<CigId, oneshot::Sender<Result<()>>>,
-    // Maps CIS connection handle to a sender for CIS establishment completion results.
+    /// Maps CIS connection handle to a sender for CIS establishment completion results.
     pub create_cis: HashMap<IsoConnectionHandle, oneshot::Sender<Result<CisEstablishedEvent>>>,
-    // Maps CIS connection handle to a sender for CIS disconnection results.
+    /// Maps CIS connection handle to a sender for CIS disconnection results.
     pub disconnect_cis: HashMap<IsoConnectionHandle, oneshot::Sender<Result<CisDisconnectedEvent>>>,
-    // Maps BIG handle to a sender for BIG creation completion results.
+    /// Maps BIG handle to a sender for BIG creation completion results.
     pub create_big: HashMap<BigHandle, oneshot::Sender<Result<CreateBigCmplEvent>>>,
-    // Maps BIG handle to a sender for BIG termination completion results.
+    /// Maps BIG handle to a sender for BIG termination completion results.
     pub terminate_big: HashMap<BigHandle, oneshot::Sender<Result<()>>>,
-    // Maps BIG handle to a sender for BIG sync establishment results.
+    /// Maps BIG handle to a sender for BIG sync establishment results.
     pub big_create_sync: HashMap<BigHandle, oneshot::Sender<Result<BigSyncEstablishedEvent>>>,
-    // Maps BIG handle to a sender for BIG sync termination completion results.
+    /// Maps BIG handle to a sender for BIG sync termination completion results.
     pub big_terminate_sync: HashMap<BigHandle, oneshot::Sender<Result<()>>>,
-    // Maps connection handle to a sender for ISO data path setup results.
+    /// Maps connection handle to a sender for ISO data path setup results.
     pub setup_iso_data_path: HashMap<IsoConnectionHandle, oneshot::Sender<Result<()>>>,
-    // Maps connection handle to a sender for ISO data path removal results.
+    /// Maps connection handle to a sender for ISO data path removal results.
     pub remove_iso_data_path: HashMap<IsoConnectionHandle, oneshot::Sender<Result<()>>>,
-    // Maps connection handle to a sender for ISO link quality results.
+    /// Maps connection handle to a sender for ISO link quality results.
     pub read_iso_link_quality:
         HashMap<IsoConnectionHandle, oneshot::Sender<Result<IsoLinkQuality>>>,
 }
@@ -182,36 +182,36 @@ pub(super) struct PendingRequests {
 // Internal state and subscribers for a Connected Isochronous Stream (CIS).
 #[derive(Default)]
 pub(super) struct CisState {
-    // Active data subscribers for this stream.
+    /// Active data subscribers for this stream.
     pub data_subscribers: Vec<mpsc::Sender<IsoDataPacket>>,
-    // Reference to the internal CIS state for synchronization.
+    /// Reference to the internal CIS state for synchronization.
     pub inner: Weak<CisInner>,
-    // Sender used to notify listeners when the stream is disconnected externally.
+    /// Sender used to notify listeners when the stream is disconnected externally.
     pub disconnected_sender: Option<broadcast::Sender<HciStatus>>,
 }
 
 // Internal state for a Connected Isochronous Group (CIG).
 #[derive(Default)]
 pub(super) struct CigState {
-    // Reference to the internal CIG state for synchronization.
+    /// Reference to the internal CIG state for synchronization.
     pub inner: Weak<CigInner>,
 }
 
 // Internal state and subscribers for a Broadcast Isochronous Stream (BIS).
 #[derive(Default)]
 pub(super) struct BisState {
-    // Active data subscribers for this stream.
+    /// Active data subscribers for this stream.
     pub data_subscribers: Vec<mpsc::Sender<IsoDataPacket>>,
-    // Reference to the internal BIS state for synchronization.
+    /// Reference to the internal BIS state for synchronization.
     pub inner: Weak<BisInner>,
 }
 
 // Internal state and signals for a Broadcast Isochronous Group (BIG).
 #[derive(Default)]
 pub(super) struct BigState {
-    // Reference to the internal BIG state for synchronization.
+    /// Reference to the internal BIG state for synchronization.
     pub inner: Weak<BigInner>,
-    // Sender used to notify listeners when the stream is lost externally.
+    /// Sender used to notify listeners when the stream is lost externally.
     pub lost_sender: Option<broadcast::Sender<HciStatus>>,
 }
 
@@ -219,15 +219,15 @@ pub(super) struct BigState {
 
 #[derive(Debug)]
 pub(super) struct CisInner {
-    // CIS connection handle.
+    /// CIS connection handle.
     pub conn_handle: IsoConnectionHandle,
-    // Weak reference to the manager to avoid circular dependencies.
+    /// Weak reference to the manager to avoid circular dependencies.
     pub manager: Weak<IsoManagerImpl>,
-    // Whether the stream has been terminated.
+    /// Whether the stream has been terminated.
     pub terminated: AtomicBool,
-    // Broadcast sender to notify asynchronous listeners of disconnection.
+    /// Broadcast sender to notify asynchronous listeners of disconnection.
     pub disconnected_sender: broadcast::Sender<HciStatus>,
-    // The reason for the disconnection.
+    /// The reason for the disconnection.
     pub disconnect_reason: Mutex<Option<HciStatus>>,
 }
 
@@ -250,13 +250,13 @@ impl Drop for CisInner {
 }
 #[derive(Debug)]
 pub(super) struct CigInner {
-    // CIG identifier.
+    /// CIG identifier.
     pub cig_id: CigId,
-    // Weak reference to the manager.
+    /// Weak reference to the manager.
     pub manager: Weak<IsoManagerImpl>,
-    // The active CIS connections belonging to this group.
+    /// The active CIS connections belonging to this group.
     pub cis_connections: Mutex<Vec<CisImpl>>,
-    // Whether the group has been terminated.
+    /// Whether the group has been terminated.
     pub terminated: AtomicBool,
 }
 
@@ -280,19 +280,19 @@ impl Drop for CigInner {
 
 #[derive(Debug)]
 pub(super) struct BigInner {
-    // BIG handle.
+    /// BIG handle.
     pub big_handle: BigHandle,
-    // Weak reference to the manager.
+    /// Weak reference to the manager.
     pub manager: Weak<IsoManagerImpl>,
-    // The active BIS connections belonging to this group.
+    /// The active BIS connections belonging to this group.
     pub bis_connections: Vec<BisImpl>,
-    // Whether the group has been terminated.
+    /// Whether the group has been terminated.
     pub terminated: Arc<AtomicBool>,
-    // Broadcast sender to notify asynchronous listeners when the group is lost.
+    /// Broadcast sender to notify asynchronous listeners when the group is lost.
     pub lost_sender: broadcast::Sender<HciStatus>,
-    // The reason why the group was lost.
+    /// The reason why the group was lost.
     pub lost_reason: Mutex<Option<HciStatus>>,
-    // Whether this BIG is a source or a sync.
+    /// Whether this BIG is a source or a sync.
     pub is_source: bool,
 }
 
@@ -322,15 +322,15 @@ impl Drop for BigInner {
 // Registry for tracking pending requests and active event subscribers.
 #[derive(Default)]
 pub(super) struct IsoRegistry {
-    // Ongoing asynchronous requests awaiting a response from the Native IsoManager.
+    /// Ongoing asynchronous requests awaiting a response from the Native IsoManager.
     pub pending_requests: PendingRequests,
-    // Active CIG states.
+    /// Active CIG states.
     pub cigs: HashMap<CigId, CigState>,
-    // Active CIS states.
+    /// Active CIS states.
     pub cis: HashMap<IsoConnectionHandle, CisState>,
-    // Active BIG states.
+    /// Active BIG states.
     pub bigs: HashMap<BigHandle, BigState>,
-    // Active BIS states.
+    /// Active BIS states.
     pub bis: HashMap<IsoConnectionHandle, BisState>,
 }
 
@@ -606,11 +606,11 @@ impl Cig for CigImpl {
 
 #[derive(Debug)]
 pub(super) struct BisInner {
-    // BIS connection handle.
+    /// BIS connection handle.
     pub conn_handle: IsoConnectionHandle,
-    // Weak reference to the manager.
+    /// Weak reference to the manager.
     pub manager: Weak<IsoManagerImpl>,
-    // Shared termination flag with parent BIG.
+    /// Shared termination flag with parent BIG.
     pub terminated: Arc<AtomicBool>,
 }
 

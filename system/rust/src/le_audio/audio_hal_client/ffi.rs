@@ -32,10 +32,10 @@ pub mod inner_ffi {
     unsafe extern "C++" {
         include!("bta/le_audio/le_audio_types.h");
 
-        // LE Audio codec ID.
+        /// LE Audio codec ID.
         #[namespace = "bluetooth::le_audio::types"]
         type LeAudioCodecId = crate::le_audio::iso_manager::traits::CodecId;
-        // Dynamic Spatial Audio (DSA) mode.
+        /// Dynamic Spatial Audio (DSA) mode.
         type DsaMode = crate::le_audio::types::DsaMode;
 
         include!("audio_hal_client/shim.h");

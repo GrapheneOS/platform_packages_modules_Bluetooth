@@ -54,7 +54,7 @@ type PaEventStream<B> = Pin<
 
 const BIG_SYNC_TIMEOUT: Duration = Duration::from_secs(1);
 
-// Messages that can be sent to the state machine.
+/// Messages that can be sent to the state machine.
 #[derive(Debug)]
 pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     // --- PA related ---
@@ -92,7 +92,7 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     Error(String),
 }
 
-// Events emitted by the state machine back to the worker.
+/// Events emitted by the state machine back to the worker.
 #[derive(Debug)]
 pub enum StateMachineEvent<Backend: BroadcastSinkBackend> {
     StreamingStarted {
@@ -110,7 +110,7 @@ pub enum StateMachineEvent<Backend: BroadcastSinkBackend> {
     },
 }
 
-// Helper to manage the lifecycle of a single asynchronous task.
+/// Helper to manage the lifecycle of a single asynchronous task.
 #[derive(Default, Debug)]
 struct ManagedTask(Option<AbortHandle>);
 
@@ -133,14 +133,14 @@ impl Drop for ManagedTask {
     }
 }
 
-// Context for a synced Periodic Advertisement.
+/// Context for a synced Periodic Advertisement.
 #[derive(Debug)]
 pub struct PaSyncData<Backend: BroadcastSinkBackend> {
     pub pa_sync: Arc<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync>,
     pub broadcast_metadata: Mutex<Option<lea_types::BroadcastMetadata>>,
 }
 
-// Internal representation of PA synchronization state.
+/// Internal representation of PA synchronization state.
 #[derive(Debug)]
 enum PaSyncState<Backend: BroadcastSinkBackend> {
     Idle,
@@ -160,7 +160,7 @@ impl<Backend: BroadcastSinkBackend> From<&PaSyncState<Backend>>
     }
 }
 
-// Context for a synced ISO stream (BIG).
+/// Context for a synced ISO stream (BIG).
 #[derive(Debug, Clone)]
 pub struct BigSyncData<Backend: BroadcastSinkBackend> {
     pub big_sync: <Backend::IsoManager as IsoManager>::BigSync,
@@ -171,7 +171,7 @@ pub struct BigSyncData<Backend: BroadcastSinkBackend> {
     pub iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
 }
 
-// Internal representation of BIG synchronization state.
+/// Internal representation of BIG synchronization state.
 #[derive(Debug)]
 enum BigSyncState<Backend: BroadcastSinkBackend> {
     Idle,
@@ -193,7 +193,7 @@ impl<Backend: BroadcastSinkBackend> From<&BigSyncState<Backend>> for lea_types::
     }
 }
 
-// Context for shared resources used by the state machine.
+/// Context for shared resources used by the state machine.
 struct StateMachineContext<Backend: BroadcastSinkBackend> {
     broadcast_id: lea_types::BroadcastId,
     backend: Arc<BackendContext<Backend>>,
@@ -201,7 +201,7 @@ struct StateMachineContext<Backend: BroadcastSinkBackend> {
     event_sender: mpsc::Sender<StateMachineEvent<Backend>>,
 }
 
-// State machine for a single broadcast sink.
+/// State machine for a single broadcast sink.
 pub struct StateMachine<Backend: BroadcastSinkBackend> {
     context: Arc<StateMachineContext<Backend>>,
     message_receiver: mpsc::Receiver<StateMachineMessage<Backend>>,
