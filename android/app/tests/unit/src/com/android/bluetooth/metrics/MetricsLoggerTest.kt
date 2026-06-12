@@ -207,6 +207,7 @@ class MetricsLoggerTest {
 
         assertThat(logger.isInitialized).isTrue()
     }
+
     @Test
     @EnableFlags(Flags.FLAG_METRICS_RAW_BLOOMFILTER)
     fun testInitBloomFilter_flagEnabled_inputStreamNull() {
@@ -240,7 +241,6 @@ class MetricsLoggerTest {
 
         assertThat(logger.isInitialized).isTrue()
     }
-
 
     @Test
     @DisableFlags(Flags.FLAG_METRICS_RAW_BLOOMFILTER)
@@ -279,6 +279,66 @@ class MetricsLoggerTest {
                 )
             val oui = (0 shl 16) or (1 shl 8) or 2 // OUI from the above mac address
             assertThat(bluetoothRemoteDeviceInformation.oui).isEqualTo(oui)
+        } catch (e: InvalidProtocolBufferException) {
+            assertThat(e.message).isNull() // test failure here
+        }
+    }
+
+    @Test
+    fun testDeviceTypeMetadataFromBluetoothDevice() {
+        val bluetoothDevice = TestUtils.getTestDevice(0)
+        doReturn("Watch".toByteArray(Charsets.UTF_8))
+            .whenever(adapterService)
+            .getMetadata(bluetoothDevice, android.bluetooth.BluetoothDevice.METADATA_DEVICE_TYPE)
+
+        val remoteDeviceInformationBytes =
+            testableMetricsLogger.getRemoteDeviceInfoProto(bluetoothDevice)
+
+        try {
+            val bluetoothRemoteDeviceInformation =
+                BluetoothMetricsProto.BluetoothRemoteDeviceInformation.parseFrom(
+                    remoteDeviceInformationBytes
+                )
+            assertThat(bluetoothRemoteDeviceInformation.deviceTypeMetadata.number)
+                .isEqualTo(android.bluetooth.BluetoothProtoEnums.WATCH)
+        } catch (e: InvalidProtocolBufferException) {
+            assertThat(e.message).isNull() // test failure here
+        }
+    }
+
+    @Test
+    fun testDisManufacturerAndModelFromBluetoothDevice() {
+        initTestingBloomfilter()
+        initTestingMedicalBloomfilter()
+        val bluetoothDevice = TestUtils.getTestDevice(0)
+        val manufacturer = "rphonakhearingaid"
+        val model = "rphonakhearingaid"
+
+        doReturn(manufacturer.toByteArray(Charsets.UTF_8))
+            .whenever(adapterService)
+            .getMetadata(
+                bluetoothDevice,
+                android.bluetooth.BluetoothDevice.METADATA_MANUFACTURER_NAME,
+            )
+        doReturn(model.toByteArray(Charsets.UTF_8))
+            .whenever(adapterService)
+            .getMetadata(bluetoothDevice, android.bluetooth.BluetoothDevice.METADATA_MODEL_NAME)
+
+        val remoteDeviceInformationBytes =
+            testableMetricsLogger.getRemoteDeviceInfoProto(bluetoothDevice)
+
+        try {
+            val bluetoothRemoteDeviceInformation =
+                BluetoothMetricsProto.BluetoothRemoteDeviceInformation.parseFrom(
+                    remoteDeviceInformationBytes
+                )
+            val expectedMfgHash = MetricsLogger.getSha256String("rphonakhearingaid")
+            val expectedModelHash = MetricsLogger.getSha256String("rphonakhearingaid")
+
+            assertThat(bluetoothRemoteDeviceInformation.allowlistedDisManufacturerHash)
+                .isEqualTo(expectedMfgHash)
+            assertThat(bluetoothRemoteDeviceInformation.allowlistedDisModelHash)
+                .isEqualTo(expectedModelHash)
         } catch (e: InvalidProtocolBufferException) {
             assertThat(e.message).isNull() // test failure here
         }

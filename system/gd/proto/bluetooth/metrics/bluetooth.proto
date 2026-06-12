@@ -49,4 +49,10 @@ message BluetoothRemoteDeviceInformation {
   }
   // Device type metadata
   optional RemoteDeviceTypeMetadata device_type_metadata = 4;
+
+  // SHA256 hashed manufacturer string from the Device Information Service
+  optional string allowlisted_dis_manufacturer_hash = 5;
+
+  // SHA256 hashed model string from the Device Information Service
+  optional string allowlisted_dis_model_hash = 6;
 }

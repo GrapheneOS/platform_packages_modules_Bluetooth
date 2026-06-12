@@ -471,6 +471,32 @@ public class MetricsLogger {
         return mInitialized ? buildRemoteDeviceInfoProto(device, includeMedicalDevices) : null;
     }
 
+    private String getDisManufacturerName(BluetoothDevice device) {
+        byte[] bytes =
+                mAdapterService.getMetadata(device, BluetoothDevice.METADATA_MANUFACTURER_NAME);
+        return bytes != null ? new String(bytes, StandardCharsets.UTF_8) : null;
+    }
+
+    private String getDisModelNumber(BluetoothDevice device) {
+        byte[] bytes = mAdapterService.getMetadata(device, BluetoothDevice.METADATA_MODEL_NAME);
+        return bytes != null ? new String(bytes, StandardCharsets.UTF_8) : null;
+    }
+
+    private String validateAndHashDisString(String disString) {
+        if (disString == null || disString.isEmpty()) {
+            return null;
+        }
+
+        List<String> wordBreakdownList = getWordBreakdownList(disString);
+        String matchedString = getMatchedString(wordBreakdownList, true);
+
+        if (!matchedString.isEmpty()) {
+            return getSha256String(matchedString);
+        }
+
+        return null;
+    }
+
     private byte[] buildRemoteDeviceInfoProto(
             BluetoothDevice device, boolean includeMedicalDevices) {
         ProtoOutputStream proto = new ProtoOutputStream();
@@ -507,6 +533,24 @@ public class MetricsLogger {
                 ProtoOutputStream.FIELD_COUNT_SINGLE,
                 BluetoothRemoteDeviceInformation.DEVICE_TYPE_METADATA_FIELD_NUMBER,
                 getDeviceTypeMetaData(device));
+
+        // write Allowlisted DIS Manufacturer Hash
+        String disManufacturer = getDisManufacturerName(device);
+        writeFieldIfNotNull(
+                proto,
+                ProtoOutputStream.FIELD_TYPE_STRING,
+                ProtoOutputStream.FIELD_COUNT_SINGLE,
+                BluetoothRemoteDeviceInformation.ALLOWLISTED_DIS_MANUFACTURER_HASH_FIELD_NUMBER,
+                validateAndHashDisString(disManufacturer));
+
+        // write Allowlisted DIS Model Hash
+        String disModel = getDisModelNumber(device);
+        writeFieldIfNotNull(
+                proto,
+                ProtoOutputStream.FIELD_TYPE_STRING,
+                ProtoOutputStream.FIELD_COUNT_SINGLE,
+                BluetoothRemoteDeviceInformation.ALLOWLISTED_DIS_MODEL_HASH_FIELD_NUMBER,
+                validateAndHashDisString(disModel));
 
         return proto.getBytes();
     }
