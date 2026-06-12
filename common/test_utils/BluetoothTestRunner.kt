@@ -18,6 +18,7 @@ package com.android.tests.bluetooth
 
 import com.google.testing.junit.testparameterinjector.TestParameters
 import com.google.testing.junit.testparameterinjector.TestParameters.TestParametersValues
+import com.google.testing.junit.testparameterinjector.TestParametersValuesProvider
 import java.lang.annotation.Annotation
 import java.lang.reflect.Method
 import java.text.MessageFormat
@@ -138,7 +139,22 @@ class BluetoothTestRunner(klass: Class<*>) : BlockJUnit4ClassRunner(klass) {
         if (providerClass != TestParameters.DefaultTestParametersValuesProvider::class.java) {
             val constructor = providerClass.getDeclaredConstructor()
             constructor.isAccessible = true
-            return constructor.newInstance().provideValues()
+            val instance = constructor.newInstance()
+            if (instance is TestParametersValuesProvider) {
+                val method =
+                    TestParametersValuesProvider::class
+                        .java
+                        .getDeclaredMethod(
+                            "provideValues",
+                            TestParametersValuesProvider.Context::class.java,
+                        )
+                method.isAccessible = true
+                @Suppress("UNCHECKED_CAST")
+                return method.invoke(instance, null) as List<TestParametersValues>
+            }
+            throw IllegalArgumentException(
+                "valuesProvider must implement TestParametersValuesProvider"
+            )
         }
         return emptyList()
     }
