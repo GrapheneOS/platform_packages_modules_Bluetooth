@@ -16,7 +16,6 @@
 
 package android.bluetooth;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.LongDef;
 import android.annotation.NonNull;
@@ -25,8 +24,6 @@ import android.annotation.RequiresNoPermission;
 import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
-
-import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -43,11 +40,7 @@ public final class BluetoothCodecType implements Parcelable {
 
     private BluetoothCodecType(Parcel in) {
         mNativeCodecType = in.readInt();
-        if (Flags.a2dpLdacApi()) {
-            mCodecId = in.readLong();
-        } else {
-            mCodecId = in.readLong() & 0xFFFFFFFFL;
-        }
+        mCodecId = in.readLong();
         mCodecName = in.readString();
     }
 
@@ -68,12 +61,10 @@ public final class BluetoothCodecType implements Parcelable {
      *
      * @deprecated This codec value is invalid. Please use {@link #CODEC_ID_SONY_LDAC} instead.
      */
-    @FlaggedApi(Flags.FLAG_A2DP_LDAC_API)
     @Deprecated
     public static final long CODEC_ID_LDAC = 0x00aa012dff;
 
     /** LDAC codec identifier. See {@link BluetoothCodecType#getCodecId}. */
-    @FlaggedApi(Flags.FLAG_A2DP_LDAC_API)
     public static final long CODEC_ID_SONY_LDAC = 0x00aa_012d_ffL;
 
     /** Opus codec identifier. See {@link BluetoothCodecType#getCodecId}. */
@@ -104,11 +95,7 @@ public final class BluetoothCodecType implements Parcelable {
      */
     private BluetoothCodecType(@BluetoothCodecConfig.SourceCodecType int codecType, long codecId) {
         mNativeCodecType = codecType;
-        if (Flags.a2dpLdacApi()) {
-            mCodecId = codecId;
-        } else {
-            mCodecId = codecId & 0xFFFFFFFFL;
-        }
+        mCodecId = codecId;
         mCodecName = BluetoothCodecConfig.getCodecName(codecType);
     }
 
@@ -123,11 +110,7 @@ public final class BluetoothCodecType implements Parcelable {
     @SystemApi
     public BluetoothCodecType(int codecType, long codecId, @NonNull String codecName) {
         mNativeCodecType = codecType;
-        if (Flags.a2dpLdacApi()) {
-            mCodecId = codecId;
-        } else {
-            mCodecId = codecId & 0xFFFFFFFFL;
-        }
+        mCodecId = codecId;
         mCodecName = codecName;
     }
 
@@ -213,7 +196,6 @@ public final class BluetoothCodecType implements Parcelable {
      */
     @Hide
     @SystemApi
-    @SuppressWarnings("FlaggedApi") // Due to deprecated CODEC_ID_LDAC
     public static @Nullable BluetoothCodecType createFromType(
             @BluetoothCodecConfig.SourceCodecType int codecType) {
         long codecId =
@@ -222,13 +204,7 @@ public final class BluetoothCodecType implements Parcelable {
                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_AAC -> CODEC_ID_AAC;
                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX -> CODEC_ID_APTX;
                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX_HD -> CODEC_ID_APTX_HD;
-                    case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC -> {
-                        if (Flags.a2dpLdacApi()) {
-                            yield CODEC_ID_SONY_LDAC;
-                        } else {
-                            yield CODEC_ID_LDAC;
-                        }
-                    }
+                    case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC -> CODEC_ID_SONY_LDAC;
                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS -> CODEC_ID_OPUS;
                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LC3,
                             BluetoothCodecConfig.SOURCE_CODEC_TYPE_INVALID ->
@@ -248,7 +224,6 @@ public final class BluetoothCodecType implements Parcelable {
      * @return the codec type if valid
      */
     @Hide
-    @SuppressWarnings("FlaggedApi") // Due to deprecated CODEC_ID_LDAC
     @SystemApi
     public static @Nullable BluetoothCodecType createFromId(@CodecId long codecId) {
         if (codecId == CODEC_ID_SBC) {
@@ -267,14 +242,9 @@ public final class BluetoothCodecType implements Parcelable {
             return new BluetoothCodecType(
                     BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX_HD, CODEC_ID_APTX_HD, "AptX HD");
         }
-        if (Flags.a2dpLdacApi()) {
-            if (codecId == CODEC_ID_SONY_LDAC) {
-                return new BluetoothCodecType(
-                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC, CODEC_ID_SONY_LDAC, "LDAC");
-            }
-        } else if (codecId == CODEC_ID_LDAC) {
+        if (codecId == CODEC_ID_SONY_LDAC) {
             return new BluetoothCodecType(
-                    BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC, CODEC_ID_LDAC, "LDAC");
+                    BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC, CODEC_ID_SONY_LDAC, "LDAC");
         }
         if (codecId == CODEC_ID_OPUS) {
             return new BluetoothCodecType(
