@@ -225,6 +225,7 @@ source_set("stack") {
     "//bt/system/audio_hal_interface",
     "//bt/system/gd/crypto_toolbox:crypto_toolbox",
     "//bt/system/metrics",
+    "//bt/system/storage:bluetooth_storage",
     "//bt/system/types",
   ]
 

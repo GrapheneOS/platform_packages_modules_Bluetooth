@@ -41,7 +41,6 @@ static_library("btif") {
     "src/btif_avrcp_audio_track_linux.cc",
     "src/btif_ble_scanner.cc",
     "src/btif_bqr.cc",
-    "src/btif_config.cc",
     "src/btif_core.cc",
     "src/btif_csis_client.cc",
     "src/btif_debug_conn.cc",
@@ -115,6 +114,7 @@ static_library("btif") {
     "//bt/system/common",
     "//bt/system/metrics",
     "//bt/system/profile/avrcp:profile_avrcp",
+    "//bt/system/storage:bluetooth_storage",
   ]
 
   configs += [

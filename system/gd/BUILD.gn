@@ -72,8 +72,6 @@ static_library("libbluetooth_gd") {
     "hci/remote_name_request_impl.cc",
     "lpp/lpp_offload_manager.cc",
     "os/rand.cc",
-    "storage/config_cache.cc",
-    "storage/config_cache_helper.cc",
     "storage/device.cc",
     "storage/legacy_config_file.cc",
     "storage/storage_module.cc",
