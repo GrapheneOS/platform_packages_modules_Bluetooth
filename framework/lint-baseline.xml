@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 9.2.0-alpha05" type="baseline" client="" dependencies="true" name="" variant="all" version="9.2.0-alpha05">
+<issues format="6" by="lint 9.3.0-alpha09" type="baseline" client="" dependencies="true" name="" variant="all" version="9.3.0-alpha09">
 
     <issue
         id="WrongConstant"
@@ -30,7 +30,7 @@
         errorLine2="                               ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothQualityReport.java"
-            line="725"
+            line="728"
             column="32"/>
     </issue>
 
@@ -151,7 +151,7 @@
         errorLine2="               ~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothDevice.java"
-            line="2132"
+            line="2143"
             column="16"/>
     </issue>
 
@@ -162,7 +162,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothDevice.java"
-            line="2417"
+            line="2462"
             column="20"/>
     </issue>
 
@@ -184,7 +184,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="464"
+            line="366"
             column="21"/>
     </issue>
 
@@ -195,7 +195,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="524"
+            line="426"
             column="21"/>
     </issue>
 
@@ -206,7 +206,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="624"
+            line="526"
             column="21"/>
     </issue>
 
@@ -217,7 +217,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="675"
+            line="577"
             column="21"/>
     </issue>
 
@@ -338,7 +338,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/le/BluetoothLeScanner.java"
-            line="600"
+            line="597"
             column="17"/>
     </issue>
 

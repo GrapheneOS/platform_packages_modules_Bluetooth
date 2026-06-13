@@ -103,70 +103,65 @@ fn lhdc_enc_symbol_generation_step_2(
     let mut tmp: u32 = 0;
     let data2_idx: i32 = idx;
     let mut size2: usize = queue1.len();
-    let mut current_block_44: u64;
     for (i, elem) in queue1.iter().copied().enumerate() {
         if i > data2_idx as usize {
             tmp = elem >> 1;
-            current_block_44 = 7815301370352969686;
         } else if elem <= 1 {
-            current_block_44 = 6239978542346980191;
+            continue;
         } else {
             tmp = elem - 2;
-            current_block_44 = 7815301370352969686;
         }
-        if current_block_44 == 7815301370352969686 {
-            let mut stop = 0;
-            if tmp != 0 {
-                loop {
-                    if size2 as i32 >= lossy_symbol_size_top - 3 {
-                        return -1;
-                    }
-                    if tmp < (1 << 2) {
-                        break;
-                    }
-                    stop += 1;
-                    queue2[size2] = (1 << 2) - 1 - 1;
-                    size2 += 1;
-                    queue2[size2] = ((tmp >> 1) & 1) as u8;
-                    size2 += 1;
-                    queue2[size2] = (tmp & 1) as u8;
-                    size2 += 1;
-                    tmp >>= 2;
-                }
-                tmp = if stop != 0 { tmp - 1 } else { tmp };
-                if (size2 + tmp as usize) >= lossy_symbol_size_top as usize {
+        let mut stop = 0;
+        if tmp != 0 {
+            loop {
+                if size2 as i32 >= lossy_symbol_size_top - 3 {
                     return -1;
                 }
-                if tmp != 0 {
-                    match tmp {
-                        1 => {
-                            queue2[size2] = 1;
-                            size2 += 1;
-                        }
-                        2 => {
-                            queue2[size2] = 1;
-                            size2 += 1;
-                            queue2[size2] = 1;
-                            size2 += 1;
-                        }
-                        _ => {
-                            queue2[size2] = 1;
-                            size2 += 1;
-                            queue2[size2] = 1;
-                            size2 += 1;
-                            queue2[size2] = 1;
-                            size2 += 1;
-                        }
+                if tmp < (1 << 2) {
+                    break;
+                }
+                stop += 1;
+                queue2[size2] = (1 << 2) - 1 - 1;
+                size2 += 1;
+                queue2[size2] = ((tmp >> 1) & 1) as u8;
+                size2 += 1;
+                queue2[size2] = (tmp & 1) as u8;
+                size2 += 1;
+                tmp >>= 2;
+            }
+            tmp = if stop != 0 { tmp - 1 } else { tmp };
+            if (size2 + tmp as usize) >= lossy_symbol_size_top as usize {
+                return -1;
+            }
+            if tmp != 0 {
+                match tmp {
+                    1 => {
+                        queue2[size2] = 1;
+                        size2 += 1;
+                    }
+                    2 => {
+                        queue2[size2] = 1;
+                        size2 += 1;
+                        queue2[size2] = 1;
+                        size2 += 1;
+                    }
+                    _ => {
+                        queue2[size2] = 1;
+                        size2 += 1;
+                        queue2[size2] = 1;
+                        size2 += 1;
+                        queue2[size2] = 1;
+                        size2 += 1;
                     }
                 }
             }
-            if size2 >= lossy_symbol_size_top as usize {
-                return -1;
-            }
-            if tmp <= 2 {
-                queue2[size2] = 0;
-                size2 += 1;
-            }
+        }
+        if size2 >= lossy_symbol_size_top as usize {
+            return -1;
+        }
+        if tmp <= 2 {
+            queue2[size2] = 0;
+            size2 += 1;
         }
     }
     size2 as i32

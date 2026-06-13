@@ -112,8 +112,9 @@ public:
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
       return;
     }
+    ScopedLocalRef<jobject> uuid_obj = uuidToJUuid(sCallbackEnv, app_uuid);
     sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScannerRegistered, status, scanner_id,
-                                 app_uuid.msb(), app_uuid.lsb());
+                                 uuid_obj.get());
   }
 
   void OnSetScannerParameterComplete(uint8_t scanner_id, uint8_t status) {
@@ -291,12 +292,11 @@ public:
  * Native Client functions
  */
 
-static void registerScannerNative(JNIEnv* /* env */, jobject /* object */, jlong app_uuid_msb,
-                                  jlong app_uuid_lsb) {
+static void registerScannerNative(JNIEnv* env, jobject /* object */, jobject uuid_obj) {
   if (!sScanner) {
     return;
   }
-  Uuid uuid(app_uuid_msb, app_uuid_lsb);
+  Uuid uuid = uuidFromJUuid(env, uuid_obj);
   sScanner->RegisterScanner(uuid);
 }
 
@@ -925,7 +925,7 @@ static int register_com_android_bluetooth_scan_(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initializeNative", "()V", (void*)scanInitializeNative},
           {"cleanupNative", "()V", (void*)scanCleanupNative},
-          {"registerScannerNative", "(JJ)V", (void*)registerScannerNative},
+          {"registerScannerNative", "(Ljava/util/UUID;)V", (void*)registerScannerNative},
           {"unregisterScannerNative", "(I)V", (void*)unregisterScannerNative},
           {"scanNative", "(Z)V", (void*)scanNative},
           // Batch scan JNI functions.
@@ -962,7 +962,7 @@ static int register_com_android_bluetooth_scan_(JNIEnv* env) {
 
   // Client callback functions defined in ScanNativeCallback
   const JNIJavaMethod javaMethods[] = {
-          {"onScannerRegistered", "(IIJJ)V", &method_onScannerRegistered},
+          {"onScannerRegistered", "(IILjava/util/UUID;)V", &method_onScannerRegistered},
           {"onScanResult", "(IILjava/lang/String;IIIIII[BLjava/lang/String;)V",
            &method_onScanResult},
           {"onScanFilterConfig", "(IIIII)V", &method_onScanFilterConfig},

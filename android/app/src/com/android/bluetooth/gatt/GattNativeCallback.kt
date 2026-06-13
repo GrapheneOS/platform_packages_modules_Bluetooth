@@ -30,8 +30,8 @@ class GattNativeCallback(
     internal val leConnection: LeConnectionManager,
 ) : NativeCallback(adapterService) {
 
-    fun onClientRegistered(status: Int, clientIf: Int, uuidMsb: Long, uuidLsb: Long) = post {
-        onClientRegisteredFromNative(status, clientIf, UUID(uuidMsb, uuidLsb))
+    fun onClientRegistered(status: Int, clientIf: Int, uuid: UUID) = post {
+        onClientRegisteredFromNative(status, clientIf, uuid)
     }
 
     fun onConnected(clientIf: Int, connId: Int, transport: Int, status: Int, address: String) =
@@ -95,8 +95,8 @@ class GattNativeCallback(
 
     /* Server callbacks */
 
-    fun onServerRegistered(status: Int, serverIf: Int, uuidMsb: Long, uuidLsb: Long) = serverPost {
-        onServerRegisteredFromNative(status, serverIf, UUID(uuidMsb, uuidLsb))
+    fun onServerRegistered(status: Int, serverIf: Int, uuid: UUID) = serverPost {
+        onServerRegisteredFromNative(status, serverIf, uuid)
     }
 
     fun onServiceAdded(status: Int, serverIf: Int, serviceAdded: List<GattDbElement>) = serverPost {

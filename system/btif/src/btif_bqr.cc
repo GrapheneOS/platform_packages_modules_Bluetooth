@@ -31,7 +31,7 @@
 #include "btif/include/btif_common.h"
 #include "btif/include/btif_storage.h"
 #include "btif/include/core_callbacks.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "common/leaky_bonded_queue.h"
 #include "common/postable_context.h"
 #include "common/time_util.h"

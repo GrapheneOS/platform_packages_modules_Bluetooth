@@ -20,6 +20,7 @@ import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.Manifest.permission.BLUETOOTH_SCAN
 import android.annotation.RequiresPermission
+import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.IBluetoothLeBroadcastSink
 import android.bluetooth.IBluetoothLeBroadcastSinkCallback
 import android.bluetooth.le.ScanFilter
@@ -53,7 +54,9 @@ class BroadcastSinkServiceBinder(svc: BroadcastSinkService) :
     }
 
     @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
-    private fun getServiceAndEnforceConnect(source: AttributionSource): BroadcastSinkService? {
+    private fun getServiceAndEnforceConnectWithPrivilegePermission(
+        source: AttributionSource
+    ): BroadcastSinkService? {
         val service = getService() ?: return null
         if (!service.enforceConnectForDataDelivery(source, TAG)) {
             return null
@@ -63,7 +66,7 @@ class BroadcastSinkServiceBinder(svc: BroadcastSinkService) :
     }
 
     @RequiresPermission(allOf = [BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED])
-    private fun getServiceAndEnforceScan(
+    private fun getServiceAndEnforceScanWithPrivilegePermission(
         source: AttributionSource,
         method: String,
     ): BroadcastSinkService? {
@@ -80,7 +83,7 @@ class BroadcastSinkServiceBinder(svc: BroadcastSinkService) :
         callback: IBluetoothLeBroadcastSinkCallback,
         source: AttributionSource,
     ) {
-        val service = getServiceAndEnforceConnect(source) ?: return
+        val service = getServiceAndEnforceConnectWithPrivilegePermission(source) ?: return
         service.registerCallback(callback)
     }
 
@@ -89,7 +92,7 @@ class BroadcastSinkServiceBinder(svc: BroadcastSinkService) :
         callback: IBluetoothLeBroadcastSinkCallback,
         source: AttributionSource,
     ) {
-        val service = getServiceAndEnforceConnect(source) ?: return
+        val service = getServiceAndEnforceConnectWithPrivilegePermission(source) ?: return
         service.unregisterCallback(callback)
     }
 
@@ -99,25 +102,48 @@ class BroadcastSinkServiceBinder(svc: BroadcastSinkService) :
         preferredScanSettings: ScanSettings?,
         source: AttributionSource,
     ) {
-        val service = getServiceAndEnforceScan(source, "startSearchingForSources") ?: return
+        val service =
+            getServiceAndEnforceScanWithPrivilegePermission(source, "startSearchingForSources")
+                ?: return
         Log.d(TAG, "startSearchingForSources()")
-        service.startSearchingForSources(filters, preferredScanSettings, source)
+        service.startSearchingForSources(filters, preferredScanSettings)
     }
 
     @RequiresPermission(allOf = [BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED])
     override fun stopSearchingForSources(source: AttributionSource) {
-        val service = getServiceAndEnforceScan(source, "stopSearchingForSources") ?: return
+        val service =
+            getServiceAndEnforceScanWithPrivilegePermission(source, "stopSearchingForSources")
+                ?: return
         Log.d(TAG, "stopSearchingForSources()")
-        service.stopSearchingForSources(source)
+        service.stopSearchingForSources()
     }
 
     @RequiresPermission(allOf = [BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED])
-    override fun isAnySearchInProgress(source: AttributionSource): Boolean {
-        val service = getServiceAndEnforceScan(source, "isAnySearchInProgress") ?: return false
-        return service.isAnySearchInProgress()
+    override fun isSearchInProgress(source: AttributionSource): Boolean {
+        val service =
+            getServiceAndEnforceScanWithPrivilegePermission(source, "isSearchInProgress")
+                ?: return false
+        return service.isSearchInProgress()
     }
 
-    companion object {
-        private const val TAG = "BroadcastSinkServiceBinder"
+    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
+    override fun syncSourceStream(
+        settings: BluetoothLeBroadcastSinkSettings.InnerParcel,
+        source: AttributionSource,
+    ) {
+        val service = getServiceAndEnforceConnectWithPrivilegePermission(source) ?: return
+        Log.d(TAG, "syncSourceStream($settings)")
+        service.syncSourceStream(settings)
+    }
+
+    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
+    override fun unsyncSourceStream(broadcastId: Int, source: AttributionSource) {
+        val service = getServiceAndEnforceConnectWithPrivilegePermission(source) ?: return
+        Log.d(TAG, "unsyncSourceStream($broadcastId)")
+        service.unsyncSourceStream(broadcastId)
+    }
+
+    private companion object {
+        const val TAG = "BroadcastSinkServiceBinder"
     }
 }

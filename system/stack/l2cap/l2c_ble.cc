@@ -35,7 +35,7 @@
 #include <bluetooth/types/address.h>
 
 #include "btif/include/core_callbacks.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "common/le_conn_params.h"
 #include "hci/controller.h"
 #include "hci/hci_interface.h"

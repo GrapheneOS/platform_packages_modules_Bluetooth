@@ -920,12 +920,8 @@ static void hh_vc_unplug_handler(tBTA_HH_CBDATA& dev_status) {
 
   // Remove the HID device
   btif_hh_remove_device(p_dev->link_spec);
-  if (com_android_bluetooth_flags_hid_always_unbond_on_virtual_unplug() || p_dev->local_vup ||
-      btif_check_cod_hid(p_dev->link_spec.addrt.bda)) {
-    // Remove the bond if locally initiated or remote device has major class HID
-    p_dev->local_vup = false;
-    BTA_DmRemoveDevice(p_dev->link_spec.addrt.bda);
-  }
+  p_dev->local_vup = false;
+  BTA_DmRemoveDevice(p_dev->link_spec.addrt.bda);
 }
 
 void btif_hh_load_bonded_dev(const AclLinkSpec& link_spec_ref, tBTA_HH_ATTR_MASK attr_mask,

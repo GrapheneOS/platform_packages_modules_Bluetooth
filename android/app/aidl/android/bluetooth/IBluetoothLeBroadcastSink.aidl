@@ -16,6 +16,7 @@
 
 package android.bluetooth;
 
+import android.bluetooth.BluetoothLeBroadcastSinkSettings;
 import android.bluetooth.IBluetoothLeBroadcastSinkCallback;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanSettings;
@@ -36,5 +37,9 @@ interface IBluetoothLeBroadcastSink {
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
     void unregisterCallback(in IBluetoothLeBroadcastSinkCallback callback, in AttributionSource source);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.BLUETOOTH_SCAN})")
-    boolean isAnySearchInProgress(in AttributionSource source);
+    boolean isSearchInProgress(in AttributionSource source);
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
+    void syncSourceStream(in BluetoothLeBroadcastSinkSettings.InnerParcel settings, in AttributionSource source);
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
+    void unsyncSourceStream(int broadcastId, in AttributionSource source);
 }

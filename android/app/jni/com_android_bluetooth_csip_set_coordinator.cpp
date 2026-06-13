@@ -80,9 +80,9 @@ public:
     }
 
     ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
+    ScopedLocalRef<jobject> uuid_obj = uuidToJUuid(sCallbackEnv, uuid);
     sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onDeviceAvailable, addr.get(),
-                                 (jint)group_id, (jint)group_size, (jint)rank, uuid.msb(),
-                                 uuid.lsb());
+                                 (jint)group_id, (jint)group_size, (jint)rank, uuid_obj.get());
   }
 
   void OnSetMemberAvailable(const RawAddress& bd_addr, int group_id) override {
@@ -224,7 +224,7 @@ int register_com_android_bluetooth_csip_set_coordinator(JNIEnv* env) {
 
   const JNIJavaMethod javaMethods[]{
           {"onConnectionStateChanged", "([BI)V", &method_onConnectionStateChanged},
-          {"onDeviceAvailable", "([BIIIJJ)V", &method_onDeviceAvailable},
+          {"onDeviceAvailable", "([BIIILjava/util/UUID;)V", &method_onDeviceAvailable},
           {"onSetMemberAvailable", "([BI)V", &method_onSetMemberAvailable},
           {"onGroupLockChanged", "(IZI)V", &method_onGroupLockChanged},
   };

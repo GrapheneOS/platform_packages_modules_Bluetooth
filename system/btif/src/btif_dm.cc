@@ -61,7 +61,7 @@
 #include "bta/gatt/bta_gattc_int.h"
 #include "bta/include/bta_api.h"
 #include "bta/include/bta_hh_api.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "btif_api.h"
 #include "btif_bqr.h"
 #include "btif_iot_config.h"

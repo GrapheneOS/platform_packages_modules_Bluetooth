@@ -97,10 +97,6 @@ java_library {
     min_sdk_version: "36",
     apex_available: ["com.android.bt"],
     visibility: [":__subpackages__"],
-
-    lint: {
-        baseline_filename: "lint-baseline.xml",
-    },
 }
 
 // Apply jarjaring before using library in the apex

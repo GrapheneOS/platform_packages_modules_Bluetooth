@@ -36,7 +36,7 @@ use std::sync::Arc;
 
 use crossbeam_queue::SegQueue;
 
-// A simple thread-safe object pool.
+/// A simple thread-safe object pool.
 pub struct Pool<T> {
     queue: SegQueue<T>,
 }
@@ -57,7 +57,7 @@ impl<T> Pool<T> {
     }
 }
 
-// A wrapper that automatically returns the inner item to a pool when dropped.
+/// A wrapper that automatically returns the inner item to a pool when dropped.
 pub struct Pooled<T> {
     data: Option<T>,
     pool: Arc<Pool<T>>,

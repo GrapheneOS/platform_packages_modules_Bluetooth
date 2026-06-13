@@ -68,7 +68,7 @@ pub enum WorkerMessage {
     Cleanup,
 }
 
-// Registry of active state machines.
+/// Registry of active state machines.
 struct SourceRegistry<Backend: BroadcastSinkBackend + fmt::Debug> {
     state_machines: HashMap<lea_types::BroadcastId, mpsc::Sender<StateMachineMessage<Backend>>>,
 }
@@ -96,7 +96,7 @@ impl Drop for AbortOnDropHandle {
     }
 }
 
-// Registry of active audio data paths.
+/// Registry of active audio data paths.
 #[derive(Debug)]
 struct StreamRegistry<T> {
     task: Option<AbortOnDropHandle>,
@@ -116,7 +116,7 @@ impl<T> StreamRegistry<T> {
     }
 }
 
-// Worker that runs the broadcast sink.
+/// Worker that runs the broadcast sink.
 pub struct Worker<Backend: BroadcastSinkBackend + fmt::Debug> {
     worker_message_receiver: mpsc::Receiver<WorkerMessage>,
     state_machine_event_receiver: mpsc::Receiver<StateMachineEvent<Backend>>,
@@ -316,7 +316,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     }
                 }
 
-                let hal_client = Box::new(SinkAudioHalClientImpl::new_broadcast());
+                let hal_client = Arc::new(SinkAudioHalClientImpl::new_broadcast());
                 let (control_sender, control_receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
                 let (new_streams_sender, new_streams_receiver) =
                     mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);

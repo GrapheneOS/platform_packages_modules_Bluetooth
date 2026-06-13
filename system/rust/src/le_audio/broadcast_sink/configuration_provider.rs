@@ -34,7 +34,7 @@ pub struct BroadcastConfiguration {
     pub data_path_configuration: lea_types::LeAudioDataPathConfiguration,
 }
 
-// Provider for broadcast configurations.
+/// Provider for broadcast configurations.
 #[derive(Clone, Debug)]
 pub struct BroadcastConfigurationProvider {
     priority_list: Vec<BroadcastConfiguration>,
@@ -56,7 +56,7 @@ impl BroadcastConfigurationProvider {
         }
     }
 
-    // Selects a configuration based on subgroup capabilities.
+    /// Selects a configuration based on subgroup capabilities.
     pub fn select_config(
         &self,
         subgroup: &lea_types::BroadcastAudioSourceEndpointSubgroup,

@@ -517,16 +517,30 @@ impl IsoStatus {
     }
 
     fn check(&self, sn: u16, status: u16, iso_interval_us: u32, sdu_interval_us: u32) {
-        let sn_diff = sn.wrapping_sub(self.last_sn) as i16;
-        let history = match sn_diff {
-            -63..0 => self.history >> -sn_diff,
-            0..=63 => self.history << sn_diff,
-            _ => 0,
-        };
+        if sdu_interval_us == 0 {
+            return;
+        }
+        // The host may send multiple SDUs per ISO interval. We calculate how many SDUs
+        // the host is leading relative to the controller's reported starting sequence number.
+        let host_lead_sdus = self.last_sn.wrapping_sub(sn) as i16;
 
         for i in (0..(iso_interval_us / sdu_interval_us) as u16).rev() {
-            if ((history >> i) & 1) == 1 && ((status >> i) & 1) == 0 {
-                log::warn!("SDU {} late received by the controller", sn.wrapping_sub(i + 1));
+            // Map the controller's sub-SDU index `i` (representing SDU `sn + i`) to our
+            // transmission history. Since `self.last_sn` is stored at bit 0, SDU `sn + i`
+            // is located exactly at history bit index `self.last_sn - (sn + i)`.
+            let sdu_sent = if let Some(history_bit_index) = host_lead_sdus.checked_sub(i as i16) {
+                // Bits represent active transmission window. If the SDU was sent,
+                // its corresponding bit in the history mask will be 1.
+                if (0..64).contains(&history_bit_index) {
+                    ((self.history >> history_bit_index) & 1) == 1
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+            if sdu_sent && ((status >> i) & 1) == 0 {
+                log::warn!("SDU {} late received by the controller", sn.wrapping_add(i));
             }
         }
     }
@@ -796,5 +810,44 @@ mod tests {
         // Enable both streams
         streamer.enable(0x111, t0, false, audio_config.frame_duration_us, 120);
         streamer.enable(0x222, t0, false, audio_config.frame_duration_us, 120);
+    }
+
+    #[test]
+    fn test_isostatus_check_sdu_alignment() {
+        let mut isostatus = IsoStatus::default();
+
+        // 1. Single SDU per ISO Interval (ISO: 20ms, SDU: 20ms -> 1 SDU)
+        // Host sends SDU 100
+        isostatus.update(100);
+        // Controller reports status for interval starting at 100. SDU 100 is OK (status bit 0 = 1).
+        // This should NOT log any warnings.
+        isostatus.check(100, 0x01, 20000, 20000);
+
+        // 2. Multi SDU per ISO Interval (ISO: 20ms, SDU: 10ms -> 2 SDUs)
+        // Host sends SDU 101 and 102
+        isostatus.update(101);
+        isostatus.update(102);
+        // Controller reports status for interval starting at 101.
+        // SDU 101 is received on time (status bit 0 = 1).
+        // SDU 102 is LATE (status bit 1 = 0).
+        // Should successfully map SDU 102 to host history bit 0 (sent status)
+        // and identify that it was sent but late-received, triggering a warning.
+        isostatus.check(101, 0x01, 20000, 10000);
+    }
+
+    #[test]
+    fn test_isostatus_check_overflow_underflow() {
+        let mut isostatus = IsoStatus::default();
+        isostatus.update(100);
+
+        // 1. Divide by zero protection
+        isostatus.check(100, 0x01, 20000, 0); // Must not panic!
+
+        // 2. Subtraction underflow protection (when host_lead_sdus is extreme)
+        // If last_sn = 100 and sn = 32868, sn_diff = 32768 (which is i16::MIN as i16).
+        // host_lead_sdus = -32768.
+        // Subtracting i (e.g. 1) will underflow i16.
+        isostatus.last_sn = 100;
+        isostatus.check(32868, 0x01, 40000, 10000); // i goes from 0 to 3. -32768 - 1 underflows! Must not panic!
     }
 }

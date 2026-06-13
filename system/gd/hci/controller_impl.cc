@@ -148,8 +148,7 @@ struct ControllerImpl::impl {
       le_resolving_list_size_ = 0;
     }
 
-    if (com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
-        is_supported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2) &&
+    if (module_.IsLeHdtSupported() && is_supported(OpCode::LE_READ_MAXIMUM_DATA_LENGTH_V2) &&
         module_.SupportsBleDataPacketLengthExtension()) {
       // Wait for all phy read
       std::promise<void> phy_promise;
@@ -193,13 +192,10 @@ struct ControllerImpl::impl {
                                            write_secure_connections_host_support_complete_handler));
     }
 
-    if (com_android_bluetooth_flags_leaudio_hdt_control_path_improvements() &&
+    if (module_.IsLeHdtSupported() &&
         is_supported(OpCode::LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH_V2) &&
         module_.SupportsBleDataPacketLengthExtension()) {
-      uint8_t phy = kReadGFSKPhy;
-      if (module_.IsLeHdtSupported()) {
-        phy = kReadHdtPhy;
-      }
+      uint8_t phy = kReadSuggestedLengthHdtPhy;
       hci_->EnqueueCommand(
               LeReadSuggestedDefaultDataLengthV2Builder::Create(phy),
               handler_->BindOnceOn(

@@ -451,39 +451,34 @@ void avct_bcb_discard_msg(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avct_bcb_send_msg(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
-  uint16_t curr_msg_len;
-  uint8_t pkt_type = AVCT_PKT_TYPE_SINGLE;
-  uint8_t hdr_len;
-  BT_HDR* p_buf;
-  uint8_t* p;
+  // store msg len
+  uint16_t curr_msg_len = p_data->ul_msg.p_buf->len;
 
-  /* store msg len */
-  curr_msg_len = p_data->ul_msg.p_buf->len;
-
-  /* initialize packet type and other stuff */
+  // initialize packet type and other stuff
   if (curr_msg_len > (p_bcb->peer_mtu - AVCT_HDR_LEN_SINGLE)) {
-    log::error("msg_len:{} exceeds peer mtu:{} header-{})!!", curr_msg_len, p_bcb->peer_mtu,
-               AVCT_HDR_LEN_SINGLE);
+    log::error("peer:{} msg_len:{} exceeds peer mtu:{} header-{}", p_bcb->peer_addr, curr_msg_len,
+               p_bcb->peer_mtu, AVCT_HDR_LEN_SINGLE);
     osi_free_and_reset((void**)&p_data->ul_msg.p_buf);
     return;
   }
 
-  /* set header len */
-  hdr_len = avct_lcb_pkt_type_len[pkt_type];
-  p_buf = p_data->ul_msg.p_buf;
+  // set header len
+  const uint8_t pkt_type = AVCT_PKT_TYPE_SINGLE;
+  uint8_t hdr_len = avct_lcb_pkt_type_len[pkt_type];
+  BT_HDR* p_buf = p_data->ul_msg.p_buf;
 
-  /* set up to build header */
+  // set up to build header
   p_buf->len += hdr_len;
   p_buf->offset -= hdr_len;
-  p = (uint8_t*)(p_buf + 1) + p_buf->offset;
+  uint8_t* p = (uint8_t*)(p_buf + 1) + p_buf->offset;
 
-  /* build header */
+  // build header
   AVCT_BUILD_HDR(p, p_data->ul_msg.label, pkt_type, p_data->ul_msg.cr);
   UINT16_TO_BE_STREAM(p, p_data->ul_msg.p_ccb->cc.pid);
 
   p_buf->layer_specific = AVCT_DATA_BROWSE;
 
-  /* send message to L2CAP */
+  // send message to L2CAP
   if (stack::l2cap::get_interface().L2CA_DataWrite(p_bcb->ch_lcid, p_buf) !=
       tL2CAP_DW_RESULT::SUCCESS) {
     log::warn("Unable to write L2CAP data peer:{} cid:0x{:04x}", p_bcb->peer_addr, p_bcb->ch_lcid);

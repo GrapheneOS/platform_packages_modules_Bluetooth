@@ -18,7 +18,16 @@ package com.android.bluetooth.broadcastsink
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothLeBroadcastMetadata
+import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_LEAVING
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_SYNCED
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_SYNCING
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCED
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCING
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.IBluetoothLeBroadcastSinkCallback
@@ -49,8 +58,6 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito.anyInt
 import org.mockito.Mockito.clearInvocations
-import org.mockito.Mockito.doAnswer
-import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -59,7 +66,10 @@ import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.capture
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /** Unit tests for [BroadcastSinkService] */
@@ -82,6 +92,7 @@ class BroadcastSinkServiceTest {
     private val scannerCallbackCaptor = argumentCaptor<IScannerCallback>()
     private val scanFilterListCaptor = argumentCaptor<List<ScanFilter>>()
     private val scanSettingsCaptor = argumentCaptor<ScanSettings>()
+    private val settingsCaptor = argumentCaptor<BluetoothLeBroadcastSinkSettings>()
 
     private lateinit var service: BroadcastSinkService
     private lateinit var testLooper: TestLooper
@@ -89,7 +100,7 @@ class BroadcastSinkServiceTest {
 
     // Helper to simulate a successful scan start
     private fun simulateScanStarted() {
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
         testLooper.dispatchAll()
         verify(sinkCallback).onSearchStarted()
         clearInvocations(sinkCallback)
@@ -108,6 +119,24 @@ class BroadcastSinkServiceTest {
                 any<List<ScanFilter>>(),
             )
         return scannerCallbackCaptor.lastValue
+    }
+
+    // Helper to inject a source state into the service
+    private fun injectSourceState(
+        broadcastId: Int,
+        paSyncState: Int = SINK_PA_STATE_IDLE,
+        bigSyncState: Int = SINK_BIG_STATE_IDLE,
+        channelSyncStates: Long = 0,
+    ) {
+        service.injectSourceStateForTesting(
+            broadcastId,
+            BluetoothLeBroadcastSinkSyncStatus(
+                broadcastId,
+                paSyncState,
+                bigSyncState,
+                channelSyncStates,
+            ),
+        )
     }
 
     @Before
@@ -163,7 +192,7 @@ class BroadcastSinkServiceTest {
 
     @Test
     fun startSearchingForSources_emptyFiltersAndNullSettings_startsScanWithDefaults() {
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
 
         // Verify registerAndStartScanInternal was called
         verify(scanController)
@@ -194,7 +223,7 @@ class BroadcastSinkServiceTest {
         val customFilter = ScanFilter.Builder().setDeviceName("MyDevice").build()
         val filterList = listOf(customFilter)
 
-        service.startSearchingForSources(filterList, null, attributionSource)
+        service.startSearchingForSources(filterList, null)
 
         // Verify registerAndStartScanInternal was called
         verify(scanController)
@@ -219,10 +248,7 @@ class BroadcastSinkServiceTest {
         val customSettings =
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
 
-        service.startSearchingForSources(
-            preferredScanSettings = customSettings,
-            source = attributionSource,
-        )
+        service.startSearchingForSources(preferredScanSettings = customSettings)
 
         // Verify registerAndStartScanInternal was called
         verify(scanController)
@@ -243,14 +269,14 @@ class BroadcastSinkServiceTest {
     @Test
     fun startSearchingForSources_alreadySearching_notifiesFail() {
         // First call to start
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
 
         testLooper.dispatchAll()
         verify(sinkCallback).onSearchStarted()
         clearInvocations(sinkCallback)
 
         // Try starting again
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
         testLooper.dispatchAll()
 
         // Verify scan controller was only called ONCE for registration
@@ -277,7 +303,7 @@ class BroadcastSinkServiceTest {
                 .build()
         val filterList = listOf(baasFilter)
 
-        service.startSearchingForSources(filterList, null, attributionSource)
+        service.startSearchingForSources(filterList, null)
 
         // Verify registerAndStartScanInternal was called
         verify(scanController)
@@ -299,7 +325,7 @@ class BroadcastSinkServiceTest {
     @Test
     fun startSearchingForSources_success_notifiesStarted() {
         // Simulate scan start
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
 
         // Verify that the scan controller is called to start the scan
         verify(scanController)
@@ -318,7 +344,7 @@ class BroadcastSinkServiceTest {
     @Test
     fun startSearchingForSources_onError_notifiesStopped() {
         // Simulate scan start
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
 
         // Simulate error
         getCapturedScannerCallback().onError(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
@@ -326,7 +352,7 @@ class BroadcastSinkServiceTest {
 
         // Verify failure sinkCallback
         verify(sinkCallback).onSearchStopped(BluetoothStatusCodes.ERROR_UNKNOWN)
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
     }
 
     @Test
@@ -358,7 +384,7 @@ class BroadcastSinkServiceTest {
         clearInvocations(scanController)
 
         // When a user foreground scan request is triggered (default to LOW_LATENCY)
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
         testLooper.dispatchAll()
 
         // Then the low-power scanner is stopped, and scanner is upgraded and restarted in
@@ -382,7 +408,7 @@ class BroadcastSinkServiceTest {
     @Test
     fun startSearchingForSources_backgroundScanRequestDuringActiveForegroundScan_keepsLowLatencyScanner() {
         // Given that a foreground scan is already running in Low Latency mode
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
         testLooper.dispatchAll()
 
         verify(scanController)
@@ -418,13 +444,13 @@ class BroadcastSinkServiceTest {
 
     @Test
     fun stopSearchingForSources_success() {
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
 
         testLooper.dispatchAll()
         verify(sinkCallback).onSearchStarted()
 
         // Stop the search
-        service.stopSearchingForSources(attributionSource)
+        service.stopSearchingForSources()
         testLooper.dispatchAll()
 
         // Verify that the scan controller is called to stop and unregister the scan, and the
@@ -437,20 +463,20 @@ class BroadcastSinkServiceTest {
         inOrder.verify(scanController).stopScanAndUnregister(scannerCallback)
         inOrder.verify(sinkCallback).onSearchStopped(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST)
 
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
     }
 
     @Test
     fun stopSearchingForSources_notStarted() {
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
 
         // Stop the search
-        service.stopSearchingForSources(attributionSource)
+        service.stopSearchingForSources()
         testLooper.dispatchAll()
 
         // Verify that the sinkCallback is called with the correct failure reason
         verify(sinkCallback).onSearchStopFailed(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
     }
 
     @Test
@@ -463,12 +489,12 @@ class BroadcastSinkServiceTest {
         clearInvocations(scanController)
 
         // 2. Start foreground scan (upgrades scanner callback to low latency)
-        service.startSearchingForSources(preferredScanSettings = null, source = attributionSource)
+        service.startSearchingForSources(preferredScanSettings = null)
         testLooper.dispatchAll()
         clearInvocations(scanController)
 
         // When the foreground scan is stopped (e.g., user stopped it)
-        service.stopSearchingForSources(attributionSource)
+        service.stopSearchingForSources()
         testLooper.dispatchAll()
 
         // Then the client is notified stopped, and the physical scanner is downgraded to LOW_POWER
@@ -531,27 +557,36 @@ class BroadcastSinkServiceTest {
         val syncStatusSyncing =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCING,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCING,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         val syncStatusSynced =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCED,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSynced, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSynced,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
         val syncStatusLost =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_IDLE,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusLost, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusLost,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
         clearInvocations(nativeInterface)
 
@@ -619,7 +654,7 @@ class BroadcastSinkServiceTest {
             .syncSourceInfo(eq(VALID_BROADCAST_ID), any(), any(), any(), any(), any())
 
         // Stop the scan while the sync request is in-flight (preserving it in cache)
-        service.stopSearchingForSources(attributionSource)
+        service.stopSearchingForSources()
         testLooper.dispatchAll()
 
         // Advance time beyond the original timeout
@@ -665,17 +700,17 @@ class BroadcastSinkServiceTest {
     }
 
     @Test
-    fun isAnySearchInProgress_success() {
-        assertThat(service.isAnySearchInProgress()).isFalse()
+    fun isSearchInProgress_success() {
+        assertThat(service.isSearchInProgress()).isFalse()
 
         // Start a search
         simulateScanStarted()
-        assertThat(service.isAnySearchInProgress()).isTrue()
+        assertThat(service.isSearchInProgress()).isTrue()
 
         // Stop the search
-        service.stopSearchingForSources(attributionSource)
+        service.stopSearchingForSources()
         testLooper.dispatchAll()
-        assertThat(service.isAnySearchInProgress()).isFalse()
+        assertThat(service.isSearchInProgress()).isFalse()
     }
 
     @Test
@@ -725,7 +760,7 @@ class BroadcastSinkServiceTest {
         testLooper.dispatchAll()
 
         // When the search is stopped (triggering clearStaleFoundSources)
-        service.stopSearchingForSources(attributionSource)
+        service.stopSearchingForSources()
         testLooper.dispatchAll()
 
         // Then the in-flight source is NOT cleared from cached scanned sources
@@ -742,21 +777,27 @@ class BroadcastSinkServiceTest {
         val syncStatusSyncing =
             BluetoothLeBroadcastSinkSyncStatus(
                 broadcastId,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCING,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCING,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
         // Transition SYNCING -> SYNCED
         val syncStatusSynced =
             BluetoothLeBroadcastSinkSyncStatus(
                 broadcastId,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCED,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSynced, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSynced,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
         testLooper.dispatchAll()
     }
 
@@ -783,17 +824,54 @@ class BroadcastSinkServiceTest {
 
         // When one of the active sources gets lost (freed)
         val syncStatusLost =
-            BluetoothLeBroadcastSinkSyncStatus(
-                1,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
-                0L,
-            )
-        service.notifySyncStatusChanged(syncStatusLost, BluetoothStatusCodes.SUCCESS)
+            BluetoothLeBroadcastSinkSyncStatus(1, SINK_PA_STATE_IDLE, SINK_BIG_STATE_IDLE, 0L)
+        service.notifySyncStatusChanged(
+            syncStatusLost,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         // Then the queued 5th source is automatically polled and JNI sync is triggered
         verify(nativeInterface, times(1))
+            .syncSourceInfo(eq(VALID_BROADCAST_ID), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun syncSourceInfo_activeLimitReached_queuesRequestAndStopSearchClearsIt() {
+        simulateScanStarted()
+        val scanCallback = getCapturedScannerCallback()
+
+        // Given that we establish 4 distinct active PA sync sources (limit: 4)
+        establishActiveSync(broadcastId = 1)
+        establishActiveSync(broadcastId = 2)
+        establishActiveSync(broadcastId = 3)
+        establishActiveSync(broadcastId = 4)
+        clearInvocations(nativeInterface)
+
+        // When a sync request for a 5th source is triggered (placed in queue)
+        val scanResult5 = createScanResult(VALID_BROADCAST_ID)
+        scanCallback.onScanResult(scanResult5)
+        testLooper.dispatchAll()
+
+        // Verify not synced immediately
+        verify(nativeInterface, never())
+            .syncSourceInfo(eq(VALID_BROADCAST_ID), any(), any(), any(), any(), any())
+
+        // When stopSearchingForSources is called
+        service.stopSearchingForSources()
+        testLooper.dispatchAll()
+
+        // When one of the active sources gets lost (freeing one slot)
+        val syncStatusLost =
+            BluetoothLeBroadcastSinkSyncStatus(1, SINK_PA_STATE_IDLE, SINK_BIG_STATE_IDLE, 0L)
+        service.notifySyncStatusChanged(
+            syncStatusLost,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
+        testLooper.dispatchAll()
+
+        // Then the queued 5th source is NOT triggered because stopSearchingForSources cleared it
+        verify(nativeInterface, never())
             .syncSourceInfo(eq(VALID_BROADCAST_ID), any(), any(), any(), any(), any())
     }
 
@@ -817,33 +895,42 @@ class BroadcastSinkServiceTest {
         val syncStatus =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCING,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCING,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatus, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatus,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
 
         // Transition SYNCING -> SYNCED first to fully establish active sync state safely
         val syncStatusSynced =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCED,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSynced, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSynced,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
         testLooper.dispatchAll()
 
         // Then transition to IDLE (representing lost connection) without triggering retry
         val syncStatusLost =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_IDLE,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusLost, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusLost,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
         clearInvocations(nativeInterface)
 
@@ -867,49 +954,73 @@ class BroadcastSinkServiceTest {
         val syncStatusSyncing =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCING,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCING,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
         val syncStatusIdle =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_IDLE,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
 
         // First failure
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
-        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.ERROR_UNKNOWN)
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         // Second failure
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
-        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.ERROR_UNKNOWN)
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         // Now transition to SYNCED (representing successful connection)
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
         val syncStatusSynced =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCED,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSynced, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSynced,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
         testLooper.dispatchAll()
 
         // When it fails again after a successful connection
         clearInvocations(nativeInterface)
         // Transition back to SYNCING first, then IDLE to trigger the retry on failure logic
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.UNKNOWN.value,
+        )
         testLooper.dispatchAll()
-        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.ERROR_UNKNOWN)
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         // Then its failure counter is verified reset (JNI retry 1 starts over instead of exhausting
@@ -936,11 +1047,14 @@ class BroadcastSinkServiceTest {
         val syncStatusSyncing =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCING,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCING,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
 
         // VALID_BROADCAST_ID_2 will be the 5th source (now it will be queued since all 4 slots
@@ -952,30 +1066,48 @@ class BroadcastSinkServiceTest {
         val syncStatusIdle =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_IDLE,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
 
         // Given that we trigger 3 consecutive failures for VALID_BROADCAST_ID
         // First failure
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
-        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.ERROR_UNKNOWN)
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         // Second failure
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
-        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.ERROR_UNKNOWN)
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         clearInvocations(nativeInterface)
 
         // Third failure (Exhausted!)
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         testLooper.dispatchAll()
-        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.ERROR_UNKNOWN)
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         // Then JNI sync for VALID_BROADCAST_ID is NOT retried, and queued VALID_BROADCAST_ID_2 is
@@ -1004,19 +1136,25 @@ class BroadcastSinkServiceTest {
         val syncStatusSyncing =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCING,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCING,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSyncing, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
         val syncStatusSynced =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCED,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusSynced, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusSynced,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
         testLooper.dispatchAll()
 
         // VALID_BROADCAST_ID_2 will be the 5th source queued (since all 4 slots taken)
@@ -1029,11 +1167,14 @@ class BroadcastSinkServiceTest {
         val syncStatusIdle =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_IDLE,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         // Then client is notified lost, and the queued VALID_BROADCAST_ID_2 is automatically polled
@@ -1072,13 +1213,11 @@ class BroadcastSinkServiceTest {
 
         // 5. When an active source is lost (freeing one slot)
         val syncStatusLost =
-            BluetoothLeBroadcastSinkSyncStatus(
-                1,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
-                0L,
-            )
-        service.notifySyncStatusChanged(syncStatusLost, BluetoothStatusCodes.SUCCESS)
+            BluetoothLeBroadcastSinkSyncStatus(1, SINK_PA_STATE_IDLE, SINK_BIG_STATE_IDLE, 0L)
+        service.notifySyncStatusChanged(
+            syncStatusLost,
+            BroadcastSinkService.NativeReason.PA_SYNC_LOST.value,
+        )
         testLooper.dispatchAll()
 
         // Then the invalid/evicted source is skipped, and the next valid pending source
@@ -1145,16 +1284,714 @@ class BroadcastSinkServiceTest {
         val syncStatusIdle =
             BluetoothLeBroadcastSinkSyncStatus(
                 VALID_BROADCAST_ID,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_IDLE,
-                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_IDLE,
+                SINK_PA_STATE_IDLE,
+                SINK_BIG_STATE_IDLE,
                 0L,
             )
-        service.notifySyncStatusChanged(syncStatusIdle, BluetoothStatusCodes.SUCCESS)
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.LEAVE_SOURCE_COMPLETE.value,
+        )
         testLooper.dispatchAll()
 
         // 5. Verify both sourceStates and sourceMetadata are cleared of the entry
         assertThat(service.getSourceStateForTesting(VALID_BROADCAST_ID)).isNull()
         assertThat(service.getSourceMetadataForTesting(VALID_BROADCAST_ID)).isNull()
+    }
+
+    @Test
+    fun syncSourceStream_success() {
+        // Given PA is synced, BIG is idle
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then JNI is called
+        verify(nativeInterface).syncSourceStream(settings)
+    }
+
+    @Test
+    fun syncSourceStream_alreadyBigSynced_fails() {
+        // Given BIG is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
+            )
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_alreadyBigSyncing_fails() {
+        // Given BIG is syncing
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCING,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then
+        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.NOT_ALLOWED)
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_activeBigDifferentSource_fails() {
+        // Given another different source (VALID_BROADCAST_ID_2) is already BIG synced
+        injectSourceState(
+            VALID_BROADCAST_ID_2,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+        // And this source (VALID_BROADCAST_ID) wants to sync stream
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then fails with ERROR_ANOTHER_ACTIVE_REQUEST
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
+            )
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_activeBigSyncingDifferentSource_fails() {
+        // Given another different source (VALID_BROADCAST_ID_2) is already BIG syncing
+        injectSourceState(
+            VALID_BROADCAST_ID_2,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCING,
+        )
+        // And this source (VALID_BROADCAST_ID) wants to sync stream
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then fails with ERROR_ANOTHER_ACTIVE_REQUEST
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
+            )
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_paIdle_fails() {
+        // Given PA is IDLE
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_IDLE,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_BROADCAST_ID,
+            )
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_paIdleWithScanResult_startsPaSyncAndQueuesRequest() {
+        simulateScanStarted()
+        val scanCallback = getCapturedScannerCallback()
+        val scanResult = createScanResult(VALID_BROADCAST_ID)
+
+        // Inject the ScanResult into the scanner cache
+        scanCallback.onScanResult(scanResult)
+        testLooper.dispatchAll()
+
+        // Transition VALID_BROADCAST_ID back to SINK_PA_STATE_SYNCED to clear JNI in-flight guard
+        val syncStatusSynced =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        service.notifySyncStatusChanged(
+            syncStatusSynced,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
+        testLooper.dispatchAll()
+
+        // Transition PA sync state to IDLE so that the source is represented as idle and not synced
+        val syncStatusLost =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_IDLE,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        service.notifySyncStatusChanged(
+            syncStatusLost,
+            BroadcastSinkService.NativeReason.LEAVE_SOURCE_COMPLETE.value,
+        )
+        testLooper.dispatchAll()
+
+        // Clear nativeInterface invocations from initial auto-sync attempt
+        clearInvocations(nativeInterface)
+
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When stream sync is called
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then JNI sync source info is triggered, and JNI sync stream is deferred
+        verify(nativeInterface)
+            .syncSourceInfo(eq(VALID_BROADCAST_ID), anyInt(), any(), anyInt(), anyInt(), anyInt())
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_anotherRequestPending_fails() {
+        // Queue pending request for VALID_BROADCAST_ID first
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCING,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings1 =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+        service.syncSourceStream(settings1.parcel)
+        testLooper.dispatchAll()
+
+        // Attempting to sync context for another different source VALID_BROADCAST_ID_2
+        injectSourceState(
+            VALID_BROADCAST_ID_2,
+            paSyncState = SINK_PA_STATE_SYNCING,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings2 =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID_2)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When
+        service.syncSourceStream(settings2.parcel)
+        testLooper.dispatchAll()
+
+        // Then fails with ERROR_ANOTHER_ACTIVE_REQUEST
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID_2,
+                BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
+            )
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_duplicateRequestPending_fails() {
+        // Queue pending request for VALID_BROADCAST_ID first
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCING,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // When duplicating the exact request
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then fails with ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST
+        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.NOT_ALLOWED)
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_paSyncing_queuesRequest() {
+        // Given PA is SYNCING
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCING,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then request is queued
+        verify(nativeInterface, never()).syncSourceStream(any())
+
+        // Transition to SYNCED executes queued request
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        service.notifySyncStatusChanged(
+            syncStatus,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
+        testLooper.dispatchAll()
+
+        // Verify native sync stream triggered
+        verify(nativeInterface).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_paSyncing_queuesRequest_paSyncFailed_triggersCallback() {
+        simulateScanStarted()
+        val scanCallback = getCapturedScannerCallback()
+
+        val scanResult = createScanResult(VALID_BROADCAST_ID)
+        scanCallback.onScanResult(scanResult)
+        testLooper.dispatchAll()
+
+        // Given PA is SYNCING
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCING,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When stream sync is requested
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then request is queued
+        verify(nativeInterface, never()).syncSourceStream(any())
+
+        val syncStatusIdle =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_IDLE,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        val syncStatusSyncing =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCING,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+
+        // First failure
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_FAILED.value,
+        )
+        testLooper.dispatchAll()
+
+        // Second failure
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
+        testLooper.dispatchAll()
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_FAILED.value,
+        )
+        testLooper.dispatchAll()
+
+        // Third failure (Exhausted!)
+        service.notifySyncStatusChanged(
+            syncStatusSyncing,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
+        testLooper.dispatchAll()
+        service.notifySyncStatusChanged(
+            syncStatusIdle,
+            BroadcastSinkService.NativeReason.PA_SYNC_FAILED.value,
+        )
+        testLooper.dispatchAll()
+
+        // Verify native sync stream was not called
+        verify(nativeInterface, never()).syncSourceStream(any())
+
+        // Verify onSourceStreamSyncFailed is correctly notified
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+            )
+    }
+
+    @Test
+    fun syncSourceStream_paSyncing_queuesRequestAndUnsyncClearsIt() {
+        // Given PA is SYNCING
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCING,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .build()
+
+        // When stream is synced, request is queued
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+        verify(nativeInterface, never()).syncSourceStream(any())
+
+        // When unsyncSourceStream is called
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then it should report success callback immediately
+        verify(sinkCallback)
+            .onSourceStreamUnsynced(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
+            )
+
+        // Then transition to PA_SYNCED does NOT execute the cleared request
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        service.notifySyncStatusChanged(
+            syncStatus,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
+        testLooper.dispatchAll()
+
+        // Verify native sync stream was NEVER triggered
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
+    fun syncSourceStream_encryptedButNoBroadcastCode_fails() {
+        // Ensure PA synced (must be set before notifying metadata)
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+
+        // Given metadata is encrypted
+        val mockMetadata: BluetoothLeBroadcastMetadata = mock()
+        doReturn(VALID_BROADCAST_ID).whenever(mockMetadata).broadcastId
+        doReturn(true).whenever(mockMetadata).isEncrypted
+
+        service.notifySourceMetadataChanged(mockMetadata)
+        testLooper.dispatchAll()
+
+        // Settings with null broadcast code
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID)
+                .setSelectedChannels(1L)
+                .setBroadcastCode(null)
+                .build()
+
+        // When
+        service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then fails with code required
+        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_CODE_REQUIRED instead.
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.ERROR_BAD_PARAMETERS)
+    }
+
+    @Test
+    fun unsyncSourceStream_success() {
+        // Given BIG is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // When
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then JNI is called
+        verify(nativeInterface).unsyncSourceStream(VALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun unsyncSourceStream_idle_fails() {
+        // Given both BIG and PA are IDLE
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_IDLE,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+
+        // When
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then
+        verify(sinkCallback)
+            .onSourceStreamUnsyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
+            )
+        verify(nativeInterface, never()).unsyncSourceStream(anyInt())
+    }
+
+    @Test
+    fun unsyncSourceStream_bigIdlePaSynced_unsyncsPa() {
+        // Given BIG is IDLE, but PA is SYNCED
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+
+        // When
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then it proceeds to unsync the PA
+        verify(nativeInterface).unsyncSourceInfo(VALID_BROADCAST_ID)
+        verify(sinkCallback)
+            .onSourceStreamUnsynced(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
+            )
+    }
+
+    @Test
+    fun unsyncSourceStream_syncing_success() {
+        // Given BIG is Syncing
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCING,
+        )
+
+        // When
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then native interface unsync is triggered to abort the syncing progress
+        verify(nativeInterface).unsyncSourceStream(VALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun unsyncSourceInfo_triggeredOnBigUnsyncSuccess() {
+        // Given PA synced, BIG leaving
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_LEAVING,
+        )
+
+        // When BIG sync state transitions to IDLE (intentional unsync successful)
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        service.notifySyncStatusChanged(
+            syncStatus,
+            BroadcastSinkService.NativeReason.LEAVE_SOURCE_COMPLETE.value,
+        )
+        testLooper.dispatchAll()
+
+        // Then native PA unsync IS triggered
+        verify(nativeInterface).unsyncSourceInfo(VALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun unsyncSourceInfo_notTriggeredOnBigLoss() {
+        // Given PA synced, BIG synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // When BIG sync state transitions to IDLE (passive stream loss)
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        service.notifySyncStatusChanged(
+            syncStatus,
+            BroadcastSinkService.NativeReason.BIG_SYNC_LOST.value,
+        )
+        testLooper.dispatchAll()
+
+        // Then native PA unsync IS NOT triggered
+        verify(nativeInterface, never()).unsyncSourceInfo(VALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun notifySyncStatusChanged_bigSyncingToIdle_withAppRequestReason_triggersUnsynced() {
+        // Given PA synced, BIG syncing
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCING,
+        )
+
+        // When BIG sync state transitions to IDLE due to active user cancel abort
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        // MSG_SOURCE_STREAM_UNSYNCED (mapped from NATIVE_REASON_LOCAL_APP_REQUEST = 1)
+        service.notifySyncStatusChanged(
+            syncStatus,
+            BroadcastSinkService.NativeReason.LOCAL_APP_REQUEST.value,
+        )
+        testLooper.dispatchAll()
+
+        // Verify onSourceStreamUnsynced is notified (rather than onSourceStreamSyncFailed)
+        verify(sinkCallback)
+            .onSourceStreamUnsynced(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
+            )
+    }
+
+    @Test
+    fun notifySyncStatusChanged_bigSyncingToIdle_withFailureReason_triggersSyncFailed() {
+        // Given PA synced, BIG syncing
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCING,
+        )
+
+        // When BIG sync state transitions to IDLE due to actual stack join failure
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        // MSG_SOURCE_STREAM_SYNC_FAILED (mapped from NATIVE_REASON_JOIN_SOURCE_FAILED = 7)
+        service.notifySyncStatusChanged(
+            syncStatus,
+            BroadcastSinkService.NativeReason.JOIN_SOURCE_FAILED.value,
+        )
+        testLooper.dispatchAll()
+
+        // Verify onSourceStreamSyncFailed is correctly notified
+        verify(sinkCallback)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+            )
     }
 
     // Create a scan result with the given broadcast ID
@@ -1190,8 +2027,7 @@ class BroadcastSinkServiceTest {
                     0x02, // (Flags) Length = 2 bytes.
                     0x01, // Type = "Flags".
                     0x1A, // Value (binary 00011010). Indicates LE General Discoverable and BR/EDR
-                    // Not
-                    // Supported.
+                    // not supported.
                     0x05, // (Service Class UUIDs) Length = 5 bytes.
                     0x02, // AD Type.
                     0x52, // UUID 0x1852 (Broadcast Audio Scan Service - BASS).

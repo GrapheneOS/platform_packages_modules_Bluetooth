@@ -399,8 +399,8 @@ extern "C" fn bta_gattc_sys_on_close(
     })
 }
 
-// Construct the GATT database cache from the native GATT db elements.
-// This operation is reversing the logic of the export method `bta_gattc_get_gatt_db_impl`.
+/// Construct the GATT database cache from the native GATT db elements.
+/// This operation is reversing the logic of the export method `bta_gattc_get_gatt_db_impl`.
 fn import_database(elements: &[btgatt_db_element_t]) -> Database {
     let mut services = vec![];
 

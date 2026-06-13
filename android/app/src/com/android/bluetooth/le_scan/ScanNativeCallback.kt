@@ -57,10 +57,9 @@ class ScanNativeCallback(
         )
     }
 
-    fun onScannerRegistered(status: Int, scannerId: Int, uuidMsb: Long, uuidLsb: Long) =
-        scanController.post {
-            onScannerRegistered(status, ScannerId(scannerId), UUID(uuidMsb, uuidLsb))
-        }
+    fun onScannerRegistered(status: Int, scannerId: Int, uuid: UUID) = scanController.post {
+        onScannerRegistered(status, ScannerId(scannerId), uuid)
+    }
 
     fun onScanFilterEnableDisabled(action: Int, status: Int, scannerId: Int) {
         Log.d(

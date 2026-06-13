@@ -34,7 +34,7 @@ class ScanNativeInterface(nativeCallback: ScanNativeCallback) :
     private external fun cleanupNative()
 
     /** ************************ Regular scan related native methods ************************* */
-    private external fun registerScannerNative(appUuidMsb: Long, appUuidLsb: Long)
+    private external fun registerScannerNative(uuid: UUID)
 
     private external fun unregisterScannerNative(scannerId: Int)
 
@@ -101,8 +101,7 @@ class ScanNativeInterface(nativeCallback: ScanNativeCallback) :
 
     private external fun readScanReportsNative(scannerId: Int, scanType: Int)
 
-    fun registerScanner(uuid: UUID) =
-        registerScannerNative(uuid.mostSignificantBits, uuid.leastSignificantBits)
+    fun registerScanner(uuid: UUID) = registerScannerNative(uuid)
 
     fun unregisterScanner(scannerId: ScannerId) = unregisterScannerNative(scannerId.value)
 

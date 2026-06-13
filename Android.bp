@@ -81,7 +81,6 @@ cc_defaults {
         "-Werror=unused-variable",
         "-Wthread-safety",
     ],
-    cpp_std: "c++23",
 }
 
 // Base configuration for Bluetooth fuzz targets.

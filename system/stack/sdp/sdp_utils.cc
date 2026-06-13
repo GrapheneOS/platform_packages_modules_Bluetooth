@@ -38,7 +38,7 @@
 #include <utility>
 #include <vector>
 
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
 #include "internal_include/bt_trace.h"

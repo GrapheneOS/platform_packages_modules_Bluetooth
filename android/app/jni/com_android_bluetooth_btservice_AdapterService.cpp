@@ -562,14 +562,14 @@ static void generate_local_oob_data_callback(tBT_TRANSPORT transport, bt_oob_dat
   }
 
   if (transport == BT_TRANSPORT_BR_EDR) {
-    sCallbackEnv->CallVoidMethod(
-            sJniCallbacksObj, method_oobDataReceivedCallback, (jint)transport,
-            ((oob_data.is_valid) ? createClassicOobDataObject(sCallbackEnv.get(), oob_data)
-                                 : nullptr));
+    sCallbackEnv->CallVoidMethod(sJniCallbacksObj, method_oobDataReceivedCallback, (jint)transport,
+                                 (oob_data.is_valid)
+                                         ? createClassicOobDataObject(sCallbackEnv.get(), oob_data)
+                                         : nullptr);
   } else if (transport == BT_TRANSPORT_LE) {
     sCallbackEnv->CallVoidMethod(
             sJniCallbacksObj, method_oobDataReceivedCallback, (jint)transport,
-            ((oob_data.is_valid) ? createLeOobDataObject(sCallbackEnv.get(), oob_data) : nullptr));
+            (oob_data.is_valid) ? createLeOobDataObject(sCallbackEnv.get(), oob_data) : nullptr);
   } else {
     // TRANSPORT_AUTO is a concept, however, the host stack doesn't fully
     // implement it So passing it from the java layer is currently useless until
@@ -1713,7 +1713,7 @@ static void interopDatabaseAddRemoveNameNative(JNIEnv* env, jclass /* clazz */, 
     return;
   }
 
-  sBluetoothInterface->interop_database_add_remove_name((do_add == JNI_TRUE), feature_name_str,
+  sBluetoothInterface->interop_database_add_remove_name(do_add == JNI_TRUE, feature_name_str,
                                                         name_str);
 
   env->ReleaseStringUTFChars(feature_name, feature_name_str);
@@ -1949,6 +1949,12 @@ jint JNI_OnLoad(JavaVM* jvm, void* /* reserved */) {
   // Check JNI version
   if (jvm->GetEnv(reinterpret_cast<void**>(&e), JNI_VERSION_1_6)) {
     log::error("JNI version mismatch error");
+    return JNI_ERR;
+  }
+
+  status = android::register_com_android_bluetooth(e);
+  if (status < 0) {
+    log::error("jni common registration failure, status: {}", status);
     return JNI_ERR;
   }
 

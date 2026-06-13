@@ -595,8 +595,7 @@ public:
 
     auto group = aseGroups_.FindById(active_group_id_);
 
-    if (com_android_bluetooth_flags_leaudio_improve_switching_le_audio_devices() &&
-        (IsInVoipOrRegularCall() || (group != nullptr && !group->IsActiveConfirmed()))) {
+    if (IsInVoipOrRegularCall() || (group != nullptr && !group->IsActiveConfirmed())) {
       /* Audio HAL might do additional Suspend/Resume calls - just keep CISes alive in case of call
        * and during the device switch use case.*/
       timeoutMs = kAudioSuspentKeepIsoAliveDuringCallTimeoutMs;
@@ -1908,11 +1907,9 @@ public:
       }
 
       active_group_id_ = group_id;
-      if (com_android_bluetooth_flags_leaudio_improve_switching_le_audio_devices()) {
-        NotifySuspendedForGroupChange(previous_active_group);
-      } else {
-        SuspendedForReconfiguration();
-      }
+
+      NotifySuspendedForGroupChange(previous_active_group);
+
       GroupStop(previous_active_group);
       /* Note: On purpose we are not sending INACTIVE status up to Java, because previous active
        * group will be provided in ACTIVE status. This is in order to have single call to audio

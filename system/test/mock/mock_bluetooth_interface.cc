@@ -21,7 +21,7 @@
 #include <cstdint>
 
 #include "btif/include/btif_common.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "hardware/bluetooth.h"
 
 void invoke_adapter_properties_cb(bt_status_t /* status */, int /* num_properties */,

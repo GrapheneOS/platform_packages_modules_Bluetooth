@@ -91,7 +91,7 @@
 #include "btif/include/btif_sock_logging.h"
 #include "btif/include/btif_storage.h"
 #include "btif/include/core_callbacks.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "common/address_obfuscator.h"
 #include "common/os_utils.h"
 #include "device/include/device_iot_config.h"

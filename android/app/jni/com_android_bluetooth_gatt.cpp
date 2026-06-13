@@ -39,9 +39,9 @@
 #include <vector>
 
 #include "bt_status.h"
-#include "btif_status.h"
 #include "bta/include/bta_gatt_api.h"
 #include "bta/include/bta_ras_api.h"
+#include "btif_status.h"
 #include "com_android_bluetooth.h"
 #include "hardware/ble_advertiser.h"
 #include "hardware/bluetooth.h"
@@ -175,8 +175,9 @@ static void btgattc_register_app_cb(int status, int app_id, const Uuid& app_uuid
   if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
+  ScopedLocalRef<jobject> uuid_obj = uuidToJUuid(sCallbackEnv, app_uuid);
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientRegistered, status, app_id,
-                               app_uuid.msb(), app_uuid.lsb());
+                               uuid_obj.get());
 }
 
 static void btgattc_open_cb(int conn_id, int status, int app_id, int transport,
@@ -332,16 +333,16 @@ static void btgattc_congestion_cb(int conn_id, bool congested) {
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientCongestion, conn_id, congested);
 }
 
-static void fillGattDbElementArray(JNIEnv* env, jobject* array, const btgatt_db_element_t* db,
-                                   int count) {
+static void fillGattDbElementArray(const CallbackEnv& env, jobject* array,
+                                   const btgatt_db_element_t* db, int count) {
   // Because JNI uses a different class loader in the callback context, we
   // cannot simply get the class.
   // As a workaround, we have to make sure we obtain an object of the class
   // first, as this will cause
   // class loader to load it.
   ScopedLocalRef<jobject> objectForClass(
-          env, env->CallObjectMethod(mCallbacksObj, method_getSampleGattDbElement));
-  ScopedLocalRef<jclass> gattDbElementClazz(env, env->GetObjectClass(objectForClass.get()));
+          env.get(), env->CallObjectMethod(mCallbacksObj, method_getSampleGattDbElement));
+  ScopedLocalRef<jclass> gattDbElementClazz(env.get(), env->GetObjectClass(objectForClass.get()));
 
   jmethodID gattDbElementConstructor = env->GetMethodID(gattDbElementClazz.get(), "<init>", "()V");
 
@@ -350,20 +351,13 @@ static void fillGattDbElementArray(JNIEnv* env, jobject* array, const btgatt_db_
   const JNIJavaMethod javaMethods[] = {
           {"add", "(Ljava/lang/Object;)Z", &arrayAdd},
   };
-  GET_JAVA_METHODS(env, "java/util/ArrayList", javaMethods);
-
-  jmethodID uuidConstructor;
-
-  const JNIJavaMethod javaUuidMethods[] = {
-          {"<init>", "(JJ)V", &uuidConstructor},
-  };
-  GET_JAVA_METHODS(env, "java/util/UUID", javaUuidMethods);
+  GET_JAVA_METHODS(env.get(), "java/util/ArrayList", javaMethods);
 
   for (int i = 0; i < count; i++) {
     const btgatt_db_element_t& curr = db[i];
 
     ScopedLocalRef<jobject> element(
-            env, env->NewObject(gattDbElementClazz.get(), gattDbElementConstructor));
+            env.get(), env->NewObject(gattDbElementClazz.get(), gattDbElementConstructor));
 
     jfieldID fid = env->GetFieldID(gattDbElementClazz.get(), "id", "I");
     env->SetIntField(element.get(), fid, curr.id);
@@ -371,9 +365,7 @@ static void fillGattDbElementArray(JNIEnv* env, jobject* array, const btgatt_db_
     fid = env->GetFieldID(gattDbElementClazz.get(), "attributeHandle", "I");
     env->SetIntField(element.get(), fid, curr.attribute_handle);
 
-    ScopedLocalRef<jclass> uuidClazz(env, env->FindClass("java/util/UUID"));
-    ScopedLocalRef<jobject> uuid(env, env->NewObject(uuidClazz.get(), uuidConstructor,
-                                                     curr.uuid.msb(), curr.uuid.lsb()));
+    ScopedLocalRef<jobject> uuid = uuidToJUuid(env, curr.uuid);
     fid = env->GetFieldID(gattDbElementClazz.get(), "uuid", "Ljava/util/UUID;");
     env->SetObjectField(element.get(), fid, uuid.get());
 
@@ -410,7 +402,7 @@ static void btgattc_get_gatt_db_cb(int conn_id, const btgatt_db_element_t* db, i
                                   sCallbackEnv->GetMethodID(arrayListclazz, "<init>", "()V")));
 
   jobject arrayPtr = array.get();
-  fillGattDbElementArray(sCallbackEnv.get(), &arrayPtr, db, count);
+  fillGattDbElementArray(sCallbackEnv, &arrayPtr, db, count);
 
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onGetGattDb, conn_id, array.get());
 }
@@ -467,8 +459,9 @@ static void btgatts_register_app_cb(int status, int app_id, const Uuid& uuid) {
     return;
   }
   sPrivateGattServerManager->OpenServer(app_id);
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerRegistered, status, app_id, uuid.msb(),
-                               uuid.lsb());
+  ScopedLocalRef<jobject> uuid_obj = uuidToJUuid(sCallbackEnv, uuid);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerRegistered, status, app_id,
+                               uuid_obj.get());
 }
 
 static void btgatts_connection_cb(int conn_id, int app_id, int transport, int connected,
@@ -511,7 +504,7 @@ static void btgatts_service_added_cb(int status, int app_id, const btgatt_db_ele
           sCallbackEnv->NewObject(arrayListclazz,
                                   sCallbackEnv->GetMethodID(arrayListclazz, "<init>", "()V")));
   jobject arrayPtr = array.get();
-  fillGattDbElementArray(sCallbackEnv.get(), &arrayPtr, service, service_count);
+  fillGattDbElementArray(sCallbackEnv, &arrayPtr, service, service_count);
 
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServiceAdded, status, app_id, array.get());
 }
@@ -983,12 +976,12 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
  * Native Client functions
  */
 
-static void gattClientRegisterAppNative(JNIEnv* env, jobject /* object */, jlong app_uuid_msb,
-                                        jlong app_uuid_lsb, jstring name, jboolean eatt_support) {
+static void gattClientRegisterAppNative(JNIEnv* env, jobject /* object */, jobject uuid_obj,
+                                        jstring name, jboolean eatt_support) {
   if (!sGattIf) {
     return;
   }
-  Uuid uuid(app_uuid_msb, app_uuid_lsb);
+  Uuid uuid = uuidFromJUuid(env, uuid_obj);
   std::string name_str = stringFromJstring(env, name);
   sGattIf->client->register_client(uuid, std::move(name_str), eatt_support);
 }
@@ -1029,25 +1022,23 @@ static void gattClientRefreshNative(JNIEnv* env, jobject /* object */, jint app_
   sGattIf->client->refresh(app_id, str2addr(env, address));
 }
 
-static void gattClientSearchServiceNative(JNIEnv* /* env */, jobject /* object */, jint conn_id,
-                                          jboolean search_all, jlong service_uuid_msb,
-                                          jlong service_uuid_lsb) {
+static void gattClientSearchServiceNative(JNIEnv* env, jobject /* object */, jint conn_id,
+                                          jboolean search_all, jobject uuid_obj) {
   if (!sGattIf) {
     return;
   }
 
-  Uuid uuid(service_uuid_msb, service_uuid_lsb);
+  Uuid uuid = uuidFromJUuid(env, uuid_obj);
   sGattIf->client->search_service(conn_id, search_all ? 0 : &uuid);
 }
 
-static void gattClientDiscoverServiceByUuidNative(JNIEnv* /* env */, jobject /* object */,
-                                                  jint conn_id, jlong service_uuid_msb,
-                                                  jlong service_uuid_lsb) {
+static void gattClientDiscoverServiceByUuidNative(JNIEnv* env, jobject /* object */, jint conn_id,
+                                                  jobject uuid_obj) {
   if (!sGattIf) {
     return;
   }
 
-  Uuid uuid(service_uuid_msb, service_uuid_lsb);
+  Uuid uuid = uuidFromJUuid(env, uuid_obj);
   sGattIf->client->btif_gattc_discover_service_by_uuid(conn_id, uuid);
 }
 
@@ -1060,15 +1051,15 @@ static void gattClientReadCharacteristicNative(JNIEnv* /* env */, jobject /* obj
   sGattIf->client->read_characteristic(conn_id, handle, authReq);
 }
 
-static void gattClientReadUsingCharacteristicUuidNative(JNIEnv* /* env */, jobject /* object */,
-                                                        jint conn_id, jlong uuid_msb,
-                                                        jlong uuid_lsb, jint s_handle,
-                                                        jint e_handle, jint authReq) {
+static void gattClientReadUsingCharacteristicUuidNative(JNIEnv* env, jobject /* object */,
+                                                        jint conn_id, jobject uuid_obj,
+                                                        jint s_handle, jint e_handle,
+                                                        jint authReq) {
   if (!sGattIf) {
     return;
   }
 
-  Uuid uuid(uuid_msb, uuid_lsb);
+  Uuid uuid = uuidFromJUuid(env, uuid_obj);
   sGattIf->client->read_using_characteristic_uuid(conn_id, uuid, s_handle, e_handle, authReq);
 }
 
@@ -1163,12 +1154,12 @@ static void gattClientConfigureMTUNative(JNIEnv* /* env */, jobject /* object */
  * Native server functions
  */
 
-static void gattServerRegisterAppNative(JNIEnv* env, jobject /* object */, jlong app_uuid_msb,
-                                        jlong app_uuid_lsb, jstring name, jboolean eatt_support) {
+static void gattServerRegisterAppNative(JNIEnv* env, jobject /* object */, jobject uuid_obj,
+                                        jstring name, jboolean eatt_support) {
   if (!sGattIf) {
     return;
   }
-  Uuid uuid(app_uuid_msb, app_uuid_lsb);
+  Uuid uuid = uuidFromJUuid(env, uuid_obj);
   std::string name_str = stringFromJstring(env, name);
   sGattIf->server->register_server(uuid, std::move(name_str), eatt_support);
 }
@@ -1227,15 +1218,6 @@ static std::vector<btgatt_db_element_t> convertToDbElementsVector(JNIEnv* env,
   int count = env->CallIntMethod(gatt_db_elements, arraySize);
   std::vector<btgatt_db_element_t> db;
 
-  jmethodID uuidGetMsb;
-  jmethodID uuidGetLsb;
-
-  const JNIJavaMethod javaUuidMethods[] = {
-          {"getMostSignificantBits", "()J", &uuidGetMsb},
-          {"getLeastSignificantBits", "()J", &uuidGetLsb},
-  };
-  GET_JAVA_METHODS(env, "java/util/UUID", javaUuidMethods);
-
   jobject objectForClass = env->CallObjectMethod(mCallbacksObj, method_getSampleGattDbElement);
   jclass gattDbElementClazz = env->GetObjectClass(objectForClass);
 
@@ -1253,9 +1235,7 @@ static std::vector<btgatt_db_element_t> convertToDbElementsVector(JNIEnv* env,
     fid = env->GetFieldID(gattDbElementClazz, "uuid", "Ljava/util/UUID;");
     ScopedLocalRef<jobject> uuid(env, env->GetObjectField(element.get(), fid));
     if (uuid.get() != NULL) {
-      jlong uuid_msb = env->CallLongMethod(uuid.get(), uuidGetMsb);
-      jlong uuid_lsb = env->CallLongMethod(uuid.get(), uuidGetLsb);
-      curr.uuid = Uuid(uuid_msb, uuid_lsb);
+      curr.uuid = uuidFromJUuid(env, uuid.get());
     }
 
     fid = env->GetFieldID(gattDbElementClazz, "type", "I");
@@ -1988,7 +1968,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
            (void*)connectionParameterUpdateNative},
           {"subrateRequestNative", "(ILjava/lang/String;IIIII)I", (void*)subrateRequestNative},
           {"subrateModeRequestNative", "(ILjava/lang/String;I)I", (void*)subrateModeRequestNative},
-          {"gattClientRegisterAppNative", "(JJLjava/lang/String;Z)V",
+          {"gattClientRegisterAppNative", "(Ljava/util/UUID;Ljava/lang/String;Z)V",
            (void*)gattClientRegisterAppNative},
           {"gattClientUnregisterAppNative", "(I)V", (void*)gattClientUnregisterAppNative},
           {"gattClientConnectNative", "(ILjava/lang/String;IZIZZZ)V",
@@ -1996,12 +1976,13 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"gattClientDisconnectNative", "(ILjava/lang/String;I)V",
            (void*)gattClientDisconnectNative},
           {"gattClientRefreshNative", "(ILjava/lang/String;)V", (void*)gattClientRefreshNative},
-          {"gattClientSearchServiceNative", "(IZJJ)V", (void*)gattClientSearchServiceNative},
-          {"gattClientDiscoverServiceByUuidNative", "(IJJ)V",
+          {"gattClientSearchServiceNative", "(IZLjava/util/UUID;)V",
+           (void*)gattClientSearchServiceNative},
+          {"gattClientDiscoverServiceByUuidNative", "(ILjava/util/UUID;)V",
            (void*)gattClientDiscoverServiceByUuidNative},
           {"gattClientReadCharacteristicNative", "(III)V",
            (void*)gattClientReadCharacteristicNative},
-          {"gattClientReadUsingCharacteristicUuidNative", "(IJJIII)V",
+          {"gattClientReadUsingCharacteristicUuidNative", "(ILjava/util/UUID;III)V",
            (void*)gattClientReadUsingCharacteristicUuidNative},
           {"gattClientReadDescriptorNative", "(III)V", (void*)gattClientReadDescriptorNative},
           {"gattClientWriteCharacteristicNative", "(IIII[B)V",
@@ -2011,7 +1992,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"gattClientRegisterForNotificationsNative", "(ILjava/lang/String;IZ)V",
            (void*)gattClientRegisterForNotificationsNative},
           {"gattClientConfigureMTUNative", "(II)V", (void*)gattClientConfigureMTUNative},
-          {"gattServerRegisterAppNative", "(JJLjava/lang/String;Z)V",
+          {"gattServerRegisterAppNative", "(Ljava/util/UUID;Ljava/lang/String;Z)V",
            (void*)gattServerRegisterAppNative},
           {"gattServerUnregisterAppNative", "(I)V", (void*)gattServerUnregisterAppNative},
           {"gattServerConnectNative", "(ILjava/lang/String;IZI)V", (void*)gattServerConnectNative},
@@ -2046,7 +2027,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
   // Client callback functions defined in GattNativeCallback
   const JNIJavaMethod javaMethods[] = {
           // Client callbacks
-          {"onClientRegistered", "(IIJJ)V", &method_onClientRegistered},
+          {"onClientRegistered", "(IILjava/util/UUID;)V", &method_onClientRegistered},
           {"onConnected", "(IIIILjava/lang/String;)V", &method_onConnected},
           {"onDisconnected", "(IIIILjava/lang/String;)V", &method_onDisconnected},
           {"onReadCharacteristic", "(III[B)V", &method_onReadCharacteristic},
@@ -2066,7 +2047,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
            &method_onClientCharacteristicsUnoffloaded},
 
           // Server callbacks
-          {"onServerRegistered", "(IIJJ)V", &method_onServerRegistered},
+          {"onServerRegistered", "(IILjava/util/UUID;)V", &method_onServerRegistered},
           {"onClientConnected", "(Ljava/lang/String;IZII)V", &method_onClientConnected},
           {"onServiceAdded", "(IILjava/util/List;)V", &method_onServiceAdded},
           {"onServiceDeleted", "(III)V", &method_onServiceDeleted},

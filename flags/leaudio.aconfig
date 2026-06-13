@@ -232,16 +232,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_improve_switching_le_audio_devices"
-    namespace: "bluetooth"
-    description: "Decreasing time when switching between leAudio devices"
-    bug: "438399588"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_always_use_group_size_to_check_audio_config"
     namespace: "bluetooth"
     description: "When checking support for audio configuration, take into account all the devices"
@@ -621,4 +611,14 @@ flag {
     namespace: "bluetooth"
     description: "Add AUDIO_VIDEO_HEARING_AID API Class of Device Type"
     bug: "519418613"
+}
+
+flag {
+    name: "protect_le_fallback_group_override"
+    namespace: "bluetooth"
+    description: "Prevent override of explicitly requested LE Audio fallback group"
+    bug: "521329712"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }

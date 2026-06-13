@@ -105,11 +105,11 @@ use crate::le_audio::types as lea_types;
 
 use crate::utils::{Pool, Pooled};
 
-// Maximum number of sequence numbers to cache for mixing before dropping old ones.
+/// Maximum number of sequence numbers to cache for mixing before dropping old ones.
 const MAX_MIXING_CACHE_SIZE: usize = 10;
-// Minimum number of frames to accumulate before starting playback.
+/// Minimum number of frames to accumulate before starting playback.
 const MIN_FRAMES_TO_START: usize = 5;
-// Maximum number of frames to store in Jitter Buffer before dropping old ones.
+/// Maximum number of frames to store in Jitter Buffer before dropping old ones.
 const MAX_JITTER_BUFFER_SIZE: usize = 10;
 
 /// Control commands for the data path task.
@@ -125,13 +125,13 @@ pub enum DataPathControl {
     RemoveStreams(Vec<IsoConnectionHandle>),
 }
 
-// Unified event source for the data path task loop.
+/// Unified event source for the data path task loop.
 enum DataPathEvent {
-    // Audio data received from ISO (Incoming).
+    /// Audio data received from ISO (Incoming).
     IsoData { conn_handle: IsoConnectionHandle, seq_nb: u16, data: Vec<u8> },
-    // Audio data pushed from HAL (Outgoing).
+    /// Audio data pushed from HAL (Outgoing).
     HalData(AudioBuffer),
-    // Control command or HAL lifecycle callback.
+    /// Control command or HAL lifecycle callback.
     Control(DataPathControl),
 }
 
@@ -190,44 +190,44 @@ impl SourceAudioHalClientCallbacks for DataPathCallbacks {
     }
 }
 
-// Represents the streaming mode of the handler (Sink, Source, or Offloaded variants).
+/// Represents the streaming mode of the handler (Sink, Source, or Offloaded variants).
 enum StreamMode {
-    // Host decoding mode for Sink (Remote to Local).
+    /// Host decoding mode for Sink (Remote to Local).
     Sink {
-        // HAL client to send decoded data.
-        client: Option<Box<dyn SinkAudioHalClient>>,
-        // Decoders mapping from connection handles.
+        /// HAL client to send decoded data.
+        client: Option<Arc<dyn SinkAudioHalClient>>,
+        /// Decoders mapping from connection handles.
         decoders: BTreeMap<IsoConnectionHandle, Box<dyn AudioDecoder>>,
-        // Cache to mix incoming SDU sequence numbers, per source.
+        /// Cache to mix incoming SDU sequence numbers, per source.
         mixing_cache: HashMap<
             lea_types::AudioSourceId,
             BTreeMap<u16, BTreeMap<IsoConnectionHandle, Pooled<Vec<i16>>>>,
         >,
-        // Jitter buffers for each source, storing decoded frames.
+        /// Jitter buffers for each source, storing decoded frames.
         jitter_buffers: Arc<Mutex<HashMap<lea_types::AudioSourceId, VecDeque<Pooled<Vec<i16>>>>>>,
-        // Pool for recycling PCM buffers.
+        /// Pool for recycling PCM buffers.
         pcm_pool: Arc<Pool<Vec<i16>>>,
-        // Minimum number of frames to accumulate before starting playback.
+        /// Minimum number of frames to accumulate before starting playback.
         min_frames_to_start: usize,
     },
-    // Host encoding mode for Source (Local to Remote).
+    /// Host encoding mode for Source (Local to Remote).
     Source {
-        // HAL client to receive data to be encoded.
-        client: Box<dyn SourceAudioHalClient>,
-        // Encoders mapping from connection handles.
+        /// HAL client to receive data to be encoded.
+        client: Arc<dyn SourceAudioHalClient>,
+        /// Encoders mapping from connection handles.
         encoders: BTreeMap<IsoConnectionHandle, Box<dyn AudioEncoder>>,
-        // Preallocated scratch buffers for PCM data de-interleaving.
+        /// Preallocated scratch buffers for PCM data de-interleaving.
         scratch_buffers: BTreeMap<IsoConnectionHandle, Vec<i16>>,
     },
-    // Offloaded mode for Sink.
+    /// Offloaded mode for Sink.
     OffloadSink {
-        // HAL client interface for offload control.
-        client: Option<Box<dyn SinkAudioHalClient>>,
+        /// HAL client interface for offload control.
+        client: Option<Arc<dyn SinkAudioHalClient>>,
     },
-    // Offloaded mode for Source.
+    /// Offloaded mode for Source.
     OffloadSource {
-        // HAL client interface for offload control.
-        client: Box<dyn SourceAudioHalClient>,
+        /// HAL client interface for offload control.
+        client: Arc<dyn SourceAudioHalClient>,
     },
 }
 
@@ -239,18 +239,18 @@ struct IsoTransport<T> {
     receivers: BTreeMap<IsoConnectionHandle, T>,
 }
 
-// Audio and codec related parameters, this is primarily used for software encoding and decoding.
+/// Audio and codec related parameters, this is primarily used for software encoding and decoding.
 #[derive(Clone, Debug)]
 struct AudioParams {
-    // Selected codec configuration.
+    /// Selected codec configuration.
     codec_config: lea_types::LeAudioCodecConfiguration,
-    // Negotiated PCM configuration.
+    /// Negotiated PCM configuration.
     pcm_config: lea_types::LeAudioCodecConfiguration,
-    // Expected number of PCM samples per frame.
+    /// Expected number of PCM samples per frame.
     samples_per_frame: usize,
-    // Expected bits per PCM sample.
+    /// Expected bits per PCM sample.
     bits_per_sample: lea_types::BitsPerSample,
-    // Number of octets per compressed frame.
+    /// Number of octets per compressed frame.
     octets_per_frame: usize,
 }
 
@@ -281,7 +281,7 @@ where
 {
     /// Creates a new `StreamHandler` configured as a Sink.
     pub fn new_sink(
-        hal_client: Box<dyn SinkAudioHalClient>,
+        hal_client: Arc<dyn SinkAudioHalClient>,
         senders: BTreeMap<IsoConnectionHandle, T>,
         receivers: BTreeMap<IsoConnectionHandle, T>,
         is_broadcast: bool,
@@ -324,7 +324,7 @@ where
 
     /// Creates a new `StreamHandler` configured as a Source.
     pub fn new_source(
-        hal_client: Box<dyn SourceAudioHalClient>,
+        hal_client: Arc<dyn SourceAudioHalClient>,
         senders: BTreeMap<IsoConnectionHandle, T>,
         receivers: BTreeMap<IsoConnectionHandle, T>,
     ) -> Self {
@@ -766,7 +766,7 @@ where
     }
 }
 
-struct SenderTaskGuard(Option<JoinHandle<Box<dyn SinkAudioHalClient>>>);
+struct SenderTaskGuard(Option<JoinHandle<()>>);
 
 impl Drop for SenderTaskGuard {
     fn drop(&mut self) {
@@ -838,12 +838,14 @@ pub async fn run_data_path_task<T>(
     let mut sender_task = SenderTaskGuard(None);
     let is_running = Arc::new(AtomicBool::new(true));
     let is_running_clone = is_running.clone();
+    let is_streaming = Arc::new(AtomicBool::new(handler.is_streaming));
+    let is_streaming_clone = is_streaming.clone();
 
     if handler.is_hal_started {
         if let StreamMode::Sink { client, jitter_buffers, min_frames_to_start, .. } =
             &mut handler.mode
         {
-            if let Some(hal_client) = client.take() {
+            if let Some(hal_client) = client.as_ref().cloned() {
                 let jitter_buffers_clone = jitter_buffers.clone();
                 let min_frames = *min_frames_to_start;
                 let mut mixed_pcm_buffer = Vec::new();
@@ -876,6 +878,9 @@ pub async fn run_data_path_task<T>(
                         if !is_running_clone.load(Ordering::Relaxed) {
                             info!("Sender task stopping");
                             break;
+                        }
+                        if !is_streaming_clone.load(Ordering::Relaxed) {
+                            continue;
                         }
 
                         let mut buffers_guard = jitter_buffers_clone.lock().unwrap();
@@ -942,7 +947,6 @@ pub async fn run_data_path_task<T>(
                         }
                     }
                     info!("Sender task finished");
-                    hal_client
                 }));
             }
         }
@@ -1031,11 +1035,13 @@ pub async fn run_data_path_task<T>(
                 DataPathControl::ResumeRequest(responder) => {
                     info!("StreamHandler Loop: ResumeRequest received, starting stream paths");
                     handler.is_streaming = true;
+                    is_streaming.store(true, Ordering::Relaxed);
                     let _ = responder.send(Ok(()));
                 }
                 DataPathControl::SuspendRequest => {
                     info!("StreamHandler Loop: SuspendRequest received, pausing stream paths");
                     handler.is_streaming = false;
+                    is_streaming.store(false, Ordering::Relaxed);
                 }
                 DataPathControl::RemoveStreams(handles) => {
                     info!("StreamHandler Loop: RemoveStreams: handles={handles:?}");
@@ -1077,17 +1083,13 @@ pub async fn run_data_path_task<T>(
         }
     }
 
-    // Cleanup sender task
-    is_running.store(false, Ordering::Relaxed);
-    if let Some(task) = sender_task.0.take() {
-        if let Ok(hal_client) = task.await {
-            if let StreamMode::Sink { client, .. } = &mut handler.mode {
-                *client = Some(hal_client);
-            }
-        }
-    }
-
+    // Stop the HAL client first to unblock any pending FFI writes in the sender thread.
     handler.stop_streaming();
+    is_running.store(false, Ordering::Relaxed);
+
+    if let Some(task) = sender_task.0.take() {
+        let _ = task.await;
+    }
     info!("run_data_path_task: task finished, handler will be dropped now");
 }
 
@@ -1150,7 +1152,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
             false,
@@ -1226,7 +1228,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
             false,
@@ -1301,7 +1303,7 @@ mod test {
         receivers.insert(handle, MockCis::new());
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
             false,
@@ -1376,7 +1378,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_source(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             senders,
             BTreeMap::new(),
         );
@@ -1449,7 +1451,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_source(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             senders,
             BTreeMap::new(),
         );
@@ -1518,7 +1520,7 @@ mod test {
         mock_hal_client.expect_stop().times(0);
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1535,7 +1537,7 @@ mod test {
         mock_hal_client.expect_stop().times(1).returning(|| ());
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1555,7 +1557,7 @@ mod test {
         // and the transport list of receivers is empty.
         let mock_hal_client = MockSinkAudioHalClient::new();
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1563,7 +1565,7 @@ mod test {
             lea_types::AudioSourceId::default(),
         );
         handler.mode = StreamMode::Sink {
-            client: Some(Box::new(MockSinkAudioHalClient::new())),
+            client: Some(Arc::new(MockSinkAudioHalClient::new())),
             decoders: BTreeMap::new(),
             mixing_cache: HashMap::new(),
             jitter_buffers: Arc::new(Mutex::new(HashMap::new())),
@@ -1589,12 +1591,12 @@ mod test {
         // and the transport list of senders is empty.
         let mock_hal_client = MockSourceAudioHalClient::new();
         let mut handler = StreamHandler::<MockCis>::new_source(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
         );
         handler.mode = StreamMode::Source {
-            client: Box::new(MockSourceAudioHalClient::new()),
+            client: Arc::new(MockSourceAudioHalClient::new()),
             encoders: BTreeMap::new(),
             scratch_buffers: BTreeMap::new(),
         };
@@ -1617,7 +1619,7 @@ mod test {
         // even if the transport list of receivers is empty.
         let mock_hal_client = MockSinkAudioHalClient::new();
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1625,7 +1627,7 @@ mod test {
             lea_types::AudioSourceId::default(),
         );
         handler.mode =
-            StreamMode::OffloadSink { client: Some(Box::new(MockSinkAudioHalClient::new())) };
+            StreamMode::OffloadSink { client: Some(Arc::new(MockSinkAudioHalClient::new())) };
 
         let config = lea_types::LeAudioCodecConfiguration {
             num_channels: 2,
@@ -1659,7 +1661,7 @@ mod test {
         }
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
             false,
@@ -1757,7 +1759,7 @@ mod test {
         });
 
         let mut handler = StreamHandler::<MockCis>::new_sink(
-            Box::new(mock_hal_client),
+            Arc::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
             false,
@@ -1779,6 +1781,7 @@ mod test {
             octets_per_frame: TEST_OCTETS_PER_FRAME,
         });
         handler.is_hal_started = true;
+        handler.is_streaming = true;
 
         let (control_sender, control_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
         let (new_streams_sender, new_streams_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
@@ -1814,6 +1817,82 @@ mod test {
         control_sender.send(DataPathControl::RemoveStreams(vec![handle])).await.unwrap();
 
         let result = time::timeout(Duration::from_secs(1), task_handle).await;
+        expect_that!(result, ok(anything()));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn run_data_path_task_suspend_and_resume() {
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        mock_hal_client.expect_stop().times(1).returning(|| ());
+        mock_hal_client.expect_start().times(1).returning(|_, _, _| Ok(()));
+
+        let (hal_send_sender, mut hal_send_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        mock_hal_client.expect_send_data_to_hal().returning(move |data: &[u8]| {
+            let _ = hal_send_sender.try_send(());
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Arc::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+            HashMap::new(),
+            lea_types::AudioSourceId::default(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config.clone(),
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_hal_started = true;
+        handler.is_streaming = true;
+
+        let (control_sender, control_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        let (_new_streams_sender, new_streams_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+
+        let task_handle = tokio::spawn(async move {
+            run_data_path_task(handler, control_receiver, new_streams_receiver).await;
+        });
+
+        let test_timeout = Duration::from_secs(1);
+
+        // Verify that the loop starts ticking and sending data to the HAL.
+        let result = time::timeout(test_timeout, hal_send_receiver.recv()).await;
+        expect_that!(result, ok(some(anything())));
+
+        // Suspend the streaming.
+        control_sender.send(DataPathControl::SuspendRequest).await.unwrap();
+
+        // Clear any pending sent notifications from before suspend.
+        while hal_send_receiver.try_recv().is_ok() {}
+
+        // Verify that sending halts (we expect a timeout on further sends).
+        let result = time::timeout(test_timeout, hal_send_receiver.recv()).await;
+        expect_that!(result, err(anything()));
+
+        // Resume the streaming.
+        let (resume_responder, resume_waiter) = oneshot::channel();
+        control_sender.send(DataPathControl::ResumeRequest(resume_responder)).await.unwrap();
+        resume_waiter.await.unwrap().unwrap();
+
+        // Verify that sending resumes.
+        let result = time::timeout(test_timeout, hal_send_receiver.recv()).await;
+        expect_that!(result, ok(some(anything())));
+
+        // Cleanup
+        control_sender.send(DataPathControl::Stop).await.unwrap();
+        let result = time::timeout(test_timeout, task_handle).await;
         expect_that!(result, ok(anything()));
     }
 }

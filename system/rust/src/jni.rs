@@ -25,25 +25,25 @@ use jni::errors::Error;
 use jni::objects::JString;
 use jni::{Env, JavaVM, jni_sig, jni_str};
 
-// Executes a closure with a JNIEnv from a specific JavaVM instance.
-//
-// This helper handles the "AttachCurrentThread" logic required when a Native (Rust) thread
-// needs to call into Java. It ensures that the thread is attached to the JVM and provides
-// a valid `Env` reference to the closure.
+/// Executes a closure with a JNIEnv from a specific JavaVM instance.
+///
+/// This helper handles the "AttachCurrentThread" logic required when a Native (Rust) thread
+/// needs to call into Java. It ensures that the thread is attached to the JVM and provides
+/// a valid `Env` reference to the closure.
 pub fn execute_with_jvm<R>(jvm: &JavaVM, f: impl for<'a> FnOnce(&mut Env<'a>) -> R) -> R {
     jvm.attach_current_thread::<_, R, Error>(|env| Ok(f(env))).expect("failed to attach or execute")
 }
 
-// Helper to describe and clear pending JNI exceptions.
-//
-// In JNI, if a Java method throws an exception, the JNI environment enters a "pending exception"
-// state. In this state, most subsequent JNI calls will fail or cause a crash.
-//
-// This helper:
-// 1. Checks if an exception is pending.
-// 2. Prints the full Java stack trace to Logcat.
-// 3. Extracts the exception message for Rust logging.
-// 4. Clears the exception state so further JNI calls can proceed.
+/// Helper to describe and clear pending JNI exceptions.
+///
+/// In JNI, if a Java method throws an exception, the JNI environment enters a "pending exception"
+/// state. In this state, most subsequent JNI calls will fail or cause a crash.
+///
+/// This helper:
+/// 1. Checks if an exception is pending.
+/// 2. Prints the full Java stack trace to Logcat.
+/// 3. Extracts the exception message for Rust logging.
+/// 4. Clears the exception state so further JNI calls can proceed.
 pub fn describe_and_clear_exception(env: &mut Env) {
     if !env.exception_check() {
         return;

@@ -63,7 +63,7 @@ pub trait Ltv: Sized {
     fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize>;
 }
 
-// Helper to write an encoded LTV entry (Length + Type + Value) to a writer.
+/// Helper to write an encoded LTV entry (Length + Type + Value) to a writer.
 fn ltv_write<W: io::Write>(writer: &mut W, r#type: u8, value: &[u8]) -> io::Result<usize> {
     let len = value
         .len()
@@ -188,7 +188,7 @@ where
     LtvIterator::new(data).try_fold(config, |acc, entry| extend(acc, entry?))
 }
 
-// Iterator over LTV entries in a byte slice.
+/// Iterator over LTV entries in a byte slice.
 struct LtvIterator<'a> {
     data: &'a [u8],
 }
@@ -1548,7 +1548,7 @@ impl fmt::Display for Metadata {
     }
 }
 
-// Common Data Types (Assigned_Numbers - 2.3)
+/// Common Data Types (Assigned_Numbers - 2.3)
 
 /// Service Data - 16-bit UUID
 pub const AD_TYPES_SERVICE_DATA: u8 = 0x16;

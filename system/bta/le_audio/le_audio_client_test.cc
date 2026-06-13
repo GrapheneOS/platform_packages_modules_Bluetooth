@@ -1666,7 +1666,6 @@ protected:
   void SetUp() override {
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_leaudio_improve_switching_le_audio_devices(true);
     set_com_android_bluetooth_flags_leaudio_improve_state_machine_invalid_status(true);
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
     set_com_android_bluetooth_flags_leaudio_fix_update_available_context_type(true);

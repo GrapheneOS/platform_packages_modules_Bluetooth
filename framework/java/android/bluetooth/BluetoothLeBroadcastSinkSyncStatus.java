@@ -209,6 +209,42 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
     }
 
     /**
+     * Convert an integer PA sync state to a human-readable string.
+     *
+     * @param state the PA sync state
+     * @return the string representation of the state
+     */
+    @Hide
+    @NonNull
+    public static String paStateToString(int state) {
+        return switch (state) {
+            case SINK_PA_STATE_IDLE -> "SINK_PA_STATE_IDLE";
+            case SINK_PA_STATE_SYNCING -> "SINK_PA_STATE_SYNCING";
+            case SINK_PA_STATE_SYNCED -> "SINK_PA_STATE_SYNCED";
+            default -> "UNKNOWN_PA_STATE(" + state + ")";
+        };
+    }
+
+    /**
+     * Convert an integer BIG sync state to a human-readable string.
+     *
+     * @param state the BIG sync state
+     * @return the string representation of the state
+     */
+    @Hide
+    @NonNull
+    public static String bigStateToString(int state) {
+        return switch (state) {
+            case SINK_BIG_STATE_IDLE -> "SINK_BIG_STATE_IDLE";
+            case SINK_BIG_STATE_SYNCING -> "SINK_BIG_STATE_SYNCING";
+            case SINK_BIG_STATE_SYNCED -> "SINK_BIG_STATE_SYNCED";
+            case SINK_BIG_STATE_LEAVING -> "SINK_BIG_STATE_LEAVING";
+            case SINK_BIG_STATE_UPDATING -> "SINK_BIG_STATE_UPDATING";
+            default -> "UNKNOWN_BIG_STATE(" + state + ")";
+        };
+    }
+
+    /**
      * Returns a string representation of this BluetoothLeBroadcastSinkSyncStatus object.
      *
      * @return a string representation of this object

@@ -22,7 +22,8 @@ import com.google.common.truth.Truth.assertThat
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameters
 import com.google.testing.junit.testparameterinjector.TestParameters.TestParametersValues
-import com.google.testing.junit.testparameterinjector.TestParameters.TestParametersValuesProvider
+import com.google.testing.junit.testparameterinjector.TestParametersValuesProvider
+import com.google.testing.junit.testparameterinjector.TestParametersValuesProvider.Context
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -31,7 +32,6 @@ import org.junit.runners.Parameterized.Parameters
 
 @RunWith(BluetoothTestRunner::class)
 class BluetoothTestRunnerTest(private val globalParam: String) {
-
     private var beforeThreadId: Long = -1
     private var testThreadId: Long = -1
     private var afterThreadId: Long = -1
@@ -62,8 +62,8 @@ class BluetoothTestRunnerTest(private val globalParam: String) {
         assertThat(globalParam).isNotNull()
     }
 
-    class TestParamsProvider : TestParametersValuesProvider {
-        override fun provideValues(): List<TestParametersValues> {
+    class TestParamsProvider : TestParametersValuesProvider() {
+        override fun provideValues(context: Context?): List<TestParametersValues> {
             return ImmutableList.of(
                 TestParametersValues.builder()
                     .name("param1")

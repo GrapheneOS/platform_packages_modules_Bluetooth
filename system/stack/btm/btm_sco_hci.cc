@@ -26,7 +26,7 @@
 
 #include "bta/ag/bta_ag_int.h"
 #include "btif/include/core_callbacks.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_sco.h"
 

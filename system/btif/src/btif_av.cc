@@ -56,7 +56,7 @@
 #include "btif/include/btif_profile_queue.h"
 #include "btif/include/btif_rc.h"
 #include "btif/include/btif_util.h"
-#include "btif/include/stack_manager_t.h"
+#include "btif/include/stack_manager.h"
 #include "btif_hf.h"
 #include "btif_status.h"
 #include "common/state_machine.h"

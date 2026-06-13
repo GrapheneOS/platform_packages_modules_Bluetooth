@@ -49,35 +49,35 @@ use crate::le_audio::periodic_advertising_sync::traits::{
 // Pending requests for the manager to process.
 #[derive(Default)]
 pub(super) struct PendingRequests {
-    // Maps (reg_id, advertiser) to map of sync_request_token -> sender.
+    /// Maps (reg_id, advertiser) to map of sync_request_token -> sender.
     pub create_sync: HashMap<
         (RegId, PeriodicAdvertiser),
         HashMap<u64, oneshot::Sender<Result<PeriodicAdvertisingSyncInfo>>>,
     >,
-    // Maps PeriodicAdvertiser to the list of reg_ids waiting for it.
+    /// Maps PeriodicAdvertiser to the list of reg_ids waiting for it.
     pub ongoing_hardware_syncs: HashMap<PeriodicAdvertiser, Vec<RegId>>,
-    // Maps (peer Address, pa_source) to the sender for sync transfer operations.
+    /// Maps (peer Address, pa_source) to the sender for sync transfer operations.
     pub sync_transfer: HashMap<(Address, PaSource), oneshot::Sender<Result<()>>>,
 }
 
 // Registration information of periodic synchronization.
 #[derive(Default)]
 pub(super) struct SyncRegistry {
-    // Ongoing PA sync requests.
+    /// Ongoing PA sync requests.
     pub pending_requests: PendingRequests,
-    // Currently established PA syncs by registration id and handle.
+    /// Currently established PA syncs by registration id and handle.
     pub active_syncs: HashMap<(RegId, SyncHandle), PeriodicAdvertisingSyncInfo>,
-    // Reference counts for sync handles.
+    /// Reference counts for sync handles.
     pub ref_counts: HashMap<SyncHandle, usize>,
-    // Logical reference counts for registration ids and handles.
+    /// Logical reference counts for registration ids and handles.
     pub logical_ref_counts: HashMap<(RegId, SyncHandle), usize>,
-    // Active event subscribers mapped by SyncHandle.
+    /// Active event subscribers mapped by SyncHandle.
     pub event_subscribers:
         HashMap<SyncHandle, Vec<mpsc::UnboundedSender<PeriodicAdvertisingSyncEvent>>>,
 }
 
 impl SyncRegistry {
-    // Broadcasts an event to all subscribers of a specific handle.
+    /// Broadcasts an event to all subscribers of a specific handle.
     pub fn broadcast_event(&mut self, event: PeriodicAdvertisingSyncEvent) {
         let handle = event.sync_handle();
         if let Some(subscribers) = self.event_subscribers.get_mut(&handle) {
@@ -88,8 +88,8 @@ impl SyncRegistry {
         }
     }
 
-    // Fails all pending create sync requests for a specific registration ID and optional advertiser
-    // with an error.
+    /// Fails all pending create sync requests for a specific registration ID and optional advertiser
+    /// with an error.
     pub fn fail_pending_create(
         &mut self,
         reg_id: RegId,
@@ -148,7 +148,7 @@ impl PeriodicAdvertisingSyncManagerImpl {
         GLOBAL_MANAGER.clone()
     }
 
-    // Creates a new `PeriodicAdvertisingSyncManager` instance.
+    /// Creates a new `PeriodicAdvertisingSyncManager` instance.
     fn new(weak_self: Weak<Self>) -> Self {
         let shim = Mutex::new(pa_ffi::get_ble_scanner_interface_shim());
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));

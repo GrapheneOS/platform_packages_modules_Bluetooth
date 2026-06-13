@@ -16,6 +16,8 @@
 
 package com.android.bluetooth.broadcastsink
 
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.IBluetoothLeBroadcastSinkCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
@@ -32,11 +34,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
-import org.mockito.Mockito.doReturn
-import org.mockito.kotlin.anyOrNull
+import org.mockito.Mockito.verify
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /** Test cases for [BroadcastSinkServiceBinder]. */
@@ -55,6 +55,7 @@ class BroadcastSinkServiceBinderTest {
 
     @Before
     fun setUp() {
+        doReturn(source).whenever(service).getAttributionSource()
         doReturn(true).whenever(service).isAvailable
         binder = BroadcastSinkServiceBinder(service)
     }
@@ -69,13 +70,7 @@ class BroadcastSinkServiceBinderTest {
         val cb = mock<IBluetoothLeBroadcastSinkCallback>()
         binder.registerCallback(cb, source)
         verify(service).registerCallback(cb)
-    }
-
-    @Test
-    fun registerCallback_afterCleanup_doNothing() {
-        binder.cleanup()
-        binder.registerCallback(mock(), source)
-        verify(service, never()).registerCallback(anyOrNull())
+        verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 
     @Test
@@ -83,13 +78,7 @@ class BroadcastSinkServiceBinderTest {
         val cb = mock<IBluetoothLeBroadcastSinkCallback>()
         binder.unregisterCallback(cb, source)
         verify(service).unregisterCallback(cb)
-    }
-
-    @Test
-    fun unregisterCallback_afterCleanup_doNothing() {
-        binder.cleanup()
-        binder.unregisterCallback(mock(), source)
-        verify(service, never()).unregisterCallback(anyOrNull())
+        verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 
     @Test
@@ -97,42 +86,42 @@ class BroadcastSinkServiceBinderTest {
         val filters: List<ScanFilter> = emptyList()
         val scanSettings = mock<ScanSettings>()
         binder.startSearchingForSources(filters, scanSettings, source)
-        verify(service).startSearchingForSources(filters, scanSettings, source)
-    }
-
-    @Test
-    fun startSearchingForSources_afterCleanup_doNothing() {
-        binder.cleanup()
-        binder.startSearchingForSources(emptyList(), null, source)
-        verify(service, never()).startSearchingForSources(anyOrNull(), anyOrNull(), anyOrNull())
+        verify(service).startSearchingForSources(filters, scanSettings)
+        verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 
     @Test
     fun stopSearchingForSources() {
         binder.stopSearchingForSources(source)
-        verify(service).stopSearchingForSources(source)
+        verify(service).stopSearchingForSources()
+        verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 
     @Test
-    fun stopSearchingForSources_afterCleanup_doNothing() {
+    fun isSearchInProgress_returnsTrueOrFalseBasedOnServiceState() {
+        doReturn(true).whenever(service).isSearchInProgress()
+        assertThat(binder.isSearchInProgress(source)).isTrue()
+
+        verify(service).isSearchInProgress()
+        verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
+
         binder.cleanup()
-        binder.stopSearchingForSources(source)
-        verify(service, never()).stopSearchingForSources(anyOrNull())
+        assertThat(binder.isSearchInProgress(source)).isFalse()
     }
 
     @Test
-    fun isAnySearchInProgress() {
-        doReturn(true).whenever(service).isAnySearchInProgress()
-        assertThat(binder.isAnySearchInProgress(source)).isTrue()
-
-        doReturn(false).whenever(service).isAnySearchInProgress()
-        assertThat(binder.isAnySearchInProgress(source)).isFalse()
+    fun syncSourceStream_withValidSettings_enforcesPrivilegedPermission() {
+        val settings = mock<BluetoothLeBroadcastSinkSettings.InnerParcel>()
+        binder.syncSourceStream(settings, source)
+        verify(service).syncSourceStream(settings)
+        verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 
     @Test
-    fun isAnySearchInProgress_afterCleanup_doNothing() {
-        binder.cleanup()
-        assertThat(binder.isAnySearchInProgress(source)).isFalse()
-        verify(service, never()).isAnySearchInProgress()
+    fun unsyncSourceStream_withValidBroadcastId_enforcesPrivilegedPermission() {
+        val broadcastId = 42
+        binder.unsyncSourceStream(broadcastId, source)
+        verify(service).unsyncSourceStream(broadcastId)
+        verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 }
