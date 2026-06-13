@@ -1027,6 +1027,13 @@ static uint8_t btm_ble_is_discoverable(const RawAddress& /* bda */,
  *  mapping under the appropriate APPEARANCE_TO_COD_XXXX macro.
  */
 static DEV_CLASS btm_ble_appearance_to_cod(uint16_t appearance) {
+  if (com_android_bluetooth_flags_add_hearing_aid_class_of_device()) {
+    switch (appearance) {
+      // Mapping for New Hearing Aid CoD based on add_hearing_aid_class_of_device flag.
+      APPEARANCE_TO_COD_HEARING_AID_NEW(ADD_APPEARANCE_TO_COD_CASE);
+    }
+  }
+
   switch (appearance) {
     APPEARANCE_TO_COD(ADD_APPEARANCE_TO_COD_CASE);
     // No need of adding default case

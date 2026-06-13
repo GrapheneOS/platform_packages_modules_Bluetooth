@@ -683,6 +683,18 @@
     (COD_SERVICE_AUDIO | COD_SERVICE_RENDERING), (COD_MAJOR_AUDIO | COD_MAJOR_HEALTH),          \
     COD_MAJOR_AUDIO_MINOR_WEARABLE_HEADSET)
 
+/* Category Hearing Aid [15:6] 0x029 (New Hearing Aid CoD mapping) */
+#define APPEARANCE_TO_COD_HEARING_AID_NEW(X)                                                    \
+  X(BLE_APPEARANCE_GENERIC_HEARING_AID, 0x0A40, (COD_SERVICE_AUDIO | COD_SERVICE_RENDERING),    \
+    COD_MAJOR_AUDIO, COD_MAJOR_AUDIO_MINOR_HEARING_AID)                                         \
+  X(BLE_APPEARANCE_HEARING_AID_IN_EAR, 0x0A41, (COD_SERVICE_AUDIO | COD_SERVICE_RENDERING),     \
+    COD_MAJOR_AUDIO, COD_MAJOR_AUDIO_MINOR_HEARING_AID)                                         \
+  X(BLE_APPEARANCE_HEARING_AID_BEHIND_EAR, 0x0A42, (COD_SERVICE_AUDIO | COD_SERVICE_RENDERING), \
+    COD_MAJOR_AUDIO, COD_MAJOR_AUDIO_MINOR_HEARING_AID)                                         \
+  X(BLE_APPEARANCE_HEARING_AID_COCHLEAR_IMPLANT, 0x0A43,                                        \
+    (COD_SERVICE_AUDIO | COD_SERVICE_RENDERING), COD_MAJOR_AUDIO,                               \
+    COD_MAJOR_AUDIO_MINOR_HEARING_AID)
+
 /* Category Gaming [15:6] 0x02A */
 #define APPEARANCE_TO_COD_GAMING(X)                                                              \
   X(BLE_APPEARANCE_GENERIC_GAMING, 0x0A80, COD_SERVICE_NA, COD_MAJOR_COMPUTER,                   \

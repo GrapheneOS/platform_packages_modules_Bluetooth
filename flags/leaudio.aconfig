@@ -611,6 +611,7 @@ flag {
     namespace: "bluetooth"
     description: "Add AUDIO_VIDEO_HEARING_AID API Class of Device Type"
     bug: "519418613"
+    is_exported: true
 }
 
 flag {
