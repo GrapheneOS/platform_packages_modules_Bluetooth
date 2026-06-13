@@ -62,6 +62,7 @@ import com.android.bluetooth.le_audio.LeAudioUtils
 import com.android.bluetooth.le_scan.ScanController
 import com.android.bluetooth.profile.ProfileService
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
+import com.android.internal.annotations.GuardedBy
 import com.android.internal.annotations.VisibleForTesting
 import java.util.ArrayDeque
 import java.util.HashMap
@@ -709,27 +710,27 @@ class BroadcastSinkService(
                 TAG,
                 "handlePendingBigSyncRequest: Executing queued BIG sync request for broadcastId: $broadcastId",
             )
-            jniBigSyncingSource = broadcastId
-            val sinkSettings =
-                BluetoothLeBroadcastSinkSettings.Builder()
-                    .setBroadcastId(broadcastId)
-                    .setSelectedChannels(pendingSettings.selectedChannels)
-                    .setBroadcastCode(pendingSettings.broadcastCode)
-                    .build()
-            handler.post {
-                val success = nativeInterface.syncSourceStream(sinkSettings)
-                if (!success) {
-                    Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
-                    synchronized(stateLock) {
-                        if (jniBigSyncingSource == broadcastId) {
-                            jniBigSyncingSource = null
-                        }
+            executeSyncSourceStream(pendingSettings)
+        }
+    }
+
+    @GuardedBy("stateLock")
+    private fun executeSyncSourceStream(settings: BluetoothLeBroadcastSinkSettings) {
+        val broadcastId = settings.broadcastId
+        jniBigSyncingSource = broadcastId
+        handler.post {
+            val success = nativeInterface.syncSourceStream(settings)
+            if (!success) {
+                Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
+                synchronized(stateLock) {
+                    if (jniBigSyncingSource == broadcastId) {
+                        jniBigSyncingSource = null
                     }
-                    callbacks.notifySourceStreamSyncFailed(
-                        broadcastId,
-                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
-                    )
                 }
+                callbacks.notifySourceStreamSyncFailed(
+                    broadcastId,
+                    BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                )
             }
         }
     }
@@ -942,22 +943,7 @@ class BroadcastSinkService(
                 return
             }
 
-            jniBigSyncingSource = broadcastId
-            handler.post {
-                val success = nativeInterface.syncSourceStream(sinkSettingsFromParcel)
-                if (!success) {
-                    Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
-                    synchronized(stateLock) {
-                        if (jniBigSyncingSource == broadcastId) {
-                            jniBigSyncingSource = null
-                        }
-                    }
-                    callbacks.notifySourceStreamSyncFailed(
-                        broadcastId,
-                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
-                    )
-                }
-            }
+            executeSyncSourceStream(sinkSettingsFromParcel)
         }
     }
 
