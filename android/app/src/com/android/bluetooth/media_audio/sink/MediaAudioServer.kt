@@ -65,6 +65,8 @@ class MediaAudioServer(private val context: Context) {
         onAudioFocusStateChanged(focusChange)
     }
 
+    private var audioFocusRequest: AudioFocusRequest? = null
+
     /* Used to play silence so our package is associated with recent playback. This is required
      * by the Audio Framework when using an AAudio source in a different process like we are, so
      * we can still get media keys
@@ -493,6 +495,7 @@ class MediaAudioServer(private val context: Context) {
                 .setAudioAttributes(streamAttributes)
                 .setOnAudioFocusChangeListener(audioFocusListener)
                 .build()
+        audioFocusRequest = focusRequest
 
         val status = audioManager.requestAudioFocus(focusRequest)
 
@@ -516,7 +519,8 @@ class MediaAudioServer(private val context: Context) {
     private fun abandonAudioFocus() {
         Log.d(TAG, "abandonAudioFocus()")
         releaseMediaKeyFocus()
-        audioManager.abandonAudioFocus(audioFocusListener)
+        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        audioFocusRequest = null
         setAudioFocusState(AudioManager.AUDIOFOCUS_NONE)
     }
 

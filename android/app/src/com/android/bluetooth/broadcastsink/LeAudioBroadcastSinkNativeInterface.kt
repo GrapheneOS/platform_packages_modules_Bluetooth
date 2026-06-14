@@ -40,33 +40,33 @@ internal constructor(nativeCallback: LeAudioBroadcastSinkNativeCallback) :
         addrType: Int,
         skip: Int,
         timeout: Int,
-    ) {
-        syncSourceInfoNative(broadcastId, sid, address, addrType, skip, timeout)
+    ): Boolean {
+        return syncSourceInfoNative(broadcastId, sid, address, addrType, skip, timeout)
     }
 
-    fun unsyncSourceInfo(broadcastId: Int) {
-        unsyncSourceInfoNative(broadcastId)
+    fun unsyncSourceInfo(broadcastId: Int): Boolean {
+        return unsyncSourceInfoNative(broadcastId)
     }
 
-    fun syncSourceStream(settings: BluetoothLeBroadcastSinkSettings) {
-        syncSourceStreamNative(
+    fun syncSourceStream(settings: BluetoothLeBroadcastSinkSettings): Boolean {
+        return syncSourceStreamNative(
             settings.broadcastId,
             settings.selectedChannels,
             settings.broadcastCode,
         )
     }
 
-    fun updateSourceSettings(settings: BluetoothLeBroadcastSinkSettings) {
-        updateSourceSettingsNative(
+    fun updateSourceSettings(settings: BluetoothLeBroadcastSinkSettings): Boolean {
+        return updateSourceSettingsNative(
             settings.broadcastId,
             settings.selectedChannels,
             settings.broadcastCode,
         )
     }
 
-    fun unsyncSourceStream(broadcastId: Int) {
+    fun unsyncSourceStream(broadcastId: Int): Boolean {
         Log.i(TAG, "leave broadcast id: $broadcastId")
-        unsyncSourceStreamNative(broadcastId)
+        return unsyncSourceStreamNative(broadcastId)
     }
 
     // Native methods that call into the JNI interface.
@@ -81,23 +81,23 @@ internal constructor(nativeCallback: LeAudioBroadcastSinkNativeCallback) :
         addrType: Int,
         skip: Int,
         timeout: Int,
-    )
+    ): Boolean
 
-    private external fun unsyncSourceInfoNative(broadcastId: Int)
+    private external fun unsyncSourceInfoNative(broadcastId: Int): Boolean
 
     private external fun syncSourceStreamNative(
         broadcastId: Int,
         selectedChannels: Long,
         broadcastCode: ByteArray?,
-    )
+    ): Boolean
 
     private external fun updateSourceSettingsNative(
         broadcastId: Int,
         selectedChannels: Long,
         broadcastCode: ByteArray?,
-    )
+    ): Boolean
 
-    private external fun unsyncSourceStreamNative(broadcastId: Int)
+    private external fun unsyncSourceStreamNative(broadcastId: Int): Boolean
 
     companion object {
         private val TAG = LeAudioBroadcastSinkNativeInterface::class.java.simpleName

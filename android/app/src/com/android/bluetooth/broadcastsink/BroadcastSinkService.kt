@@ -19,6 +19,7 @@ package com.android.bluetooth.broadcastsink
 import android.annotation.NonNull
 import android.annotation.Nullable
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeBroadcastMetadata
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus
@@ -37,15 +38,23 @@ import android.bluetooth.le.IScannerCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.BluetoothProfileConnectionInfo
+import android.media.HwAudioSource
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.Message
+import android.os.Parcel
 import android.os.RemoteCallbackList
 import android.os.RemoteException
 import android.os.SystemProperties
 import android.util.Log
 import android.util.SparseArray
+import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_audio.LeAudioConstants
@@ -76,7 +85,24 @@ class BroadcastSinkService(
     initNativeInterface: LeAudioBroadcastSinkNativeInterface? = null,
 ) : ProfileService(BluetoothProfile.LE_AUDIO_BROADCAST_SINK, btAdapterService) {
     internal lateinit var callbacks: Callbacks
-    private var callbackHandlerThread: HandlerThread? = null
+    private val audioManager: AudioManager = getSystemService(AudioManager::class.java)!!
+    @Volatile private var activeBroadcastSinkAudioDevice: BluetoothDevice? = null
+    private var audioDeviceInfo: AudioDeviceInfo? = null
+    private var player: HwAudioSource? = null
+
+    @VisibleForTesting
+    var playerFactory: (AudioDeviceInfo) -> HwAudioSource = { deviceInfo ->
+        HwAudioSource.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+            )
+            .setAudioDeviceInfo(deviceInfo)
+            .build()
+    }
+
+    private lateinit var handler: Handler
+    private val audioManagerAudioDeviceCallback = AudioManagerAudioDeviceCallback()
+    private var serviceHandlerThread: HandlerThread? = null
     private val scanLock = Any()
     private val stateLock = Any()
 
@@ -95,6 +121,10 @@ class BroadcastSinkService(
     // Set of broadcast IDs currently sent to JNI for PA sync, but haven't received a callback yet.
     // This set is used to avoid duplicate PA sync requests to the JNI layer.
     private val jniPaSyncingSources = HashSet<Int>()
+
+    // Broadcast ID currently sent to JNI for BIG sync, but haven't received a callback yet.
+    // This is used to avoid duplicate BIG sync requests to the JNI layer.
+    private var jniBigSyncingSource: Int? = null
 
     // Map of broadcast ID to PA sync failure count
     private val paSyncFailureCounters = HashMap<Int, Int>()
@@ -142,20 +172,22 @@ class BroadcastSinkService(
     ) : this(btAdapterService, scanController, null, null)
 
     init {
-        val callbackLooper =
+        val serviceLooper =
             looper
                 ?: run {
-                    val thread = HandlerThread(TAG + ".Callback")
-                    callbackHandlerThread = thread
+                    val thread = HandlerThread(TAG + ".Looper")
+                    serviceHandlerThread = thread
                     thread.start()
                     thread.looper
                 }
-        callbacks = Callbacks(callbackLooper)
+        callbacks = Callbacks(serviceLooper)
+        handler = Handler(serviceLooper)
         nativeCallback = LeAudioBroadcastSinkNativeCallback(this)
         nativeInterface = initNativeInterface ?: LeAudioBroadcastSinkNativeInterface(nativeCallback)
         if (initNativeInterface == null) {
             nativeInterface.init()
         }
+        audioManager.registerAudioDeviceCallback(audioManagerAudioDeviceCallback, handler)
     }
 
     override fun initBinder(): IProfileServiceBinder? {
@@ -171,6 +203,7 @@ class BroadcastSinkService(
             queuedPaSyncRequests.clear()
             activePaSyncSources.clear()
             jniPaSyncingSources.clear()
+            jniBigSyncingSource = null
             paSyncFailureCounters.clear()
             sourceMetadata.clear()
             sourceStates.clear()
@@ -186,9 +219,19 @@ class BroadcastSinkService(
             sinkScanCallback.clear()
         }
 
-        nativeInterface.cleanup()
         callbacks.cleanup()
-        callbackHandlerThread?.quitSafely()
+        audioManager.unregisterAudioDeviceCallback(audioManagerAudioDeviceCallback)
+        val currentActiveDevice = activeBroadcastSinkAudioDevice
+        handler.post {
+            nativeInterface.cleanup()
+            player?.let {
+                Log.d(TAG, "cleanUp: stopping player on handler thread")
+                it.stop()
+                player = null
+            }
+            updateBroadcastSinkActiveDevice(null, currentActiveDevice, false)
+        }
+        serviceHandlerThread?.quitSafely()
     }
 
     /**
@@ -203,14 +246,14 @@ class BroadcastSinkService(
                     TAG,
                     "unsyncAllActivePaSyncSources(): unsyncing active PA source $broadcastId",
                 )
-                nativeInterface.unsyncSourceInfo(broadcastId)
+                handler.post { nativeInterface.unsyncSourceInfo(broadcastId) }
             }
             for (broadcastId in jniPaSyncingSources) {
                 Log.d(
                     TAG,
                     "unsyncAllActivePaSyncSources(): unsyncing in-progress native PA sync $broadcastId",
                 )
-                nativeInterface.unsyncSourceInfo(broadcastId)
+                handler.post { nativeInterface.unsyncSourceInfo(broadcastId) }
             }
         }
     }
@@ -231,7 +274,7 @@ class BroadcastSinkService(
                         TAG,
                         "unsyncAllActiveBigSyncSources(): unsyncing active BIG source $broadcastId",
                     )
-                    nativeInterface.unsyncSourceStream(broadcastId)
+                    handler.post { nativeInterface.unsyncSourceStream(broadcastId) }
                 }
             }
         }
@@ -533,14 +576,31 @@ class BroadcastSinkService(
             }
 
             jniPaSyncingSources.add(broadcastId)
-            nativeInterface.syncSourceInfo(
-                broadcastId,
-                scanRes.advertisingSid,
-                scanRes.device.address,
-                scanRes.device.addressType,
-                PA_SYNC_SKIP,
-                PA_SYNC_TIMEOUT,
-            )
+            handler.post {
+                val success =
+                    nativeInterface.syncSourceInfo(
+                        broadcastId,
+                        scanRes.advertisingSid,
+                        scanRes.device.address,
+                        scanRes.device.addressType,
+                        PA_SYNC_SKIP,
+                        PA_SYNC_TIMEOUT,
+                    )
+                if (!success) {
+                    Log.e(TAG, "syncSourceInfo JNI call failed for broadcastId: $broadcastId")
+                    synchronized(stateLock) {
+                        jniPaSyncingSources.remove(broadcastId)
+                        if (pendingBigSyncRequest?.broadcastId == broadcastId) {
+                            pendingBigSyncRequest = null
+                            callbacks.notifySourceStreamSyncFailed(
+                                broadcastId,
+                                BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                            )
+                        }
+                        handlePendingPaSyncRequest()
+                    }
+                }
+            }
         }
     }
 
@@ -561,8 +621,12 @@ class BroadcastSinkService(
                 return
             }
             Log.i(TAG, "unsyncSourceInfo() broadcastId: $broadcastId")
-            nativeInterface.unsyncSourceInfo(broadcastId)
-            jniPaSyncingSources.remove(broadcastId)
+            handler.post {
+                val success = nativeInterface.unsyncSourceInfo(broadcastId)
+                if (!success) {
+                    Log.e(TAG, "unsyncSourceInfo JNI call failed for broadcastId: $broadcastId")
+                }
+            }
         }
     }
 
@@ -590,14 +654,19 @@ class BroadcastSinkService(
      * ID.
      */
     private fun getActiveBigSourceId(): Int? {
-        for ((id, syncStatus) in sourceStates) {
-            if (
-                syncStatus.bigSyncState == SINK_BIG_STATE_SYNCED ||
-                    syncStatus.bigSyncState == SINK_BIG_STATE_SYNCING ||
-                    syncStatus.bigSyncState == SINK_BIG_STATE_LEAVING ||
-                    syncStatus.bigSyncState == SINK_BIG_STATE_UPDATING
-            ) {
-                return id
+        synchronized(stateLock) {
+            jniBigSyncingSource?.let {
+                return it
+            }
+            for ((id, syncStatus) in sourceStates) {
+                if (
+                    syncStatus.bigSyncState == SINK_BIG_STATE_SYNCED ||
+                        syncStatus.bigSyncState == SINK_BIG_STATE_SYNCING ||
+                        syncStatus.bigSyncState == SINK_BIG_STATE_LEAVING ||
+                        syncStatus.bigSyncState == SINK_BIG_STATE_UPDATING
+                ) {
+                    return id
+                }
             }
         }
         return null
@@ -640,13 +709,28 @@ class BroadcastSinkService(
                 TAG,
                 "handlePendingBigSyncRequest: Executing queued BIG sync request for broadcastId: $broadcastId",
             )
+            jniBigSyncingSource = broadcastId
             val sinkSettings =
                 BluetoothLeBroadcastSinkSettings.Builder()
                     .setBroadcastId(broadcastId)
                     .setSelectedChannels(pendingSettings.selectedChannels)
                     .setBroadcastCode(pendingSettings.broadcastCode)
                     .build()
-            nativeInterface.syncSourceStream(sinkSettings)
+            handler.post {
+                val success = nativeInterface.syncSourceStream(sinkSettings)
+                if (!success) {
+                    Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
+                    synchronized(stateLock) {
+                        if (jniBigSyncingSource == broadcastId) {
+                            jniBigSyncingSource = null
+                        }
+                    }
+                    callbacks.notifySourceStreamSyncFailed(
+                        broadcastId,
+                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                    )
+                }
+            }
         }
     }
 
@@ -716,7 +800,12 @@ class BroadcastSinkService(
             }
 
             var activeBigId: Int? = getActiveBigSourceId()
-            var activeBigState: Int? = sourceStates[activeBigId]?.bigSyncState
+            var activeBigState: Int? =
+                if (activeBigId == jniBigSyncingSource && activeBigId != null) {
+                    SINK_BIG_STATE_SYNCING
+                } else {
+                    sourceStates[activeBigId]?.bigSyncState
+                }
 
             if (activeBigId == broadcastId && activeBigState == SINK_BIG_STATE_SYNCED) {
                 Log.w(TAG, "syncSourceStream: Already synced to the same source: $broadcastId")
@@ -853,7 +942,22 @@ class BroadcastSinkService(
                 return
             }
 
-            nativeInterface.syncSourceStream(sinkSettingsFromParcel)
+            jniBigSyncingSource = broadcastId
+            handler.post {
+                val success = nativeInterface.syncSourceStream(sinkSettingsFromParcel)
+                if (!success) {
+                    Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
+                    synchronized(stateLock) {
+                        if (jniBigSyncingSource == broadcastId) {
+                            jniBigSyncingSource = null
+                        }
+                    }
+                    callbacks.notifySourceStreamSyncFailed(
+                        broadcastId,
+                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                    )
+                }
+            }
         }
     }
 
@@ -894,18 +998,27 @@ class BroadcastSinkService(
             }
 
             val cachedSyncStatus = sourceStates[broadcastId]
+            val bigSyncState =
+                if (broadcastId == jniBigSyncingSource) {
+                    SINK_BIG_STATE_SYNCING
+                } else {
+                    cachedSyncStatus?.bigSyncState ?: SINK_BIG_STATE_IDLE
+                }
+            val isPaActive =
+                jniPaSyncingSources.contains(broadcastId) ||
+                    (cachedSyncStatus != null && cachedSyncStatus.paSyncState != SINK_PA_STATE_IDLE)
+
             if (
                 // Case 1: The broadcast source is not tracked or in the idle state.
-                cachedSyncStatus == null || cachedSyncStatus.bigSyncState == SINK_BIG_STATE_IDLE
+                (cachedSyncStatus == null && broadcastId != jniBigSyncingSource) ||
+                    bigSyncState == SINK_BIG_STATE_IDLE
             ) {
                 Log.d(TAG, "unsyncSourceStream: BIG is already idle for broadcastId: $broadcastId")
 
                 // Defensive check: even if the BIG stream is already IDLE, unsyncSourceStream will
                 // unsync both BIG and PA. If the PA is currently synced/syncing, we must unsync it
                 // here to prevent leaking the PA sync session.
-                if (
-                    cachedSyncStatus != null && cachedSyncStatus.paSyncState != SINK_PA_STATE_IDLE
-                ) {
+                if (isPaActive) {
                     Log.i(
                         TAG,
                         "unsyncSourceStream: BIG is idle but PA is active. Unsyncing PA for broadcastId: $broadcastId",
@@ -924,8 +1037,7 @@ class BroadcastSinkService(
                 )
                 return
             } else if (
-                cachedSyncStatus.bigSyncState == SINK_BIG_STATE_LEAVING ||
-                    cachedSyncStatus.bigSyncState == SINK_BIG_STATE_UPDATING
+                bigSyncState == SINK_BIG_STATE_LEAVING || bigSyncState == SINK_BIG_STATE_UPDATING
             ) {
                 // Case 2: The broadcast source is leaving or updating.
                 Log.d(
@@ -939,32 +1051,52 @@ class BroadcastSinkService(
                 return
             }
 
-            nativeInterface.unsyncSourceStream(broadcastId)
+            handler.post {
+                val success = nativeInterface.unsyncSourceStream(broadcastId)
+                if (!success) {
+                    Log.e(TAG, "unsyncSourceStream JNI call failed for broadcastId: $broadcastId")
+                    callbacks.notifySourceStreamUnsyncFailed(
+                        broadcastId,
+                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                    )
+                }
+            }
         }
     }
 
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     fun notifySourceMetadataChanged(metadata: BluetoothLeBroadcastMetadata) {
         val broadcastId = metadata.broadcastId
-        synchronized(stateLock) {
-            val syncStatus = sourceStates[broadcastId]
-            if (syncStatus == null) {
-                Log.d(
-                    TAG,
-                    "notifySourceMetadataChanged: Ignored metadata for broadcastId: $broadcastId " +
-                        "because the source is not tracked",
-                )
-                return
-            }
+        var isFirstMetadata = false
+        var isSourceTracked = false
+        var hasPendingRequest = false
 
-            val lastMetadata = sourceMetadata[broadcastId]
-            if (lastMetadata == null) {
+        synchronized(stateLock) {
+            if (sourceStates.containsKey(broadcastId)) {
+                isSourceTracked = true
+                isFirstMetadata = !sourceMetadata.containsKey(broadcastId)
                 sourceMetadata[broadcastId] = metadata
-                callbacks.notifySourceFound(metadata)
-            } else {
-                sourceMetadata[broadcastId] = metadata
-                callbacks.notifySourceMetadataChanged(metadata)
+                hasPendingRequest = pendingBigSyncRequest?.broadcastId == broadcastId
             }
+        }
+
+        if (!isSourceTracked) {
+            Log.d(
+                TAG,
+                "notifySourceMetadataChanged: Ignored metadata for broadcastId: $broadcastId " +
+                    "because the source is not tracked",
+            )
+            return
+        }
+
+        if (isFirstMetadata) {
+            callbacks.notifySourceFound(metadata)
+        } else {
+            callbacks.notifySourceMetadataChanged(metadata)
+        }
+
+        if (hasPendingRequest) {
+            handlePendingBigSyncRequest(broadcastId)
         }
     }
 
@@ -1025,15 +1157,19 @@ class BroadcastSinkService(
         // If the feature is not enabled, do not handle the PA sync transitions.
         if (!Flags.leaudioBroadcastSinkFeature()) return
 
+        jniPaSyncingSources.remove(broadcastId)
+
         Log.d(
             TAG,
             "handlePaSyncTransitions() broadcastId: $broadcastId, " +
-                "prevPaState: ${BluetoothLeBroadcastSinkSyncStatus.paStateToString(prevPaState)}, " +
-                "newPaState: ${BluetoothLeBroadcastSinkSyncStatus.paStateToString(newPaState)}, " +
+                "prevPaState: " +
+                "${BluetoothLeBroadcastSinkSyncStatus.paStateToString(prevPaState)}, " +
+                "newPaState: " +
+                "${BluetoothLeBroadcastSinkSyncStatus.paStateToString(newPaState)}, " +
                 "statusCode: ${statusCodeToString(statusCode)}",
         )
-        // Remove the broadcast ID from the list of sources that are awaiting sync callback.
-        jniPaSyncingSources.remove(broadcastId)
+
+        if (prevPaState == newPaState) return
 
         when (prevPaState to newPaState) {
             SINK_PA_STATE_IDLE to SINK_PA_STATE_SYNCING -> {
@@ -1043,7 +1179,6 @@ class BroadcastSinkService(
                 // Metadata change will be received and handled in the next
                 // notifySourceMetadataChanged callback.
                 paSyncFailureCounters.remove(broadcastId)
-                handlePendingBigSyncRequest(broadcastId)
             }
             SINK_PA_STATE_SYNCING to SINK_PA_STATE_IDLE -> {
                 Log.i(TAG, "PA sync failed to establish for broadcastId $broadcastId")
@@ -1109,6 +1244,9 @@ class BroadcastSinkService(
         newBigState: Int,
         statusCode: Int,
     ) {
+        if (jniBigSyncingSource == broadcastId) {
+            jniBigSyncingSource = null
+        }
         Log.d(
             TAG,
             "handleBigSyncTransitions() broadcastId: $broadcastId, " +
@@ -1116,6 +1254,8 @@ class BroadcastSinkService(
                 "newBigState: ${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(newBigState)}, " +
                 "statusCode: ${statusCodeToString(statusCode)}",
         )
+
+        if (prevBigState == newBigState) return
         when (prevBigState to newBigState) {
             SINK_BIG_STATE_IDLE to SINK_BIG_STATE_SYNCING,
             SINK_BIG_STATE_SYNCED to SINK_BIG_STATE_LEAVING -> {
@@ -1124,6 +1264,14 @@ class BroadcastSinkService(
             SINK_BIG_STATE_SYNCING to SINK_BIG_STATE_SYNCED -> {
                 // This should also trigger the onSourceMetadataChanged callback.
                 callbacks.notifySourceStreamSynced(broadcastId, statusCode)
+                val broadcastSinkDevice = getBroadcastSinkBluetoothDevice()
+                if (broadcastSinkDevice != activeBroadcastSinkAudioDevice) {
+                    updateBroadcastSinkActiveDevice(
+                        broadcastSinkDevice,
+                        activeBroadcastSinkAudioDevice,
+                        false,
+                    )
+                }
             }
             SINK_BIG_STATE_SYNCING to SINK_BIG_STATE_IDLE -> {
                 if (statusCode == BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST) {
@@ -1133,10 +1281,12 @@ class BroadcastSinkService(
                 } else {
                     callbacks.notifySourceStreamSyncFailed(broadcastId, statusCode)
                 }
+                checkAndStopPlayer(broadcastId)
             }
             SINK_BIG_STATE_SYNCED to SINK_BIG_STATE_IDLE -> {
                 // Source stream is lost.
                 callbacks.notifySourceStreamUnsynced(broadcastId, statusCode)
+                checkAndStopPlayer(broadcastId)
             }
             SINK_BIG_STATE_LEAVING to SINK_BIG_STATE_SYNCED -> {
                 callbacks.notifySourceStreamUnsyncFailed(broadcastId, statusCode)
@@ -1146,6 +1296,7 @@ class BroadcastSinkService(
                 // This should also trigger the onSourceMetadataChanged callback.
                 callbacks.notifySourceStreamUnsynced(broadcastId, statusCode)
                 unsyncSourceInfo(broadcastId)
+                checkAndStopPlayer(broadcastId)
             }
             else -> {
                 Log.e(
@@ -1515,6 +1666,161 @@ class BroadcastSinkService(
         }
     }
 
+    private fun getBroadcastSinkBluetoothDevice(): BluetoothDevice {
+        return btAdapterService.getDeviceFromByte(
+            Util.getBytesFromAddress(BROADCAST_SINK_DEVICE_ADDRESS)
+        )
+    }
+
+    private fun updateBroadcastSinkActiveDevice(
+        newDevice: BluetoothDevice?,
+        previousDevice: BluetoothDevice?,
+        suppressNoisyIntent: Boolean,
+    ) {
+        if (newDevice == previousDevice) {
+            Log.d(TAG, "updateBroadcastSinkActiveDevice: device unchanged: $newDevice")
+            return
+        }
+        activeBroadcastSinkAudioDevice = newDevice
+        Log.i(
+            TAG,
+            "[To AudioManager]: updateBroadcastActiveDevice: newDevice: " +
+                "$newDevice, previousDevice: $previousDevice",
+        )
+        audioManager.handleBluetoothActiveDeviceChanged(
+            newDevice,
+            previousDevice,
+            getBroadcastSinkProfile(suppressNoisyIntent),
+        )
+    }
+
+    // TODO: b/452247122 - Avoid manual parceling workaround. Create a proper System API in
+    // BluetoothProfileConnectionInfo (e.g., createLeAudioBroadcastSinkInfo) to support
+    // broadcast profiles cleanly.
+    fun getBroadcastSinkProfile(suppressNoisyIntent: Boolean): BluetoothProfileConnectionInfo {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeInt(BluetoothProfile.LE_AUDIO_BROADCAST_SINK)
+            parcel.writeBoolean(suppressNoisyIntent)
+            parcel.writeInt(-1 /* mVolume */)
+            parcel.writeBoolean(false /* mIsLeOutput */)
+            parcel.setDataPosition(0)
+
+            return BluetoothProfileConnectionInfo.CREATOR.createFromParcel(parcel)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    private fun checkAndStopPlayer(broadcastId: Int) {
+        val hasOtherActiveBig =
+            synchronized(stateLock) {
+                sourceStates.values.any {
+                    it.broadcastId != broadcastId && it.bigSyncState == SINK_BIG_STATE_SYNCED
+                }
+            }
+        if (!hasOtherActiveBig) {
+            player?.let {
+                Log.d(TAG, "Stop playing")
+                it.stop()
+                player = null
+            } ?: Log.w(TAG, "Failed to disable audio, no active player")
+            updateBroadcastSinkActiveDevice(null, activeBroadcastSinkAudioDevice, false)
+        } else {
+            Log.i(
+                TAG,
+                "Still have other active BIGs for broadcastId $broadcastId, not stopping player",
+            )
+        }
+    }
+
+    private inner class AudioManagerAudioDeviceCallback : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            Log.i(TAG, "onAudioDevicesAdded")
+            if (!isAvailable) {
+                Log.e(TAG, "Callback called when BroadcastSinkService is stopped.")
+                return
+            }
+
+            for (deviceInfo in addedDevices) {
+                if (deviceInfo.type != AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST) {
+                    Log.i(TAG, "Not a TYPE_BLE_CENTRAL_BROADCAST device: ${deviceInfo.type}")
+                    continue
+                }
+
+                val activeDevice = activeBroadcastSinkAudioDevice
+                if (activeDevice == null) {
+                    Log.i(TAG, "Got unexpected device: ${deviceInfo.address}")
+                    continue
+                }
+
+                if (!activeDevice.address.equals(deviceInfo.address, ignoreCase = true)) {
+                    Log.w(
+                        TAG,
+                        "Got device: ${deviceInfo.address}, expected: ${activeDevice.address}",
+                    )
+                    continue
+                }
+
+                audioDeviceInfo = deviceInfo
+
+                player?.let {
+                    Log.w(
+                        TAG,
+                        "Player already exists, stopping and releasing the previous one first.",
+                    )
+                    it.stop()
+                    player = null
+                }
+
+                try {
+                    player = playerFactory(deviceInfo)
+                    Log.i(TAG, "Start playing for remote input")
+                    player?.start()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to create or start HwAudioSource player", e)
+                    player = null
+                }
+            }
+            Log.i(TAG, "onAudioDevicesAdded finish")
+        }
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
+            Log.i(TAG, "onAudioDevicesRemoved")
+            if (!isAvailable) {
+                Log.e(TAG, "Callback called when BroadcastSinkService is stopped.")
+                return
+            }
+
+            for (deviceInfo in removedDevices) {
+                if (deviceInfo.type != AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST) {
+                    Log.i(TAG, "Not a TYPE_BLE_CENTRAL_BROADCAST device: ${deviceInfo.type}")
+                    continue
+                }
+                val info = audioDeviceInfo
+                if (info != null && !info.address.equals(deviceInfo.address, ignoreCase = true)) {
+                    continue
+                }
+                audioDeviceInfo = null
+
+                val activeBroadcasts =
+                    synchronized(stateLock) {
+                        sourceStates
+                            .filter { (_, status) ->
+                                status.bigSyncState == SINK_BIG_STATE_SYNCED ||
+                                    status.bigSyncState == SINK_BIG_STATE_SYNCING
+                            }
+                            .keys
+                            .toList()
+                    }
+                for (broadcastId in activeBroadcasts) {
+                    Log.i(TAG, "Audio device removed. Leaving broadcast $broadcastId")
+                    unsyncSourceStream(broadcastId)
+                }
+            }
+        }
+    }
+
     // Native BroadcastSinkStatusChangedReason mapping
     enum class NativeReason(val value: Int) {
         UNKNOWN(0),
@@ -1537,6 +1843,11 @@ class BroadcastSinkService(
     // Message constants for Handler
     companion object {
         private val TAG = BroadcastSinkService::class.java.simpleName
+
+        // Virtual/Sentinel MAC address used as a workaround to represent the local Broadcast
+        // Sink device as a virtual remote active device for AudioManager routing. This value
+        // is defined locally in the Bluetooth module and does not depend on external HAL configs.
+        private const val BROADCAST_SINK_DEVICE_ADDRESS = "11:11:11:11:11:11"
         private const val BROADCAST_SOURCE_LOST_TIMEOUT_MS: Long = 10000 // 10 seconds
         private const val MAX_ACTIVE_PA_SYNCED_SOURCES = 4
         private const val MAX_PA_SYNC_RETRIES = 3

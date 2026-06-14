@@ -95,7 +95,7 @@ class MediaAudioServerTest {
         mockFocusRequestResult(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
         doReturn(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
             .whenever(mockAudioManager)
-            .abandonAudioFocus(any())
+            .abandonAudioFocusRequest(any())
 
         doReturn(mockPackageManager)
             .whenever(mockContext)
@@ -869,7 +869,7 @@ class MediaAudioServerTest {
         // internal function instead as a work-a-round
         mediaAudioServer.onAudioFocusStateChanged(AudioManager.AUDIOFOCUS_LOSS)
 
-        verify(mockAudioManager).abandonAudioFocus(any())
+        verify(mockAudioManager).abandonAudioFocusRequest(any())
         assertThat(mediaAudioServer.getAudioFocusState()).isEqualTo(AudioManager.AUDIOFOCUS_NONE)
 
         verify(audioSourceLe).suspend()
@@ -898,7 +898,7 @@ class MediaAudioServerTest {
         // internal function instead as a work-a-round
         mediaAudioServer.onAudioFocusStateChanged(AudioManager.AUDIOFOCUS_LOSS)
 
-        verify(mockAudioManager).abandonAudioFocus(any())
+        verify(mockAudioManager).abandonAudioFocusRequest(any())
         assertThat(mediaAudioServer.getAudioFocusState()).isEqualTo(AudioManager.AUDIOFOCUS_NONE)
 
         verify(audioSourceLe).suspend()
@@ -1053,7 +1053,7 @@ class MediaAudioServerTest {
         // internal function instead as a work-a-round
         mediaAudioServer.onAudioFocusStateChanged(AudioManager.AUDIOFOCUS_LOSS)
 
-        verify(mockAudioManager).abandonAudioFocus(any())
+        verify(mockAudioManager).abandonAudioFocusRequest(any())
         assertThat(mediaAudioServer.getAudioFocusState()).isEqualTo(AudioManager.AUDIOFOCUS_NONE)
 
         verify(audioSourceLe).suspend()
@@ -1071,19 +1071,25 @@ class MediaAudioServerTest {
 
         mediaAudioServer.cleanup() // Causes us to abandon focus
 
-        verify(mockAudioManager).abandonAudioFocus(any())
+        verify(mockAudioManager).abandonAudioFocusRequest(any())
         assertThat(mediaAudioServer.getAudioFocusState()).isEqualTo(AudioManager.AUDIOFOCUS_NONE)
     }
 
     /* Test: Abandoning audio focus from a LOSS state should leave us in a NONE state */
     @Test
     fun abandonAudioFocus_focusStateLoss_focusAbandoned() {
-        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+        requestAudioFocus_granted_mediaPlayerPlaysStatusIsGain()
 
-        mediaAudioServer.cleanup() // Causes us to abandon focus
+        // Send a LOSS event, which should trigger abandon
+        mediaAudioServer.onAudioFocusStateChanged(AudioManager.AUDIOFOCUS_LOSS)
 
-        verify(mockAudioManager).abandonAudioFocus(any())
+        verify(mockAudioManager).abandonAudioFocusRequest(any())
         assertThat(mediaAudioServer.getAudioFocusState()).isEqualTo(AudioManager.AUDIOFOCUS_NONE)
+
+        // Cleanup should not call it again as we already abandoned it
+        clearInvocations(mockAudioManager)
+        mediaAudioServer.cleanup()
+        verify(mockAudioManager, never()).abandonAudioFocusRequest(any())
     }
 
     /* Test: Abandoning audio focus from a transient LOSS state should put us in a NONE state */
@@ -1093,7 +1099,7 @@ class MediaAudioServerTest {
 
         mediaAudioServer.cleanup() // Causes us to abandon focus
 
-        verify(mockAudioManager).abandonAudioFocus(any())
+        verify(mockAudioManager).abandonAudioFocusRequest(any())
         assertThat(mediaAudioServer.getAudioFocusState()).isEqualTo(AudioManager.AUDIOFOCUS_NONE)
     }
 

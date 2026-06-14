@@ -187,19 +187,23 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     sender
                 });
 
+                let responder_clone = responder.clone();
                 if let Err(error) = sender
                     .send(StateMachineMessage::CreatePaSync { broadcast_id, params, responder })
                     .await
                 {
                     error!("Failed to send CreatePaSync to broadcast_id {broadcast_id}: {error}.");
+                    let _ = responder_clone.send(Err(Error::WorkerClosed));
                 }
             }
             WorkerMessage::TerminatePaSync { broadcast_id, responder } => {
                 if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
+                    let responder_clone = responder.clone();
                     if let Err(error) =
                         sender.send(StateMachineMessage::TerminatePaSync { responder }).await
                     {
                         error!("Failed to send TerminatePaSync to SM {broadcast_id}: {error}");
+                        let _ = responder_clone.send(Err(Error::WorkerClosed));
                     }
                 } else {
                     let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
@@ -212,6 +216,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 responder,
             } => {
                 if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
+                    let responder_clone = responder.clone();
                     if let Err(error) = sender
                         .send(StateMachineMessage::JoinSource {
                             bis_index_mask,
@@ -221,6 +226,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                         .await
                     {
                         error!("Failed to send JoinSource to SM {broadcast_id}: {error}");
+                        let _ = responder_clone.send(Err(Error::WorkerClosed));
                     }
                 } else {
                     let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
@@ -228,10 +234,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
             }
             WorkerMessage::LeaveSource { broadcast_id, responder } => {
                 if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
+                    let responder_clone = responder.clone();
                     if let Err(error) =
                         sender.send(StateMachineMessage::LeaveSource { responder }).await
                     {
                         error!("Failed to send LeaveSource to SM {broadcast_id}: {error}");
+                        let _ = responder_clone.send(Err(Error::WorkerClosed));
                     }
                 } else {
                     let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
@@ -244,6 +252,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 responder,
             } => {
                 if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
+                    let responder_clone = responder.clone();
                     if let Err(error) = sender
                         .send(StateMachineMessage::UpdateSource {
                             bis_index_mask,
@@ -253,6 +262,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                         .await
                     {
                         error!("Failed to send UpdateSource to SM {broadcast_id}: {error}");
+                        let _ = responder_clone.send(Err(Error::WorkerClosed));
                     }
                 } else {
                     let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));

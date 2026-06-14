@@ -779,10 +779,14 @@ package android.bluetooth {
   }
 
   public final class BluetoothGattConnectionSettings {
+    method @FlaggedApi("com.android.bluetooth.flags.rssi_threshold_for_le_conn") @IntRange(from=0xffffffff, to=100) public int getPathlossThresholdDb();
+    method @FlaggedApi("com.android.bluetooth.flags.rssi_threshold_for_le_conn") @IntRange(from=0xffffff80, to=20) public int getRssiThresholdDbm();
     method public int getTransport();
     method public boolean isAutoConnectEnabled();
     method public boolean isAutomaticMtuEnabled();
     method public boolean isOpportunisticEnabled();
+    field @FlaggedApi("com.android.bluetooth.flags.rssi_threshold_for_le_conn") public static final int PATHLOSS_THRESHOLD_NOT_SET = -1; // 0xffffffff
+    field @FlaggedApi("com.android.bluetooth.flags.rssi_threshold_for_le_conn") public static final int RSSI_THRESHOLD_NOT_SET = -128; // 0xffffff80
   }
 
   public static final class BluetoothGattConnectionSettings.Builder {
@@ -791,6 +795,8 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.BluetoothGattConnectionSettings.Builder setAutoConnectEnabled(boolean);
     method @NonNull public android.bluetooth.BluetoothGattConnectionSettings.Builder setAutomaticMtuEnabled(boolean);
     method @NonNull public android.bluetooth.BluetoothGattConnectionSettings.Builder setOpportunisticEnabled(boolean);
+    method @FlaggedApi("com.android.bluetooth.flags.rssi_threshold_for_le_conn") @NonNull public android.bluetooth.BluetoothGattConnectionSettings.Builder setPathlossThresholdDb(@IntRange(from=0xffffffff, to=100) int);
+    method @FlaggedApi("com.android.bluetooth.flags.rssi_threshold_for_le_conn") @NonNull public android.bluetooth.BluetoothGattConnectionSettings.Builder setRssiThresholdDbm(@IntRange(from=0xffffff80, to=20) int);
     method @NonNull public android.bluetooth.BluetoothGattConnectionSettings.Builder setTransport(int);
   }
 

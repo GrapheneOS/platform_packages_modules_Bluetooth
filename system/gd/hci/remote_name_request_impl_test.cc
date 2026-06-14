@@ -15,8 +15,6 @@
  */
 
 #include "hci/remote_name_request_impl.h"
-
-#include <com_android_bluetooth_flags.h>
 #include <flag_macros.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -67,9 +65,6 @@ protected:
     thread_ = new os::Thread("test_thread", os::Thread::Priority::NORMAL);
     client_handler_ = new os::Handler(thread_);
     ASSERT_NE(client_handler_, nullptr);
-
-    com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_rnr_multiple_name_request(true);
 
     test_hci_layer_ = std::make_unique<HciLayerFake>(client_handler_);
     test_acl_scheduler_ = std::make_unique<hci::acl_manager::AclScheduler>(client_handler_);

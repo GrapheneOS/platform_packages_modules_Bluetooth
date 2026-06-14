@@ -140,3 +140,11 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "rssi_threshold_for_le_conn"
+    namespace: "bluetooth"
+    description: "RSSI threshold for LE connections"
+    bug: "519732669"
+    is_exported: true
+}
