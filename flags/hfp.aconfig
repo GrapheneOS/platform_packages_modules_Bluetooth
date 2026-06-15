@@ -214,3 +214,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "bta_ag_rfc_cleanup_on_dealloc"
+    namespace: "bluetooth"
+    description: "Properly clean up RFCOMM servers and SDP records during BTA AG deregistration."
+    bug: "524060666"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
