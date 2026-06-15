@@ -592,8 +592,8 @@ struct LeAudioCoreCodecConfig {
     return sampling_freq_map.count(sample_freq) ? sampling_freq_map.at(sample_freq) : 0;
   }
 
-  static uint32_t GetFrameDurationUs(uint8_t framn_dur) {
-    return frame_duration_map.count(framn_dur) ? frame_duration_map.at(framn_dur) : 0;
+  static uint32_t GetFrameDurationUs(uint8_t frame_dur) {
+    return frame_duration_map.count(frame_dur) ? frame_duration_map.at(frame_dur) : 0;
   }
 
   uint16_t GetOctetsPerFrame() const { return octets_per_codec_frame.value_or(0); }
