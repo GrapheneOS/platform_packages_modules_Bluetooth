@@ -38,7 +38,6 @@ AllowShortLoopsOnASingleLine: false # vs true
 # Allow clang-format to automatically fix more things
 RemoveSemicolon: true
 InsertBraces: true
-RemoveParentheses: ReturnStatement
 
 ---
 Language: Java
