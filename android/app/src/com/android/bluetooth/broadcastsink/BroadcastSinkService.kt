@@ -704,10 +704,9 @@ class BroadcastSinkService(
                         "but no Broadcast Code is provided",
                 )
                 pendingBigSyncRequest = null
-                // TODO: b/497603929 - Use ERROR_LE_BROADCAST_CODE_REQUIRED instead.
                 callbacks.notifySourceStreamSyncFailed(
                     broadcastId,
-                    BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
+                    BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED,
                 )
                 return
             }
@@ -830,10 +829,9 @@ class BroadcastSinkService(
                     TAG,
                     "syncSourceStream: Duplicate stream sync request in progress for: $broadcastId",
                 )
-                // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
                 callbacks.notifySourceStreamSyncFailed(
                     broadcastId,
-                    BluetoothStatusCodes.NOT_ALLOWED,
+                    BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
                 )
                 return
             }
@@ -874,10 +872,9 @@ class BroadcastSinkService(
                     "syncSourceStream: Duplicate stream sync request already " +
                         "pending for broadcastId: $broadcastId",
                 )
-                // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
                 callbacks.notifySourceStreamSyncFailed(
                     broadcastId,
-                    BluetoothStatusCodes.NOT_ALLOWED,
+                    BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
                 )
                 return
             } else if (pendingBigSyncRequest != null) {
@@ -907,10 +904,9 @@ class BroadcastSinkService(
                     TAG,
                     "syncSourceStream: Broadcast is encrypted but no Broadcast Code is provided",
                 )
-                // TODO: b/497603929 - Use ERROR_LE_BROADCAST_CODE_REQUIRED instead.
                 callbacks.notifySourceStreamSyncFailed(
                     broadcastId,
-                    BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
+                    BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED,
                 )
                 return
             }

@@ -1431,9 +1431,11 @@ class BroadcastSinkServiceTest {
         testLooper.dispatchAll()
 
         // Then
-        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
         verify(sinkCallback)
-            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.NOT_ALLOWED)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
+            )
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1649,9 +1651,11 @@ class BroadcastSinkServiceTest {
         testLooper.dispatchAll()
 
         // Then fails with ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST
-        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
         verify(sinkCallback)
-            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.NOT_ALLOWED)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
+            )
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1876,9 +1880,11 @@ class BroadcastSinkServiceTest {
         testLooper.dispatchAll()
 
         // Then fails with code required
-        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_CODE_REQUIRED instead.
         verify(sinkCallback)
-            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.ERROR_BAD_PARAMETERS)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED,
+            )
     }
 
     @Test
@@ -1902,10 +1908,12 @@ class BroadcastSinkServiceTest {
         service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
-        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
         // Verify that the second call failed.
         verify(sinkCallback)
-            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.NOT_ALLOWED)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
+            )
         // Verify that native JNI sync was only called once
         verify(nativeInterface, times(1)).syncSourceStream(settings)
     }
@@ -1948,9 +1956,11 @@ class BroadcastSinkServiceTest {
         testLooper.dispatchAll()
 
         // Verify fails with code required
-        // TODO: b/497603929 - Use ERROR_LE_BROADCAST_CODE_REQUIRED instead.
         verify(sinkCallback)
-            .onSourceStreamSyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.ERROR_BAD_PARAMETERS)
+            .onSourceStreamSyncFailed(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED,
+            )
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
