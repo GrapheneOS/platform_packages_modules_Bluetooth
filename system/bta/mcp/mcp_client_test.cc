@@ -792,3 +792,35 @@ TEST_F(McpClientTest, mcp_client_cccd_write_callback) {
   // Trigger the static CCCD callback with ERROR
   cccd_cb(kTestConnId, GATT_ERROR, kMediaStateHandle + 1, 0, nullptr, cccd_data);
 }
+
+TEST_F(McpClientTest, notification_maybe_truncated_triggers_read_characteristic) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
+          .WillOnce(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+  mcp_client_->Connect(kTestAddress);
+  SimulateGattConnect(kTestAddress, kTestConnId);
+  SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
+
+  GATT_READ_OP_CB read_cb = nullptr;
+  void* read_data = nullptr;
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaPlayerNameHandle, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&read_cb), SaveArg<3>(&read_data)));
+
+  EXPECT_CALL(*mock_callbacks_, OnMediaPlayerNameChanged(_, _, _)).Times(0);
+
+  std::vector<uint8_t> truncated_name = {'T', 'r', 'u', 'n', 'c'};
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMediaPlayerNameHandle,
+                             truncated_name.size(), truncated_name.data(), true, 0,
+                             true /* maybe_truncated */);
+
+  ASSERT_TRUE(read_cb != nullptr);
+  std::string complete_name_str = "Truncated Player Name Complete";
+  std::vector<uint8_t> complete_name(complete_name_str.begin(), complete_name_str.end());
+
+  EXPECT_CALL(*mock_callbacks_, OnMediaPlayerNameChanged(kTestAddress, 0, complete_name_str));
+
+  read_cb(kTestConnId, GATT_SUCCESS, kMediaPlayerNameHandle, complete_name.size(),
+          complete_name.data(), read_data);
+}

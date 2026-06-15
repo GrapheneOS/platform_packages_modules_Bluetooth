@@ -678,7 +678,7 @@ private:
 public:
   void OnNotification(tCONN_ID conn_id, [[maybe_unused]] const RawAddress& remote_bda,
                       uint16_t handle, uint16_t len, const uint8_t* value, bool is_notify,
-                      uint16_t cid, bool /*maybe_truncated*/) {
+                      uint16_t cid, bool maybe_truncated) {
     auto device = FindDevice(conn_id);
     if (!device) {
       return;
@@ -698,6 +698,15 @@ public:
     } else {
       if (!is_notify) {  // Indication fallback
         BTA_GATTC_SendIndConfirm(conn_id, cid);
+      }
+    }
+
+    if (handle == service->media_player_name_handle || handle == service->track_title_handle) {
+      if (maybe_truncated) {
+        log::info("Notification for handle 0x{:04x} truncated, initiating ReadCharacteristic",
+                  handle);
+        BtaGattQueue::ReadCharacteristic(device->conn_id, handle, OnGattReadStatic, nullptr);
+        return;
       }
     }
 
