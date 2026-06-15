@@ -69,6 +69,7 @@
     <uses-permission android:name="android.permission.READ_DEVICE_CONFIG"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_PROFILE"/> <!-- For PBAP Owner Vcard Info -->
     <uses-permission android:name="android.permission.READ_SMS"/>
     <uses-permission android:name="android.permission.REAL_GET_TASKS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -91,8 +92,8 @@
 
     <uses-sdk android:minSdkVersion="36"/>
 
-    <!-- For PBAP Owner Vcard Info -->
-    <uses-permission android:name="android.permission.READ_PROFILE"/>
+    <attribution android:tag="Bluetooth/OBEX" android:label="@string/bluetooth_obex_attribution_label" />
+
     <application android:name="com.android.bluetooth.btservice.AdapterApp"
          android:icon="@mipmap/bt_share"
          android:persistent="false"
