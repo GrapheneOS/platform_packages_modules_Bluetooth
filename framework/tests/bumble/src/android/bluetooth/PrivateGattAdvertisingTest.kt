@@ -24,8 +24,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,9 +58,8 @@ private const val TAG = "PrivateGattAdvertisingTest"
 /** Test cases for Private GATT advertising */
 @RunWith(AndroidJUnit4::class)
 class PrivateGattAdvertisingTest {
-    @get:Rule(order = 0) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-    @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
-    @get:Rule(order = 2) val bumble = PandoraDevice()
+    @get:Rule(order = 0) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 1) val bumble = PandoraDevice()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val advertisingSetCallbacksToClear = mutableListOf<AdvertisingSetCallback>()
@@ -74,7 +71,6 @@ class PrivateGattAdvertisingTest {
         }
     }
 
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.fix_private_gatt_advertisement")
     @Test
     fun privateGattAdvertisingWithNormalAdvertising() {
         // Starts private GATT advertisement, and get address of it.
@@ -175,7 +171,6 @@ class PrivateGattAdvertisingTest {
             .onConnectionStateChange(any(), eq(0), eq(BluetoothProfile.STATE_DISCONNECTED))
     }
 
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.fix_private_gatt_advertisement")
     @Test
     fun twoPrivateGattAdvertising() {
         // Starts private GATT advertisement 1, and get address of it.

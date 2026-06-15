@@ -25,15 +25,7 @@ flag {
     }
 }
 
-flag {
-    name: "fix_private_gatt_advertisement"
-    namespace: "bluetooth"
-    description: "Fix that private GATT advertising is handled as a normal GATT"
-    bug: "406124107"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
+
 
 flag {
     name: "preload_gatt_database"
