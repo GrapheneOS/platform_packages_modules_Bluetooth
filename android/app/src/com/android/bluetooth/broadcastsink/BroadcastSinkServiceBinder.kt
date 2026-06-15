@@ -20,6 +20,7 @@ import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.Manifest.permission.BLUETOOTH_SCAN
 import android.annotation.RequiresPermission
+import android.bluetooth.BluetoothLeBroadcastMetadata
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus
 import android.bluetooth.BluetoothStatusCodes
@@ -157,6 +158,16 @@ class BroadcastSinkServiceBinder(svc: BroadcastSinkService) :
             getServiceAndEnforceConnectWithPrivilegePermission(source) ?: return emptyArray()
         Log.d(TAG, "getSyncedSources()")
         return service.getSyncedSources().map { status -> status.parcel }.toTypedArray()
+    }
+
+    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
+    override fun getSourceMetadata(
+        broadcastId: Int,
+        source: AttributionSource,
+    ): BluetoothLeBroadcastMetadata? {
+        val service = getServiceAndEnforceConnectWithPrivilegePermission(source) ?: return null
+        Log.d(TAG, "getSourceMetadata($broadcastId)")
+        return service.getSourceMetadata(broadcastId)
     }
 
     private companion object {

@@ -17,6 +17,7 @@
 package com.android.bluetooth.broadcastsink
 
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothLeBroadcastMetadata
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus
 import android.bluetooth.BluetoothStatusCodes
@@ -171,6 +172,16 @@ class BroadcastSinkServiceBinderTest {
         doReturn(list).whenever(service).getSyncedSources()
         assertThat(binder.getSyncedSources(source).toList()).containsExactly(parcel)
         verify(service).getSyncedSources()
+        verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
+    }
+
+    @Test
+    fun getSourceMetadata_enforcesPrivilegedPermission() {
+        val broadcastId = 42
+        val metadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(metadata).whenever(service).getSourceMetadata(broadcastId)
+        assertThat(binder.getSourceMetadata(broadcastId, source)).isEqualTo(metadata)
+        verify(service).getSourceMetadata(broadcastId)
         verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 }

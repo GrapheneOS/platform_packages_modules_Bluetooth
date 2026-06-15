@@ -761,6 +761,18 @@ class BroadcastSinkService(
     }
 
     /**
+     * Get the metadata of the given broadcastId.
+     *
+     * @return the broadcast metadata for the given broadcastId.
+     */
+    fun getSourceMetadata(broadcastId: Int): BluetoothLeBroadcastMetadata? {
+        Log.d(TAG, "getSourceMetadata($broadcastId)")
+        synchronized(stateLock) {
+            return sourceMetadata[broadcastId]
+        }
+    }
+
+    /**
      * Starts receiving the broadcast audio from the specified source by synchronizing to the
      * Broadcast Isochronous Group (BIG). This method uses the {@code broadcastId} contained within
      * the {@link BluetoothLeBroadcastSinkSettings} to identify the target source.

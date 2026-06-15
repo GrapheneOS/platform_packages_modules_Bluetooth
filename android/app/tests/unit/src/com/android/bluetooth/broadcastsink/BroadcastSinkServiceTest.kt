@@ -2490,6 +2490,21 @@ class BroadcastSinkServiceTest {
         assertThat(ids).containsExactly(VALID_BROADCAST_ID, VALID_BROADCAST_ID_2)
     }
 
+    @Test
+    fun getSourceMetadata_withEmptyMetadata_returnsNull() {
+        val result = service.getSourceMetadata(VALID_BROADCAST_ID)
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun getSourceMetadata_withInjectedMetadata_returnsMetadata() {
+        val metadata = mock<BluetoothLeBroadcastMetadata>()
+        service.injectSourceMetadataForTesting(VALID_BROADCAST_ID, metadata)
+
+        val result = service.getSourceMetadata(VALID_BROADCAST_ID)
+        assertThat(result).isEqualTo(metadata)
+    }
+
     private companion object {
         const val TEST_BROADCAST_SINK_DEVICE_ADDRESS = "11:11:11:11:11:11"
         const val VALID_BROADCAST_ID = 0x123456
