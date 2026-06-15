@@ -175,7 +175,17 @@ void SourceImpl::Release() {
   }
 
   log::debug("");
-  worker_thread_->ShutDown();
+
+  if (worker_thread_) {
+    if (CodecManager::GetInstance()->GetCodecLocation() == types::CodecLocation::HOST) {
+      worker_thread_->DoInThread(
+              base::BindOnce(&SourceImpl::StopAudioTicks, weak_factory_.GetWeakPtr()));
+    }
+
+    worker_thread_->ShutDown();
+    delete worker_thread_;
+    worker_thread_ = nullptr;
+  }
 
   if (halSinkInterface_) {
     if (le_audio_sink_hal_state_ == HAL_STARTED) {
@@ -192,9 +202,10 @@ void SourceImpl::Release() {
       log::error("Can't get LE Audio HAL interface");
     }
 
-    le_audio_sink_hal_state_ = HAL_UNINITIALIZED;
     halSinkInterface_ = nullptr;
   }
+
+  le_audio_sink_hal_state_ = HAL_UNINITIALIZED;
 }
 
 bool SourceImpl::OnResumeReq(bool /*start_media_task*/) {
@@ -236,6 +247,10 @@ void SourceImpl::SendAudioData() {
     sStats.media_read_last_underflow_us = bluetooth::common::time_get_os_boottime_us();
   }
 
+  if (asrc_ == nullptr) {
+    log::error("ASRC is already released");
+    return;
+  }
   auto asrc_buffers = asrc_->Run(data);
 
   std::lock_guard<std::mutex> guard(audioSourceCallbacksMutex_);
@@ -272,6 +287,11 @@ void SourceImpl::StartAudioTicks() {
   if (!audio_timer_.IsScheduled()) {
     wakelock_acquire();
   }
+  if (asrc_ != nullptr) {
+    log::warn("ASRC is overwritten!");
+    StopAudioTicks();
+  }
+
   asrc_ = std::make_unique<bluetooth::audio::asrc::SourceAudioHalAsrc>(
           worker_thread_, source_codec_config_.num_channels, source_codec_config_.sample_rate,
           source_codec_config_.bits_per_sample, source_codec_config_.data_interval_us);
@@ -284,18 +304,19 @@ void SourceImpl::StartAudioTicks() {
 void SourceImpl::StopAudioTicks() {
   if (audio_timer_.IsScheduled()) {
     audio_timer_.CancelAndWait();
-    asrc_.reset(nullptr);
     wakelock_release();
   }
+
+  asrc_.reset(nullptr);
 }
 
 bool SourceImpl::OnSuspendReq() {
-  std::lock_guard<std::mutex> guard(audioSourceCallbacksMutex_);
   if (CodecManager::GetInstance()->GetCodecLocation() == types::CodecLocation::HOST) {
     worker_thread_->DoInThread(
             base::BindOnce(&SourceImpl::StopAudioTicks, weak_factory_.GetWeakPtr()));
   }
 
+  std::lock_guard<std::mutex> guard(audioSourceCallbacksMutex_);
   if (audioSourceCallbacks_ == nullptr) {
     log::error("audioSourceCallbacks_ not set");
     return false;
