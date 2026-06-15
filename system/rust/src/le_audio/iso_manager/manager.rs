@@ -42,6 +42,7 @@ use crate::le_audio::iso_manager::traits::{
     IsoLinkQuality, IsoManager, IsoManagerError, RemoveIsoDataPathDirection, Result,
     SetupIsoDataPathParameters,
 };
+use crate::le_audio::types::HCI_TIMEOUT_UNIT_MS;
 use crate::pdl::hci::HciStatus;
 
 // Event data for CIS establishment completion.
@@ -778,7 +779,6 @@ impl fmt::Debug for IsoManagerImpl {
 }
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
-const HCI_TIMEOUT_UNIT_MS: u128 = 10;
 const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
 struct CisConfigs {
     cis_id: Vec<u8>,
@@ -1131,7 +1131,7 @@ impl IsoManagerImpl {
             sync_params.encryption,
             sync_params.broadcast_code,
             sync_params.mse,
-            (sync_params.big_sync_timeout.as_millis() / HCI_TIMEOUT_UNIT_MS) as u16,
+            (sync_params.big_sync_timeout.as_millis() / (HCI_TIMEOUT_UNIT_MS as u128)) as u16,
             sync_params.bis_indices,
         );
 

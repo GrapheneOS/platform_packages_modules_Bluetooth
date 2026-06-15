@@ -35,6 +35,7 @@ use crate::le_audio::periodic_advertising_sync::traits::{
     PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncManager,
     RegId,
 };
+use crate::le_audio::types::HCI_TIMEOUT_UNIT_MS;
 use crate::pdl::hci::{AddressType, HciStatus};
 use crate::runtime::TASK_EXECUTOR;
 
@@ -155,6 +156,14 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
             }
         };
 
+        if timeout <= 0 {
+            env.throw((
+                jni_str!("java/lang/IllegalArgumentException"),
+                jni_str!("timeout must be positive"),
+            ))?;
+            return Ok(());
+        }
+
         let params = PeriodicAdvertisingCreateSyncParameters {
             advertiser: PeriodicAdvertiser {
                 advertising_sid,
@@ -162,7 +171,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
                 advertiser_addr: address,
             },
             skip: skip as u16,
-            sync_timeout: Duration::from_millis(timeout as u64),
+            sync_timeout: Duration::from_millis((timeout as u64) * HCI_TIMEOUT_UNIT_MS),
         };
 
         let state_guard = STATE.lock().unwrap();
