@@ -312,7 +312,13 @@ void OtpClient::OnNotification(uint16_t handle, uint16_t len, const uint8_t* val
       if (result_code == OlcpResultCode::SUCCESS) {
         ReadCharacteristic(object_name_handle_);
       } else {
-        NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
+        if (active_procedure_ == ActiveProcedure::OLCP_DISCOVERY &&
+            (result_code == OlcpResultCode::OUT_OF_BOUNDS ||
+             result_code == OlcpResultCode::NO_OBJECT)) {
+          NotifyObjectSelected(OtsStatus::DISCOVERY_COMPLETE);
+        } else {
+          NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
+        }
       }
     }
   } else if (handle == object_changed_handle_) {
@@ -363,6 +369,9 @@ void OtpClient::ReadCharacteristic(uint16_t handle) {
 }
 
 void OtpClient::NotifyObjectSelected(OtsStatus status) {
+  if (active_procedure_ == ActiveProcedure::NONE) {
+    return;
+  }
   if (status == OtsStatus::BUSY) {
     log::warn(
             "{}, Object selection is already in progress. Rejecting concurrent selection request.",
@@ -372,11 +381,28 @@ void OtpClient::NotifyObjectSelected(OtsStatus status) {
     }
     return;
   }
-  active_procedure_ = ActiveProcedure::NONE;
-  if (auto cb = callbacks_.lock()) {
-    if (status != OtsStatus::SUCCESS) {
+
+  if (active_procedure_ == ActiveProcedure::OLCP_DISCOVERY) {
+    if (status == OtsStatus::SUCCESS) {
+      if (auto cb = callbacks_.lock()) {
+        cb->OnObjectDiscovered(addr_, OtsStatus::SUCCESS, metadata_);
+      }
+      WriteOlcp({kOlcpOpcodeNext});
+    } else {
+      active_procedure_ = ActiveProcedure::NONE;
       metadata_ = {};
+      if (auto cb = callbacks_.lock()) {
+        cb->OnObjectDiscovered(addr_, status, {});
+      }
     }
+    return;
+  }
+
+  active_procedure_ = ActiveProcedure::NONE;
+  if (status != OtsStatus::SUCCESS) {
+    metadata_ = {};
+  }
+  if (auto cb = callbacks_.lock()) {
     cb->OnObjectSelected(addr_, status, metadata_);
   }
 }
@@ -408,12 +434,12 @@ void OtpClient::SelectFirstObject() {
     NotifyObjectSelected(OtsStatus::BUSY);
     return;
   }
+  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   if (olcp_handle_ == kInvalidGattHandle) {
     log::error("{}, OLCP/Navigation not supported", addr_);
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
     return;
   }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   WriteOlcp({kOlcpOpcodeFirst});
 }
 
@@ -422,12 +448,12 @@ void OtpClient::SelectLastObject() {
     NotifyObjectSelected(OtsStatus::BUSY);
     return;
   }
+  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   if (olcp_handle_ == kInvalidGattHandle) {
     log::error("{}, OLCP/Navigation not supported", addr_);
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
     return;
   }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   WriteOlcp({kOlcpOpcodeLast});
 }
 
@@ -436,12 +462,12 @@ void OtpClient::SelectNextObject() {
     NotifyObjectSelected(OtsStatus::BUSY);
     return;
   }
+  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   if (olcp_handle_ == kInvalidGattHandle) {
     log::error("{}, OLCP/Navigation not supported", addr_);
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
     return;
   }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   WriteOlcp({kOlcpOpcodeNext});
 }
 
@@ -450,12 +476,12 @@ void OtpClient::SelectPreviousObject() {
     NotifyObjectSelected(OtsStatus::BUSY);
     return;
   }
+  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   if (olcp_handle_ == kInvalidGattHandle) {
     log::error("{}, OLCP/Navigation not supported", addr_);
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
     return;
   }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   WriteOlcp({kOlcpOpcodePrevious});
 }
 
@@ -464,6 +490,7 @@ void OtpClient::SelectObjectById(uint64_t object_id) {
     NotifyObjectSelected(OtsStatus::BUSY);
     return;
   }
+  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   if (olcp_handle_ == kInvalidGattHandle) {
     log::error("{}, OLCP/Navigation not supported", addr_);
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
@@ -474,12 +501,34 @@ void OtpClient::SelectObjectById(uint64_t object_id) {
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
     return;
   }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   std::vector<uint8_t> value(kOlcpGotoLen);
   uint8_t* p = value.data();
   UINT8_TO_STREAM(p, kOlcpOpcodeGoto);
   UINT48_TO_STREAM(p, object_id);
   WriteOlcp(value);
+}
+
+void OtpClient::DiscoverAllObjects() {
+  if (active_procedure_ != ActiveProcedure::NONE) {
+    if (auto cb = callbacks_.lock()) {
+      cb->OnObjectDiscovered(addr_, OtsStatus::BUSY, {});
+    }
+    return;
+  }
+  active_procedure_ = ActiveProcedure::OLCP_DISCOVERY;
+  if (olcp_handle_ == kInvalidGattHandle) {
+    log::error("{}, OLCP/Navigation not supported for discovery", addr_);
+    NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
+    return;
+  }
+  SetNoFilter();
+  WriteOlcp({kOlcpOpcodeFirst});
+}
+
+void OtpClient::AbortDiscovery() {
+  if (active_procedure_ == ActiveProcedure::OLCP_DISCOVERY) {
+    NotifyObjectSelected(OtsStatus::DISCOVERY_ABORTED);
+  }
 }
 
 void OtpClient::ReadObject(uint32_t offset, uint32_t length) {

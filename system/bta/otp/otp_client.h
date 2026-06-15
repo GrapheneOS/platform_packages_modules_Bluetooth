@@ -43,6 +43,8 @@ public:
   virtual void OnObjectRead(const RawAddress& address, OtsStatus status,
                             const std::vector<uint8_t>& data) = 0;
   virtual void OnObjectAborted(const RawAddress& address, OtsStatus status) = 0;
+  virtual void OnObjectDiscovered(const RawAddress& address, OtsStatus status,
+                                  const ObjectMetadata& metadata) = 0;
 };
 
 class OtpClient : public OtpL2capClientInterface {
@@ -68,6 +70,10 @@ public:
   void SelectNextObject();
   void SelectPreviousObject();
   void SelectObjectById(uint64_t object_id);
+
+  // Automated multi-object discovery loop (Discover All Objects)
+  void DiscoverAllObjects();
+  void AbortDiscovery();
 
   // OACP transfer methods
   void ReadObject(uint32_t offset, uint32_t length);
@@ -107,7 +113,7 @@ public:
   const ObjectMetadata& GetObjectMetadata() const { return metadata_; }
 
 private:
-  enum class ActiveProcedure { NONE, OLCP_SELECTION, OACP_READ, OACP_ABORT };
+  enum class ActiveProcedure { NONE, OLCP_SELECTION, OLCP_DISCOVERY, OACP_READ, OACP_ABORT };
 
   static std::string ProcedureToString(ActiveProcedure proc) {
     switch (proc) {
@@ -115,6 +121,8 @@ private:
         return "NONE";
       case ActiveProcedure::OLCP_SELECTION:
         return "OLCP_SELECTION";
+      case ActiveProcedure::OLCP_DISCOVERY:
+        return "OLCP_DISCOVERY";
       case ActiveProcedure::OACP_READ:
         return "OACP_READ";
       case ActiveProcedure::OACP_ABORT:

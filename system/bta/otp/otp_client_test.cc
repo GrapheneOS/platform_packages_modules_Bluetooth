@@ -47,6 +47,8 @@ public:
   MOCK_METHOD((void), OnObjectRead, (const RawAddress&, OtsStatus, const std::vector<uint8_t>&),
               (override));
   MOCK_METHOD((void), OnObjectAborted, (const RawAddress&, OtsStatus), (override));
+  MOCK_METHOD((void), OnObjectDiscovered, (const RawAddress&, OtsStatus, const ObjectMetadata&),
+              (override));
   // clang-format on
 };
 
@@ -60,6 +62,8 @@ public:
   void OnObjectRead(const RawAddress& /*address*/, OtsStatus /*status*/,
                     const std::vector<uint8_t>& /*data*/) override {}
   void OnObjectAborted(const RawAddress& /*address*/, OtsStatus /*status*/) override {}
+  void OnObjectDiscovered(const RawAddress& /*address*/, OtsStatus /*status*/,
+                          const ObjectMetadata& /*metadata*/) override {}
 };
 
 class OtpClientTest : public ::testing::Test {
@@ -457,6 +461,11 @@ TEST_F(OtpClientTest, otp_client_validation_failures) {
             EXPECT_EQ(metadata.object_id, 0u);
             EXPECT_EQ(metadata.current_size, 0u);
           }));
+
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteCharacteristic(kTestConnId, kOtsOlcpHandle,
+                                  std::vector<uint8_t>{kOlcpOpcodeFirst}, GATT_WRITE, _, _));
+  otp_client.SelectFirstObject();
 
   uint8_t truncated_size_val[] = {0xE8, 0x03, 0x00, 0x00};
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectSizeHandle, sizeof(truncated_size_val),
@@ -878,4 +887,124 @@ TEST_F(OtpClientTest, otp_client_read_large_object_prevents_truncation) {
 
   auto l2cap_client = static_cast<OtpL2capClientInterface*>(&otp_client);
   l2cap_client->OnL2capDataAvailable(1);
+}
+
+TEST_F(OtpClientTest, otp_client_discover_all_objects_flow) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 1, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 2, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteCharacteristic(kTestConnId, kOtsOlcpHandle,
+                                  std::vector<uint8_t>{kOlcpOpcodeFirst}, GATT_WRITE, _, _));
+
+  otp_client.DiscoverAllObjects();
+
+  // Simulate OLCP First success indication
+  uint8_t olcp_first_success[] = {kOlcpOpcodeResponseCode, kOlcpOpcodeFirst,
+                                  static_cast<uint8_t>(OlcpResultCode::SUCCESS)};
+  otp_client.OnNotification(kOtsOlcpHandle, sizeof(olcp_first_success), olcp_first_success, true);
+
+  // Provide metadata reads for Object 1
+  uint8_t name_val[] = {'I', 'c', 'o', 'n'};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectNameHandle, sizeof(name_val), name_val);
+
+  uint8_t type_val[] = {0x12, 0x34};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectTypeHandle, sizeof(type_val), type_val);
+
+  uint8_t size_val[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectSizeHandle, sizeof(size_val), size_val);
+
+  uint8_t id_val[] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectIdHandle, sizeof(id_val), id_val);
+
+  // Before feeding Object Properties Read (which completes the object), expect OnObjectDiscovered
+  // callback and expect Next Olcp command!
+  EXPECT_CALL(*mock_callbacks, OnObjectDiscovered(kTestAddress, OtsStatus::SUCCESS, _));
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteCharacteristic(kTestConnId, kOtsOlcpHandle,
+                                  std::vector<uint8_t>{kOlcpOpcodeNext}, GATT_WRITE, _, _));
+
+  uint8_t prop_val[] = {0x02, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(prop_val),
+                                  prop_val);
+
+  // Verify that metadata is populated for the discovered object
+  EXPECT_EQ(otp_client.GetObjectMetadata().object_id, 0x665544332211ULL);
+  EXPECT_EQ(otp_client.GetObjectMetadata().name, "Icon");
+
+  // Simulate OLCP Next returning Out of Bounds (no more objects)
+  uint8_t olcp_next_oob[] = {kOlcpOpcodeResponseCode, kOlcpOpcodeNext,
+                             static_cast<uint8_t>(OlcpResultCode::OUT_OF_BOUNDS)};
+
+  EXPECT_CALL(*mock_callbacks, OnObjectDiscovered(kTestAddress, OtsStatus::DISCOVERY_COMPLETE, _));
+
+  otp_client.OnNotification(kOtsOlcpHandle, sizeof(olcp_next_oob), olcp_next_oob, true);
+
+  // Verify metadata is cleared upon completion
+  EXPECT_EQ(otp_client.GetObjectMetadata().object_id, 0u);
+  EXPECT_TRUE(otp_client.GetObjectMetadata().name.empty());
+}
+
+TEST_F(OtpClientTest, otp_client_discover_all_objects_error_flow) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 1, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 2, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteCharacteristic(kTestConnId, kOtsOlcpHandle,
+                                  std::vector<uint8_t>{kOlcpOpcodeFirst}, GATT_WRITE, _, _));
+
+  otp_client.DiscoverAllObjects();
+
+  // Simulate OLCP First returning actual serious error (e.g. Operation Failed)
+  uint8_t olcp_first_err[] = {kOlcpOpcodeResponseCode, kOlcpOpcodeFirst,
+                              static_cast<uint8_t>(OlcpResultCode::OPERATION_FAILED)};
+
+  EXPECT_CALL(*mock_callbacks, OnObjectDiscovered(kTestAddress, OtsStatus::SELECTION_FAILED, _));
+
+  otp_client.OnNotification(kOtsOlcpHandle, sizeof(olcp_first_err), olcp_first_err, true);
+
+  // Verify metadata is cleared upon discovery failure
+  EXPECT_EQ(otp_client.GetObjectMetadata().object_id, 0u);
+  EXPECT_TRUE(otp_client.GetObjectMetadata().name.empty());
+}
+
+TEST_F(OtpClientTest, otp_client_abort_discovery_flow) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 1, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 2, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteCharacteristic(kTestConnId, kOtsOlcpHandle,
+                                  std::vector<uint8_t>{kOlcpOpcodeFirst}, GATT_WRITE, _, _));
+
+  otp_client.DiscoverAllObjects();
+
+  // Now abort discovery while it's in flight!
+  EXPECT_CALL(*mock_callbacks, OnObjectDiscovered(kTestAddress, OtsStatus::DISCOVERY_ABORTED, _));
+
+  otp_client.AbortDiscovery();
+
+  // Verify metadata is cleared when discovery is aborted
+  EXPECT_EQ(otp_client.GetObjectMetadata().object_id, 0u);
+  EXPECT_TRUE(otp_client.GetObjectMetadata().name.empty());
+
+  // Simulate late-arriving residual notification or read; expect no further mock calls or OLCP Next
+  // commands.
+  uint8_t olcp_first_success[] = {kOlcpOpcodeResponseCode, kOlcpOpcodeFirst,
+                                  static_cast<uint8_t>(OlcpResultCode::SUCCESS)};
+  otp_client.OnNotification(kOtsOlcpHandle, sizeof(olcp_first_success), olcp_first_success, true);
 }

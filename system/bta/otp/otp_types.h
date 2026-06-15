@@ -76,6 +76,8 @@ enum class OtsStatus : uint8_t {
   METADATA_READ_FAILED = 0x04,
   READ_FAILED = 0x05,
   ABORT_FAILED = 0x06,
+  DISCOVERY_COMPLETE = 0x07,
+  DISCOVERY_ABORTED = 0x08,
 };
 
 // OTS Feature & Properties bitmasks (Bluetooth SIG OTS v1.0)
