@@ -121,10 +121,10 @@ btav_a2dp_codec_bits_per_sample_t convertBitsPerSample(const std::vector<int32_t
 bool convertCodecCapabilities(const CodecId& codec_id, const std::vector<uint8_t>& capabilities,
                               uint8_t* codec_info) {
   size_t capabilities_size = capabilities.size();
+  log::assert_that(capabilities_size <= AVDT_CODEC_SPECIFIC_CAPABILITIES_SIZE,
+                   "capabilities_size > AVDT_CODEC_SPECIFIC_CAPABILITIES_SIZE");
   switch (codec_id.getTag()) {
     case CodecId::a2dp: {
-      log::assert_that(capabilities_size <= AVDT_CODEC_SIZE - 3,
-                       "capabilities_size > AVDT_CODEC_SIZE - 3");
       auto id = codec_id.get<CodecId::a2dp>();
       codec_info[0] = 2 + capabilities_size;
       codec_info[1] = AVDT_MEDIA_TYPE_AUDIO << 4;
@@ -133,8 +133,6 @@ bool convertCodecCapabilities(const CodecId& codec_id, const std::vector<uint8_t
       return true;
     }
     case CodecId::vendor: {
-      log::assert_that(capabilities_size <= AVDT_CODEC_SIZE - 9,
-                       "capabilities_size > AVDT_CODEC_SIZE - 9");
       auto id = codec_id.get<CodecId::vendor>();
       uint32_t vendor_id = static_cast<uint32_t>(id.id);
       uint16_t codec_id = static_cast<uint16_t>(id.codecId);
