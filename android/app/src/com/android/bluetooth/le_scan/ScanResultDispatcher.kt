@@ -20,6 +20,8 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES
+import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 import android.net.MacAddress
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
@@ -95,6 +97,18 @@ data class ScanResultValidator(
     ): Boolean {
         if (client.hasDisavowedLocation && isLocationDenyListed(adapterService, scanResult)) {
             locationDenyList.add(client)
+            return true
+        }
+        return false
+    }
+
+    /** Checks if the scan is not all matches or all matches auto batch scan. */
+    fun checkNotAllMatches(callbackType: Int, client: ScanClient): Boolean {
+        if (
+            !(callbackType == CALLBACK_TYPE_ALL_MATCHES ||
+                callbackType == CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH)
+        ) {
+            notAllMatches.add(client)
             return true
         }
         return false
@@ -268,7 +282,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         isNewDiscovery: Boolean,
         isMsftAdvMonitorEnabled: Boolean,
         validator: ScanResultValidator,
-        sendResultsByPendingIntent: (ScannerApp, List<ScanResult>) -> Unit,
+        sendResultsByPendingIntent: (List<ScanResult>) -> Unit,
     ) {
         val triggerBackOff = client.triggerBackOff
         val previousSendTime = client.previousSendTime
@@ -311,7 +325,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
                 "Dispatching PI results for $client uid=${client.appUid} " +
                     "(isNewDiscovery=$isNewDiscovery, backoff=${client.triggerBackOff}ms)",
             )
-            sendResultsByPendingIntent(client.app, matchedResults)
+            sendResultsByPendingIntent(matchedResults)
             client.previousSendTime = currentTime
             if (isNewDiscovery) {
                 client.triggerBackOff = TRIGGER_BACKOFF_1ST
@@ -373,7 +387,6 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
     }
 
     companion object {
-        private const val TAG = "ScanResultDispatcher"
         private const val MAX_BUFFER_SIZE = 100
 
         val TRIGGER_BACKOFF_1ST = Duration.ZERO

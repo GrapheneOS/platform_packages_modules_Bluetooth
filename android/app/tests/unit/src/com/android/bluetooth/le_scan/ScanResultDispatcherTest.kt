@@ -37,11 +37,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -60,7 +58,7 @@ class ScanResultDispatcherTest {
 
     private lateinit var dispatcher: ScanResultDispatcher
     private lateinit var validator: ScanResultValidator
-    private val sendAction = mock<(ScannerApp, List<ScanResult>) -> Unit>()
+    private val sendAction = mock<(List<ScanResult>) -> Unit>()
 
     @Before
     fun setUp() {
@@ -91,7 +89,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction).invoke(any(), any())
+        verify(sendAction).invoke(any())
     }
 
     @Test
@@ -116,7 +114,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction, never()).invoke(any(), any())
+        verify(sendAction, never()).invoke(any())
 
         // Verify delivery occurs at 15s boundary
         val t3 = t1 + ScanResultDispatcher.TRIGGER_BACKOFF_2ND
@@ -128,7 +126,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction).invoke(any(), any())
+        verify(sendAction).invoke(any())
     }
 
     @Test
@@ -165,7 +163,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction, never()).invoke(any(), any())
+        verify(sendAction, never()).invoke(any())
 
         // Verify delivery occurs at 45s boundary
         val t4 = t2 + ScanResultDispatcher.TRIGGER_BACKOFF_3RD
@@ -177,7 +175,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction).invoke(any(), any())
+        verify(sendAction).invoke(any())
     }
 
     @Test
@@ -224,7 +222,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction, never()).invoke(any(), any())
+        verify(sendAction, never()).invoke(any())
 
         // Verify delivery at 60s boundary
         val t5 = t1 + 60.seconds
@@ -236,7 +234,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction).invoke(any(), any())
+        verify(sendAction).invoke(any())
     }
 
     @Test
@@ -271,7 +269,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction).invoke(any(), any())
+        verify(sendAction).invoke(any())
     }
 
     @Test
@@ -308,8 +306,9 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction).invoke(any(), any())
+        verify(sendAction).invoke(any())
 
+        clearInvocations(sendAction)
         dispatcher.dispatchPendingIntentsWithBackOff(
             clientA,
             t2,
@@ -318,13 +317,7 @@ class ScanResultDispatcherTest {
             validator,
             sendAction,
         )
-        verify(sendAction, never())
-            .invoke(
-                argThat { app: ScannerApp ->
-                    app is ScannerApp.Registered && app.scannerId.value == 1
-                },
-                any(),
-            )
+        verify(sendAction, never()).invoke(any())
     }
 
     @Test
@@ -347,7 +340,7 @@ class ScanResultDispatcherTest {
         )
 
         val captor = argumentCaptor<List<ScanResult>>()
-        verify(sendAction).invoke(any(), captor.capture())
+        verify(sendAction).invoke(captor.capture())
         assertThat(captor.firstValue).hasSize(1)
     }
 
@@ -366,7 +359,7 @@ class ScanResultDispatcherTest {
             sendAction,
         )
 
-        verify(sendAction, never()).invoke(any(), any())
+        verify(sendAction, never()).invoke(any())
     }
 
     @Test
@@ -487,7 +480,7 @@ class ScanResultDispatcherTest {
         )
 
         val captor = argumentCaptor<List<ScanResult>>()
-        verify(sendAction).invoke(eq(app), captor.capture())
+        verify(sendAction).invoke(captor.capture())
 
         val results = captor.firstValue
         assertThat(results).hasSize(3)

@@ -30,7 +30,6 @@ import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES
-import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_FIRST_MATCH
 import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_MATCH_LOST
 import android.companion.CompanionDeviceManager
@@ -77,6 +76,7 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.function.Supplier
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanController"
 
@@ -103,6 +103,7 @@ constructor(
     private val filterIndexToMsftAdvMonitorMap = mutableMapOf<Int, Int>()
 
     private val deferredScanResults = mutableMapOf<String, RawScanResult>()
+    private val scanResultDispatcher = ScanResultDispatcher(adapterService)
 
     private val testModeLock = Any()
 
@@ -154,6 +155,7 @@ constructor(
             binder.cleanup()
             scannerMap.clear()
             deferredScanResults.clear()
+            scanResultDispatcher.cleanup()
             scanManager.cleanup()
             periodicScanManager.cleanup()
             handlerThread.quitSafely()
@@ -343,7 +345,13 @@ constructor(
             }
         }
 
+        var hasPendingIntentClients = false
+        // Immediately dispatch scan results for callback scan
         for (client in scanManager.regularScanQueue) {
+            if (Flags.scanPiOptimizationEnabled() && client.isPendingIntentScan) {
+                hasPendingIntentClients = true
+                continue
+            }
             val settings = client.settings
 
             if (validator.checkScanTypeMismatch(client, isScanResponse, requiresScanResponse)) {
@@ -386,13 +394,7 @@ constructor(
                 validator.noFilterMatched.add(client)
                 continue
             }
-
-            val callbackType = settings.callbackType
-            if (
-                !(callbackType == CALLBACK_TYPE_ALL_MATCHES ||
-                    callbackType == CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH)
-            ) {
-                validator.notAllMatches.add(client)
+            if (validator.checkNotAllMatches(settings.callbackType, client)) {
                 continue
             }
 
@@ -404,11 +406,19 @@ constructor(
                     client.settings.callbackType,
                     isBatch = false,
                 )
-                if (app.type is ScannerApp.Type.Callback) {
-                    app.type.callback.onScanResult(result)
-                } else if (app.type is ScannerApp.Type.PendingIntent) {
-                    val results = listOf(result)
-                    sendResultsByPendingIntent(app.type.intent, results, CALLBACK_TYPE_ALL_MATCHES)
+                if (Flags.scanPiOptimizationEnabled()) {
+                    (app.type as ScannerApp.Type.Callback).callback.onScanResult(result)
+                } else {
+                    if (app.type is ScannerApp.Type.Callback) {
+                        app.type.callback.onScanResult(result)
+                    } else if (app.type is ScannerApp.Type.PendingIntent) {
+                        val results = listOf(result)
+                        sendResultsByPendingIntent(
+                            app.type.intent,
+                            results,
+                            CALLBACK_TYPE_ALL_MATCHES,
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 when (e) {
@@ -418,6 +428,50 @@ constructor(
                         onDeadScanClient(client)
                     }
                     else -> throw e
+                }
+            }
+        }
+
+        // Dispatch scan results with backoff for pending intent scan
+        if (Flags.scanPiOptimizationEnabled() && hasPendingIntentClients) {
+            val isNewDiscovery = scanResultDispatcher.recordRawScanResult(rawResult)
+            for (client in scanManager.regularScanQueue) {
+                if (!client.isPendingIntentScan) {
+                    continue
+                }
+                if (validator.checkNotAllMatches(client.settings.callbackType, client)) {
+                    continue
+                }
+                try {
+                    val app = client.app
+                    scanResultDispatcher.dispatchPendingIntentsWithBackOff(
+                        client,
+                        timeProvider.elapsedRealtime().milliseconds,
+                        isNewDiscovery,
+                        isMsftAdvMonitorEnabled,
+                        validator,
+                    ) { results ->
+                        app.appScanStats.addResults(
+                            app.scannerId,
+                            numberOfNewResults = results.size,
+                            client.settings.callbackType,
+                            isBatch = false,
+                        )
+                        sendResultsByPendingIntent(
+                            (app.type as ScannerApp.Type.PendingIntent).intent,
+                            results,
+                            android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES,
+                        )
+                    }
+                } catch (e: Exception) {
+                    when (e) {
+                        is RemoteException,
+                        is PendingIntent.CanceledException -> {
+                            Log.e(TAG, "onScanResult(): Exception: $e")
+                            onDeadScanClient(client)
+                        }
+                        else -> throw e
+                    }
                 }
             }
         }
