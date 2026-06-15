@@ -16,6 +16,8 @@
 
 #include <gtest/gtest.h>
 
+#include <vector>
+
 #include "stack/include/sdp_api.h"
 #include "stack/include/sdpdefs.h"
 #include "stack/sdp/sdpint.h"
@@ -175,6 +177,32 @@ TEST_F(StackSdpDbTest, SDP_AddAttribute__three_attributes_replace_middle) {
                                       ATTR_ID_SERVICE_DESCRIPTION) != nullptr);
   ASSERT_TRUE(sdp_db_find_attr_in_rec(record, ATTR_ID_PROVIDER_NAME, ATTR_ID_PROVIDER_NAME) !=
               nullptr);
+
+  ASSERT_TRUE(get_legacy_stack_sdp_api()->SDP_DeleteRecord(record_handle));
+}
+
+TEST_F(StackSdpDbTest, SDP_AddAttribute__exceed_max_attr_len_truncation) {
+  uint32_t record_handle = get_legacy_stack_sdp_api()->SDP_CreateRecord();
+  ASSERT_NE((uint32_t)0, record_handle);
+
+  // Create a buffer larger than SDP_MAX_ATTR_LEN
+  uint32_t attr_len = SDP_MAX_ATTR_LEN + 10;
+  std::vector<uint8_t> attr_val(attr_len, 'a');
+  attr_val[attr_len - 1] = '\0';
+
+  ASSERT_TRUE(get_legacy_stack_sdp_api()->SDP_AddAttribute(
+          record_handle, ATTR_ID_SERVICE_NAME, TEXT_STR_DESC_TYPE, attr_len, attr_val.data()));
+
+  tSDP_RECORD* record = sdp_db_find_record(record_handle);
+  ASSERT_TRUE(record != nullptr);
+
+  const tSDP_ATTRIBUTE* attribute =
+          sdp_db_find_attr_in_rec(record, ATTR_ID_SERVICE_NAME, ATTR_ID_SERVICE_NAME);
+  ASSERT_TRUE(attribute != nullptr);
+
+  // Ensure that the attribute length was truncated to SDP_MAX_ATTR_LEN
+  ASSERT_EQ((uint32_t)SDP_MAX_ATTR_LEN, attribute->len);
+  ASSERT_EQ(sizeof(uint32_t) + SDP_MAX_ATTR_LEN, record->free_pad_ptr);
 
   ASSERT_TRUE(get_legacy_stack_sdp_api()->SDP_DeleteRecord(record_handle));
 }
