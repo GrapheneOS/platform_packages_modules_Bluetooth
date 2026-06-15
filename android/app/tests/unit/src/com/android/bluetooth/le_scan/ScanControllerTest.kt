@@ -49,6 +49,7 @@ import com.android.bluetooth.R
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.anyScannerId
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.btservice.DisplayListener
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.le_scan.BatchScanUtil.DEFAULT_REPORT_DELAY_FLOOR_MS
@@ -127,6 +128,10 @@ class ScanControllerTest(flags: FlagsWrapper) {
             .whenever(adapterService)
             .getSharedPreferences(any<String>(), any<Int>())
         doCallRealMethod().whenever(adapterService).getBrEdrAddress(any<String>())
+
+        val mockDisplayListener = mock<DisplayListener>()
+        doReturn(true).whenever(mockDisplayListener).isScreenOn()
+        doReturn(mockDisplayListener).whenever(adapterService).displayListener
 
         scanController =
             ScanController(

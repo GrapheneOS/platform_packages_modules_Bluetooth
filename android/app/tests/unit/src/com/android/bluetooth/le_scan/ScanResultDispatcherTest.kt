@@ -86,6 +86,7 @@ class ScanResultDispatcherTest {
             time,
             isNewDiscovery,
             false,
+            false,
             validator,
             sendAction,
         )
@@ -99,7 +100,15 @@ class ScanResultDispatcherTest {
         // 1st trigger (Immediate)
         val t1 = 1.milliseconds
         dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
-        dispatcher.dispatchPendingIntentsWithBackOff(client, t1, true, false, validator, sendAction)
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t1,
+            true,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
         // Clear previous dispatch history so we only verify new intents in the next step
         clearInvocations(sendAction)
 
@@ -109,6 +118,7 @@ class ScanResultDispatcherTest {
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t2,
+            false,
             false,
             false,
             validator,
@@ -121,6 +131,7 @@ class ScanResultDispatcherTest {
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t3,
+            false,
             false,
             false,
             validator,
@@ -136,7 +147,15 @@ class ScanResultDispatcherTest {
         // 1st trigger
         val t1 = 1.milliseconds
         dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
-        dispatcher.dispatchPendingIntentsWithBackOff(client, t1, true, false, validator, sendAction)
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t1,
+            true,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
 
         // 2nd trigger at 15s
         val t2 = t1 + ScanResultDispatcher.TRIGGER_BACKOFF_2ND
@@ -144,6 +163,7 @@ class ScanResultDispatcherTest {
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t2,
+            false,
             false,
             false,
             validator,
@@ -160,6 +180,7 @@ class ScanResultDispatcherTest {
             t3,
             false,
             false,
+            false,
             validator,
             sendAction,
         )
@@ -170,6 +191,7 @@ class ScanResultDispatcherTest {
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t4,
+            false,
             false,
             false,
             validator,
@@ -185,13 +207,22 @@ class ScanResultDispatcherTest {
         // Establish the first three triggers (0s, 15s, 45s)
         val t1 = 1.milliseconds
         dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
-        dispatcher.dispatchPendingIntentsWithBackOff(client, t1, true, false, validator, sendAction)
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t1,
+            true,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
 
         val t2 = t1 + ScanResultDispatcher.TRIGGER_BACKOFF_2ND
         dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t2,
+            false,
             false,
             false,
             validator,
@@ -203,6 +234,7 @@ class ScanResultDispatcherTest {
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t3,
+            false,
             false,
             false,
             validator,
@@ -219,6 +251,7 @@ class ScanResultDispatcherTest {
             t4,
             false,
             false,
+            false,
             validator,
             sendAction,
         )
@@ -229,6 +262,7 @@ class ScanResultDispatcherTest {
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t5,
+            false,
             false,
             false,
             validator,
@@ -249,7 +283,15 @@ class ScanResultDispatcherTest {
         dispatcher.recordRawScanResult(
             createRawScanResult(address = addressA, timestampMs = t1.inWholeMilliseconds)
         )
-        dispatcher.dispatchPendingIntentsWithBackOff(client, t1, true, false, validator, sendAction)
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t1,
+            true,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
         // Clear previous dispatch history so we only verify new intents in the next step
         clearInvocations(sendAction)
 
@@ -265,6 +307,7 @@ class ScanResultDispatcherTest {
             client,
             t2,
             isNewDiscovery,
+            false,
             false,
             validator,
             sendAction,
@@ -285,6 +328,7 @@ class ScanResultDispatcherTest {
             t1,
             true,
             false,
+            false,
             validator,
             sendAction,
         )
@@ -303,6 +347,7 @@ class ScanResultDispatcherTest {
             t2,
             isNewDiscovery = isNew,
             false,
+            false,
             validator,
             sendAction,
         )
@@ -313,6 +358,7 @@ class ScanResultDispatcherTest {
             clientA,
             t2,
             isNewDiscovery = isNew,
+            false,
             false,
             validator,
             sendAction,
@@ -335,6 +381,7 @@ class ScanResultDispatcherTest {
             101.milliseconds,
             false,
             false,
+            false,
             validator,
             sendAction,
         )
@@ -355,11 +402,45 @@ class ScanResultDispatcherTest {
             time,
             false,
             false,
+            false,
             validator,
             sendAction,
         )
 
         verify(sendAction, never()).invoke(any())
+    }
+
+    @Test
+    fun testBypassingBackoff_ScreenOn() {
+        val client = createMockClient()
+        // 1st trigger puts client into backoff
+        val t1 = 1.milliseconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t1,
+            true,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        clearInvocations(sendAction)
+        // 2nd trigger during backoff, but screen is on
+        val t2 = t1 + 5.seconds
+        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            t2,
+            false, // isNewDiscovery
+            false, // isMsftAdvMonitorEnabled
+            true, // isScreenOn -> SHOULD BYPASS BACKOFF
+            validator,
+            sendAction,
+        )
+
+        // verify dispatched because screen is on
+        verify(sendAction).invoke(any())
     }
 
     @Test
@@ -473,6 +554,7 @@ class ScanResultDispatcherTest {
             400.milliseconds,
             true,
             // isNewDiscovery
+            false,
             false,
             // isScreenOn
             validator,

@@ -281,6 +281,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         currentTime: Duration,
         isNewDiscovery: Boolean,
         isMsftAdvMonitorEnabled: Boolean,
+        isScreenOn: Boolean,
         validator: ScanResultValidator,
         sendResultsByPendingIntent: (List<ScanResult>) -> Unit,
     ) {
@@ -288,9 +289,9 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         val previousSendTime = client.previousSendTime
         val nextDispatchAllowedAt = previousSendTime + triggerBackOff
 
-        // Only dispatch if it is a new discovery or the back-off period has
+        // Only dispatch if it is a new discovery, the screen is on, or the back-off period has
         // passed
-        if (!isNewDiscovery && currentTime < nextDispatchAllowedAt) {
+        if (!isNewDiscovery && !isScreenOn && currentTime < nextDispatchAllowedAt) {
             return
         }
 
@@ -330,7 +331,9 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
             if (isNewDiscovery) {
                 client.triggerBackOff = TRIGGER_BACKOFF_1ST
             }
-            client.triggerBackOff = calculateNextBackOff(client.triggerBackOff, currentTime)
+            if (!isScreenOn) {
+                client.triggerBackOff = calculateNextBackOff(client.triggerBackOff, currentTime)
+            }
         }
     }
 

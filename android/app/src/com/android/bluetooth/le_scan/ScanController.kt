@@ -138,13 +138,15 @@ constructor(
 
     @Volatile private var isAvailable = true
     @Volatile private var isMsftAdvMonitorEnabled = false
+    @Volatile private var isScreenOn = true
 
     @Volatile internal var isTestModeEnabled = false
     private var testModeHandler: Handler? = null
 
     init {
         Log.d(TAG, "Created")
-        post { onDisplayChanged(adapterService.displayListener.isScreenOn()) }
+        isScreenOn = adapterService.displayListener.isScreenOn()
+        post { onDisplayChanged(isScreenOn) }
     }
 
     fun cleanup() {
@@ -175,6 +177,7 @@ constructor(
 
     /** onDisplayChanged notifies ScanManager when the screen status changes. */
     fun onDisplayChanged(screenOn: Boolean) = enforceThread {
+        isScreenOn = screenOn
         Log.d(TAG, "onDisplayChanged(): Screen on=$screenOn")
         AppScanStats.setScreenState(screenOn)
         scanRadioStats.setScreenState(screenOn)
@@ -449,6 +452,7 @@ constructor(
                         timeProvider.elapsedRealtime().milliseconds,
                         isNewDiscovery,
                         isMsftAdvMonitorEnabled,
+                        isScreenOn,
                         validator,
                     ) { results ->
                         app.appScanStats.addResults(
