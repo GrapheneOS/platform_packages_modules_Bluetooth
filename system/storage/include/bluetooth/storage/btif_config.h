@@ -20,7 +20,6 @@
 
 #include <bluetooth/types/address.h>
 
-#include <cstdbool>
 #include <cstddef>
 #include <list>
 #include <string>
