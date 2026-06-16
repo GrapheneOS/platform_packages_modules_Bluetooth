@@ -137,11 +137,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
 
             mServices.add(tmp);
 
-            try {
-                executeFromBinder(() -> mCallback.onServiceAdded((int) status, tmp));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onServiceAdded(): Unhandled exception in callback", ex);
-            }
+            executeFromBinder(() -> mCallback.onServiceAdded((int) status, tmp));
         }
 
         /** Remote client characteristic read request. */
@@ -159,14 +155,10 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () ->
-                                mCallback.onCharacteristicReadRequest(
-                                        device, transId, offset, characteristic));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onCharacteristicReadRequest(): Unhandled exception in callback", ex);
-            }
+            executeFromBinder(
+                    () ->
+                            mCallback.onCharacteristicReadRequest(
+                                    device, transId, offset, characteristic));
         }
 
         /** Remote client descriptor read request. */
@@ -184,14 +176,8 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () ->
-                                mCallback.onDescriptorReadRequest(
-                                        device, transId, offset, descriptor));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onDescriptorReadRequest(): Unhandled exception in callback", ex);
-            }
+            executeFromBinder(
+                    () -> mCallback.onDescriptorReadRequest(device, transId, offset, descriptor));
         }
 
         /** Remote client characteristic write request. */
@@ -216,20 +202,16 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () ->
-                                mCallback.onCharacteristicWriteRequest(
-                                        device,
-                                        transId,
-                                        characteristic,
-                                        isPrep,
-                                        needRsp,
-                                        offset,
-                                        value));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onCharacteristicWriteRequest(): Unhandled exception in callback", ex);
-            }
+            executeFromBinder(
+                    () ->
+                            mCallback.onCharacteristicWriteRequest(
+                                    device,
+                                    transId,
+                                    characteristic,
+                                    isPrep,
+                                    needRsp,
+                                    offset,
+                                    value));
         }
 
         /** Remote client descriptor write request. */
@@ -254,20 +236,10 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () ->
-                                mCallback.onDescriptorWriteRequest(
-                                        device,
-                                        transId,
-                                        descriptor,
-                                        isPrep,
-                                        needRsp,
-                                        offset,
-                                        value));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onDescriptorWriteRequest(): Unhandled exception in callback", ex);
-            }
+            executeFromBinder(
+                    () ->
+                            mCallback.onDescriptorWriteRequest(
+                                    device, transId, descriptor, isPrep, needRsp, offset, value));
         }
 
         /** Execute pending writes. */
@@ -282,11 +254,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + ("execWrite=" + execWrite));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onExecuteWrite(device, transId, execWrite));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onExecuteWrite(): Unhandled exception in callback", ex);
-            }
+            executeFromBinder(() -> mCallback.onExecuteWrite(device, transId, execWrite));
         }
 
         /** A notification/indication has been sent. */
@@ -299,11 +267,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onNotificationSent(device, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onNotificationSent(): Unhandled exception: " + ex);
-            }
+            executeFromBinder(() -> mCallback.onNotificationSent(device, status));
         }
 
         /** The MTU for a connection has changed */
@@ -314,11 +278,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
             Log.d(TAG, "onMtuChanged(): device=" + device + ", mtu=" + mtu);
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onMtuChanged(device, mtu));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onMtuChanged(): Unhandled exception: " + ex);
-            }
+            executeFromBinder(() -> mCallback.onMtuChanged(device, mtu));
         }
 
         /** Callback indicating whether GATT characteristics offload has been added. */
@@ -334,12 +294,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () -> mCallback.onCharacteristicsOffloaded(device, session, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onCharacteristicsOffloaded(): Unhandled exception: " + ex);
-            }
+            executeFromBinder(() -> mCallback.onCharacteristicsOffloaded(device, session, status));
         }
 
         /** Callback indicating whether GATT characteristics offload has been removed. */
@@ -356,12 +311,8 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () -> mCallback.onCharacteristicsUnoffloaded(device, sessionId, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onCharacteristicsUnoffloaded(): Unhandled exception: " + ex);
-            }
+            executeFromBinder(
+                    () -> mCallback.onCharacteristicsUnoffloaded(device, sessionId, status));
         }
     }
 
@@ -380,16 +331,12 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", device=" + device));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () ->
-                                mCallback.onConnectionStateChange(
-                                        device,
-                                        status,
-                                        connected ? STATE_CONNECTED : STATE_DISCONNECTED));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onConnectionState(): Unhandled exception in callback", ex);
-            }
+            executeFromBinder(
+                    () ->
+                            mCallback.onConnectionStateChange(
+                                    device,
+                                    status,
+                                    connected ? STATE_CONNECTED : STATE_DISCONNECTED));
         }
 
         @Hide
@@ -404,11 +351,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onPhyUpdate(device, txPhy, rxPhy, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onPhyUpdate(): Unhandled exception: " + ex);
-            }
+            executeFromBinder(() -> mCallback.onPhyUpdate(device, txPhy, rxPhy, status));
         }
 
         @Hide
@@ -423,11 +366,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onPhyRead(device, txPhy, rxPhy, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onPhyRead(): Unhandled exception: " + ex);
-            }
+            executeFromBinder(() -> mCallback.onPhyRead(device, txPhy, rxPhy, status));
         }
 
         @Hide
@@ -444,14 +383,10 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (" status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () ->
-                                mCallback.onConnectionUpdated(
-                                        device, interval, latency, timeout, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onConnectionUpdated(): Unhandled exception: " + ex);
-            }
+            executeFromBinder(
+                    () ->
+                            mCallback.onConnectionUpdated(
+                                    device, interval, latency, timeout, status));
         }
 
         @Hide
@@ -465,11 +400,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onSubrateChange(device, subrateMode, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onSubrateChange(): Unhandled exception: " + ex);
-            }
+            executeFromBinder(() -> mCallback.onSubrateChange(device, subrateMode, status));
         }
 
         @Hide
