@@ -866,7 +866,7 @@ public class A2dpService extends ConnectableProfile {
                 sm = getOrCreateStateMachine(device);
             }
             if (sm != null) {
-                sm.sendMessage(A2dpStateMachine.MESSAGE_CONNECTION_STATE_CHANGED, state);
+                sm.sendMessage(A2dpStateMachine.MESSAGE_CONNECTION_STATE_CHANGED, state, reason);
             } else {
                 Log.e(TAG, "onConnectionStateChangedFromNative(" + device + "): no state machine");
             }

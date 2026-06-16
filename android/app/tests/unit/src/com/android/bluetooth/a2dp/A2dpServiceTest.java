@@ -47,6 +47,7 @@ import android.bluetooth.BluetoothCodecConfig;
 import android.bluetooth.BluetoothCodecStatus;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BluetoothUuid;
 import android.companion.CompanionDeviceManager;
 import android.content.Intent;
@@ -186,6 +187,16 @@ public class A2dpServiceTest {
                 hasExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState));
     }
 
+    private void verifyConnectionStateIntentWithReason(
+            BluetoothDevice device, int newState, int prevState, int reason) {
+        verifyIntentSent(
+                hasAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, device),
+                hasExtra(BluetoothProfile.EXTRA_STATE, newState),
+                hasExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState),
+                hasExtra(BluetoothA2dp.EXTRA_DISCONNECTED_REASON, reason));
+    }
+
     @Test
     public void testStopA2dpService() {
         // Prepare: connect and set active device
@@ -308,6 +319,36 @@ public class A2dpServiceTest {
 
         // Verify the connection state broadcast, and that we are in Disconnected state
         verifyConnectionStateIntent(mDevice, STATE_DISCONNECTED, STATE_CONNECTING);
+        assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
+    }
+
+    @Test
+    public void testConnectionFailedWithReason() {
+        // Update the device priority so okToConnect() returns true
+        doReturn(CONNECTION_POLICY_ALLOWED)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(mDevice, BluetoothProfile.A2DP);
+        doReturn(true).when(mMockNativeInterface).connectA2dp(any(BluetoothDevice.class));
+        doReturn(true).when(mMockNativeInterface).disconnectA2dp(any(BluetoothDevice.class));
+
+        // Send a connect request
+        assertThat(mA2dpService.connect(mDevice)).isTrue();
+        dispatchAtLeastOneMessage();
+
+        // Verify the connection state broadcast, and that we are in Connecting state
+        verifyConnectionStateIntent(mDevice, STATE_CONNECTING, STATE_DISCONNECTED);
+        assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_CONNECTING);
+
+        // Send a connection failure message from native stack with a specific reason
+        int nativeReason = 3; // BTA_AV_FAIL_STREAM
+        int expectedReason = BluetoothStatusCodes.ERROR_STREAM_CONNECTION_FAILED;
+
+        mA2dpService.onConnectionStateChangedFromNative(mDevice, STATE_DISCONNECTED, nativeReason);
+        dispatchAtLeastOneMessage();
+
+        // Verify the connection state broadcast with reason, and that we are in Disconnected state
+        verifyConnectionStateIntentWithReason(
+                mDevice, STATE_DISCONNECTED, STATE_CONNECTING, expectedReason);
         assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
     }
 
