@@ -615,6 +615,9 @@ public class A2dpService extends ConnectableProfile {
         Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
 
         getAdapterService().setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
+        if (Flags.a2dpForwardConnectionPolicyToBtif()) {
+            mNativeInterface.setConnectionPolicy(device, connectionPolicy);
+        }
 
         if (connectionPolicy == CONNECTION_POLICY_ALLOWED) {
             connect(device);

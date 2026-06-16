@@ -181,6 +181,17 @@ static void informAudioTrackGainNative(JNIEnv* /* env */, jobject /* object */, 
   btif_av_sink_set_audio_track_gain(static_cast<float>(gain));
 }
 
+static jboolean setConnectionPolicyNative(JNIEnv* env, jobject /* object */, jbyteArray address,
+                                          jint connection_policy) {
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+
+  log::info("{}, policy={}", bd_addr, connection_policy);
+  btif_av_sink_set_connection_policy(bd_addr,
+                                     static_cast<btav_connection_policy_t>(connection_policy));
+
+  return JNI_TRUE;
+}
+
 static jboolean setActiveDeviceNative(JNIEnv* env, jobject /* object */, jbyteArray address) {
   RawAddress bd_addr = addressFromJByteArray(env, address);
 
@@ -205,6 +216,8 @@ int register_com_android_bluetooth_a2dp_sink(JNIEnv* env) {
           {"informAudioTrackGainNative", "(F)V",
            reinterpret_cast<void*>(informAudioTrackGainNative)},
           {"setActiveDeviceNative", "([B)Z", reinterpret_cast<void*>(setActiveDeviceNative)},
+          {"setConnectionPolicyNative", "([BI)Z",
+           reinterpret_cast<void*>(setConnectionPolicyNative)},
   };
   const char* jniNativeInterfaceClass = "com/android/bluetooth/a2dpsink/A2dpSinkNativeInterface";
   const int result = REGISTER_NATIVE_METHODS(env, jniNativeInterfaceClass, methods);

@@ -107,6 +107,18 @@ public class A2dpSinkNativeInterface extends NativeInterface<A2dpSinkNativeCallb
         informAudioTrackGainNative(gain);
     }
 
+    /**
+     * Set connection policy for a device.
+     *
+     * @param device the remote device
+     * @param connectionPolicy the connection policy to set
+     * @return true on success, otherwise false.
+     */
+    public boolean setConnectionPolicy(BluetoothDevice device, int connectionPolicy) {
+        return setConnectionPolicyNative(
+                mAdapterService.getByteBrEdrAddress(device), connectionPolicy);
+    }
+
     public static String audioStateToString(int state) {
         return switch (state) {
             case A2dpSinkNativeInterface.AUDIO_STATE_STARTED -> "AUDIO_STATE_STARTED";
@@ -130,4 +142,6 @@ public class A2dpSinkNativeInterface extends NativeInterface<A2dpSinkNativeCallb
     private native void informAudioFocusStateNative(int focusGranted);
 
     private native void informAudioTrackGainNative(float gain);
+
+    private native boolean setConnectionPolicyNative(byte[] address, int connectionPolicy);
 }

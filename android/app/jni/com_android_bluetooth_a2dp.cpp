@@ -454,6 +454,18 @@ static void setOptionalCodecsEnabledNative(JNIEnv* env, jobject /* object */, jb
   }
 }
 
+static jboolean setConnectionPolicyNative(JNIEnv* env, jobject /* object */, jbyteArray address,
+                                          jint connection_policy) {
+  std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+
+  log::info("{}, policy={}", bd_addr, connection_policy);
+  btif_av_source_set_connection_policy(bd_addr,
+                                       static_cast<btav_connection_policy_t>(connection_policy));
+
+  return JNI_TRUE;
+}
+
 int register_com_android_bluetooth_a2dp(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initNative",
@@ -470,6 +482,7 @@ int register_com_android_bluetooth_a2dp(JNIEnv* env) {
           {"setCodecConfigPreferenceNative", "([B[Landroid/bluetooth/BluetoothCodecConfig;)Z",
            (void*)setCodecConfigPreferenceNative},
           {"setOptionalCodecsEnabledNative", "([BZ)V", (void*)setOptionalCodecsEnabledNative},
+          {"setConnectionPolicyNative", "([BI)Z", (void*)setConnectionPolicyNative},
   };
   const int result =
           REGISTER_NATIVE_METHODS(env, "com/android/bluetooth/a2dp/A2dpNativeInterface", methods);
