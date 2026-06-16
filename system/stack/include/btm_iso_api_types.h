@@ -179,10 +179,10 @@ struct cis_establish_cmpl_evt {
   uint8_t framing;
   uint16_t rates_c_to_p;
   uint16_t rates_p_to_c;
-  uint16_t config_id;
-  uint16_t tl_group_id;
-  uint16_t encryption_enabled;
-  uint16_t mic_length;
+  uint8_t config_id;
+  uint8_t tl_group_id;
+  uint8_t encryption_enabled;
+  uint8_t mic_length;
 };
 
 struct cis_update_evt {
