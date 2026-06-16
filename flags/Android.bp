@@ -10,7 +10,6 @@ aconfig_declarations {
     visibility: ["//packages/modules/Bluetooth/framework"],
     // LINT.IfChange
     srcs: [
-        "25q4_exported_api_flags.aconfig",
         "a2dp.aconfig",
         "active_device_manager.aconfig",
         "adapter.aconfig",
