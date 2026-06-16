@@ -408,6 +408,13 @@ enum class CisType {
   CIS_TYPE_UNIDIRECTIONAL_SOURCE,
 };
 
+enum class CisUpdateState {
+  CIS_CONFIG_CREATED,
+  CIS_CONFIG_INITIATED,
+  CIS_CONFIG_COMPLETED,
+  CIS_CONFIG_REMOVED,
+};
+
 struct cis {
   uint8_t id;
   CisType type;

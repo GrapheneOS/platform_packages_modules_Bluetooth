@@ -101,6 +101,7 @@ public:
   /* Current audio stream configuration */
   struct stream_configuration stream_conf;
   bool notify_streaming_when_cises_are_ready_;
+  bool notify_streaming_when_cis_update_completed_;
 
   uint8_t audio_directions_;
   types::BidirectionalPair<std::optional<types::AudioLocations>> audio_locations_;
@@ -120,6 +121,7 @@ public:
         cig(this),
         stream_conf({}),
         notify_streaming_when_cises_are_ready_(false),
+        notify_streaming_when_cis_update_completed_(false),
         audio_directions_(0),
         dsa_({DsaMode::DISABLED, false}),
         asymmetric_phy_for_unidirectional_cis_supported(true),
@@ -309,6 +311,12 @@ public:
   }
   inline bool GetNotifyStreamingWhenCisesAreReadyFlag(void) {
     return notify_streaming_when_cises_are_ready_;
+  }
+  inline void SetNotifyStreamingWhenCisUpdateCompleted(bool value) {
+    notify_streaming_when_cis_update_completed_ = value;
+  }
+  inline bool GetNotifyStreamingWhenCisUpdateCompleted() const {
+    return notify_streaming_when_cis_update_completed_;
   }
   void SetTargetState(types::AseState state) {
     log::info("group_id: {} target state: {}, new target state: {}, in_transition_ {}", group_id_,

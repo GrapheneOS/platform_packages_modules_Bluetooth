@@ -1093,6 +1093,9 @@ cc_test {
         "fluoride_bta_defaults",
         "mts_defaults",
     ],
+    cflags: [
+        "-DUNIT_TESTS",
+    ],
     host_supported: true,
     // TODO(b/231993739): Reenable isolated:true by deleting the explicit disable below
     isolated: false,

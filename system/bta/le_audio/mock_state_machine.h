@@ -23,6 +23,7 @@
 
 class MockLeAudioGroupStateMachine : public bluetooth::le_audio::LeAudioGroupStateMachine {
 public:
+  // clang-format off
   MOCK_METHOD((bool), StartStream,
               (bluetooth::le_audio::LeAudioDeviceGroup * group,
                bluetooth::le_audio::types::LeAudioContextType context_type,
@@ -102,6 +103,16 @@ public:
               (bluetooth::le_audio::LeAudioDeviceGroup * group,
                bluetooth::le_audio::LeAudioDevice* leAudioDevice),
               (override));
+  MOCK_METHOD((void), ProcessHciNotifOnCigAddConfig,
+              (bluetooth::le_audio::LeAudioDeviceGroup * group, uint8_t status, uint8_t cig_id,
+               uint8_t config_id),
+              (override));
+  MOCK_METHOD((void), ProcessHciNotifCisUpdated,
+              (bluetooth::le_audio::LeAudioDeviceGroup * group,
+               bluetooth::le_audio::LeAudioDevice* leAudioDevice,
+               const bluetooth::hci::iso_manager::cis_update_evt* event),
+              (override));
+  // clang-format on
 
   static void SetMockInstanceForTesting(MockLeAudioGroupStateMachine* machine);
 };

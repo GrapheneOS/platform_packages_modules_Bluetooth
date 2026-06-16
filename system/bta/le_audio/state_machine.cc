@@ -140,6 +140,7 @@ using bluetooth::le_audio::types::AudioContexts;
 using bluetooth::le_audio::types::BidirectionalPair;
 using bluetooth::le_audio::types::CigState;
 using bluetooth::le_audio::types::CisState;
+using bluetooth::le_audio::types::CisUpdateState;
 using bluetooth::le_audio::types::ConfigIdState;
 using bluetooth::le_audio::types::DataPathState;
 using bluetooth::le_audio::types::kDefaultConfigId;
@@ -897,6 +898,18 @@ public:
     }
   }
 
+  void ProcessHciNotifOnCigAddConfig(LeAudioDeviceGroup* group, uint8_t status, uint8_t cig_id,
+                                     uint8_t config_id) override {
+    log::info("{}: group_id = {}, cig_id = {}, config_id = {}, status = {}", __func__,
+              group->group_id_, static_cast<int>(cig_id), static_cast<int>(config_id),
+              ErrorCodeText(static_cast<ErrorCode>(status)));
+    if (status != HCI_SUCCESS) {
+      group->cig.SetState(CigState::RECOVERING);
+      state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+              group->group_id_, StateMachineInvalidStatus::FAILED_TO_ADD_CONFIG);
+    }
+  }
+
   void ProcessHciNotifOnCigRemoveDefault(uint8_t status, LeAudioDeviceGroup* group) {
     if (status != HCI_SUCCESS) {
       /* Move state back to Created */
@@ -1490,6 +1503,80 @@ public:
                      leAudioDevice->address_, event->cig_id, event->cis_conn_hdl);
 
     PrepareAndSendReceiverStartReady(leAudioDevice, ase);
+  }
+
+  void ProcessHciNotifCisUpdated(
+          LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
+          const bluetooth::hci::iso_manager::cis_update_evt* event) override {
+    if (!group) {
+      log::error("group is null");
+      return;
+    }
+    if (event->status != HCI_SUCCESS) {
+      log::error("{}: failed to update CIS config 0x{:04x}, config_id: {}, status: {}",
+                leAudioDevice->address_, event->cis_conn_hdl, static_cast<int>(event->config_id),
+                ErrorCodeText((ErrorCode)event->status));
+      group->cig.SetState(CigState::RECOVERING);
+      group->SetNotifyStreamingWhenCisUpdateCompleted(false);
+      state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+              group->group_id_, StateMachineInvalidStatus::FAILED_TO_UPDATE_CONFIG);
+      return;
+    }
+
+    log::info("{} with state: {}", __func__, static_cast<int>(event->state));
+    auto* config_id_manager = ConfigIdManager::GetInstance();
+    switch (static_cast<CisUpdateState>(event->state)) {
+      case CisUpdateState::CIS_CONFIG_CREATED: {
+        config_id_manager->SetCisConfigIdState(group, event->config_id, ConfigIdState::CREATED,
+                                               event->cis_conn_hdl);
+        if (config_id_manager->GetConfigIdState(event->config_id) != ConfigIdState::CREATED) {
+          log::info("waiting for more cis update events");
+          return;
+        }
+        uint16_t update_offset = 0;
+        IsoManager::GetInstance()->UpdateCigFromCentral(group->group_id_, event->config_id,
+                                                        update_offset);
+        break;
+      }
+      case CisUpdateState::CIS_CONFIG_INITIATED: {
+        config_id_manager->SetCisConfigIdState(group, event->config_id,
+                                               ConfigIdState::PENDING_UPDATE, event->cis_conn_hdl);
+        if (config_id_manager->GetConfigIdState(event->config_id) !=
+            ConfigIdState::PENDING_UPDATE) {
+          log::info("waiting for more cis update events");
+          return;
+        }
+        PrepareAndSendQoSToTheGroup(group);
+        break;
+      }
+      case CisUpdateState::CIS_CONFIG_COMPLETED: {
+        config_id_manager->SetCisConfigIdState(group, event->config_id, ConfigIdState::ACTIVE,
+                                               event->cis_conn_hdl);
+        if (config_id_manager->GetConfigIdState(event->config_id) != ConfigIdState::ACTIVE) {
+          log::info("waiting for more cis update events");
+          return;
+        }
+        if (group->GetNotifyStreamingWhenCisUpdateCompleted()) {
+          group->ClearPendingConfiguration();
+          group->SetNotifyStreamingWhenCisUpdateCompleted(false);
+          log::info("CIS update complete, move to Streaming and notify HAL.");
+          MoveToStreamingState(group);
+        } else {
+          log::info(
+                  "CIS update complete, but group is not streaming yet, defer "
+                  "MoveToStreamingState");
+        }
+        break;
+      }
+      default: {
+        log::warn("Not handle state {}", static_cast<int>(event->state));
+        group->ClearPendingConfiguration();
+        RemoveCigForGroup(group);
+        state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+                group->group_id_, StateMachineInvalidStatus::INVALID_CIS_UPDATE_EVENT);
+        break;
+      }
+    }
   }
 
   static void WriteToControlPoint(LeAudioDevice* leAudioDevice, std::vector<uint8_t> value) {
@@ -3030,6 +3117,7 @@ private:
     /* Clear group pending status */
     group->ClearStreamingMetadataContexts();
     group->ClearPendingConfiguration();
+    group->SetNotifyStreamingWhenCisUpdateCompleted(false);
 
     cancel_watchdog_if_needed(group->group_id_);
     ReleaseCisIds(group);
@@ -3653,7 +3741,17 @@ private:
 
         if (group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
           /* Last node is in streaming state */
-          MoveToStreamingState(group);
+          bool cis_update_pending = false;
+          if (group->IsIsoParameterUpdateSupported()) {
+            cis_update_pending = !ConfigIdManager::GetInstance()->IsActiveConfigReady(group);
+          }
+          if (cis_update_pending) {
+            group->SetNotifyStreamingWhenCisUpdateCompleted(true);
+            log::info("CIS update pending, defer MoveToStreamingState");
+          } else {
+            group->ClearPendingConfiguration();
+            MoveToStreamingState(group);
+          }
           return;
         }
 

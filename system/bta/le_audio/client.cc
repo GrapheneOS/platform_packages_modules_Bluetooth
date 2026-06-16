@@ -76,6 +76,7 @@
 #include "internal_include/bt_trace.h"
 #include "internal_include/stack_config.h"
 #include "le_audio/device_groups.h"
+#include "le_audio/iso_update_policy.h"
 #include "le_audio/le_audio_log_history.h"
 #include "le_audio_health_status.h"
 #include "le_audio_set_configuration_provider.h"
@@ -116,6 +117,7 @@ using bluetooth::common::ToString;
 using bluetooth::groups::DeviceGroups;
 using bluetooth::groups::DeviceGroupsCallbacks;
 using bluetooth::hci::IsoManager;
+using bluetooth::hci::iso_manager::add_cig_config_cmpl_evt;
 using bluetooth::hci::iso_manager::cig_create_cmpl_evt;
 using bluetooth::hci::iso_manager::cig_remove_cmpl_evt;
 using bluetooth::hci::iso_manager::CigCallbacks;
@@ -134,6 +136,7 @@ using bluetooth::le_audio::GmapServer;
 using bluetooth::le_audio::GroupNodeStatus;
 using bluetooth::le_audio::GroupStatus;
 using bluetooth::le_audio::GroupStreamStatus;
+using bluetooth::le_audio::IsoUpdatePolicy;
 using bluetooth::le_audio::LeAudioCodecConfiguration;
 using bluetooth::le_audio::LeAudioDevice;
 using bluetooth::le_audio::LeAudioDeviceGroup;
@@ -180,6 +183,7 @@ enum class AudioState {
   STARTED,
   READY_TO_RELEASE,
   RELEASING,
+  ISO_PARAMETER_UPDATE_TRANSITION,
 };
 
 static std::ostream& operator<<(std::ostream& os, const AudioReconfigurationResult& state) {
@@ -216,6 +220,9 @@ static std::ostream& operator<<(std::ostream& os, const AudioState& audio_state)
       break;
     case AudioState::RELEASING:
       os << "RELEASING";
+      break;
+    case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
+      os << "ISO_PARAMETER_UPDATE_TRANSITION";
       break;
     default:
       os << "UNKNOWN";
@@ -841,9 +848,17 @@ public:
               group, LeAudioHealthGroupStatType::STREAM_CREATE_SIGNALING_FAILED);
     }
 
-    log::error(
-            "State not achieved on time for group: group id {}, current state {}, target state: {}",
-            group_id, ToString(group->GetState()), ToString(group->GetTargetState()));
+    if (group->IsIsoParameterUpdateSupported() &&
+        !ConfigIdManager::GetInstance()->IsActiveConfigReady(group)) {
+      log::error("CIS update procedure doesn't finish for group {}", group_id);
+    }
+
+    if (group->IsInTransition()) {
+      log::error(
+              "State not achieved on time for group: group id {}, current state {}, target state: "
+              "{}",
+              group_id, ToString(group->GetState()), ToString(group->GetTargetState()));
+    }
 
     group->PrintDebugState();
 
@@ -1336,11 +1351,16 @@ public:
   }
 
   void initReconfiguration(LeAudioDeviceGroup* group, LeAudioContextType previous_context_type) {
-    log::debug(" group_id: {}, previous context_type {}", group->group_id_,
-               ToString(previous_context_type));
     pre_configuration_context_type_ = previous_context_type;
     group->SetPendingConfiguration();
-    groupStateMachine_->StopStream(group);
+    bool teardown_required = IsoUpdatePolicy::IsTeardownCisRequired(*group);
+    log::debug(" group_id: {}, previous context_type {}, IsTeardownCisRequired={}",
+               group->group_id_, ToString(previous_context_type), teardown_required);
+    if (group->IsIsoParameterUpdateSupported() && !teardown_required) {
+      groupStateMachine_->SuspendStream(group);
+    } else {
+      groupStateMachine_->StopStream(group);
+    }
     speed_start_setup(group->group_id_, configuration_context_type_, group->NumOfConnected(), true);
   }
 
@@ -1500,6 +1520,7 @@ public:
         notifyAudioLocalSink(UnicastMonitorModeStatus::SUSPENDED);
         break;
       case AudioState::STARTED:
+      case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
       case AudioState::RELEASING:
       case AudioState::READY_TO_RELEASE:
         notifyAudioLocalSink(UnicastMonitorModeStatus::STREAMING);
@@ -1514,6 +1535,7 @@ public:
         notifyAudioLocalSource(UnicastMonitorModeStatus::SUSPENDED);
         break;
       case AudioState::STARTED:
+      case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
       case AudioState::RELEASING:
       case AudioState::READY_TO_RELEASE:
         notifyAudioLocalSource(UnicastMonitorModeStatus::STREAMING);
@@ -4918,6 +4940,7 @@ public:
     switch (audio_sender_state_) {
       case AudioState::READY_TO_START:
       case AudioState::STARTED:
+      case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
         SetAudioSenderState(AudioState::READY_TO_RELEASE);
         break;
       case AudioState::RELEASING:
@@ -5153,6 +5176,7 @@ public:
             }
             break;
           case AudioState::STARTED:
+          case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
             SetAudioSenderState(AudioState::READY_TO_START);
             /* If signalling part is completed trigger start sending audio
              * here, otherwise it'll be called on group streaming state callback
@@ -5246,6 +5270,7 @@ public:
       case AudioState::READY_TO_RELEASE:
         switch (audio_receiver_state_) {
           case AudioState::STARTED:
+          case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
           case AudioState::READY_TO_START:
           case AudioState::IDLE:
           case AudioState::READY_TO_RELEASE:
@@ -5271,7 +5296,8 @@ public:
         }
         break;
       case AudioState::RELEASING:
-        /* Keep waiting. After release is done, Audio Hal will be notified */
+      case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
+        /* Keep waiting. After release or update is done, Audio Hal will be notified */
         break;
     }
   }
@@ -5298,6 +5324,7 @@ public:
     switch (audio_receiver_state_) {
       case AudioState::READY_TO_START:
       case AudioState::STARTED:
+      case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
         SetAudioReceiverState(AudioState::READY_TO_RELEASE);
         break;
       case AudioState::RELEASING:
@@ -5485,6 +5512,7 @@ public:
 
     switch (audio_receiver_state_) {
       case AudioState::STARTED:
+      case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
         ConfirmLocalAudioSinkStreamingRequest();
         break;
       case AudioState::IDLE: {
@@ -5513,6 +5541,7 @@ public:
             }
             break;
           case AudioState::STARTED:
+          case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
             SetAudioReceiverState(AudioState::READY_TO_START);
             /* If signalling part is completed trigger start receiving audio
              * here, otherwise it'll be called on group streaming state callback
@@ -5602,6 +5631,7 @@ public:
       case AudioState::READY_TO_RELEASE:
         switch (audio_sender_state_) {
           case AudioState::STARTED:
+          case AudioState::ISO_PARAMETER_UPDATE_TRANSITION:
           case AudioState::IDLE:
           case AudioState::READY_TO_START:
           case AudioState::READY_TO_RELEASE:
@@ -6252,6 +6282,13 @@ public:
         groupStateMachine_->ProcessHciNotifOnCigRemove(evt->status, group);
         remove_group_if_possible(group);
       } break;
+      case bluetooth::hci::iso_manager::kIsoEventCigOnAddConfigCmpl: {
+        auto* evt = static_cast<add_cig_config_cmpl_evt*>(data);
+        LeAudioDeviceGroup* group = aseGroups_.FindById(evt->cig_id);
+        log::assert_that(group, "Group id: {} is null", evt->cig_id);
+        groupStateMachine_->ProcessHciNotifOnCigAddConfig(group, evt->status, evt->cig_id,
+                                                          evt->config_id);
+      } break;
       default:
         log::error("Invalid event {}", event_type);
     }
@@ -6314,6 +6351,22 @@ public:
         LeAudioDeviceGroup* group = aseGroups_.FindById(leAudioDevice->group_id_);
 
         groupStateMachine_->ProcessHciNotifCisDisconnected(group, leAudioDevice, event);
+      } break;
+      case bluetooth::hci::iso_manager::kIsoEventCisUpdateCmpl: {
+        auto* event = static_cast<bluetooth::hci::iso_manager::cis_update_evt*>(data);
+
+        LeAudioDevice* leAudioDevice =
+                leAudioDevices_.FindByCisConnHdl(event->cig_id, event->cis_conn_hdl);
+        if (!leAudioDevice) {
+          log::error("no bonded Le Audio Device with CIS: {}", event->cis_conn_hdl);
+          break;
+        }
+        LeAudioDeviceGroup* group = aseGroups_.FindById(leAudioDevice->group_id_);
+        if (!group) {
+          log::error("group is null for device: {}", leAudioDevice->address_);
+          break;
+        }
+        groupStateMachine_->ProcessHciNotifCisUpdated(group, leAudioDevice, event);
       } break;
       default:
         log::info(", Not handled ISO event");
@@ -6924,6 +6977,12 @@ public:
         break;
       case GroupStreamStatus::RELEASING:
       case GroupStreamStatus::SUSPENDING:
+        if (!group) {
+          log::error("Group {} does not exist anymore. This shall not happen", group_id);
+          SetAudioSenderState(AudioState::IDLE);
+          SetAudioReceiverState(AudioState::IDLE);
+          return;
+        }
         if (active_group_id_ != bluetooth::groups::kGroupUnknown &&
             (active_group_id_ == group->group_id_) && !group->IsPendingConfiguration() &&
             (audio_sender_state_ == AudioState::STARTED ||
@@ -6944,18 +7003,27 @@ public:
 
         /* Releasing state shall be always set here, because we do support only single group
          * streaming at the time.  */
-        if (audio_sender_state_ != AudioState::IDLE) {
+        if (!IsoUpdatePolicy::IsTeardownCisRequired(*group)) {
+          if (audio_sender_state_ != AudioState::IDLE) {
+            SetAudioSenderState(AudioState::ISO_PARAMETER_UPDATE_TRANSITION);
+          }
+        } else if (audio_sender_state_ != AudioState::IDLE) {
           SetAudioSenderState(AudioState::RELEASING);
         }
 
+        // TODO(b/524395220): If IPU is supported, the receiver path should also transition to
+        // ISO_PARAMETER_UPDATE_TRANSITION instead of RELEASING.
         if (audio_receiver_state_ != AudioState::IDLE) {
           SetAudioReceiverState(AudioState::RELEASING);
         }
 
         if (is_active_group_operation) {
           if (group && group->IsPendingConfiguration()) {
-            log::info("Releasing for reconfiguration, don't send anything on CISes");
-            SuspendedForReconfiguration();
+            bool suspension_required = IsoUpdatePolicy::IsSuspensionRequired(*group);
+            if (suspension_required || status == GroupStreamStatus::RELEASING) {
+              log::info("Releasing for reconfiguration, don't send anything on CISes");
+              SuspendedForReconfiguration();
+            }
           }
         }
 
