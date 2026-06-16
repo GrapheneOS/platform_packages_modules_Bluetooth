@@ -5365,7 +5365,7 @@ public class AdapterService extends Service {
             }
 
             final String name = getRemoteName(device);
-            if (mLocationDenylistName.test(name)) {
+            if (name != null && mLocationDenylistName.test(name)) {
                 Log.v(TAG, "Device name match denylist: " + name);
                 return true;
             }
