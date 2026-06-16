@@ -157,8 +157,19 @@ flag {
 }
 
 flag {
+    name: "gatt_subrating_max_latency_configuration_support"
+    namespace: "bluetooth"
+    description: "Make GATT subrate max_latency configurable"
+    bug: "524416454"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "gatt_connection_update"
     namespace: "bluetooth"
     description: "Expose GATT connection update API"
     bug: "527159501"
 }
+
