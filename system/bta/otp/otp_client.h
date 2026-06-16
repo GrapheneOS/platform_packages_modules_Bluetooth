@@ -113,12 +113,21 @@ public:
   const ObjectMetadata& GetObjectMetadata() const { return metadata_; }
 
 private:
-  enum class ActiveProcedure { NONE, OLCP_SELECTION, OLCP_DISCOVERY, OACP_READ, OACP_ABORT };
+  enum class ActiveProcedure {
+    NONE,
+    GETTING_FEATURES,
+    OLCP_SELECTION,
+    OLCP_DISCOVERY,
+    OACP_READ,
+    OACP_ABORT
+  };
 
   static std::string ProcedureToString(ActiveProcedure proc) {
     switch (proc) {
       case ActiveProcedure::NONE:
         return "NONE";
+      case ActiveProcedure::GETTING_FEATURES:
+        return "GETTING_FEATURES";
       case ActiveProcedure::OLCP_SELECTION:
         return "OLCP_SELECTION";
       case ActiveProcedure::OLCP_DISCOVERY:
@@ -160,6 +169,13 @@ private:
   uint16_t object_changed_ccc_handle_ = bluetooth::otp::kInvalidGattHandle;
 
   // Internal helpers
+  tGATT_STATUS ParseFeatures(uint16_t len, const uint8_t* value);
+  tGATT_STATUS ParseMetadataCharacteristic(uint16_t handle, uint16_t len, const uint8_t* value);
+  void TriggerNextMetadataRead(uint16_t current_handle);
+  bool StartOlcpProcedure(const std::vector<uint8_t>& command);
+  void OnOacpIndication(uint16_t len, const uint8_t* value);
+  void OnOlcpIndication(uint16_t len, const uint8_t* value);
+  void OnObjectChangedIndication(uint16_t len, const uint8_t* value);
   void WriteOacp(const std::vector<uint8_t>& value);
   void WriteOlcp(const std::vector<uint8_t>& value);
   void ReadCharacteristic(uint16_t handle);

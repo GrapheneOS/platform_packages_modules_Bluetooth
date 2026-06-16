@@ -203,11 +203,16 @@ TEST_F(OtpClientTest, otp_client_parsing) {
 
   // 1. Parse OTS Features Read
   // OACP Features: 0x0000001F, OLCP Features: 0x0000007F
+  otp_client.InitializeState();
   uint8_t features_val[] = {0x1F, 0x00, 0x00, 0x00, 0x7F, 0x00, 0x00, 0x00};
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
                                   features_val);
   EXPECT_EQ(otp_client.GetOacpFeatures(), 0x0000001Fu);
   EXPECT_EQ(otp_client.GetOlcpFeatures(), 0x0000007Fu);
+
+  // Initiate OLCP selection so that OnCharacteristicRead passes the active procedure guard
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsOlcpHandle, _, _, _, _));
+  otp_client.SelectFirstObject();
 
   // 2. Parse Object Size Read
   // Current Size: 1000 (0x000003E8), Allocated Size: 2000 (0x000007D0)
@@ -216,26 +221,19 @@ TEST_F(OtpClientTest, otp_client_parsing) {
   EXPECT_EQ(otp_client.GetCurrentSize(), 1000u);
   EXPECT_EQ(otp_client.GetAllocatedSize(), 2000u);
 
-  // 3. Parse Object Properties Read
-  // Properties: 0x00000003
-  uint8_t properties_val[] = {0x03, 0x00, 0x00, 0x00};
-  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(properties_val),
-                                  properties_val);
-  EXPECT_EQ(otp_client.GetObjectProperties(), 3u);
-
-  // 4. Parse Object ID Read
+  // 3. Parse Object ID Read
   // ID: 0x123456789abc
   uint8_t id_val[] = {0xbc, 0x9a, 0x78, 0x56, 0x34, 0x12};
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectIdHandle, sizeof(id_val), id_val);
   EXPECT_EQ(otp_client.GetObjectId(), 0x123456789abcULL);
 
-  // 5. Parse Object Name Read
+  // 4. Parse Object Name Read
   std::string name = "TestObject";
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectNameHandle, name.length(),
                                   (uint8_t*)name.data());
   EXPECT_EQ(otp_client.GetObjectName(), "TestObject");
 
-  // 6. Parse Object Type Read
+  // 5. Parse Object Type Read
   // UUID 16-bit: 0x2A3F
   uint8_t type16_val[] = {0x3F, 0x2A};
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectTypeHandle, sizeof(type16_val),
@@ -248,6 +246,13 @@ TEST_F(OtpClientTest, otp_client_parsing) {
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectTypeHandle, sizeof(type128_val),
                                   type128_val);
   EXPECT_EQ(otp_client.GetObjectType(), bluetooth::Uuid::From128BitLE(type128_val));
+
+  // 6. Parse Object Properties Read (do this last, as it completes OLCP selection and resets the
+  // active procedure) Properties: 0x00000003
+  uint8_t properties_val[] = {0x03, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(properties_val),
+                                  properties_val);
+  EXPECT_EQ(otp_client.GetObjectProperties(), 3u);
 
   // 7. Parse Object Changed Notification
   // Flags 0x0B (Source Client = 1, Contents Changed = 1, Metadata Changed = 0, Created = 1, Deleted
@@ -273,6 +278,7 @@ TEST_F(OtpClientTest, otp_client_debug_dump) {
   OtpClient otp_client(kTestAddress, kTestConnId, ots_service, otp_callbacks_);
 
   // Populate mock properties
+  otp_client.InitializeState();
   uint8_t features_val[] = {0x1F, 0x00, 0x00, 0x00, 0x7F, 0x00, 0x00, 0x00};
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
                                   features_val);
@@ -361,6 +367,7 @@ TEST_F(OtpClientTest, otp_client_unsupported_features_failures) {
   OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
 
   // 1. Populate OTS Features with completely empty supported bitmasks (0x00000000)
+  otp_client.InitializeState();
   uint8_t empty_features_val[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
   EXPECT_CALL(*mock_callbacks, OnFeaturesRead(kTestAddress, kOtsServiceStartHandle, GATT_SUCCESS,
                                               0x00000000u, 0x00000000u));
@@ -386,6 +393,7 @@ TEST_F(OtpClientTest, otp_client_unsupported_features_failures) {
 
   // 5. Test ReadObject properties support validation:
   // First, populate OACP features indicating Read IS supported (0x10)
+  otp_client.InitializeState();
   uint8_t read_supported_features_val[] = {0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
   EXPECT_CALL(*mock_callbacks, OnFeaturesRead(kTestAddress, kOtsServiceStartHandle, GATT_SUCCESS,
                                               0x00000010u, 0x00000000u));
@@ -479,11 +487,13 @@ TEST_F(OtpClientTest, otp_client_initialization_failures) {
   OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
 
   // Case 1: Initial features read failure routes the GATT status to the callback
+  otp_client.InitializeState();
   EXPECT_CALL(*mock_callbacks,
               OnFeaturesRead(kTestAddress, kOtsServiceStartHandle, GATT_ERROR, 0u, 0u));
   otp_client.OnCharacteristicRead(GATT_ERROR, kOtsFeaturesHandle, 0, nullptr);
 
   // Case 2: Truncated features read length routes GATT_INVALID_PDU to the callback
+  otp_client.InitializeState();
   EXPECT_CALL(*mock_callbacks,
               OnFeaturesRead(kTestAddress, kOtsServiceStartHandle, GATT_INVALID_PDU, 0u, 0u));
   uint8_t truncated_features[] = {0x01, 0x02, 0x03};  // 3 bytes instead of 8
@@ -525,11 +535,14 @@ TEST_F(OtpClientTest, otp_client_write_failures) {
 
   EXPECT_CALL(gatt_queue_mock_,
               WriteCharacteristic(kTestConnId, kOtsOlcpHandle, _, GATT_WRITE, _, _))
-          .WillOnce(Invoke([&olcp_cb](uint16_t, uint16_t, std::vector<uint8_t>, tGATT_WRITE_TYPE,
-                                      GATT_WRITE_OP_CB cb, void*) { olcp_cb = cb; }));
+          .Times(2)
+          .WillRepeatedly(
+                  Invoke([&olcp_cb](uint16_t, uint16_t, std::vector<uint8_t>, tGATT_WRITE_TYPE,
+                                    GATT_WRITE_OP_CB cb, void*) { olcp_cb = cb; }));
 
   // Populate Object Properties with read support (kObjectPropertyReadSupport = 0x04)
   uint8_t prop_val[] = {0x04, 0x00, 0x00, 0x00};
+  otp_client.SelectFirstObject();
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(prop_val),
                                   prop_val);
 
@@ -744,36 +757,19 @@ TEST_F(OtpClientTest, concurrent_selection_busy_rejection) {
   otp_client.SelectObjectById(1234);
 }
 
-TEST_F(OtpClientTest, set_no_filter_clears_all_instances) {
-  gatt::Service ots_service = BuildOtsService();
-
-  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
-  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
-
-  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle,
-                                                    std::vector<uint8_t>{kObjectListFilterNoFilter},
-                                                    GATT_WRITE_NO_RSP, nullptr, nullptr));
-  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 1,
-                                                    std::vector<uint8_t>{kObjectListFilterNoFilter},
-                                                    GATT_WRITE_NO_RSP, nullptr, nullptr));
-  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 2,
-                                                    std::vector<uint8_t>{kObjectListFilterNoFilter},
-                                                    GATT_WRITE_NO_RSP, nullptr, nullptr));
-
-  otp_client.SetNoFilter();
-}
-
 TEST_F(OtpClientTest, concurrent_read_busy_rejection) {
   gatt::Service ots_service = BuildOtsService();
 
   auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
   OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
 
+  otp_client.InitializeState();
   uint8_t read_supported_features_val[] = {0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsFeaturesHandle,
                                   sizeof(read_supported_features_val), read_supported_features_val);
 
   uint8_t prop_val[] = {0x04, 0x00, 0x00, 0x00};
+  otp_client.SelectFirstObject();
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(prop_val),
                                   prop_val);
 
@@ -791,11 +787,13 @@ TEST_F(OtpClientTest, cross_operation_busy_rejection) {
   auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
   OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
 
+  otp_client.InitializeState();
   uint8_t features_val[] = {0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
                                   features_val);
 
   uint8_t prop_val[] = {0x04, 0x00, 0x00, 0x00};
+  otp_client.SelectFirstObject();
   otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(prop_val),
                                   prop_val);
 
@@ -822,6 +820,24 @@ TEST_F(OtpClientTest, corrupted_notification_length_ignored) {
   // Send short OLCP indication (length 2 < 3)
   uint8_t short_olcp[] = {kOlcpOpcodeResponseCode, kOlcpOpcodeFirst};
   otp_client.OnNotification(kOtsOlcpHandle, sizeof(short_olcp), short_olcp, true);
+}
+TEST_F(OtpClientTest, set_no_filter_clears_all_instances) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle,
+                                                    std::vector<uint8_t>{kObjectListFilterNoFilter},
+                                                    GATT_WRITE_NO_RSP, nullptr, nullptr));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 1,
+                                                    std::vector<uint8_t>{kObjectListFilterNoFilter},
+                                                    GATT_WRITE_NO_RSP, nullptr, nullptr));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 2,
+                                                    std::vector<uint8_t>{kObjectListFilterNoFilter},
+                                                    GATT_WRITE_NO_RSP, nullptr, nullptr));
+
+  otp_client.SetNoFilter();
 }
 
 TEST_F(OtpClientTest, otp_client_read_large_object_prevents_truncation) {
@@ -1007,4 +1023,100 @@ TEST_F(OtpClientTest, otp_client_abort_discovery_flow) {
   uint8_t olcp_first_success[] = {kOlcpOpcodeResponseCode, kOlcpOpcodeFirst,
                                   static_cast<uint8_t>(OlcpResultCode::SUCCESS)};
   otp_client.OnNotification(kOtsOlcpHandle, sizeof(olcp_first_success), olcp_first_success, true);
+}
+
+TEST_F(OtpClientTest, otp_client_late_metadata_read_ignored) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 1, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle + 2, _, _, _, _));
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteCharacteristic(kTestConnId, kOtsOlcpHandle,
+                                  std::vector<uint8_t>{kOlcpOpcodeFirst}, GATT_WRITE, _, _));
+
+  otp_client.DiscoverAllObjects();
+
+  // Abort discovery while it is in flight
+  EXPECT_CALL(*mock_callbacks, OnObjectDiscovered(kTestAddress, OtsStatus::DISCOVERY_ABORTED, _));
+  otp_client.AbortDiscovery();
+
+  // Now simulate a late-arriving read completion for the object name.
+  // Because active_procedure_ is NONE, we expect NO further read requests (e.g. for object type).
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(_, _, _, _)).Times(0);
+
+  std::string name = "LateObject";
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectNameHandle, name.length(),
+                                  (uint8_t*)name.data());
+}
+
+TEST_F(OtpClientTest, otp_client_unsolicited_notifications_ignored) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  // Send unsolicited OLCP First success notification while active_procedure_ is NONE.
+  // We expect it to be ignored and NOT trigger a read for object name.
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(_, _, _, _)).Times(0);
+
+  uint8_t olcp_first_success[] = {kOlcpOpcodeResponseCode, kOlcpOpcodeFirst,
+                                  static_cast<uint8_t>(OlcpResultCode::SUCCESS)};
+  otp_client.OnNotification(kOtsOlcpHandle, sizeof(olcp_first_success), olcp_first_success, true);
+}
+
+TEST_F(OtpClientTest, otp_client_unsolicited_write_failures_ignored) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  // We expect no callbacks to be called on write failure when active_procedure_ is NONE.
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(_, _, _)).Times(0);
+  EXPECT_CALL(*mock_callbacks, OnObjectSelected(_, _, _)).Times(0);
+
+  otp_client.OnControlPointWriteFailed(GATT_ERROR, kOtsOacpHandle, kOacpOpcodeRead);
+  otp_client.OnControlPointWriteFailed(GATT_ERROR, kOtsOlcpHandle, kOlcpOpcodeFirst);
+}
+
+TEST_F(OtpClientTest, otp_client_cross_opcode_oacp_notifications_ignored) {
+  gatt::Service ots_service = BuildOtsService();
+
+  auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
+  OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
+
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(_, _, _)).Times(0);
+  EXPECT_CALL(*mock_callbacks, OnObjectAborted(_, _)).Times(0);
+
+  // Setup features and properties to allow ReadObject
+  otp_client.InitializeState();
+  uint8_t features_val[] = {0x10, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
+                                  features_val);
+
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(_, _, _, _, _, _)).WillRepeatedly(Return());
+  otp_client.SelectFirstObject();
+  uint8_t prop_val[] = {0x04, 0x00, 0x00, 0x00};
+  otp_client.OnCharacteristicRead(GATT_SUCCESS, kOtsObjectPropertiesHandle, sizeof(prop_val),
+                                  prop_val);
+
+  // Put client in OACP_READ state
+  otp_client.ReadObject(0, 100);
+
+  // Send an unexpected Abort indication. Should be dropped, no OnObjectAborted callback!
+  uint8_t oacp_abort_rsp[] = {kOacpOpcodeResponseCode, kOacpOpcodeAbort,
+                              static_cast<uint8_t>(OacpResultCode::SUCCESS)};
+  otp_client.OnNotification(kOtsOacpHandle, sizeof(oacp_abort_rsp), oacp_abort_rsp, true);
+
+  // Now abort the read. The client is now in OACP_ABORT state.
+  otp_client.AbortObject();
+
+  // Send an unexpectedly delayed Read failure indication. Should be dropped, no OnObjectRead
+  // callback!
+  uint8_t oacp_read_err[] = {kOacpOpcodeResponseCode, kOacpOpcodeRead,
+                             static_cast<uint8_t>(OacpResultCode::OPERATION_FAILED)};
+  otp_client.OnNotification(kOtsOacpHandle, sizeof(oacp_read_err), oacp_read_err, true);
 }
