@@ -344,6 +344,7 @@ package android.bluetooth {
     field public static final int AUDIO_VIDEO_CAR_AUDIO = 1056; // 0x420
     field public static final int AUDIO_VIDEO_HANDSFREE = 1032; // 0x408
     field public static final int AUDIO_VIDEO_HEADPHONES = 1048; // 0x418
+    field @FlaggedApi("com.android.bluetooth.flags.add_hearing_aid_class_of_device") public static final int AUDIO_VIDEO_HEARING_AID = 1100; // 0x44c
     field public static final int AUDIO_VIDEO_HIFI_AUDIO = 1064; // 0x428
     field public static final int AUDIO_VIDEO_LOUDSPEAKER = 1044; // 0x414
     field public static final int AUDIO_VIDEO_MICROPHONE = 1040; // 0x410

@@ -561,7 +561,7 @@ protected:
     do_in_main_thread(base::BindOnce(
             [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id, tGATT_STATUS status,
                uint8_t app_id, const RawAddress& address) {
-              gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE, 240);
+              gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE);
             },
             base::Unretained(this->gatt_callback), conn_id, status, app_id, address));
   }

@@ -106,10 +106,8 @@ static void gatt_le_connect_cback(uint16_t /* chan */, const RawAddress& bd_addr
     }
     gatt_cleanup_upon_disc(bd_addr, static_cast<tGATT_DISCONN_REASON>(reason), transport);
 
-    if (com_android_bluetooth_flags_le_subrate_manager()) {
-      // release when acl disconnected
-      gatt_release_subrate_cb(bd_addr);
-    }
+    // release when acl disconnected
+    gatt_release_subrate_cb(bd_addr);
 
     return;
   }

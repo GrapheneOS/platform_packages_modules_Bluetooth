@@ -34,44 +34,11 @@
 #include "common/postable_context.h"
 #include "os/handler.h"
 #include "os/thread.h"
+#include "os/utils.h"
 
 namespace bluetooth {
 
 namespace common {
-/**
- * A thread-safe container to track blocked threads.
- */
-struct tBlockedThreads {
-public:
-  void unblock(pid_t thread_id) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    blocked_.erase(thread_id);
-  }
-
-  // Checks if the passed thread id is blocked.
-  bool blocked(pid_t thread_id) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return blocked_.contains(thread_id);
-  }
-
-  /**
-   * Checks if the passed thread id is blocked and sets it as blocked if not.
-   * @return the blocked_ status it held before.
-   */
-
-  bool testAndBlock(pid_t thread_id) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (blocked_.contains(thread_id)) {
-      return true;  // thread is already blocked
-    }
-    blocked_.insert(thread_id);  // mark thread as blocked
-    return false;
-  }
-
-private:
-  std::set<pid_t> blocked_;
-  std::mutex mutex_;
-};
 
 /**
  * An interface to various thread related functionality
@@ -372,7 +339,7 @@ private:
   os::Thread* handler_thread_;
   os::Handler* handler_;
   os::Thread::Priority handler_thread_priority_;
-  static tBlockedThreads blocked_threads_;
+  static os::BlockedThreads blocked_threads_;
   // Member variables should appear before the WeakPtrFactory, to ensure
   // that any WeakPtrs are invalidated before its members
   // variable's destructors are executed, rendering them invalid.

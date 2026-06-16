@@ -49,7 +49,7 @@ void bta_gattc_sys_set_connection_parameters(uint64_t address, uint16_t min_inte
 #ifndef BINDGEN
 void bta_gattc_sys_on_app_registered(uint8_t gatt_if);
 void bta_gattc_sys_on_open(uint16_t conn_id, GattStatus status, uint8_t client_if, uint64_t address,
-                           uint8_t transport, uint16_t mtu);
+                           uint8_t transport);
 void bta_gattc_sys_on_close(uint16_t conn_id, GattStatus status, uint8_t client_if,
                             uint64_t address, uint8_t transport, uint16_t reason);
 void bta_gattc_sys_on_search_complete(uint16_t conn_id, GattStatus status,

@@ -130,7 +130,12 @@ void bta_gattc_disable() {
   }
 }
 
-static const tBTA_SYS_REG bta_gattc_reg = {bta_gattc_hdl_event, BTA_GATTC_Disable};
+static bool not_handling_sys_events(const BT_HDR_RIGID* /* p_msg */) {
+  log::fatal("For GATTC, use bta_gatt_handle_msg, not bta_sys_handle_msg");
+  return false;
+}
+
+static const tBTA_SYS_REG bta_gattc_reg = {not_handling_sys_events, BTA_GATTC_Disable};
 
 AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_cback,
                             bool eatt_support) {
@@ -1218,7 +1223,7 @@ void bta_gattc_cmpl_sendmsg(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS sta
     memcpy(p_buf->p_cmpl, p_data, sizeof(tGATT_CL_COMPLETE));
   }
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {

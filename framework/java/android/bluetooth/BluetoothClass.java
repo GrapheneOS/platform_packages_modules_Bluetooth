@@ -16,6 +16,7 @@
 
 package android.bluetooth;
 
+import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -25,6 +26,8 @@ import android.compat.annotation.UnsupportedAppUsage;
 import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
+
+import com.android.bluetooth.flags.Flags;
 
 /**
  * Represents a Bluetooth class, which describes general characteristics and capabilities of a
@@ -212,6 +215,16 @@ public final class BluetoothClass implements Parcelable {
         // public static final int AUDIO_VIDEO_RESERVED              = 0x0444;
         public static final int AUDIO_VIDEO_VIDEO_GAMING_TOY = 0x0448;
 
+        /**
+         * Minor device class constant representing a hearing aid device.
+         *
+         * <p>This constant indicates that the Bluetooth device is a hearing aid within the {@link
+         * Major#AUDIO_VIDEO} major device class. It can be compared against the result of {@link
+         * BluetoothClass#getDeviceClass()} to identify hearing aid devices.
+         */
+        @FlaggedApi(Flags.FLAG_ADD_HEARING_AID_CLASS_OF_DEVICE)
+        public static final int AUDIO_VIDEO_HEARING_AID = 0x044C;
+
         // Devices in the WEARABLE major class
         public static final int WEARABLE_UNCATEGORIZED = 0x0700;
         public static final int WEARABLE_WRIST_WATCH = 0x0704;
@@ -324,6 +337,7 @@ public final class BluetoothClass implements Parcelable {
                         Device.AUDIO_VIDEO_LOUDSPEAKER,
                         Device.AUDIO_VIDEO_CAR_AUDIO ->
                         true;
+                case Device.AUDIO_VIDEO_HEARING_AID -> Flags.addHearingAidClassOfDevice();
                 default -> false;
             };
         } else if (profile == PROFILE_A2DP_SINK) {
@@ -352,6 +366,7 @@ public final class BluetoothClass implements Parcelable {
                         Device.AUDIO_VIDEO_WEARABLE_HEADSET,
                         Device.AUDIO_VIDEO_CAR_AUDIO ->
                         true;
+                case Device.AUDIO_VIDEO_HEARING_AID -> Flags.addHearingAidClassOfDevice();
                 default -> false;
             };
         } else if (profile == PROFILE_OPP) {

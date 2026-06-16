@@ -101,7 +101,7 @@ public:
   }
 
   void SimulateGattConnect(const RawAddress& address, uint16_t conn_id) {
-    gatt_callback_->p_open_cb(conn_id, GATT_SUCCESS, kTestAppId, address, BT_TRANSPORT_LE, 247);
+    gatt_callback_->p_open_cb(conn_id, GATT_SUCCESS, kTestAppId, address, BT_TRANSPORT_LE);
   }
 
   void SimulateGattDisconnect(const RawAddress& address, uint16_t conn_id) {

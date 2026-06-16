@@ -18,7 +18,7 @@
 #include "hal/snoop_logger_tracing.h"
 
 #include <bluetooth/log.h>
-#include <perfetto/trace/android/bluetooth_trace.pbzero.h>
+#include <bluetooth/tracing/bluetooth_trace.pbzero.h>
 #include <perfetto/tracing.h>
 
 #include "hal/snoop_logger.h"
@@ -26,7 +26,7 @@
 
 PERFETTO_DEFINE_DATA_SOURCE_STATIC_MEMBERS(bluetooth::hal::SnoopLoggerTracing);
 
-using perfetto::protos::pbzero::BluetoothTracePacketType;
+using bluetooth::tracing::pbzero::BluetoothTracePacketType;
 
 namespace bluetooth {
 namespace hal {
@@ -181,7 +181,8 @@ void SnoopLoggerTracing::Write(TraceContext& ctx, const BundleKey& key,
                                const BundleDetails& details) {
   auto trace_pkt = ctx.NewTracePacket();
   trace_pkt->set_timestamp(details.start_ts);
-  auto* bt_event = trace_pkt->set_bluetooth_trace_event();
+  auto* bt_event = static_cast<bluetooth::tracing::pbzero::BluetoothTracePacket*>(trace_pkt.get())
+                           ->set_bluetooth_trace_event();
   bt_event->set_packet_type(HciToTracePacketType(key.packet_type, key.direction));
   bt_event->set_count(details.count);
   bt_event->set_length(details.total_length);

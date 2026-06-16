@@ -65,59 +65,6 @@ class LeConnectionManager(
     private val nativeInterface: GattNativeInterface
         get() = gattService.nativeInterface
 
-    private val subrateLowParameters =
-        intArrayOf(
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_low_min_subrate.config",
-                SUBRATE_LOW_MODE_SUBRATE_MIN_DEFAULT,
-            ),
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_low_max_subrate.config",
-                SUBRATE_LOW_MODE_SUBRATE_MAX_DEFAULT,
-            ),
-            SUBRATE_LOW_MODE_LATENCY_DEFAULT,
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_low_cont_number.config",
-                SUBRATE_LOW_MODE_CONT_NUM_DEFAULT,
-            ),
-        )
-
-    private val subrateBalancedParameters =
-        intArrayOf(
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_balanced_min_subrate.config",
-                SUBRATE_BALANCED_MODE_SUBRATE_MIN_DEFAULT,
-            ),
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_balanced_max_subrate.config",
-                SUBRATE_BALANCED_MODE_SUBRATE_MAX_DEFAULT,
-            ),
-            SUBRATE_BALANCED_MODE_LATENCY_DEFAULT,
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_balanced_cont_number.config",
-                SUBRATE_BALANCED_MODE_CONT_NUM_DEFAULT,
-            ),
-        )
-
-    private val subrateHighParameters =
-        intArrayOf(
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_high_min_subrate.config",
-                SUBRATE_HIGH_MODE_SUBRATE_MIN_DEFAULT,
-            ),
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_high_max_subrate.config",
-                SUBRATE_HIGH_MODE_SUBRATE_MAX_DEFAULT,
-            ),
-            SUBRATE_HIGH_MODE_LATENCY_DEFAULT,
-            SystemProperties.getInt(
-                "bluetooth.ble.client.subrate_mode_high_cont_number.config",
-                SUBRATE_HIGH_MODE_CONT_NUM_DEFAULT,
-            ),
-        )
-
-    private val subrateOffParameters = intArrayOf(1, 1, 0, 0)
-
     fun setPreferredPhy(
         callback: ILeConnectionCallback,
         device: BluetoothDevice,
@@ -246,64 +193,11 @@ class LeConnectionManager(
             Log.w(TAG, "subrateModeRequest($callback): App not registered")
             return BluetoothStatusCodes.ERROR_CALLBACK_NOT_REGISTERED
         }
-        val subrateMin = getSubratingParameters(GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX, subrateMode)
-        val subrateMax = getSubratingParameters(GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX, subrateMode)
-        val contNumber = getSubratingParameters(GATT_SUBRATE_CONT_NUM_INDEX, subrateMode)
-        var maxLatency = getSubratingParameters(GATT_SUBRATE_LATENCY_INDEX, subrateMode)
-        if (subrateMode == BluetoothGatt.SUBRATE_MODE_OFF) {
-            maxLatency = gattService.cachedPeripheralLatency[device] ?: 0
-        }
-        val supervisionTimeout = adapterService.companionManager.getGattSupervisionTimeout(device)
-        if (Flags.leSubrateManager()) {
-            Log.d(TAG, "subrateModeRequest($device, $subrateMode)")
-            return nativeInterface.subrateModeRequest(app.appId, device, subrateMode)
-        } else {
-            Log.d(
-                TAG,
-                "subrateModeRequest($device, $subrateMode): subrate min/max=${subrateMin}/${subrateMax}, maxLatency=$maxLatency, continuationNumber=$contNumber, timeout=$supervisionTimeout",
-            )
-            return nativeInterface.subrateRequest(
-                app.appId,
-                device,
-                subrateMin,
-                subrateMax,
-                maxLatency,
-                contNumber,
-                supervisionTimeout,
-            )
-        }
-    }
-
-    private fun getSubratingParameters(type: Int, @BluetoothGatt.SubrateMode mode: Int): Int {
-        return when (mode) {
-            BluetoothGatt.SUBRATE_MODE_LOW -> subrateLowParameters[type]
-            BluetoothGatt.SUBRATE_MODE_BALANCED -> subrateBalancedParameters[type]
-            BluetoothGatt.SUBRATE_MODE_HIGH -> subrateHighParameters[type]
-            else -> subrateOffParameters[type]
-        }
+        Log.d(TAG, "subrateModeRequest($device, $subrateMode)")
+        return nativeInterface.subrateModeRequest(app.appId, device, subrateMode)
     }
 
     companion object {
-        private const val GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX = 0
-        private const val GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX = 1
-        private const val GATT_SUBRATE_LATENCY_INDEX = 2
-        private const val GATT_SUBRATE_CONT_NUM_INDEX = 3
-
-        private const val SUBRATE_HIGH_MODE_SUBRATE_MIN_DEFAULT = 2
-        private const val SUBRATE_HIGH_MODE_SUBRATE_MAX_DEFAULT = 4
-        private const val SUBRATE_HIGH_MODE_LATENCY_DEFAULT = 0
-        private const val SUBRATE_HIGH_MODE_CONT_NUM_DEFAULT = 1
-
-        private const val SUBRATE_BALANCED_MODE_SUBRATE_MIN_DEFAULT = 5
-        private const val SUBRATE_BALANCED_MODE_SUBRATE_MAX_DEFAULT = 7
-        private const val SUBRATE_BALANCED_MODE_LATENCY_DEFAULT = 0
-        private const val SUBRATE_BALANCED_MODE_CONT_NUM_DEFAULT = 4
-
-        private const val SUBRATE_LOW_MODE_SUBRATE_MIN_DEFAULT = 8
-        private const val SUBRATE_LOW_MODE_SUBRATE_MAX_DEFAULT = 10
-        private const val SUBRATE_LOW_MODE_LATENCY_DEFAULT = 0
-        private const val SUBRATE_LOW_MODE_CONT_NUM_DEFAULT = 6
-
         private const val RSSI_READ_THROTTLE_MS = "bluetooth.ble.rssi_read_throttle_ms.config"
         private const val RSSI_READ_THROTTLE_MS_DEFAULT = 75
         @VisibleForTesting const val RSSI_READ_THROTTLE_MS_MAX = 200
@@ -343,65 +237,6 @@ class LeConnectionManager(
         if (subrateMode <= BluetoothGatt.SUBRATE_MODE_HIGH) subrateMode
         else BluetoothGatt.SUBRATE_MODE_SYSTEM_UPDATE
 
-    /**
-     * Verifies the GATT connection subrating parameters of the device
-     *
-     * @param subrateFactor for this LE connection.
-     * @param latency Worker latency for this LE connection in number of connection events.
-     * @param contNum Continuation Number for this LE connection.
-     * @return the connection subrating priority in integer
-     */
-    fun verifyGattSubratingMode(
-        device: BluetoothDevice,
-        subrateFactor: Int,
-        latency: Int,
-        contNum: Int,
-    ): Int {
-        var returnSubrateMode = BluetoothGatt.SUBRATE_MODE_SYSTEM_UPDATE
-
-        if (
-            subrateFactor in
-                subrateLowParameters[GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX]..subrateLowParameters[
-                        GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX] &&
-                latency == subrateLowParameters[GATT_SUBRATE_LATENCY_INDEX] &&
-                contNum <= subrateLowParameters[GATT_SUBRATE_CONT_NUM_INDEX]
-        ) {
-            returnSubrateMode = BluetoothGatt.SUBRATE_MODE_LOW
-        }
-
-        if (
-            subrateFactor in
-                subrateBalancedParameters[
-                    GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX]..subrateBalancedParameters[
-                        GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX] &&
-                latency == subrateBalancedParameters[GATT_SUBRATE_LATENCY_INDEX] &&
-                contNum <= subrateBalancedParameters[GATT_SUBRATE_CONT_NUM_INDEX]
-        ) {
-            returnSubrateMode = BluetoothGatt.SUBRATE_MODE_BALANCED
-        }
-
-        if (
-            subrateFactor in
-                subrateHighParameters[GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX]..subrateHighParameters[
-                        GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX] &&
-                latency == subrateHighParameters[GATT_SUBRATE_LATENCY_INDEX] &&
-                contNum <= subrateHighParameters[GATT_SUBRATE_CONT_NUM_INDEX]
-        ) {
-            returnSubrateMode = BluetoothGatt.SUBRATE_MODE_HIGH
-        }
-
-        if (
-            subrateFactor == subrateOffParameters[GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX] &&
-                subrateFactor == subrateOffParameters[GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX] &&
-                latency == (gattService.cachedPeripheralLatency[device] ?: 0) &&
-                contNum == subrateOffParameters[GATT_SUBRATE_CONT_NUM_INDEX]
-        ) {
-            returnSubrateMode = BluetoothGatt.SUBRATE_MODE_OFF
-        }
-
-        return returnSubrateMode
-    }
-
     fun onSubrateChange(
         connId: Int,
         subrateFactor: Int,
@@ -416,8 +251,7 @@ class LeConnectionManager(
         val info = resolveDispatchInfo(connId) ?: return
         val subrateMode =
             if (status == BluetoothStatusCodes.SUCCESS) {
-                if (Flags.leSubrateManager()) updateGattSubratingMode(mode)
-                else verifyGattSubratingMode(info.device, subrateFactor, latency, contNum)
+                updateGattSubratingMode(mode)
             } else {
                 BluetoothGatt.SUBRATE_MODE_NOT_UPDATED
             }

@@ -23,11 +23,14 @@
  ******************************************************************************/
 #define LOG_TAG "bta_gattc_main"
 
+#include <base/functional/bind.h>
 #include <bluetooth/log.h>
 
 #include "bta/gatt/bta_gattc_int.h"
 #include "internal_include/bt_target.h"
+#include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
+#include "stack/include/main_thread.h"
 
 using namespace bluetooth;
 
@@ -186,17 +189,8 @@ bool bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, uint16_t event, const tBTA_GA
   return rt;
 }
 
-/*******************************************************************************
- *
- * Function         bta_gattc_hdl_event
- *
- * Description      GATT client main event handling function.
- *
- *
- * Returns          bool
- *
- ******************************************************************************/
-bool bta_gattc_hdl_event(const BT_HDR_RIGID* p_msg) {
+/* GATT client main event handling function. */
+static bool bta_gattc_hdl_event(const BT_HDR_RIGID* p_msg) {
   tBTA_GATTC_CLCB* p_clcb = NULL;
   bool rt = true;
   const auto p = (tBTA_GATTC_DATA*)p_msg;
@@ -212,4 +206,28 @@ bool bta_gattc_hdl_event(const BT_HDR_RIGID* p_msg) {
   }
 
   return rt;
+}
+
+static void bta_gatt_event(BT_HDR_RIGID* p_msg) {
+  bool freebuf = true;
+  log::verbose("Event 0x{:x}", p_msg->event);
+  /* get subsystem id from event */
+  uint8_t id = (uint8_t)(p_msg->event >> 8);
+
+  /* verify id and call subsystem event handler */
+  if (id == BTA_ID_GATTC && bta_gattc_cb.state == BTA_GATTC_STATE_ENABLED) {
+    freebuf = bta_gattc_hdl_event(p_msg);
+  } else {
+    log::error("Ignoring receipt of unregistered event id:{}", id);
+  }
+
+  if (freebuf) {
+    osi_free(p_msg);
+  }
+}
+
+void bta_gatt_handle_msg(void* p_msg) {
+  if (!do_in_main_thread(base::BindOnce(&bta_gatt_event, static_cast<BT_HDR_RIGID*>(p_msg)))) {
+    log::error("do_in_main_thread failed");
+  }
 }

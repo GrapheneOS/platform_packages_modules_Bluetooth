@@ -34,9 +34,9 @@
 using bluetooth::Uuid;
 
 static void bta_gattc_open_cb(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                              const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                              const RawAddress& remote_bda, tBT_TRANSPORT transport) {
   bluetooth::log::info("Connection established {}", conn_id);
-  bta_gattc_sys_on_open(conn_id, status, app_id, remote_bda.ToUint64(), transport, mtu);
+  bta_gattc_sys_on_open(conn_id, status, app_id, remote_bda.ToUint64(), transport);
 }
 
 static void bta_gattc_close_cb(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,

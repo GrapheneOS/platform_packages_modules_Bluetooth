@@ -55,6 +55,7 @@
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/internal/btm_api.h"
+#include "stack/connection_manager/connection_manager.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/advertise_data_parser.h"
@@ -1027,6 +1028,13 @@ static uint8_t btm_ble_is_discoverable(const RawAddress& /* bda */,
  *  mapping under the appropriate APPEARANCE_TO_COD_XXXX macro.
  */
 static DEV_CLASS btm_ble_appearance_to_cod(uint16_t appearance) {
+  if (com_android_bluetooth_flags_add_hearing_aid_class_of_device()) {
+    switch (appearance) {
+      // Mapping for New Hearing Aid CoD based on add_hearing_aid_class_of_device flag.
+      APPEARANCE_TO_COD_HEARING_AID_NEW(ADD_APPEARANCE_TO_COD_CASE);
+    }
+  }
+
   switch (appearance) {
     APPEARANCE_TO_COD(ADD_APPEARANCE_TO_COD_CASE);
     // No need of adding default case
@@ -1758,6 +1766,14 @@ void btm_ble_read_remote_features_complete(uint8_t* p, uint8_t length) {
     if (status != HCI_ERR_UNSUPPORTED_REM_FEATURE) {
       log::error("Failed to read remote features status:{}",
                  hci_error_code_text(static_cast<tHCI_STATUS>(status)));
+      if (com_android_bluetooth_flags_disconnect_on_le_read_remote_features_failure()) {
+        const BtmDevice* p_device = btm_find_dev_by_handle(handle);
+        if (p_device) {
+          connection_manager::on_connection_failed(p_device->ble.pseudo_addr);
+          bluetooth::shim::ACL_Disconnect(handle, /*is_classic =*/false, HCI_ERR_PEER_USER,
+                                          "btm_ble_read_remote_features_complete");
+        }
+      }
       return;
     }
     log::warn("Remote does not support reading remote feature");
@@ -1775,12 +1791,10 @@ void btm_ble_read_remote_features_complete(uint8_t* p, uint8_t length) {
       return;
     }
 
-    if (com_android_bluetooth_flags_le_subrate_manager()) {
-      const BtmDevice* p_device = btm_find_dev_by_handle(handle);
-      if (p_device) {
-          // init when acl connected & remote_feature received
-          gatt_init_subrate_cb(p_device->ble.pseudo_addr);
-      }
+    const BtmDevice* p_device = btm_find_dev_by_handle(handle);
+    if (p_device) {
+        // init when acl connected & remote_feature received
+        gatt_init_subrate_cb(p_device->ble.pseudo_addr);
     }
   }
 

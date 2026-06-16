@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-#include "storage/config_cache.h"
-
 #include <bluetooth/log.h>
+#include <bluetooth/storage/config_cache.h>
 
 #include <ios>
 #include <sstream>

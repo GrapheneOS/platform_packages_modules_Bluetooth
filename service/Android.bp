@@ -38,7 +38,6 @@ java_library {
     installable: false,
     srcs: [
         ":Bluetooth-binder-aidl-for-service",
-        ":statslog-bluetooth-java-gen",
         "src/**/*.java",
         "src/ActivityHistory.kt",
         "src/AdapterBinder.kt",
@@ -91,6 +90,7 @@ java_library {
         "modules-utils-build_system",
         "modules-utils-shell-command-handler",
         "service-bluetooth-binder-aidl",
+        "statslog-bluetooth",
     ],
 
     sdk_version: "system_server_current",
@@ -144,7 +144,6 @@ android_robolectric_test {
 
     srcs: [
         ":Bluetooth-binder-aidl-for-service",
-        ":statslog-bluetooth-java-gen",
         "src/ActivityHistory.kt",
         "src/ActivityHistoryTest.kt",
         "src/AdapterState.kt",
@@ -211,6 +210,7 @@ android_robolectric_test {
         "platform-compat-test-rules",
         "platform-test-annotations",
         "service-bluetooth-binder-aidl",
+        "statslog-bluetooth",
         "testng",
         "truth",
     ],

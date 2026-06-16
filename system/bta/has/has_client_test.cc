@@ -846,7 +846,7 @@ protected:
   void InjectConnectedEvent(const RawAddress& address, uint16_t conn_id,
                             tGATT_STATUS status = GATT_SUCCESS) {
     connected_devices[conn_id] = address;
-    gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE, 240);
+    gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE);
   }
 
   void InjectDisconnectedEvent(uint16_t conn_id,

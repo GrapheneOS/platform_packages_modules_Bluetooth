@@ -32,9 +32,12 @@ cc_library_static {
     ],
     srcs: [
         "src/btif_config.cc",
+        "src/config_cache.cc",
+        "src/config_cache_helper.cc",
         "src/shim_config.cc",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics",
@@ -42,13 +45,52 @@ cc_library_static {
         "libchrome",
     ],
     shared_libs: [
-        "libbase",
         "libcrypto",
         "liblog",
     ],
 }
 
-cc_library {
+cc_test {
+    name: "libbluetooth_storage_test",
+    host_supported: true,
+    test_suites: ["general-tests"],
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
+    local_include_dirs: [
+        "include/bluetooth/storage",
+        "src",
+    ],
+    // TODO: remove absolute include paths when the dependencies
+    // are sorted out.
+    include_dirs: [
+        "packages/modules/Bluetooth/system",
+        "packages/modules/Bluetooth/system/gd",
+        "packages/modules/Bluetooth/system/include",
+    ],
+    srcs: [
+        "test/config_cache_helper_test.cc",
+        "test/config_cache_test.cc",
+    ],
+    static_libs: [
+        "libbase",
+        "libbluetooth_hci_pdl",
+        "libbluetooth_log",
+        "libbluetooth_metrics",
+        "libbluetooth_storage",
+        "libbluetooth_types",
+        "libchrome",
+        "libgmock",
+        "libgtest",
+    ],
+    shared_libs: [
+        "libcrypto",
+        "liblog",
+    ],
+}
+
+cc_library_static {
     name: "libbluetooth_storage_mock",
     host_supported: true,
     apex_available: ["com.android.bt"],
@@ -70,15 +112,18 @@ cc_library {
     ],
     srcs: [
         "mock/mock_btif_config.cc",
+        "src/config_cache.cc",
+        "src/config_cache_helper.cc",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_types",
         "libchrome",
+        "libgmock",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }

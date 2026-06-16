@@ -77,6 +77,9 @@ cc_defaults {
             static_libs: [
                 "libperfetto_client_experimental",
             ],
+            header_libs: [
+                "libbluetooth_trace_pbzero_headers",
+            ],
             whole_static_libs: [
                 "android.hardware.bluetooth-V1-ndk",
                 "android.hardware.bluetooth.gatt-V1-ndk",
@@ -120,8 +123,6 @@ cc_defaults {
         "hci/remote_name_request_impl.cc",
         "lpp/lpp_offload_manager.cc",
         "os/rand.cc",
-        "storage/config_cache.cc",
-        "storage/config_cache_helper.cc",
         "storage/device.cc",
         "storage/legacy_config_file.cc",
         "storage/storage_module.cc",
@@ -238,6 +239,7 @@ cc_library_static {
     min_sdk_version: "36",
     static_libs: [
         "bluetooth_flags_c_lib",
+        "libbluetooth_storage",
         "libchrome",
     ],
 }
@@ -259,6 +261,7 @@ cc_library_static {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbluetooth_storage_mock",
         "libbluetooth_types",
         "libbt-common",
         "libchrome",
@@ -282,6 +285,7 @@ cc_library_static {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbluetooth_storage_mock",
         "libbluetooth_types",
         "libbt-common",
         "libchrome",
@@ -506,8 +510,6 @@ cc_test {
         "os/handler_unittest.cc",
         "os/parameter_provider_test.cc",
         "os/system_properties_common_test.cc",
-        "storage/config_cache_helper_test.cc",
-        "storage/config_cache_test.cc",
         "storage/device_test.cc",
         "storage/le_device_test.cc",
         "storage/legacy_config_file_test.cc",
@@ -529,6 +531,7 @@ cc_test {
         "libbluetooth_metrics_mock",
         "libbluetooth_ras_pdl",
         "libbluetooth_smp_pdl",
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-common",
@@ -620,6 +623,7 @@ cc_defaults {
         "libbluetooth_gd_fuzzing",
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-common",

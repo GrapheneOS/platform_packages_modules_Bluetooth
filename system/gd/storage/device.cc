@@ -17,11 +17,11 @@
 #include "storage/device.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/config_cache_helper.h>
 
 #include <algorithm>
 #include <limits>
 
-#include "storage/config_cache_helper.h"
 #include "storage/le_device.h"
 
 namespace bluetooth {

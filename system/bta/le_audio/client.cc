@@ -2720,7 +2720,7 @@ public:
   }
 
   void OnGattConnected(tGATT_STATUS status, tCONN_ID conn_id, AppId app_id, RawAddress address,
-                       tBT_TRANSPORT transport, uint16_t mtu) {
+                       tBT_TRANSPORT transport) {
     LeAudioDevice* leAudioDevice = leAudioDevices_.FindByAddress(address);
 
     log::info("{}, conn_id=0x{:04x}, transport={}, status={} (0x{:02x})", address, conn_id,
@@ -2796,7 +2796,6 @@ public:
 
     leAudioDevice->client_if_ = app_id;
     leAudioDevice->conn_id_ = conn_id;
-    leAudioDevice->mtu_ = mtu;
 
     BtaGattQueue::Clean(conn_id);
 
@@ -2911,7 +2910,7 @@ public:
   }
 
   void changeMtuIfPossible(LeAudioDevice* leAudioDevice) {
-    if (leAudioDevice->mtu_ == GATT_DEF_BLE_MTU_SIZE) {
+    if (leAudioDevice->mtu_ < kBapMinimumAttMtu) {
       log::info("Configure MTU");
       /* Use here kBapMinimumAttMtu, because we know that GATT will request
        * default ATT MTU anyways. We also know that GATT will use this
@@ -7226,9 +7225,9 @@ static void le_audio_health_status_callback(const RawAddress& addr, int group_id
 const tBTA_GATTC_CBACK le_audio_gattc_callbacks = {
         .p_open_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport) {
                   if (instance) {
-                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport, mtu);
+                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport);
                   }
                 },
         .p_close_cb =

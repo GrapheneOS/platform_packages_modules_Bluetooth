@@ -15,6 +15,7 @@
  */
 #pragma once
 
+#include <bluetooth/storage/config_cache.h>
 #include <bluetooth/types/string_helpers.h>
 
 #include <cstdint>
@@ -24,7 +25,6 @@
 
 #include "common/numbers.h"
 #include "hci/enum_helper.h"
-#include "storage/config_cache.h"
 
 namespace bluetooth {
 namespace storage {

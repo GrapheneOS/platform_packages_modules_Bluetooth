@@ -14,16 +14,26 @@
  * limitations under the License.
  */
 
-#include "storage/config_cache.h"
-
+#include <bluetooth/storage/config_cache.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <cstdio>
 
 #include "hci/enum_helper.h"
+#include "os/parameter_provider.h"
 #include "storage/config_keys.h"
 #include "storage/device.h"
+
+namespace bluetooth::os {
+
+bool ParameterProvider::IsCommonCriteriaMode() { return false; }
+
+bluetooth_keystore::BluetoothKeystoreInterface* ParameterProvider::GetBtKeystoreInterface() {
+  return nullptr;
+}
+
+}  // namespace bluetooth::os
 
 namespace testing {
 
@@ -41,7 +51,7 @@ using bluetooth::storage::Device;
 using SectionAndPropertyValue = bluetooth::storage::ConfigCache::SectionAndPropertyValue;
 
 TEST(ConfigCacheTest, simple_set_get_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   auto value = config.GetProperty("A", "B");
   ASSERT_TRUE(value);
@@ -49,13 +59,13 @@ TEST(ConfigCacheTest, simple_set_get_test) {
 }
 
 TEST(ConfigCacheDeathTest, empty_values_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   ASSERT_DEATH({ config.SetProperty("", "B", "C"); }, "Empty section name not allowed");
   ASSERT_DEATH({ config.SetProperty("A", "", "C"); }, "Empty property name not allowed");
 }
 
 TEST(ConfigCacheTest, empty_values_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   // empty value is allowed
   config.SetProperty("A", "B", "");
   auto value = config.GetProperty("A", "B");
@@ -64,7 +74,7 @@ TEST(ConfigCacheTest, empty_values_test) {
 }
 
 TEST(ConfigCacheTest, insert_boundary_device_with_linkkey_test) {
-  ConfigCache config(2, Device::kLinkKeyProperties);
+  ConfigCache config(2, {BTIF_STORAGE_KEY_LINK_KEY});
   config.SetProperty("A", "B", "C");
   config.SetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME, "Hello");
   config.SetProperty("CC:DD:EE:FF:00:09", BTIF_STORAGE_KEY_NAME, "Hello 2");
@@ -73,12 +83,12 @@ TEST(ConfigCacheTest, insert_boundary_device_with_linkkey_test) {
 }
 
 TEST(ConfigCacheTest, comparison_test) {
-  ConfigCache config_1(2, Device::kLinkKeyProperties);
+  ConfigCache config_1(2, {BTIF_STORAGE_KEY_LINK_KEY});
   config_1.SetProperty("A", "B", "C");
   config_1.SetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME, "Hello");
   config_1.SetProperty("CC:DD:EE:FF:00:09", BTIF_STORAGE_KEY_NAME, "Hello 2");
   config_1.SetProperty("CC:DD:EE:FF:00:11", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
-  ConfigCache config_2(2, Device::kLinkKeyProperties);
+  ConfigCache config_2(2, {BTIF_STORAGE_KEY_LINK_KEY});
   config_2.SetProperty("A", "B", "C");
   config_2.SetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME, "Hello");
   config_2.SetProperty("CC:DD:EE:FF:00:09", BTIF_STORAGE_KEY_NAME, "Hello 2");
@@ -96,7 +106,7 @@ TEST(ConfigCacheTest, comparison_test) {
   config_2.SetProperty("CC:DD:EE:FF:00:11", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
   ASSERT_NE(config_1, config_2);
   // Config with different capacity should not be equal
-  ConfigCache config_3(3, Device::kLinkKeyProperties);
+  ConfigCache config_3(3, {BTIF_STORAGE_KEY_LINK_KEY});
   config_3.SetProperty("A", "B", "C");
   config_3.SetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME, "Hello");
   config_3.SetProperty("CC:DD:EE:FF:00:09", BTIF_STORAGE_KEY_NAME, "Hello 2");
@@ -104,18 +114,18 @@ TEST(ConfigCacheTest, comparison_test) {
   config_3.SetProperty("CC:DD:EE:FF:00:12", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
   ASSERT_NE(config_1, config_3);
   // Empty config should not be equal to non-empty ones
-  ConfigCache config_4(2, Device::kLinkKeyProperties);
+  ConfigCache config_4(2, {BTIF_STORAGE_KEY_LINK_KEY});
   ASSERT_NE(config_1, config_4);
   // Empty configs should be equal
-  ConfigCache config_5(2, Device::kLinkKeyProperties);
+  ConfigCache config_5(2, {BTIF_STORAGE_KEY_LINK_KEY});
   ASSERT_EQ(config_4, config_5);
   // Empty configs with different capacity should not be equal
-  ConfigCache config_6(3, Device::kLinkKeyProperties);
+  ConfigCache config_6(3, {BTIF_STORAGE_KEY_LINK_KEY});
   ASSERT_NE(config_4, config_6);
 }
 
 TEST(ConfigCacheTest, empty_string_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "");
   auto value = config.GetProperty("A", "B");
   ASSERT_TRUE(value);
@@ -123,7 +133,7 @@ TEST(ConfigCacheTest, empty_string_test) {
 }
 
 TEST(ConfigCacheTest, mac_address_set_get_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   auto value = config.GetProperty("A", "B");
@@ -137,7 +147,7 @@ TEST(ConfigCacheTest, mac_address_set_get_test) {
 }
 
 TEST(ConfigCacheTest, has_section_and_property_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -163,7 +173,7 @@ TEST(ConfigCacheTest, has_section_and_property_test) {
 }
 
 TEST(ConfigCacheTest, remove_section_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -178,7 +188,7 @@ TEST(ConfigCacheTest, remove_section_test) {
 }
 
 TEST(ConfigCacheTest, remove_property_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -193,7 +203,7 @@ TEST(ConfigCacheTest, remove_property_test) {
 }
 
 TEST(ConfigCacheTest, remove_all_properties_from_section_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -209,7 +219,7 @@ TEST(ConfigCacheTest, remove_all_properties_from_section_test) {
 }
 
 TEST(ConfigCacheTest, get_persistent_devices_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {BTIF_STORAGE_KEY_LINK_KEY});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -224,7 +234,7 @@ TEST(ConfigCacheTest, get_persistent_devices_test) {
 }
 
 TEST(ConfigCacheTest, appoaching_temporary_config_limit_test) {
-  ConfigCache config(2, Device::kLinkKeyProperties);
+  ConfigCache config(2, {BTIF_STORAGE_KEY_LINK_KEY});
   for (int i = 0; i < 10; ++i) {
     config.SetProperty(GetTestAddress(i), BTIF_STORAGE_KEY_NAME, "Hello" + std::to_string(i));
     if (i % 2 == 0) {
@@ -251,7 +261,7 @@ TEST(ConfigCacheTest, appoaching_temporary_config_limit_test) {
 }
 
 TEST(ConfigCacheTest, remove_section_with_property_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {BTIF_STORAGE_KEY_LINK_KEY});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -264,7 +274,7 @@ TEST(ConfigCacheTest, remove_section_with_property_test) {
 }
 
 TEST(ConfigCacheTest, persistent_config_changed_callback_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {BTIF_STORAGE_KEY_LINK_KEY});
   int num_change = 0;
   config.SetPersistentConfigChangedCallback([&num_change] { num_change++; });
   config.SetProperty("A", "B", "C");
@@ -284,7 +294,7 @@ TEST(ConfigCacheTest, persistent_config_changed_callback_test) {
 }
 
 TEST(ConfigCacheTest, fix_device_type_inconsistency_missing_devtype_no_keys_test) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -298,7 +308,7 @@ TEST(ConfigCacheTest, fix_device_type_inconsistency_missing_devtype_no_keys_test
 
 TEST(ConfigCacheTest, fix_device_type_inconsistency_consistent_devtype_test) {
   // arrange
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {BTIF_STORAGE_KEY_LINK_KEY});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -321,7 +331,7 @@ TEST(ConfigCacheTest, fix_device_type_inconsistency_consistent_devtype_test) {
 
 TEST(ConfigCacheTest, fix_device_type_inconsistency_devtype_should_be_dual_test) {
   // arrange
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {BTIF_STORAGE_KEY_LINK_KEY, BTIF_STORAGE_KEY_LE_KEY_PENC});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -345,7 +355,7 @@ TEST(ConfigCacheTest, fix_device_type_inconsistency_devtype_should_be_dual_test)
 
 TEST(ConfigCacheTest, fix_device_type_inconsistency_devtype_should_be_le_not_classic_test) {
   // arrange
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {BTIF_STORAGE_KEY_LINK_KEY, BTIF_STORAGE_KEY_LE_KEY_PENC});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -368,7 +378,7 @@ TEST(ConfigCacheTest, fix_device_type_inconsistency_devtype_should_be_le_not_cla
 
 TEST(ConfigCacheTest, fix_device_type_inconsistency_devtype_dont_override_dual_test) {
   // arrange
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {BTIF_STORAGE_KEY_LINK_KEY, BTIF_STORAGE_KEY_LE_KEY_PENC});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "C", "D");
@@ -391,7 +401,7 @@ TEST(ConfigCacheTest, fix_device_type_inconsistency_devtype_dont_override_dual_t
 }
 
 TEST(ConfigCacheTest, test_get_section_with_property) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:EF", "C", "D");
@@ -402,7 +412,7 @@ TEST(ConfigCacheTest, test_get_section_with_property) {
 }
 
 TEST(ConfigCacheTest, test_get_sections_matching_at_least_one_property) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:EF", "C", "D");
@@ -426,7 +436,7 @@ TEST(ConfigCacheTest, test_empty_persistent_properties) {
 }
 
 TEST(ConfigCacheTest, test_get_section_property_names) {
-  ConfigCache config(100, Device::kLinkKeyProperties);
+  ConfigCache config(100, {BTIF_STORAGE_KEY_LINK_KEY});
   config.SetProperty("A", "A", "A");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "B");
   config.SetProperty("AA:BB:CC:DD:EE:EF", BTIF_STORAGE_KEY_LINK_KEY, "C");

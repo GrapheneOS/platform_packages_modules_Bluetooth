@@ -303,7 +303,7 @@ class RasClientTest : public RasClientTestNoInit {
     // ServiceSearchRequest should be trigger after p_open_cb
     EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
     captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_,
-                                       BT_TRANSPORT_LE, 240);
+                                       BT_TRANSPORT_LE);
 
     // GetServices should after p_search_cmpl_cb
     EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
@@ -357,8 +357,8 @@ TEST_F(RasClientTestNoInit, ConnectDisconnect) {
 
   // ServiceSearchRequest should be trigger after p_open_cb
   EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
-  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_, BT_TRANSPORT_LE,
-                                     240);
+  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_,
+                                     BT_TRANSPORT_LE);
 
   // GetServices should after p_search_cmpl_cb
   EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
@@ -403,8 +403,8 @@ TEST_F(RasClientTestNoInit, SetFirstSegmentTimeoutInLowPowerMode) {
 
   // ServiceSearchRequest should be trigger after p_open_cb
   EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
-  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_, BT_TRANSPORT_LE,
-                                     240);
+  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_,
+                                     BT_TRANSPORT_LE);
 
   // GetServices should after p_search_cmpl_cb
   EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
@@ -440,8 +440,8 @@ TEST_F(RasClientTestNoInit, OnGattNotification_BeforeServiceDiscovery) {
   // EXPECT the ServiceSearchRequest to be called *immediately* by the p_open_cb handler.
   EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
 
-  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_, BT_TRANSPORT_LE,
-                                     240);
+  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, test_address_,
+                                     BT_TRANSPORT_LE);
 
   // 2. Simulate the p_notif_cb (the crash-causing event)
   // This notification arrives BEFORE service discovery is complete.

@@ -16,6 +16,53 @@
 
 #pragma once
 #include <cerrno>
+#include <mutex>
+#include <set>
+
+namespace bluetooth {
+namespace os {
+
+// A thread-safe container to track blocked threads.
+class BlockedThreads {
+public:
+  void unblock(pid_t thread_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    blocked_.erase(thread_id);
+  }
+
+  bool blocked(pid_t thread_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return blocked_.contains(thread_id);
+  }
+
+  bool testAndBlock(pid_t thread_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (blocked_.contains(thread_id)) {
+      return true;
+    }
+    blocked_.insert(thread_id);
+    return false;
+  }
+
+  // Returns true if either the caller or target thread is already blocked.
+  // Otherwise, blocks the caller thread and returns false.
+  bool testAndBlock(pid_t caller_thread_id, pid_t target_thread_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (blocked_.contains(target_thread_id) || blocked_.contains(caller_thread_id)) {
+      return true;
+    }
+
+    blocked_.insert(caller_thread_id);
+    return false;
+  }
+
+private:
+  std::set<pid_t> blocked_;
+  std::mutex mutex_;
+};
+
+}  // namespace os
+}  // namespace bluetooth
 
 // A macro to re-try a syscall when it receives EINTR
 #ifndef RUN_NO_INTR

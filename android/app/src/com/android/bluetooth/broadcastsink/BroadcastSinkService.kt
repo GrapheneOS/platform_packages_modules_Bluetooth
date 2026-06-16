@@ -62,6 +62,7 @@ import com.android.bluetooth.le_audio.LeAudioUtils
 import com.android.bluetooth.le_scan.ScanController
 import com.android.bluetooth.profile.ProfileService
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
+import com.android.internal.annotations.GuardedBy
 import com.android.internal.annotations.VisibleForTesting
 import java.util.ArrayDeque
 import java.util.HashMap
@@ -251,7 +252,8 @@ class BroadcastSinkService(
             for (broadcastId in jniPaSyncingSources) {
                 Log.d(
                     TAG,
-                    "unsyncAllActivePaSyncSources(): unsyncing in-progress native PA sync $broadcastId",
+                    "unsyncAllActivePaSyncSources(): unsyncing in-progress " +
+                        "native PA sync $broadcastId",
                 )
                 handler.post { nativeInterface.unsyncSourceInfo(broadcastId) }
             }
@@ -326,18 +328,16 @@ class BroadcastSinkService(
      * Manages scanner state upgrades and captures combinations of requested parameters vs currently
      * active foreground/background scan states.
      *
-     * Below is the matrix of the 8 distinct state machine transition scenarios:
-     *
-     * |Scenario|foreground|isForegroundScan|isBackgroundScan|Action / Expected Behavior                                                       |
-     * |--------|----------|----------------|----------------|---------------------------------------------------------------------------------|
-     * |1       |true      |true            |true            |Reject / Failure: Foreground already active. Fire failed callback.               |
-     * |2       |true      |true            |false           |Reject / Failure: Foreground already active. Fire failed callback.               |
-     * |3       |true      |false           |true            |Scanner Upgrade: Stop the LOW_POWER background scan and restart in LOW_LATENCY.  |
-     * |4       |true      |false           |false           |First Start (Foreground): Initiate active scan in LOW_LATENCY mode.              |
-     * |5       |false     |true            |true            |No-op / Retain: Background scan already active. Return early.                    |
-     * |6       |false     |true            |false           |Passive Start (Background): Flag background scan active, keep LOW_LATENCY. No-op.|
-     * |7       |false     |false           |true            |No-op / Retain: Background scan already active. Return early.                    |
-     * |8       |false     |false           |false           |First Start (Background): Initiate low-power scanner in LOW_POWER mode.          |
+     * | Scenario | fg    | isFgScan | isBgScan | Action / Expected Behavior                       |
+     * |----------|-------|----------|----------|--------------------------------------------------|
+     * | 1        | true  | true     | true     | Reject: Foreground already active. Callback.     |
+     * | 2        | true  | true     | false    | Reject: Foreground already active. Callback.     |
+     * | 3        | true  | false    | true     | Upgrade to LOW_LATENCY (stop LOW_POWER bg).      |
+     * | 4        | true  | false    | false    | Start foreground scan in LOW_LATENCY.            |
+     * | 5        | false | true     | true     | No-op: Background scan already active.           |
+     * | 6        | false | true     | false    | Passive: Flag bg scan active (keep LOW_LATENCY). |
+     * | 7        | false | false    | true     | No-op: Background scan already active.           |
+     * | 8        | false | false    | false    | Start background scan in LOW_POWER.              |
      *
      * @param filters A list of filters to apply to the scan results.
      * @param preferredScanSettings The desired scan settings.
@@ -352,7 +352,8 @@ class BroadcastSinkService(
     ) {
         Log.d(
             TAG,
-            "startSearchingForSourcesInternal() filters: $filters, settings: $preferredScanSettings, foreground: $foreground",
+            "startSearchingForSourcesInternal() filters: $filters, " +
+                "settings: $preferredScanSettings, foreground: $foreground",
         )
 
         // Read the scan state under scanLock to ensure consistent and thread-safe memory
@@ -384,7 +385,8 @@ class BroadcastSinkService(
                 isBackgroundScan = true
                 Log.d(
                     TAG,
-                    "startSearchingForSourcesInternal: scanner already running in better foreground mode.",
+                    "startSearchingForSourcesInternal: scanner already running " +
+                        "in better foreground mode.",
                 )
                 return
             }
@@ -400,7 +402,8 @@ class BroadcastSinkService(
             if (isSearchInProgress()) {
                 Log.i(
                     TAG,
-                    "startSearchingForSourcesInternal: Upgrading scanner to LOW_LATENCY for foreground search.",
+                    "startSearchingForSourcesInternal: Upgrading scanner to " +
+                        "LOW_LATENCY for foreground search.",
                 )
                 sinkScanCallback.stop()
             }
@@ -425,18 +428,16 @@ class BroadcastSinkService(
      * Manages scanner state downgrades and captures combinations of requested parameters vs
      * currently active foreground/background scan states.
      *
-     * Below is the matrix of the 8 distinct state machine transition scenarios:
-     *
-     * |Scenario|foreground|isForegroundScan|isBackgroundScan|Action / Expected Behavior                                                                        |
-     * |--------|----------|----------------|----------------|--------------------------------------------------------------------------------------------------|
-     * |1       |true      |true            |true            |Partial Stop: Set isForegroundScan = false. Downgrade scanner to LOW_POWER. Fire stopped callback.|
-     * |2       |true      |true            |false           |Complete Stop: Set isForegroundScan = false. Stop physical scanner. Fire stopped callback.        |
-     * |3       |true      |false           |true            |Reject / Failure: Foreground already idle. Fire failed callback.                                  |
-     * |4       |true      |false           |false           |Reject / Failure: Foreground already idle. Fire failed callback.                                  |
-     * |5       |false     |true            |true            |Partial Stop: Set isBackgroundScan = false. Scanner kept active for foreground. No callback.      |
-     * |6       |false     |true            |false           |Reject / Ignore: Background already idle. Return early silently.                                  |
-     * |7       |false     |false           |true            |Complete Stop: Set isBackgroundScan = false. Stop physical scanner. Return.                       |
-     * |8       |false     |false           |false           |Reject / Ignore: Background already idle. Return early silently.                                  |
+     * | Scenario | fg    | isFgScan | isBgScan | Action / Expected Behavior                 |
+     * |----------|-------|----------|----------|--------------------------------------------|
+     * | 1        | true  | true     | true     | Downgrade scan (set isFg=false). Callback. |
+     * | 2        | true  | true     | false    | Stop scan (set isFg=false). Callback.      |
+     * | 3        | true  | false    | true     | Reject: Foreground already idle. Callback. |
+     * | 4        | true  | false    | false    | Reject: Foreground already idle. Callback. |
+     * | 5        | false | true     | true     | Keep active (set isBg=false).              |
+     * | 6        | false | true     | false    | Reject: Background already idle.           |
+     * | 7        | false | false    | true     | Stop scan (set isBg=false).                |
+     * | 8        | false | false    | false    | Reject: Background already idle.           |
      *
      * @param foreground True if the stop request is user-driven (foreground), false if internally
      *   triggered.
@@ -465,12 +466,14 @@ class BroadcastSinkService(
                 if (isForegroundScan) {
                     Log.d(
                         TAG,
-                        "stopSearchingForSourcesInternal: scanner kept active because another scan mode is active",
+                        "stopSearchingForSourcesInternal: scanner kept active " +
+                            "because another scan mode is active",
                     )
                 } else if (isBackgroundScan) {
                     Log.i(
                         TAG,
-                        "stopSearchingForSourcesInternal: Downgrading physical scanner to LOW_POWER mode",
+                        "stopSearchingForSourcesInternal: Downgrading physical " +
+                            "scanner to LOW_POWER mode",
                     )
                     sinkScanCallback.stop()
                     val lowPowerSettings =
@@ -499,7 +502,8 @@ class BroadcastSinkService(
                     val broadcastId = pendingRequest.broadcastId
                     Log.d(
                         TAG,
-                        "stopSearchingForSources: Failing queued stream sync for aborted ID: $broadcastId",
+                        "stopSearchingForSources: Failing queued stream sync " +
+                            "for aborted ID: $broadcastId",
                     )
                     // Use ERROR_HARDWARE_GENERIC because the stream was not able to be
                     // synced due to hardware limitations.
@@ -558,7 +562,8 @@ class BroadcastSinkService(
             ) {
                 Log.d(
                     TAG,
-                    "syncSourceInfo: broadcastId $broadcastId is already active or awaiting sync callback",
+                    "syncSourceInfo: broadcastId $broadcastId is already active " +
+                        "or awaiting sync callback",
                 )
                 return
             }
@@ -567,7 +572,9 @@ class BroadcastSinkService(
             if (activeAndPendingPaSyncs >= MAX_ACTIVE_PA_SYNCED_SOURCES) {
                 Log.d(
                     TAG,
-                    "syncSourceInfo: active syncs limit reached (active: ${activePaSyncSources.size}, in-flight: ${jniPaSyncingSources.size}), queuing request $broadcastId",
+                    "syncSourceInfo: active syncs limit reached (active: " +
+                        "${activePaSyncSources.size}, in-flight: ${jniPaSyncingSources.size}), " +
+                        "queuing request $broadcastId",
                 )
                 if (!queuedPaSyncRequests.contains(broadcastId)) {
                     queuedPaSyncRequests.add(broadcastId)
@@ -693,7 +700,8 @@ class BroadcastSinkService(
             ) {
                 Log.d(
                     TAG,
-                    "handlePendingBigSyncRequest: Broadcast is encrypted but no Broadcast Code is provided",
+                    "handlePendingBigSyncRequest: Broadcast is encrypted " +
+                        "but no Broadcast Code is provided",
                 )
                 pendingBigSyncRequest = null
                 // TODO: b/497603929 - Use ERROR_LE_BROADCAST_CODE_REQUIRED instead.
@@ -707,29 +715,30 @@ class BroadcastSinkService(
             pendingBigSyncRequest = null
             Log.i(
                 TAG,
-                "handlePendingBigSyncRequest: Executing queued BIG sync request for broadcastId: $broadcastId",
+                "handlePendingBigSyncRequest: Executing queued BIG sync " +
+                    "request for broadcastId: $broadcastId",
             )
-            jniBigSyncingSource = broadcastId
-            val sinkSettings =
-                BluetoothLeBroadcastSinkSettings.Builder()
-                    .setBroadcastId(broadcastId)
-                    .setSelectedChannels(pendingSettings.selectedChannels)
-                    .setBroadcastCode(pendingSettings.broadcastCode)
-                    .build()
-            handler.post {
-                val success = nativeInterface.syncSourceStream(sinkSettings)
-                if (!success) {
-                    Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
-                    synchronized(stateLock) {
-                        if (jniBigSyncingSource == broadcastId) {
-                            jniBigSyncingSource = null
-                        }
+            executeSyncSourceStream(pendingSettings)
+        }
+    }
+
+    @GuardedBy("stateLock")
+    private fun executeSyncSourceStream(settings: BluetoothLeBroadcastSinkSettings) {
+        val broadcastId = settings.broadcastId
+        jniBigSyncingSource = broadcastId
+        handler.post {
+            val success = nativeInterface.syncSourceStream(settings)
+            if (!success) {
+                Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
+                synchronized(stateLock) {
+                    if (jniBigSyncingSource == broadcastId) {
+                        jniBigSyncingSource = null
                     }
-                    callbacks.notifySourceStreamSyncFailed(
-                        broadcastId,
-                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
-                    )
                 }
+                callbacks.notifySourceStreamSyncFailed(
+                    broadcastId,
+                    BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
+                )
             }
         }
     }
@@ -834,9 +843,11 @@ class BroadcastSinkService(
                     (activeBigState == SINK_BIG_STATE_LEAVING ||
                         activeBigState == SINK_BIG_STATE_UPDATING)
             ) {
+                val stateStr =
+                    BluetoothLeBroadcastSinkSyncStatus.bigStateToString(activeBigState ?: -1)
                 Log.w(
                     TAG,
-                    "syncSourceStream: Current source $broadcastId is in active state: ${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(activeBigState ?: -1)}",
+                    "syncSourceStream: Current source $broadcastId is in active state: $stateStr",
                 )
                 callbacks.notifySourceStreamSyncFailed(
                     broadcastId,
@@ -846,10 +857,9 @@ class BroadcastSinkService(
             }
 
             if (activeBigId != null && activeBigId != broadcastId) {
-                Log.w(
-                    TAG,
-                    "syncSourceStream: Source $activeBigId is in active state: ${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(activeBigState ?: -1)}",
-                )
+                val stateStr =
+                    BluetoothLeBroadcastSinkSyncStatus.bigStateToString(activeBigState ?: -1)
+                Log.w(TAG, "syncSourceStream: Source $activeBigId is in active state: $stateStr")
                 callbacks.notifySourceStreamSyncFailed(
                     broadcastId,
                     BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
@@ -861,7 +871,8 @@ class BroadcastSinkService(
             if (pendingBigSyncRequest?.broadcastId == broadcastId) {
                 Log.w(
                     TAG,
-                    "syncSourceStream: Duplicate stream sync request already pending for broadcastId: $broadcastId",
+                    "syncSourceStream: Duplicate stream sync request already " +
+                        "pending for broadcastId: $broadcastId",
                 )
                 // TODO: b/497603929 - Use ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST instead.
                 callbacks.notifySourceStreamSyncFailed(
@@ -872,7 +883,8 @@ class BroadcastSinkService(
             } else if (pendingBigSyncRequest != null) {
                 Log.w(
                     TAG,
-                    "syncSourceStream: Another stream sync request pending for broadcastId: ${pendingBigSyncRequest?.broadcastId}",
+                    "syncSourceStream: Another stream sync request pending " +
+                        "for broadcastId: ${pendingBigSyncRequest?.broadcastId}",
                 )
                 callbacks.notifySourceStreamSyncFailed(
                     broadcastId,
@@ -912,7 +924,8 @@ class BroadcastSinkService(
             if (isPaQueued || isPaSyncing) {
                 Log.d(
                     TAG,
-                    "syncSourceStream: PA is queued/syncing for broadcastId: $broadcastId. Queueing pending stream sync request.",
+                    "syncSourceStream: PA is queued/syncing for broadcastId: " +
+                        "$broadcastId. Queueing pending stream sync request.",
                 )
                 pendingBigSyncRequest = sinkSettingsFromParcel
                 return
@@ -924,7 +937,8 @@ class BroadcastSinkService(
                 if (scanRes != null) {
                     Log.d(
                         TAG,
-                        "syncSourceStream: PA is idle but scan result found for $broadcastId. Scheduling PA sync and setting pending stream sync request.",
+                        "syncSourceStream: PA is idle but scan result found for $broadcastId. " +
+                            "Scheduling PA sync and setting pending stream sync request.",
                     )
                     pendingBigSyncRequest = sinkSettingsFromParcel
                     syncSourceInfo(broadcastId)
@@ -942,22 +956,7 @@ class BroadcastSinkService(
                 return
             }
 
-            jniBigSyncingSource = broadcastId
-            handler.post {
-                val success = nativeInterface.syncSourceStream(sinkSettingsFromParcel)
-                if (!success) {
-                    Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
-                    synchronized(stateLock) {
-                        if (jniBigSyncingSource == broadcastId) {
-                            jniBigSyncingSource = null
-                        }
-                    }
-                    callbacks.notifySourceStreamSyncFailed(
-                        broadcastId,
-                        BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
-                    )
-                }
-            }
+            executeSyncSourceStream(sinkSettingsFromParcel)
         }
     }
 
@@ -985,7 +984,8 @@ class BroadcastSinkService(
                 pendingBigSyncRequest = null
                 Log.i(
                     TAG,
-                    "unsyncSourceStream: Successfully canceled queued BIG sync request for broadcastId: $broadcastId",
+                    "unsyncSourceStream: Successfully canceled queued BIG " +
+                        "sync request for broadcastId: $broadcastId",
                 )
                 // Cancel any prior pending/queued PA sync requests
                 unsyncSourceInfo(broadcastId)
@@ -1021,7 +1021,8 @@ class BroadcastSinkService(
                 if (isPaActive) {
                     Log.i(
                         TAG,
-                        "unsyncSourceStream: BIG is idle but PA is active. Unsyncing PA for broadcastId: $broadcastId",
+                        "unsyncSourceStream: BIG is idle but PA is active. " +
+                            "Unsyncing PA for broadcastId: $broadcastId",
                     )
                     unsyncSourceInfo(broadcastId)
                     callbacks.notifySourceStreamUnsynced(
@@ -1110,7 +1111,8 @@ class BroadcastSinkService(
             if (prevState == null && !jniPaSyncingSources.contains(broadcastId)) {
                 Log.d(
                     TAG,
-                    "notifySyncStatusChanged: Ignored unsolicited or untracked callback for broadcastId $broadcastId",
+                    "notifySyncStatusChanged: Ignored unsolicited or " +
+                        "untracked callback for broadcastId $broadcastId",
                 )
                 return
             }
@@ -1222,9 +1224,12 @@ class BroadcastSinkService(
             else -> {
                 Log.e(
                     TAG,
-                    "handlePaSyncTransitions: Unexpected transition for broadcastId: $broadcastId, " +
-                        "prevPaState: ${BluetoothLeBroadcastSinkSyncStatus.paStateToString(prevPaState)}, " +
-                        "newPaState: ${BluetoothLeBroadcastSinkSyncStatus.paStateToString(newPaState)}",
+                    "handlePaSyncTransitions: Unexpected transition for " +
+                        "broadcastId: $broadcastId, " +
+                        "prevPaState: " +
+                        "${BluetoothLeBroadcastSinkSyncStatus.paStateToString(prevPaState)}, " +
+                        "newPaState: " +
+                        "${BluetoothLeBroadcastSinkSyncStatus.paStateToString(newPaState)}",
                 )
             }
         }
@@ -1250,8 +1255,10 @@ class BroadcastSinkService(
         Log.d(
             TAG,
             "handleBigSyncTransitions() broadcastId: $broadcastId, " +
-                "prevBigState: ${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(prevBigState)}, " +
-                "newBigState: ${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(newBigState)}, " +
+                "prevBigState: " +
+                "${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(prevBigState)}, " +
+                "newBigState: " +
+                "${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(newBigState)}, " +
                 "statusCode: ${statusCodeToString(statusCode)}",
         )
 
@@ -1301,9 +1308,12 @@ class BroadcastSinkService(
             else -> {
                 Log.e(
                     TAG,
-                    "handleBigSyncTransitions: Unexpected transition for broadcastId: $broadcastId, " +
-                        "prevBigState: ${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(prevBigState)}, " +
-                        "newBigState: ${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(newBigState)}",
+                    "handleBigSyncTransitions: Unexpected transition for " +
+                        "broadcastId: $broadcastId, " +
+                        "prevBigState: " +
+                        "${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(prevBigState)}, " +
+                        "newBigState: " +
+                        "${BluetoothLeBroadcastSinkSyncStatus.bigStateToString(newBigState)}",
                 )
             }
         // TODO: b/517397370 - Handle update related transitions if needed.
@@ -1400,7 +1410,8 @@ class BroadcastSinkService(
                 if (isRegistered) {
                     Log.d(
                         TAG,
-                        "clearStaleFoundSources: New scan is already active. Aborting stale cleanup.",
+                        "clearStaleFoundSources: New scan is already active. " +
+                            "Aborting stale cleanup.",
                     )
                     return
                 }

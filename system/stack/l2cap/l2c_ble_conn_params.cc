@@ -389,29 +389,27 @@ void l2cble_start_conn_update(tL2C_LCB* p_lcb) {
     if (p_lcb->conn_update_mask & L2C_BLE_NEW_CONN_PARAM) {
       // If we find timeout for connection update config smaller than lower bound because of current
       // subrate factor, reset the subrate first
-      if (com_android_bluetooth_flags_le_subrate_manager()) {
-        if (p_lcb->SubrateFactor() > 1) {
-          uint16_t timeout_bond = calculate_subrate_timeout_bond(
-                  p_lcb->latency, p_lcb->SubrateFactor(), p_lcb->max_interval);
-          log::info("timeout: {}, timeout_bond: {}", p_lcb->timeout, timeout_bond);
-          if (p_lcb->timeout < timeout_bond) {
-            if (p_lcb->ConnInterval() >= p_lcb->min_interval &&
-                p_lcb->ConnInterval() <= p_lcb->max_interval) {
-              log::verbose("Sending HCI cmd for subrate req to reset first");
-              bluetooth::shim::ACL_LeSubrateRequest(
-                  p_lcb->Handle(), 1, 1, p_lcb->PeriphLatency(), 0, p_lcb->timeout);
-              p_lcb->subrate_req_mask |= L2C_BLE_SUBRATE_REQ_PENDING;
-              p_lcb->conn_update_mask |= L2C_BLE_NOT_DEFAULT_PARAM;
-              return;
-            } else {
-              log::verbose("Sending HCI cmd for conn req to reset subrate first");
-              acl_ble_connection_parameters_request(p_lcb->Handle(), p_lcb->min_interval,
-                                                    p_lcb->max_interval, 0, p_lcb->timeout,
-                                                    p_lcb->min_ce_len, p_lcb->max_ce_len);
-              p_lcb->conn_update_mask |= L2C_BLE_UPDATE_FOR_SUBRATE_RESET_PENDING;
-              p_lcb->conn_update_mask |= L2C_BLE_NOT_DEFAULT_PARAM;
-              return;
-            }
+      if (p_lcb->SubrateFactor() > 1) {
+        uint16_t timeout_bond = calculate_subrate_timeout_bond(
+                p_lcb->latency, p_lcb->SubrateFactor(), p_lcb->max_interval);
+        log::info("timeout: {}, timeout_bond: {}", p_lcb->timeout, timeout_bond);
+        if (p_lcb->timeout < timeout_bond) {
+          if (p_lcb->ConnInterval() >= p_lcb->min_interval &&
+              p_lcb->ConnInterval() <= p_lcb->max_interval) {
+            log::verbose("Sending HCI cmd for subrate req to reset first");
+            bluetooth::shim::ACL_LeSubrateRequest(
+                p_lcb->Handle(), 1, 1, p_lcb->PeriphLatency(), 0, p_lcb->timeout);
+            p_lcb->subrate_req_mask |= L2C_BLE_SUBRATE_REQ_PENDING;
+            p_lcb->conn_update_mask |= L2C_BLE_NOT_DEFAULT_PARAM;
+            return;
+          } else {
+            log::verbose("Sending HCI cmd for conn req to reset subrate first");
+            acl_ble_connection_parameters_request(p_lcb->Handle(), p_lcb->min_interval,
+                                                  p_lcb->max_interval, 0, p_lcb->timeout,
+                                                  p_lcb->min_ce_len, p_lcb->max_ce_len);
+            p_lcb->conn_update_mask |= L2C_BLE_UPDATE_FOR_SUBRATE_RESET_PENDING;
+            p_lcb->conn_update_mask |= L2C_BLE_NOT_DEFAULT_PARAM;
+            return;
           }
         }
       }

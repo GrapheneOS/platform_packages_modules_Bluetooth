@@ -116,6 +116,7 @@ typedef std::array<uint8_t, kDevClassLength> DEV_CLASS; /* Device class */
                                                         // BIT3 | BIT4 | BIT5
 #define COD_MAJOR_AUDIO_MINOR_VIDEO_CONFERENCING 0x40 // BIT6
 #define COD_MAJOR_AUDIO_MINOR_GAMING_OR_TOY 0x48 // BIT3 | BIT6
+#define COD_MAJOR_AUDIO_MINOR_HEARING_AID 0x4C   // BIT2 | BIT3 | BIT6
 
 /* Minor Device class field - Peripheral Major Class (COD_MAJOR_PERIPHERAL) */
 /* Bits 6-7 independently specify mouse, keyboard, or combo mouse/keyboard */

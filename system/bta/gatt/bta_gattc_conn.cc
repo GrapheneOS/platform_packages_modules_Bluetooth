@@ -49,7 +49,7 @@ static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS stat
                                       const RawAddress& remote_bda, tCONN_ID conn_id,
                                       tBT_TRANSPORT transport, uint16_t mtu) {
   if (p_clreg->cback.p_open_cb) {
-    p_clreg->cback.p_open_cb(conn_id, status, p_clreg->app_id, remote_bda, transport, mtu);
+    p_clreg->cback.p_open_cb(conn_id, status, p_clreg->app_id, remote_bda, transport);
   }
 
   if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
@@ -341,7 +341,7 @@ void BTA_GATTC_Close(tCONN_ID conn_id) {
   p_buf->event = BTA_GATTC_API_CLOSE_EVT;
   p_buf->layer_specific = static_cast<uint16_t>(conn_id);
 
-  bta_sys_sendmsg(p_buf);
+  bta_gatt_handle_msg(p_buf);
 }
 
 /** close a GATTC connection */
@@ -351,12 +351,10 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   tGATT_STATUS status = GATT_SUCCESS;
   tGATT_DISCONN_REASON reason = GATT_CONN_OK;
 
-  if (com_android_bluetooth_flags_le_subrate_manager()) {
-    if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->app_id)) {
-      log::debug("app_id:{} has request subrate in bda:{}", p_clcb->p_rcb->app_id, p_clcb->bda);
-      stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->app_id, p_clcb->bda,
-                                             GATT_SUBRATE_MODE_OFF, 0, 0, 0);
-    }
+  if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->app_id)) {
+    log::debug("app_id:{} has request subrate in bda:{}", p_clcb->p_rcb->app_id, p_clcb->bda);
+    stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->app_id, p_clcb->bda,
+                                           GATT_SUBRATE_MODE_OFF, 0, 0, 0);
   }
 
   /* Disable notification registration for closed connection */

@@ -52,8 +52,6 @@ pub enum Event {
         address: Address,
         /// The transport used for the connection.
         transport: u8,
-        /// The negotiated MTU size.
-        mtu: u16,
     },
     /// Indicate completion of a LE disconnection request, or spurious disconnection.
     Close {
@@ -366,7 +364,6 @@ extern "C" fn bta_gattc_sys_on_open(
     app_id: u8,
     address: u64,
     transport: u8,
-    mtu: u16,
 ) {
     log::info!("connection established {} {:?}", conn_id, status);
     send_event(Event::Open {
@@ -375,7 +372,6 @@ extern "C" fn bta_gattc_sys_on_open(
         app_id,
         address: Address::from_u64(address),
         transport,
-        mtu,
     })
 }
 

@@ -91,8 +91,7 @@ static void post_disc_evt(tBTA_DM_DISC_EVT event, std::unique_ptr<tBTA_DM_MSG> m
 
 static void bta_dm_gatt_disc_complete(tCONN_ID conn_id, tGATT_STATUS status);
 static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                                 const RawAddress& remote_bda, tBT_TRANSPORT transport,
-                                 uint16_t mtu);
+                                 const RawAddress& remote_bda, tBT_TRANSPORT transport);
 static void bta_dm_execute_queued_discovery_request();
 static void bta_dm_close_gatt_conn(uint16_t conn_id);
 
@@ -275,8 +274,19 @@ static void bta_dm_disc_result(tBTA_DM_SVC_RES& disc_result) {
       log::info("disable PPCP read: interop matched name {} address {}", remote_name,
                 bta_dm_discovery_cb.peer_bdaddr);
     } else if (disc_result.result == BTA_SUCCESS) {
-      log::info("reading PPCP");
-      GAP_BleReadPeerPrefConnParams(bta_dm_discovery_cb.peer_bdaddr);
+      bool skip_ppcp_read = false;
+      if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+        const BtmDevice* p_device = btm_find_dev(bta_dm_discovery_cb.peer_bdaddr);
+        if (p_device != nullptr && p_device->ppcp.min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
+          log::info("skip PPCP read: already have cached PPCP for {}",
+                    bta_dm_discovery_cb.peer_bdaddr);
+          skip_ppcp_read = true;
+        }
+      }
+      if (!skip_ppcp_read) {
+        log::info("reading PPCP");
+        GAP_BleReadPeerPrefConnParams(bta_dm_discovery_cb.peer_bdaddr);
+      }
     }
 
     bta_dm_discovery_cb.service_search_cbacks.on_gatt_results(bta_dm_discovery_cb.peer_bdaddr,
@@ -628,8 +638,7 @@ static void bta_dm_start_gatt_discovery(const RawAddress& bd_addr) {
 
 /* process p_open_cb in DM */
 static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                                 const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
-                                 uint16_t /*mtu*/) {
+                                 const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/) {
   log::verbose("DM Search state= {} bta_dm_discovery_cb.peer_dbaddr:{} connected_bda={}",
                bta_dm_discovery_get_state(), bta_dm_discovery_cb.peer_bdaddr, remote_bda);
 

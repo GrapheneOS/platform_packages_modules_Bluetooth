@@ -2976,7 +2976,6 @@ TEST_F(LeAudioDeviceSubrateTest, startConnSubrateControllerNotSupport) {
 }
 
 TEST_F(LeAudioDeviceSubrateTest, startConnSubrateMgrRegisterFail) {
-  set_com_android_bluetooth_flags_le_subrate_manager(true);
   ON_CALL(mock_stack_l2cap_interface_, L2CA_GetBleConnInterval(_))
           .WillByDefault(Return(LeConnectionParameters::GetMinConnIntervalLeIsoAggressive()));
   ON_CALL(leConnectionUpdateSubrateConfigMock, Call(_, _, _, _, _, _))
@@ -2992,7 +2991,6 @@ TEST_F(LeAudioDeviceSubrateTest, startConnSubrateMgrRegisterFail) {
 }
 
 TEST_F(LeAudioDeviceSubrateTest, startConnSubrateMgerRegisterFailAfterConnParamsUpdateComplete) {
-  set_com_android_bluetooth_flags_le_subrate_manager(true);
   device_->SetSubrateState(SubrateState::PENDING_ENABLING_CONN_UPDATE_COMPLETE);
   ON_CALL(mock_stack_l2cap_interface_, L2CA_GetBleConnInterval(_))
           .WillByDefault(Return(LeConnectionParameters::GetMinConnIntervalLeIsoAggressive()));
@@ -3009,7 +3007,6 @@ TEST_F(LeAudioDeviceSubrateTest, startConnSubrateMgerRegisterFailAfterConnParams
 }
 
 TEST_F(LeAudioDeviceSubrateTest, startConnSubrateMgrRegisterSuccess) {
-  set_com_android_bluetooth_flags_le_subrate_manager(true);
   ON_CALL(mock_stack_l2cap_interface_, L2CA_GetBleConnInterval(_))
           .WillByDefault(Return(LeConnectionParameters::GetMinConnIntervalLeIsoAggressive()));
   ON_CALL(leConnectionUpdateSubrateConfigMock, Call(_, _, _, _, _, _))

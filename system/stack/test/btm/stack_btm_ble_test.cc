@@ -18,12 +18,14 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include "ble_appearance.h"
 #include "hci/controller_mock.h"
 #include "stack/btm/btm_ble_sec.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_security.h"
 #include "stack/btm/neighbor_inquiry.h"
 #include "stack/include/acl_api.h"
+#include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/btm_ble_api.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/l2cap/l2c_int.h"
@@ -422,6 +424,24 @@ TEST_F(StackBtmBleTest, BTM_SetBleDataLength_V2_HDT_Not_Supported) {
   test::mock::stack_l2cap_utils::l2cu_find_lcb_by_bd_addr.body = {};
 
   set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+}
+
+TEST_F(StackBtmBleTest, btm_ble_appearance_to_cod_hearing_aid_flagged) {
+  std::vector<uint8_t> data = {0x03, 0x19, 0x40,
+                               0x0A};  // BLE_APPEARANCE_GENERIC_HEARING_AID (0x0A40)
+  // Test with flag disabled: maps to (COD_SERVICE_AUDIO | COD_SERVICE_RENDERING) and
+  // (COD_MAJOR_AUDIO | COD_MAJOR_HEALTH) and COD_MAJOR_AUDIO_MINOR_WEARABLE_HEADSET
+  set_com_android_bluetooth_flags_add_hearing_aid_class_of_device(false);
+  DEV_CLASS cod_off = btm_ble_get_appearance_as_cod(data);
+  EXPECT_THAT(cod_off, testing::ElementsAre((COD_SERVICE_AUDIO | COD_SERVICE_RENDERING) >> 8,
+                                            COD_MAJOR_AUDIO | COD_MAJOR_HEALTH,
+                                            COD_MAJOR_AUDIO_MINOR_WEARABLE_HEADSET));
+  // Test with flag enabled: maps to COD_SERVICE_AUDIO and COD_MAJOR_AUDIO and
+  // COD_MAJOR_AUDIO_MINOR_HEARING_AID
+  set_com_android_bluetooth_flags_add_hearing_aid_class_of_device(true);
+  DEV_CLASS cod_on = btm_ble_get_appearance_as_cod(data);
+  EXPECT_THAT(cod_on, testing::ElementsAre((COD_SERVICE_AUDIO | COD_SERVICE_RENDERING) >> 8,
+                                           COD_MAJOR_AUDIO, COD_MAJOR_AUDIO_MINOR_HEARING_AID));
 }
 
 }  // namespace

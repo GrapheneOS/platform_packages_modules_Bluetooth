@@ -148,8 +148,106 @@ TEST_F(HandlerTest, regression_489590494) {
   delete other_handler;
 }
 
+class DummyClass {
+public:
+  void VoidMethod(int* x) { *x = 10; }
+  int IntMethod(int x) { return x + 5; }
+};
+
+TEST_F(HandlerTest, call_synchronously_void) {
+  int x = 0;
+  bool success = handler_->CallSynchronously([&x]() { x = 42; });
+  EXPECT_TRUE(success);
+  EXPECT_EQ(x, 42);
+}
+
+TEST_F(HandlerTest, call_synchronously_non_void) {
+  int result = 0;
+  bool success = handler_->CallSynchronously(&result, []() { return 100; });
+  EXPECT_TRUE(success);
+  EXPECT_EQ(result, 100);
+}
+
+TEST_F(HandlerTest, call_on_synchronously_void) {
+  DummyClass dummy;
+  int x = 0;
+  bool success = handler_->CallOnSynchronously(&dummy, &DummyClass::VoidMethod, &x);
+  EXPECT_TRUE(success);
+  EXPECT_EQ(x, 10);
+}
+
+TEST_F(HandlerTest, call_on_synchronously_non_void) {
+  DummyClass dummy;
+  int result = 0;
+  bool success = handler_->CallOnSynchronously(&result, &dummy, &DummyClass::IntMethod, 10);
+  EXPECT_TRUE(success);
+  EXPECT_EQ(result, 15);
+}
+
+TEST_F(HandlerTest, circular_blocking_deadlock_detection) {
+  Thread* thread2 = new Thread("test_thread_2", Thread::Priority::NORMAL);
+  Handler* handler2 = new Handler(thread2);
+
+  std::promise<void> t1_started;
+  auto t1_future = t1_started.get_future();
+
+  std::promise<bool> t2_call_status;
+  auto t2_future = t2_call_status.get_future();
+
+  handler_->Post(common::BindOnce(
+          [](Handler* h1, Handler* h2, std::promise<void>* t1_started,
+             std::promise<bool>* t2_call_status) {
+            t1_started->set_value();
+            bool success = h2->CallSynchronously([h1, t2_call_status]() {
+              bool val = h1->CallSynchronously([]() {
+                // This should not run
+              });
+              t2_call_status->set_value(val);
+            });
+            EXPECT_TRUE(success);
+          },
+          common::Unretained(handler_), common::Unretained(handler2),
+          common::Unretained(&t1_started), common::Unretained(&t2_call_status)));
+
+  t1_future.wait();
+  t2_future.wait();
+  EXPECT_FALSE(t2_future.get());
+
+  handler2->ClearAndWaitUntilStopped();
+  delete handler2;
+  delete thread2;
+}
+
 // For Death tests, all the threading needs to be done in the ASSERT_DEATH call
 class HandlerDeathTest : public ::testing::Test {};
+
+TEST_F(HandlerDeathTest, call_synchronously_timeout_crash) {
+  ASSERT_DEATH(
+          {
+            Thread* thread = new Thread("test_thread", Thread::Priority::NORMAL);
+            Handler* handler = new Handler(thread);
+
+            std::promise<void> thread_blocked;
+            auto blocked_future = thread_blocked.get_future();
+            std::promise<void> terminate_promise;
+
+            handler->Post(common::BindOnce(
+                    [](std::promise<void> thread_blocked,
+                       std::shared_ptr<std::promise<void>> terminate_promise) {
+                      thread_blocked.set_value();
+                      terminate_promise->get_future().wait();
+                    },
+                    std::move(thread_blocked),
+                    std::make_shared<std::promise<void>>(std::move(terminate_promise))));
+
+            blocked_future.wait();
+
+            handler->CallSynchronously([]() {
+              // This will not run due to target thread being blocked
+            });
+          },
+          "assert failed: Thread: test_thread, is not idle after waiting for: 2000 ms");
+}
 
 TEST_F(HandlerDeathTest, clear_after_handler_cleared) {
   Thread* thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
