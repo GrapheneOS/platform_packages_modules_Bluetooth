@@ -75,11 +75,11 @@ public:
 class MockAvrcpInterface : public AvrcpInterface {
 public:
   MOCK_METHOD0(GetAvrcpVersion, uint16_t(void));
-  MOCK_METHOD8(AddRecord, AvctResult(uint16_t, const char*, const char*, uint16_t, uint32_t, bool,
-                                     uint16_t, uint16_t));
-  MOCK_METHOD1(RemoveRecord, AvctResult(uint32_t));
+  MOCK_METHOD8(AddRecord, tSDP_STATUS(uint16_t, const char*, const char*, uint16_t, uint32_t, bool,
+                                      uint16_t, uint16_t));
+  MOCK_METHOD1(RemoveRecord, tSDP_STATUS(uint32_t));
   MOCK_METHOD4(FindService,
-               AvctResult(uint16_t, const RawAddress&, tAVRC_SDP_DB_PARAMS*, tAVRC_FIND_CBACK));
+               tSDP_STATUS(uint16_t, const RawAddress&, tAVRC_SDP_DB_PARAMS*, tAVRC_FIND_CBACK));
   MOCK_METHOD3(Open, AvctResult(uint8_t*, tAVRC_CONN_CB*, const RawAddress&));
   MOCK_METHOD2(OpenBrowse, AvctResult(uint8_t, tAVCT_ROLE));
   MOCK_METHOD1(GetPeerMtu, uint16_t(uint8_t));

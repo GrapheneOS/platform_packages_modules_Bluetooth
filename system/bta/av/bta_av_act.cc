@@ -388,7 +388,7 @@ uint8_t bta_av_rc_create(tBTA_AV_CB* p_cb, tAVCT_ROLE role, uint8_t shdl, uint8_
   ccb.ctrl_cback = base::Bind(bta_av_rc_ctrl_cback);
   ccb.msg_cback = base::Bind(bta_av_rc_msg_cback);
 
-  if (AVRC_Open(&rc_handle, &ccb, bda) != AVRC_SUCCESS) {
+  if (AVRC_Open(&rc_handle, &ccb, bda) != AvctResult::kSuccess) {
     DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(bda, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);
     return BTA_AV_RC_HANDLE_NONE;
   }
@@ -2644,7 +2644,7 @@ void bta_av_rc_disc(uint8_t disc) {
 
     /* searching for UUID_SERVCLASS_AV_REMOTE_CONTROL gets both TG and CT */
     if (AVRC_FindService(UUID_SERVCLASS_AV_REMOTE_CONTROL, peer_addr, &db_params,
-                         base::Bind(bta_av_avrc_sdp_cback)) == AVRC_SUCCESS) {
+                         base::Bind(bta_av_avrc_sdp_cback)) == tSDP_STATUS::SDP_SUCCESS) {
       p_cb->disc = disc;
       log::debug("disc 0x{:x}", p_cb->disc);
     }

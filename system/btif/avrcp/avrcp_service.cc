@@ -100,18 +100,18 @@ public:
 
   uint16_t GetAvrcpVersion() { return AVRC_GetProfileVersion(); }
 
-  AvctResult AddRecord(uint16_t service_uuid, const char* p_service_name,
-                       const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
-                       bool browse_supported, uint16_t profile_version,
-                       uint16_t cover_art_psm) override {
+  tSDP_STATUS AddRecord(uint16_t service_uuid, const char* p_service_name,
+                        const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
+                        bool browse_supported, uint16_t profile_version,
+                        uint16_t cover_art_psm) override {
     return AVRC_AddRecord(service_uuid, p_service_name, p_provider_name, categories, sdp_handle,
                           browse_supported, profile_version, cover_art_psm);
   }
 
-  AvctResult RemoveRecord(uint32_t sdp_handle) override { return AVRC_RemoveRecord(sdp_handle); }
+  tSDP_STATUS RemoveRecord(uint32_t sdp_handle) override { return AVRC_RemoveRecord(sdp_handle); }
 
-  AvctResult FindService(uint16_t service_uuid, const RawAddress& bd_addr,
-                         tAVRC_SDP_DB_PARAMS* p_db, tAVRC_FIND_CBACK p_cback) override {
+  tSDP_STATUS FindService(uint16_t service_uuid, const RawAddress& bd_addr,
+                          tAVRC_SDP_DB_PARAMS* p_db, tAVRC_FIND_CBACK p_cback) override {
     return AVRC_FindService(service_uuid, bd_addr, p_db, p_cback);
   }
 

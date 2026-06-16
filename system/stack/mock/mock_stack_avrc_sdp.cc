@@ -52,25 +52,26 @@ namespace test {
 namespace mock {
 namespace stack_avrc_sdp {
 
-AvctResult AVRC_AddRecord::return_value = AvctResult::kSuccess;
-AvctResult AVRC_FindService::return_value = AvctResult::kSuccess;
-AvctResult AVRC_RemoveRecord::return_value = AvctResult::kSuccess;
+tSDP_STATUS AVRC_AddRecord::return_value = tSDP_STATUS::SDP_SUCCESS;
+tSDP_STATUS AVRC_FindService::return_value = tSDP_STATUS::SDP_SUCCESS;
+tSDP_STATUS AVRC_RemoveRecord::return_value = tSDP_STATUS::SDP_SUCCESS;
 
 }  // namespace stack_avrc_sdp
 }  // namespace mock
 }  // namespace test
 
 // Mocked functions, if any
-AvctResult AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
-                          const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
-                          bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm) {
+tSDP_STATUS AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
+                           const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
+                           bool browse_supported, uint16_t profile_version,
+                           uint16_t cover_art_psm) {
   inc_func_call_count(__func__);
   return test::mock::stack_avrc_sdp::AVRC_AddRecord(service_uuid, p_service_name, p_provider_name,
                                                     categories, sdp_handle, browse_supported,
                                                     profile_version, cover_art_psm);
 }
-AvctResult AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
-                            tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& find_cback) {
+tSDP_STATUS AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
+                             tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& find_cback) {
   inc_func_call_count(__func__);
   return test::mock::stack_avrc_sdp::AVRC_FindService(service_uuid, bd_addr, p_db, find_cback);
 }
@@ -78,7 +79,7 @@ void AVRC_Init(void) {
   inc_func_call_count(__func__);
   test::mock::stack_avrc_sdp::AVRC_Init();
 }
-AvctResult AVRC_RemoveRecord(uint32_t sdp_handle) {
+tSDP_STATUS AVRC_RemoveRecord(uint32_t sdp_handle) {
   inc_func_call_count(__func__);
   return test::mock::stack_avrc_sdp::AVRC_RemoveRecord(sdp_handle);
 }

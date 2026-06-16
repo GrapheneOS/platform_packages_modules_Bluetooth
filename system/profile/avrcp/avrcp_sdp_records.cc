@@ -28,9 +28,9 @@ using namespace bluetooth::legacy::stack::sdp;
 
 namespace bluetooth::avrcp {
 
-AvctResult AvrcSdpRecordHelper::AddRecord(const AvrcpSdpRecord& sdp_record_reference,
-                                          uint16_t& request_id, const bool add_sys_uid) {
-  AvctResult result = AVRC_FAIL;
+tSDP_STATUS AvrcSdpRecordHelper::AddRecord(const AvrcpSdpRecord& sdp_record_reference,
+                                           uint16_t& request_id, const bool add_sys_uid) {
+  tSDP_STATUS result = tSDP_STATUS::SDP_GENERIC_ERROR;
   if (!sdp_record_request_map_.contains(request_id)) {
     request_id = ++request_id_counter_;
     log::debug("Generated request id: {}", request_id);
@@ -60,7 +60,7 @@ AvctResult AvrcSdpRecordHelper::AddRecord(const AvrcpSdpRecord& sdp_record_refer
   return result;
 }
 
-AvctResult AvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
+tSDP_STATUS AvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
   log::debug("Categories set to 0x{:x}", new_categories);
   uint8_t temp[sizeof(uint16_t)], *p;
   p = temp;
@@ -68,14 +68,14 @@ AvctResult AvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
   return get_legacy_stack_sdp_api()->SDP_AddAttribute(sdp_record_handle_,
                                                       ATTR_ID_SUPPORTED_FEATURES, UINT_DESC_TYPE,
                                                       sizeof(temp), (uint8_t*)temp)
-                 ? AVRC_SUCCESS
-                 : AVRC_FAIL;
+                 ? tSDP_STATUS::SDP_SUCCESS
+                 : tSDP_STATUS::SDP_GENERIC_ERROR;
 }
 
-AvctResult AvrcSdpRecordHelper::RemoveRecord(const uint16_t request_id) {
+tSDP_STATUS AvrcSdpRecordHelper::RemoveRecord(const uint16_t request_id) {
   if (!sdp_record_request_map_.contains(request_id)) {
     log::warn("Trying to remove request id: {} that doesn't exist", request_id);
-    return AVRC_FAIL;
+    return tSDP_STATUS::SDP_GENERIC_ERROR;
   }
   const auto& sdp_record_request_pair = sdp_record_request_map_.find(request_id);
   const auto service_uuid = sdp_record_request_pair->second.service_uuid;
@@ -93,8 +93,8 @@ AvctResult AvrcSdpRecordHelper::RemoveRecord(const uint16_t request_id) {
       return get_legacy_stack_sdp_api()->SDP_AddAttribute(
                      sdp_record_handle_, ATTR_ID_SUPPORTED_FEATURES, UINT_DESC_TYPE, sizeof(temp),
                      (uint8_t*)temp)
-                     ? AVRC_SUCCESS
-                     : AVRC_FAIL;
+                     ? tSDP_STATUS::SDP_SUCCESS
+                     : tSDP_STATUS::SDP_GENERIC_ERROR;
     } else {
       log::info("Removing the record for service uuid 0x{:x}", service_uuid);
       bta_sys_remove_uuid(service_uuid);
@@ -104,7 +104,7 @@ AvctResult AvrcSdpRecordHelper::RemoveRecord(const uint16_t request_id) {
     }
   }
   // Nothing to remove.
-  return AVRC_SUCCESS;
+  return tSDP_STATUS::SDP_SUCCESS;
 }
 
 bool AvrcSdpRecordHelper::MergeSdpRecords(AvrcpSdpRecord& merged_sdp_record_reference) {
@@ -131,7 +131,7 @@ bool AvrcSdpRecordHelper::MergeSdpRecords(AvrcpSdpRecord& merged_sdp_record_refe
   }
   return true;
 }
-AvctResult TargetAvrcSdpRecordHelper::EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) {
+tSDP_STATUS TargetAvrcSdpRecordHelper::EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) {
   log::debug("Adding cover art support for request id {}", request_id);
   AVRC_RemoveRecord(sdp_record_handle_);
   sdp_record_handle_ = RECORD_NOT_ASSIGNED;
@@ -141,10 +141,10 @@ AvctResult TargetAvrcSdpRecordHelper::EnableCoverArt(uint16_t cover_art_psm, uin
     sdp_record_reference.AddToExistingCategories(AVRC_SUPF_TG_PLAYER_COVER_ART);
     return AddRecord(sdp_record_reference, request_id, false);
   }
-  return AVRC_FAIL;
+  return tSDP_STATUS::SDP_GENERIC_ERROR;
 }
 
-AvctResult TargetAvrcSdpRecordHelper::DisableCoverArt(uint16_t request_id) {
+tSDP_STATUS TargetAvrcSdpRecordHelper::DisableCoverArt(uint16_t request_id) {
   log::debug("Disabling cover art support for request id {}", request_id);
   AVRC_RemoveRecord(sdp_record_handle_);
   sdp_record_handle_ = RECORD_NOT_ASSIGNED;
@@ -154,11 +154,11 @@ AvctResult TargetAvrcSdpRecordHelper::DisableCoverArt(uint16_t request_id) {
     sdp_record_reference.RemoveCategory(AVRC_SUPF_TG_PLAYER_COVER_ART);
     return AddRecord(sdp_record_reference, request_id, false);
   }
-  return AVRC_FAIL;
+  return tSDP_STATUS::SDP_GENERIC_ERROR;
 }
 
-AvctResult ControlAvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
-  bool result = AvrcSdpRecordHelper::UpdateRecord(new_categories) == AvctResult::kSuccess;
+tSDP_STATUS ControlAvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
+  bool result = AvrcSdpRecordHelper::UpdateRecord(new_categories) == tSDP_STATUS::SDP_SUCCESS;
   AvrcpSdpRecord merged_sdp_records;
   const bool is_request_available = MergeSdpRecords(merged_sdp_records);
   if (is_request_available) {
@@ -176,20 +176,20 @@ AvctResult ControlAvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categorie
             sdp_record_handle_, merged_sdp_records.service_uuid,
             merged_sdp_records.profile_version);
   }
-  return result ? AVRC_SUCCESS : AVRC_FAIL;
+  return result ? tSDP_STATUS::SDP_SUCCESS : tSDP_STATUS::SDP_GENERIC_ERROR;
 }
 
-AvctResult ControlAvrcSdpRecordHelper::EnableCoverArt(uint16_t /*cover_art_psm*/,
-                                                      const uint16_t /*request_id*/) {
+tSDP_STATUS ControlAvrcSdpRecordHelper::EnableCoverArt(uint16_t /*cover_art_psm*/,
+                                                       const uint16_t /*request_id*/) {
   log::warn("Enabling cover art support dynamically is not supported for service UUID {:x}",
             UUID_SERVCLASS_AV_REM_CTRL_CONTROL);
-  return AVRC_FAIL;
+  return tSDP_STATUS::SDP_GENERIC_ERROR;
 }
 
-AvctResult ControlAvrcSdpRecordHelper::DisableCoverArt(const uint16_t /*request_id*/) {
+tSDP_STATUS ControlAvrcSdpRecordHelper::DisableCoverArt(const uint16_t /*request_id*/) {
   log::warn("Disabling cover art support dynamically is not supported for service UUID {:x}",
             UUID_SERVCLASS_AV_REM_CTRL_CONTROL);
-  return AVRC_FAIL;
+  return tSDP_STATUS::SDP_GENERIC_ERROR;
 }
 
 }  // namespace bluetooth::avrcp

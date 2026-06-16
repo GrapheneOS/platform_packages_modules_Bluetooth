@@ -104,8 +104,8 @@ static BT_HDR* avrc_vendor_msg(tAVRC_MSG_VENDOR* p_msg) {
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
@@ -135,8 +135,8 @@ AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
