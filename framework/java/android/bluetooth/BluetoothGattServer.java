@@ -97,7 +97,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
 
     private class GattServerCallback extends IBluetoothGattServerCallback.Stub {
         /** Application interface registered - app is ready to go */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onServerRegistered(int status) {
@@ -114,7 +113,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** Service has been added */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onServiceAdded(int status, BluetoothGattService service) {
@@ -154,7 +152,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** Remote client characteristic read request. */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onCharacteristicReadRequest(
@@ -173,7 +170,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** Remote client descriptor read request. */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onDescriptorReadRequest(
@@ -191,7 +187,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** Remote client characteristic write request. */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onCharacteristicWriteRequest(
@@ -225,7 +220,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** Remote client descriptor write request. */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onDescriptorWriteRequest(
@@ -253,7 +247,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** Execute pending writes. */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onExecuteWrite(BluetoothDevice device, int transId, boolean execWrite) {
@@ -268,7 +261,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** A notification/indication has been sent. */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onNotificationSent(BluetoothDevice device, int status) {
@@ -281,7 +273,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** The MTU for a connection has changed */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onMtuChanged(BluetoothDevice device, int mtu) {
@@ -292,10 +283,9 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** Callback indicating whether GATT characteristics offload has been added. */
-        @Hide
         @RequiresNoPermission
         @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
-        /* package */ void onCharacteristicsOffloaded(
+        void onCharacteristicsOffloaded(
                 BluetoothDevice device, GattOffloadSession session, int status) {
             Log.d(
                     TAG,
@@ -308,7 +298,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
 
         /** Callback indicating whether GATT characteristics offload has been removed. */
-        @Hide
         @Override
         @RequiresNoPermission
         @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
@@ -328,8 +317,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
     private final ILeConnectionCallback mLeConnectionCallback = new LeConnectionCallback();
 
     private class LeConnectionCallback extends ILeConnectionCallback.Stub {
-        /** Server connection state changed */
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onConnectionState(int status, boolean connected, BluetoothDevice device) {
@@ -348,7 +335,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
                                     connected ? STATE_CONNECTED : STATE_DISCONNECTED));
         }
 
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onPhyUpdate(BluetoothDevice device, int txPhy, int rxPhy, int status) {
@@ -363,7 +349,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
             executeCallback(cb -> cb.onPhyUpdate(device, txPhy, rxPhy, status));
         }
 
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onPhyRead(BluetoothDevice device, int txPhy, int rxPhy, int status) {
@@ -378,7 +363,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
             executeCallback(cb -> cb.onPhyRead(device, txPhy, rxPhy, status));
         }
 
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onConnectionUpdated(
@@ -396,7 +380,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
                     cb -> cb.onConnectionUpdated(device, interval, latency, timeout, status));
         }
 
-        @Hide
         @Override
         @RequiresNoPermission // Callback to app
         public void onSubrateChange(BluetoothDevice device, int subrateMode, int status) {
@@ -410,7 +393,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
             executeCallback(cb -> cb.onSubrateChange(device, subrateMode, status));
         }
 
-        @Hide
         @Override
         @RequiresNoPermission
         public void onReadRemoteRssi(BluetoothDevice device, int rssi, int status) {
@@ -418,9 +400,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
         }
     }
 
-    /** Create a BluetoothGattServer proxy object. */
-    /* package */ BluetoothGattServer(
-            IBluetoothGatt iGatt, int transport, BluetoothAdapter adapter) {
+    BluetoothGattServer(IBluetoothGatt iGatt, int transport, BluetoothAdapter adapter) {
         mService = iGatt;
         mAdapter = adapter;
         mAttributionSource = adapter.getAttributionSource();
@@ -437,8 +417,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
     }
 
     /** Returns a characteristic with given handle. */
-    @Hide
-    /*package*/ BluetoothGattCharacteristic getCharacteristicByHandle(int handle) {
+    private BluetoothGattCharacteristic getCharacteristicByHandle(int handle) {
         for (BluetoothGattService svc : mServices) {
             for (BluetoothGattCharacteristic charac : svc.getCharacteristics()) {
                 if (charac.getInstanceId() == handle) {
@@ -450,8 +429,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
     }
 
     /** Returns a descriptor with given handle. */
-    @Hide
-    /*package*/ BluetoothGattDescriptor getDescriptorByHandle(int handle) {
+    private BluetoothGattDescriptor getDescriptorByHandle(int handle) {
         for (BluetoothGattService svc : mServices) {
             for (BluetoothGattCharacteristic charac : svc.getCharacteristics()) {
                 for (BluetoothGattDescriptor desc : charac.getDescriptors()) {
@@ -507,7 +485,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
-    /*package*/ boolean registerCallback(BluetoothGattServerCallback callback) {
+    boolean registerCallback(BluetoothGattServerCallback callback) {
         return registerCallback(callback, false);
     }
 
@@ -522,13 +500,11 @@ public final class BluetoothGattServer implements BluetoothProfile {
      * @return true, the callback will be called to notify success or failure, false on immediate
      *     error
      */
-    @Hide
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     @SuppressWarnings("WaitNotInLoop") // TODO(b/314811467)
-    /*package*/ boolean registerCallback(
-            BluetoothGattServerCallback callback, boolean eattSupport) {
+    boolean registerCallback(BluetoothGattServerCallback callback, boolean eattSupport) {
         Log.d(TAG, "registerCallback()");
         if (mService == null) {
             Log.e(TAG, "GATT service not available");
@@ -588,8 +564,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
     }
 
     /** Returns a service by UUID, instance and type. */
-    @Hide
-    /*package*/ BluetoothGattService getService(UUID uuid, int instanceId, int type) {
+    BluetoothGattService getService(UUID uuid, int instanceId, int type) {
         for (BluetoothGattService svc : mServices) {
             if (svc.getType() == type
                     && svc.getInstanceId() == instanceId
