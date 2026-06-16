@@ -359,8 +359,7 @@ class HeadsetStateMachine extends StateMachine {
             intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, fromState);
             intent.putExtra(BluetoothProfile.EXTRA_STATE, toState);
             intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
-            if (Flags.a2dpDisconnectReasonApi()
-                    && toState == BluetoothProfile.STATE_DISCONNECTED
+            if (toState == BluetoothProfile.STATE_DISCONNECTED
                     && fromState == BluetoothProfile.STATE_CONNECTING) {
                 intent.putExtra(BluetoothHeadset.EXTRA_DISCONNECTED_REASON, mReason);
             }

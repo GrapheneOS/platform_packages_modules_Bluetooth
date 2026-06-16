@@ -413,27 +413,21 @@ public final class BluetoothStatusCodes {
     @Hide @SystemApi public static final int ERROR_DISTANCE_MEASUREMENT_INTERNAL = 1301;
 
     /** Profile service not found with SDP discovery. */
-    @FlaggedApi(Flags.FLAG_A2DP_DISCONNECT_REASON_API)
     public static final int ERROR_SDP_DISCOVERY_FAILED = 1400;
 
     /** Profile stream connection failed. */
-    @FlaggedApi(Flags.FLAG_A2DP_DISCONNECT_REASON_API)
     public static final int ERROR_STREAM_CONNECTION_FAILED = 1401;
 
     /** Profile connection failed due to role management related issues. */
-    @FlaggedApi(Flags.FLAG_A2DP_DISCONNECT_REASON_API)
     public static final int ERROR_ROLE_SWITCH_FAILED = 1402;
 
     /** AVDTP discovery failed to find available SEPs on the peer device. */
-    @FlaggedApi(Flags.FLAG_A2DP_DISCONNECT_REASON_API)
     public static final int ERROR_AVDTP_DISCOVERY_FAILED = 1403;
 
     /** Profile connection failed from insufficient resources, local or remote. */
-    @FlaggedApi(Flags.FLAG_A2DP_DISCONNECT_REASON_API)
     public static final int ERROR_INSUFFICIENT_RESOURCES = 1404;
 
     /** Rfcomm connection failed. */
-    @FlaggedApi(Flags.FLAG_A2DP_DISCONNECT_REASON_API)
     public static final int ERROR_RFCOMM_CONNECTION_FAILED = 1405;
 
     /**
