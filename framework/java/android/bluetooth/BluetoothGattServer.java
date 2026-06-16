@@ -46,6 +46,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Public API for the Bluetooth GATT Profile server role.
@@ -81,6 +82,18 @@ public final class BluetoothGattServer implements BluetoothProfile {
      */
     private final IBluetoothGattServerCallback mBluetoothGattServerCallback =
             new GattServerCallback();
+
+    private void executeCallback(Consumer<BluetoothGattServerCallback> consumer) {
+        executeFromBinder(
+                () -> {
+                    final BluetoothGattServerCallback callback = mCallback;
+                    if (callback == null) {
+                        Log.v(TAG, "executeCallback(): mCallback is null");
+                        return;
+                    }
+                    consumer.accept(callback);
+                });
+    }
 
     private class GattServerCallback extends IBluetoothGattServerCallback.Stub {
         /** Application interface registered - app is ready to go */
@@ -137,7 +150,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
 
             mServices.add(tmp);
 
-            executeFromBinder(() -> mCallback.onServiceAdded((int) status, tmp));
+            executeCallback(cb -> cb.onServiceAdded((int) status, tmp));
         }
 
         /** Remote client characteristic read request. */
@@ -155,10 +168,8 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(
-                    () ->
-                            mCallback.onCharacteristicReadRequest(
-                                    device, transId, offset, characteristic));
+            executeCallback(
+                    cb -> cb.onCharacteristicReadRequest(device, transId, offset, characteristic));
         }
 
         /** Remote client descriptor read request. */
@@ -176,8 +187,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(
-                    () -> mCallback.onDescriptorReadRequest(device, transId, offset, descriptor));
+            executeCallback(cb -> cb.onDescriptorReadRequest(device, transId, offset, descriptor));
         }
 
         /** Remote client characteristic write request. */
@@ -202,9 +212,9 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(
-                    () ->
-                            mCallback.onCharacteristicWriteRequest(
+            executeCallback(
+                    cb ->
+                            cb.onCharacteristicWriteRequest(
                                     device,
                                     transId,
                                     characteristic,
@@ -236,9 +246,9 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(
-                    () ->
-                            mCallback.onDescriptorWriteRequest(
+            executeCallback(
+                    cb ->
+                            cb.onDescriptorWriteRequest(
                                     device, transId, descriptor, isPrep, needRsp, offset, value));
         }
 
@@ -254,7 +264,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + ("execWrite=" + execWrite));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(() -> mCallback.onExecuteWrite(device, transId, execWrite));
+            executeCallback(cb -> cb.onExecuteWrite(device, transId, execWrite));
         }
 
         /** A notification/indication has been sent. */
@@ -267,7 +277,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(() -> mCallback.onNotificationSent(device, status));
+            executeCallback(cb -> cb.onNotificationSent(device, status));
         }
 
         /** The MTU for a connection has changed */
@@ -278,7 +288,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
             Log.d(TAG, "onMtuChanged(): device=" + device + ", mtu=" + mtu);
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(() -> mCallback.onMtuChanged(device, mtu));
+            executeCallback(cb -> cb.onMtuChanged(device, mtu));
         }
 
         /** Callback indicating whether GATT characteristics offload has been added. */
@@ -294,7 +304,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(() -> mCallback.onCharacteristicsOffloaded(device, session, status));
+            executeCallback(cb -> cb.onCharacteristicsOffloaded(device, session, status));
         }
 
         /** Callback indicating whether GATT characteristics offload has been removed. */
@@ -311,8 +321,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(
-                    () -> mCallback.onCharacteristicsUnoffloaded(device, sessionId, status));
+            executeCallback(cb -> cb.onCharacteristicsUnoffloaded(device, sessionId, status));
         }
     }
 
@@ -331,9 +340,9 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", device=" + device));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(
-                    () ->
-                            mCallback.onConnectionStateChange(
+            executeCallback(
+                    cb ->
+                            cb.onConnectionStateChange(
                                     device,
                                     status,
                                     connected ? STATE_CONNECTED : STATE_DISCONNECTED));
@@ -351,7 +360,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(() -> mCallback.onPhyUpdate(device, txPhy, rxPhy, status));
+            executeCallback(cb -> cb.onPhyUpdate(device, txPhy, rxPhy, status));
         }
 
         @Hide
@@ -366,7 +375,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(() -> mCallback.onPhyRead(device, txPhy, rxPhy, status));
+            executeCallback(cb -> cb.onPhyRead(device, txPhy, rxPhy, status));
         }
 
         @Hide
@@ -383,10 +392,8 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (" status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(
-                    () ->
-                            mCallback.onConnectionUpdated(
-                                    device, interval, latency, timeout, status));
+            executeCallback(
+                    cb -> cb.onConnectionUpdated(device, interval, latency, timeout, status));
         }
 
         @Hide
@@ -400,7 +407,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
                             + (", status=" + status));
 
             Attributable.setAttributionSource(device, mAttributionSource);
-            executeFromBinder(() -> mCallback.onSubrateChange(device, subrateMode, status));
+            executeCallback(cb -> cb.onSubrateChange(device, subrateMode, status));
         }
 
         @Hide
@@ -572,8 +579,8 @@ public final class BluetoothGattServer implements BluetoothProfile {
         if (mService == null || !mServerRegistered) return;
 
         try {
-            mCallback = null;
             mService.unregisterServer(mBluetoothGattServerCallback, mAttributionSource);
+            mCallback = null;
             mServerRegistered = false;
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
