@@ -50,7 +50,6 @@
 
 #include "audio/asrc/asrc_resampler.h"
 #include "bta/include/bta_gatt_api.h"
-#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_gatt_queue.h"
 #include "bta/include/bta_hearing_aid_api.h"
 #include "btif/include/btif_profile_storage.h"
@@ -75,6 +74,7 @@
 #include "stack/include/btm_status.h"
 #include "stack/include/gap_api.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cap_types.h"

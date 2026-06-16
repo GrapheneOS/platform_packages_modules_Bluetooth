@@ -36,7 +36,6 @@
 #include <vector>
 
 #include "bta/hh/bta_hh_int.h"
-#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_gatt_queue.h"
 #include "bta/include/bta_hh_co.h"
 #include "bta/include/bta_le_audio_api.h"
@@ -57,6 +56,7 @@
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 #include "stack/include/hiddefs.h"
 #include "stack/include/l2cap_interface.h"

@@ -16,7 +16,7 @@
  *
  ******************************************************************************/
 
-#include "gatt/database_builder.h"
+#include "stack/gatt/database_builder.h"
 
 #include <bluetooth/types/uuid.h>
 #include <gtest/gtest.h>

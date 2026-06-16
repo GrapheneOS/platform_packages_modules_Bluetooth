@@ -64,8 +64,6 @@ static_library("bta") {
     "gatt/bta_gattc_service_discovery.cc",
     "gatt/bta_gattc_utils.cc",
     "gatt/bta_gatts.cc",
-    "gatt/database.cc",
-    "gatt/database_builder.cc",
     "gmap/gmap_client.cc",
     "gmap/gmap_server.cc",
     "groups/groups.cc",
@@ -242,32 +240,4 @@ install_config("install_audio_set_scenarios_test_json") {
 install_config("install_audio_set_configurations_json") {
   sources = [ "le_audio/audio_set_configurations.json" ]
   install_path = "/etc/bluetooth/le_audio/"
-}
-
-if (use.test) {
-  executable("net_test_bta") {
-    sources = [
-      "gatt/database_builder.cc",
-      "test/gatt/database_builder_sample_device_test.cc",
-      "test/gatt/database_builder_test.cc",
-      "test/gatt/database_test.cc",
-    ]
-
-    include_dirs = [
-      "include",
-      "//bt/system/",
-      "//bt/system/bta",
-      "//bt/system/stack/btm",
-    ]
-
-    deps = [
-      "//bt/system/bta",
-      "//bt/system/types",
-    ]
-
-    configs += [
-      "//bt/system:external_gmock_main",
-      "//bt/system:target_defaults",
-    ]
-  }
 }

@@ -36,13 +36,13 @@
 #include <unordered_set>
 #include <variant>
 
-#include "bta/gatt/database_builder.h"
 #include "bta/include/bta_gatt_api.h"
-#include "bta/include/bta_gatt_database.h"
 #include "bta/sys/bta_sys.h"
 #include "internal_include/bt_target.h"
+#include "stack/gatt/database_builder.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 
 /*****************************************************************************
  *  Constants and data types

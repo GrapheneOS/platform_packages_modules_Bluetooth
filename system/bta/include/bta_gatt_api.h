@@ -34,10 +34,10 @@
 #include <string>
 #include <vector>
 
-#include "bta/include/bta_gatt_database.h"
 #include "hardware/bt_gatt_types.h"
 #include "macros.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/stack_app.h"
 
 #ifndef BTA_GATT_DEBUG

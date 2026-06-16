@@ -24,11 +24,11 @@
 #include <cstdint>
 
 #include "bta/hh/bta_hh_int.h"
-#include "bta/include/bta_gatt_database.h"
 #include "bta_hh_api.h"
 #include "btif/include/btif_storage.h"
 #include "hardware/bluetooth.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 
 using bluetooth::Uuid;

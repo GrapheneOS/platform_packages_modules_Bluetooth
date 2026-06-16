@@ -16,7 +16,7 @@
  *
  ******************************************************************************/
 
-#include "bta/gatt/database_builder.h"
+#include "stack/gatt/database_builder.h"
 
 #include <bluetooth/log.h>
 #include <bluetooth/types/uuid.h>
@@ -28,9 +28,9 @@
 #include <utility>
 #include <vector>
 
-#include "bta/include/bta_gatt_database.h"
 #include "internal_include/bt_target.h"
 #include "internal_include/bt_trace.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 
 using bluetooth::Uuid;

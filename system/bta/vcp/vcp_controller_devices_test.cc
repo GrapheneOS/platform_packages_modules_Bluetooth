@@ -29,7 +29,7 @@
 
 #include "bta/mock/bta_gatt_api_mock.h"
 #include "bta/test/common/bta_gatt_queue_mock.h"
-#include "gatt/database_builder.h"
+#include "stack/gatt/database_builder.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/mock/mock_stack_btm_interface.h"
 #include "stack/mock/mock_stack_security_client_interface.h"

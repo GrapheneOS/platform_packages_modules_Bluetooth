@@ -22,7 +22,7 @@
 #include <iterator>
 #include <utility>
 
-#include "gatt/database_builder.h"
+#include "stack/gatt/database_builder.h"
 
 using bluetooth::Uuid;
 

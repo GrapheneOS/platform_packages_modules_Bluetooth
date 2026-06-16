@@ -23,8 +23,8 @@
 
 #include "bta/include/bta_gatt_api.h"
 #include "bta/mock/bta_gatt_api_mock.h"
-#include "gatt/database_builder.h"
 #include "otp/otp_types.h"
+#include "stack/gatt/database_builder.h"
 #include "stack/mock/mock_stack_gap_conn_interface.h"
 #include "test/common/bta_gatt_queue_mock.h"
 #include "test/common/mock_functions.h"

@@ -39,7 +39,6 @@
 
 #include "base/functional/callback.h"
 #include "bta/include/bta_gatt_api.h"
-#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_gatt_queue.h"
 #include "bta/include/bta_vcp_controller_api.h"
 #include "bta/le_audio/le_audio_types.h"
@@ -54,6 +53,7 @@
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "vcp/vcp_controller_types.h"
 
 using bluetooth::groups::DeviceGroups;

@@ -16,8 +16,6 @@
  *
  ******************************************************************************/
 
-#include "bta/include/bta_gatt_database.h"
-
 #include <bluetooth/log.h>
 #include <bluetooth/types/uuid.h>
 
@@ -28,6 +26,7 @@
 #include "crypto_toolbox/crypto_toolbox.h"
 #include "internal_include/bt_trace.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 
 using bluetooth::Uuid;
@@ -312,4 +311,59 @@ Octet16 Database::Hash() const {
   std::reverse(serialized.begin(), serialized.end());
   return crypto_toolbox::aes_cmac(Octet16{0}, serialized.data(), serialized.size());
 }
+
+void StoredAttribute::SerializeStoredAttribute(const StoredAttribute& attr,
+                                               std::vector<uint8_t>& bytes) {
+  size_t original_size = bytes.size();
+  // handle
+  bytes.push_back(attr.handle & 0xff);
+  bytes.push_back(attr.handle >> 8);
+  auto uuid = attr.type.To128BitBE();
+  bytes.insert(bytes.cend(), uuid.cbegin(), uuid.cend());
+
+  if (attr.type.Is16Bit()) {
+    switch (attr.type.As16Bit()) {
+      /* primary or secondary service definition */
+      case GATT_UUID_PRI_SERVICE:
+      case GATT_UUID_SEC_SERVICE:
+        uuid = attr.value.service.uuid.To128BitBE();
+        bytes.insert(bytes.cend(), uuid.cbegin(), uuid.cend());
+        bytes.push_back(attr.value.service.end_handle & 0xff);
+        bytes.push_back(attr.value.service.end_handle >> 8);
+        break;
+      case GATT_UUID_INCLUDE_SERVICE:
+        /* included service definition */
+        bytes.push_back(attr.value.included_service.handle & 0xff);
+        bytes.push_back(attr.value.included_service.handle >> 8);
+        bytes.push_back(attr.value.included_service.end_handle & 0xff);
+        bytes.push_back(attr.value.included_service.end_handle >> 8);
+        uuid = attr.value.included_service.uuid.To128BitBE();
+        bytes.insert(bytes.cend(), uuid.cbegin(), uuid.cend());
+        break;
+      case GATT_UUID_CHAR_DECLARE:
+        /* characteristic definition */
+        bytes.push_back(attr.value.characteristic.properties);
+        bytes.push_back(0);  // Padding byte
+        bytes.push_back(attr.value.characteristic.value_handle & 0xff);
+        bytes.push_back(attr.value.characteristic.value_handle >> 8);
+        uuid = attr.value.characteristic.uuid.To128BitBE();
+        bytes.insert(bytes.cend(), uuid.cbegin(), uuid.cend());
+        break;
+      case GATT_UUID_CHAR_EXT_PROP:
+        /* for descriptor we store value only for
+         * «Characteristic Extended Properties» */
+        bytes.push_back(attr.value.characteristic_extended_properties & 0xff);
+        bytes.push_back(attr.value.characteristic_extended_properties >> 8);
+        break;
+      default:
+        // log::verbose("Unhandled type UUID 0x{:04x}", attr.type.As16Bit());
+        break;
+    }
+  }
+  // padding
+  for (size_t i = bytes.size() - original_size; i < StoredAttribute::kSizeOnDisk; i++) {
+    bytes.push_back(0);
+  }
+}
+
 }  // namespace gatt
