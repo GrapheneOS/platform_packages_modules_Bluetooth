@@ -205,6 +205,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     private boolean mInBandRing;
 
     private int mCommandedSpeakerVolume = -1;
+    private int mCommandedMicGain = -1;
 
     private String mOperatorName;
     private String mSubscriberInfo;
@@ -313,6 +314,10 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     public void onVolumeChanged(int volume) {
         sendMessage(SET_SPEAKER_VOLUME, volume);
+    }
+
+    public void onMicrophoneMuteChanged(boolean isMuted) {
+        sendMessage(SET_MIC_VOLUME, isMuted ? 0 : 15);
     }
 
     public void onBatteryLevelChanged(int level) {
@@ -857,6 +862,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             debug("Enter");
 
             mCommandedSpeakerVolume = -1;
+            mCommandedMicGain = -1;
             onConnectionStateChanged(STATE_CONNECTED);
 
             if (Flags.callAudioServer()) {
@@ -919,11 +925,16 @@ public class HeadsetClientStateMachine extends StateMachine {
                 }
                 case SEND_BIEV -> requestSendBatteryLevelChanged(message.arg1);
                 case SET_MIC_VOLUME -> {
-                    // Called only for Mute/Un-mute - Mic volume change is not allowed. Ignore
+                    int hfVol = message.arg1;
+                    if (hfVol == mCommandedMicGain) {
+                        debug("Microphone change matches most recently requested gain from AG");
+                        break;
+                    }
+                    requestSetRemoteMicrophoneVolume(hfVol);
                 }
                 case SET_SPEAKER_VOLUME -> {
                     int amVol = message.arg1;
-                    if (message.arg1 == mCommandedSpeakerVolume) {
+                    if (amVol == mCommandedSpeakerVolume) {
                         debug("volume change matches most recently requested volume from AG");
                         break;
                     }
@@ -1016,7 +1027,10 @@ public class HeadsetClientStateMachine extends StateMachine {
                                         show_volume ? AudioManager.FLAG_SHOW_UI : 0);
                             } else if (event.valueInt
                                     == HeadsetClientHalConstants.VOLUME_TYPE_MIC) {
-                                mAudioManager.setMicrophoneMute(event.valueInt2 == 0);
+                                boolean muted = (event.valueInt2 == 0);
+                                mCommandedMicGain = (muted ? 0 : 15);
+                                debug("AM mic gain set to " + mCommandedMicGain);
+                                mAudioManager.setMicrophoneMute(muted);
                             }
                         }
                         case StackEvent.EVENT_TYPE_CMD_RESULT -> {
@@ -1923,6 +1937,14 @@ public class HeadsetClientStateMachine extends StateMachine {
         mCommandedSpeakerVolume = -1;
         if (mNativeInterface.setVolume(mDevice, HeadsetClientHalConstants.VOLUME_TYPE_SPK, hfVol)) {
             addQueuedAction(SET_SPEAKER_VOLUME);
+        }
+    }
+
+    private void requestSetRemoteMicrophoneVolume(int hfVol) {
+        debug("Set remote microphone volume, volume=" + hfVol);
+        mCommandedMicGain = -1;
+        if (mNativeInterface.setVolume(mDevice, HeadsetClientHalConstants.VOLUME_TYPE_MIC, hfVol)) {
+            addQueuedAction(SET_MIC_VOLUME);
         }
     }
 

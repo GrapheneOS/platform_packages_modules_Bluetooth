@@ -118,9 +118,11 @@ public class HeadsetClientService extends ConnectableProfile {
             mStateMachineMap.clear();
         }
 
-        IntentFilter filter = new IntentFilter(AudioManager.ACTION_VOLUME_CHANGED);
-        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(AudioManager.ACTION_VOLUME_CHANGED);
+        filter.addAction(AudioManager.ACTION_MICROPHONE_MUTE_CHANGED);
         filter.addAction(Intent.ACTION_BATTERY_CHANGED);
+        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
         registerReceiver(mBroadcastReceiver, filter);
 
         // Start the BluetoothCallingConnectionService to create connection with telecom when HFP
@@ -228,6 +230,15 @@ public class HeadsetClientService extends ConnectableProfile {
                                     if (sm != null) {
                                         sm.onVolumeChanged(streamValue);
                                     }
+                                }
+                            }
+                        }
+                    } else if (action.equals(AudioManager.ACTION_MICROPHONE_MUTE_CHANGED)) {
+                        boolean isMuted = mAudioManager.isMicrophoneMute();
+                        synchronized (mStateMachineMap) {
+                            for (HeadsetClientStateMachine sm : mStateMachineMap.values()) {
+                                if (sm != null) {
+                                    sm.onMicrophoneMuteChanged(isMuted);
                                 }
                             }
                         }

@@ -33,6 +33,7 @@ import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STA
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_INCOMING;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_WAITING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.VOLUME_TYPE_MIC;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -141,6 +142,7 @@ public class HeadsetClientStateMachineTest {
         doReturn(2).when(mAudioManager).getStreamVolume(anyInt());
         doReturn(10).when(mAudioManager).getStreamMaxVolume(anyInt());
         doReturn(1).when(mAudioManager).getStreamMinVolume(anyInt());
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
         doReturn(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
                 .when(mAudioManager)
                 .requestAudioFocus(any());
@@ -501,6 +503,7 @@ public class HeadsetClientStateMachineTest {
         event.device = mDevice;
         event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
         mHeadsetClientStateMachine.onStackEvent(event); // SET_SPEAKER_VOLUME
+        mHeadsetClientStateMachine.onStackEvent(event); // SET_MIC_VOLUME
         mHeadsetClientStateMachine.onStackEvent(event); // GET_SUBSCRIBER_INFO
         mTestLooper.dispatchAll();
 
@@ -2578,6 +2581,107 @@ public class HeadsetClientStateMachineTest {
         assertConferenceables(actualCall1, Collections.emptyList());
         assertConferenceables(actualCall2, Collections.emptyList());
         assertConferenceables(actualConference, Collections.emptyList());
+    }
+
+    @Test
+    public void testConnected_withMicrophoneMuted_atVgmZeroSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
+    }
+
+    @Test
+    public void testConnected_withMicrophoneUnmuted_atVgmFifteenSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void testMicrophoneMuteChanged_toMuted_atVgmZeroSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(true);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
+    }
+
+    @Test
+    public void testMicrophoneMuteChanged_toUnmuted_atVgmFifteenSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(false);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void testRemoteMicrophoneVolumeChanged_toZero_microphoneMutedAtVgmNotSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
+        event.device = mDevice;
+        event.valueInt = VOLUME_TYPE_MIC;
+        event.valueInt2 = 0;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mAudioManager).setMicrophoneMute(true);
+
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(true);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
+    }
+
+    @Test
+    public void testRemoteMicrophoneVolumeChanged_toFifteen_microphoneUnmutedAtVgmNotSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
+        event.device = mDevice;
+        event.valueInt = VOLUME_TYPE_MIC;
+        event.valueInt2 = 15;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mAudioManager).setMicrophoneMute(false);
+
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(false);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void
+            testRemoteMicrophoneVolumeChanged_toOneThroughFourteen_microphoneUnmutedAtVgmNotSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        for (int i = 1; i <= 14; i++) {
+            StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
+            event.device = mDevice;
+            event.valueInt = VOLUME_TYPE_MIC;
+            event.valueInt2 = i;
+            mHeadsetClientStateMachine.onStackEvent(event);
+            mTestLooper.dispatchAll();
+            verify(mAudioManager, times(i)).setMicrophoneMute(false);
+        }
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
     }
 
     @Test
