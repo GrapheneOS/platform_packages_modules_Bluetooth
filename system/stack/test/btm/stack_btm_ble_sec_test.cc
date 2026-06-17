@@ -61,7 +61,7 @@ static tBTM_STATUS StaticPinCallback(const RawAddress&, const DEV_CLASS&, const 
 }
 
 static tBTM_STATUS StaticLinkKeyCallback(const RawAddress&, const BD_NAME&, const LinkKey&, uint8_t,
-                                         bool) {
+                                         std::optional<PairingVariant>) {
   return tBTM_STATUS::BTM_SUCCESS;
 }
 

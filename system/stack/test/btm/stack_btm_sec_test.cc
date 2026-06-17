@@ -532,7 +532,7 @@ static tBTM_STATUS dummy_pin_callback(const RawAddress&, const DEV_CLASS&, const
   return tBTM_STATUS::BTM_SUCCESS;
 }
 static tBTM_STATUS dummy_link_key_callback(const RawAddress&, const BD_NAME&, const LinkKey&,
-                                           uint8_t, bool) {
+                                           uint8_t, std::optional<PairingVariant>) {
   return tBTM_STATUS::BTM_SUCCESS;
 }
 static void dummy_auth_complete_callback(const RawAddress&, const BD_NAME&, tHCI_REASON) {}
@@ -649,10 +649,9 @@ TEST_F(StackBtmSecLinkKeyRequestTest, LinkKeyRequest_ReplyCancelsTimer) {
 
   // Act: Reply with link key (via notification)
   LinkKey link_key;
-  // Key type for CTKD: BTM_LTK_DERIVED_LKEY_OFFSET + BTM_LKEY_TYPE_COMBINATION ...
-  uint8_t key_type = BTM_LTK_DERIVED_LKEY_OFFSET + BTM_LKEY_TYPE_AUTH_COMB_P_256;
 
-  btm_sec_link_key_notification(bd_addr, link_key, key_type);
+  btm_sec_link_key_notification(bd_addr, link_key, BTM_LKEY_TYPE_AUTH_COMB_P_256,
+                                PairingVariant::OOB);
 
   // Assert
   ASSERT_EQ(nullptr, BtmSecurity::Get().lk_req_timer_);

@@ -608,14 +608,17 @@ struct btm_sec_l2cap_access_req_by_requirement {
 extern struct btm_sec_l2cap_access_req_by_requirement btm_sec_l2cap_access_req_by_requirement;
 
 // Name: btm_sec_link_key_notification
-// Params: const RawAddress& p_bda, const Octet16& link_key, uint8_t key_type
+// Params: const RawAddress& p_bda, const Octet16& link_key, uint8_t key_type,
+// std::optional<PairingVariant> pairing_variant
 // Return: void
 struct btm_sec_link_key_notification {
-  std::function<void(const RawAddress& p_bda, const Octet16& link_key, uint8_t key_type)> body{
-          [](const RawAddress& /* p_bda */, const Octet16& /* link_key */, uint8_t /* key_type */) {
-          }};
-  void operator()(const RawAddress& p_bda, const Octet16& link_key, uint8_t key_type) {
-    body(p_bda, link_key, key_type);
+  std::function<void(const RawAddress& p_bda, const Octet16& link_key, uint8_t key_type,
+                     std::optional<PairingVariant> pairing_variant)>
+          body{[](const RawAddress& /* p_bda */, const Octet16& /* link_key */,
+                  uint8_t /* key_type */, std::optional<PairingVariant> /* pairing_variant */) {}};
+  void operator()(const RawAddress& p_bda, const Octet16& link_key, uint8_t key_type,
+                  std::optional<PairingVariant> pairing_variant) {
+    body(p_bda, link_key, key_type, pairing_variant);
   }
 };
 extern struct btm_sec_link_key_notification btm_sec_link_key_notification;

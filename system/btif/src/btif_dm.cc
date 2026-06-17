@@ -1403,6 +1403,8 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
       log::debug("bonding initiated due to cross key pairing");
       is_crosskey = true;
       pairing_cb.pairing_type.algorithm = PairingAlgorithm::SC;
+
+      pairing_cb.pairing_type.variant = p_auth_cmpl->ctkd_pairing_variant;
     }
 
     if (!is_crosskey) {

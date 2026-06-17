@@ -146,7 +146,6 @@ inline std::string linkkey_type_text(const int linkkey_type) {
 }
 
 /* "easy" requirements for LK derived from LTK */
-#define BTM_LTK_DERIVED_LKEY_OFFSET 0x20
 #define BTM_LKEY_TYPE_IGNORE               \
   0xff /* used when event is response from \
           hci return link keys request */
