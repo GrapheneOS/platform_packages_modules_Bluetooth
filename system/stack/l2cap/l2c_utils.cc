@@ -819,7 +819,7 @@ void l2cu_send_peer_config_rej(tL2C_CCB* p_ccb, uint8_t* p_data, uint16_t data_l
 
   /* Now, put the rejected options */
   p_data_end = p_data + data_len;
-  while (p_data < p_data_end) {
+  while (p_data + L2CAP_CFG_OPTION_OVERHEAD <= p_data_end) {
     cfg_code = *p_data;
     cfg_len = *(p_data + 1);
 
@@ -831,16 +831,20 @@ void l2cu_send_peer_config_rej(tL2C_CCB* p_ccb, uint8_t* p_data, uint16_t data_l
       case L2CAP_CFG_TYPE_FCR:
       case L2CAP_CFG_TYPE_FCS:
       case L2CAP_CFG_TYPE_EXT_FLOW:
+        if (p_data_end - p_data < cfg_len + L2CAP_CFG_OPTION_OVERHEAD) {
+          p_data = p_data_end; /* force loop exit */
+          break;
+        }
         p_data += cfg_len + L2CAP_CFG_OPTION_OVERHEAD;
         break;
 
       /* unknown options; copy into rsp if not hints */
       default:
         /* sanity check option length */
-        if ((cfg_len + L2CAP_CFG_OPTION_OVERHEAD) <= data_len) {
+        if (p_data_end - p_data >= cfg_len + L2CAP_CFG_OPTION_OVERHEAD) {
           if ((cfg_code & 0x80) == 0) {
             if (buf_space >= (cfg_len + L2CAP_CFG_OPTION_OVERHEAD)) {
-              memcpy(p, p_data, cfg_len + L2CAP_CFG_OPTION_OVERHEAD);
+              std::copy_n(p_data, cfg_len + L2CAP_CFG_OPTION_OVERHEAD, p);
               p += cfg_len + L2CAP_CFG_OPTION_OVERHEAD;
               buf_space -= (cfg_len + L2CAP_CFG_OPTION_OVERHEAD);
             } else {

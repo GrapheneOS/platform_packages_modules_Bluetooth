@@ -288,6 +288,50 @@ TEST_F(StackL2capChannelTest, l2c_link_init) {
   ASSERT_EQ(kAclBufferCountClassic, l2cb.controller_xmit_window);
 }
 
+TEST_F(StackL2capChannelTest, l2cu_send_peer_config_rej_malformed) {
+  // Initialize BLE buffers to avoid hangs/loops in check_send_pkts
+  l2c_link_process_ble_num_bufs(1);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  ccb_.p_lcb = p_lcb;
+  ccb_.remote_id = 1;
+  ccb_.remote_cid = 0x40;
+
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
+          .Times(testing::AnyNumber())
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+          .Times(testing::AnyNumber())
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+
+  // Malformed L2CAP option data.
+  // 1. Exactly 1 byte remaining in buffer (Issue 1)
+  {
+    uint8_t malformed_data[] = {L2CAP_CFG_TYPE_MTU};
+    l2cu_send_peer_config_rej(&ccb_, malformed_data, sizeof(malformed_data), 10);
+  }
+
+  // 2. Known option with length field longer than remaining data (Issue 2/3)
+  {
+    uint8_t malformed_data[] = {L2CAP_CFG_TYPE_MTU, 10, 0x00, 0x00, 0x00};
+    l2cu_send_peer_config_rej(&ccb_, malformed_data, sizeof(malformed_data), 10);
+  }
+
+  // 3. Unknown options with length extending past remaining
+  {
+    uint8_t malformed_data[] = {0x76, 10, 0x01, 0x02};
+    l2cu_send_peer_config_rej(&ccb_, malformed_data, sizeof(malformed_data), 10);
+  }
+
+  l2cu_release_lcb(p_lcb);
+}
+
+
 TEST_F(StackL2capTest, L2CA_Dumpsys) {
   int sv[2];
   char buf[32];
