@@ -959,7 +959,7 @@ tSMP_STATE smp_get_state(void) { return smp_cb.state; }
  *
  ******************************************************************************/
 bool smp_sm_event(tSMP_CB* p_cb, tSMP_EVENT event, tSMP_INT_DATA* p_data) {
-  if (event > SMP_MAX_EVT) {
+  if (event == SMP_NOP_EVT || event > SMP_MAX_EVT) {
     log::error("Invalid event:{} device:{}, state: {}", smp_get_event_name(event),
                p_cb->pairing_bda, smp_get_state_name(p_cb->state));
     return false;
@@ -1046,7 +1046,7 @@ static const char* smp_get_state_name(tSMP_STATE state) {
 static const char* smp_get_event_name(tSMP_EVENT event) {
   const char* p_str = smp_event_name[SMP_MAX_EVT];
 
-  if (event <= SMP_MAX_EVT) {
+  if (event != SMP_NOP_EVT && event <= SMP_MAX_EVT) {
     p_str = smp_event_name[event - 1];
   }
   return p_str;
