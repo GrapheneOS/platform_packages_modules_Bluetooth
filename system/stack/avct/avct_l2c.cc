@@ -70,20 +70,32 @@ const tL2CAP_APPL_INFO avct_l2c_appl = {
 
 /*******************************************************************************
  *
- * Function         avct_l2c_is_passive
+ * Function         avct_l2c_is_any_passive
  *
- * Description      check is the CCB associated with the given LCB was created
- *                  as passive
+ * Description      Checks if there are any passive client connections (CCBs)
+ *                  associated with the given physical link (LCB).
  *
- * Returns          true, if the given LCB is created as AVCT_PASSIVE
+ *                  AVCTP multiplexes multiple profile connections (clients)
+ *                  over a single physical L2CAP link. During connection
+ *                  establishment, if a collision occurs (both sides try to
+ *                  connect at the same time), the stack uses this function to
+ *                  determine if it should yield to the peer.
+ *
+ *                  If at least one client connection on this link is configured
+ *                  as passive (AVCT_PASSIVE), the link is considered passive
+ *                  for collision resolution, and the incoming connection from
+ *                  the peer will be accepted.
+ *
+ * Returns          true if at least one associated CCB is passive;
+ *                  false otherwise.
  *
  ******************************************************************************/
-static bool avct_l2c_is_passive(tAVCT_LCB* p_lcb) {
+static bool avct_l2c_is_any_passive(tAVCT_LCB* p_lcb) {
   const tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
-      log::verbose("avct_l2c_is_passive control:x{:x}", p_ccb->cc.control);
       if (p_ccb->cc.control & AVCT_PASSIVE) {
+        log::verbose("Control channel configured as passive peer:{}", p_lcb->peer_addr);
         return true;
       }
     }
@@ -116,7 +128,7 @@ void avct_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16
     }
   } else {
     /* else we already have a channel for this peer */
-    if (!avct_l2c_is_passive(p_lcb) || (p_lcb->ch_state == AVCT_CH_OPEN)) {
+    if (!avct_l2c_is_any_passive(p_lcb) || (p_lcb->ch_state == AVCT_CH_OPEN)) {
       /* this LCB included CT role - reject */
       result = tL2CAP_CONN::NO_RESOURCES;
     } else {
