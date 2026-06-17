@@ -30,16 +30,6 @@ flag {
 }
 
 flag {
-    name: "a2dp_clear_pending_status_before_binder_call"
-    namespace: "bluetooth"
-    description: "Clear the a2dp AIDL pending cmd status before performing a binder call"
-    bug: "448196961"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "a2dp_ldac_api"
     namespace: "bluetooth"
     description: "API change for LDAC codec"

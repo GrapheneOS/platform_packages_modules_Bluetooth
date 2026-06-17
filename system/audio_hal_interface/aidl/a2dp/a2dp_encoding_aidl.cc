@@ -18,7 +18,6 @@
 #include "a2dp_encoding_aidl.h"
 
 #include <bluetooth/log.h>
-#include <com_android_bluetooth_flags.h>
 
 #include <vector>
 
@@ -317,39 +316,23 @@ void ack_stream_started(Status ack) {
     return;
   }
 
-  if (com_android_bluetooth_flags_a2dp_clear_pending_status_before_binder_call()) {
-    if (ack == Status::PENDING) {
-      log::warn("ignoring PENDING status");
-      return;
-    }
+  if (ack == Status::PENDING) {
+    log::warn("ignoring PENDING status");
+    return;
+  }
 
-    log::info("result={}", ack);
+  log::info("result={}", ack);
 
-    auto transport = active_hal_interface->GetTransportInstance();
-    auto pending_cmd = transport->GetPendingCmd();
-    if (pending_cmd == A2DP_CTRL_CMD_START) {
-      // Clear the pending cmd state before reporting the status to the IBluetoothAudioProvider.
-      // The BT audio HAL can invoke another command immediately after on the same thread and the
-      // state would be incorrect.
-      transport->ResetPendingCmd();
-      active_hal_interface->StreamStarted(ack);
-    } else {
-      log::warn("pending={} ignore result={}", pending_cmd, ack);
-    }
-
+  auto transport = active_hal_interface->GetTransportInstance();
+  auto pending_cmd = transport->GetPendingCmd();
+  if (pending_cmd == A2DP_CTRL_CMD_START) {
+    // Clear the pending cmd state before reporting the status to the IBluetoothAudioProvider.
+    // The BT audio HAL can invoke another command immediately after on the same thread and the
+    // state would be incorrect.
+    transport->ResetPendingCmd();
+    active_hal_interface->StreamStarted(ack);
   } else {
-    log::info("result={}", ack);
-    auto transport = active_hal_interface->GetTransportInstance();
-    auto pending_cmd = transport->GetPendingCmd();
-    if (pending_cmd == A2DP_CTRL_CMD_START) {
-      active_hal_interface->StreamStarted(ack);
-    } else {
-      log::warn("pending={} ignore result={}", pending_cmd, ack);
-      return;
-    }
-    if (ack != Status::PENDING) {
-      transport->ResetPendingCmd();
-    }
+    log::warn("pending={} ignore result={}", pending_cmd, ack);
   }
 }
 
@@ -365,40 +348,22 @@ void ack_stream_suspended(Status ack) {
     return;
   }
 
-  if (com_android_bluetooth_flags_a2dp_clear_pending_status_before_binder_call()) {
-    log::info("result={}", ack);
+  log::info("result={}", ack);
 
-    // The pending cmd state is set from one of the binder threads.
-    auto transport = active_hal_interface->GetTransportInstance();
-    auto pending_cmd = transport->GetPendingCmd();
-    if (pending_cmd == A2DP_CTRL_CMD_SUSPEND) {
-      // Clear the pending cmd state before reporting the status to the IBluetoothAudioProvider.
-      // The BT audio HAL can invoke another command immediately after on the same thread and the
-      // state would be incorrect.
-      transport->ResetPendingCmd();
-      active_hal_interface->StreamSuspended(ack);
-    } else if (pending_cmd == A2DP_CTRL_CMD_STOP) {
-      transport->ResetPendingCmd();
-      log::info("A2DP_CTRL_CMD_STOP result={}", ack);
-    } else {
-      log::warn("pending={} ignore result={}", pending_cmd, ack);
-    }
-
+  // The pending cmd state is set from one of the binder threads.
+  auto transport = active_hal_interface->GetTransportInstance();
+  auto pending_cmd = transport->GetPendingCmd();
+  if (pending_cmd == A2DP_CTRL_CMD_SUSPEND) {
+    // Clear the pending cmd state before reporting the status to the IBluetoothAudioProvider.
+    // The BT audio HAL can invoke another command immediately after on the same thread and the
+    // state would be incorrect.
+    transport->ResetPendingCmd();
+    active_hal_interface->StreamSuspended(ack);
+  } else if (pending_cmd == A2DP_CTRL_CMD_STOP) {
+    transport->ResetPendingCmd();
+    log::info("A2DP_CTRL_CMD_STOP result={}", ack);
   } else {
-    log::info("result={}", ack);
-    auto transport = active_hal_interface->GetTransportInstance();
-    auto pending_cmd = transport->GetPendingCmd();
-    if (pending_cmd == A2DP_CTRL_CMD_SUSPEND) {
-      active_hal_interface->StreamSuspended(ack);
-    } else if (pending_cmd == A2DP_CTRL_CMD_STOP) {
-      log::info("A2DP_CTRL_CMD_STOP result={}", ack);
-    } else {
-      log::warn("pending={} ignore result={}", pending_cmd, ack);
-      return;
-    }
-    if (ack != Status::PENDING) {
-      transport->ResetPendingCmd();
-    }
+    log::warn("pending={} ignore result={}", pending_cmd, ack);
   }
 }
 
