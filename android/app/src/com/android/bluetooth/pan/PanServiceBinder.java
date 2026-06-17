@@ -71,6 +71,7 @@ class PanServiceBinder extends IBluetoothPan.Stub implements IProfileServiceBind
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.connect(device);
     }
 
@@ -92,6 +93,7 @@ class PanServiceBinder extends IBluetoothPan.Stub implements IProfileServiceBind
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

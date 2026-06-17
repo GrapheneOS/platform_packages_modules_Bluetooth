@@ -118,6 +118,7 @@ class CsipSetCoordinatorServiceBinder extends IBluetoothCsipSetCoordinator.Stub
         if (service == null) {
             return false;
         }
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

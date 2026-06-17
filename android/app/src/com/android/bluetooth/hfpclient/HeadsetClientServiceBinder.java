@@ -77,6 +77,7 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         if (service == null) {
             return false;
         }
+        service.associateDevice(device, source);
         return service.connect(device);
     }
 
@@ -132,6 +133,7 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         }
 
         service.enforceCallingPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

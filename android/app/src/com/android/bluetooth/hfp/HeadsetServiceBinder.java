@@ -98,6 +98,7 @@ class HeadsetServiceBinder extends IBluetoothHeadset.Stub implements IProfileSer
                 service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
             }
         }
+        service.associateDevice(device, source);
         return service.connect(device);
     }
 
@@ -154,6 +155,7 @@ class HeadsetServiceBinder extends IBluetoothHeadset.Stub implements IProfileSer
 
         service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

@@ -101,6 +101,7 @@ class A2dpSinkServiceBinder extends IBluetoothA2dpSink.Stub implements IProfileS
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

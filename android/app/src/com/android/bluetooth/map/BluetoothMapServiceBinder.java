@@ -154,6 +154,7 @@ class BluetoothMapServiceBinder extends IBluetoothMap.Stub implements IProfileSe
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

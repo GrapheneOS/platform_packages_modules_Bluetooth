@@ -81,6 +81,7 @@ class PbapClientServiceBinder extends IBluetoothPbapClient.Stub implements IProf
         if (service == null) {
             return false;
         }
+        service.associateDevice(device, source);
         return service.connect(device);
     }
 
@@ -133,6 +134,7 @@ class PbapClientServiceBinder extends IBluetoothPbapClient.Stub implements IProf
         if (service == null) {
             return false;
         }
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

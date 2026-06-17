@@ -99,6 +99,7 @@ class MapClientServiceBinder extends IBluetoothMapClient.Stub implements IProfil
         if (service == null) {
             return false;
         }
+        service.associateDevice(device, source);
         return service.connect(device);
     }
 
@@ -154,6 +155,7 @@ class MapClientServiceBinder extends IBluetoothMapClient.Stub implements IProfil
         if (service == null) {
             return false;
         }
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

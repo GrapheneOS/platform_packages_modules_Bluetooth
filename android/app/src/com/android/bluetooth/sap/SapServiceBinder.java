@@ -152,6 +152,7 @@ class SapServiceBinder extends IBluetoothSap.Stub implements IProfileServiceBind
         if (service == null) {
             return false;
         }
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

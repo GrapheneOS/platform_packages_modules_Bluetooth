@@ -84,6 +84,7 @@ class HearingAidServiceBinder extends IBluetoothHearingAid.Stub implements IProf
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.connect(device);
     }
 
@@ -158,6 +159,7 @@ class HearingAidServiceBinder extends IBluetoothHearingAid.Stub implements IProf
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 
