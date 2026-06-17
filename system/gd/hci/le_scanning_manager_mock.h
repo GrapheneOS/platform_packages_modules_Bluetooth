@@ -29,6 +29,7 @@ namespace hci {
 namespace testing {
 
 class MockScanningCallback : public ScanningCallback {
+public:
   MOCK_METHOD(void, OnScannerRegistered, (const bluetooth::Uuid, ScannerId, ScanningStatus));
   MOCK_METHOD(void, OnSetScannerParameterComplete, (ScannerId scanner_id, ScanningStatus status));
   MOCK_METHOD(void, OnScanResult,
