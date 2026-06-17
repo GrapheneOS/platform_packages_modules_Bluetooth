@@ -41,3 +41,11 @@ flag {
     description: "Gate the Powered Off Finding Callback APIs"
     bug: "520554667"
 }
+
+flag {
+    name: "add_remote_power_off_disconnect_reason"
+    namespace: "bluetooth"
+    description: "Add new remote power off disconnect reason to BluetoothStatusCodes"
+    # is_exported: true
+    bug: "520072444"
+}
