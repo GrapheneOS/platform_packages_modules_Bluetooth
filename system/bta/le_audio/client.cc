@@ -1430,9 +1430,14 @@ public:
     ContentControlIdKeeper::GetInstance()->SetCcid(AudioContexts(context_type), ccid);
   }
 
-  void initReconfiguration(LeAudioDeviceGroup* group, LeAudioContextType previous_context_type) {
+  void initReconfiguration(
+          LeAudioDeviceGroup* group, LeAudioContextType previous_context_type,
+          LeAudioContextType target_context_type = LeAudioContextType::UNSPECIFIED) {
+    log::debug(" group_id: {}, previous context_type {}, target context_type {}", group->group_id_,
+               ToString(previous_context_type), ToString(target_context_type));
     pre_configuration_context_type_ = previous_context_type;
     group->SetPendingConfiguration();
+
     bool teardown_required = IsoUpdatePolicy::IsTeardownCisRequired(*group);
     log::debug(" group_id: {}, previous context_type {}, IsTeardownCisRequired={}",
                group->group_id_, ToString(previous_context_type), teardown_required);
@@ -1443,7 +1448,13 @@ public:
     } else {
       groupStateMachine_->StopStream(group);
     }
-    speed_start_setup(group->group_id_, configuration_context_type_, group->NumOfConnected(), true);
+
+    auto speed_context = target_context_type;
+    if (speed_context == LeAudioContextType::UNSPECIFIED) {
+      speed_context = configuration_context_type_;
+    }
+
+    speed_start_setup(group->group_id_, speed_context, group->NumOfConnected(), true);
   }
 
   void SetInCall(bool in_call) override {
@@ -5996,7 +6007,7 @@ public:
 
     /* Need to reconfigure stream. At this point pre_configuration_context_type shall be set */
 
-    initReconfiguration(group, previous_context_type);
+    initReconfiguration(group, previous_context_type, new_context_type);
     return true;
   }
 
@@ -6276,7 +6287,7 @@ public:
         log::warn(" Stop the stream to group_id: {} and reconfigure from {} ->  {}",
                   group->group_id_, ToString(configuration_context_type_),
                   ToString(new_config_context));
-        initReconfiguration(group, configuration_context_type_);
+        initReconfiguration(group, configuration_context_type_, new_config_context);
         setConfigurationContextType(new_config_context);
       }
       return false;
@@ -7080,7 +7091,8 @@ public:
                   ToString(group->GetConfigurationContextType()),
                   ToString(configuration_context_type_));
           speed_stop_setup(group_id);
-          initReconfiguration(group, group->GetConfigurationContextType());
+          initReconfiguration(group, group->GetConfigurationContextType(),
+                              configuration_context_type_);
           return;
         }
 
