@@ -243,9 +243,9 @@ tGATT_STATUS BTA_GATTS_AddService(AppId app_id, std::vector<btgatt_db_element_t>
   log::assert_that(gatt_server_interface != nullptr, "Mock GATT server interface not set!");
   return gatt_server_interface->AddService(app_id, service);
 }
-bool BTA_GATTS_DeleteService(AppId app_id, uint16_t service_id) {
+bool BTA_GATTS_DeleteService(AppId app_id, uint16_t service_id, bool is_teardown) {
   log::assert_that(gatt_server_interface != nullptr, "Mock GATT server interface not set!");
-  return gatt_server_interface->DeleteService(app_id, service_id);
+  return gatt_server_interface->DeleteService(app_id, service_id, is_teardown);
 }
 tGATT_STATUS BTA_GATTS_HandleValueIndication(uint16_t conn_id, uint16_t attr_id,
                                              std::vector<uint8_t> value) {
