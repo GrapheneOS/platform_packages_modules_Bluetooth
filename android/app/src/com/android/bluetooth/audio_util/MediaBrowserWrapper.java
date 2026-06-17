@@ -367,7 +367,11 @@ class MediaBrowserWrapper {
 
             for (MediaItem item : children) {
                 if (item.isBrowsable()) {
-                    String title = item.getDescription().getTitle().toString();
+                    // Avoid calling getString if not necessary.
+                    String title = "";
+                    if (item.getDescription().getTitle() != null) {
+                        title = item.getDescription().getTitle().toString();
+                    }
                     if (title.isEmpty()) {
                         title = mContext.getString(R.string.not_provided);
                     }

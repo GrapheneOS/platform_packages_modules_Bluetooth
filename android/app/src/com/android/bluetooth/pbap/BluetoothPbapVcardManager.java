@@ -1217,7 +1217,7 @@ public class BluetoothPbapVcardManager {
                 // and determine if the current property is filtered in.
                 if (!Character.isWhitespace(line.charAt(0))
                         && !line.startsWith("=")
-                        && (!Flags.pbapCorrectVcardFilter() || !line.startsWith(";"))) {
+                        && !line.startsWith(";")) {
                     String currentProp = PROPERTY_PATTERN.split(line, 2)[0];
                     filteredIn = true;
 

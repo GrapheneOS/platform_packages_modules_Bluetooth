@@ -91,7 +91,6 @@ static jmethodID method_leAddressAssociateCallback;
 static jmethodID method_aclStateChangeCallback;
 static jmethodID method_discoveryStateChangeCallback;
 static jmethodID method_linkQualityReportCallback;
-static jmethodID method_switchCodecCallback;
 static jmethodID method_acquireWakeLock;
 static jmethodID method_releaseWakeLock;
 static jmethodID method_energyInfo;
@@ -603,26 +602,6 @@ static void link_quality_report_callback(uint64_t timestamp, int report_id, int 
                                (jint)negative_acknowledgement_count);
 }
 
-static void switch_codec_callback(bool is_low_latency_buffer_size) {
-  log::assert_that(!com_android_bluetooth_flags_a2dp_handle_sa_reconfig_in_native(),
-                   "Reconfig is in native");
-  std::shared_lock<std::shared_timed_mutex> lock(jniObjMutex);
-  if (!sJniCallbacksObj) {
-    log::error("JNI obj is null. Failed to call JNI callback");
-    return;
-  }
-
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid()) {
-    return;
-  }
-
-  log::verbose("SwitchCodecCallback: {}", is_low_latency_buffer_size);
-
-  sCallbackEnv->CallVoidMethod(sJniCallbacksObj, method_switchCodecCallback,
-                               (jboolean)is_low_latency_buffer_size);
-}
-
 static void le_rand_callback(uint64_t /* random */) {
   // Android doesn't support the LeRand API.
 }
@@ -747,7 +726,6 @@ static bt_callbacks_t sBluetoothCallbacks = {
         energy_info_recv_callback,
         link_quality_report_callback,
         generate_local_oob_data_callback,
-        switch_codec_callback,
         le_rand_callback,
         bond_loss_callback,
         encryption_change_callback,
@@ -1890,7 +1868,6 @@ static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) 
           {"leAddressAssociateCallback", "([B[BI)V", &method_leAddressAssociateCallback},
           {"aclStateChangeCallback", "(I[BIIIII)V", &method_aclStateChangeCallback},
           {"linkQualityReportCallback", "(JIIIIII)V", &method_linkQualityReportCallback},
-          {"switchCodecCallback", "(Z)V", &method_switchCodecCallback},
           {"acquireWakeLock", "(Ljava/lang/String;)Z", &method_acquireWakeLock},
           {"releaseWakeLock", "(Ljava/lang/String;)Z", &method_releaseWakeLock},
           {"energyInfoCallback", "(IIJJJJ[Landroid/bluetooth/UidTraffic;)V", &method_energyInfo},

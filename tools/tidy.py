@@ -66,6 +66,7 @@ def run(fix: bool, modules: List[str]):
 
     if fix:
         environ["WITH_TIDY_FLAGS"] = "--fix"
+        environ["BUILD_BROKEN_SRC_DIR_IS_WRITABLE"] = "true"
         args.append("-j1")
 
     if not modules:

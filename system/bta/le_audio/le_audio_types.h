@@ -354,6 +354,7 @@ constexpr uint16_t kMaxTransportLatencyMin = 0x0005;
 constexpr uint16_t kMaxTransportLatencyMax = 0x0FA0;
 
 constexpr uint8_t kInvalidTlGroupId = 0xFF;
+constexpr uint8_t kDefaultConfigId = 0;
 constexpr uint8_t kMaxTlGroupCount = 32;
 
 enum class CigState : uint8_t { NONE, CREATING, CREATED, REMOVING, RECOVERING, RECONFIGURING };
@@ -591,8 +592,8 @@ struct LeAudioCoreCodecConfig {
     return sampling_freq_map.count(sample_freq) ? sampling_freq_map.at(sample_freq) : 0;
   }
 
-  static uint32_t GetFrameDurationUs(uint8_t framn_dur) {
-    return frame_duration_map.count(framn_dur) ? frame_duration_map.at(framn_dur) : 0;
+  static uint32_t GetFrameDurationUs(uint8_t frame_dur) {
+    return frame_duration_map.count(frame_dur) ? frame_duration_map.at(frame_dur) : 0;
   }
 
   uint16_t GetOctetsPerFrame() const { return octets_per_codec_frame.value_or(0); }
@@ -1441,6 +1442,20 @@ struct AudioSetConfiguration {
     }
 
     return sdu_intervals;
+  }
+
+  BidirectionalPair<uint32_t> getSamplingFrequencyHz() const {
+    BidirectionalPair<uint32_t> sampling_frequency = {0, 0};
+    /* same sampling frequency is used for all the ASEs, just take first one */
+    if (!confs.sink.empty()) {
+      sampling_frequency.sink = confs.sink[0].codec.GetSamplingFrequencyHz();
+    }
+
+    if (!confs.source.empty()) {
+      sampling_frequency.source = confs.source[0].codec.GetSamplingFrequencyHz();
+    }
+
+    return sampling_frequency;
   }
 
   BidirectionalPair<uint16_t> getMaxSdu() const {

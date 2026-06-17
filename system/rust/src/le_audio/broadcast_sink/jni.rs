@@ -215,6 +215,10 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
                 return Ok(JNI_FALSE);
             }
         };
+        if timeout <= 0 {
+            error!("syncSourceInfoNative: Invalid timeout: {}", timeout);
+            return Ok(JNI_FALSE);
+        }
         let params = PeriodicAdvertisingCreateSyncParameters {
             advertiser: PeriodicAdvertiser {
                 advertising_sid,
@@ -222,7 +226,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
                 advertiser_addr_type,
             },
             skip: skip as u16,
-            sync_timeout: Duration::from_millis(timeout as u64),
+            sync_timeout: Duration::from_millis((timeout as u64) * lea_types::HCI_TIMEOUT_UNIT_MS),
         };
 
         let mut state_guard = STATE.lock().unwrap();

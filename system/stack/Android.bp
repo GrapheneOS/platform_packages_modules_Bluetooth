@@ -72,6 +72,7 @@ cc_library_static {
         "a2dp/a2dp_api.cc",
         "a2dp/a2dp_codec_config.cc",
         "a2dp/a2dp_ext.cc",
+        "a2dp/a2dp_hardware_codec_manager.cc",
         "a2dp/a2dp_sbc.cc",
         "a2dp/a2dp_sbc_decoder.cc",
         "a2dp/a2dp_sbc_encoder.cc",
@@ -708,6 +709,7 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
+        "test/a2dp_hardware_codec_manager_unittest.cc",
         "test/gatt/gatt_api_test.cc",
         "test/stack_a2dp_test.cc",
         "test/stack_avrcp_test.cc",
@@ -1270,6 +1272,7 @@ cc_test {
         "a2dp/a2dp_aac_encoder.cc",
         "a2dp/a2dp_codec_config.cc",
         "a2dp/a2dp_ext.cc",
+        "a2dp/a2dp_hardware_codec_manager.cc",
         "a2dp/a2dp_sbc.cc",
         "a2dp/a2dp_sbc_decoder.cc",
         "a2dp/a2dp_sbc_encoder.cc",
@@ -2536,6 +2539,7 @@ cc_library_static {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
+        "a2dp/a2dp_hardware_codec_manager.cc",
         "mock/*.cc",
     ],
     static_libs: [

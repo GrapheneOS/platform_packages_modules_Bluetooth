@@ -633,9 +633,7 @@ void btm_acl_encrypt_change(uint16_t handle, uint8_t /* status */, uint8_t encr_
     p->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
     p->encrypt_state_ = BtmAclEncryptState::kIdle;
     /* Release any SCO requests that arrived during re-encryption */
-    if (com_android_bluetooth_flags_release_pending_sco_after_role_switch()) {
-      btm_sco_chk_pend_rolechange(p->hci_handle);
-    }
+    btm_sco_chk_pend_rolechange(p->hci_handle);
     NotifyAclRoleSwitchComplete(btm_cb.acl_cb_.switch_role_ref_data.remote_bd_addr,
                                 btm_cb.acl_cb_.switch_role_ref_data.role,
                                 btm_cb.acl_cb_.switch_role_ref_data.hci_status);
@@ -1191,33 +1189,18 @@ void StackAclBtmAcl::btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddre
     new_role = p_acl->link_role;
   }
 
-  if (com_android_bluetooth_flags_release_pending_sco_after_role_switch()) {
-    /* if switching state is switching we need to turn encryption on */
-    /* if idle, we did not change encryption */
-    if (p_acl->switch_role_state_ == BtmAclSwitchKeyState::kSwitching) {
-      if (p_acl->encrypt_state_ != BtmAclEncryptState::kEncryptOn) {
-        btsnd_hcic_set_conn_encrypt(p_acl->hci_handle, true);
-        p_acl->encrypt_state_ = BtmAclEncryptState::kEncryptOn;
-      }
-      p_acl->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOn;
-      return;
+  /* if switching state is switching we need to turn encryption on */
+  /* if idle, we did not change encryption */
+  if (p_acl->switch_role_state_ == BtmAclSwitchKeyState::kSwitching) {
+    if (p_acl->encrypt_state_ != BtmAclEncryptState::kEncryptOn) {
+      btsnd_hcic_set_conn_encrypt(p_acl->hci_handle, true);
+      p_acl->encrypt_state_ = BtmAclEncryptState::kEncryptOn;
     }
-    /* Check if any SCO req is pending for role change */
-    btm_sco_chk_pend_rolechange(p_acl->hci_handle);
-  } else {
-    /* Check if any SCO req is pending for role change */
-    btm_sco_chk_pend_rolechange(p_acl->hci_handle);
-    /* if switching state is switching we need to turn encryption on */
-    /* if idle, we did not change encryption */
-    if (p_acl->switch_role_state_ == BtmAclSwitchKeyState::kSwitching) {
-      if (p_acl->encrypt_state_ != BtmAclEncryptState::kEncryptOn) {
-        btsnd_hcic_set_conn_encrypt(p_acl->hci_handle, true);
-        p_acl->encrypt_state_ = BtmAclEncryptState::kEncryptOn;
-      }
-      p_acl->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOn;
-      return;
-    }
+    p_acl->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOn;
+    return;
   }
+  /* Check if any SCO req is pending for role change */
+  btm_sco_chk_pend_rolechange(p_acl->hci_handle);
 
   /* Set the switch_role_state to IDLE since the reply received from HCI */
   /* regardless of its result either success or failed. */

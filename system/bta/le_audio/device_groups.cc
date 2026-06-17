@@ -1148,7 +1148,7 @@ BidirectionalPair<bool> LeAudioDeviceGroup::GetDirectionSupport(
   return audio_context_type_manager->GetDirectionsForGivenContext(ctx_type, this);
 }
 
-BidirectionalPair<bool> LeAudioDeviceGroup::GetConfiguredDirections(void) {
+BidirectionalPair<bool> LeAudioDeviceGroup::GetConfiguredDirections(void) const {
   auto active_config = GetActiveConfiguration();
   if (active_config == nullptr) {
     log::info("group_id: {} is not configured", group_id_);

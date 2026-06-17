@@ -511,11 +511,11 @@ package android.bluetooth {
     field public static final long CODEC_ID_AAC = 2L; // 0x2L
     field public static final long CODEC_ID_APTX = 16797695L; // 0x1004fffL
     field public static final long CODEC_ID_APTX_HD = 604035071L; // 0x2400d7ffL
-    field @Deprecated @FlaggedApi("com.android.bluetooth.flags.a2dp_ldac_api") public static final long CODEC_ID_LDAC = -1442763265L; // 0xffffffffaa012dffL
+    field @Deprecated public static final long CODEC_ID_LDAC = -1442763265L; // 0xffffffffaa012dffL
     field public static final long CODEC_ID_LHDCV5 = 327307049727L; // 0x4c35053affL
     field public static final long CODEC_ID_OPUS = 16834815L; // 0x100e0ffL
     field public static final long CODEC_ID_SBC = 0L; // 0x0L
-    field @FlaggedApi("com.android.bluetooth.flags.a2dp_ldac_api") public static final long CODEC_ID_SONY_LDAC = 2852204031L; // 0xaa012dffL
+    field public static final long CODEC_ID_SONY_LDAC = 2852204031L; // 0xaa012dffL
     field @NonNull public static final android.os.Parcelable.Creator<android.bluetooth.BluetoothCodecType> CREATOR;
   }
 
@@ -1386,8 +1386,8 @@ package android.bluetooth.le {
     field public static final int INTERVAL_MIN = 160; // 0xa0
     field public static final int TX_POWER_HIGH = 1; // 0x1
     field public static final int TX_POWER_LOW = -15; // 0xfffffff1
-    field @Deprecated @FlaggedApi("com.android.bluetooth.flags.max_advertising_power") public static final int TX_POWER_MAX = 1; // 0x1
-    field @FlaggedApi("com.android.bluetooth.flags.max_advertising_power") public static final int TX_POWER_MAX_AVAILABLE = 20; // 0x14
+    field @Deprecated public static final int TX_POWER_MAX = 1; // 0x1
+    field public static final int TX_POWER_MAX_AVAILABLE = 20; // 0x14
     field public static final int TX_POWER_MEDIUM = -7; // 0xfffffff9
     field public static final int TX_POWER_MIN = -127; // 0xffffff81
     field public static final int TX_POWER_ULTRA_LOW = -21; // 0xffffffeb

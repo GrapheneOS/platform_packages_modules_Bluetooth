@@ -45,6 +45,7 @@ use crate::le_audio::periodic_advertising_sync::traits::{
     PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncInfo,
     PeriodicAdvertisingSyncManager, RegId, Result, SyncHandle,
 };
+use crate::le_audio::types::HCI_TIMEOUT_UNIT_MS;
 
 // Pending requests for the manager to process.
 #[derive(Default)]
@@ -339,7 +340,6 @@ impl Drop for SyncTransferGuard {
 }
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
-const HCI_TIMEOUT_UNIT_MS: u128 = 10;
 
 impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
     type Sync = PeriodicAdvertisingSyncImpl;
@@ -431,7 +431,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                     advertiser.advertiser_addr,
                     advertiser.advertiser_addr_type.into(),
                     params.skip,
-                    (params.sync_timeout.as_millis() / HCI_TIMEOUT_UNIT_MS) as u16,
+                    (params.sync_timeout.as_millis() / (HCI_TIMEOUT_UNIT_MS as u128)) as u16,
                     i32::from(reg_id),
                 );
             } else {

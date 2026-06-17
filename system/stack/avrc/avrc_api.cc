@@ -50,6 +50,19 @@
 
 using namespace bluetooth;
 
+namespace {
+
+enum class tAVRC_DROP_CODE : uint8_t {
+  NONE = 0,                // Do not drop; message is complete and valid.
+  CMD = 1,                 // Drop; command processed and dropped, buffer not freed.
+  REQ_CONT = 2,            // Drop; continuation pending, request sent to peer.
+  HANDLED_INTERNALLY = 3,  // Drop; handled and responded to internally.
+  FREE = 4,                // Drop and free buffer.
+  MISSING_START = 5,       // Drop; fragment received without start fragment.
+};
+
+}  // namespace
+
 /*****************************************************************************
  *  Global data
  ****************************************************************************/
@@ -510,14 +523,14 @@ static BT_HDR* avrc_proc_vendor_command(uint8_t handle, uint8_t label, BT_HDR* p
  * Description      This function processes metadata fragmenation
  *                  and reassembly
  *
- * Returns          0, to report the message with msg_cback .
+ * Returns          tAVRC_DROP_CODE::NONE, to report the message with msg_cback .
  *
  *****************************************************************************/
-static uint8_t avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR** pp_pkt,
-                                 tAVRC_MSG_VENDOR* p_msg) {
+static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR** pp_pkt,
+                                         tAVRC_MSG_VENDOR* p_msg) {
   BT_HDR* p_pkt = *pp_pkt;
   uint8_t* p_data;
-  uint8_t drop_code = 0;
+  tAVRC_DROP_CODE drop_code = tAVRC_DROP_CODE::NONE;
   bool buf_overflow = false;
   BT_HDR* p_rsp = NULL;
   BT_HDR* p_cmd = NULL;
@@ -577,9 +590,9 @@ static uint8_t avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t cr, BT_H
       /* Received a CONTINUE/END, but no corresponding START
                       (or previous fragmented response was dropped) */
       log::verbose(
-              "Received a CONTINUE/END without no corresponding START (or previous "
+              "Received a CONTINUE/END without a corresponding START (or previous "
               "fragmented response was dropped)");
-      drop_code = 5;
+      drop_code = tAVRC_DROP_CODE::MISSING_START;
       osi_free(p_pkt);
       *pp_pkt = NULL;
     } else {
@@ -636,22 +649,22 @@ static uint8_t avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t cr, BT_H
     if (p_rsp) {
       AVCT_MsgReq(handle, label, AVCT_RSP, p_rsp);
       osi_free_and_reset((void**)pp_pkt);
-      drop_code = 3;
+      drop_code = tAVRC_DROP_CODE::HANDLED_INTERNALLY;
     } else if (p_msg->hdr.opcode == AVRC_OP_DROP) {
-      drop_code = 1;
+      drop_code = tAVRC_DROP_CODE::CMD;
     } else if (p_msg->hdr.opcode == AVRC_OP_DROP_N_FREE) {
-      drop_code = 4;
+      drop_code = tAVRC_DROP_CODE::FREE;
     }
 
   } else if (cr == AVCT_RSP) {
     if (req_continue) {
       avrc_cmd.pdu = AVRC_PDU_REQUEST_CONTINUATION_RSP;
-      drop_code = 2;
+      drop_code = tAVRC_DROP_CODE::REQ_CONT;
     } else if (buf_overflow) {
       /* Incoming message too big to fit in BT_DEFAULT_BUFFER_SIZE. Send abort
        * to peer  */
       avrc_cmd.pdu = AVRC_PDU_ABORT_CONTINUATION_RSP;
-      drop_code = 4;
+      drop_code = tAVRC_DROP_CODE::FREE;
     } else {
       return drop_code;
     }
@@ -830,7 +843,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
         p_msg->p_vendor_data = p_data;
         p_msg->vendor_len = p_pkt->len - (p_data - p_begin);
 
-        uint8_t drop_code = 0;
+        tAVRC_DROP_CODE drop_code = tAVRC_DROP_CODE::NONE;
         if (p_msg->company_id == AVRC_CO_METADATA) {
           /* Validate length for metadata message */
           if (p_pkt->len < (AVRC_VENDOR_HDR_SIZE + AVRC_MIN_META_HDR_SIZE)) {
@@ -844,26 +857,29 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
 
           /* Check+handle fragmented messages */
           drop_code = avrc_proc_far_msg(handle, label, cr, &p_pkt, p_msg);
-          if (drop_code > 0) {
+          if (drop_code != tAVRC_DROP_CODE::NONE) {
             drop = true;
           }
         }
-        if (drop_code > 0) {
-          if (drop_code != 4) {
+        if (drop_code != tAVRC_DROP_CODE::NONE) {
+          if (drop_code != tAVRC_DROP_CODE::FREE) {
             do_free = false;
           }
           switch (drop_code) {
-            case 1:
+            case tAVRC_DROP_CODE::CMD:
               p_drop_msg = "sent_frag";
               break;
-            case 2:
+            case tAVRC_DROP_CODE::REQ_CONT:
               p_drop_msg = "req_cont";
               break;
-            case 3:
+            case tAVRC_DROP_CODE::HANDLED_INTERNALLY:
               p_drop_msg = "sent_frag3";
               break;
-            case 4:
+            case tAVRC_DROP_CODE::FREE:
               p_drop_msg = "sent_frag_free";
+              break;
+            case tAVRC_DROP_CODE::MISSING_START:
+              p_drop_msg = "sent_fragd";
               break;
             default:
               p_drop_msg = "sent_fragd";
@@ -871,7 +887,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
         }
         /* If vendor response received, and did not ask for continuation */
         /* then check queue for additional commands to send */
-        if ((cr == AVCT_RSP) && (drop_code != 2)) {
+        if ((cr == AVCT_RSP) && (drop_code != tAVRC_DROP_CODE::REQ_CONT)) {
           avrc_send_next_vendor_cmd(handle);
         }
       } break;

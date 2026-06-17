@@ -19,16 +19,6 @@ flag {
 }
 
 flag {
-    name: "fix_multiple_discovery_stopped_broadcast"
-    namespace: "bluetooth"
-    description: "Ensures BT_DISCOVERY_STOPPED is signaled to the Java layer exactly once when discovery ends or is canceled, by unifying the native signal source and adding deduplication"
-    bug: "477194225"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "delay_sdp_after_pair"
     namespace: "bluetooth"
     description: "Delay SDP connection to remote after pairing"

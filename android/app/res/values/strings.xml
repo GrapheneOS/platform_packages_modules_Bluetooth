@@ -160,6 +160,9 @@
     <!-- Label for a cancel button.-->
     <string name="upload_fail_cancel">Close</string>
 
+     <!-- Label for Bluetooth OBEX attribution -->
+    <string name="bluetooth_obex_attribution_label">Bluetooth OBEX sharing</string>
+
     <!-- Bluetooth error dialog -->
     <string name="bt_error_btn_ok">OK</string>
     <string name="unknown_file">Unknown file</string>

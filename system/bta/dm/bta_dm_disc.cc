@@ -274,19 +274,8 @@ static void bta_dm_disc_result(tBTA_DM_SVC_RES& disc_result) {
       log::info("disable PPCP read: interop matched name {} address {}", remote_name,
                 bta_dm_discovery_cb.peer_bdaddr);
     } else if (disc_result.result == BTA_SUCCESS) {
-      bool skip_ppcp_read = false;
-      if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
-        const BtmDevice* p_device = btm_find_dev(bta_dm_discovery_cb.peer_bdaddr);
-        if (p_device != nullptr && p_device->ppcp.min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
-          log::info("skip PPCP read: already have cached PPCP for {}",
-                    bta_dm_discovery_cb.peer_bdaddr);
-          skip_ppcp_read = true;
-        }
-      }
-      if (!skip_ppcp_read) {
-        log::info("reading PPCP");
-        GAP_BleReadPeerPrefConnParams(bta_dm_discovery_cb.peer_bdaddr);
-      }
+      log::info("reading PPCP");
+      GAP_BleReadPeerPrefConnParams(bta_dm_discovery_cb.peer_bdaddr);
     }
 
     bta_dm_discovery_cb.service_search_cbacks.on_gatt_results(bta_dm_discovery_cb.peer_bdaddr,

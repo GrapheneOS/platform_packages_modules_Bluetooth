@@ -2163,6 +2163,9 @@ unsafe impl cxx::ExternType for DsaMode {
     type Kind = cxx::kind::Trivial;
 }
 
+/// The standard HCI timeout unit in milliseconds.
+pub(crate) const HCI_TIMEOUT_UNIT_MS: u64 = 10;
+
 #[cfg(test)]
 mod test {
     use super::*;

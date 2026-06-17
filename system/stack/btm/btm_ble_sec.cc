@@ -831,7 +831,7 @@ tBTM_BLE_SEC_REQ_ACT btm_ble_link_sec_check(const RawAddress& bd_addr, tBTM_LE_A
   }
 
   // Discard the security request if the link is encrypting or authenticating.
-  if (p_device->sec_rec.is_security_state_encrypting() ||
+  if (p_device->sec_rec.is_security_state_le_encrypting() ||
       p_device->sec_rec.le_link == tSECURITY_STATE::AUTHENTICATING) {
     log::warn(
             "Discarding security request while central is encrypting the link, bd_addr={}, "

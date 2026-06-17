@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,40 +14,40 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.util;
+package com.android.bluetooth.util
 
-import android.os.Trace;
+import android.os.Trace
 
-public final class BluetoothTrace {
-
-    private BluetoothTrace() {}
+object BluetoothTrace {
 
     /**
      * Writes a trace message that a given section of code has begun. Must be followed by a call to
-     * {@link #asyncTraceForTrackEnd} using the same track name and cookie.
+     * [asyncTraceForTrackEnd] using the same track name and cookie.
      *
      * @param tag The tag used to denote the trace track.
      * @param methodName The method name denoting this slice within the track.
      * @param cookie The cookie associated with this track.
      */
-    public static void asyncTraceForTrackBegin(String tag, String methodName, int cookie) {
+    @JvmStatic
+    fun asyncTraceForTrackBegin(tag: String, methodName: String, cookie: Int) {
         if (!android.os.Flags.asyncTraceForTrack()) {
-            return;
+            return
         }
-        Trace.asyncTraceForTrackBegin(tag, methodName, cookie);
+        Trace.asyncTraceForTrackBegin(tag, methodName, cookie)
     }
 
     /**
-     * Must be called exactly once for each call to {@link #asyncTraceForTrackBegin(String, String,
-     * int)} using the same track name, and cookie.
+     * Must be called exactly once for each call to [asyncTraceForTrackBegin] using the same track
+     * name, and cookie.
      *
      * @param tag The tag used to denote the trace track.
      * @param cookie The cookie associated with this track.
      */
-    public static void asyncTraceForTrackEnd(String tag, int cookie) {
+    @JvmStatic
+    fun asyncTraceForTrackEnd(tag: String, cookie: Int) {
         if (!android.os.Flags.asyncTraceForTrack()) {
-            return;
+            return
         }
-        Trace.asyncTraceForTrackEnd(tag, cookie);
+        Trace.asyncTraceForTrackEnd(tag, cookie)
     }
 }

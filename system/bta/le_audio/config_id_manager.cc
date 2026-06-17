@@ -34,6 +34,8 @@ struct ConfigIdInfo {
   uint8_t config_id;
   uint8_t tl_group_id;
   types::ConfigIdState state;
+  // Maps CIS connection handle to its ConfigIdState
+  std::map<uint16_t, types::ConfigIdState> cis_handle_states;
 };
 }  // namespace
 
@@ -91,10 +93,19 @@ struct ConfigIdManager::impl {
       if (config_id_info_[i].state == types::ConfigIdState::UNKNOWN) {
         uint8_t config_id = i;
         config_id_map_[config_name] = config_id;
-        SetConfigIdState(config_id, types::ConfigIdState::INITIAL);
+        if (group->cig.GetState() == types::CigState::CREATED &&
+            config_id != types::kDefaultConfigId) {
+          for (const auto& cis : group->cig.GetCises()) {
+            SetCisConfigIdState(group, config_id, types::ConfigIdState::INITIAL, cis.conn_handle);
+          }
+        } else {
+          SetConfigIdState(config_id, types::ConfigIdState::INITIAL);
+        }
+
         auto tl_group_id = AcquireTlGroupId(group, *conf);
         if (tl_group_id == types::kInvalidTlGroupId) {
           config_id_map_.erase(config_name);
+          config_id_info_[config_id].cis_handle_states.clear();
           SetConfigIdState(config_id, types::ConfigIdState::UNKNOWN);
           log::error(
                   "group_id: {}, config_name: {}, Could not acquire TL group ID (limit "
@@ -128,24 +139,102 @@ struct ConfigIdManager::impl {
     for (auto& info : config_id_info_) {
       info.state = types::ConfigIdState::UNKNOWN;
       info.tl_group_id = types::kInvalidTlGroupId;
+      info.cis_handle_states.clear();
     }
     current_active_config_id_ = std::nullopt;
     used_tl_ids_mask_ = 0;
   }
 
-  void SetCisConfigIdState(const LeAudioDeviceGroup* /*group*/, uint8_t id,
-                           types::ConfigIdState state, uint16_t /*connection_handle*/) {
-    // Basic state update (no individual CIS tracking yet)
-    SetConfigIdState(id, state);
+  void SetCisConfigIdState(const LeAudioDeviceGroup* group, uint8_t config_id,
+                           types::ConfigIdState state, uint16_t connection_handle) {
+    log::debug("config_id: {}, state: {}, connection_handle: 0x{:04x}", config_id, state,
+               connection_handle);
+
+    if (group == nullptr) {
+      log::error("group is null");
+      return;
+    }
+
+    if (config_id >= max_cis_config_id_) {
+      log::error("Invalid config_id: {}", config_id);
+      return;
+    }
+
+    if (connection_handle == kInvalidCisConnHandle) {
+      log::error("Invalid connection handle for config_id: {}", config_id);
+      return;
+    }
+
+    auto& info = config_id_info_[config_id];
+    if (!info.cis_handle_states.contains(connection_handle)) {
+      if (!((config_id == types::kDefaultConfigId && state == types::ConfigIdState::CREATED) ||
+            (config_id != types::kDefaultConfigId && state == types::ConfigIdState::INITIAL))) {
+        log::error(
+                "Cannot add new connection handle 0x{:04x} for config_id {} with state {} "
+                "(current config state: {})",
+                connection_handle, config_id, state, info.state);
+        return;
+      }
+    }
+
+    info.cis_handle_states[connection_handle] = state;
+
+    bool all_reached = true;
+    bool any_connected = false;
+    for (const auto& [handle, handle_state] : info.cis_handle_states) {
+      types::CisState cis_state = types::CisState::IDLE;
+      for (LeAudioDevice* device = group->GetFirstDevice(); device != nullptr;
+           device = group->GetNextDevice(device)) {
+        auto ases = device->GetAsesByCisConnHdl(handle);
+        if (ases.sink) {
+          cis_state = ases.sink->cis_state;
+          break;
+        }
+        if (ases.source) {
+          cis_state = ases.source->cis_state;
+          break;
+        }
+      }
+
+      if (state == types::ConfigIdState::CREATED && config_id == types::kDefaultConfigId) {
+        // This is for CIG create case, cis and device might not be connected yet.
+        if (handle_state != state) {
+          all_reached = false;
+          break;
+        }
+      } else if (cis_state == types::CisState::CONNECTED) {
+        // For other states (like ACTIVE), we only block transition if already
+        // connected CISes haven't reached the target state. This supports
+        // "Late Join", allowing audio to start even if one earbud's CIS
+        // connection is delayed.
+        any_connected = true;
+        if (handle_state != state) {
+          all_reached = false;
+          break;
+        }
+      }
+    }
+    if (state == types::ConfigIdState::ACTIVE && !any_connected) {
+      all_reached = false;
+    }
+
+    if (all_reached) {
+      info.state = state;
+      if (state == types::ConfigIdState::ACTIVE) {
+        SetActiveConfig(config_id);
+      }
+    }
+
+    Dump();
   }
 
-  types::ConfigIdState GetConfigIdState(uint8_t id) const {
-    if (id >= max_cis_config_id_) {
-      log::error("Invalid id: {}", id);
+  types::ConfigIdState GetConfigIdState(uint8_t config_id) const {
+    if (config_id >= max_cis_config_id_) {
+      log::error("Invalid config_id: {}", config_id);
       return types::ConfigIdState::UNKNOWN;
     }
-    auto state = config_id_info_[id].state;
-    log::debug("id: {}, state: {}", id, state);
+    auto state = config_id_info_[config_id].state;
+    log::debug("config_id: {}, state: {}", config_id, state);
     return state;
   }
 
@@ -166,6 +255,10 @@ struct ConfigIdManager::impl {
     }
 
     config_id_info_[id].state = state;
+
+    for (auto& [_, handle_state] : config_id_info_[id].cis_handle_states) {
+      handle_state = state;
+    }
 
     if (state == types::ConfigIdState::ACTIVE) {
       SetActiveConfig(id);
@@ -216,6 +309,9 @@ struct ConfigIdManager::impl {
                  *current_active_config_id_);
       auto& prev_info = config_id_info_[*current_active_config_id_];
       prev_info.state = types::ConfigIdState::CREATED;
+      for (auto& it : prev_info.cis_handle_states) {
+        it.second = types::ConfigIdState::CREATED;
+      }
     }
     log::debug("Setting current_active_config_id_ to {}", new_id);
     current_active_config_id_ = new_id;
@@ -234,6 +330,9 @@ struct ConfigIdManager::impl {
       const auto& info = config_id_info_[i];
       log::verbose("config_id_info_[{}]: id: {}, state: {}, tl_group_id: {}", i, info.config_id,
                    info.state, info.tl_group_id);
+      for (const auto& handle_entry : info.cis_handle_states) {
+        log::verbose("  handle: 0x{:04x}, state: {}", handle_entry.first, handle_entry.second);
+      }
     }
   }
 
@@ -298,18 +397,18 @@ void ConfigIdManager::ResetConfigId() {
   }
 }
 
-void ConfigIdManager::SetCisConfigIdState(const LeAudioDeviceGroup* group, uint8_t id,
+void ConfigIdManager::SetCisConfigIdState(const LeAudioDeviceGroup* group, uint8_t config_id,
                                           types::ConfigIdState state, uint16_t connection_handle) {
   std::lock_guard<std::mutex> lock(pimpl_->mutex_);
   if (pimpl_->IsRunning()) {
-    pimpl_->SetCisConfigIdState(group, id, state, connection_handle);
+    pimpl_->SetCisConfigIdState(group, config_id, state, connection_handle);
   }
 }
 
-types::ConfigIdState ConfigIdManager::GetConfigIdState(uint8_t id) const {
+types::ConfigIdState ConfigIdManager::GetConfigIdState(uint8_t config_id) const {
   std::lock_guard<std::mutex> lock(pimpl_->mutex_);
   if (pimpl_->IsRunning()) {
-    return pimpl_->GetConfigIdState(id);
+    return pimpl_->GetConfigIdState(config_id);
   }
 
   return types::ConfigIdState::UNKNOWN;

@@ -196,8 +196,7 @@ void cleanup() {
     offloading_hal_interface = nullptr;
   }
 
-  if (com_android_bluetooth_flags_a2dp_sink_offload() &&
-      decoder_offloading_hal_interface != nullptr) {
+  if (decoder_offloading_hal_interface != nullptr) {
     delete decoder_offloading_hal_interface;
     decoder_offloading_hal_interface = nullptr;
   }
@@ -517,23 +516,16 @@ provider::get_a2dp_configuration(
 
   BluetoothAudioClientInterface* hal_interface_to_use = nullptr;
 
-  if (com_android_bluetooth_flags_a2dp_sink_offload()) {
-    if (is_source) {
-      hal_interface_to_use = offloading_hal_interface;
-      if (hal_interface_to_use == nullptr) {
-        log::error("the offloading HAL interface is not opened");
-        return std::nullopt;
-      }
-    } else {
-      hal_interface_to_use = decoder_offloading_hal_interface;
-      if (hal_interface_to_use == nullptr) {
-        log::error("the decoder offloading HAL interface is not opened");
-        return std::nullopt;
-      }
+  if (is_source) {
+    hal_interface_to_use = offloading_hal_interface;
+    if (hal_interface_to_use == nullptr) {
+      log::error("the offloading HAL interface is not opened");
+      return std::nullopt;
     }
   } else {
-    if (offloading_hal_interface == nullptr) {
-      log::error("the offloading HAL interface is not opened");
+    hal_interface_to_use = decoder_offloading_hal_interface;
+    if (hal_interface_to_use == nullptr) {
+      log::error("the decoder offloading HAL interface is not opened");
       return std::nullopt;
     }
   }
@@ -654,12 +646,9 @@ provider::get_a2dp_configuration(
 
   // Invoke the HAL GetAdpCapabilities method with the
   // remote capabilities.
-  std::optional<A2dpConfiguration> result = std::nullopt;
-  if (com_android_bluetooth_flags_a2dp_sink_offload()) {
-    result = hal_interface_to_use->GetA2dpConfiguration(a2dp_remote_capabilities, hint);
-  } else {
-    result = offloading_hal_interface->GetA2dpConfiguration(a2dp_remote_capabilities, hint);
-  }
+  std::optional<A2dpConfiguration> result =
+          hal_interface_to_use->GetA2dpConfiguration(a2dp_remote_capabilities, hint);
+
   // Convert the result configuration back to the stack's format.
   if (!result.has_value()) {
     log::info("provider cannot resolve the a2dp configuration");

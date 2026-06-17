@@ -1394,17 +1394,6 @@ public class A2dpService extends ConnectableProfile {
         }
     }
 
-    public void switchCodecByBufferSize(BluetoothDevice device, boolean isLowLatency) {
-        if (Flags.a2dpHandleSaReconfigInNative()) {
-            throw new IllegalStateException("Reconfig is in native");
-        }
-        if (getOptionalCodecsEnabled(device) != BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED) {
-            return;
-        }
-        mA2dpCodecConfig.switchCodecByBufferSize(
-                device, isLowLatency, getCodecStatus(device).getCodecConfig().getCodecType());
-    }
-
     /**
      * Sends the preferred audio profile change requested from a call to {@link
      * BluetoothAdapter#setPreferredAudioProfiles(BluetoothDevice, Bundle)} to the audio framework
