@@ -3500,7 +3500,7 @@ protected:
   }
 };
 
-class UnicastTestIpu : public UnicastTest {
+class UnicastTestIpu : public UnicastTestCsis {
 protected:
   void SetUp() override {
     UnicastTest::SetUp();
@@ -12932,7 +12932,8 @@ TEST_F(UnicastTest, MetadataUpdateDuringReconfiguration) {
 
 TEST_F(UnicastTestIpu, MetadataUpdateDuringReconfiguration_IpuEnabled) {
   const RawAddress test_address0 = GetTestAddress(0);
-  int group_id = bluetooth::groups::kGroupUnknown;
+  const RawAddress test_address1 = GetTestAddress(1);
+  int group_id = group_id_1_;
 
   /* Scenario
    * 1. Start reconfiguration
@@ -12952,20 +12953,13 @@ TEST_F(UnicastTestIpu, MetadataUpdateDuringReconfiguration_IpuEnabled) {
           available_src_context_types_ |
           types::AudioContexts(types::LeAudioContextType::UNSPECIFIED).value();
 
-  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationAnyLeft,
-                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
-                                default_channel_cnt, 0x0024, false /*add_csis*/, true /*add_cas*/,
-                                true /*add_pacs*/, default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/,
-                                0 /*rank*/);
-  EXPECT_CALL(mock_audio_hal_client_callbacks_,
-              OnConnectionState(ConnectionState::CONNECTED, test_address0))
-          .Times(1);
-  EXPECT_CALL(mock_audio_hal_client_callbacks_,
-              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
-          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontLeft,
+                    codec_spec_conf::kLeAudioLocationFrontLeft, group_id_1_size_, group_id_1_,
+                    1 /* rank*/);
 
-  ConnectLeAudio(test_address0);
-  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+  ConnectCsisDevice(test_address1, 2 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontRight,
+                    codec_spec_conf::kLeAudioLocationFrontRight, group_id_1_size_, group_id_1_,
+                    2 /* rank*/);
 
   // Audio sessions are started only when device gets active
   EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
@@ -12982,14 +12976,14 @@ TEST_F(UnicastTestIpu, MetadataUpdateDuringReconfiguration_IpuEnabled) {
   auto group = streaming_groups.at(group_id);
 
   stay_at_qos_config_in_start_stream = true;
-  log::info("Reconfigure to conversational and stay in QOS Config (Suspended)");
+  log::info("Reconfigure to GAME and stay in QOS Config (Suspended)");
 
   // EXPECT SuspendStream instead of StopStream because IPU is enabled
   EXPECT_CALL(mock_state_machine_, SuspendStream(_)).Times(1);
   EXPECT_CALL(mock_state_machine_, StopStream(_)).Times(0);
   EXPECT_CALL(mock_state_machine_, ConfigureStream(_, _, _, _, _)).Times(0);
 
-  LeAudioClient::Get()->SetInCall(true);
+  UpdateLocalSourceMetadata(AUDIO_USAGE_GAME, AUDIO_CONTENT_TYPE_UNKNOWN);
   SyncOnMainLoop();
 
   ASSERT_TRUE(group->GetState() == types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);

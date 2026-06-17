@@ -13569,6 +13569,9 @@ protected:
     set_com_android_bluetooth_flags_core_ipu_support(true);
     bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "true");
     LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest();
+    AudioContextTypeManager::Get()->OverrideContextTypes(
+            {.sink = types::AudioContexts(),
+             .source = types::AudioContexts(types::LeAudioContextType::MEDIA)});
 
     ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
             .WillByDefault(Return(true));
@@ -13595,7 +13598,7 @@ protected:
 };
 
 TEST_F(StateMachineIpuTest, testIpuSeamlessResumeWithSameConfig) {
-  const auto context_type = kContextTypeRingtone;
+  const auto context_type = kContextTypeMedia;
   const int leaudio_group_id = 4;
   channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
 
@@ -13671,7 +13674,7 @@ TEST_F(StateMachineIpuTest, testIpuSeamlessResumeWithSameConfig) {
 }
 
 TEST_F(StateMachineIpuTest, testIpuReconfigurationFromCreatedConfigState) {
-  const auto context_type = kContextTypeRingtone;
+  const auto context_type = kContextTypeMedia;
   const int leaudio_group_id = 4;
   channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
 
@@ -13739,9 +13742,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationFromCreatedConfigState) {
                                          cis_handle);
 
   // We expect UpdateCigFromCentral to be called because config state is CREATED
-  EXPECT_CALL(*mock_iso_manager_,
-              UpdateCigFromCentral(leaudio_group_id, config_id, 160))
-          .Times(1);
+  EXPECT_CALL(*mock_iso_manager_, UpdateCigFromCentral(leaudio_group_id, config_id, 160)).Times(1);
 
   // We expect QoS configuration handlers to be called because we transition to QoS configured
   PrepareConfigureQosHandler(group, 1);

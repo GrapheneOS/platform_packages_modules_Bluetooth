@@ -35,8 +35,7 @@ uint32_t GetAseConfigChangeFlags(const std::vector<types::AseConfiguration>& cur
   } else {
     for (size_t i = 0; i < current_confs.size(); ++i) {
       if (current_confs[i].codec.id != other_confs[i].codec.id) {
-        return types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
-                kWithCodecTypeChange;
+        return types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::kWithCodecTypeChange;
       }
 
       // TODO(b/524102896): Check other codec parameters like SDU interval and max SDU size.
@@ -77,10 +76,43 @@ uint32_t GetConfigChangeConditionFlags(const LeAudioDeviceGroup& group) {
 
   return flags;
 }
+
+bool IsIsoUpdateSupportedContextSwitch(const LeAudioDeviceGroup& group) {
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  if (!audio_context_type_manager) {
+    log::warn("audio_context_type_manager is null");
+    return false;
+  }
+
+  auto current_context = group.GetConfigurationContextType();
+  auto [target_context, remote_contexts] =
+          audio_context_type_manager->GetAudioContextsForTheGroup(&group);
+  auto current_direction = group.GetConfiguredDirections();
+
+  auto is_supported = [](types::LeAudioContextType ctx) {
+    return ctx == types::LeAudioContextType::MEDIA || ctx == types::LeAudioContextType::GAME;
+  };
+  bool is_context_in_whitelist = is_supported(current_context) && is_supported(target_context);
+
+  bool is_sink_only_path = !remote_contexts.source.any() && !current_direction.source;
+
+  bool is_switch_supported = is_context_in_whitelist && is_sink_only_path;
+  log::debug(
+          "group_id={}, current={}, target={}, remote_source={}, current_source={}, supported={}",
+          group.group_id_, common::ToString(current_context), common::ToString(target_context),
+          remote_contexts.source.any(), current_direction.source, is_switch_supported);
+  return is_switch_supported;
+}
 }  // namespace
 
 bool IsoUpdatePolicy::IsTeardownCisRequired(const LeAudioDeviceGroup& group) {
   if (!group.IsIsoParameterUpdateSupported()) {
+    return true;
+  }
+
+  if (!IsIsoUpdateSupportedContextSwitch(group)) {
+    log::info("group_id={}: context switch not in IPU whitelist, requiring CIG teardown",
+              group.group_id_);
     return true;
   }
 
@@ -99,6 +131,12 @@ bool IsoUpdatePolicy::IsTeardownCisRequired(const LeAudioDeviceGroup& group) {
 
 bool IsoUpdatePolicy::IsSuspensionRequired(const LeAudioDeviceGroup& group) {
   if (!group.IsIsoParameterUpdateSupported()) {
+    return true;
+  }
+
+  if (!IsIsoUpdateSupportedContextSwitch(group)) {
+    log::info("group_id={}: context switch not in IPU whitelist, requiring suspension",
+              group.group_id_);
     return true;
   }
 
@@ -149,7 +187,6 @@ bool IsoUpdatePolicy::IsSuspensionRequired(const LeAudioDeviceGroup& group) {
 
 bool IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(
         const LeAudioDeviceGroup& group) {
-
   if (group.GetTargetUpdatePacketSequenceNumber() ==
       kUpdatePacketSequenceNumberUninitialized) {
     return false;
@@ -235,6 +272,5 @@ uint16_t IsoUpdatePolicy::GetUpdateOffsetFromHalLatencySetting(const LeAudioDevi
    */
   return static_cast<uint16_t>(std::min<uint32_t>((latency_ms * 1000) / 1250, 65535u));
 }
-
 
 }  // namespace bluetooth::le_audio

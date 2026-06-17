@@ -46,7 +46,6 @@ public:
    * and configuration change conditions.
    */
   static uint16_t GetUpdateOffsetFromHalLatencySetting(const LeAudioDeviceGroup& group);
-
 };
 
 }  // namespace bluetooth::le_audio
