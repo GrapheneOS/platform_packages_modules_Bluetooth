@@ -779,7 +779,8 @@ impl fmt::Debug for IsoManagerImpl {
 }
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
-const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
+/// The buffer size for ISO data packet MPSC channels.
+const ISO_DATA_CHANNEL_BUFFER_SIZE: usize = 32;
 struct CisConfigs {
     cis_id: Vec<u8>,
     max_sdu_c_to_p: Vec<u16>,
@@ -1314,7 +1315,7 @@ impl IsoManagerImpl {
         &self,
         cis_conn_handle: IsoConnectionHandle,
     ) -> ReceiverStream<IsoDataPacket> {
-        let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+        let (sender, receiver) = mpsc::channel(ISO_DATA_CHANNEL_BUFFER_SIZE);
         self.iso_registry
             .lock()
             .unwrap()
@@ -1330,7 +1331,7 @@ impl IsoManagerImpl {
         &self,
         bis_conn_handle: IsoConnectionHandle,
     ) -> ReceiverStream<IsoDataPacket> {
-        let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+        let (sender, receiver) = mpsc::channel(ISO_DATA_CHANNEL_BUFFER_SIZE);
         self.iso_registry
             .lock()
             .unwrap()

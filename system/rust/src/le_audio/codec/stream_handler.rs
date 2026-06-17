@@ -106,11 +106,11 @@ use crate::le_audio::types as lea_types;
 use crate::utils::{Pool, Pooled};
 
 /// Maximum number of sequence numbers to cache for mixing before dropping old ones.
-const MAX_MIXING_CACHE_SIZE: usize = 10;
+const MAX_MIXING_CACHE_SIZE: usize = 32;
 /// Minimum number of frames to accumulate before starting playback.
 const MIN_FRAMES_TO_START: usize = 5;
 /// Maximum number of frames to store in Jitter Buffer before dropping old ones.
-const MAX_JITTER_BUFFER_SIZE: usize = 10;
+const MAX_JITTER_BUFFER_SIZE: usize = 32;
 /// Interval (in dropped frames) at which to log jitter buffer overflow warnings.
 const OVERFLOW_LOG_INTERVAL: usize = 128;
 
