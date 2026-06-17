@@ -119,10 +119,11 @@ public class HeadsetClientStateMachine extends StateMachine {
     private static final int ACCEPT_CALL = 12;
     private static final int REJECT_CALL = 13;
     private static final int HOLD_CALL = 14;
-    private static final int TERMINATE_CALL = 15;
-    private static final int ENTER_PRIVATE_MODE = 16;
-    private static final int SEND_DTMF = 17;
-    private static final int EXPLICIT_CALL_TRANSFER = 18;
+    private static final int UNHOLD_CALL = 15;
+    private static final int TERMINATE_CALL = 16;
+    private static final int ENTER_PRIVATE_MODE = 17;
+    private static final int SEND_DTMF = 18;
+    private static final int EXPLICIT_CALL_TRANSFER = 19;
     private static final int DISABLE_NREC = 20;
     private static final int SEND_VENDOR_AT_COMMAND = 21;
     private static final int SEND_BIEV = 22;
@@ -462,6 +463,10 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     public void holdCall() {
         sendMessage(HOLD_CALL);
+    }
+
+    public void unholdCall() {
+        sendMessage(UNHOLD_CALL);
     }
 
     public void enterPrivateMode(int callIndex) {
@@ -929,6 +934,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 case ACCEPT_CALL -> requestAcceptCall(message.arg1);
                 case REJECT_CALL -> requestRejectCall();
                 case HOLD_CALL -> requestHoldCall();
+                case UNHOLD_CALL -> requestUnholdCall();
                 case TERMINATE_CALL -> requestTerminateCall((UUID) message.obj);
                 case ENTER_PRIVATE_MODE -> requestEnterPrivateMode(message.arg1);
                 case EXPLICIT_CALL_TRANSFER -> requestExplicitCallTransfer();
@@ -2185,6 +2191,11 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
+    private void requestUnholdCall() {
+        debug("unholdCall()");
+        requestAcceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD);
+    }
+
     private void requestTerminateCall(UUID uuid) {
         debug("terminateCall(uuid=" + uuid + ")");
 
@@ -3007,6 +3018,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             case ACCEPT_CALL -> "ACCEPT_CALL";
             case REJECT_CALL -> "REJECT_CALL";
             case HOLD_CALL -> "HOLD_CALL";
+            case UNHOLD_CALL -> "UNHOLD_CALL";
             case TERMINATE_CALL -> "TERMINATE_CALL";
             case ENTER_PRIVATE_MODE -> "ENTER_PRIVATE_MODE";
             case SEND_DTMF -> "SEND_DTMF";

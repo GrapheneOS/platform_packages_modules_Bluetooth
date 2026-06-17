@@ -288,9 +288,9 @@ class HfpClientConferenceCallTest {
     }
 
     @Test
-    fun testUnhold_default_callsStateMachineAcceptCallWithHold() {
+    fun testUnhold_default_callsStateMachineUnholdCall() {
         conferenceCall.unhold()
-        verify(mockStateMachine).acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD)
+        verify(mockStateMachine).unholdCall()
     }
 
     @Test
