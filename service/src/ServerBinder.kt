@@ -31,7 +31,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.permission.PermissionManager
 import android.sysprop.BluetoothProperties
-import com.android.bluetooth.flags.Flags
+import com.android.modules.utils.build.SdkLevel
 import java.io.FileDescriptor
 import java.io.PrintWriter
 import kotlin.text.Charsets.UTF_8
@@ -57,10 +57,7 @@ private fun AttributionSource.getCallerIdentity(): String {
     val pkg = requireNotNull(packageName) { "packageName is null in $this" }
     val tag = attributionTag
 
-    return if (
-        "android" == pkg &&
-            android.bluetooth.platform.flags.Flags.strictConfigurationInSystemServer()
-    ) {
+    return if ("android" == pkg && SdkLevel.isAtLeastC()) {
         "$pkg/" + requireNotNull(tag) { SYSTEM_CALLER_ERROR_MSG }
     } else {
         tag?.let { "$pkg/$it" } ?: pkg
