@@ -83,16 +83,6 @@ flag {
 }
 
 flag {
-    name: "flush_a2dp_fmq_on_stop"
-    namespace: "bluetooth"
-    description: "Add logic to flush the FMQ when the A2dp stream is stopped"
-    bug: "479794467"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "a2dp_l2cap_collision_coverage"
     namespace: "bluetooth"
     description: "Handle A2DP L2CAP connection collision process"

@@ -900,10 +900,8 @@ static void btif_a2dp_source_audio_tx_stop_event(void) {
     return;
   }
 
-  if (com_android_bluetooth_flags_flush_a2dp_fmq_on_stop()) {
-    // Flush the audio data left in the FMQ.
-    bluetooth::audio::a2dp::flush_source();
-  }
+  // Flush the audio data left in the FMQ.
+  bluetooth::audio::a2dp::flush_source();
 
   // Stop the timer first.
   btif_a2dp_source_cb.media_alarm.CancelAndWait();
