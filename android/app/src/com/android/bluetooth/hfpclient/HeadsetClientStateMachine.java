@@ -765,8 +765,12 @@ public class HeadsetClientStateMachine extends StateMachine {
                     }
                 }
                 case CONNECTING_TIMEOUT -> {
-                    // We timed out trying to connect, transition to disconnected.
+                    // We timed out trying to connect, transition to disconnected. It's possible
+                    // that we've received an SLC connected event, but timeout on post SLC
+                    // operations. Call disconnect to ensure the native stack stays in sync with our
+                    // desired state
                     warn("Connection timeout");
+                    mNativeInterface.disconnect(mDevice);
                     transitionTo(mDisconnected);
                 }
                 default -> {

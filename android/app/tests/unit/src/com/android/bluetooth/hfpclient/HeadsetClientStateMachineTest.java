@@ -1719,6 +1719,7 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.moveTimeForward(FIVE_MINUTES_MS);
         mTestLooper.dispatchAll();
 
+        verify(mNativeInterface).disconnect(mDevice);
         verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
 
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
