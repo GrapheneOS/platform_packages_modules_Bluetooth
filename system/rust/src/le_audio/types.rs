@@ -1778,7 +1778,7 @@ pub const MIN_BROADCAST_CODE_LENGTH: usize = 4;
 /// Represents a 16-byte Bluetooth broadcast code.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(transparent)]
-pub struct BroadcastCode(pub [u8; BROADCAST_CODE_LENGTH]);
+pub struct BroadcastCode([u8; BROADCAST_CODE_LENGTH]);
 
 impl From<[u8; BROADCAST_CODE_LENGTH]> for BroadcastCode {
     fn from(val: [u8; BROADCAST_CODE_LENGTH]) -> Self {
