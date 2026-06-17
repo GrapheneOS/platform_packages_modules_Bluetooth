@@ -51,12 +51,3 @@ flag {
     }
 }
 
-flag {
-    name: "incoming_ctkd_requirements"
-    namespace: "bluetooth"
-    description: "Check incoming CTKD request meets all requirements"
-    bug: "497851840"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}

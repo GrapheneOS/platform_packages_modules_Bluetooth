@@ -859,100 +859,12 @@ void smp_process_keypress_notification(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   p_cb->cb_evt = SMP_PEER_KEYPR_NOT_EVT;
 }
 
-// TODO (b/497851840): Remove this function after the flag incoming_ctkd_requirements is shipped
-static void smp_br_process_pairing_command_(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
-  uint8_t* p = p_data->p_data;
-  BtmDevice* p_device = btm_get_dev(p_cb->pairing_bda);
-
-  log::verbose("addr:{}", p_cb->pairing_bda);
-
-  if (p_device == nullptr) {
-    log::error("Device not found for bd_addr: {}", p_cb->pairing_bda);
-    return;
-  }
-
-  /* rejecting BR pairing request over non-SC BR link */
-  if (p_device->sec_rec.bredr_sc_enc_reason == BtmSecurityRecord::BrEdrScEncReason::OTHER &&
-      p_cb->role == HCI_ROLE_PERIPHERAL) {
-    tSMP_INT_DATA smp_int_data;
-    smp_int_data.status = SMP_XTRANS_DERIVE_NOT_ALLOW;
-    smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
-    return;
-  }
-
-  /* erase all keys if it is peripheral proc pairing req*/
-  if (p_device && (p_cb->role == HCI_ROLE_PERIPHERAL)) {
-    btm_sec_clear_ble_keys(p_device);
-  }
-
-  p_cb->flags |= SMP_PAIR_FLAG_ENC_AFTER_PAIR;
-
-  if (smp_command_has_invalid_length(p_cb)) {
-    tSMP_INT_DATA smp_int_data;
-    smp_int_data.status = SMP_INVALID_PARAMETERS;
-    smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
-    return;
-  }
-
-  uint8_t peer_io_caps = 0;
-  STREAM_TO_UINT8(peer_io_caps, p);
-  STREAM_TO_UINT8(p_cb->peer_oob_flag, p);
-  STREAM_TO_UINT8(p_cb->peer_auth_req, p);
-  STREAM_TO_UINT8(p_cb->peer_enc_size, p);
-  STREAM_TO_UINT8(p_cb->peer_i_key, p);
-  STREAM_TO_UINT8(p_cb->peer_r_key, p);
-
-  p_cb->peer_io_caps = static_cast<BtIoCap>(peer_io_caps);
-
-  int min_key_size = btm_sec_get_min_enc_key_size();
-  if (p_cb->peer_enc_size < min_key_size) {
-    log::warn("Encryption key size {} smaller than the minimum {}", p_cb->peer_enc_size,
-              min_key_size);
-    tSMP_INT_DATA smp_int_data;
-    smp_int_data.status = SMP_ENC_KEY_SIZE;
-    smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
-    return;
-  }
-
-  if (smp_command_has_invalid_parameters(p_cb)) {
-    tSMP_INT_DATA smp_int_data;
-    smp_int_data.status = SMP_INVALID_PARAMETERS;
-    smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
-    return;
-  }
-
-  /* peer (central) started pairing sending Pairing Request */
-  /* or being central device always use received i/r key as keys to distribute
-   */
-  p_cb->local_i_key = p_cb->peer_i_key;
-  p_cb->local_r_key = p_cb->peer_r_key;
-
-  if (p_cb->role == HCI_ROLE_PERIPHERAL) {
-    p_device->sec_rec.bredr_sc_enc_reason = BtmSecurityRecord::BrEdrScEncReason::OTHER;
-    /* shortcut to skip Security Grant step */
-    p_cb->cb_evt = SMP_BR_KEYS_REQ_EVT;
-  } else {
-    /* Central receives pairing response */
-    log::verbose(
-            "central rcvs valid PAIRING RESPONSE. Supposed to move to key distribution phase.");
-  }
-
-  /* auth_req received via BR/EDR SM channel is set to 0,
-     but everything derived/exchanged has to be saved */
-  p_cb->peer_auth_req |= SMP_AUTH_BOND;
-  p_cb->loc_auth_req |= SMP_AUTH_BOND;
-}
-
 /*******************************************************************************
  * Function     smp_br_process_pairing_command
  * Description  Process the SMP pairing request/response from peer device via
  *              BR/EDR transport.
  ******************************************************************************/
 void smp_br_process_pairing_command(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
-  if (!com_android_bluetooth_flags_incoming_ctkd_requirements()) {
-    smp_br_process_pairing_command_(p_cb, p_data);
-    return;
-  }
 
   if (smp_command_has_invalid_length(p_cb)) {
     tSMP_INT_DATA smp_int_data{};

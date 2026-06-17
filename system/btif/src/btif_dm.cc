@@ -4288,8 +4288,7 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
 
     // Apply the BR/EDR pairing variant in case of CTKD
     std::optional<PairingType> bredr_pairing_type = btif_storage_get_bredr_pairing_type(bd_addr);
-    if (com_android_bluetooth_flags_incoming_ctkd_requirements() && p_auth_cmpl->is_ctkd &&
-        bredr_pairing_type.has_value()) {
+    if (p_auth_cmpl->is_ctkd && bredr_pairing_type.has_value()) {
       pairing_cb.pairing_type.variant = bredr_pairing_type.value().variant;
     }
   }

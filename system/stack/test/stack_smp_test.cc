@@ -404,7 +404,6 @@ protected:
   const RawAddress pairing_bda_ = RawAddress("11:22:33:44:55:66");
 
   void SetUp() override {
-    set_com_android_bluetooth_flags_incoming_ctkd_requirements(true);
     test::mock::stack_btm_sec::btm_sec_get_min_enc_key_size.body = [](void) {
       return MIN_KEY_SIZE_DEFAULT;
     };

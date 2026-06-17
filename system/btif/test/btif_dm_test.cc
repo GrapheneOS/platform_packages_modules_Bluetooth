@@ -415,8 +415,6 @@ TEST_F_WITH_FLAGS(BtifDmWithStackTest, btif_is_interesting_le_service_gmcs,
 }
 
 TEST_F(BtifDmWithStackTest, le_auth_cmpl_evt_ctkd_variant) {
-  set_com_android_bluetooth_flags_incoming_ctkd_requirements(true);
-
   main_thread_start_up();
 
   // Store BR/EDR pairing type in storage
