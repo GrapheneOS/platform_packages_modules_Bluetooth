@@ -10,13 +10,6 @@ flag {
 }
 
 flag {
-    name: "lhdc_codec_support"
-    namespace: "bluetooth"
-    description: "Implement support for the LHDCv5 codec"
-    bug: "423977897"
-}
-
-flag {
     name: "synchronize_codec_preferences_and_priority"
     namespace: "bluetooth"
     description: "Resolve incorrect codec priority of mandatory codec"
