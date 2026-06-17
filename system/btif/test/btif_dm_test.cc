@@ -247,6 +247,21 @@ protected:
   }
 };
 
+class BtifDmWithOobTest : public BtifDmWithStackTest {
+protected:
+  void SetUp() override { BtifDmWithStackTest::SetUp(); }
+
+  void TearDown() override {
+    tBTA_DM_SEC auth_cmpl_evt{};
+    auth_cmpl_evt.auth_cmpl.bd_addr = kRawAddress;
+    auth_cmpl_evt.auth_cmpl.success = false;
+    auth_cmpl_evt.auth_cmpl.fail_reason = HCI_ERR_AUTH_FAILURE;
+    btif_dm_sec_evt(BTA_DM_AUTH_CMPL_EVT, &auth_cmpl_evt);
+
+    BtifDmWithStackTest::TearDown();
+  }
+};
+
 TEST_F(BtifDmWithStackTest, btif_dm_search_services_evt__BTA_DM_NAME_READ_EVT) {
   static struct {
     bt_status_t status;
@@ -461,7 +476,7 @@ TEST_F(BtifDmWithStackTest, test_ppcp_storage) {
   EXPECT_EQ(r_supervision_timeout, supervision_timeout);
 }
 
-TEST_F_WITH_FLAGS(BtifDmWithStackTest, ble_oob_req_evt_oob_variant,
+TEST_F_WITH_FLAGS(BtifDmWithOobTest, ble_oob_req_evt_oob_variant,
                   REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT, add_oob_pairing_variant))) {
   bt_oob_data_t p192_data{};
   p192_data.sm_tk[0] = 1;  // Not empty
@@ -486,7 +501,7 @@ TEST_F_WITH_FLAGS(BtifDmWithStackTest, ble_oob_req_evt_oob_variant,
   ASSERT_EQ(latest_pairing_type.variant, PairingVariant::OOB);
 }
 
-TEST_F_WITH_FLAGS(BtifDmWithStackTest, ble_sc_oob_req_evt_oob_variant,
+TEST_F_WITH_FLAGS(BtifDmWithOobTest, ble_sc_oob_req_evt_oob_variant,
                   REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT, add_oob_pairing_variant))) {
   bt_oob_data_t p256_data{};
   p256_data.c[0] = 1;  // Not empty

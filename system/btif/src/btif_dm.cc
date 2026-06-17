@@ -4117,8 +4117,13 @@ bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r,
             .algorithm = (pairing_algorithm == PairingAlgorithm::SC ? PairingAlgorithm::SC
                                                                     : PairingAlgorithm::SSP),
             .variant = PairingVariant::OOB};
+
+    bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_BR_EDR, BT_BOND_STATE_BONDING,
+                       pairing_cb.pairing_type);
+  } else {
+    // let bond_state_changed() decide the default/unknown pairing type
+    bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_BR_EDR, BT_BOND_STATE_BONDING);
   }
-  bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_BR_EDR, BT_BOND_STATE_BONDING);
   return true;
 }
 
@@ -4620,8 +4625,12 @@ static void btif_dm_ble_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
   if (com_android_bluetooth_flags_add_oob_pairing_variant()) {
     pairing_cb.pairing_type = {.algorithm = PairingAlgorithm::LE_LEGACY,
                                .variant = PairingVariant::OOB};
+
+    bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING,
+                       pairing_cb.pairing_type);
+  } else {
+    bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING);
   }
-  bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING);
   pairing_cb.is_ssp = false;
   pairing_cb.is_le_only = true;
   pairing_cb.is_le_nc = false;
@@ -4670,15 +4679,18 @@ static void btif_dm_ble_sc_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
       break;
   }
 
-  if (com_android_bluetooth_flags_add_oob_pairing_variant()) {
-    pairing_cb.pairing_type = {.algorithm = PairingAlgorithm::SC, .variant = PairingVariant::OOB};
-  }
-
   /* Remote name update */
   btif_update_remote_properties(req_oob_type->bd_addr, oob_data_to_use.device_name,
                                 req_oob_type->dev_class, BT_DEVICE_TYPE_BLE);
 
-  bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING);
+  if (com_android_bluetooth_flags_add_oob_pairing_variant()) {
+    pairing_cb.pairing_type = {.algorithm = PairingAlgorithm::SC, .variant = PairingVariant::OOB};
+
+    bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING,
+                       pairing_cb.pairing_type);
+  } else {
+    bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING);
+  }
   pairing_cb.is_ssp = false;
   // TODO: we can derive classic pairing from this one
   pairing_cb.is_le_only = true;
