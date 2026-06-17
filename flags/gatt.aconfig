@@ -137,6 +137,17 @@ flag {
 }
 
 flag {
+    name: "avoid_service_change_on_turn_down"
+    namespace: "bluetooth"
+    description: "Avoid sending Service Changed indications during Bluetooth teardown"
+    bug: "524849868"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+
+flag {
     name: "gatt_op_completion_during_discovery_fix"
     namespace: "bluetooth"
     description: "Forward application GATT operations completion during service discovery"
