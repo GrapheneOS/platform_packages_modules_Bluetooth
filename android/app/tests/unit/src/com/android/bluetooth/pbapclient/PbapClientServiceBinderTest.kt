@@ -33,9 +33,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /** Test cases for [PbapClientServiceBinder]. */
 @MediumTest
@@ -52,6 +54,7 @@ class PbapClientServiceBinderTest {
 
     @Before
     fun setUp() {
+        doReturn(PbapClientServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = PbapClientServiceBinder(service)
     }
 

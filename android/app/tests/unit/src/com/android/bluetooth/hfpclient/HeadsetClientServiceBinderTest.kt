@@ -28,7 +28,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /** Test cases for [HeadsetClientServiceBinder]. */
 @SmallTest
@@ -45,6 +47,9 @@ class HeadsetClientServiceBinderTest {
 
     @Before
     fun setUp() {
+        doReturn(HeadsetClientServiceBinderTest::class.java.packageName)
+            .whenever(source)
+            .packageName
         binder = HeadsetClientServiceBinder(service)
     }
 

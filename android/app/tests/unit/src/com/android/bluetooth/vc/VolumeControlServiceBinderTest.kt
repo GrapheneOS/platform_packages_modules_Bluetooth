@@ -64,6 +64,9 @@ class VolumeControlServiceBinderTest(flags: FlagsWrapper) {
             .whenever(service)
             .post(any())
 
+        doReturn(VolumeControlServiceBinderTest::class.java.packageName)
+            .whenever(source)
+            .packageName
         binder = VolumeControlServiceBinder(service)
     }
 

@@ -27,7 +27,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
-import org.mockito.Mockito.verify
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /** Test cases for [BluetoothPbapServiceBinder]. */
 @MediumTest
@@ -45,6 +47,9 @@ class BluetoothPbapServiceBinderTest {
 
     @Before
     fun setUp() {
+        doReturn(BluetoothPbapServiceBinderTest::class.java.packageName)
+            .whenever(source)
+            .packageName
         binder = BluetoothPbapServiceBinder(service)
     }
 

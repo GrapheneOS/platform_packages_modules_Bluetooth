@@ -18,6 +18,7 @@ package com.android.bluetooth.profile
 
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
+import android.content.AttributionSource
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
@@ -42,6 +43,7 @@ class ConnectableProfileTest {
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var mockBinder: IProfileServiceBinder
     @Mock private lateinit var device: BluetoothDevice
+    @Mock private lateinit var source: AttributionSource
 
     private lateinit var connectableProfile: TestConnectableProfile
 
@@ -75,6 +77,7 @@ class ConnectableProfileTest {
     @Before
     fun setUp() {
         connectableProfile = TestConnectableProfile(TEST_PROFILE_ID, adapterService)
+        doReturn(TEST_PACKAGE_NAME).whenever(source).packageName
     }
 
     @Test
@@ -135,7 +138,20 @@ class ConnectableProfileTest {
         )
     }
 
+    @Test
+    fun associateDevice_callsAdapterService() {
+        connectableProfile.associateDevice(device, source)
+        verify(adapterService).addAssociatedPackage(device, TEST_PACKAGE_NAME)
+    }
+
+    @Test
+    fun associateDevice_withNullSource_callsAdapterService() {
+        connectableProfile.associateDevice(device, null)
+        verify(adapterService).addAssociatedPackage(device, null)
+    }
+
     companion object {
         private const val TEST_PROFILE_ID = 99
+        private const val TEST_PACKAGE_NAME = "com.test.package"
     }
 }

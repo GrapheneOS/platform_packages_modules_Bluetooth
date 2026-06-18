@@ -38,8 +38,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /** Test cases for [LeAudioServiceBinder]. */
 @SmallTest
@@ -55,6 +57,7 @@ class LeAudioServiceBinderTest {
 
     @Before
     fun setUp() {
+        doReturn(LeAudioServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = LeAudioServiceBinder(service)
     }
 

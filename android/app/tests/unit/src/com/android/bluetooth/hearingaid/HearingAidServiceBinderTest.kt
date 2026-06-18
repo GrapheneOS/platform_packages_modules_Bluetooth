@@ -51,6 +51,7 @@ class HearingAidServiceBinderTest {
     @Before
     fun setUp() {
         doReturn(true).whenever(service).isAvailable
+        doReturn(HearingAidServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = HearingAidServiceBinder(service)
     }
 
