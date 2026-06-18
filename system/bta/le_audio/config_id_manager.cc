@@ -238,6 +238,26 @@ struct ConfigIdManager::impl {
     return state;
   }
 
+  bool IsActiveConfigReady(LeAudioDeviceGroup* group) {
+    if (!group->IsIsoParameterUpdateSupported()) {
+      return true;
+    }
+
+    auto conf = group->GetActiveConfiguration();
+    if (!conf) {
+      log::error("No active configuration for group {}", group->group_id_);
+      return false;
+    }
+
+    auto entry = GetConfigId(conf->name);
+    if (!entry) {
+      log::error("No config id entry for group {}, config {}", group->group_id_, conf->name);
+      return false;
+    }
+
+    return entry->state == types::ConfigIdState::ACTIVE;
+  }
+
   types::ConfigIdEntry MakeConfigIdEntry(uint8_t config_id) const {
     types::ConfigIdEntry entry;
     entry.config_id = config_id;
@@ -412,6 +432,15 @@ types::ConfigIdState ConfigIdManager::GetConfigIdState(uint8_t config_id) const 
   }
 
   return types::ConfigIdState::UNKNOWN;
+}
+
+bool ConfigIdManager::IsActiveConfigReady(LeAudioDeviceGroup* group) {
+  std::lock_guard<std::mutex> lock(pimpl_->mutex_);
+  if (pimpl_->IsRunning()) {
+    return pimpl_->IsActiveConfigReady(group);
+  }
+
+  return true;
 }
 
 }  // namespace bluetooth::le_audio

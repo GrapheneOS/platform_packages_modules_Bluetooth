@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-#include "storage/legacy_config_file.h"
-
 #include <bluetooth/log.h>
+#include <bluetooth/storage/legacy_config_file.h>
 #include <bluetooth/types/string_helpers.h>
 
 #include <cerrno>

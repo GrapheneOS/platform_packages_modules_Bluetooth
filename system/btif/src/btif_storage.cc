@@ -38,6 +38,7 @@
 #include <cutils/multiuser.h>
 #endif
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_octets.h>
 #include <bluetooth/types/uuid.h>
@@ -60,7 +61,6 @@
 #include "main/shim/helpers.h"
 #include "main/shim/shim.h"
 #include "stack/include/bt_uuid16.h"
-#include "storage/config_keys.h"
 
 /* This is a local property to add a device found */
 #define BT_PROPERTY_REMOTE_DEVICE_TIMESTAMP 0xFF

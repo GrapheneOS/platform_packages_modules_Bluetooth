@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
-#include "storage/legacy_config_file.h"
-
+#include <bluetooth/storage/config_keys.h>
+#include <bluetooth/storage/legacy_config_file.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <filesystem>
 
 #include "os/files.h"
-#include "storage/config_keys.h"
 #include "storage/device.h"
 
 namespace testing {

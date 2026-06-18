@@ -82,8 +82,7 @@ public:
     if (app_id != kAdvertiserClientIdJni) {
       native_reg_id_map_[app_id].erase(reg_id);
     }
-    if (com_android_bluetooth_flags_fix_private_gatt_advertisement()) {
-      // TODO(b/406124107): When removing flag, consider this lock_guard.
+    {
       std::lock_guard<std::mutex> lock(reg_callback_mutex_);
       reg_id_to_reg_callback_.erase(reg_id);
     }
@@ -170,8 +169,7 @@ public:
       native_reg_id_map_[app_id].insert(reg_id);
     }
 
-    if (com_android_bluetooth_flags_fix_private_gatt_advertisement()) {
-      // TODO(b/406124107): When removing flag, consider this lock_guard.
+    {
       std::lock_guard<std::mutex> lock(reg_callback_mutex_);
       if (!reg_id_to_reg_callback_.insert_or_assign(reg_id, register_cb).second) {
         log::warn("reg_id {} is already in the reg_id_to_reg_callback map!", reg_id);
@@ -244,8 +242,7 @@ public:
       return;
     }
 
-    if (com_android_bluetooth_flags_fix_private_gatt_advertisement()) {
-      // TODO(b/406124107): When removing flag, consider this lock_guard.
+    {
       std::lock_guard<std::mutex> lock(reg_callback_mutex_);
       if (reg_id_to_reg_callback_.contains(reg_id)) {
         do_in_jni_thread(

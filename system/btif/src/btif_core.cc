@@ -33,6 +33,7 @@
 #include <base/threading/platform_thread.h>
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
@@ -58,7 +59,6 @@
 #include "osi/include/allocator.h"
 #include "stack/include/a2dp_api.h"
 #include "stack/include/btm_ble_api.h"
-#include "storage/config_keys.h"
 
 using bluetooth::Uuid;
 using namespace bluetooth;

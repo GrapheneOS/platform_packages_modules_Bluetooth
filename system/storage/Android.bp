@@ -34,6 +34,7 @@ cc_library_static {
         "src/btif_config.cc",
         "src/config_cache.cc",
         "src/config_cache_helper.cc",
+        "src/legacy_config_file.cc",
         "src/shim_config.cc",
     ],
     static_libs: [
@@ -72,9 +73,11 @@ cc_test {
     srcs: [
         "test/config_cache_helper_test.cc",
         "test/config_cache_test.cc",
+        "test/legacy_config_file_test.cc",
     ],
     static_libs: [
         "libbase",
+        "libbluetooth_gd",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics",
@@ -114,6 +117,7 @@ cc_library_static {
         "mock/mock_btif_config.cc",
         "src/config_cache.cc",
         "src/config_cache_helper.cc",
+        "src/legacy_config_file.cc",
     ],
     static_libs: [
         "libbase",

@@ -3492,6 +3492,32 @@ protected:
   }
 };
 
+class UnicastTestIpu : public UnicastTest {
+protected:
+  void SetUp() override {
+    UnicastTest::SetUp();
+    set_com_android_bluetooth_flags_core_ipu_support(true);
+    bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "true");
+    LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest();
+
+    ON_CALL(*hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+            .WillByDefault(Return(true));
+    ON_CALL(*hci::testing::mock_controller_, SupportsCisParameterUpdate())
+            .WillByDefault(Return(true));
+
+    ON_CALL(mock_btm_interface_, AclPeerSupportsCisParameterUpdate(_)).WillByDefault(Return(true));
+    ON_CALL(mock_btm_interface_, AclPeerSupportsCisTransportLatencyChange(_))
+            .WillByDefault(Return(true));
+  }
+
+  void TearDown() override {
+    bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "false");
+    LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest();
+    com_android_bluetooth_flags_reset_flags();
+    UnicastTest::TearDown();
+  }
+};
+
 class UnicastTestLockConnParamsForStreaming : public UnicastTest {
 protected:
   void SetUp() override {
@@ -12884,6 +12910,81 @@ TEST_F(UnicastTest, MetadataUpdateDuringReconfiguration) {
   ASSERT_TRUE(group->GetState() == types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
 
   log::info("Expect not action on metadata change");
+
+  EXPECT_CALL(mock_state_machine_, StopStream(_)).Times(0);
+  EXPECT_CALL(mock_state_machine_, ConfigureStream(_, _, _, _, _)).Times(0);
+
+  UpdateLocalSourceMetadata(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+}
+
+TEST_F(UnicastTestIpu, MetadataUpdateDuringReconfiguration_IpuEnabled) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  /* Scenario
+   * 1. Start reconfiguration
+   * 2. Send metadata update
+   * 3. Make sure metadata updates are ignored
+   */
+  available_snk_context_types_ =
+          (types::LeAudioContextType::CONVERSATIONAL | types::LeAudioContextType::RINGTONE |
+           types::LeAudioContextType::GAME | types::LeAudioContextType::MEDIA |
+           types::LeAudioContextType::LIVE | types::LeAudioContextType::NOTIFICATIONS)
+                  .value();
+  supported_snk_context_types_ =
+          available_snk_context_types_ |
+          types::AudioContexts(types::LeAudioContextType::UNSPECIFIED).value();
+  available_src_context_types_ = available_snk_context_types_;
+  supported_src_context_types_ =
+          available_src_context_types_ |
+          types::AudioContexts(types::LeAudioContextType::UNSPECIFIED).value();
+
+  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationAnyLeft,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0024, false /*add_csis*/, true /*add_cas*/,
+                                true /*add_pacs*/, default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/,
+                                0 /*rank*/);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  // Audio sessions are started only when device gets active
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, Start(_, _, _)).Times(1);
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, bluetooth::le_audio::types::LeAudioContextType::MEDIA, _, _))
+          .Times(1);
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  auto group = streaming_groups.at(group_id);
+
+  stay_at_qos_config_in_start_stream = true;
+  log::info("Reconfigure to conversational and stay in QOS Config (Suspended)");
+
+  // EXPECT SuspendStream instead of StopStream because IPU is enabled
+  EXPECT_CALL(mock_state_machine_, SuspendStream(_)).Times(1);
+  EXPECT_CALL(mock_state_machine_, StopStream(_)).Times(0);
+  EXPECT_CALL(mock_state_machine_, ConfigureStream(_, _, _, _, _)).Times(0);
+
+  LeAudioClient::Get()->SetInCall(true);
+  SyncOnMainLoop();
+
+  ASSERT_TRUE(group->GetState() == types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+  ASSERT_TRUE(group->IsPendingConfiguration());
+
+  log::info("Expect no action on metadata change");
 
   EXPECT_CALL(mock_state_machine_, StopStream(_)).Times(0);
   EXPECT_CALL(mock_state_machine_, ConfigureStream(_, _, _, _, _)).Times(0);

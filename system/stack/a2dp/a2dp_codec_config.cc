@@ -682,12 +682,6 @@ bool A2dpCodecs::init(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) 
       log::info("OPUS codec disabled, updated priority to {}", codec_priority);
     }
 
-    if (!com_android_bluetooth_flags_lhdc_codec_support() &&
-        codec_index == BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5) {
-      codec_priority = BTAV_A2DP_CODEC_PRIORITY_DISABLED;
-      log::info("LHDCv5 codec disabled");
-    }
-
     A2dpCodecConfig* codec_config =
             A2dpCodecConfig::createCodec(codec_index, codec_priority, supported_pcm_sample_rates);
     if (codec_config == nullptr) {

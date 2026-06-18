@@ -111,6 +111,8 @@ const MAX_MIXING_CACHE_SIZE: usize = 10;
 const MIN_FRAMES_TO_START: usize = 5;
 /// Maximum number of frames to store in Jitter Buffer before dropping old ones.
 const MAX_JITTER_BUFFER_SIZE: usize = 10;
+/// Interval (in dropped frames) at which to log jitter buffer overflow warnings.
+const OVERFLOW_LOG_INTERVAL: usize = 128;
 
 /// Control commands for the data path task.
 #[derive(Debug)]
@@ -273,6 +275,8 @@ where
     iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
     /// Mapping from ISO handle to Audio Source ID.
     iso_conn_handle_to_source_id: HashMap<IsoConnectionHandle, lea_types::AudioSourceId>,
+    /// Counters to rate-limit overflow log messages.
+    overflow_log_counters: HashMap<lea_types::AudioSourceId, usize>,
 }
 
 impl<T> StreamHandler<T>
@@ -319,6 +323,7 @@ where
             is_hal_started: false,
             iso_conn_handle_to_location,
             iso_conn_handle_to_source_id,
+            overflow_log_counters: HashMap::new(),
         }
     }
 
@@ -345,6 +350,7 @@ where
             is_hal_started: false,
             iso_conn_handle_to_location: HashMap::new(),
             iso_conn_handle_to_source_id: HashMap::new(),
+            overflow_log_counters: HashMap::new(),
         }
     }
 
@@ -548,12 +554,17 @@ where
                 // Limit queue size to prevent buffer bloat.
                 if queue.len() > MAX_JITTER_BUFFER_SIZE {
                     queue.pop_front();
-                    warn!(
-                        "Jitter buffer overflow for source {:?}! \
-                         Dropped oldest frame to prevent bloat. Active queue size: {}",
-                        source_id,
-                        queue.len()
-                    );
+                    let count = self.overflow_log_counters.entry(source_id).or_default();
+                    *count = count.wrapping_add(1);
+                    if *count % OVERFLOW_LOG_INTERVAL == 1 {
+                        warn!(
+                            "Jitter buffer overflow for source {:?}! Dropped oldest frame. \
+                             Active queue size: {}. Occurrences: {}",
+                            source_id,
+                            queue.len(),
+                            *count
+                        );
+                    }
                 }
             }
         }
@@ -920,9 +931,13 @@ pub async fn run_data_path_task<T>(
                                         *mixed_sample += sample as i32;
                                     }
                                 }
-                            } else if started_sources.contains(source_id) {
+                            } else if started_sources.remove(source_id) {
                                 // Source is in started_sources but its queue is empty (underflow)
-                                warn!("Sender task: source {:?} underflowed!", source_id);
+                                warn!(
+                                    "Sender task: source {:?} underflowed, stopping playback \
+                                     to re-buffer",
+                                    source_id
+                                );
                             }
                         }
 
@@ -939,11 +954,6 @@ pub async fn run_data_path_task<T>(
                         } else {
                             // No active sources ready, send silence.
                             hal_client.send_data_to_hal(silence.as_bytes());
-                            if !started_sources.is_empty() {
-                                warn!(
-                                    "Sender task: all active sources underflowed, sending silence."
-                                );
-                            }
                         }
                     }
                     info!("Sender task finished");
@@ -1058,8 +1068,9 @@ pub async fn run_data_path_task<T>(
                     match &mut handler.mode {
                         StreamMode::Sink { decoders, jitter_buffers, .. } => {
                             let mut buffers = jitter_buffers.lock().unwrap();
-                            for id in source_ids_to_clear {
-                                buffers.remove(&id);
+                            for id in &source_ids_to_clear {
+                                buffers.remove(id);
+                                handler.overflow_log_counters.remove(id);
                             }
                             for handle in &handles {
                                 decoders.remove(handle);

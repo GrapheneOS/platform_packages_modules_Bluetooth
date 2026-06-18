@@ -37,6 +37,7 @@ public:
   void SetCisConfigIdState(const LeAudioDeviceGroup* group, uint8_t config_id,
                            types::ConfigIdState state, uint16_t connection_handle);
   types::ConfigIdState GetConfigIdState(uint8_t config_id) const;
+  bool IsActiveConfigReady(LeAudioDeviceGroup* group);
 
 private:
   ConfigIdManager();

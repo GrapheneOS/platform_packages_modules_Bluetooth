@@ -332,36 +332,40 @@ descriptor_discovery_done:
 }
 
 /** operation completed */
-void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
+void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   /*
    * As early MTU exchange related response can arrive when discovery in progress,
    * this enables pushing the callback to application when MTU response arrives
    * while GATT discovery is in progress
    */
-  if (p_clcb->p_q_cmd == NULL) {
-    if (p_data->op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
-      bta_gattc_op_cmpl(p_clcb, p_data);
+  auto& op_cmpl = std::get<tBTA_GATTC_OP_CMPL>(data.data);
+
+  if (!p_clcb->p_q_cmd.has_value()) {
+    if (op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
+      bta_gattc_op_cmpl(p_clcb, std::move(data));
+      return;
     }
     log::warn("No pending gatt client command, fall thru");
   }
+
   // Currently, there are two cases needed to be handled.
   // 1. Read ext prop descriptor value after service discovery
   // 2. Read db hash before starting service discovery
   switch (p_clcb->request_during_discovery) {
     case BTA_GATTC_DISCOVER_REQ_READ_EXT_PROP_DESC:
-      bta_gattc_read_ext_prop_desc_cmpl(p_clcb, &p_data->op_cmpl);
+      bta_gattc_read_ext_prop_desc_cmpl(p_clcb, &op_cmpl);
       break;
     case BTA_GATTC_DISCOVER_REQ_READ_DB_HASH:
     case BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG: {
       bool is_svc_chg =
               (p_clcb->request_during_discovery == BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG);
-      bta_gattc_read_db_hash_cmpl(p_clcb, &p_data->op_cmpl, is_svc_chg);
+      bta_gattc_read_db_hash_cmpl(p_clcb, &op_cmpl, is_svc_chg);
       break;
     }
     case BTA_GATTC_DISCOVER_REQ_NONE:
       if (com_android_bluetooth_flags_gatt_op_completion_during_discovery_fix()) {
-        if (p_clcb->p_q_cmd != NULL) {
-          bta_gattc_op_cmpl(p_clcb, p_data);
+        if (p_clcb->p_q_cmd.has_value()) {
+          bta_gattc_op_cmpl(p_clcb, std::move(data));
         }
       }
       break;
@@ -428,7 +432,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
       }
     }
 
-    bta_gattc_sm_execute(p_clcb, BTA_GATTC_DISCOVER_CMPL_EVT, NULL);
+    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_DISCOVER_CMPL_EVT});
     return;
   }
 
@@ -626,7 +630,7 @@ static void bta_gattc_read_db_hash_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATT
                                         bool is_svc_chg) {
   uint8_t op = (uint8_t)p_data->op_code;
   if (op != GATTC_OPTYPE_READ) {
-    log::verbose("op = {}", p_data->hdr.layer_specific);
+    log::verbose("op = {}", p_clcb->bta_conn_id);
     return;
   }
   p_clcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
@@ -634,10 +638,10 @@ static void bta_gattc_read_db_hash_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATT
   // run match flow only if the status is success
   bool matched = false;
   bool found = false;
-  if (p_data->status == GATT_SUCCESS) {
+  if (p_data->status == GATT_SUCCESS && p_data->cmpl) {
     // start to compare local hash and remote hash
-    uint16_t len = p_data->p_cmpl->att_value.len;
-    uint8_t* data = p_data->p_cmpl->att_value.value;
+    uint16_t len = p_data->cmpl->att_value.len;
+    const uint8_t* data = p_data->cmpl->att_value.value;
 
     Octet16 remote_hash;
     if (len == remote_hash.max_size()) {
@@ -705,7 +709,7 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_CLCB* p_clcb,
                                               const tBTA_GATTC_OP_CMPL* p_data) {
   uint8_t op = (uint8_t)p_data->op_code;
   if (op != GATTC_OPTYPE_READ) {
-    log::verbose("op = {}", p_data->hdr.layer_specific);
+    log::verbose("op = {}", p_clcb->bta_conn_id);
     return;
   }
 
@@ -731,7 +735,7 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_CLCB* p_clcb,
     return;
   }
 
-  const tGATT_VALUE& att_value = p_data->p_cmpl->att_value;
+  const tGATT_VALUE& att_value = p_data->cmpl->att_value;
   if (p_srvc_cb->read_multiple_not_supported && att_value.len != 2) {
     // Just one Characteristic Extended Properties value at a time in Read
     // Response

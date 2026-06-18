@@ -61,7 +61,6 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
@@ -699,8 +698,7 @@ final class A2dpStateMachine extends StateMachine {
         intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState);
         intent.putExtra(BluetoothProfile.EXTRA_STATE, newState);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-        if (Flags.a2dpDisconnectReasonApi()
-                && newState == BluetoothProfile.STATE_DISCONNECTED
+        if (newState == BluetoothProfile.STATE_DISCONNECTED
                 && prevState == BluetoothProfile.STATE_CONNECTING) {
             intent.putExtra(BluetoothA2dp.EXTRA_DISCONNECTED_REASON, mReason);
         }

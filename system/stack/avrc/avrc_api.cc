@@ -25,6 +25,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
@@ -46,7 +47,6 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
-#include "storage/config_keys.h"
 
 using namespace bluetooth;
 

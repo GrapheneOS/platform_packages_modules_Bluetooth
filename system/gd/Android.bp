@@ -124,7 +124,6 @@ cc_defaults {
         "lpp/lpp_offload_manager.cc",
         "os/rand.cc",
         "storage/device.cc",
-        "storage/legacy_config_file.cc",
         "storage/storage_module.cc",
     ],
     shared_libs: [
@@ -512,7 +511,6 @@ cc_test {
         "os/system_properties_common_test.cc",
         "storage/device_test.cc",
         "storage/le_device_test.cc",
-        "storage/legacy_config_file_test.cc",
         "storage/storage_module_test.cc",
     ],
     cflags: [

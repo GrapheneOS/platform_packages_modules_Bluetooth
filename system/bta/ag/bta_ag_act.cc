@@ -47,6 +47,7 @@
 #endif
 
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/address.h>
 
 #include "device/include/device_iot_config.h"
@@ -56,7 +57,6 @@
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/port_api.h"
 #include "stack/include/sdp_api.h"
-#include "storage/config_keys.h"
 
 using namespace bluetooth;
 using namespace bluetooth::legacy::stack::sdp;

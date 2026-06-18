@@ -19,6 +19,7 @@
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/address.h>
 #include <hardware/bluetooth.h>
 #include <hardware/bt_gatt.h>
@@ -36,7 +37,6 @@
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/main_thread.h"
 #include "stack/include/stack_le_connection.h"
-#include "storage/config_keys.h"
 
 using base::BindOnce;
 using namespace bluetooth;

@@ -44,6 +44,9 @@ enum class StateMachineInvalidStatus {
   INVALID_CIS_ESTABLISHED_EVENT,
   UNABLE_TO_ASSIGN_CISES,
   INVALID_DEVICE_CONFIGURATION,
+  FAILED_TO_ADD_CONFIG,
+  FAILED_TO_UPDATE_CONFIG,
+  INVALID_CIS_UPDATE_EVENT,
 };
 
 inline std::ostream& operator<<(std::ostream& out, const StateMachineInvalidStatus value) {
@@ -60,6 +63,9 @@ inline std::ostream& operator<<(std::ostream& out, const StateMachineInvalidStat
     CASE_SET_PTR_TO_TOKEN_STR(StateMachineInvalidStatus, INVALID_CIS_ESTABLISHED_EVENT);
     CASE_SET_PTR_TO_TOKEN_STR(StateMachineInvalidStatus, UNABLE_TO_ASSIGN_CISES);
     CASE_SET_PTR_TO_TOKEN_STR(StateMachineInvalidStatus, INVALID_DEVICE_CONFIGURATION);
+    CASE_SET_PTR_TO_TOKEN_STR(StateMachineInvalidStatus, FAILED_TO_ADD_CONFIG);
+    CASE_SET_PTR_TO_TOKEN_STR(StateMachineInvalidStatus, FAILED_TO_UPDATE_CONFIG);
+    CASE_SET_PTR_TO_TOKEN_STR(StateMachineInvalidStatus, INVALID_CIS_UPDATE_EVENT);
     default:
       ch = "Invalid status code";
       break;
@@ -133,6 +139,11 @@ public:
           uint32_t duplicate_packets) = 0;
   virtual void ProcessHciNotifAclDisconnected(LeAudioDeviceGroup* group,
                                               LeAudioDevice* leAudioDevice) = 0;
+  virtual void ProcessHciNotifOnCigAddConfig(LeAudioDeviceGroup* group, uint8_t status,
+                                             uint8_t cig_id, uint8_t config_id) = 0;
+  virtual void ProcessHciNotifCisUpdated(
+          LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
+          const bluetooth::hci::iso_manager::cis_update_evt* event) = 0;
 };
 }  // namespace bluetooth::le_audio
 

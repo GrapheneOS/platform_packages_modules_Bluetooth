@@ -56,56 +56,59 @@ using bluetooth::avrcp::VolumeInterface;
 
 namespace android {
 
-// Static Variables
-static MediaCallbacks* mServiceCallbacks;
-static ServiceInterface* sServiceInterface;
-static jobject mJavaInterface;
-static std::shared_timed_mutex interface_mutex;
-static std::shared_timed_mutex callbacks_mutex;
+namespace {
+// Lifecycle variables
+MediaCallbacks* mServiceCallbacks;
+ServiceInterface* sServiceInterface;
+jobject mJavaInterface;
+std::shared_timed_mutex interface_mutex;
+std::shared_timed_mutex callbacks_mutex;
 
 // Forward Declarations
-static void sendMediaKeyEvent(const RawAddress& address, int, KeyState);
-static std::string getCurrentMediaId();
-static SongInfo getSongInfo(std::string media_id);
-static PlayStatus getCurrentPlayStatus();
-static std::vector<SongInfo> getNowPlayingList();
-static uint16_t getCurrentPlayerId();
-static std::vector<MediaPlayerInfo> getMediaPlayerList();
+void sendMediaKeyEvent(const RawAddress& address, int, KeyState);
+std::string getCurrentMediaId();
+SongInfo getSongInfo(std::string media_id);
+PlayStatus getCurrentPlayStatus();
+std::vector<SongInfo> getNowPlayingList();
+uint16_t getCurrentPlayerId();
+std::vector<MediaPlayerInfo> getMediaPlayerList();
 using SetBrowsedPlayerCb = MediaInterface::SetBrowsedPlayerCallback;
-static void setBrowsedPlayer(uint16_t player_id, std::string current_path, SetBrowsedPlayerCb);
-static uint16_t setAddressedPlayer(uint16_t player_id);
+void setBrowsedPlayer(uint16_t player_id, std::string current_path, SetBrowsedPlayerCb);
+uint16_t setAddressedPlayer(uint16_t player_id);
 using GetFolderItemsCb = MediaInterface::FolderItemsCallback;
-static void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb cb);
-static void playItem(uint16_t player_id, bool now_playing, std::string media_id);
-static void setActiveDevice(const RawAddress& address);
+void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb cb);
+void playItem(uint16_t player_id, bool now_playing, std::string media_id);
+void setActiveDevice(const RawAddress& address);
 
-static void volumeDeviceConnected(const RawAddress& address);
-static void volumeDeviceConnected(const RawAddress& address,
-                                  ::bluetooth::avrcp::VolumeInterface::VolumeChangedCb cb);
-static void volumeDeviceDisconnected(const RawAddress& address);
-static void setVolume(int8_t volume);
+void volumeDeviceConnected(const RawAddress& address);
+void volumeDeviceConnected(const RawAddress& address,
+                           ::bluetooth::avrcp::VolumeInterface::VolumeChangedCb cb);
+void volumeDeviceDisconnected(const RawAddress& address);
+void setVolume(int8_t volume);
 
 using ListPlayerSettingsCb = PlayerSettingsInterface::ListPlayerSettingsCallback;
-static void listPlayerSettings(ListPlayerSettingsCb cb);
-ListPlayerSettingsCb list_player_settings_cb;
+void listPlayerSettings(ListPlayerSettingsCb cb);
+
 using ListPlayerSettingValuesCb = PlayerSettingsInterface::ListPlayerSettingValuesCallback;
-static void listPlayerSettingValues(PlayerAttribute setting, ListPlayerSettingValuesCb cb);
-ListPlayerSettingValuesCb list_player_setting_values_cb;
+void listPlayerSettingValues(PlayerAttribute setting, ListPlayerSettingValuesCb cb);
+
 using GetCurrentPlayerSettingValueCb =
         PlayerSettingsInterface::GetCurrentPlayerSettingValueCallback;
-static void getPlayerSettings(std::vector<PlayerAttribute> attributes,
-                              GetCurrentPlayerSettingValueCb cb);
-GetCurrentPlayerSettingValueCb get_current_player_setting_value_cb;
-using SetPlayerSettingValueCb = PlayerSettingsInterface::SetPlayerSettingValueCallback;
-static void setPlayerSettings(std::vector<PlayerAttribute> attributes, std::vector<uint8_t> values,
-                              SetPlayerSettingValueCb cb);
-SetPlayerSettingValueCb set_player_setting_value_cb;
+void getPlayerSettings(std::vector<PlayerAttribute> attributes, GetCurrentPlayerSettingValueCb cb);
 
-// Local Variables
+using SetPlayerSettingValueCb = PlayerSettingsInterface::SetPlayerSettingValueCallback;
+void setPlayerSettings(std::vector<PlayerAttribute> attributes, std::vector<uint8_t> values,
+                       SetPlayerSettingValueCb cb);
+
+// Runtime singleton callback variables
+ListPlayerSettingsCb list_player_settings_cb;
+ListPlayerSettingValuesCb list_player_setting_values_cb;
+GetCurrentPlayerSettingValueCb get_current_player_setting_value_cb;
+SetPlayerSettingValueCb set_player_setting_value_cb;
 // TODO(apanicke): Use a map here to store the callback in order to
 // support multi-browsing
 SetBrowsedPlayerCb set_browsed_player_cb;
-using map_entry = std::pair<std::string, GetFolderItemsCb>;
+
 std::map<std::string, GetFolderItemsCb> get_folder_items_cb_map;
 // Use map of vectors instead of multi-map to send response as per requests order
 std::map<std::string, std::vector<GetFolderItemsCb>> get_folder_item_cb_list_map;
@@ -191,7 +194,7 @@ public:
 
   void SetActiveDevice(const RawAddress& address) override { setActiveDevice(address); }
 };
-static AvrcpMediaInterfaceImpl mAvrcpInterface;
+AvrcpMediaInterfaceImpl mAvrcpInterface;
 
 class VolumeInterfaceImpl : public VolumeInterface {
 public:
@@ -205,7 +208,7 @@ public:
 
   void SetVolume(int8_t volume) override { setVolume(volume); }
 };
-static VolumeInterfaceImpl mVolumeInterface;
+VolumeInterfaceImpl mVolumeInterface;
 
 class PlayerSettingsInterfaceImpl : public PlayerSettingsInterface {
 public:
@@ -225,35 +228,35 @@ public:
     setPlayerSettings(attributes, values, std::move(cb));
   }
 };
-static PlayerSettingsInterfaceImpl mPlayerSettingsInterface;
+PlayerSettingsInterfaceImpl mPlayerSettingsInterface;
 
-static jmethodID method_getSongInfo;
-static jmethodID method_getPlaybackStatus;
-static jmethodID method_sendMediaKeyEvent;
+jmethodID method_getSongInfo;
+jmethodID method_getPlaybackStatus;
+jmethodID method_sendMediaKeyEvent;
 
-static jmethodID method_getCurrentMediaId;
-static jmethodID method_getNowPlayingList;
+jmethodID method_getCurrentMediaId;
+jmethodID method_getNowPlayingList;
 
-static jmethodID method_setBrowsedPlayer;
-static jmethodID method_setAddressedPlayer;
-static jmethodID method_getCurrentPlayerId;
-static jmethodID method_getMediaPlayerList;
-static jmethodID method_getFolderItemsRequest;
-static jmethodID method_playItem;
+jmethodID method_setBrowsedPlayer;
+jmethodID method_setAddressedPlayer;
+jmethodID method_getCurrentPlayerId;
+jmethodID method_getMediaPlayerList;
+jmethodID method_getFolderItemsRequest;
+jmethodID method_playItem;
 
-static jmethodID method_setActiveDevice;
+jmethodID method_setActiveDevice;
 
-static jmethodID method_volumeDeviceConnected;
-static jmethodID method_volumeDeviceDisconnected;
+jmethodID method_volumeDeviceConnected;
+jmethodID method_volumeDeviceDisconnected;
 
-static jmethodID method_setVolume;
+jmethodID method_setVolume;
 
-static jmethodID method_listPlayerSettings;
-static jmethodID method_listPlayerSettingValues;
-static jmethodID method_getPlayerSettings;
-static jmethodID method_setPlayerSettings;
+jmethodID method_listPlayerSettings;
+jmethodID method_listPlayerSettingValues;
+jmethodID method_getPlayerSettings;
+jmethodID method_setPlayerSettings;
 
-static void initNative(JNIEnv* env, jobject object) {
+void initNative(JNIEnv* env, jobject object) {
   log::debug("");
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   std::unique_lock<std::shared_timed_mutex> callbacks_lock(callbacks_mutex);
@@ -263,7 +266,7 @@ static void initNative(JNIEnv* env, jobject object) {
   sServiceInterface->Init(&mAvrcpInterface, &mVolumeInterface, &mPlayerSettingsInterface);
 }
 
-static void registerBipServerNative(JNIEnv* /* env */, jobject /* object */, jint l2cap_psm) {
+void registerBipServerNative(JNIEnv* /* env */, jobject /* object */, jint l2cap_psm) {
   log::debug("l2cap_psm={}", l2cap_psm);
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   if (sServiceInterface == nullptr) {
@@ -273,7 +276,7 @@ static void registerBipServerNative(JNIEnv* /* env */, jobject /* object */, jin
   sServiceInterface->RegisterBipServer(static_cast<int>(l2cap_psm));
 }
 
-static void unregisterBipServerNative(JNIEnv* /* env */, jobject /* object */) {
+void unregisterBipServerNative(JNIEnv* /* env */, jobject /* object */) {
   log::debug("");
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   if (sServiceInterface == nullptr) {
@@ -283,8 +286,8 @@ static void unregisterBipServerNative(JNIEnv* /* env */, jobject /* object */) {
   sServiceInterface->UnregisterBipServer();
 }
 
-static void sendMediaUpdateNative(JNIEnv* /* env */, jobject /* object */, jboolean metadata,
-                                  jboolean state, jboolean queue) {
+void sendMediaUpdateNative(JNIEnv* /* env */, jobject /* object */, jboolean metadata,
+                           jboolean state, jboolean queue) {
   log::debug("");
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   if (mServiceCallbacks == nullptr) {
@@ -295,9 +298,8 @@ static void sendMediaUpdateNative(JNIEnv* /* env */, jobject /* object */, jbool
   mServiceCallbacks->SendMediaUpdate(metadata == JNI_TRUE, state == JNI_TRUE, queue == JNI_TRUE);
 }
 
-static void sendFolderUpdateNative(JNIEnv* /* env */, jobject /* object */,
-                                   jboolean available_players, jboolean addressed_player,
-                                   jboolean uids) {
+void sendFolderUpdateNative(JNIEnv* /* env */, jobject /* object */, jboolean available_players,
+                            jboolean addressed_player, jboolean uids) {
   log::debug("");
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   if (mServiceCallbacks == nullptr) {
@@ -309,7 +311,7 @@ static void sendFolderUpdateNative(JNIEnv* /* env */, jobject /* object */,
                                       uids == JNI_TRUE);
 }
 
-static void cleanupNative(JNIEnv* env, jobject /* object */) {
+void cleanupNative(JNIEnv* env, jobject /* object */) {
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   std::unique_lock<std::shared_timed_mutex> callbacks_lock(callbacks_mutex);
 
@@ -317,14 +319,22 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
   get_folder_item_cb_list_map.clear();
   volumeCallbackMap.clear();
 
-  sServiceInterface->Cleanup();
+  list_player_settings_cb.Reset();
+  list_player_setting_values_cb.Reset();
+  get_current_player_setting_value_cb.Reset();
+  set_player_setting_value_cb.Reset();
+  set_browsed_player_cb.Reset();
+
+  if (sServiceInterface != nullptr) {
+    sServiceInterface->Cleanup();
+  }
   env->DeleteGlobalRef(mJavaInterface);
   mJavaInterface = nullptr;
   mServiceCallbacks = nullptr;
   sServiceInterface = nullptr;
 }
 
-static jboolean connectDeviceNative(JNIEnv* env, jobject /* object */, jstring address) {
+jboolean connectDeviceNative(JNIEnv* env, jobject /* object */, jstring address) {
   log::debug("");
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   if (mServiceCallbacks == nullptr) {
@@ -343,7 +353,7 @@ static jboolean connectDeviceNative(JNIEnv* env, jobject /* object */, jstring a
   return sServiceInterface->ConnectDevice(bdaddr.value()) == true ? JNI_TRUE : JNI_FALSE;
 }
 
-static jboolean disconnectDeviceNative(JNIEnv* env, jobject /* object */, jstring address) {
+jboolean disconnectDeviceNative(JNIEnv* env, jobject /* object */, jstring address) {
   log::debug("");
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   if (mServiceCallbacks == nullptr) {
@@ -362,7 +372,7 @@ static jboolean disconnectDeviceNative(JNIEnv* env, jobject /* object */, jstrin
   return sServiceInterface->DisconnectDevice(bdaddr.value()) == true ? JNI_TRUE : JNI_FALSE;
 }
 
-static void sendMediaKeyEvent(const RawAddress& address, int key, KeyState state) {
+void sendMediaKeyEvent(const RawAddress& address, int key, KeyState state) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -374,7 +384,7 @@ static void sendMediaKeyEvent(const RawAddress& address, int key, KeyState state
                                state == KeyState::PUSHED ? JNI_TRUE : JNI_FALSE);
 }
 
-static std::string getImageHandleFromJavaObj(JNIEnv* env, jobject image) {
+std::string getImageHandleFromJavaObj(JNIEnv* env, jobject image) {
   std::string handle;
 
   if (image == nullptr) {
@@ -398,7 +408,7 @@ static std::string getImageHandleFromJavaObj(JNIEnv* env, jobject image) {
   return handle;
 }
 
-static SongInfo getSongInfoFromJavaObj(JNIEnv* env, jobject metadata) {
+SongInfo getSongInfoFromJavaObj(JNIEnv* env, jobject metadata) {
   if (metadata == nullptr) {
     log::error("Got a null metadata");
     return SongInfo();
@@ -495,7 +505,7 @@ static SongInfo getSongInfoFromJavaObj(JNIEnv* env, jobject metadata) {
   return info;
 }
 
-static FolderInfo getFolderInfoFromJavaObj(JNIEnv* env, jobject folder) {
+FolderInfo getFolderInfoFromJavaObj(JNIEnv* env, jobject folder) {
   FolderInfo info;
 
   jclass class_folder = env->GetObjectClass(folder);
@@ -527,7 +537,7 @@ static FolderInfo getFolderInfoFromJavaObj(JNIEnv* env, jobject folder) {
   return info;
 }
 
-static SongInfo getSongInfo(std::string media_id) {
+SongInfo getSongInfo(std::string media_id) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -542,7 +552,7 @@ static SongInfo getSongInfo(std::string media_id) {
   return info;
 }
 
-static PlayStatus getCurrentPlayStatus() {
+PlayStatus getCurrentPlayStatus() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -573,7 +583,7 @@ static PlayStatus getCurrentPlayStatus() {
   return status;
 }
 
-static std::string getCurrentMediaId() {
+std::string getCurrentMediaId() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -595,7 +605,7 @@ static std::string getCurrentMediaId() {
   return ret;
 }
 
-static std::vector<SongInfo> getNowPlayingList() {
+std::vector<SongInfo> getNowPlayingList() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -630,7 +640,7 @@ static std::vector<SongInfo> getNowPlayingList() {
   return ret;
 }
 
-static uint16_t getCurrentPlayerId() {
+uint16_t getCurrentPlayerId() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -643,7 +653,7 @@ static uint16_t getCurrentPlayerId() {
   return static_cast<int>(id) & 0xFFFF;
 }
 
-static std::vector<MediaPlayerInfo> getMediaPlayerList() {
+std::vector<MediaPlayerInfo> getMediaPlayerList() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -703,7 +713,7 @@ static std::vector<MediaPlayerInfo> getMediaPlayerList() {
   return ret_list;
 }
 
-static void setBrowsedPlayer(uint16_t player_id, std::string current_path, SetBrowsedPlayerCb cb) {
+void setBrowsedPlayer(uint16_t player_id, std::string current_path, SetBrowsedPlayerCb cb) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -716,8 +726,8 @@ static void setBrowsedPlayer(uint16_t player_id, std::string current_path, SetBr
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_setBrowsedPlayer, player_id, j_current_path);
 }
 
-static void setBrowsedPlayerResponseNative(JNIEnv* env, jobject /* object */, jint /* player_id */,
-                                           jboolean success, jstring current_path, jint num_items) {
+void setBrowsedPlayerResponseNative(JNIEnv* env, jobject /* object */, jint /* player_id */,
+                                    jboolean success, jstring current_path, jint num_items) {
   log::debug("");
 
   std::string path;
@@ -736,7 +746,7 @@ static void setBrowsedPlayerResponseNative(JNIEnv* env, jobject /* object */, ji
   }
 }
 
-static uint16_t setAddressedPlayer(uint16_t player_id) {
+uint16_t setAddressedPlayer(uint16_t player_id) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -749,8 +759,8 @@ static uint16_t setAddressedPlayer(uint16_t player_id) {
   return static_cast<int>(new_player) & 0xFFFF;
 }
 
-static void getFolderItemsResponseNative(JNIEnv* env, jobject /* object */, jstring parent_id,
-                                         jobject list) {
+void getFolderItemsResponseNative(JNIEnv* env, jobject /* object */, jstring parent_id,
+                                  jobject list) {
   log::debug("");
 
   std::string id;
@@ -848,7 +858,7 @@ static void getFolderItemsResponseNative(JNIEnv* env, jobject /* object */, jstr
   }
 }
 
-static void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb cb) {
+void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb cb) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -877,7 +887,7 @@ static void getFolderItems(uint16_t player_id, std::string media_id, GetFolderIt
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_getFolderItemsRequest, player_id, j_media_id);
 }
 
-static void playItem(uint16_t player_id, bool now_playing, std::string media_id) {
+void playItem(uint16_t player_id, bool now_playing, std::string media_id) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -890,7 +900,7 @@ static void playItem(uint16_t player_id, bool now_playing, std::string media_id)
                                now_playing ? JNI_TRUE : JNI_FALSE, j_media_id);
 }
 
-static void setActiveDevice(const RawAddress& address) {
+void setActiveDevice(const RawAddress& address) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -902,7 +912,7 @@ static void setActiveDevice(const RawAddress& address) {
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_setActiveDevice, j_bdaddr);
 }
 
-static void volumeDeviceConnected(const RawAddress& address) {
+void volumeDeviceConnected(const RawAddress& address) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -916,8 +926,8 @@ static void volumeDeviceConnected(const RawAddress& address) {
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_volumeDeviceConnected, j_bdaddr, JNI_FALSE);
 }
 
-static void volumeDeviceConnected(const RawAddress& address,
-                                  ::bluetooth::avrcp::VolumeInterface::VolumeChangedCb cb) {
+void volumeDeviceConnected(const RawAddress& address,
+                           ::bluetooth::avrcp::VolumeInterface::VolumeChangedCb cb) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -931,7 +941,7 @@ static void volumeDeviceConnected(const RawAddress& address,
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_volumeDeviceConnected, j_bdaddr, JNI_TRUE);
 }
 
-static void volumeDeviceDisconnected(const RawAddress& address) {
+void volumeDeviceDisconnected(const RawAddress& address) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -945,8 +955,7 @@ static void volumeDeviceDisconnected(const RawAddress& address) {
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_volumeDeviceDisconnected, j_bdaddr);
 }
 
-static void sendVolumeChangedNative(JNIEnv* env, jobject /* object */, jstring address,
-                                    jint volume) {
+void sendVolumeChangedNative(JNIEnv* env, jobject /* object */, jstring address, jint volume) {
   const char* tmp_addr = env->GetStringUTFChars(address, 0);
   auto bdaddr = RawAddress::FromString(tmp_addr);
   env->ReleaseStringUTFChars(address, tmp_addr);
@@ -962,7 +971,7 @@ static void sendVolumeChangedNative(JNIEnv* env, jobject /* object */, jstring a
   }
 }
 
-static void setVolume(int8_t volume) {
+void setVolume(int8_t volume) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -973,8 +982,8 @@ static void setVolume(int8_t volume) {
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_setVolume, volume);
 }
 
-static void setBipClientStatusNative(JNIEnv* env, jobject /* object */, jstring address,
-                                     jboolean connected) {
+void setBipClientStatusNative(JNIEnv* env, jobject /* object */, jstring address,
+                              jboolean connected) {
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   if (mServiceCallbacks == nullptr) {
     log::warn("Service not loaded.");
@@ -994,7 +1003,7 @@ static void setBipClientStatusNative(JNIEnv* env, jobject /* object */, jstring 
 }
 
 // Called from native to list available player settings
-static void listPlayerSettings(ListPlayerSettingsCb cb) {
+void listPlayerSettings(ListPlayerSettingsCb cb) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -1006,8 +1015,7 @@ static void listPlayerSettings(ListPlayerSettingsCb cb) {
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_listPlayerSettings);
 }
 
-static void listPlayerSettingsResponseNative(JNIEnv* env, jobject /* object */,
-                                             jbyteArray attributes) {
+void listPlayerSettingsResponseNative(JNIEnv* env, jobject /* object */, jbyteArray attributes) {
   log::debug("");
 
   std::vector<PlayerAttribute> attributes_vector;
@@ -1023,7 +1031,7 @@ static void listPlayerSettingsResponseNative(JNIEnv* env, jobject /* object */,
 }
 
 // Called from native to list available values for player setting
-static void listPlayerSettingValues(PlayerAttribute attribute, ListPlayerSettingValuesCb cb) {
+void listPlayerSettingValues(PlayerAttribute attribute, ListPlayerSettingValuesCb cb) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -1035,8 +1043,8 @@ static void listPlayerSettingValues(PlayerAttribute attribute, ListPlayerSetting
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_listPlayerSettingValues, (jbyte)attribute);
 }
 
-static void listPlayerSettingValuesResponseNative(JNIEnv* env, jobject /* object */,
-                                                  jbyte attribute, jbyteArray values) {
+void listPlayerSettingValuesResponseNative(JNIEnv* env, jobject /* object */, jbyte attribute,
+                                           jbyteArray values) {
   log::debug("");
   PlayerAttribute player_attribute = static_cast<PlayerAttribute>(attribute);
   std::vector<uint8_t> values_vector;
@@ -1052,8 +1060,7 @@ static void listPlayerSettingValuesResponseNative(JNIEnv* env, jobject /* object
 }
 
 // Called from native to get current player settings
-static void getPlayerSettings(std::vector<PlayerAttribute> attributes,
-                              GetCurrentPlayerSettingValueCb cb) {
+void getPlayerSettings(std::vector<PlayerAttribute> attributes, GetCurrentPlayerSettingValueCb cb) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -1069,8 +1076,8 @@ static void getPlayerSettings(std::vector<PlayerAttribute> attributes,
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_getPlayerSettings, attributes_array);
 }
 
-static void getPlayerSettingsResponseNative(JNIEnv* env, jobject /* object */,
-                                            jbyteArray attributes, jbyteArray values) {
+void getPlayerSettingsResponseNative(JNIEnv* env, jobject /* object */, jbyteArray attributes,
+                                     jbyteArray values) {
   log::debug("");
   std::vector<PlayerAttribute> attributes_vector;
   std::vector<uint8_t> values_vector;
@@ -1088,8 +1095,8 @@ static void getPlayerSettingsResponseNative(JNIEnv* env, jobject /* object */,
 }
 
 // Called from native to set current player settings
-static void setPlayerSettings(std::vector<PlayerAttribute> attributes, std::vector<uint8_t> values,
-                              SetPlayerSettingValueCb cb) {
+void setPlayerSettings(std::vector<PlayerAttribute> attributes, std::vector<uint8_t> values,
+                       SetPlayerSettingValueCb cb) {
   log::debug("");
   for (size_t i = 0; i < attributes.size(); i++) {
     log::debug("attributes[{}]: {}", i, (int)attributes[i]);
@@ -1117,8 +1124,7 @@ static void setPlayerSettings(std::vector<PlayerAttribute> attributes, std::vect
                                values_array);
 }
 
-static void setPlayerSettingsResponseNative(JNIEnv* /* env */, jobject /* object */,
-                                            jboolean success) {
+void setPlayerSettingsResponseNative(JNIEnv* /* env */, jobject /* object */, jboolean success) {
   log::debug("");
   // If everything works correctly, the callback will be set and it will only be called once,
   // checking is for extra safety.
@@ -1129,8 +1135,8 @@ static void setPlayerSettingsResponseNative(JNIEnv* /* env */, jobject /* object
   }
 }
 
-static void sendPlayerSettingsNative(JNIEnv* env, jobject /* object */, jbyteArray attributes,
-                                     jbyteArray values) {
+void sendPlayerSettingsNative(JNIEnv* env, jobject /* object */, jbyteArray attributes,
+                              jbyteArray values) {
   log::debug("");
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   if (mServiceCallbacks == nullptr) {
@@ -1143,6 +1149,8 @@ static void sendPlayerSettingsNative(JNIEnv* env, jobject /* object */, jbyteArr
   copyJavaArraytoCppVector(env, values, &values_vector);
   mServiceCallbacks->SendPlayerSettingsChanged(attributes_vector, values_vector);
 }
+
+}  // namespace
 
 int register_com_android_bluetooth_avrcp_target(JNIEnv* env) {
   const JNINativeMethod methods[] = {

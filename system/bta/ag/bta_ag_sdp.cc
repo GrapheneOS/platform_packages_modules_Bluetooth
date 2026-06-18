@@ -29,6 +29,7 @@
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
 
@@ -56,7 +57,6 @@
 #include "stack/include/sdp_discovery_db.h"
 #include "stack/include/sdp_status.h"
 #include "stack/include/sdpdefs.h"
-#include "storage/config_keys.h"
 
 using namespace bluetooth::legacy::stack::sdp;
 using namespace bluetooth;

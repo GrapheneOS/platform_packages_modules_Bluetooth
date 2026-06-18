@@ -133,7 +133,6 @@ tBTA_GATTC_CLCB* bta_gattc_clcb_alloc(AppId app_id, const RawAddress& remote_bda
   p_clcb->status = GATT_SUCCESS;
   p_clcb->transport = transport;
   p_clcb->bda = remote_bda;
-  p_clcb->p_q_cmd = NULL;
 
   p_clcb->p_rcb = bta_gattc_cl_get_regcb(app_id);
 
@@ -227,15 +226,8 @@ void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb) {
     p_srcb->gatt_database.Clear();
   }
 
-  while (!p_clcb->p_q_cmd_queue.empty()) {
-    auto p_q_cmd = p_clcb->p_q_cmd_queue.front();
-    p_clcb->p_q_cmd_queue.pop_front();
-    osi_free_and_reset((void**)&p_q_cmd);
-  }
-
-  if (p_clcb->p_q_cmd != NULL) {
-    osi_free_and_reset((void**)&p_clcb->p_q_cmd);
-  }
+  p_clcb->p_q_cmd_queue.clear();
+  p_clcb->p_q_cmd.reset();
 
   /* Clear p_clcb. Some of the fields are already reset e.g. p_q_cmd_queue and
    * p_q_cmd. */
@@ -381,11 +373,12 @@ tBTA_GATTC_SERV* bta_gattc_srcb_alloc(const RawAddress& bda) {
   return p_srcb;
 }
 
-void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data,
+void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA& data,
                                  uint16_t current_mtu) {
-  GATT_CONFIGURE_MTU_OP_CB cb = p_data->api_mtu.mtu_cb;
+  const auto& api_mtu = std::get<tBTA_GATTC_API_CFG_MTU>(data.data);
+  GATT_CONFIGURE_MTU_OP_CB cb = api_mtu.mtu_cb;
   if (cb) {
-    void* my_cb_data = p_data->api_mtu.mtu_cb_data;
+    void* my_cb_data = api_mtu.mtu_cb_data;
     cb(p_clcb->bta_conn_id, GATT_SUCCESS, my_cb_data);
   }
 
@@ -396,61 +389,48 @@ void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA*
 }
 
 void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb) {
-  if (p_clcb->p_q_cmd != NULL) {
+  if (p_clcb->p_q_cmd.has_value()) {
     log::info("Already scheduled another request for conn_id = 0x{:04x}", p_clcb->bta_conn_id);
     return;
   }
 
   while (!p_clcb->p_q_cmd_queue.empty()) {
-    const tBTA_GATTC_DATA* p_q_cmd = p_clcb->p_q_cmd_queue.front();
-    if (p_q_cmd->hdr.event != BTA_GATTC_API_CFG_MTU_EVT) {
+    const tBTA_GATTC_DATA& peek_q_cmd = p_clcb->p_q_cmd_queue.front();
+    if (peek_q_cmd.event != BTA_GATTC_API_CFG_MTU_EVT) {
+      tBTA_GATTC_DATA q_cmd = std::move(p_clcb->p_q_cmd_queue.front());
       p_clcb->p_q_cmd_queue.pop_front();
-      bta_gattc_sm_execute(p_clcb, p_q_cmd->hdr.event, p_q_cmd);
+      bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
       return;
     }
 
-    /* The p_q_cmd is the MTU Request event. */
+    /* The q_cmd is the MTU Request event. */
     uint16_t current_mtu = 0;
     auto result =
             GATTC_TryMtuRequest(p_clcb->bda, p_clcb->transport, p_clcb->bta_conn_id, &current_mtu);
     switch (result) {
       case MTU_EXCHANGE_DEVICE_DISCONNECTED:
         bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, NULL);
-        /* Handled, free command below and continue with a p_q_cmd_queue */
+        p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_NOT_ALLOWED:
         bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, NULL);
-        /* Handled, free command below and continue with a p_q_cmd_queue */
+        p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_ALREADY_DONE:
-        bta_gattc_send_mtu_response(p_clcb, p_q_cmd, current_mtu);
-        /* Handled, free command below and continue with a p_q_cmd_queue */
+        bta_gattc_send_mtu_response(p_clcb, peek_q_cmd, current_mtu);
+        p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_IN_PROGRESS:
         log::warn("Waiting p_clcb {}", std::format_ptr(p_clcb));
         return;
-      case MTU_EXCHANGE_NOT_DONE_YET:
+      case MTU_EXCHANGE_NOT_DONE_YET: {
+        tBTA_GATTC_DATA q_cmd = std::move(p_clcb->p_q_cmd_queue.front());
         p_clcb->p_q_cmd_queue.pop_front();
-        bta_gattc_sm_execute(p_clcb, p_q_cmd->hdr.event, p_q_cmd);
+        bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
         return;
+      }
     }
-
-    /* p_q_cmd was the MTU request and it was handled.
-     * If MTU request was handled without actually ATT request,
-     * it is ok to take another message from the queue and proceed.
-     */
-    p_clcb->p_q_cmd_queue.pop_front();
-    osi_free_and_reset((void**)&p_q_cmd);
   }
-}
-
-bool bta_gattc_is_data_queued(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  if (p_clcb->p_q_cmd == p_data) {
-    return true;
-  }
-
-  auto it = std::find(p_clcb->p_q_cmd_queue.begin(), p_clcb->p_q_cmd_queue.end(), p_data);
-  return it != p_clcb->p_q_cmd_queue.end();
 }
 
 void bta_gattc_set_state(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_STATE state) {
@@ -473,15 +453,15 @@ void bta_gattc_set_state(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_STATE state) {
  * Returns          BtaEnqueuedResult_t
  *
  ******************************************************************************/
-BtaEnqueuedResult_t bta_gattc_enqueue(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  if (p_clcb->p_q_cmd == NULL) {
-    p_clcb->p_q_cmd = p_data;
+BtaEnqueuedResult_t bta_gattc_enqueue(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+  if (!p_clcb->p_q_cmd.has_value()) {
+    p_clcb->p_q_cmd = std::move(data);
     return ENQUEUED_READY_TO_SEND;
   }
 
   log::info("Already has a pending command to executer. Queuing for later {} conn id=0x{:04x}",
             p_clcb->bda, p_clcb->bta_conn_id);
-  p_clcb->p_q_cmd_queue.push_back(p_data);
+  p_clcb->p_q_cmd_queue.push_back(std::move(data));
 
   return ENQUEUED_FOR_LATER;
 }
@@ -719,39 +699,6 @@ bool bta_gattc_conn_dealloc(const RawAddress& remote_bda) {
 
 /*******************************************************************************
  *
- * Function         bta_gattc_find_int_conn_clcb
- *
- * Description      try to locate a clcb when an internal connecion event
- *                  arrives.
- *
- * Returns          pointer to the clcb
- *
- ******************************************************************************/
-tBTA_GATTC_CLCB* bta_gattc_find_int_conn_clcb(tBTA_GATTC_DATA* p_msg) {
-  tBTA_GATTC_CLCB* p_clcb = NULL;
-
-  if (p_msg->int_conn.role == HCI_ROLE_PERIPHERAL) {
-    bta_gattc_conn_find_alloc(p_msg->int_conn.remote_bda);
-  }
-
-  /* try to locate a logic channel */
-  p_clcb = bta_gattc_find_clcb_by_cif(p_msg->int_conn.app_id, p_msg->int_conn.remote_bda,
-                                      p_msg->int_conn.transport);
-  if (p_clcb == NULL) {
-    /* for a background connection or listening connection */
-    if (/*p_msg->int_conn.role == HCI_ROLE_PERIPHERAL ||  */
-        bta_gattc_check_bg_conn(p_msg->int_conn.app_id, p_msg->int_conn.remote_bda,
-                                p_msg->int_conn.role)) {
-      /* allocate a new channel */
-      p_clcb = bta_gattc_clcb_alloc(p_msg->int_conn.app_id, p_msg->int_conn.remote_bda,
-                                    p_msg->int_conn.transport);
-    }
-  }
-  return p_clcb;
-}
-
-/*******************************************************************************
- *
  * Function         bta_gattc_find_int_disconn_clcb
  *
  * Description      try to locate a clcb when an internal disconnect callback
@@ -759,20 +706,19 @@ tBTA_GATTC_CLCB* bta_gattc_find_int_conn_clcb(tBTA_GATTC_DATA* p_msg) {
  *
  * Returns          pointer to the clcb
  *
+ *
  ******************************************************************************/
-tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tBTA_GATTC_DATA* p_msg) {
-  tBTA_GATTC_CLCB* p_clcb = NULL;
+tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tCONN_ID conn_id, const tBTA_GATTC_DATA& msg) {
+  auto& int_conn = std::get<tBTA_GATTC_INT_CONN>(msg.data);
 
-  bta_gattc_conn_dealloc(p_msg->int_conn.remote_bda);
-  p_clcb =
-          bta_gattc_find_clcb_by_conn_id(static_cast<tCONN_ID>(p_msg->int_conn.hdr.layer_specific));
+  bta_gattc_conn_dealloc(int_conn.remote_bda);
+  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
   if (p_clcb == NULL) {
     /* connection attempt failed, send connection callback event */
-    p_clcb = bta_gattc_find_clcb_by_cif(p_msg->int_conn.app_id, p_msg->int_conn.remote_bda,
-                                        p_msg->int_conn.transport);
+    p_clcb = bta_gattc_find_clcb_by_cif(int_conn.app_id, int_conn.remote_bda, int_conn.transport);
   }
   if (p_clcb == NULL) {
-    log::verbose("disconnection ID:{} not used by BTA", p_msg->int_conn.hdr.layer_specific);
+    log::verbose("disconnection ID:{} not used by BTA", conn_id);
   }
   return p_clcb;
 }

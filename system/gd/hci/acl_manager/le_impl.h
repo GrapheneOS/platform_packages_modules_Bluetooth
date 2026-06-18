@@ -19,6 +19,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
@@ -46,7 +47,6 @@
 #include "os/alarm.h"
 #include "os/handler.h"
 #include "stack/include/btm_ble_api_types.h"
-#include "storage/config_keys.h"
 #include "storage/storage_module.h"
 
 extern bool btm_random_pseudo_to_identity_addr(RawAddress* random_pseudo,

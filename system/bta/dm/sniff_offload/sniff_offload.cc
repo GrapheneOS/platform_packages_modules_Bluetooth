@@ -69,6 +69,9 @@ private:
     // Callback Interface to be called a WriteParameters completes.
     void ParametersUpdatedCallback(SniffOffloadParameters requested_params, tHCI_STATUS status);
 
+    // The function that is scheduled after a delay to process updates.
+    void ProcessPendingUpdate();
+
   private:
     using ProfileAppKey = std::pair<ProfileId, uint8_t>;
 
@@ -77,9 +80,6 @@ private:
       ProfileState state;
       SniffOffloadConfig open_state_config;
     };
-
-    // The function that is scheduled after a delay to process updates.
-    void ProcessPendingUpdate();
 
     // Selects best parameters based on active profiles.
     void SelectAndUpdateParams();
@@ -97,6 +97,7 @@ private:
     uint8_t active_sco_event_count_{0};
     SniffOffloadParameters active_link_params_;
     bool update_pending_{false};
+    base::WeakPtrFactory<LinkStateManager> weak_ptr_factory_{this};
   };
 
   void PerformStart(uint16_t subrating_max_latency, uint16_t subrating_min_remote_timeout,
@@ -140,7 +141,7 @@ private:
   SniffOffloadParameters default_params_;
 
   // Per-link state managers.
-  std::unordered_map<uint16_t, LinkStateManager> link_states_;
+  std::unordered_map<uint16_t, std::unique_ptr<LinkStateManager>> link_states_;
 
   bool sniff_offload_started_ = false;
 };
@@ -172,14 +173,14 @@ void SniffOffloadImpl::HandleProfileStateChange(uint16_t handle, uint8_t profile
   auto curr_link = link_states_.find(handle);
   if (curr_link == link_states_.end()) {
     log::info("No LinkStateManager for handle {:#06x}, creating a new one.", handle);
-    curr_link =
-            link_states_
-                    .emplace(handle, LinkStateManager(this, handle, sniff_offload_update_delay_))
-                    .first;
+    curr_link = link_states_
+                        .emplace(handle, std::make_unique<LinkStateManager>(
+                                                 this, handle, sniff_offload_update_delay_))
+                        .first;
   }
 
   // Delegate the work to the specific LinkStateManager instance.
-  curr_link->second.UpdateProfileStatus(static_cast<ProfileId>(profile_id), app_id, state);
+  curr_link->second->UpdateProfileStatus(static_cast<ProfileId>(profile_id), app_id, state);
 }
 
 void SniffOffloadImpl::CleanupLink(uint16_t handle) {
@@ -282,7 +283,7 @@ void SniffOffloadImpl::HandleWriteParametersComplete(uint16_t handle,
               handle);
     return;
   }
-  it->second.ParametersUpdatedCallback(requested_params, status);
+  it->second->ParametersUpdatedCallback(requested_params, status);
 }
 
 void SniffOffloadImpl::NotifyParametersUpdated(uint16_t handle,
@@ -355,9 +356,19 @@ void SniffOffloadImpl::LinkStateManager::UpdateProfileStatus(ProfileId profile_i
   if (!update_pending_) {
     log::info("LinkStateManager[{:#06x}]: Scheduling parameter update.", handle_);
     update_pending_ = true;
-    do_in_main_thread_delayed(
-            base::BindOnce(&LinkStateManager::ProcessPendingUpdate, base::Unretained(this)),
-            update_delay_);
+    do_in_main_thread_delayed(base::BindOnce(
+                                      [](base::WeakPtr<LinkStateManager> weak_ptr) {
+                                        auto self = weak_ptr.get();
+                                        if (self) {
+                                          self->ProcessPendingUpdate();
+                                        } else {
+                                          log::verbose(
+                                                  "LinkStateManager: Dropping pending update as "
+                                                  "object is destroyed.");
+                                        }
+                                      },
+                                      weak_ptr_factory_.GetWeakPtr()),
+                              update_delay_);
   } else {
     log::info("LinkStateManager[{:#06x}]: Parameter update already pending.", handle_);
   }

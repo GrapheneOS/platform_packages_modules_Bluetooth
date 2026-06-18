@@ -24,7 +24,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Process
-import com.android.bluetooth.flags.Flags
+import com.android.modules.utils.build.SdkLevel
 
 private const val TAG = "BluetoothComponent"
 
@@ -46,7 +46,7 @@ class BluetoothComponent(context: Context) {
         packageName = serviceInfo.packageName
         componentName = ComponentName(serviceInfo.packageName, serviceInfo.name)
 
-        if (android.bluetooth.platform.flags.Flags.strictConfigurationInSystemServer()) {
+        if (SdkLevel.isAtLeastC()) {
             validateDeviceConfiguration(context)
         }
         Log.i(TAG, "Successfully found Bluetooth component: $componentName")

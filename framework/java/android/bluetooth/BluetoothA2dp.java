@@ -22,7 +22,6 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothUtils.isValidDevice;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -44,7 +43,6 @@ import android.os.ParcelUuid;
 import android.os.RemoteException;
 import android.util.Log;
 
-import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -251,7 +249,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      *   <li>{@link BluetoothStatusCodes#ERROR_AVDTP_DISCOVERY_FAILED}.
      * </ul>
      */
-    @FlaggedApi(Flags.FLAG_A2DP_DISCONNECT_REASON_API)
     @SuppressLint("ActionValue")
     public static final String EXTRA_DISCONNECTED_REASON =
             "android.bluetooth.a2dp.extra.DISCONNECTED_REASON";

@@ -425,6 +425,36 @@ void avct_bcb_discard_msg(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
 
 /*******************************************************************************
  *
+ * Function         avct_bcb_send_msg_internal
+ *
+ * Description      Build and send an AVCTP message on the browse channel.
+ *
+ *
+ * Returns          Nothing.
+ *
+ ******************************************************************************/
+static void avct_bcb_send_msg_internal(tAVCT_BCB* p_bcb, BT_HDR* p_buf, uint8_t label, uint8_t cr,
+                                       uint16_t pid) {
+  const uint8_t pkt_type = AVCT_PKT_TYPE_SINGLE;
+  uint8_t hdr_len = avct_lcb_pkt_type_len[pkt_type];
+
+  p_buf->len += hdr_len;
+  p_buf->offset -= hdr_len;
+  uint8_t* p = (uint8_t*)(p_buf + 1) + p_buf->offset;
+
+  AVCT_BUILD_HDR(p, label, pkt_type, cr);
+  UINT16_TO_BE_STREAM(p, pid);
+
+  p_buf->layer_specific = AVCT_DATA_BROWSE;
+
+  if (stack::l2cap::get_interface().L2CA_DataWrite(p_bcb->ch_lcid, p_buf) !=
+      tL2CAP_DW_RESULT::SUCCESS) {
+    log::warn("Unable to write L2CAP data peer:{} cid:0x{:04x}", p_bcb->peer_addr, p_bcb->ch_lcid);
+  }
+}
+
+/*******************************************************************************
+ *
  * Function         avct_bcb_send_msg
  *
  * Description      Build and send an AVCTP message.
@@ -445,27 +475,8 @@ void avct_bcb_send_msg(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
     return;
   }
 
-  // set header len
-  const uint8_t pkt_type = AVCT_PKT_TYPE_SINGLE;
-  uint8_t hdr_len = avct_lcb_pkt_type_len[pkt_type];
-  BT_HDR* p_buf = p_data->ul_msg.p_buf;
-
-  // set up to build header
-  p_buf->len += hdr_len;
-  p_buf->offset -= hdr_len;
-  uint8_t* p = (uint8_t*)(p_buf + 1) + p_buf->offset;
-
-  // build header
-  AVCT_BUILD_HDR(p, p_data->ul_msg.label, pkt_type, p_data->ul_msg.cr);
-  UINT16_TO_BE_STREAM(p, p_data->ul_msg.p_ccb->cc.pid);
-
-  p_buf->layer_specific = AVCT_DATA_BROWSE;
-
-  // send message to L2CAP
-  if (stack::l2cap::get_interface().L2CA_DataWrite(p_bcb->ch_lcid, p_buf) !=
-      tL2CAP_DW_RESULT::SUCCESS) {
-    log::warn("Unable to write L2CAP data peer:{} cid:0x{:04x}", p_bcb->peer_addr, p_bcb->ch_lcid);
-  }
+  avct_bcb_send_msg_internal(p_bcb, p_data->ul_msg.p_buf, p_data->ul_msg.label, p_data->ul_msg.cr,
+                             p_data->ul_msg.p_ccb->cc.pid);
 }
 
 /*******************************************************************************
@@ -571,17 +582,10 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   // if command send reject
   if (cr_ipid == AVCT_CMD) {
     BT_HDR* p_buf = (BT_HDR*)osi_malloc(AVRC_CMD_BUF_SIZE);
-    p_buf->len = AVCT_HDR_LEN_SINGLE;
-    p_buf->offset = AVCT_MSG_OFFSET - AVCT_HDR_LEN_SINGLE;
-    uint8_t* p_hdr = (uint8_t*)(p_buf + 1) + p_buf->offset;
-    AVCT_BUILD_HDR(p_hdr, label, AVCT_PKT_TYPE_SINGLE, AVCT_REJ);
-    UINT16_TO_BE_STREAM(p_hdr, pid);
-    p_buf->layer_specific = AVCT_DATA_BROWSE;
-    if (stack::l2cap::get_interface().L2CA_DataWrite(p_bcb->ch_lcid, p_buf) !=
-        tL2CAP_DW_RESULT::SUCCESS) {
-      log::warn("Unable to write L2CAP data peer:{} cid:0x{:04x}", p_bcb->peer_addr,
-                p_bcb->ch_lcid);
-    }
+    p_buf->len = 0;
+    p_buf->offset = AVCT_MSG_OFFSET;
+
+    avct_bcb_send_msg_internal(p_bcb, p_buf, label, AVCT_REJ, pid);
   }
 }
 

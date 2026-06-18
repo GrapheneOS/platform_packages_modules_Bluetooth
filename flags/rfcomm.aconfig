@@ -1,13 +1,3 @@
 package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
-flag {
-    name: "hfp_collision_fix_rfcomm_port_rx_buf_critical_error"
-    namespace: "bluetooth"
-    description: "fix RFCOMM port RX_BUF_CRITICAL error issue caused by HFP collision"
-    bug: "451453504"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-

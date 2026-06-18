@@ -22,6 +22,7 @@
 #include <bluetooth/metrics/metric_id_api.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/address.h>
 #include <openssl/rand.h>
 #include <unistd.h>
@@ -36,7 +37,6 @@
 #include "common/address_obfuscator.h"
 #include "main/shim/shim.h"
 #include "shim_config.h"
-#include "storage/config_keys.h"
 
 #define TEMPORARY_SECTION_CAPACITY 10000
 

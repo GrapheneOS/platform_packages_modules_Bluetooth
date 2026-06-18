@@ -300,7 +300,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      *   <li>{@link BluetoothStatusCodes#ERROR_RFCOMM_CONNECTION_FAILED}
      * </ul>
      */
-    @FlaggedApi(Flags.FLAG_A2DP_DISCONNECT_REASON_API)
     @SuppressLint("ActionValue")
     public static final String EXTRA_DISCONNECTED_REASON =
             "android.bluetooth.headset.extra.DISCONNECTED_REASON";

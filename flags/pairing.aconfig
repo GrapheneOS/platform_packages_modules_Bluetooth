@@ -313,6 +313,16 @@ flag {
 }
 
 flag {
+    name: "encrypt_post_pairing"
+    namespace: "bluetooth"
+    description: "Force encryption after successful pairing"
+    bug: "524647709"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "le_encrypt_security_requirements"
     namespace: "bluetooth"
     description: "Encryption request for already bonded devices should not set additional security requirements"
@@ -320,4 +330,11 @@ flag {
     metadata {
         purpose: PURPOSE_BUGFIX
     }
+}
+
+flag {
+    name: "encryption_using_transient_application_key"
+    namespace: "bluetooth"
+    description: "Encryption using transient application key(TAK) for introducing new security requirements for LE transport"
+    bug: "487926407"
 }

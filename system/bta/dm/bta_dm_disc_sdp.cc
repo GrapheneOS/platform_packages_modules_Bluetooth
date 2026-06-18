@@ -19,6 +19,7 @@
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -35,7 +36,6 @@
 #include "stack/include/btm_log_history.h"
 #include "stack/include/sdp_api.h"
 #include "stack/include/sdp_status.h"
-#include "storage/config_keys.h"
 
 #ifdef TARGET_FLOSS
 #include "stack/include/srvc_api.h"

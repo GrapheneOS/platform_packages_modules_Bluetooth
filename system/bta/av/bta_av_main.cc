@@ -26,6 +26,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/hci_role.h>
 #include <com_android_bluetooth_flags.h>
@@ -64,7 +65,6 @@
 #include "stack/include/btm_status.h"
 #include "stack/include/hci_error_code.h"
 #include "stack/include/sdp_api.h"
-#include "storage/config_keys.h"
 
 using namespace bluetooth::legacy::stack::sdp;
 using namespace bluetooth;

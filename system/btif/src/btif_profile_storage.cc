@@ -23,6 +23,7 @@
 #include <alloca.h>
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_transport.h>
@@ -53,7 +54,6 @@
 #include "hardware/bluetooth.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/main_thread.h"
-#include "storage/config_keys.h"
 
 using base::BindOnce;
 using bluetooth::Uuid;

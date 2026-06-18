@@ -10,13 +10,6 @@ flag {
 }
 
 flag {
-    name: "lhdc_codec_support"
-    namespace: "bluetooth"
-    description: "Implement support for the LHDCv5 codec"
-    bug: "423977897"
-}
-
-flag {
     name: "synchronize_codec_preferences_and_priority"
     namespace: "bluetooth"
     description: "Resolve incorrect codec priority of mandatory codec"
@@ -31,26 +24,6 @@ flag {
     namespace: "bluetooth"
     description: "Correct invalid SBC bitpool values received from remote devices"
     bug: "441146545"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "a2dp_clear_pending_status_before_binder_call"
-    namespace: "bluetooth"
-    description: "Clear the a2dp AIDL pending cmd status before performing a binder call"
-    bug: "448196961"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "a2dp_source_metadata_changed"
-    namespace: "bluetooth"
-    description: "Optionally reconfigure the codec if the stream changes to gaming mode"
-    bug: "448710897"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
@@ -77,16 +50,6 @@ flag {
     namespace: "bluetooth"
     description: "Skip AVDTP discover after set config to work around issues with older sinks."
     bug: "459426256"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "flush_a2dp_fmq_on_stop"
-    namespace: "bluetooth"
-    description: "Add logic to flush the FMQ when the A2dp stream is stopped"
-    bug: "479794467"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

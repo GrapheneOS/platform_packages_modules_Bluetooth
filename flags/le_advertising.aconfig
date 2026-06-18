@@ -2,14 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "max_advertising_power"
-    namespace: "bluetooth"
-    is_exported: true
-    description: "Increase max Tx power for LE advertising"
-    bug: "464003245"
-}
-
-flag {
     name: "multi_adv_index"
     namespace: "bluetooth"
     description: "start multi-advertising index from 0"
