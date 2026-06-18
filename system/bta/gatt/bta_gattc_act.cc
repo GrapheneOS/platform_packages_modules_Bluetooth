@@ -549,41 +549,6 @@ void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   }
 }
 
-/** read multiple */
-void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
-    return;
-  }
-
-  const auto& api_read_multi = std::get<tBTA_GATTC_API_READ_MULTI>(p_clcb->p_q_cmd->data);
-
-  if (api_read_multi.handles.num_attr > GATT_MAX_READ_MULTI_HANDLES) {
-    log::error("api_read_multi.num_attr > GATT_MAX_READ_MULTI_HANDLES");
-    p_clcb->p_q_cmd.reset();
-    return;
-  }
-
-  tGATT_READ_PARAM read_param{};
-
-  read_param.read_multiple.num_handles = api_read_multi.handles.num_attr;
-  read_param.read_multiple.auth_req = api_read_multi.auth_req;
-  read_param.read_multiple.variable_len = api_read_multi.variable_len;
-  std::copy_n(api_read_multi.handles.handles, api_read_multi.handles.num_attr,
-              read_param.read_multiple.handles);
-
-  tGATT_READ_TYPE read_type =
-          (read_param.read_multiple.variable_len) ? GATT_READ_MULTIPLE_VAR_LEN : GATT_READ_MULTIPLE;
-  tGATT_STATUS status = GATTC_Read(p_clcb->bta_conn_id, read_type, &read_param);
-  /* read fail */
-  if (status != GATT_SUCCESS) {
-    /* Dequeue the data, if it was enqueued */
-    p_clcb->p_q_cmd.reset();
-
-    bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_READ, status, NULL);
-    bta_gattc_continue(p_clcb);
-  }
-}
-
 /** Write an attribute */
 void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
@@ -641,40 +606,42 @@ void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
 
 /** read complete */
 static void bta_gattc_read_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_OP_CMPL* p_data) {
-  void* my_cb_data;
-
   if (std::holds_alternative<tBTA_GATTC_API_READ>(p_clcb->p_q_cmd->data)) {
     const auto& api_read = std::get<tBTA_GATTC_API_READ>(p_clcb->p_q_cmd->data);
-    GATT_READ_OP_CB cb = api_read.read_cb;
-    my_cb_data = api_read.read_cb_data;
+    void* my_cb_data = api_read.read_cb_data;
 
-    /* if it was read by handle, return the handle requested, if read by UUID,
-     * use handle returned from remote
-     */
-    uint16_t handle;
-    if (api_read.read_type == GATT_READ_BY_HANDLE) {
-      handle = api_read.read_param.by_handle.handle;
+    if (api_read.read_type == GATT_READ_MULTIPLE ||
+        api_read.read_type == GATT_READ_MULTIPLE_VAR_LEN) {
+      GATT_READ_MULTI_OP_CB cb = api_read.read_multi_cb;
+      tBTA_GATTC_MULTI handles{};
+      handles.num_attr = api_read.read_param.read_multiple.num_handles;
+      std::copy_n(api_read.read_param.read_multiple.handles, handles.num_attr, handles.handles);
+
+      p_clcb->p_q_cmd.reset();
+
+      if (cb) {
+        cb(p_clcb->bta_conn_id, p_data->status, handles, p_data->cmpl->att_value.len,
+           p_data->cmpl->att_value.value, my_cb_data);
+      }
     } else {
-      handle = p_data->cmpl->att_value.handle;
-    }
+      GATT_READ_OP_CB cb = api_read.read_cb;
 
-    p_clcb->p_q_cmd.reset();
+      /* if it was read by handle, return the handle requested, if read by UUID,
+       * use handle returned from remote
+       */
+      uint16_t handle;
+      if (api_read.read_type == GATT_READ_BY_HANDLE) {
+        handle = api_read.read_param.by_handle.handle;
+      } else {
+        handle = p_data->cmpl->att_value.handle;
+      }
 
-    if (cb) {
-      cb(p_clcb->bta_conn_id, p_data->status, handle, p_data->cmpl->att_value.len,
-         p_data->cmpl->att_value.value, my_cb_data);
-    }
-  } else if (std::holds_alternative<tBTA_GATTC_API_READ_MULTI>(p_clcb->p_q_cmd->data)) {
-    const auto& api_read_multi = std::get<tBTA_GATTC_API_READ_MULTI>(p_clcb->p_q_cmd->data);
-    GATT_READ_MULTI_OP_CB cb = api_read_multi.read_cb;
-    my_cb_data = api_read_multi.read_cb_data;
-    tBTA_GATTC_MULTI handles = api_read_multi.handles;
+      p_clcb->p_q_cmd.reset();
 
-    p_clcb->p_q_cmd.reset();
-
-    if (cb) {
-      cb(p_clcb->bta_conn_id, p_data->status, handles, p_data->cmpl->att_value.len,
-         p_data->cmpl->att_value.value, my_cb_data);
+      if (cb) {
+        cb(p_clcb->bta_conn_id, p_data->status, handle, p_data->cmpl->att_value.len,
+           p_data->cmpl->att_value.value, my_cb_data);
+      }
     }
   }
 }
@@ -797,8 +764,7 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
       return;
   }
 
-  if (p_clcb->p_q_cmd->event != bta_gattc_opcode_to_int_evt[op - GATTC_OPTYPE_READ] &&
-      (p_clcb->p_q_cmd->event != BTA_GATTC_API_READ_MULTI_EVT || op != GATTC_OPTYPE_READ)) {
+  if (p_clcb->p_q_cmd->event != bta_gattc_opcode_to_int_evt[op - GATTC_OPTYPE_READ]) {
     uint8_t mapped_op = p_clcb->p_q_cmd->event - BTA_GATTC_API_READ_EVT + GATTC_OPTYPE_READ;
 
     if (mapped_op > GATTC_OPTYPE_INDICATION) {
