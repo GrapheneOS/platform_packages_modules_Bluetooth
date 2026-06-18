@@ -92,12 +92,11 @@ import com.android.bluetooth.audio_util.MediaPlayerList;
 import com.android.bluetooth.audio_util.Metadata;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
-import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.Config;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.metrics.MetricsLogger;
-import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.bluetooth.tbs.TbsService;
 import com.android.bluetooth.vc.VolumeControlService;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
@@ -130,14 +129,12 @@ import java.util.Set;
 /** Test cases for {@link LeAudioBroadcastService}. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
-public class LeAudioBroadcastServiceTest {
+public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(Config.class);
 
     @Mock private ActiveDeviceManager mActiveDeviceManager;
     @Mock private ScanController mScanController;
-    @Mock private AdapterService mAdapterService;
-    @Mock private BluetoothStorageManager mStorage;
     @Mock private AudioManager mAudioManager;
     @Mock private MediaSessionManager mMediaSessionManager;
     @Mock private LeAudioBroadcasterNativeInterface mLeAudioBroadcasterNativeInterface;
@@ -678,7 +675,6 @@ public class LeAudioBroadcastServiceTest {
         builder.addSubgroup(createBroadcastSubgroup());
         return builder.build();
     }
-
 
     @Test
     public void testGetAllBroadcastMetadata() {

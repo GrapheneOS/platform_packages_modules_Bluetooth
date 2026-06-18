@@ -54,8 +54,7 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.audio_util.Image;
 import com.android.bluetooth.audio_util.Metadata;
-import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
@@ -77,12 +76,10 @@ import java.util.Optional;
 /** Test cases for {@link AvrcpTargetService}. */
 @SmallTest
 @RunWith(BluetoothTestRunner.class)
-public class AvrcpTargetServiceTest {
+public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
     @Rule
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
-    @Mock private AdapterService mAdapterService;
-    @Mock private BluetoothStorageManager mStorage;
     @Mock private A2dpService mA2dpService;
     @Mock private AudioManager mAudioManager;
     @Mock private AvrcpNativeInterface mNativeInterface;
