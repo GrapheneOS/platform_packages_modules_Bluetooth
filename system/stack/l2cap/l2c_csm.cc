@@ -30,6 +30,7 @@
 #include <com_android_bluetooth_flags.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/enums.pb.h>
 
+#include <algorithm>
 #include <string>
 
 #include "hal/snoop_logger.h"
@@ -836,7 +837,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
           l2cu_release_ccb(temp_p_ccb);
         }
         p_lcb->pending_ecoc_conn_cnt = 0;
-        memset(p_lcb->pending_ecoc_connection_cids, 0, L2CAP_CREDIT_BASED_MAX_CIDS);
+        std::fill_n(p_lcb->pending_ecoc_connection_cids, L2CAP_CREDIT_BASED_MAX_CIDS, 0);
 
       } else {
         log::warn("lcid= 0x{:x}", p_ccb->local_cid);
@@ -952,7 +953,7 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
         }
       }
       p_lcb->pending_ecoc_conn_cnt = 0;
-      memset(p_lcb->pending_ecoc_connection_cids, 0, L2CAP_CREDIT_BASED_MAX_CIDS);
+      std::fill_n(p_lcb->pending_ecoc_connection_cids, L2CAP_CREDIT_BASED_MAX_CIDS, 0);
 
       break;
     case L2CEVT_L2CA_CONNECT_RSP:
@@ -1012,7 +1013,7 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
         }
 
         p_lcb->pending_ecoc_conn_cnt = 0;
-        memset(p_lcb->pending_ecoc_connection_cids, 0, L2CAP_CREDIT_BASED_MAX_CIDS);
+        std::fill_n(p_lcb->pending_ecoc_connection_cids, L2CAP_CREDIT_BASED_MAX_CIDS, 0);
       }
       break;
     case L2CEVT_L2CA_CONNECT_RSP_NEG:

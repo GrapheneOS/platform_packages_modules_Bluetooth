@@ -34,6 +34,8 @@
 
 #include <bluetooth/types/address.h>
 
+#include <algorithm>
+
 #include "btif/include/core_callbacks.h"
 #include "btif/include/stack_manager.h"
 #include "common/le_conn_params.h"
@@ -289,7 +291,7 @@ static void l2cble_handle_connect_rsp_neg(tL2C_LCB* p_lcb, tL2C_CONN_INFO* con_i
   }
 
   p_lcb->pending_ecoc_conn_cnt = 0;
-  memset(p_lcb->pending_ecoc_connection_cids, 0, L2CAP_CREDIT_BASED_MAX_CIDS);
+  std::fill_n(p_lcb->pending_ecoc_connection_cids, L2CAP_CREDIT_BASED_MAX_CIDS, 0);
 }
 
 /*******************************************************************************
