@@ -439,7 +439,7 @@ int GetAdapterIndex() { return 0; }  // Unsupported outside of FLOSS
 #endif  // TARGET_FLOSS
 
 void bluetooth_init(bt_callbacks_t* callbacks, bool start_restricted, bool is_common_criteria_mode,
-                    int config_compare_result, bool is_atv, const std::string hci_instance_name,
+                    int config_compare_result, bool is_atv, std::string hci_instance_name,
                     bt_os_callouts_t* callouts, bool autonomous_repairing_initiation) {
   log::assert_that(callbacks != nullptr, "assert failed: callbacks != nullptr");
   set_autonomous_repairing_supported(autonomous_repairing_initiation);

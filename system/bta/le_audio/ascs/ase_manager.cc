@@ -423,7 +423,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
                             "SetupIsoDataPath {}, conn_hdl: {}, peer: {}",
                             sm->IsSinkAse() ? "Sink" : "Source", cis_conn_hdl, sm->GetPeer());
 
-    auto const data_path_params =
+    auto data_path_params =
             GetIsoDataPathParams(sm->data_path_configuration.value(), sm->IsSinkAse());
 
     log::info("configure_data_path for {}", sm->IsSinkAse() ? "Decode" : "Encode");
