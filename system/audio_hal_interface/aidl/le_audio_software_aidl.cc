@@ -64,12 +64,12 @@ static ChannelMode le_audio_channel_mode2audio_hal(uint8_t channels_count) {
 
 LeAudioTransport::LeAudioTransport(void (*flush)(void), StreamCallbacks stream_cb,
                                    PcmConfiguration pcm_config)
-    : flush_(std::move(flush)),
+    : flush_(flush),
       stream_cb_(std::move(stream_cb)),
       remote_delay_report_ms_(0),
       total_bytes_processed_(0),
       data_position_({}),
-      pcm_config_(std::move(pcm_config)),
+      pcm_config_(pcm_config),
       start_request_state_(BluetoothRequestState::IDLE),
       dsa_mode_(DsaMode::DISABLED),
       cached_source_metadata_({}) {}
@@ -279,7 +279,7 @@ void LeAudioTransport::LeAudioSetBroadcastConfig(
     broadcast_config_.streamMap.push_back({
             .streamHandle = handle,
             .audioChannelAllocation = static_cast<int32_t>(location),
-            .leAudioCodecConfig = std::move(lc3_config),
+            .leAudioCodecConfig = lc3_config,
     });
   }
 }

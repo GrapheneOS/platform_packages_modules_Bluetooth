@@ -267,7 +267,7 @@ bool ParseAseCtpNotification(struct ctp_ntf& ntf, uint16_t len, const uint8_t* v
     STREAM_TO_UINT8(entry.response_code, value);
     STREAM_TO_UINT8(entry.reason, value);
 
-    ntf.entries.push_back(std::move(entry));
+    ntf.entries.push_back(entry);
   }
 
   log::info("Control point notification\n\tOpcode: {} (0x{:x})\n\tNum ASE IDs: {}",

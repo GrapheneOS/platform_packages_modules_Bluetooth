@@ -493,7 +493,7 @@ private:
                  static_cast<long>(end - p));
     }
 
-    callbacks_->OnCallState(device->addr, std::move(new_calls));
+    callbacks_->OnCallState(device->addr, new_calls);
   }
 
   void ParseStatusFlags(const std::shared_ptr<CcpDevice>& device, const uint8_t* value,
@@ -560,7 +560,7 @@ private:
       log::error("Malformed Bearer List: trailing data of {} bytes", static_cast<long>(end - p));
     }
 
-    callbacks_->OnCallState(device->addr, std::move(new_calls));
+    callbacks_->OnCallState(device->addr, new_calls);
   }
 
   void ParseTerminationReason(const std::shared_ptr<CcpDevice>& device, const uint8_t* value,

@@ -94,12 +94,12 @@ bool is_sink_hal_enabled() { return LeAudioSinkTransport::interface != nullptr; 
 
 LeAudioTransport::LeAudioTransport(void (*flush)(void), StreamCallbacks stream_cb,
                                    PcmParameters pcm_config)
-    : flush_(std::move(flush)),
+    : flush_(flush),
       stream_cb_(std::move(stream_cb)),
       remote_delay_report_ms_(0),
       total_bytes_processed_(0),
       data_position_({}),
-      pcm_config_(std::move(pcm_config)),
+      pcm_config_(pcm_config),
       start_request_state_(BluetoothRequestState::IDLE) {}
 
 BluetoothAudioCtrlAck LeAudioTransport::StartRequest() {

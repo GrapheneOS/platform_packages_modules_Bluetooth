@@ -61,7 +61,7 @@ void StopWatchBuffer::RecordLog(StopWatchLog log) {
   }
 
   // Update the input `log` to the respective stopwatch_logs buffer
-  stopwatch_logs_[current_buffer_index_] = std::move(log);
+  stopwatch_logs_[current_buffer_index_] = log;
   current_buffer_index_ = (current_buffer_index_ + 1) % LOG_BUFFER_LENGTH;
   lock.unlock();
 }

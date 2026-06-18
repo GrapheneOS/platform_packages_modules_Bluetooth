@@ -99,8 +99,7 @@ public:
             peripheral_audio_provider_factory_->GetRecordingSessionAudioProvider()
                     ->GetProviderCapabilities();
     pacs_->RegisterGattService(
-            config_manager_->GetPacsDescriptor(std::move(playaback_capabilities),
-                                               std::move(recording_capabilities)),
+            config_manager_->GetPacsDescriptor(playaback_capabilities, recording_capabilities),
             this);
 
     ase_manager_->Initialize(config_manager_->GetAscsDescriptor(), this);

@@ -41,7 +41,7 @@ impl fmt::Debug for Encoder {
 impl Encoder {
     /// Creates a new encoder for the specified codec ID.
     pub fn new(codec_id: CodecId) -> Result<Self> {
-        let codec_interface = codec_ffi::get_codec_interface_shim(codec_id);
+        let codec_interface = codec_ffi::get_codec_interface_shim(&codec_id);
         if codec_interface.is_null() {
             Err(CodecError::NotSupported)
         } else {

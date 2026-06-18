@@ -391,7 +391,7 @@ public:
 
     client_handler_->Post(common::BindOnce(&ConnectionCallbacks::OnConnectSuccess,
                                            common::Unretained(client_callbacks_),
-                                           std::move(connection), std::move(current_role)));
+                                           std::move(connection), current_role));
   }
 
   void handle_unknown_connection(uint16_t handle, Address address, ErrorCode status,

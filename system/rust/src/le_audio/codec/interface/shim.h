@@ -59,6 +59,6 @@ private:
 };
 
 std::unique_ptr<CodecInterfaceShim> GetCodecInterfaceShim(
-        ::bluetooth::le_audio::types::LeAudioCodecId codec_id);
+        const ::bluetooth::le_audio::types::LeAudioCodecId& codec_id);
 
 }  // namespace bluetooth::le_audio

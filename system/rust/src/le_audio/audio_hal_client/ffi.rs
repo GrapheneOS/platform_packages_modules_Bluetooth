@@ -148,7 +148,7 @@ pub mod inner_ffi {
         #[cxx_name = "OnAudioMetadataUpdate"]
         fn on_source_audio_metadata_update(
             self: &SourceAudioHalClientCallbacksWrapper,
-            dsa_mode: DsaMode,
+            dsa_mode: &DsaMode,
         );
     }
 }
@@ -252,7 +252,7 @@ impl SourceAudioHalClientCallbacksWrapper {
         });
     }
 
-    fn on_source_audio_metadata_update(&self, dsa_mode: lea_types::DsaMode) {
+    fn on_source_audio_metadata_update(&self, dsa_mode: &lea_types::DsaMode) {
         self.callbacks.on_metadata_update(dsa_mode);
     }
 }
@@ -455,6 +455,6 @@ mod tests {
             Arc::new(MockStreamingRequestResponder::new()),
         );
 
-        wrapper.on_source_audio_metadata_update(expected_mode);
+        wrapper.on_source_audio_metadata_update(&expected_mode);
     }
 }

@@ -132,7 +132,7 @@ rust::Slice<const int16_t> CodecInterfaceShim::GetOutputBuffer() {
   return rust::Slice<const int16_t>(samples.data(), samples.size());
 }
 
-std::unique_ptr<CodecInterfaceShim> GetCodecInterfaceShim(LeAudioCodecId codec_id) {
+std::unique_ptr<CodecInterfaceShim> GetCodecInterfaceShim(const LeAudioCodecId& codec_id) {
   return std::make_unique<CodecInterfaceShim>(codec_id);
 }
 

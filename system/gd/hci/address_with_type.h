@@ -31,7 +31,7 @@ namespace hci {
 class AddressWithType final {
 public:
   AddressWithType(Address address, AddressType address_type)
-      : address_(std::move(address)), address_type_(address_type) {}
+      : address_(address), address_type_(address_type) {}
 
   explicit AddressWithType()
       : address_(Address::kEmpty), address_type_(AddressType::PUBLIC_DEVICE_ADDRESS) {}

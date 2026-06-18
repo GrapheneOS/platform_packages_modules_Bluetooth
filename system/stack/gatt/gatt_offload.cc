@@ -613,7 +613,7 @@ static bool add_gatt_db_elements_to_session(btgatt_db_element_t* service, size_t
                    element->properties, element->attribute_handle);
       bluetooth::hal::GattCharacteristic hal_characteristic(element->uuid, element->properties,
                                                             element->attribute_handle);
-      hal_session.characteristics.push_back(std::move(hal_characteristic));
+      hal_session.characteristics.push_back(hal_characteristic);
     } else {
       log::error("Unknown attribute type: {}", element->type);
       return false;

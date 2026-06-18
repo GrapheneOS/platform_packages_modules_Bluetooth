@@ -425,8 +425,7 @@ private:
                                                   : std::array<uint8_t, 16>({0}),
     };
 
-    IsoManager::GetInstance()->CreateBig(client_handle_, GetAdvertisingSid(),
-                                         std::move(big_params));
+    IsoManager::GetInstance()->CreateBig(client_handle_, GetAdvertisingSid(), big_params);
   }
 
   void DisableAnnouncement(void) {

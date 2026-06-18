@@ -40,7 +40,7 @@ impl fmt::Debug for Decoder {
 impl Decoder {
     /// Creates a new decoder for the specified codec ID.
     pub fn new(codec_id: CodecId) -> Result<Self> {
-        let codec_interface = codec_ffi::get_codec_interface_shim(codec_id);
+        let codec_interface = codec_ffi::get_codec_interface_shim(&codec_id);
         if codec_interface.is_null() {
             Err(CodecError::NotSupported)
         } else {

@@ -431,7 +431,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
                                       : hci_data_direction_t::HOST_TO_CONTROLLER,
                       sm->data_path_configuration->dataPathId,
                       sm->data_path_configuration->dataPathConfig);
-    iso_app_->SetupIsoDataPath(cis_conn_hdl, std::move(data_path_params));
+    iso_app_->SetupIsoDataPath(cis_conn_hdl, data_path_params);
 
     if (sm->IsSinkAse()) {
       app_callbacks_->OnDecodingIsoChannelParametersUpdated(

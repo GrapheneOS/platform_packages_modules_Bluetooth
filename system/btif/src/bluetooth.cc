@@ -463,7 +463,7 @@ void bluetooth_init(bt_callbacks_t* callbacks, bool start_restricted, bool is_co
   } else {
     bluetooth::os::ParameterProvider::SetCommonCriteriaConfigCompareResult(CONFIG_COMPARE_ALL_PASS);
   }
-  bluetooth::os::ParameterProvider::SetHciInstanceName(std::move(hci_instance_name));
+  bluetooth::os::ParameterProvider::SetHciInstanceName(hci_instance_name);
 
   is_local_device_atv = is_atv;
 

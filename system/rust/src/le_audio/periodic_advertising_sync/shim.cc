@@ -49,7 +49,7 @@ std::unique_ptr<BleScannerInterfaceShim> GetBleScannerInterfaceShim() {
 BleScannerInterfaceShim::BleScannerInterfaceShim()
     : ble_scanner_interface_(get_ble_scanner_instance()) {}
 
-void BleScannerInterfaceShim::CreateSync(uint8_t advertising_sid, Address advertiser_addr,
+void BleScannerInterfaceShim::CreateSync(uint8_t advertising_sid, const Address& advertiser_addr,
                                          uint8_t advertiser_addr_type, uint16_t skip,
                                          uint16_t timeout, int32_t reg_id) {
   if (!ble_scanner_interface_) {
@@ -71,7 +71,8 @@ void BleScannerInterfaceShim::TerminateSync(uint16_t handle) {
   ble_scanner_interface_->StopSync(handle);
 }
 
-void BleScannerInterfaceShim::CreateSyncCancel(uint8_t advertising_sid, Address advertiser_addr,
+void BleScannerInterfaceShim::CreateSyncCancel(uint8_t advertising_sid,
+                                               const Address& advertiser_addr,
                                                uint8_t /*advertiser_addr_type*/) {
   if (!ble_scanner_interface_) {
     log::warn("ble_scanner_interface_ is null.");
@@ -81,7 +82,7 @@ void BleScannerInterfaceShim::CreateSyncCancel(uint8_t advertising_sid, Address 
   ble_scanner_interface_->CancelCreateSync(advertising_sid, ToRawAddress(advertiser_addr));
 }
 
-void BleScannerInterfaceShim::SyncTransfer(Address peer_addr, uint16_t service_data,
+void BleScannerInterfaceShim::SyncTransfer(const Address& peer_addr, uint16_t service_data,
                                            uint16_t sync_handle, int32_t pa_source) {
   if (!ble_scanner_interface_) {
     log::warn("ble_scanner_interface_ is null.");
@@ -92,7 +93,7 @@ void BleScannerInterfaceShim::SyncTransfer(Address peer_addr, uint16_t service_d
                                        pa_source, kScannerClientIdLeAudio);
 }
 
-void BleScannerInterfaceShim::SetInfoTransfer(Address peer_addr, uint16_t service_data,
+void BleScannerInterfaceShim::SetInfoTransfer(const Address& peer_addr, uint16_t service_data,
                                               uint8_t advertising_handle, int32_t pa_source) {
   if (!ble_scanner_interface_) {
     log::warn("ble_scanner_interface_ is null.");

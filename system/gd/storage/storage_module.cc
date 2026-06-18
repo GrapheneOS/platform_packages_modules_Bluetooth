@@ -149,19 +149,17 @@ void StorageModuleImpl::SaveImmediately() {
 
 Device StorageModuleImpl::GetDeviceByLegacyKey(hci::Address legacy_key_address) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&cache_, std::move(legacy_key_address),
-                Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
+  return Device(&cache_, legacy_key_address, Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
 }
 
 Device StorageModuleImpl::GetDeviceByClassicMacAddress(hci::Address classic_address) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&cache_, std::move(classic_address), Device::ConfigKeyAddressType::CLASSIC_ADDRESS);
+  return Device(&cache_, classic_address, Device::ConfigKeyAddressType::CLASSIC_ADDRESS);
 }
 
 Device StorageModuleImpl::GetDeviceByLeIdentityAddress(hci::Address le_identity_address) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&cache_, std::move(le_identity_address),
-                Device::ConfigKeyAddressType::LE_IDENTITY_ADDRESS);
+  return Device(&cache_, le_identity_address, Device::ConfigKeyAddressType::LE_IDENTITY_ADDRESS);
 }
 
 std::vector<Device> StorageModuleImpl::GetBondedDevices() {

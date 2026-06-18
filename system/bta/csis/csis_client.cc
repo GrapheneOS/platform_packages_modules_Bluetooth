@@ -1431,7 +1431,7 @@ private:
                                           RawAddress bda;
                                           const uint8_t* p_data = fieldData.data();
                                           STREAM_TO_BDADDR(bda, p_data);
-                                          devices.push_back(std::move(bda));
+                                          devices.push_back(bda);
                                           return true;  // Continue
                                         });
     } else {
@@ -1449,7 +1449,7 @@ private:
         }
 
         STREAM_TO_BDADDR(bda, p_bda);
-        devices.push_back(std::move(bda));
+        devices.push_back(bda);
       }
     }
 
