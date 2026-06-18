@@ -324,23 +324,22 @@ bool SDP_AddAttribute(uint32_t handle, uint16_t attr_id, uint8_t attr_type, uint
       for (uint32_t i = 0; i < len; i++) {
         snprintf(&num_array[i * 2], sizeof(num_array) - i * 2, "%02X", (uint8_t)(p_val[i]));
       }
-      log::verbose("SDP_AddAttribute: handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}, *p_val:{}",
-                   handle, attr_id, attr_type, attr_len, std::format_ptr(p_val), num_array);
+      log::verbose("handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}, *p_val:{}", handle, attr_id,
+                   attr_type, attr_len, std::format_ptr(p_val), num_array);
     } else if (attr_type == BOOLEAN_DESC_TYPE) {
-      log::verbose("SDP_AddAttribute: handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}, *p_val:{}",
-                   handle, attr_id, attr_type, attr_len, std::format_ptr(p_val), *p_val);
+      log::verbose("handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}, *p_val:{}", handle, attr_id,
+                   attr_type, attr_len, std::format_ptr(p_val), *p_val);
     } else if ((attr_type == TEXT_STR_DESC_TYPE) || (attr_type == URL_DESC_TYPE)) {
       if (attr_len > 0 && p_val[attr_len - 1] == '\0') {
-        log::verbose(
-                "SDP_AddAttribute: handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}, *p_val:{}",
-                handle, attr_id, attr_type, attr_len, std::format_ptr(p_val), (char*)p_val);
+        log::verbose("handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}, *p_val:{}", handle,
+                     attr_id, attr_type, attr_len, std::format_ptr(p_val), (char*)p_val);
       } else {
-        log::verbose("SDP_AddAttribute: handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}", handle,
-                     attr_id, attr_type, attr_len, std::format_ptr(p_val));
+        log::verbose("handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}", handle, attr_id,
+                     attr_type, attr_len, std::format_ptr(p_val));
       }
     } else {
-      log::verbose("SDP_AddAttribute: handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}", handle,
-                   attr_id, attr_type, attr_len, std::format_ptr(p_val));
+      log::verbose("handle:{:X}, id:{:04X}, type:{}, len:{}, p_val:{}", handle, attr_id, attr_type,
+                   attr_len, std::format_ptr(p_val));
     }
   }
 
@@ -379,7 +378,7 @@ uint32_t SDP_CreateRecord(void) {
 
   /* First, check if there is a free record */
   if (p_db->num_records >= SDP_MAX_RECORDS) {
-    log::error("SDP_CreateRecord fail, exceed maximum records:{}", SDP_MAX_RECORDS);
+    log::error("failed: exceed maximum records:{}", SDP_MAX_RECORDS);
     return 0;
   }
 
@@ -396,7 +395,7 @@ uint32_t SDP_CreateRecord(void) {
   p_db->record[p_db->num_records].record_handle = handle;
 
   p_db->num_records++;
-  log::verbose("SDP_CreateRecord ok, num_records:{}", p_db->num_records);
+  log::verbose("ok: num_records:{}", p_db->num_records);
 
   // Bluetooth Core Specification, Vol 3, Part B, Section 5.2.4:
   // The ServiceDatabaseState is a 32-bit integer that is used to facilitate caching of
@@ -460,7 +459,7 @@ bool SDP_DeleteRecord(uint32_t handle) {
 
     sdp_cb.server_db.num_records--;
 
-    log::verbose("SDP_DeleteRecord ok, num_records:{}", sdp_cb.server_db.num_records);
+    log::verbose("ok: num_records:{}", sdp_cb.server_db.num_records);
     /* if we're deleting the primary DI record, clear the */
     /* value in the control block */
     if (sdp_cb.server_db.di_primary_handle == handle) {
@@ -538,10 +537,8 @@ static bool sdp_add_attribute_to_record(tSDP_RECORD* p_rec, uint16_t attr_id, ui
   if (attr_len > SDP_MAX_ATTR_LEN ||
       p_rec->free_pad_ptr + attr_len >= SDP_MAX_PAD_LEN) {
     if (p_rec->free_pad_ptr >= SDP_MAX_PAD_LEN) {
-      log::error(
-              "sdp_add_attribute_to_record failed: free pad {} equals or exceeds max "
-              "padding length {}",
-              p_rec->free_pad_ptr, SDP_MAX_PAD_LEN);
+      log::error("failed: free pad {} equals or exceeds max padding length {}", p_rec->free_pad_ptr,
+                 SDP_MAX_PAD_LEN);
       return false;
     }
 
@@ -549,8 +546,7 @@ static bool sdp_add_attribute_to_record(tSDP_RECORD* p_rec, uint16_t attr_id, ui
             std::min<uint32_t>(SDP_MAX_ATTR_LEN, SDP_MAX_PAD_LEN - p_rec->free_pad_ptr);
     /* do truncate only for text string type descriptor */
     if (attr_type == TEXT_STR_DESC_TYPE) {
-      log::warn("sdp_add_attribute_to_record: attr_len:{} too long. truncate to ({})", attr_len,
-                max_allowed_len);
+      log::warn("attr_len:{} too long. truncate to ({})", attr_len, max_allowed_len);
 
       attr_len = max_allowed_len;
       p_val[attr_len - 1] = '\0';
@@ -566,8 +562,7 @@ static bool sdp_add_attribute_to_record(tSDP_RECORD* p_rec, uint16_t attr_id, ui
     p_rec->free_pad_ptr += attr_len;
   } else if (attr_len == 0 && p_attr->len != 0) {
     /* if truncate to 0 length, simply don't add */
-    log::error("sdp_add_attribute_to_record fail, length exceed maximum: ID {}: attr_len:{}",
-               attr_id, attr_len);
+    log::error("failed: length exceed maximum: ID {}: attr_len:{}", attr_id, attr_len);
     p_attr->id = p_attr->type = p_attr->len = 0;
     return false;
   }
@@ -631,11 +626,11 @@ bool SDP_AddSequence(uint32_t handle, uint16_t attr_id, uint16_t num_elem, uint8
       p = p_head;
       if (p_head == p_buff) {
         /* the first element exceed the max length */
-        log::error("SDP_AddSequence - too long(attribute is not added)!!");
+        log::error("too long(attribute is not added)!!");
         osi_free(p_buff);
         return false;
       } else {
-        log::error("SDP_AddSequence - too long, add {} elements of {}", xx, num_elem);
+        log::error("too long, add {} elements of {}", xx, num_elem);
       }
       break;
     }
@@ -673,7 +668,7 @@ bool SDP_AddUuidSequence(uint32_t handle, uint16_t attr_id, uint16_t num_uuids, 
     UINT16_TO_BE_STREAM(p, *p_uuids);
 
     if ((p - p_buff) > max_len) {
-      log::warn("SDP_AddUuidSequence - too long, add {} uuids of {}", xx, num_uuids);
+      log::warn("too long, add {} uuids of {}", xx, num_uuids);
       break;
     }
   }
