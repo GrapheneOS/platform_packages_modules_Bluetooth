@@ -537,24 +537,8 @@ void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     return;
   }
 
-  const auto& api_read = std::get<tBTA_GATTC_API_READ>(p_clcb->p_q_cmd->data);
-
-  tGATT_STATUS status;
-  if (api_read.handle != 0) {
-    tGATT_READ_PARAM read_param{};
-    read_param.by_handle.handle = api_read.handle;
-    read_param.by_handle.auth_req = api_read.auth_req;
-    status = GATTC_Read(p_clcb->bta_conn_id, GATT_READ_BY_HANDLE, &read_param);
-  } else {
-    tGATT_READ_PARAM read_param{};
-
-    read_param.char_type.s_handle = api_read.s_handle;
-    read_param.char_type.e_handle = api_read.e_handle;
-    read_param.char_type.uuid = api_read.uuid;
-    read_param.char_type.auth_req = api_read.auth_req;
-    status = GATTC_Read(p_clcb->bta_conn_id, GATT_READ_BY_TYPE, &read_param);
-  }
-
+  auto& api_read = std::get<tBTA_GATTC_API_READ>(p_clcb->p_q_cmd->data);
+  tGATT_STATUS status = GATTC_Read(p_clcb->bta_conn_id, api_read.read_type, &api_read.read_param);
   /* read fail */
   if (status != GATT_SUCCESS) {
     /* Dequeue the data, if it was enqueued */
@@ -667,8 +651,10 @@ static void bta_gattc_read_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_OP_CMPL* p_d
     /* if it was read by handle, return the handle requested, if read by UUID,
      * use handle returned from remote
      */
-    uint16_t handle = api_read.handle;
-    if (handle == 0) {
+    uint16_t handle;
+    if (api_read.read_type == GATT_READ_BY_HANDLE) {
+      handle = api_read.read_param.by_handle.handle;
+    } else {
       handle = p_data->cmpl->att_value.handle;
     }
 

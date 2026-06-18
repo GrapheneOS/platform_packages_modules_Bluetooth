@@ -96,16 +96,8 @@ typedef enum : uint8_t {
 } tBTA_GATTC_SERV_STATE;
 
 typedef struct {
-  tGATT_AUTH_REQ auth_req;
-
-  // read by handle data
-  uint16_t handle;
-
-  // read by UUID data
-  bluetooth::Uuid uuid;
-  uint16_t s_handle;
-  uint16_t e_handle;
-
+  tGATT_READ_TYPE read_type;
+  tGATT_READ_PARAM read_param;
   GATT_READ_OP_CB read_cb;
   void* read_cb_data;
 } tBTA_GATTC_API_READ;
