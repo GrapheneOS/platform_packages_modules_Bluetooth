@@ -71,6 +71,8 @@
     <string name="upload_fail_line1" msgid="7044307783071776426">"Faili haikutumwa kwa \"<xliff:g id="RECIPIENT">%1$s</xliff:g>\"."</string>
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"Faili: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Funga"</string>
+    <!-- no translation found for bluetooth_obex_attribution_label (5994979205221072554) -->
+    <skip />
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"Sawa"</string>
     <string name="unknown_file" msgid="3719981572107052685">"Faili isiyojulikana"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"Hakuna programu ya kushughulikia aina hii ya faili. \n"</string>
