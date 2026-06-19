@@ -163,7 +163,7 @@ class BatchScanThrottlerTest {
             ScannerApp.Registered(
                 SCANNER_ID_1,
                 ScannerApp.Pending(
-                    mock<ScannerApp.Type>(),
+                    ScannerApp.Type.Callback.Internal(mock()),
                     appScanStats = mock<AppScanStats>(),
                     uuid = UUID.randomUUID(),
                     userHandle = mock<UserHandle>(),
