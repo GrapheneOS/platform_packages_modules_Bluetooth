@@ -34,6 +34,7 @@
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/thread.h"
 #include "storage/storage_module.h"
+#include "storage/storage_module_impl.h"
 
 using bluetooth::os::fake_timer::fake_timerfd_advance;
 using bluetooth::packet::kLittleEndian;
@@ -114,7 +115,7 @@ protected:
     EXPECT_CALL(*test_controller_, GetLeResolvingListSize());
     EXPECT_CALL(*test_controller_, SupportsBlePrivacy());
 
-    test_storage_ = std::make_unique<storage::StorageModule>(client_handler_);
+    test_storage_ = std::make_unique<storage::StorageModuleImpl>(client_handler_);
 
     test_round_robin_scheduler_ = std::make_unique<RoundRobinScheduler>(
             client_handler_, *test_controller_, test_hci_layer_->GetAclQueueEnd());
@@ -613,7 +614,7 @@ protected:
     test_hci_layer_->SetClassicAclDataConsumer(&fake_classic_acl_data_consumer);
 
     test_controller_ = std::make_unique<TestController>();
-    test_storage_ = std::make_unique<storage::StorageModule>(client_handler_);
+    test_storage_ = std::make_unique<storage::StorageModuleImpl>(client_handler_);
 
     test_round_robin_scheduler_ = std::make_unique<RoundRobinScheduler>(
             client_handler_, *test_controller_, test_hci_layer_->GetAclQueueEnd());

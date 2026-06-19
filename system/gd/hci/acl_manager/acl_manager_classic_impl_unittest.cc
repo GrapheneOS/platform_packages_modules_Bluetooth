@@ -35,6 +35,7 @@
 #include "hci/remote_name_request_mock.h"
 #include "os/thread.h"
 #include "packet/raw_builder.h"
+#include "storage/storage_module_impl.h"
 
 using namespace std::chrono_literals;
 
@@ -121,7 +122,7 @@ protected:
     client_handler_ = new os::Handler(thread_);
     ASSERT_NE(client_handler_, nullptr);
 
-    test_storage_ = std::make_unique<storage::StorageModule>(client_handler_);
+    test_storage_ = std::make_unique<storage::StorageModuleImpl>(client_handler_);
     test_hci_layer_ = std::make_unique<HciLayerFake>(client_handler_);
     test_controller_ = std::make_unique<TestController>();
     test_acl_scheduler_ = std::make_unique<AclScheduler>(client_handler_);

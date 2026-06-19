@@ -38,6 +38,7 @@
 #include "packet/bit_inserter.h"
 #include "packet/raw_builder.h"
 #include "stack/l2cap/l2c_api.h"
+#include "storage/storage_module_impl.h"
 
 using namespace bluetooth;
 using namespace std::chrono_literals;
@@ -243,7 +244,7 @@ protected:
     controller_ = std::make_unique<TestController>();
     round_robin_scheduler_ =
             std::make_unique<RoundRobinScheduler>(handler_, *controller_, hci_queue_.GetUpEnd());
-    test_storage_ = std::make_unique<storage::StorageModule>(handler_);
+    test_storage_ = std::make_unique<storage::StorageModuleImpl>(handler_);
 
     hci_queue_.GetDownEnd()->RegisterDequeue(
             handler_, common::Bind(&LeImplTest::HciDownEndDequeue, common::Unretained(this)));

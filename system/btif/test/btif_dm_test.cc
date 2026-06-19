@@ -48,6 +48,7 @@
 #include "stack/include/hci_error_code.h"
 #include "stack/include/main_thread.h"
 #include "storage/storage_module.h"
+#include "storage/storage_module_impl.h"
 #include "test/common/mock_functions.h"
 
 #define TEST_BT com::android::bluetooth::flags
@@ -160,7 +161,7 @@ protected:
     BtifDmTest::SetUp();
     thread_ = new bluetooth::os::Thread("gd_stack_thread", bluetooth::os::Thread::Priority::NORMAL);
     handler_ = new bluetooth::os::Handler(thread_);
-    storage_module_ = new bluetooth::storage::StorageModule(handler_);
+    storage_module_ = new bluetooth::storage::StorageModuleImpl(handler_);
     s_StorageModule = storage_module_;
     setup_mock_config();
   }
