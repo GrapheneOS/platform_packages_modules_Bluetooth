@@ -22,6 +22,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_gatt_multiread_quirk"
+    namespace: "bluetooth"
+    description: "Fix for remote devices that do not respond to GATT Multi-Read"
+    bug: "525707503"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_game_handling_fixes"
     namespace: "bluetooth"
     description: "Various issues around Game"
