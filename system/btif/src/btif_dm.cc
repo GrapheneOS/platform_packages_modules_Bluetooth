@@ -514,7 +514,7 @@ static bool check_eir_remote_name(tBTA_DM_SEARCH* p_search_data, uint8_t* p_remo
  *                  Populate p_appearance, if provided and appearance found
  *
  ******************************************************************************/
-static bool check_eir_appearance(tBTA_DM_SEARCH* p_search_data, uint16_t* p_appearance) {
+static bool check_eir_appearance(tBTA_DM_SEARCH* p_search_data, LeAppearance* p_appearance) {
   /* Check EIR for remote name and services */
   if (p_search_data->inq_res.p_eir) {
     if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
@@ -535,7 +535,7 @@ static bool check_eir_appearance(tBTA_DM_SEARCH* p_search_data, uint16_t* p_appe
 
       if (p_eir_appearance && appearance_len >= 2) {
         if (p_appearance) {
-          *p_appearance = *((uint16_t*)p_eir_appearance);
+          *p_appearance = *((LeAppearance*)p_eir_appearance);
         }
 
         return true;
@@ -573,6 +573,14 @@ static bool get_cached_remote_name(const RawAddress& bd_addr, bt_bdname_t* p_rem
   }
 
   return false;
+}
+
+static LeAppearance btif_get_appearance(const RawAddress remote_bdaddr) {
+  LeAppearance appearance;
+  if (!btif_storage_get_appearance(remote_bdaddr, &appearance)) {
+    appearance = LE_APPEARANCE_UNKNOWN;
+  }
+  return appearance;
 }
 
 static uint32_t btif_get_cod(const RawAddress remote_bdaddr) {
@@ -884,6 +892,28 @@ void btif_update_remote_properties(const RawAddress& bdaddr, BD_NAME bd_name, DE
 
   GetInterfaceToProfiles()->events->invoke_remote_device_properties_cb(
           status, bdaddr, addr_type, properties.size(), properties.data());
+}
+
+void btif_dm_update_appearance(const RawAddress& bd_addr, LeAppearance appearance) {
+  if (appearance == LE_APPEARANCE_UNKNOWN) {
+    log::info("Incoming LE Appearance from advertisement is unknown");
+  }
+
+  LeAppearance old_appearance = btif_get_appearance(bd_addr);
+  if (old_appearance == appearance) {
+    return;
+  }
+
+  bt_property_t property = {BT_PROPERTY_APPEARANCE, sizeof(appearance), &appearance};
+  bt_status_t status = btif_storage_set_remote_device_property(bd_addr, &property);
+  ASSERTC(status == BT_STATUS_SUCCESS, "failed to save remote appearance", status);
+  tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
+  bt_property_t addr_type_prop = {BT_PROPERTY_REMOTE_ADDR_TYPE, sizeof(addr_type), &addr_type};
+  btif_storage_get_remote_device_property(bd_addr, &addr_type_prop);
+  log::info("{}[{}] Appearance: 0x{:04x} -> 0x{:04x}", bd_addr, AddressTypeText(addr_type),
+            old_appearance, appearance);
+  GetInterfaceToProfiles()->events->invoke_remote_device_properties_cb(
+          status, bd_addr, addr_type, 1 /*one_property*/, &property);
 }
 
 /* If device is LE Audio capable, we prefer LE connection first, this speeds
@@ -1773,8 +1803,7 @@ static void btif_dm_search_devices_evt(tBTA_DM_SEARCH_EVT event, tBTA_DM_SEARCH*
         std::vector<uint8_t> uuids_value;
         add_advertised_uuids_to_properties(bt_properties, p_search_data->inq_res, uuids_value);
 
-        // Floss needs appearance for metrics purposes
-        uint16_t appearance = 0;
+        LeAppearance appearance = LE_APPEARANCE_UNKNOWN;
         if (check_eir_appearance(p_search_data, &appearance)) {
           bt_properties.push_back(
                   bt_property_t{BT_PROPERTY_APPEARANCE, sizeof(appearance), &appearance});
@@ -2762,15 +2791,37 @@ static void btif_on_name_read(const RawAddress& bd_addr, tHCI_ERROR_CODE hci_sta
   }
 
   uint32_t cod = btif_get_cod(bd_addr);
-  if (cod != 0) {
-    RawAddress addr = bd_addr;
-    properties.push_back(bt_property_t{BT_PROPERTY_BDADDR, sizeof(addr), &addr});
-    properties.push_back(bt_property_t{BT_PROPERTY_CLASS_OF_DEVICE, sizeof(uint32_t), &cod});
-    log::debug("report new device to JNI");
-    GetInterfaceToProfiles()->events->invoke_device_found_cb(properties.size(), properties.data());
-  } else {
+  if (!com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
+    if (cod != 0) {
+      RawAddress addr = bd_addr;
+      properties.push_back(bt_property_t{BT_PROPERTY_BDADDR, sizeof(addr), &addr});
+      properties.push_back(bt_property_t{BT_PROPERTY_CLASS_OF_DEVICE, sizeof(uint32_t), &cod});
+      log::debug("report new device to JNI");
+      GetInterfaceToProfiles()->events->invoke_device_found_cb(properties.size(),
+                                                               properties.data());
+      return;
+    }
     log::info("Skipping device found callback because cod is zero addr:{} name:{}", bd_addr,
               reinterpret_cast<char const*>(bd_name));
+  } else {
+    LeAppearance appearance = btif_get_appearance(bd_addr);
+    RawAddress addr = bd_addr;
+    if (appearance == LE_APPEARANCE_UNKNOWN && cod == 0) {
+      log::info(
+              "Skipping device found callback because cod and appearance are zero addr:{} name:{}",
+              bd_addr, reinterpret_cast<char const*>(bd_name));
+      return;
+    }
+    properties.push_back(bt_property_t{BT_PROPERTY_BDADDR, sizeof(addr), &addr});
+    if (appearance != LE_APPEARANCE_UNKNOWN) {
+      properties.push_back(
+              bt_property_t{BT_PROPERTY_APPEARANCE, sizeof(LeAppearance), &appearance});
+    }
+    if (cod != 0) {
+      properties.push_back(bt_property_t{BT_PROPERTY_CLASS_OF_DEVICE, sizeof(uint32_t), &cod});
+    }
+    log::debug("report new device to JNI");
+    GetInterfaceToProfiles()->events->invoke_device_found_cb(properties.size(), properties.data());
   }
 }
 

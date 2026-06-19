@@ -148,6 +148,8 @@ void btif_dm_get_ble_local_keys(tBTA_DM_BLE_LOCAL_KEY_MASK* p_key_mask, Octet16*
 void btif_remove_local_irk_from_resolving_list();
 void btif_update_remote_properties(const RawAddress& bd_addr, BD_NAME bd_name, DEV_CLASS dev_class,
                                    tBT_DEVICE_TYPE dev_type);
+void btif_dm_update_appearance(const RawAddress& bd_addr, LeAppearance appearance);
+
 bool btif_is_interesting_le_service(const bluetooth::Uuid& uuid);
 
 bool btif_check_cod_hid(RawAddress bd_addr);
