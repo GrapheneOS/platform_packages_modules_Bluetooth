@@ -3,6 +3,13 @@
     package="com.android.bluetooth.leaudio"
     android:sharedUserId="android.uid.system">
 
+    <queries>
+        <package android:name="com.android.bluetooth" />
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+    </queries>
+
     <uses-feature android:name="android.hardware.bluetooth" android:required="true"/>
 
     <uses-permission android:name="android.permission.BLUETOOTH" />
