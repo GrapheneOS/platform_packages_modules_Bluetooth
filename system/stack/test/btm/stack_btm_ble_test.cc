@@ -28,6 +28,7 @@
 #include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/btm_ble_api.h"
 #include "stack/include/btm_client_interface.h"
+#include "stack/include/gap_api.h"
 #include "stack/l2cap/l2c_int.h"
 #include "stack/mock/mock_stack_l2cap_utils.h"
 #include "stack/test/btm/btm_test_fixtures.h"
@@ -36,6 +37,7 @@
 
 // Access internal function to populate inquiry DB
 extern tINQ_DB_ENT* btm_inq_db_new(const RawAddress& p_bda, bool is_ble);
+extern tGAP_BLE_CMPL_CBACK* gap_ble_read_peer_appearance_cb;
 static const RawAddress kTestAddress("11:22:33:44:55:66");
 
 namespace {
@@ -47,9 +49,14 @@ protected:
   void SetUp() override {
     BtmWithMocksTest::SetUp();
     BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+    /* extern */ bluetooth::hci::testing::mock_controller_ =
+            std::make_unique<bluetooth::hci::testing::MockController>();
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle())
+            .WillByDefault(testing::Return(true));
   }
 
   void TearDown() override {
+    bluetooth::hci::testing::mock_controller_.reset();
     BtmSecurity::Get().Free();
     BtmWithMocksTest::TearDown();
   }
@@ -442,6 +449,34 @@ TEST_F(StackBtmBleTest, btm_ble_appearance_to_cod_hearing_aid_flagged) {
   DEV_CLASS cod_on = btm_ble_get_appearance_as_cod(data);
   EXPECT_THAT(cod_on, testing::ElementsAre((COD_SERVICE_AUDIO | COD_SERVICE_RENDERING) >> 8,
                                            COD_MAJOR_AUDIO, COD_MAJOR_AUDIO_MINOR_HEARING_AID));
+}
+
+TEST_F(StackBtmBleTest, BtmBleReadRemoteAppearance_Success) {
+  set_com_android_bluetooth_flags_report_le_appearance_value_to_apps(true);
+
+  // Allocate a device in BTM SEC database
+  BtmDevice* p_dev = btm_sec_allocate_dev_rec(kTestAddress);
+  ASSERT_NE(p_dev, nullptr);
+  p_dev->device_type = BT_DEVICE_TYPE_BLE;
+  p_dev->dev_class = kDevClassEmpty;
+
+  // Initiate the GAP read, which should set the callback
+  EXPECT_EQ(btm_ble_read_remote_cod(kTestAddress), tBTM_STATUS::BTM_CMD_STARTED);
+  ASSERT_NE(gap_ble_read_peer_appearance_cb, nullptr);
+
+  // Invoke the callback with successful response
+  // Appearance 0x0340 is Generic Heart Rate Sensor (0x0340 = 832)
+  char appearance_data[] = {(char)0x40, (char)0x03};
+  int initial_call_count = get_func_call_count("btif_dm_update_appearance");
+
+  gap_ble_read_peer_appearance_cb(true, kTestAddress, 2, appearance_data);
+
+  // Verify that btif_dm_update_appearance was called
+  EXPECT_EQ(get_func_call_count("btif_dm_update_appearance"), initial_call_count + 1);
+
+  // Verify that device class was updated
+  EXPECT_NE(p_dev->dev_class, kDevClassEmpty);
+  EXPECT_NE(p_dev->dev_class, kDevClassUnclassified);
 }
 
 }  // namespace
