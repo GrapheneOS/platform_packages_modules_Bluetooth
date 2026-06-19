@@ -115,11 +115,6 @@ inline std::string avct_role_text(const tAVCT_ROLE& role) {
   RETURN_UNKNOWN_TYPE_STRING(tAVCT_ROLE, role);
 }
 
-/* Control role. */
-#define AVCT_TARGET 1  /* target  */
-#define AVCT_CONTROL 2 /* controller  */
-#define AVCT_PASSIVE 4 /* If conflict, allow the other side to succeed  */
-
 /* Command/Response indicator. */
 #define AVCT_CMD 0 /* Command message */
 #define AVCT_RSP 2 /* Response message */
@@ -159,7 +154,9 @@ typedef struct {
   tAVCT_MSG_CBACK* p_msg_cback;   /* Message callback */
   uint16_t pid;                   /* Profile ID */
   tAVCT_ROLE role;                /* Initiator/acceptor role */
-  uint8_t control;                /* Control role (Control/Target) */
+  bool is_controller;             /* Request Controller role */
+  bool is_target;                 /* Request Target role */
+  bool is_passive;                /* If conflict, allow the other side to succeed */
 } tAVCT_CC;
 
 /*****************************************************************************

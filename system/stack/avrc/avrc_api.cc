@@ -747,8 +747,8 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
     opcode = p_data[2];
   }
 
-  if (((avrc_cb.ccb[handle].control & AVRC_CT_TARGET) && (cr == AVCT_CMD)) ||
-      ((avrc_cb.ccb[handle].control & AVRC_CT_CONTROL) && (cr == AVCT_RSP))) {
+  if ((avrc_cb.ccb[handle].is_target && (cr == AVCT_CMD)) ||
+      (avrc_cb.ccb[handle].is_controller && (cr == AVCT_RSP))) {
     switch (opcode) {
       case AVRC_OP_UNIT_INFO:
         if (cr == AVCT_CMD) {
@@ -930,7 +930,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
         break;
 
       default:
-        if ((avrc_cb.ccb[handle].control & AVRC_CT_TARGET) && (cr == AVCT_CMD)) {
+        if (avrc_cb.ccb[handle].is_target && (cr == AVCT_CMD)) {
           /* reject unsupported opcode */
           reject = true;
         }
@@ -964,8 +964,8 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
     msg.hdr.opcode = opcode;
     avrc_cb.ccb[handle].msg_cback.Run(handle, label, opcode, &msg);
   } else {
-    log::warn("{} msg handle:{}, control:{}, cr:{}, opcode:x{:x}", p_drop_msg, handle,
-              avrc_cb.ccb[handle].control, cr, opcode);
+    log::warn("{} msg handle:{}, target:{}, controller:{}, cr:{}, opcode:x{:x}", p_drop_msg, handle,
+              avrc_cb.ccb[handle].is_target, avrc_cb.ccb[handle].is_controller, cr, opcode);
   }
 
   if (opcode == AVRC_OP_BROWSE && msg.browse.p_browse_pkt == NULL) {
@@ -1108,11 +1108,8 @@ uint16_t AVRC_GetProfileVersion() {
  *                      AVCTP_INT for initiator connections and AVCTP_ACP
  *                      for acceptor connections.
  *
- *                      p_ccb->control: Control role.  This is set to
- *                      AVRC_CT_TARGET for target connections, AVRC_CT_CONTROL
- *                      for control connections or
- *                      (AVRC_CT_TARGET|AVRC_CT_CONTROL)
- *                      for connections that support both roles.
+ *                      p_ccb->is_target: Target role supported.
+ *                      p_ccb->is_controller: Controller role supported.
  *
  *                      peer_addr: BD address of peer device.  This value is
  *                      only used for initiator connections; for acceptor
@@ -1133,7 +1130,9 @@ AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& 
           .p_msg_cback = avrc_msg_cback,           /* Message callback */
           .pid = UUID_SERVCLASS_AV_REMOTE_CONTROL, /* Profile ID */
           .role = p_ccb->conn,                     /* Initiator/acceptor role */
-          .control = p_ccb->control,               /* Control role (Control/Target) */
+          .is_controller = p_ccb->is_controller,
+          .is_target = p_ccb->is_target,
+          .is_passive = p_ccb->is_passive, /* If conflict, allow the other side to succeed */
   };
 
   AvctResult status = AVCT_CreateConn(p_handle, &cc, peer_addr);
@@ -1145,8 +1144,8 @@ AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& 
     avrc_cb.ccb_int[*p_handle].tle = alarm_new("avrcp.commandTimer");
     avrc_cb.ccb_int[*p_handle].cmd_q = fixed_queue_new(SIZE_MAX);
   }
-  log::verbose("role: {}, control:0x{:x} status:{}, handle:{}", avct_role_text(cc.role), cc.control,
-               status, *p_handle);
+  log::verbose("role: {}, target:{}, controller:{} status:{}, handle:{}", avct_role_text(cc.role),
+               cc.is_target, cc.is_controller, status, *p_handle);
 
   return status;
 }
