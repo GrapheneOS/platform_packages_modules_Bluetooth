@@ -443,13 +443,15 @@ static BtStatus btif_gatts_send_indication(int /* app_id */, int attribute_handl
             tGATT_STATUS status;
             if (need_confirm) {
               status = BTA_GATTS_HandleValueIndication(conn_id, attribute_handle, std::move(value));
-              if (status != GATT_SUCCESS) {
+              if (status != GATT_SUCCESS && status != GATT_PENDING) {
                 btapp_gatts_conf_send_cback(conn_id, status);
               }
             } else {
               status = BTA_GATTS_HandleValueNotification(conn_id, attribute_handle,
                                                          std::move(value));
-              btapp_gatts_conf_send_cback(conn_id, status);
+              if (status != GATT_PENDING) {
+                btapp_gatts_conf_send_cback(conn_id, status);
+              }
             }
           },
           static_cast<tCONN_ID>(conn_id), attribute_handle, std::vector(value, value + length),
