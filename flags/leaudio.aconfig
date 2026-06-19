@@ -22,6 +22,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_fix_low_prio_contexts_handling"
+    namespace: "bluetooth"
+    description: "Fix handling of low priority contexts"
+    bug: "525715004"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_gatt_multiread_quirk"
     namespace: "bluetooth"
     description: "Fix for remote devices that do not respond to GATT Multi-Read"
