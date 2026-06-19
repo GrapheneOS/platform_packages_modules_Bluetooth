@@ -30,17 +30,7 @@
 #include "hci/address.h"
 #include "os/handler.h"
 
-namespace bluetooth {
-
-namespace security::internal {
-class SecurityManagerImpl;
-}
-
-namespace hci::acl_manager {
-class AclManagerLeImpl;
-}
-
-namespace storage {
+namespace bluetooth::storage {
 
 class StorageModule {
 public:
@@ -154,8 +144,6 @@ public:
                                              const std::string& property) const;
 
 protected:
-  friend hci::acl_manager::AclManagerLeImpl;
-  friend security::internal::SecurityManagerImpl;
   // For unit test only
   ConfigCache* GetMemoryOnlyConfigCache();
   // Normally, underlying config will be saved at most 3 seconds after the first config change in a
@@ -183,5 +171,4 @@ private:
   static bool is_config_checksum_pass(int check_bit);
 };
 
-}  // namespace storage
-}  // namespace bluetooth
+}  // namespace bluetooth::storage
