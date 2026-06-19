@@ -212,6 +212,11 @@ void BTA_GATTC_UnoffloadCharacteristics(tCONN_ID conn_id, int session_id) {
   gatt_interface->UnoffloadCharacteristics(conn_id, session_id);
 }
 
+tGATT_STATUS BTA_GATTC_PreloadGattDb(const std::vector<btgatt_db_element_t>& db, Octet16* p_hash) {
+  log::assert_that(gatt_interface != nullptr, "Mock GATT interface not set!");
+  return gatt_interface->PreloadGattDb(db, p_hash);
+}
+
 void BTA_GATT_Init_gatt_pm_callbacks() {
   log::assert_that(gatt_interface != nullptr, "Mock GATT interface not set!");
   gatt_interface->InitGattPmCallbacks();

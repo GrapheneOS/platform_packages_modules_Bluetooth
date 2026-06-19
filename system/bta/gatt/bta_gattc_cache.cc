@@ -445,6 +445,71 @@ void bta_gattc_get_gatt_db(tCONN_ID conn_id, uint16_t start_handle, uint16_t end
   bta_gattc_get_gatt_db_impl(p_clcb->p_srcb, start_handle, end_handle, db, count);
 }
 
+/*******************************************************************************
+ *
+ * Function         bta_gattc_reconstruct_gatt_db
+ *
+ * Description      This function is called to reconstruct the GATT database
+ *                  from a list of elements.
+ *
+ * Parameters       db: list of GATT database elements.
+ *
+ * Returns          gatt::Database
+ *
+ ******************************************************************************/
+gatt::Database bta_gattc_reconstruct_gatt_db(const std::vector<btgatt_db_element_t>& db) {
+  gatt::DatabaseBuilder builder;
+  std::vector<uint16_t> ext_prop_values;
+
+  for (const auto& elem : db) {
+    switch (elem.type) {
+      case BTGATT_DB_PRIMARY_SERVICE:
+        builder.AddService(elem.attribute_handle, elem.end_handle, elem.uuid, true);
+        break;
+      case BTGATT_DB_SECONDARY_SERVICE:
+        builder.AddService(elem.attribute_handle, elem.end_handle, elem.uuid, false);
+        break;
+      case BTGATT_DB_INCLUDED_SERVICE:
+        builder.AddIncludedService(elem.attribute_handle, elem.uuid, elem.start_handle,
+                                   elem.end_handle);
+        break;
+      case BTGATT_DB_CHARACTERISTIC:
+        builder.AddCharacteristic(elem.start_handle, elem.attribute_handle, elem.uuid,
+                                  elem.properties);
+        break;
+      case BTGATT_DB_DESCRIPTOR:
+        builder.AddDescriptor(elem.attribute_handle, elem.uuid);
+        if (elem.uuid == bluetooth::Uuid::From16Bit(GATT_UUID_CHAR_EXT_PROP)) {
+          ext_prop_values.push_back(elem.extended_properties);
+        }
+        break;
+    }
+  }
+
+  if (!ext_prop_values.empty()) {
+    builder.SetValueOfDescriptors(ext_prop_values);
+  }
+
+  return builder.Build();
+}
+
+tGATT_STATUS bta_gattc_preload_gatt_db(const std::vector<btgatt_db_element_t>& db,
+                                       Octet16* p_hash) {
+  log::verbose("Preloading GATT DB {}", db.size());
+
+  gatt::Database gatt_db = bta_gattc_reconstruct_gatt_db(db);
+  if (gatt_db.IsEmpty()) {
+    log::error("Failed to reconstruct GATT database from provided elements.");
+    return GATT_ERROR;
+  }
+
+  *p_hash = gatt_db.Hash();
+  if (!bta_gattc_hash_write(*p_hash, gatt_db)) {
+    return GATT_ERROR;
+  }
+  return GATT_SUCCESS;
+}
+
 void bta_gattc_link_cache_for_bonded_device(const RawAddress& bd_addr) {
   log::info("");
   tBTA_GATTC_SERV* p_srcb = bta_gattc_find_srcb(bd_addr);

@@ -294,6 +294,20 @@ const gatt::Service* BTA_GATTC_GetOwningService(tCONN_ID conn_id, uint16_t handl
 void BTA_GATTC_GetGattDb(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_handle,
                          btgatt_db_element_t** db, int* count);
 
+/*******************************************************************************
+ *
+ * Function         BTA_GATTC_PreloadGattDb
+ *
+ * Description      This function is called to preload the GATT database.
+ *
+ * Parameters       db: list of GATT database elements.
+ *                  p_hash: pointer to 16-byte array to receive the database hash.
+ *
+ * Returns          tGATT_STATUS: GATT_SUCCESS if successful, error code otherwise.
+ *
+ ******************************************************************************/
+tGATT_STATUS BTA_GATTC_PreloadGattDb(const std::vector<btgatt_db_element_t>& db, Octet16* p_hash);
+
 typedef void (*GATT_READ_OP_CB)(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,
                                 uint16_t len, uint8_t* value, void* data);
 typedef void (*GATT_WRITE_OP_CB)(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,

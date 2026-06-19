@@ -120,6 +120,15 @@ void BTA_GATTC_GetGattDb(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_h
   bta_gattc_get_gatt_db(conn_id, start_handle, end_handle, db, count);
 }
 
+tGATT_STATUS BTA_GATTC_PreloadGattDb(const std::vector<btgatt_db_element_t>& db, Octet16* p_hash) {
+  if (db.empty() || p_hash == nullptr) {
+    log::error("Invalid parameters for GATT preloading (empty db or null hash pointer).");
+    return GATT_ILLEGAL_PARAMETER;
+  }
+
+  return bta_gattc_preload_gatt_db(db, p_hash);
+}
+
 void BTA_GATTC_ReadCharacteristic(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ auth_req,
                                   GATT_READ_OP_CB callback, void* cb_data) {
   tBTA_GATTC_DATA data{
