@@ -560,6 +560,9 @@ protected:
                             tGATT_STATUS status = GATT_SUCCESS) {
     ASSERT_NE(conn_id, GATT_INVALID_CONN_ID);
     if (status == GATT_SUCCESS) {
+      /* If this failes, then mostlikely you did not remove the default Open handling before testing
+       * the reconnection case ON_CALL(mock_gatt_interface_, Open(_, _, _)).WillByDefault(Return());
+       */
       ASSERT_NE(peer_devices.count(conn_id), 0u);
       peer_devices.at(conn_id)->connected = true;
     }
@@ -1682,6 +1685,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_codec_id_support(true);
     set_com_android_bluetooth_flags_leaudio_improve_configuration_caching(true);
     set_com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration(true);
+    set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
 
     init_message_loop_thread();
     init_delayed_message_loop_thread();
@@ -1747,6 +1751,18 @@ protected:
 
     bluetooth::le_audio::AudioSetConfigurationProvider::Initialize(codec_location);
     ASSERT_FALSE(LeAudioClient::IsLeAudioClientRunning());
+
+    gatt_multi_read_broken_devices.clear();
+    ON_CALL(mock_btif_storage_, SetGattMultiReadBroken)
+            .WillByDefault([this](const RawAddress& address) {
+              gatt_multi_read_broken_devices.push_back(address);
+            });
+    ON_CALL(mock_btif_storage_, IsGattMultiReadBroken)
+            .WillByDefault([this](const RawAddress& address) {
+              return std::find(gatt_multi_read_broken_devices.begin(),
+                               gatt_multi_read_broken_devices.end(),
+                               address) != gatt_multi_read_broken_devices.end();
+            });
   }
 
   void SetUpMockCodecManager(types::CodecLocation location) {
@@ -2636,6 +2652,7 @@ protected:
     auto dev_wrapper = std::make_unique<NiceMock<MockDeviceWrapper>>(
             addr, bob.Build().Services(), std::move(csis), std::move(cas), std::move(ascs),
             std::move(pacs), std::move(gmas));
+    log::info("Device {} -> {} added to peer_devices", conn_id, addr);
     peer_devices.emplace(conn_id, std::move(dev_wrapper));
   }
 
@@ -3229,6 +3246,8 @@ protected:
   bool empty_source_pack_ = false;
   bool empty_sink_pack_ = false;
   bool no_source_ases_ = false;
+
+  std::vector<RawAddress> gatt_multi_read_broken_devices = {};
 
   bool inject_enable_streaming_direction_failed_ = false;
   bool test_remote_does_not_send_read_response_ = false;
@@ -4301,6 +4320,179 @@ TEST_F(UnicastTestHealthStatus, ConnectOneEarbudConsiderDisabling_withHealthStat
   health_status->AddStatisticForGroup(group_, LeAudioHealthGroupStatType::STREAM_CREATE_CIS_FAILED);
   SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+}
+
+TEST_F(UnicastTest, GattMultiReadQuirkDynamicDetectionAndFallback) {
+  // Enable the aconfig flag for the quirk
+  set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  uint16_t conn_id = 1;
+
+  // Set up a valid coordinated set of earbuds (2 ASEs: 1 sink, 1 source)
+  SetSampleDatabaseEarbudsValid(conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* add_csis */ true, /* add_cas */ true, /* add_pacs */ true,
+                                /* add_ascs_cnt */ 1);
+
+  // Expect that the first connection attempt will use ReadMultiCharacteristic
+  EXPECT_CALL(mock_gatt_queue_, ReadMultiCharacteristic(conn_id, _, _, _)).Times(1);
+
+  // Block the GATT read response to simulate a buggy remote device that hangs
+  test_remote_does_not_send_read_response_ = true;
+
+  // Connect the device
+  ConnectLeAudio(test_address0);
+  SyncOnMainLoop();
+
+  // Verify that the multi-read quirk timer is scheduled
+  ASSERT_GT(get_alarm_set_on_mloop_call_count("LeAudioMultiReadQuirkTimer"), 0);
+
+  ON_CALL(mock_gatt_interface_, Open(_, _, _)).WillByDefault(Return());
+
+  // Simulate the quirk timer expiring
+  ASSERT_TRUE(fake_osi_alarm_expired_by_name("LeAudioMultiReadQuirkTimer"));
+  SyncOnMainLoop();
+
+  InjectDisconnectedEvent(conn_id);
+  SyncOnMainLoop();
+
+  // Verify that the device is now flagged as broken in storage
+  ASSERT_TRUE(btif_storage_is_gatt_multi_read_broken(test_address0));
+
+  // Verify expectations so far
+  Mock::VerifyAndClearExpectations(&mock_gatt_queue_);
+  Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+
+  // Now, reconnect the device
+  // Since it is flagged as broken in storage, we expect it to BYPASS ReadMultiCharacteristic
+  // and instead fall back to sequential single ReadCharacteristic calls for the ASEs!
+  EXPECT_CALL(mock_gatt_queue_, ReadMultiCharacteristic(conn_id, _, _, _)).Times(0);
+
+  // There are 2 ASEs, so we expect at least 2 single ReadCharacteristic calls
+  EXPECT_CALL(mock_gatt_queue_, ReadCharacteristic(conn_id, _, _, _)).Times(AtLeast(1));
+
+  // Allow GATT responses to go through this time
+  test_remote_does_not_send_read_response_ = false;
+
+  // Simulate the reconnection
+  InjectConnectedEvent(test_address0, conn_id, GATT_SUCCESS);
+  SyncOnMainLoop();
+
+  // Verify that the connection succeeds and the fallback was executed
+  Mock::VerifyAndClearExpectations(&mock_gatt_queue_);
+}
+
+TEST_F(UnicastTest, GattMultiReadQuirkMultiDeviceTimeout) {
+  // Enable the aconfig flag for the quirk
+  set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  const RawAddress test_address1 = GetTestAddress(1);
+  uint16_t conn_id0 = 1;
+  uint16_t conn_id1 = 2;
+  int group_id = 1;
+
+  // Set up a coordinated set of earbuds (2 devices)
+  // Left earbud
+  SetSampleDatabaseEarbudsValid(conn_id0, test_address0, codec_spec_conf::kLeAudioLocationFrontLeft,
+                                codec_spec_conf::kLeAudioLocationFrontLeft, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* add_csis */ true, /* add_cas */ true, /* add_pacs */ true,
+                                /* add_ascs_cnt */ 1, 2, 1);
+  // Right earbud
+  SetSampleDatabaseEarbudsValid(conn_id1, test_address1,
+                                codec_spec_conf::kLeAudioLocationFrontRight,
+                                codec_spec_conf::kLeAudioLocationFrontRight, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* add_csis */ true, /* add_cas */ true, /* add_pacs */ true,
+                                /* add_ascs_cnt */ 1, 2, 2);
+
+  // Expect that the first connection attempt will use ReadMultiCharacteristic
+  EXPECT_CALL(mock_gatt_queue_, ReadMultiCharacteristic(conn_id0, _, _, _)).Times(1);
+  EXPECT_CALL(mock_gatt_queue_, ReadMultiCharacteristic(conn_id1, _, _, _)).Times(1);
+
+  // Block the GATT read response to simulate a buggy remote device that hangs
+  test_remote_does_not_send_read_response_ = true;
+
+  // Connect both devices to the same group
+  groups[test_address0] = group_id;
+  ConnectLeAudio(test_address0);
+  InjectGroupDeviceAdded(test_address0, group_id);
+  SyncOnMainLoop();
+
+  groups[test_address1] = group_id;
+  ConnectLeAudio(test_address1);
+  InjectGroupDeviceAdded(test_address1, group_id);
+  SyncOnMainLoop();
+
+  // Verify that the multi-read quirk timer is scheduled
+  ASSERT_GT(get_alarm_set_on_mloop_call_count("LeAudioMultiReadQuirkTimer"), 0);
+
+  // Expect BOTH devices to receive an ACL disconnect call upon timeout
+  EXPECT_CALL(mock_btm_interface_, AclDisconnectFromHandle(conn_id0, _)).Times(1);
+  EXPECT_CALL(mock_btm_interface_, AclDisconnectFromHandle(conn_id1, _)).Times(1);
+
+  ON_CALL(mock_gatt_interface_, Open(_, _, _)).WillByDefault(Return());
+
+  // Simulate the quirk timer expiring
+  ASSERT_TRUE(fake_osi_alarm_expired_by_name("LeAudioMultiReadQuirkTimer"));
+  SyncOnMainLoop();
+
+  // Verify that BOTH devices are now flagged as broken in storage
+  ASSERT_TRUE(btif_storage_is_gatt_multi_read_broken(test_address0));
+  ASSERT_TRUE(btif_storage_is_gatt_multi_read_broken(test_address1));
+
+  Mock::VerifyAndClearExpectations(&mock_gatt_queue_);
+  Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+}
+
+TEST_F(UnicastTest, GattMultiReadQuirkGroupInheritance) {
+  // Enable the aconfig flag for the quirk
+  set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  const RawAddress test_address1 = GetTestAddress(1);
+  uint16_t conn_id0 = 1;
+  uint16_t conn_id1 = 2;
+  int group_id = 1;
+
+  // Set up database for Left and Right earbuds
+  SetSampleDatabaseEarbudsValid(conn_id0, test_address0, codec_spec_conf::kLeAudioLocationFrontLeft,
+                                codec_spec_conf::kLeAudioLocationFrontLeft, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* add_csis */ true, /* add_cas */ true, /* add_pacs */ true,
+                                /* add_ascs_cnt */ 1, 2, 1);
+  SetSampleDatabaseEarbudsValid(conn_id1, test_address1,
+                                codec_spec_conf::kLeAudioLocationFrontRight,
+                                codec_spec_conf::kLeAudioLocationFrontRight, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* add_csis */ true, /* add_cas */ true, /* add_pacs */ true,
+                                /* add_ascs_cnt */ 1, 2, 2);
+
+  // Pre-flag test_address0 as broken in storage
+  btif_storage_set_gatt_multi_read_broken(test_address0);
+  ASSERT_TRUE(btif_storage_is_gatt_multi_read_broken(test_address0));
+  ASSERT_FALSE(btif_storage_is_gatt_multi_read_broken(test_address1));
+
+  // Connect the first device (pre-flagged as broken) and add it to the group
+  groups[test_address0] = group_id;
+  ConnectLeAudio(test_address0);
+  InjectGroupDeviceAdded(test_address0, group_id);
+  SyncOnMainLoop();
+
+  // Connect the second device (not yet flagged)
+  groups[test_address1] = group_id;
+  ConnectLeAudio(test_address1);
+
+  // At the moment of adding the second device to the group, group-level inheritance should trigger
+  // and flag the second device as broken.
+  InjectGroupDeviceAdded(test_address1, group_id);
+  SyncOnMainLoop();
+
+  // Verify that the second device is now also flagged as broken in storage
+  ASSERT_TRUE(btif_storage_is_gatt_multi_read_broken(test_address1));
 }
 
 TEST_F(UnicastTest, ConnectDisconnectOneEarbud) {
@@ -12251,8 +12443,10 @@ TEST_F(UnicastTest, SwitchBetweenMicrophoneAndSoundEffectScenario) {
   LocalAudioSinkResume();
 
   /* 1: StartVbcTimeout for Sink Metadata
-   * 2: update_to_relaxed_conn_interval_timer after connect */
-  ASSERT_EQ(2, get_func_call_count("alarm_set_on_mloop"));
+   * 2: update_to_relaxed_conn_interval_timer after connect
+   * 3: Multi read quirk timer - as soon as we know multi read is supported
+   */
+  ASSERT_EQ(3, get_func_call_count("alarm_set_on_mloop"));
   SyncOnMainLoop();
 
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
@@ -12270,11 +12464,11 @@ TEST_F(UnicastTest, SwitchBetweenMicrophoneAndSoundEffectScenario) {
 
   log::info("Expect VBC and Suspend timeouts to be started");
   /*
-   * 3: Start Vbc Timeout
-   * 4: Start Suspend Timeout
+   * 4: Start Vbc Timeout
+   * 5: Start Suspend Timeout
    */
-  ASSERT_EQ(4, get_func_call_count("alarm_set_on_mloop"));
-  ASSERT_EQ(2, get_func_call_count("alarm_cancel"));
+  ASSERT_EQ(5, get_func_call_count("alarm_set_on_mloop"));
+  ASSERT_EQ(3, get_func_call_count("alarm_cancel"));
 
   log::info("Resume local source with touch tone - expect suspend timeout to be canceled");
 
@@ -12283,7 +12477,7 @@ TEST_F(UnicastTest, SwitchBetweenMicrophoneAndSoundEffectScenario) {
   SyncOnMainLoop();
 
   log::info("Expect VBC and Suspend timeouts to be NOT started");
-  ASSERT_EQ(4, get_func_call_count("alarm_set_on_mloop"));
+  ASSERT_EQ(5, get_func_call_count("alarm_set_on_mloop"));
 
   auto group = streaming_groups.at(group_id);
   group->PrintDebugState();
@@ -12362,8 +12556,8 @@ TEST_F(UnicastTest, SwitchBetweenSoundEffectAndMicrophoneScenario) {
   TestAudioDataTransfer(group_id, cis_count_out, cis_count_in, 1920, 60);
 
   /* We expect Reconfiguration timer to be started and canceled. */
-  ASSERT_EQ(3, get_func_call_count("alarm_set_on_mloop"));
-  ASSERT_EQ(3, get_func_call_count("alarm_cancel"));
+  ASSERT_EQ(4, get_func_call_count("alarm_set_on_mloop"));
+  ASSERT_EQ(4, get_func_call_count("alarm_cancel"));
 }
 
 TEST_F(UnicastTest, MicrophoneOnlyGameStreaming) {
@@ -18410,7 +18604,7 @@ TEST_F(UnicastTestLockConnParamsForStreaming, UnlockConnParamsForStreaming_Timeo
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_LockBleConnParamsForProfileConnection(test_address0, false))
           .Times(1);
-  fake_osi_alarm_expired(fake_osi_alarm_set_on_mloop_);
+  fake_osi_alarm_expired_by_name("update_to_relaxed_conn_interval_timer_e:00");
   SyncOnMainLoop();
 }
 

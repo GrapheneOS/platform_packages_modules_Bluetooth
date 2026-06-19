@@ -62,6 +62,7 @@ struct btif_storage_get_stored_remote_name btif_storage_get_stored_remote_name;
 struct btif_storage_get_cod btif_storage_get_cod;
 struct btif_storage_get_appearance btif_storage_get_appearance;
 struct btif_storage_is_restricted_device btif_storage_is_restricted_device;
+struct btif_storage_is_gatt_multi_read_broken btif_storage_is_gatt_multi_read_broken;
 struct btif_storage_load_bonded_devices btif_storage_load_bonded_devices;
 struct btif_storage_load_le_devices btif_storage_load_le_devices;
 struct btif_storage_remove_ble_bonding_keys btif_storage_remove_ble_bonding_keys;
@@ -113,6 +114,7 @@ bool btif_storage_get_stored_remote_name::return_value = false;
 bool btif_storage_get_cod::return_value = false;
 bool btif_storage_get_appearance::return_value = false;
 bool btif_storage_is_restricted_device::return_value = false;
+bool btif_storage_is_gatt_multi_read_broken::return_value = false;
 bt_status_t btif_storage_load_bonded_devices::return_value = BT_STATUS_SUCCESS;
 bt_status_t btif_storage_remove_ble_bonding_keys::return_value = BT_STATUS_SUCCESS;
 bt_status_t btif_storage_remove_bonded_device::return_value = BT_STATUS_SUCCESS;
@@ -230,6 +232,10 @@ bool btif_storage_get_cod(const RawAddress& addr, uint32_t* cod) {
 bool btif_storage_is_restricted_device(const RawAddress& addr) {
   inc_func_call_count(__func__);
   return test::mock::btif_storage::btif_storage_is_restricted_device(addr);
+}
+bool btif_storage_is_gatt_multi_read_broken(const RawAddress& address) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_storage::btif_storage_is_gatt_multi_read_broken(address);
 }
 bt_status_t btif_storage_load_bonded_devices(void) {
   inc_func_call_count(__func__);

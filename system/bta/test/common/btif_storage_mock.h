@@ -60,6 +60,8 @@ public:
 
   virtual bool GetVapServerData(const RawAddress& address, std::vector<uint8_t>& data) = 0;
   virtual void SetVapServerData(const RawAddress& address, const std::vector<uint8_t>& data) = 0;
+  virtual void SetGattMultiReadBroken(const RawAddress& address) = 0;
+  virtual bool IsGattMultiReadBroken(const RawAddress& address) = 0;
 
   virtual ~BtifStorageInterface() = default;
 };
@@ -108,6 +110,8 @@ public:
               (override));
   MOCK_METHOD((void), SetVapServerData, (const RawAddress& address, const std::vector<uint8_t>& data),
               (override));
+  MOCK_METHOD((void), SetGattMultiReadBroken, (const RawAddress& address), (override));
+  MOCK_METHOD((bool), IsGattMultiReadBroken, (const RawAddress& address), (override));
   // clang-format on
 };
 

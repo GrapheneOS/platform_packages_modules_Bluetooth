@@ -60,6 +60,7 @@
 #include "bta_le_audio_api.h"
 #include "bta_le_audio_broadcaster_api.h"
 #include "btif/include/btif_profile_storage.h"
+#include "btif/include/btif_storage.h"
 #include "client_parser.h"
 #include "codec_interface.h"
 #include "codec_manager.h"
@@ -295,6 +296,7 @@ public:
     alarm_free(disable_timer_);
     alarm_free(suspend_timeout_);
     alarm_free(reconfiguration_timeout_);
+    alarm_free(multi_read_quirk_timer_);
   }
 
   LeAudioClientImpl(bluetooth::le_audio::LeAudioClientCallbacks* callbacks,
@@ -319,7 +321,8 @@ public:
         close_vbc_timeout_(alarm_new("LeAudioCloseVbcTimeout")),
         suspend_timeout_(alarm_new("LeAudioSuspendTimeout")),
         reconfiguration_timeout_(alarm_new("LeAudioReconfigurationTimeout")),
-        disable_timer_(alarm_new("LeAudioDisableTimer")) {
+        disable_timer_(alarm_new("LeAudioDisableTimer")),
+        multi_read_quirk_timer_(alarm_new("LeAudioMultiReadQuirkTimer")) {
     iso_client_handle_ = IsoManager::GetInstance()->RegisterCallbacks(*iso_manager_callbacks);
     LeAudioGroupStateMachine::Initialize(state_machine_callbacks, iso_client_handle_);
     groupStateMachine_ = LeAudioGroupStateMachine::Get();
@@ -637,7 +640,8 @@ public:
   void AseInitialStateReadRequest(LeAudioDevice* leAudioDevice) {
     int ases_num = leAudioDevice->ases_.size();
     bool is_multiread_expected =
-            gatt_profile_get_eatt_support_by_conn_id(leAudioDevice->conn_id_) && ases_num > 1;
+            gatt_profile_get_eatt_support_by_conn_id(leAudioDevice->conn_id_) && ases_num > 1 &&
+            !btif_storage_is_gatt_multi_read_broken(leAudioDevice->address_);
 
     void* notify_flag_ptr = NULL;
 
@@ -670,6 +674,22 @@ public:
       multi_read.num_attr = ases_num % GATT_MAX_READ_MULTI_HANDLES;
       BtaGattQueue::ReadMultiCharacteristic(leAudioDevice->conn_id_, multi_read,
                                             OnGattReadMultiRspStatic, notify_flag_ptr);
+    }
+
+    if (is_multiread_expected && com_android_bluetooth_flags_leaudio_gatt_multiread_quirk()) {
+      if (alarm_is_scheduled(multi_read_quirk_timer_)) {
+        return;
+      }
+      log::info("Fire quirk check for group {}", leAudioDevice->group_id_);
+      alarm_set_on_mloop(
+              multi_read_quirk_timer_, kAudioReconfigurationTimeoutMs,
+              [](void* data) {
+                int group_id = PTR_TO_INT(data);
+                if (instance) {
+                  instance->HandleMultiReadQuirkTimer(group_id);
+                }
+              },
+              INT_TO_PTR(leAudioDevice->group_id_));
     }
   }
 
@@ -1063,6 +1083,23 @@ public:
     }
 
     new_group->AddNode(leAudioDevices_.GetByAddress(address));
+
+    bool group_has_broken_node = false;
+    auto* dev = new_group->GetFirstDevice();
+    while (dev) {
+      if (dev->address_ != address && btif_storage_is_gatt_multi_read_broken(dev->address_)) {
+        group_has_broken_node = true;
+        break;
+      }
+      dev = new_group->GetNextDevice(dev);
+    }
+
+    if (group_has_broken_node) {
+      log::info("Group-level inheritance: flagging newly added node {} as multi-read broken",
+                address);
+      btif_storage_set_gatt_multi_read_broken(address);
+    }
+
     if (group_id != bluetooth::groups::kGroupUnknown && group_id == active_group_id_) {
       new_group->StartConnSubrateIfNeeded();
     }
@@ -2967,7 +3004,8 @@ public:
   }
 
   void ReadMustHaveAttributesOnReconnect(LeAudioDevice* leAudioDevice) {
-    bool is_eatt_supported = gatt_profile_get_eatt_support_by_conn_id(leAudioDevice->conn_id_);
+    bool is_eatt_supported = gatt_profile_get_eatt_support_by_conn_id(leAudioDevice->conn_id_) &&
+                             !btif_storage_is_gatt_multi_read_broken(leAudioDevice->address_);
 
     log::verbose("{}, eatt supported {}", leAudioDevice->address_, is_eatt_supported);
     /* Here we read
@@ -6309,6 +6347,31 @@ public:
     }
   }
 
+  void HandleMultiReadQuirkTimer(int group_id) {
+    log::info("group_id {}", group_id);
+
+    // Flag all companion devices in the same group
+    LeAudioDeviceGroup* group = aseGroups_.FindById(group_id);
+    if (!group) {
+      log::info("Group not found for group id: {}", group_id);
+      return;
+    }
+
+    log::warn(
+            "LeAudio multi-read failed/timed out on group_id {}. Flagging quirk and disconnecting.",
+            group_id);
+
+    auto* dev = group->GetFirstDevice();
+    while (dev) {
+      btif_storage_set_gatt_multi_read_broken(dev->address_);
+      if (dev->GetConnectionState() != DeviceConnectState::DISCONNECTED) {
+        log::warn("Disconnecting  device {}", dev->address_);
+        DisconnectDevice(dev, true, true);
+      }
+      dev = group->GetNextDevice(dev);
+    }
+  }
+
   static void OnGattReadMultiRspStatic(tCONN_ID conn_id, tGATT_STATUS status,
                                        tBTA_GATTC_MULTI& handles, uint16_t total_len,
                                        uint8_t* value, void* data) {
@@ -6316,8 +6379,18 @@ public:
       return;
     }
 
+    LeAudioDevice* leAudioDevice = instance->leAudioDevices_.FindByConnId(conn_id);
+    if (!leAudioDevice) {
+      log::error("Device not found for conn_id: 0x{:04x}", conn_id);
+      return;
+    }
+
+    if (alarm_is_scheduled(instance->multi_read_quirk_timer_)) {
+      log::info("Multiread supported - cancel quirk timer for group {}", leAudioDevice->group_id_);
+      alarm_cancel(instance->multi_read_quirk_timer_);
+    }
+
     if (status == GATT_DATABASE_OUT_OF_SYNC) {
-      LeAudioDevice* leAudioDevice = instance->leAudioDevices_.FindByConnId(conn_id);
       instance->ClearDeviceInformationAndStartSearch(leAudioDevice);
       return;
     }
@@ -7347,6 +7420,7 @@ private:
   uint8_t reconfiguration_local_directions_ = 0;
 
   alarm_t* disable_timer_;
+  alarm_t* multi_read_quirk_timer_;
   static constexpr uint64_t kDeviceAttachDelayMs = 500;
 
   uint32_t cached_channel_timestamp_ = 0;
