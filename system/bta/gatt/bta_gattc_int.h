@@ -56,7 +56,6 @@ enum {
   BTA_GATTC_API_CLOSE_EVT,
 
   BTA_GATTC_API_SEARCH_EVT,
-  BTA_GATTC_API_READ_MULTI_EVT,
 
   BTA_GATTC_INT_DISCOVER_EVT,
   BTA_GATTC_DISCOVER_CMPL_EVT,
@@ -96,17 +95,10 @@ typedef enum : uint8_t {
 } tBTA_GATTC_SERV_STATE;
 
 typedef struct {
-  tGATT_AUTH_REQ auth_req;
-
-  // read by handle data
-  uint16_t handle;
-
-  // read by UUID data
-  bluetooth::Uuid uuid;
-  uint16_t s_handle;
-  uint16_t e_handle;
-
+  tGATT_READ_TYPE read_type;
+  tGATT_READ_PARAM read_param;
   GATT_READ_OP_CB read_cb;
+  GATT_READ_MULTI_OP_CB read_multi_cb;
   void* read_cb_data;
 } tBTA_GATTC_API_READ;
 
@@ -134,14 +126,6 @@ typedef struct {
 } tBTA_GATTC_API_SEARCH;
 
 typedef struct {
-  tGATT_AUTH_REQ auth_req;
-  tBTA_GATTC_MULTI handles;
-  uint8_t variable_len;
-  GATT_READ_MULTI_OP_CB read_cb;
-  void* read_cb_data;
-} tBTA_GATTC_API_READ_MULTI;
-
-typedef struct {
   uint16_t mtu;
   GATT_CONFIGURE_MTU_OP_CB mtu_cb;
   void* mtu_cb_data;
@@ -159,8 +143,7 @@ typedef struct {
   tBTA_GATTC_INT_EVT event;
 
   std::variant<std::monostate, tBTA_GATTC_API_READ, tBTA_GATTC_API_SEARCH, tBTA_GATTC_API_WRITE,
-               tBTA_GATTC_API_EXEC, tBTA_GATTC_API_READ_MULTI, tBTA_GATTC_API_CFG_MTU,
-               tBTA_GATTC_OP_CMPL, tBTA_GATTC_INT_CONN>
+               tBTA_GATTC_API_EXEC, tBTA_GATTC_API_CFG_MTU, tBTA_GATTC_OP_CMPL, tBTA_GATTC_INT_CONN>
           data;
 } tBTA_GATTC_DATA;
 
@@ -337,7 +320,6 @@ void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
-void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_ci_open(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_ci_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
@@ -466,7 +448,7 @@ inline const std::string bta_gattc_evt_code_text(tBTA_GATTC_INT_EVT evt_code) {
     CASE_RETURN_TEXT(BTA_GATTC_API_EXEC_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_API_CLOSE_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_API_SEARCH_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_API_READ_MULTI_EVT);
+
     CASE_RETURN_TEXT(BTA_GATTC_INT_DISCOVER_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_DISCOVER_CMPL_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_OP_CMPL_EVT);

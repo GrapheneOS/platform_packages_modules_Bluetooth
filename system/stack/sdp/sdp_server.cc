@@ -36,9 +36,11 @@
 #include "device/include/interop_config.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
+#include "stack/btm/btm_sco.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
+#include "stack/include/btm_client_interface.h"
 #include "stack/include/sdp_api.h"
 #include "stack/include/sdpdefs.h"
 #include "stack/sdp/sdpint.h"
@@ -123,7 +125,7 @@ bool sdp_dynamic_change_hfp_version(const tSDP_ATTRIBUTE* p_attr,
       !(bluetooth::os::GetSystemPropertyBool("vendor.bt.pts.certification", false))) {
     return false;
   }
-  if (bta_ag_get_swb_supported() && is_allowlisted_1_9) {
+  if (get_btm_client_interface().sco.BTM_IsAgSwbSupported() && is_allowlisted_1_9) {
     p_attr->value_ptr[PROFILE_VERSION_POSITION] = HFP_PROFILE_MINOR_VERSION_9;
   } else {
     p_attr->value_ptr[PROFILE_VERSION_POSITION] = HFP_PROFILE_MINOR_VERSION_7;
@@ -434,6 +436,13 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
     }
 
     attr_len = sdpu_get_attrib_entry_len(p_attr);
+    if (p_attr->len > SDP_MAX_ATTR_LEN) {
+      log::error("SDP attr too big: SDP_MAX_ATTR_LEN={},attr_len={},val_len={}",
+                 SDP_MAX_ATTR_LEN, attr_len, p_attr->len);
+      sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
+      return;
+    }
+
     /* if there is a partial attribute pending to be sent */
     if (p_ccb->cont_info.attr_offset) {
       if (attr_len < p_ccb->cont_info.attr_offset) {
@@ -453,12 +462,6 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
       }
     } else if (rem_len < attr_len) /* Not enough space for attr... so add partially */
     {
-      if (attr_len >= SDP_MAX_ATTR_LEN) {
-        log::error("SDP attr too big: max_list_len={},attr_len={}", max_list_len, attr_len);
-        sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
-        return;
-      }
-
       /* add the partial attribute if possible */
       p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, (uint16_t)rem_len,
                                               &p_ccb->cont_info.attr_offset);
@@ -717,6 +720,13 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
       }
 
       attr_len = sdpu_get_attrib_entry_len(p_attr);
+      if (p_attr->len > SDP_MAX_ATTR_LEN) {
+        log::error("SDP attr too big: SDP_MAX_ATTR_LEN={},attr_len={},val_len={}",
+                   SDP_MAX_ATTR_LEN, attr_len, p_attr->len);
+        sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
+        return;
+      }
+
       /* if there is a partial attribute pending to be sent */
       if (p_ccb->cont_info.attr_offset) {
         if (attr_len < p_ccb->cont_info.attr_offset) {
@@ -736,12 +746,6 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
           p_ccb->cont_info.attr_offset = 0; /* reset attr_offset */
         }
       } else if (rem_len < attr_len) {  // Not enough space for attr... so add partially
-        if (attr_len >= SDP_MAX_ATTR_LEN) {
-          log::error("SDP attr too big: max_list_len={},attr_len={}", max_list_len, attr_len);
-          sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
-          return;
-        }
-
         /* add the partial attribute if possible */
         p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, (uint16_t)rem_len,
                                                 &p_ccb->cont_info.attr_offset);

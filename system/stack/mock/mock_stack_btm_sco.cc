@@ -99,3 +99,10 @@ bool btm_peer_supports_esco_ev3(RawAddress /* bd_addr */) {
   inc_func_call_count(__func__);
   return true;
 }
+bool BTM_IsAgSwbSupported() {
+  inc_func_call_count(__func__);
+  return false;
+}
+void BTM_RegisterAgCallbacks(const tHFP_AG_CALLBACKS* /* callbacks */) {
+  inc_func_call_count(__func__);
+}

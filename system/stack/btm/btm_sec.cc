@@ -40,6 +40,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "bta/dm/bta_dm_act.h"
@@ -4075,8 +4076,8 @@ void btm_sec_encryption_key_refresh_complete(uint16_t handle, tHCI_STATUS status
 }
 
 /** This function is called when a new connection link key is generated */
-void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_key,
-                                   uint8_t key_type) {
+void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_key, uint8_t key_type,
+                                   std::optional<PairingVariant> ctkd_pairing_variant) {
   BtmDevice* p_device = btm_find_or_alloc_dev(bda);
   if (p_device == nullptr) {
     log::error("No memory to allocate new p_device");
@@ -4084,14 +4085,11 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
   }
 
   bool locally_initiated = false;
-  bool ctkd = false;
-
   log::info("New link key generated device:{} key_type:{}", bda, key_type);
+  bool ctkd = ctkd_pairing_variant.has_value();
 
-  if ((key_type >= BTM_LTK_DERIVED_LKEY_OFFSET + BTM_LKEY_TYPE_COMBINATION) &&
-      (key_type <= BTM_LTK_DERIVED_LKEY_OFFSET + BTM_LKEY_TYPE_AUTH_COMB_P_256)) {
-    ctkd = true;
-    key_type -= BTM_LTK_DERIVED_LKEY_OFFSET;
+  if (ctkd) {
+    // This link key was derived from an LE pairing (CTKD)
     btm_sec_link_key_request_reply(bda, link_key);
   }
 
@@ -4137,7 +4135,8 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
     p_device->sec_rec.pairing_algorithm = PairingAlgorithm::SC;  // for CTKD
     log::verbose("Save LTK derived LK (key_type = {})", p_device->sec_rec.link_key_type);
     (BtmSecurity::Get().app_->link_key_callback)(bda, p_device->sec_bd_name, link_key,
-                                                 p_device->sec_rec.link_key_type, true /* ctkd */);
+                                                 p_device->sec_rec.link_key_type,
+                                                 ctkd_pairing_variant);
 
   } else {
     if ((p_device->sec_rec.link_key_type == BTM_LKEY_TYPE_UNAUTH_COMB_P_256) ||
@@ -4188,7 +4187,8 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
   }
 
   (BtmSecurity::Get().app_->link_key_callback)(bda, p_device->sec_bd_name, link_key,
-                                               p_device->sec_rec.link_key_type, false /* ctkd */);
+                                               p_device->sec_rec.link_key_type,
+                                               ctkd_pairing_variant);
 }
 
 /*******************************************************************************
@@ -4852,7 +4852,7 @@ static void btm_sec_collision_timeout(void* /* data */) {
 static void btm_send_link_key_notif(BtmDevice* p_device) {
   (BtmSecurity::Get().app_->link_key_callback)(p_device->bd_addr, p_device->sec_bd_name,
                                                p_device->sec_rec.link_key,
-                                               p_device->sec_rec.link_key_type, false);
+                                               p_device->sec_rec.link_key_type, std::nullopt);
 }
 
 /*******************************************************************************

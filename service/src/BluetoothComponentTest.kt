@@ -25,17 +25,20 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
 import android.content.res.Resources
 import android.os.Process
-import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.core.app.ApplicationProvider
-import com.android.bluetooth.flags.Flags
+import com.android.modules.utils.build.SdkLevel
 import com.android.server.bluetooth.BluetoothComponent
 import com.android.tests.bluetooth.FlagsWrapper
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.MockedStatic
+import org.mockito.Mockito.mockStatic
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.Shadows.shadowOf
@@ -53,6 +56,18 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
+    private lateinit var sdkLevelMock: MockedStatic<SdkLevel>
+
+    @Before
+    fun setUp() {
+        sdkLevelMock = mockStatic(SdkLevel::class.java)
+    }
+
+    @After
+    fun tearDown() {
+        sdkLevelMock.close()
+    }
+
     @Test
     fun `create instance with valid values`() {
         val component = setup()
@@ -67,21 +82,21 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
         BluetoothComponent(context)
     }
 
-    @EnableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test(expected = IllegalStateException::class)
     fun `when system config is invalid - throw exception`() {
+        sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(true)
         setup("my.pkg.name")
     }
 
-    @EnableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test
     fun `when system config is missing - can create`() {
+        sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(true)
         setup("")
     }
 
-    @EnableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test
     fun `when system config is invalid but safe mode is on - can create`() {
+        sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(true)
         setup("my.pkg.name", true)
     }
 
@@ -140,12 +155,7 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
             pm.setPackagesForUid(Process.BLUETOOTH_UID, PACKAGE_NAME)
         }
 
-        @JvmStatic
-        @Parameters(name = "{0}")
-        fun getParams() =
-            FlagsWrapper.progressionOf(
-                android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER
-            )
+        @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
     }
 }
 

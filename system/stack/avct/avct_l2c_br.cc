@@ -70,21 +70,32 @@ const tL2CAP_APPL_INFO avct_l2c_br_appl = {avct_l2c_br_connect_ind_cback,
 
 /*******************************************************************************
  *
- * Function         avct_l2c_br_is_passive
+ * Function         avct_l2c_br_is_any_passive
  *
- * Description      check is the CCB associated with the given BCB was created
- *                  as passive
+ * Description      Checks if there are any passive client connections (CCBs)
+ *                  associated with the physical link (LCB) bound to the given
+ *                  Browse Control Block (BCB).
  *
- * Returns          true, if the given CCB is created as AVCT_PASSIVE
+ *                  Similar to the control channel, the browsing channel uses
+ *                  this function during L2CAP browsing channel connection
+ *                  establishment collisions.
+ *
+ *                  It scans all client connections sharing the underlying link.
+ *                  If at least one client is configured as passive (AVCT_PASSIVE),
+ *                  the browsing channel collision is resolved by yielding to the
+ *                  peer (accepting their incoming browse connection).
+ *
+ * Returns          true if at least one associated CCB is passive;
+ *                  false otherwise.
  *
  ******************************************************************************/
-static bool avct_l2c_br_is_passive(tAVCT_BCB* p_bcb) {
+static bool avct_l2c_br_is_any_passive(tAVCT_BCB* p_bcb) {
   const tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
-      log::verbose("Is bcb associated ccb control passive :0x{:x}", p_ccb->cc.control);
       if (p_ccb->cc.control & AVCT_PASSIVE) {
+        log::verbose("Browse channel configured as passive peer:{}", p_lcb->peer_addr);
         return true;
       }
     }
@@ -121,7 +132,7 @@ void avct_l2c_br_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uin
 
       result = tL2CAP_CONN::OK;
     } else {
-      if (!avct_l2c_br_is_passive(p_bcb) || (p_bcb->ch_state == AVCT_CH_OPEN)) {
+      if (!avct_l2c_br_is_any_passive(p_bcb) || (p_bcb->ch_state == AVCT_CH_OPEN)) {
         /* this BCB included CT role - reject */
         result = tL2CAP_CONN::NO_RESOURCES;
       } else {

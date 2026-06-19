@@ -23,7 +23,6 @@
 #include <iostream>
 #include <sstream>
 
-#include "bta/ag/bta_ag_int.h"
 #include "bta/dm/bta_dm_act.h"
 #include "bta/dm/bta_dm_sec_int.h"
 #include "bta/gatt/bta_gattc_int.h"
@@ -69,8 +68,6 @@ void bta_dm_on_encryption_change(bt_encryption_change_evt) {}
 void bta_dm_remove_device(const RawAddress&) {}
 void bta_gattc_continue_discovery_if_needed(const RawAddress&, uint16_t) {}
 void bta_sys_notify_collision(const RawAddress&) {}
-size_t bta_ag_sco_read(uint8_t*, uint32_t) { return 0; }
-size_t bta_ag_sco_write(const uint8_t*, uint32_t) { return 0; }
 
 void btm_inq_remote_name_timer_timeout(void*) {}
 

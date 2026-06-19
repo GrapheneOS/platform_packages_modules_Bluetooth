@@ -18,8 +18,8 @@ package bluetooth.constants;
 
 /**
 * Set of constants we can find in BT Core specification to be shared between native and Java.
-* @hide
 */
+@JavaPassthrough(annotation="@android.annotation.Hide")
 @JavaDerive(toString = true)
 @Backing(type="int")
 enum Core {

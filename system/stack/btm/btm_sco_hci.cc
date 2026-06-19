@@ -24,11 +24,12 @@
 
 #include <cfloat>
 
-#include "bta/ag/bta_ag_int.h"
 #include "btif/include/core_callbacks.h"
 #include "btif/include/stack_manager.h"
 #include "osi/include/allocator.h"
+#include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sco.h"
+#include "stack/btm/internal/btm_api.h"
 
 #if TARGET_FLOSS
 #include "udrv/include/uipc.h"
@@ -147,9 +148,19 @@ size_t write(const uint8_t* p_buf, uint32_t len) {
 void open() {}
 void cleanup() {}
 
-size_t read(uint8_t* p_buf, uint32_t len) { return bta_ag_sco_read(p_buf, len); }
+size_t read(uint8_t* p_buf, uint32_t len) {
+  if (btm_cb.ag_callbacks.sco_read) {
+    return btm_cb.ag_callbacks.sco_read(p_buf, len);
+  }
+  return 0;
+}
 
-size_t write(const uint8_t* p_buf, uint32_t len) { return bta_ag_sco_write(p_buf, len); }
+size_t write(const uint8_t* p_buf, uint32_t len) {
+  if (btm_cb.ag_callbacks.sco_write) {
+    return btm_cb.ag_callbacks.sco_write(p_buf, len);
+  }
+  return 0;
+}
 #endif
 
 enum decode_buf_state {

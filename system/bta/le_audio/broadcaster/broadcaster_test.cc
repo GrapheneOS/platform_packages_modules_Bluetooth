@@ -232,7 +232,6 @@ protected:
   void SetUp() override {
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state(true);
-    set_com_android_bluetooth_flags_leaudio_fix_stream_confirm_datapath_race(true);
 
     test::mock::osi_alarm::alarm_free.body = [](alarm_t* alarm) {
       if (alarm) {

@@ -338,6 +338,7 @@ public class BatteryService extends ConnectableProfile {
                 return;
             }
             if (sm.getConnectionState() != STATE_DISCONNECTED) {
+                disconnect(device);
                 return;
             }
             removeStateMachine(device);

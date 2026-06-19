@@ -925,6 +925,26 @@ void smp_calculate_peer_dhkey_check(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) 
   smp_sm_event(p_cb, SMP_SC_KEY_READY_EVT, &smp_int_data);
 }
 
+static PairingVariant smp_assoc_to_variant(tSMP_ASSO_MODEL model) {
+  switch (model) {
+    case SMP_MODEL_OOB:
+    case SMP_MODEL_SEC_CONN_OOB:
+      return PairingVariant::OOB;
+    case SMP_MODEL_PASSKEY:
+    case SMP_MODEL_SEC_CONN_PASSKEY_ENT:
+      return PairingVariant::PASSKEY_ENTRY;
+    case SMP_MODEL_KEY_NOTIF:
+    case SMP_MODEL_SEC_CONN_PASSKEY_DISP:
+      return PairingVariant::PASSKEY_NOTIFICATION;
+    case SMP_MODEL_SEC_CONN_NUM_COMP:
+      return PairingVariant::PASSKEY_CONFIRMATION;
+    case SMP_MODEL_ENCRYPTION_ONLY:
+    case SMP_MODEL_SEC_CONN_JUSTWORKS:
+    default:
+      return PairingVariant::CONSENT;
+  }
+}
+
 /*******************************************************************************
  *
  * Function         smp_calculate_link_key_from_long_term_key
@@ -985,11 +1005,10 @@ bool smp_calculate_link_key_from_long_term_key(tSMP_CB* p_cb) {
     return false;
   }
 
-  link_key_type += BTM_LTK_DERIVED_LKEY_OFFSET;
-
   Octet16 notif_link_key;
   std::reverse_copy(link_key.begin(), link_key.end(), notif_link_key.begin());
-  btm_sec_link_key_notification(bda_for_lk, notif_link_key, link_key_type);
+  PairingVariant variant = smp_assoc_to_variant(p_cb->selected_association_model);
+  btm_sec_link_key_notification(bda_for_lk, notif_link_key, link_key_type, variant);
 
   return true;
 }

@@ -50,7 +50,6 @@ enum {
   BTA_GATTC_SEARCH,
   BTA_GATTC_FAIL,
   BTA_GATTC_EXEC,
-  BTA_GATTC_READ_MULTI,
   BTA_GATTC_OP_CMPL_DURING_DISCOVERY,
   BTA_GATTC_DISC_CLOSE,
   BTA_GATTC_RESTART_DISCOVER,
@@ -73,7 +72,6 @@ const tBTA_GATTC_ACTION bta_gattc_action[] = {
         bta_gattc_search,                   /* BTA_GATTC_SEARCH */
         bta_gattc_fail,                     /* BTA_GATTC_FAIL */
         bta_gattc_execute,                  /* BTA_GATTC_EXEC */
-        bta_gattc_read_multi,               /* BTA_GATTC_READ_MULTI */
         bta_gattc_op_cmpl_during_discovery, /* BTA_GATTC_OP_CMPL_DURING_DISCOVERY */
         bta_gattc_disc_close,               /* BTA_GATTC_DISC_CLOSE */
         bta_gattc_restart_discover,         /* BTA_GATTC_RESTART_DISCOVER */
@@ -96,7 +94,6 @@ static const uint8_t bta_gattc_st_connected[][BTA_GATTC_NUM_COLS] = {
         /* BTA_GATTC_API_CLOSE_EVT          */ {BTA_GATTC_CLOSE, BTA_GATTC_CONN_ST},
 
         /* BTA_GATTC_API_SEARCH_EVT         */ {BTA_GATTC_SEARCH, BTA_GATTC_CONN_ST},
-        /* BTA_GATTC_API_READ_MULTI_EVT     */ {BTA_GATTC_READ_MULTI, BTA_GATTC_CONN_ST},
 
         /* BTA_GATTC_INT_DISCOVER_EVT       */ {BTA_GATTC_START_DISCOVER, BTA_GATTC_DISCOVER_ST},
         /* BTA_GATTC_DISCOVER_CMPL_EVT       */ {BTA_GATTC_IGNORE, BTA_GATTC_CONN_ST},
@@ -114,7 +111,6 @@ static const uint8_t bta_gattc_st_discover[][BTA_GATTC_NUM_COLS] = {
         /* BTA_GATTC_API_CLOSE_EVT          */ {BTA_GATTC_DISC_CLOSE, BTA_GATTC_DISCOVER_ST},
 
         /* BTA_GATTC_API_SEARCH_EVT         */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_API_READ_MULTI_EVT     */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
 
         /* BTA_GATTC_INT_DISCOVER_EVT       */ {BTA_GATTC_RESTART_DISCOVER, BTA_GATTC_DISCOVER_ST},
         /* BTA_GATTC_DISCOVER_CMPL_EVT      */ {BTA_GATTC_DISC_CMPL, BTA_GATTC_CONN_ST},

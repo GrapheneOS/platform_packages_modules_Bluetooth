@@ -54,6 +54,7 @@ import org.robolectric.shadows.ShadowBinder
 
 @SmallTest
 @RunWith(ParameterizedRobolectricTestRunner::class)
+@kotlinx.coroutines.ExperimentalCoroutinesApi
 class ShellCommandTest(flags: FlagsWrapper, private val returnValue: Boolean) {
     @get:Rule val setFlagsRule: SetFlagsRule = SetFlagsRule(flags.flags)
     @get:Rule val testName = TestName()

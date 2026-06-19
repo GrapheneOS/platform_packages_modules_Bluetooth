@@ -277,6 +277,12 @@ struct btm_client_interface_t btm_client_interface = {
                         [](const RawAddress& remote_bda) {
                           return btm_client_interface_mock->BTM_IsScoActiveByBdaddr(remote_bda);
                         },
+                .BTM_IsAgSwbSupported =
+                        []() { return btm_client_interface_mock->BTM_IsAgSwbSupported(); },
+                .BTM_RegisterAgCallbacks =
+                        [](const tHFP_AG_CALLBACKS* callbacks) {
+                          btm_client_interface_mock->BTM_RegisterAgCallbacks(callbacks);
+                        },
         },
         .local = {
                 .BTM_ReadLocalDeviceName =

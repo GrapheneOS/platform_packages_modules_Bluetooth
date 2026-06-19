@@ -32,6 +32,7 @@ import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.RemovedFromApi;
 import android.annotation.RequiresNoPermission;
 import android.annotation.RequiresPermission;
 import android.annotation.SystemApi;
@@ -586,9 +587,8 @@ public final class BluetoothLeScanner {
 
     /**
      * Start truncated scan.
-     *
-     * @removed this is not used anywhere
      */
+    @RemovedFromApi
     @Hide
     @Deprecated
     @SystemApi

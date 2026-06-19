@@ -47,7 +47,8 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data);
 static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda,
                                         tBTM_LE_EVT_DATA* p_data);
 static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, const BD_NAME& bd_name,
-                                             const LinkKey& key, uint8_t key_type, bool is_ctkd);
+                                             const LinkKey& key, uint8_t key_type,
+                                             std::optional<PairingVariant> pairing_variant);
 static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
                                     const BD_NAME& bd_name, bool min_16_digit,
                                     PairingAlgorithm pairing_algorithm);
@@ -308,7 +309,8 @@ static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, const DEV_CLASS& 
  *
  ******************************************************************************/
 static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, const BD_NAME& bd_name,
-                                             const LinkKey& key, uint8_t key_type, bool is_ctkd) {
+                                             const LinkKey& key, uint8_t key_type,
+                                             std::optional<PairingVariant> ctkd_pairing_variant) {
   tBTA_DM_SEC sec_event = {};
 
   tBTA_DM_AUTH_CMPL* p_auth_cmpl = &sec_event.auth_cmpl;
@@ -320,7 +322,10 @@ static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, const BD
   p_auth_cmpl->key_type = key_type;
   p_auth_cmpl->success = true;
   p_auth_cmpl->key = key;
-  p_auth_cmpl->is_ctkd = is_ctkd;
+  if (ctkd_pairing_variant.has_value()) {
+    p_auth_cmpl->is_ctkd = true;
+    p_auth_cmpl->ctkd_pairing_variant = ctkd_pairing_variant.value();
+  }
 
   sec_event.auth_cmpl.fail_reason = HCI_SUCCESS;
 

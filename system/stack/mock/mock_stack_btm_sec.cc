@@ -352,9 +352,11 @@ tBTM_STATUS btm_sec_l2cap_access_req_by_requirement(const RawAddress& bd_addr,
           bd_addr, security_required, outgoing, p_callback, p_ref_data);
 }
 void btm_sec_link_key_notification(const RawAddress& p_bda, const Octet16& link_key,
-                                   uint8_t key_type) {
+                                   uint8_t key_type,
+                                   std::optional<PairingVariant> pairing_variant) {
   inc_func_call_count(__func__);
-  test::mock::stack_btm_sec::btm_sec_link_key_notification(p_bda, link_key, key_type);
+  test::mock::stack_btm_sec::btm_sec_link_key_notification(p_bda, link_key, key_type,
+                                                           pairing_variant);
 }
 void btm_sec_encryption_key_refresh_complete(uint16_t handle, tHCI_STATUS status,
                                              uint8_t mic_length, uint8_t key_sched_enabled,

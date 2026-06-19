@@ -30,12 +30,10 @@ import android.os.IBinder
 import android.os.Process
 import android.os.UserManager
 import android.permission.PermissionManager
-import android.platform.test.annotations.DisableFlags
-import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SmallTest
-import com.android.bluetooth.flags.Flags
+import com.android.modules.utils.build.SdkLevel
 import com.android.server.bluetooth.BluetoothManagerServiceApi
 import com.android.server.bluetooth.ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS
 import com.android.server.bluetooth.ServerBinder
@@ -43,10 +41,13 @@ import com.android.tests.bluetooth.FlagsWrapper
 import com.google.common.truth.Truth.assertThat
 import java.io.FileDescriptor
 import kotlin.test.assertFailsWith
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.MockedStatic
+import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -67,8 +68,8 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
     private val tokenBinder: IBinder = mock()
     private val api: BluetoothManagerServiceApi = mock()
 
-    private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val application = ApplicationProvider.getApplicationContext<Application>()
+    private val application: Application = ApplicationProvider.getApplicationContext()
+    private val context: Context = application
     private val source = AttributionSource.myAttributionSource()
     private val looper = HandlerThread("ServerBinderTest").apply { start() }.looper
 
@@ -76,14 +77,22 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
 
     private lateinit var permissionManager: PermissionManager
     private lateinit var binder: ServerBinder
+    private lateinit var sdkLevelMock: MockedStatic<SdkLevel>
 
     @Before
     fun setUp() {
+        sdkLevelMock = mockStatic(SdkLevel::class.java)
+
         BluetoothComponentTest.setup()
         BluetoothRestrictionTest.setup()
 
         permissionManager = PermissionCheckerTest.initializePermissionManager()
         binder = ServerBinder(looper, api, context, permissionManager)
+    }
+
+    @After
+    fun tearDown() {
+        sdkLevelMock.close()
     }
 
     @Test
@@ -243,11 +252,10 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
         assertFailsWith<IllegalArgumentException> { binder.enable(nullPkgSource) }
     }
 
-    @EnableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
     @Test
-    fun enable_strictConfig() {
+    fun enable_androidWithoutTag_AfterCinnamon() {
+        sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(true)
         shadowOf(context.packageManager).setPackagesForUid(Process.SYSTEM_UID, "android")
-
         grantBluetoothConnect()
 
         val sourceNoTag =
@@ -257,6 +265,13 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
                 .build()
 
         assertFailsWith<IllegalArgumentException> { binder.enable(sourceNoTag) }
+    }
+
+    @Test
+    fun enable_androidWithTag_AfterCinnamon() {
+        sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(true)
+        shadowOf(context.packageManager).setPackagesForUid(Process.SYSTEM_UID, "android")
+        grantBluetoothConnect()
 
         val sourceWithTag =
             AttributionSource.Builder(Process.SYSTEM_UID)
@@ -265,6 +280,38 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
                 .build()
 
         binder.enable(sourceWithTag)
+        verify(api).enable(any(), eq("android/tag"))
+    }
+
+    @Test
+    fun enable_androidWithoutTag_BeforeCinnamon() {
+        sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(false)
+        shadowOf(context.packageManager).setPackagesForUid(Process.SYSTEM_UID, "android")
+        grantBluetoothConnect()
+
+        val sourceNoTag =
+            AttributionSource.Builder(Process.SYSTEM_UID)
+                .setPackageName("android")
+                .setAttributionTag(null)
+                .build()
+
+        binder.enable(sourceNoTag)
+        verify(api).enable(any(), eq("android"))
+    }
+
+    @Test
+    fun enable_androidWithTag_BeforeCinnamon() {
+        sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(false)
+        shadowOf(context.packageManager).setPackagesForUid(Process.SYSTEM_UID, "android")
+        grantBluetoothConnect()
+
+        val sourceTag =
+            AttributionSource.Builder(Process.SYSTEM_UID)
+                .setPackageName("android")
+                .setAttributionTag("tag")
+                .build()
+
+        binder.enable(sourceTag)
         verify(api).enable(any(), eq("android/tag"))
     }
 
@@ -279,21 +326,6 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
         binder.isAutoOnSupported()
         binder.isAutoOnEnabled()
         binder.setAutoOnEnabled(true)
-    }
-
-    @DisableFlags(android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER)
-    @Test
-    fun enable_strictConfigDisabled_androidPackage() {
-        grantBluetoothConnect()
-
-        val sourceNoTag =
-            AttributionSource.Builder(Process.SYSTEM_UID)
-                .setPackageName("android")
-                .setAttributionTag(null)
-                .build()
-
-        binder.enable(sourceNoTag)
-        verify(api).enable(any(), eq("android"))
     }
 
     @Test
@@ -331,11 +363,6 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
     private fun grantLocalMacAddress() = shadowOf(application).grantPermissions(LOCAL_MAC_ADDRESS)
 
     companion object {
-        @JvmStatic
-        @Parameters(name = "{0}")
-        fun getParams() =
-            FlagsWrapper.progressionOf(
-                android.bluetooth.platform.flags.Flags.FLAG_STRICT_CONFIGURATION_IN_SYSTEM_SERVER
-            )
+        @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
     }
 }

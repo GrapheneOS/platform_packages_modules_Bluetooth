@@ -420,8 +420,7 @@ public class BluetoothInCallService extends InCallService {
                 call = getNonConferenceActiveCall();
             }
             if (call.getState() == Call.STATE_RINGING
-                    || (Flags.hangupCallstateSimulatedRinging()
-                            && call.getState() == Call.STATE_SIMULATED_RINGING)) {
+                    || call.getState() == Call.STATE_SIMULATED_RINGING) {
                 call.reject(false, "");
             } else {
                 call.disconnect();

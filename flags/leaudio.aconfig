@@ -405,16 +405,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_fix_stream_confirm_datapath_race"
-    namespace: "bluetooth"
-    description: "Fix race condition where incomplete data path blocks stream establishment confirmation"
-    bug: "462672161"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_hdt_control_path_improvements"
     namespace: "bluetooth"
     description: "Improve HDT control path for LE audio"

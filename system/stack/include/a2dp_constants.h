@@ -22,8 +22,26 @@
 #include <cstdint>
 #include <optional>
 
-/* Maximum size in bytes of the codec capabilities information element. */
-#define AVDT_CODEC_SIZE 20
+/* Maximum size in bytes of the codec capabilities information element.
+ * The size is determined by the larger of standard vs. vendor-specific codecs.
+ *
+ * For standard codecs (SBC, AAC, etc.): 3 bytes header total
+ *   - 1 byte: length
+ *   - 1 byte: media type
+ *   - 1 byte: codec ID
+ *
+ * For Vendor Specific codecs (e.g. LDAC, AptX, Opus, etc.): 9 bytes header total
+ *   - 1 byte: length
+ *   - 1 byte: media type
+ *   - 1 byte: vendor specific codec ID (0xFF)
+ *   - 4 bytes: Vendor ID
+ *   - 2 bytes: Vendor Codec ID
+ *
+ * Plus 36 bytes for codec-specific capabilities.
+ */
+#define AVDT_CODEC_SIZE 45
+/* Maximum size in bytes for codec-specific capabilities, fixed size for all codecs. */
+#define AVDT_CODEC_SPECIFIC_CAPABILITIES_SIZE 36
 
 /* Profile supported features */
 #define A2DP_SUPF_PLAYER 0x0001

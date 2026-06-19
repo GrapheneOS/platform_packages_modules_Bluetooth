@@ -41,6 +41,7 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_api_types.h"
 #include "stack/include/btm_client_interface.h"
+#include "stack/include/hfp_ag_callbacks.h"
 
 using namespace bluetooth;
 
@@ -436,6 +437,13 @@ void bta_ag_api_enable(tBTA_AG_CBACK* p_cback) {
 
   /* call init call-out */
   get_btm_client_interface().sco.BTM_WriteVoiceSettings(AG_VOICE_SETTINGS);
+
+  tHFP_AG_CALLBACKS callbacks = {
+          .sco_read = bta_ag_sco_read,
+          .sco_write = bta_ag_sco_write,
+          .is_swb_supported = bta_ag_get_swb_supported,
+  };
+  get_btm_client_interface().sco.BTM_RegisterAgCallbacks(&callbacks);
 
   bta_sys_collision_register(BTA_ID_AG, bta_ag_collision_cback);
 

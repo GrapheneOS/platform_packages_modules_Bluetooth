@@ -58,6 +58,7 @@
 #include "stack/include/btm_status.h"
 #include "stack/include/hci_error_code.h"
 #include "stack/include/hcimsgs.h"
+#include "stack/include/hfp_ag_callbacks.h"
 #include "stack/include/main_thread.h"
 #include "stack/include/sco_hci_link_interface.h"
 
@@ -1759,4 +1760,15 @@ bool btm_peer_supports_esco_ev3(RawAddress remote_bda) {
     return false;
   }
   return HCI_ESCO_EV3_SUPPORTED(features);
+}
+
+void BTM_RegisterAgCallbacks(const tHFP_AG_CALLBACKS* callbacks) {
+  btm_cb.ag_callbacks = *callbacks;
+}
+
+bool BTM_IsAgSwbSupported() {
+  if (btm_cb.ag_callbacks.is_swb_supported) {
+    return btm_cb.ag_callbacks.is_swb_supported();
+  }
+  return false;
 }

@@ -123,11 +123,16 @@ void BTA_GATTC_GetGattDb(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_h
 
 void BTA_GATTC_ReadCharacteristic(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ auth_req,
                                   GATT_READ_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_READ_EVT,
-                       .data = tBTA_GATTC_API_READ{.auth_req = auth_req,
-                                                   .handle = handle,
-                                                   .read_cb = callback,
-                                                   .read_cb_data = cb_data}};
+  tBTA_GATTC_DATA data{
+          .event = BTA_GATTC_API_READ_EVT,
+          .data = tBTA_GATTC_API_READ{.read_type = GATT_READ_BY_HANDLE,
+                                      .read_param = {.by_handle =
+                                                             {
+                                                                     .auth_req = auth_req,
+                                                                     .handle = handle,
+                                                             }},
+                                      .read_cb = callback,
+                                      .read_cb_data = cb_data}};
 
   bta_gatt_handle_msg(conn_id, std::move(data));
 }
@@ -135,25 +140,34 @@ void BTA_GATTC_ReadCharacteristic(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_
 void BTA_GATTC_ReadUsingCharUuid(tCONN_ID conn_id, const Uuid& uuid, uint16_t s_handle,
                                  uint16_t e_handle, tGATT_AUTH_REQ auth_req,
                                  GATT_READ_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_READ_EVT,
-                       .data = tBTA_GATTC_API_READ{.auth_req = auth_req,
-                                                   .handle = 0,
-                                                   .uuid = uuid,
-                                                   .s_handle = s_handle,
-                                                   .e_handle = e_handle,
-                                                   .read_cb = callback,
-                                                   .read_cb_data = cb_data}};
+  tBTA_GATTC_DATA data{
+          .event = BTA_GATTC_API_READ_EVT,
+          .data = tBTA_GATTC_API_READ{.read_type = GATT_READ_BY_TYPE,
+                                      .read_param = {.char_type =
+                                                             {
+                                                                     .auth_req = auth_req,
+                                                                     .s_handle = s_handle,
+                                                                     .e_handle = e_handle,
+                                                                     .uuid = uuid,
+                                                             }},
+                                      .read_cb = callback,
+                                      .read_cb_data = cb_data}};
 
   bta_gatt_handle_msg(conn_id, std::move(data));
 }
 
 void BTA_GATTC_ReadCharDescr(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ auth_req,
                              GATT_READ_OP_CB callback, void* cb_data) {
-  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_READ_EVT,
-                       .data = tBTA_GATTC_API_READ{.auth_req = auth_req,
-                                                   .handle = handle,
-                                                   .read_cb = callback,
-                                                   .read_cb_data = cb_data}};
+  tBTA_GATTC_DATA data{
+          .event = BTA_GATTC_API_READ_EVT,
+          .data = tBTA_GATTC_API_READ{.read_type = GATT_READ_BY_HANDLE,
+                                      .read_param = {.by_handle =
+                                                             {
+                                                                     .auth_req = auth_req,
+                                                                     .handle = handle,
+                                                             }},
+                                      .read_cb = callback,
+                                      .read_cb_data = cb_data}};
 
   bta_gatt_handle_msg(conn_id, std::move(data));
 }
@@ -161,12 +175,27 @@ void BTA_GATTC_ReadCharDescr(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ a
 void BTA_GATTC_ReadMultiple(tCONN_ID conn_id, tBTA_GATTC_MULTI& handles, bool variable_len,
                             tGATT_AUTH_REQ auth_req, GATT_READ_MULTI_OP_CB callback,
                             void* cb_data) {
-  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_READ_MULTI_EVT,
-                       .data = tBTA_GATTC_API_READ_MULTI{.auth_req = auth_req,
-                                                         .handles = handles,
-                                                         .variable_len = variable_len,
-                                                         .read_cb = callback,
-                                                         .read_cb_data = cb_data}};
+  if (handles.num_attr > GATT_MAX_READ_MULTI_HANDLES) {
+    log::error("handles.num_attr > GATT_MAX_READ_MULTI_HANDLES");
+    return;
+  }
+
+  tBTA_GATTC_DATA data{
+          .event = BTA_GATTC_API_READ_EVT,
+          .data = tBTA_GATTC_API_READ{
+                  .read_type = static_cast<tGATT_READ_TYPE>(
+                          variable_len ? GATT_READ_MULTIPLE_VAR_LEN : GATT_READ_MULTIPLE),
+                  .read_param = {.read_multiple =
+                                         {
+                                                 .auth_req = auth_req,
+                                                 .num_handles = handles.num_attr,
+                                                 .variable_len = variable_len,
+                                         }},
+                  .read_multi_cb = callback,
+                  .read_cb_data = cb_data}};
+
+  auto& multi = std::get<tBTA_GATTC_API_READ>(data.data);
+  std::copy_n(handles.handles, handles.num_attr, multi.read_param.read_multiple.handles);
 
   bta_gatt_handle_msg(conn_id, std::move(data));
 }

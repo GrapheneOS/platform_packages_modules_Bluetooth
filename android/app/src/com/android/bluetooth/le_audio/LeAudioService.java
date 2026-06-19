@@ -912,10 +912,8 @@ public class LeAudioService extends ConnectableProfile {
                 ? hasExternalRecording(configs)
                 : !configs.isEmpty();
 
-        if (Flags.leaudioFixStreamConfirmDatapathRace()) {
-            if (isRecording == mCurrentRecordingMode) {
-                return;
-            }
+        if (isRecording == mCurrentRecordingMode) {
+            return;
         }
 
         Log.v(TAG, "Recording mode changed: " + mCurrentRecordingMode + " -> " + isRecording);
@@ -3310,10 +3308,8 @@ public class LeAudioService extends ConnectableProfile {
      * @return {@code true} if broadcast is allowed to be active, {@code false} otherwise.
      */
     private boolean isBroadcastAllowedToActivateInCurrentMode() {
-        if (Flags.leaudioFixStreamConfirmDatapathRace()) {
-            if (mCurrentRecordingMode) {
-                return false;
-            }
+        if (mCurrentRecordingMode) {
+            return false;
         }
 
         switch (mCurrentAudioMode) {
@@ -5620,10 +5616,8 @@ public class LeAudioService extends ConnectableProfile {
 
     @VisibleForTesting
     void handleAudioModeChange(int mode) {
-        if (Flags.leaudioFixStreamConfirmDatapathRace()) {
-            if (mode == mCurrentAudioMode) {
-                return;
-            }
+        if (mode == mCurrentAudioMode) {
+            return;
         }
 
         mEventLogger.logd(

@@ -31,6 +31,7 @@
 #include "stack/include/btm_ble_api_types.h"
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
+#include "stack/include/hfp_ag_callbacks.h"
 #include "stack/include/security_client_callbacks.h"
 
 struct btm_client_interface_t {
@@ -124,6 +125,8 @@ struct btm_client_interface_t {
     [[nodiscard]] tBTM_STATUS (*BTM_SetEScoMode)(enh_esco_params_t* p_parms);
     [[nodiscard]] tBTM_SCO_DEBUG_DUMP (*BTM_GetScoDebugDump)(void);
     [[nodiscard]] bool (*BTM_IsScoActiveByBdaddr)(const RawAddress& remote_bda);
+    [[nodiscard]] bool (*BTM_IsAgSwbSupported)();
+    void (*BTM_RegisterAgCallbacks)(const tHFP_AG_CALLBACKS* callbacks);
   } sco;
 
   struct {

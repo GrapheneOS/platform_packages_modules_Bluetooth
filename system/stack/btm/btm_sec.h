@@ -28,6 +28,7 @@
 #include <bluetooth/types/bt_octets.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/hci_role.h>
+#include <hardware/bluetooth.h>
 
 #include <cstdint>
 #include <string>
@@ -635,7 +636,7 @@ void btm_sec_role_changed(tHCI_STATUS hci_status, const RawAddress& bd_addr, tHC
 
 /** This function is called when a new connection link key is generated */
 void btm_sec_link_key_notification(const RawAddress& p_bda, const Octet16& link_key,
-                                   uint8_t key_type);
+                                   uint8_t key_type, std::optional<PairingVariant> pairing_variant);
 
 /** This function is called for each encryption key refresh complete event */
 void btm_sec_encryption_key_refresh_complete(uint16_t handle, tHCI_STATUS status,

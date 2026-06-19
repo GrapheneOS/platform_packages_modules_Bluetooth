@@ -18,6 +18,7 @@
 #pragma once
 
 #include <bluetooth/types/address.h>
+#include <hardware/bluetooth.h>
 
 #include <cstdint>
 
@@ -44,7 +45,8 @@ void btm_sec_encryption_key_refresh_complete(uint16_t handle, tHCI_STATUS status
                                              uint8_t mic_length, uint8_t key_sched_enabled,
                                              uint8_t key_sched_debug_flag);
 void btm_sec_link_key_notification(const RawAddress& p_bda, const Octet16& link_key,
-                                   uint8_t key_type);
+                                   uint8_t key_type,
+                                   std::optional<PairingVariant> pairing_variant = std::nullopt);
 void btm_sec_link_key_request(const RawAddress& bda);
 void btm_sec_pin_code_request(const RawAddress& p_bda);
 void btm_sec_rmt_host_support_feat_evt(const RawAddress& bd_addr, uint8_t features_0);

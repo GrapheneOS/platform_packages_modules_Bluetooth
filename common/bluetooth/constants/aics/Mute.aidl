@@ -18,8 +18,8 @@ package bluetooth.constants.aics;
 
 /**
  * See Audio Input Control Service 1.0 - 2.2.1.2. Mute field
- * @hide
  */
+@JavaPassthrough(annotation="@android.annotation.Hide")
 @JavaDerive(toString = true)
 @Backing(type="byte")
 enum Mute {

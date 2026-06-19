@@ -147,7 +147,8 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read) {
   client_channel_control_block.p_q_cmd =
           tBTA_GATTC_DATA{.event = BTA_GATTC_API_READ_EVT,
                           .data = tBTA_GATTC_API_READ{
-                                  .handle = 123,
+                                  .read_type = GATT_READ_BY_HANDLE,
+                                  .read_param = {.by_handle = {.handle = 123}},
                                   .read_cb = bta_gatt_read_complete_callback,
                                   .read_cb_data = static_cast<void*>(this),
                           }};
@@ -241,7 +242,8 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read_interrupted) {
   client_channel_control_block.p_q_cmd =
           tBTA_GATTC_DATA{.event = BTA_GATTC_API_READ_EVT,
                           .data = tBTA_GATTC_API_READ{
-                                  .handle = 123,
+                                  .read_type = GATT_READ_BY_HANDLE,
+                                  .read_param = {.by_handle = {.handle = 123}},
                                   .read_cb = bta_gatt_read_complete_callback,
                                   .read_cb_data = static_cast<void*>(this),
                           }};

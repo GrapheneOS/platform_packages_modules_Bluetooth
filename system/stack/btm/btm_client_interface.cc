@@ -97,6 +97,8 @@ static struct btm_client_interface_t btm_client_interface = {
                         .BTM_SetEScoMode = ::BTM_SetEScoMode,
                         .BTM_GetScoDebugDump = ::BTM_GetScoDebugDump,
                         .BTM_IsScoActiveByBdaddr = ::BTM_IsScoActiveByBdaddr,
+                        .BTM_IsAgSwbSupported = ::BTM_IsAgSwbSupported,
+                        .BTM_RegisterAgCallbacks = ::BTM_RegisterAgCallbacks,
                 },
 
         .local =
