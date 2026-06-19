@@ -344,7 +344,7 @@ struct CoreInterfaceImpl : bluetooth::core::CoreInterface {
 
     if (com_android_bluetooth_flags_leaudio_peripheral_feature() &&
         com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
-      if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
+      if (btif_le_audio_server_is_running()) {
         btif_le_audio_server_get_interface()->RemoveDevice(bd_addr);
       }
     }

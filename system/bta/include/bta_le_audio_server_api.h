@@ -51,16 +51,15 @@ struct LeAudioServerDependencies {
 /* Interface class */
 class LeAudioServer {
 public:
-  LeAudioServer(void) = default;
   virtual ~LeAudioServer(void) = default;
 
-  static void Initialize(le_audio::LeAudioServerCallbacks* callbacks,
-                         std::unique_ptr<LeAudioServerDependencies> dependencies);
-  static void Cleanup(void);
+  static std::unique_ptr<LeAudioServer> Initialize(
+          le_audio::LeAudioServerCallbacks* callbacks,
+          std::unique_ptr<LeAudioServerDependencies> dependencies);
   static bool IsRunning();
-  static LeAudioServer* Get(void);
   static void DebugDump(int fd);
 
+  virtual void Dump(int fd) = 0;
   virtual void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed) = 0;
   virtual void StopStream(const RawAddress& peer_address, uint8_t stream_id) = 0;
   virtual void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) = 0;

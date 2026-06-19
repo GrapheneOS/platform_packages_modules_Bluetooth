@@ -44,25 +44,28 @@ std::shared_ptr<Ascs> Ascs::Get() {
   return nullptr;
 }
 
-void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks*,
-                               std::unique_ptr<LeAudioServerDependencies>) {
+class MockLeAudioServer : public LeAudioServer {
+public:
+  void Dump(int /*fd*/) override { inc_func_call_count(__func__); }
+  void ConfirmStreamStartRequest(const RawAddress&, bool) override {
+    inc_func_call_count(__func__);
+  }
+  void StopStream(const RawAddress&, uint8_t) override { inc_func_call_count(__func__); }
+  void SetAvailableAudioContexts(const RawAddress&, uint16_t) override {
+    inc_func_call_count(__func__);
+  }
+  void RemoveDevice(const RawAddress&) override { inc_func_call_count(__func__); }
+};
+
+std::unique_ptr<LeAudioServer> LeAudioServer::Initialize(
+        le_audio::LeAudioServerCallbacks*, std::unique_ptr<LeAudioServerDependencies>) {
   inc_func_call_count(__func__);
+  return std::make_unique<MockLeAudioServer>();
 }
 
-void LeAudioServer::Cleanup(void) { inc_func_call_count(__func__); }
+void LeAudioServer::DebugDump(int /*fd*/) { inc_func_call_count(__func__); }
 
-bool LeAudioServer::IsRunning() {
-  inc_func_call_count(__func__);
-  return true;
-}
-
-LeAudioServer* LeAudioServer::Get(void) {
-  inc_func_call_count(__func__);
-  return nullptr;
-}
-
-void LeAudioServer::DebugDump(int) { inc_func_call_count(__func__); }
-
+bool LeAudioServer::IsRunning() { return false; }
 struct AseManager::AseManager::manager_impl {};
 
 le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>
