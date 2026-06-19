@@ -4997,8 +4997,10 @@ public:
     return AudioReconfigurationResult::RECONFIGURATION_NEEDED;
   }
 
-  void handleInvalidContextTypeResumeRequest(LeAudioDeviceGroup* group) {
-    log::warn("Requested context type not available on the remote side");
+  void handleInvalidContextTypeResumeRequest(LeAudioDeviceGroup* group,
+                                             LeAudioContextType requested_context_type) {
+    log::warn("Requested context type {} not available on the remote side for group: {}",
+              common::ToString(requested_context_type), group->group_id_);
 
     /* When source monitor is enabled, that means that we don't want to notify healf module about
      * this incident. This is because LeAudioService will already handle this case.
@@ -5008,7 +5010,15 @@ public:
       return;
     }
 
-    if (leAudioHealthStatus_ && !group->IsStreaming()) {
+    bool should_report = true;
+    if (com_android_bluetooth_flags_leaudio_fix_low_prio_contexts_handling()) {
+      auto low_prio_contexts = LeAudioContextType::SOUNDEFFECTS | LeAudioContextType::NOTIFICATIONS;
+      if (low_prio_contexts.test(requested_context_type)) {
+        should_report = false;
+      }
+    }
+
+    if (leAudioHealthStatus_ && !group->IsStreaming() && should_report) {
       leAudioHealthStatus_->AddStatisticForGroup(
               group, LeAudioHealthGroupStatType::STREAM_CONTEXT_NOT_AVAILABLE);
     }
@@ -5025,7 +5035,7 @@ public:
     auto remote_contexts = config.second;
 
     if (!remote_contexts.sink.any() && !remote_contexts.source.any()) {
-      handleInvalidContextTypeResumeRequest(group);
+      handleInvalidContextTypeResumeRequest(group, config.first);
       return false;
     }
 
@@ -5267,7 +5277,7 @@ public:
        */
       if (audioContextTypeManager_->IsAnyMetadataSet(
                   bluetooth::le_audio::types::kLeAudioDirectionSource)) {
-        handleInvalidContextTypeResumeRequest(group);
+        handleInvalidContextTypeResumeRequest(group, upcoming_configuration_context_type);
       } else {
         log::warn("Audio HAL did not set metadata for local source");
       }
@@ -5629,7 +5639,7 @@ public:
        */
       if (audioContextTypeManager_->IsAnyMetadataSet(
                   bluetooth::le_audio::types::kLeAudioDirectionSink)) {
-        handleInvalidContextTypeResumeRequest(group);
+        handleInvalidContextTypeResumeRequest(group, configuration_context_type_);
       } else {
         log::warn("Audio HAL did not set metadata for local sink {}", audio_receiver_state_);
       }

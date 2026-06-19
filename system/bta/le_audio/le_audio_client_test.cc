@@ -4322,6 +4322,146 @@ TEST_F(UnicastTestHealthStatus, ConnectOneEarbudConsiderDisabling_withHealthStat
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
 }
 
+TEST_F(UnicastTestHealthStatus, LowPriorityContext_NoHealthStatusReport_WithFlag) {
+  set_com_android_bluetooth_flags_leaudio_fix_low_prio_contexts_handling(true);
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  int conn_id = 1;
+
+  // Set remote device to support only MEDIA context (0x0004)
+  supported_snk_context_types_ = 0x0004;
+  supported_src_context_types_ = 0x0004;
+  available_snk_context_types_ = 0x0004;
+  available_src_context_types_ = 0x0004;
+
+  SetSampleDatabaseEarbudsValid(conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004, false);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+
+  ConnectLeAudio(test_address0);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  LeAudioClient::Get()->GroupSetActive(group_id_);
+  auto device = std::make_shared<LeAudioDevice>(test_address0, DeviceConnectState::DISCONNECTED);
+  group_->AddNode(device);
+  SyncOnMainLoop();
+
+  // We expect NO recommendation action, since the low-priority context (SOUNDEFFECTS)
+  // is filtered out from health reporting when the flag is enabled.
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnHealthBasedGroupRecommendationAction(group_id_, _))
+          .Times(0);
+
+  // Trigger invalid context resume request 3 times with a low-priority context (SOUNDEFFECTS)
+  UpdateLocalSourceMetadata(AUDIO_USAGE_ASSISTANCE_SONIFICATION, AUDIO_CONTENT_TYPE_SONIFICATION);
+  for (int i = 0; i < 3; i++) {
+    LocalAudioSourceResume(false);
+  }
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  LeAudioHealthStatus::Get()->RemoveStatistics(test_address0, bluetooth::groups::kGroupUnknown);
+}
+
+TEST_F(UnicastTestHealthStatus, LowPriorityContext_HealthStatusReport_NoFlag) {
+  set_com_android_bluetooth_flags_leaudio_fix_low_prio_contexts_handling(false);
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  int conn_id = 1;
+
+  // Set remote device to support only MEDIA context (0x0004)
+  supported_snk_context_types_ = 0x0004;
+  supported_src_context_types_ = 0x0004;
+  available_snk_context_types_ = 0x0004;
+  available_src_context_types_ = 0x0004;
+
+  SetSampleDatabaseEarbudsValid(conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004, false);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+
+  ConnectLeAudio(test_address0);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  LeAudioClient::Get()->GroupSetActive(group_id_);
+  auto device = std::make_shared<LeAudioDevice>(test_address0, DeviceConnectState::DISCONNECTED);
+  group_->AddNode(device);
+  SyncOnMainLoop();
+
+  // We expect INACTIVATE_GROUP recommendation action after 3 failures,
+  // since the low-priority context is NOT filtered out when the flag is disabled.
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnHealthBasedGroupRecommendationAction(group_id_,
+                                                     LeAudioHealthBasedAction::INACTIVATE_GROUP))
+          .Times(1);
+
+  // Trigger invalid context resume request 3 times with a low-priority context (SOUNDEFFECTS)
+  UpdateLocalSourceMetadata(AUDIO_USAGE_ASSISTANCE_SONIFICATION, AUDIO_CONTENT_TYPE_SONIFICATION);
+  for (int i = 0; i < 3; i++) {
+    LocalAudioSourceResume(false);
+  }
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  LeAudioHealthStatus::Get()->RemoveStatistics(test_address0, bluetooth::groups::kGroupUnknown);
+}
+
+TEST_F(UnicastTestHealthStatus, HighPriorityContext_HealthStatusReport_WithFlag) {
+  set_com_android_bluetooth_flags_leaudio_fix_low_prio_contexts_handling(true);
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  int conn_id = 1;
+
+  // Set remote device to support only SOUNDEFFECTS context (0x0080)
+  supported_snk_context_types_ = 0x0080;
+  supported_src_context_types_ = 0x0080;
+  available_snk_context_types_ = 0x0080;
+  available_src_context_types_ = 0x0080;
+
+  SetSampleDatabaseEarbudsValid(conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004, false);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+
+  ConnectLeAudio(test_address0);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  LeAudioClient::Get()->GroupSetActive(group_id_);
+  auto device = std::make_shared<LeAudioDevice>(test_address0, DeviceConnectState::DISCONNECTED);
+  group_->AddNode(device);
+  SyncOnMainLoop();
+
+  // We expect INACTIVATE_GROUP recommendation action after 3 failures,
+  // since the high-priority context (MEDIA) is always reported.
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnHealthBasedGroupRecommendationAction(group_id_,
+                                                     LeAudioHealthBasedAction::INACTIVATE_GROUP))
+          .Times(1);
+
+  // Trigger invalid context resume request 3 times with a high-priority context (MEDIA)
+  UpdateLocalSourceMetadata(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC);
+  for (int i = 0; i < 3; i++) {
+    LocalAudioSourceResume(false);
+  }
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  LeAudioHealthStatus::Get()->RemoveStatistics(test_address0, bluetooth::groups::kGroupUnknown);
+}
+
 TEST_F(UnicastTest, GattMultiReadQuirkDynamicDetectionAndFallback) {
   // Enable the aconfig flag for the quirk
   set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
