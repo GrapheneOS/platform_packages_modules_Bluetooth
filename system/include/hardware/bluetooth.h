@@ -221,12 +221,6 @@ typedef enum {
 
 constexpr uint16_t INVALID_ACL_HANDLE = 0xFFFF;
 
-/** Bluetooth LE Appearance */
-// The values are defined in the Bluetooth Assigned Numbers :
-// https://www.bluetooth.com/specifications/assigned-numbers/.
-using LeAppearance = uint16_t;
-constexpr LeAppearance LE_APPEARANCE_UNKNOWN = 0x0000;
-
 /** Bluetooth SDP service record */
 typedef struct {
   bluetooth::Uuid uuid;
@@ -399,7 +393,7 @@ typedef enum {
   /**
    * Description - Appearance as specified in Assigned Numbers.
    * Access mode - GET.
-   * Data Type - LeAppearance.
+   * Data Type - uint16_t.
    */
   BT_PROPERTY_APPEARANCE,
 

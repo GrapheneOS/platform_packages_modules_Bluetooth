@@ -425,17 +425,6 @@ bool btif_storage_get_cod(const RawAddress& bd_addr, uint32_t* cod);
 
 /*******************************************************************************
  *
- * Function         btif_storage_get_appearance
- *
- * Description      Retrieves the stored appearance.
- *
- * Returns          true if successful, otherwise false
- *
- ******************************************************************************/
-bool btif_storage_get_appearance(const RawAddress& bd_addr, LeAppearance* appearance);
-
-/*******************************************************************************
- *
  * Function         btif_storage_set_hid_connection_policy
  *
  * Description      Stores connection policy info in nvram.

@@ -35,13 +35,10 @@ bool GAP_BleReadPeerDevName(const RawAddress& /* peer_bda */, tGAP_BLE_CMPL_CBAC
   inc_func_call_count(__func__);
   return false;
 }
-tGAP_BLE_CMPL_CBACK* gap_ble_read_peer_appearance_cb = nullptr;
-
 bool GAP_BleReadPeerAppearance(const RawAddress& /* peer_bda */,
-                               tGAP_BLE_CMPL_CBACK* p_cback) {
+                               tGAP_BLE_CMPL_CBACK* /* p_cback */) {
   inc_func_call_count(__func__);
-  gap_ble_read_peer_appearance_cb = p_cback;
-  return true;
+  return false;
 }
 bool GAP_BleReadPeerPrefConnParams(const RawAddress& /* peer_bda */) {
   inc_func_call_count(__func__);

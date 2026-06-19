@@ -196,9 +196,9 @@ bt_status_t btif_cleanup_bluetooth() {
  ****************************************************************************/
 
 static bt_status_t btif_in_get_remote_device_properties(RawAddress bd_addr) {
-  bt_property_t remote_properties[11];
+  bt_property_t remote_properties[10];
   uint32_t num_props = 0;
-  LeAppearance appearance = LE_APPEARANCE_UNKNOWN;
+
   bt_bdname_t name, alias;
   uint32_t cod, devtype;
   Uuid remote_uuids[BT_MAX_NUM_UUIDS];
@@ -219,15 +219,6 @@ static bt_status_t btif_in_get_remote_device_properties(RawAddress bd_addr) {
                              sizeof(cod), &cod);
   btif_storage_get_remote_device_property(bd_addr, &remote_properties[num_props]);
   num_props++;
-
-  if (com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
-    BTIF_STORAGE_FILL_PROPERTY(&remote_properties[num_props], BT_PROPERTY_APPEARANCE,
-                               sizeof(appearance), &appearance);
-    if (btif_storage_get_remote_device_property(bd_addr, &remote_properties[num_props]) ==
-        BT_STATUS_SUCCESS) {
-      num_props++;
-    }
-  }
 
   BTIF_STORAGE_FILL_PROPERTY(&remote_properties[num_props], BT_PROPERTY_TYPE_OF_DEVICE,
                              sizeof(devtype), &devtype);
