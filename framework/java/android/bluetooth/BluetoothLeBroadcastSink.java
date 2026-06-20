@@ -46,7 +46,10 @@ import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -547,6 +550,32 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
             Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             return BluetoothStatusCodes.ERROR_UNKNOWN;
         }
+    }
+
+    /**
+     * Get all broadcast sources whose PA state or BIG state is not idle.
+     *
+     * @return list of {@link BluetoothLeBroadcastSinkSyncStatus}
+     */
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    public @NonNull List<BluetoothLeBroadcastSinkSyncStatus> getSyncedSources() {
+        if (DBG) Log.d(TAG, "getSyncedSources()");
+        final IBluetoothLeBroadcastSink service = getService();
+        if (service == null) {
+            Log.w(TAG, "Proxy not attached to service");
+            if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
+        } else if (isEnabled()) {
+            try {
+                return Arrays.stream(service.getSyncedSources(mAttributionSource))
+                        .map(BluetoothLeBroadcastSinkSyncStatus::fromParcel)
+                        .filter(Objects::nonNull)
+                        .toList();
+            } catch (RemoteException exception) {
+                Log.e(TAG, exception.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            }
+        }
+        return Collections.emptyList();
     }
 
     /** {@inheritDoc} */
