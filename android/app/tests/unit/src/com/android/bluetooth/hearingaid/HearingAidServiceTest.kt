@@ -31,6 +31,7 @@ import android.bluetooth.BluetoothProfile.STATE_CONNECTING
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTING
 import android.bluetooth.BluetoothUuid
+import android.content.AttributionSource
 import android.content.Intent
 import android.media.AudioManager
 import android.media.BluetoothProfileConnectionInfo
@@ -78,6 +79,7 @@ class HearingAidServiceTest {
     @Mock private lateinit var activeDeviceManager: ActiveDeviceManager
     @Mock private lateinit var nativeInterface: HearingAidNativeInterface
     @Mock private lateinit var audioManager: AudioManager
+    @Mock private lateinit var source: AttributionSource
 
     private val leftDevice = getRealDevice(43)
     private val rightDevice = getRealDevice(23)
@@ -103,6 +105,7 @@ class HearingAidServiceTest {
 
         doReturn(true).whenever(nativeInterface).connectHearingAid(any())
         doReturn(true).whenever(nativeInterface).disconnectHearingAid(any())
+        doReturn("com.test.package").whenever(source).packageName
 
         service =
             HearingAidService(adapterService, nativeInterface, activeDeviceManager, looper.looper)
@@ -584,13 +587,13 @@ class HearingAidServiceTest {
         assertThat(service.hiSyncIdMap).containsKey(rightDevice)
         assertThat(service.hiSyncIdMap).containsKey(singleDevice)
 
-        var id = binder.getHiSyncId(leftDevice, null)
+        var id = binder.getHiSyncId(leftDevice, source)
         assertThat(id).isNotEqualTo(BluetoothHearingAid.HI_SYNC_ID_INVALID)
 
-        id = binder.getHiSyncId(rightDevice, null)
+        id = binder.getHiSyncId(rightDevice, source)
         assertThat(id).isNotEqualTo(BluetoothHearingAid.HI_SYNC_ID_INVALID)
 
-        id = binder.getHiSyncId(singleDevice, null)
+        id = binder.getHiSyncId(singleDevice, source)
         assertThat(id).isNotEqualTo(BluetoothHearingAid.HI_SYNC_ID_INVALID)
     }
 
@@ -604,14 +607,14 @@ class HearingAidServiceTest {
 
     @Test
     fun serviceBinder_callGetDeviceMode() {
-        val mode = binder.getDeviceMode(singleDevice, null)
+        val mode = binder.getDeviceMode(singleDevice, source)
         // return unknown value if no device connected
         assertThat(mode).isEqualTo(BluetoothHearingAid.MODE_UNKNOWN)
     }
 
     @Test
     fun serviceBinder_callGetDeviceSide() {
-        val side = binder.getDeviceSide(singleDevice, null)
+        val side = binder.getDeviceSide(singleDevice, source)
 
         // return unknown value if no device connected
         assertThat(side).isEqualTo(BluetoothHearingAid.SIDE_UNKNOWN)
@@ -619,7 +622,7 @@ class HearingAidServiceTest {
 
     @Test
     fun serviceBinder_setConnectionPolicy() {
-        assertThat(binder.setConnectionPolicy(singleDevice, CONNECTION_POLICY_UNKNOWN, null))
+        assertThat(binder.setConnectionPolicy(singleDevice, CONNECTION_POLICY_UNKNOWN, source))
             .isTrue()
         verify(adapterService)
             .setProfileConnectionPolicy(singleDevice, HEARING_AID, CONNECTION_POLICY_UNKNOWN)
@@ -627,7 +630,7 @@ class HearingAidServiceTest {
 
     @Test
     fun serviceBinder_setVolume() {
-        binder.setVolume(0, null)
+        binder.setVolume(0, source)
         verify(nativeInterface).setVolume(0)
     }
 

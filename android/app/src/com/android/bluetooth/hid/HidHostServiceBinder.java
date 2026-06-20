@@ -73,6 +73,7 @@ class HidHostServiceBinder extends IBluetoothHidHost.Stub implements IProfileSer
             return false;
         }
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.connect(device);
     }
 
@@ -118,6 +119,7 @@ class HidHostServiceBinder extends IBluetoothHidHost.Stub implements IProfileSer
             return false;
         }
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

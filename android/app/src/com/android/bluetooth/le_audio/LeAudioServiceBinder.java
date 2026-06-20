@@ -98,6 +98,7 @@ class LeAudioServiceBinder extends IBluetoothLeAudio.Stub implements IProfileSer
             return false;
         }
 
+        service.associateDevice(device, source);
         return service.connect(device);
     }
 
@@ -225,6 +226,7 @@ class LeAudioServiceBinder extends IBluetoothLeAudio.Stub implements IProfileSer
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

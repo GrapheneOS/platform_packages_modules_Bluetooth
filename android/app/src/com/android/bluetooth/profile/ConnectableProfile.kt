@@ -45,6 +45,7 @@ import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.BluetoothProfile.VOLUME_CONTROL
 import android.bluetooth.BluetoothProfile.getProfileName
 import android.bluetooth.BluetoothUuid
+import android.content.AttributionSource
 import android.os.ParcelUuid
 import android.util.Log
 import com.android.bluetooth.Util
@@ -150,6 +151,11 @@ constructor(
         transport: Int,
     ) {
         Log.w(name, "handleBondStateChanged(): Called but not implemented")
+    }
+
+    /** Add the associated package to the device */
+    open fun associateDevice(device: BluetoothDevice, source: AttributionSource?) {
+        adapterService.addAssociatedPackage(device, source?.packageName)
     }
 
     companion object {

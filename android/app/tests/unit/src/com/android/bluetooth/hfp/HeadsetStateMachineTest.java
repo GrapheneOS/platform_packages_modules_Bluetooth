@@ -88,11 +88,10 @@ import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
-import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.btservice.SilenceDeviceManager;
 import com.android.bluetooth.flags.Flags;
-import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.StaticMockitoRule;
@@ -118,7 +117,7 @@ import java.util.List;
 /** Test cases for {@link HeadsetStateMachine}. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
-public class HeadsetStateMachineTest {
+public class HeadsetStateMachineTest extends BaseRealStorageManagerTest {
     @Rule public final CheckFlagsRule mCheckFlagsRule = createCheckFlagsRule();
     @Rule public final SetFlagsRule mSetFlagsRule;
 
@@ -126,9 +125,7 @@ public class HeadsetStateMachineTest {
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
     @Mock private BluetoothSinkAudioPolicy sinkAudioPolicy;
-    @Mock private AdapterService mAdapterService;
     @Mock private AudioManager mAudioManager;
-    @Mock private BluetoothStorageManager mStorage;
     @Mock private HeadsetNativeInterface mNativeInterface;
     @Mock private HeadsetPhoneState mPhoneState;
     @Mock private HeadsetService mHeadsetService;

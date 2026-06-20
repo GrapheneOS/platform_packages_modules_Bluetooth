@@ -52,6 +52,7 @@ class HidDeviceServiceBinderTest {
     @Before
     fun setUp() {
         doReturn(true).whenever(service).isAvailable
+        doReturn(HidDeviceServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = HidDeviceServiceBinder(service)
     }
 

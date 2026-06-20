@@ -132,6 +132,7 @@ class BassClientServiceBinder extends IBluetoothLeBroadcastAssistant.Stub
             Log.e(TAG, "Service is null");
             return false;
         }
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

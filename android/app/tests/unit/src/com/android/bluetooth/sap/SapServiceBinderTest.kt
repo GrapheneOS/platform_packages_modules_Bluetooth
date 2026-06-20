@@ -48,6 +48,7 @@ class SapServiceBinderTest {
     @Before
     fun setUp() {
         doReturn(true).whenever(service).isAvailable
+        doReturn(SapServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = SapServiceBinder(service)
     }
 

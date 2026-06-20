@@ -142,6 +142,7 @@ class VolumeControlServiceBinder extends IBluetoothVolumeControl.Stub
             return false;
         }
 
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

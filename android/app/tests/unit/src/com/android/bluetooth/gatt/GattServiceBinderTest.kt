@@ -88,6 +88,7 @@ class GattServiceBinderTest {
         doReturn(serverAppMock).whenever(serverMapMock).getByCallbackId(any())
         doReturn(SERVER_IF).whenever(serverAppMock).id
 
+        doReturn(GattServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = GattServiceBinder(service)
     }
 

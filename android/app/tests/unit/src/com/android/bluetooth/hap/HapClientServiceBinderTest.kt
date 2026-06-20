@@ -41,6 +41,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doCallRealMethod
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -73,6 +74,7 @@ class HapClientServiceBinderTest(flags: FlagsWrapper) {
         doAnswer { inv -> inv.getArgument<Function<HapClientService, Any>>(0).apply(service) }
             .whenever(service)
             .syncPost(any<Function<HapClientService, Any>>(), anyOrNull())
+        doReturn(HapClientServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = HapClientServiceBinder(service)
     }
 

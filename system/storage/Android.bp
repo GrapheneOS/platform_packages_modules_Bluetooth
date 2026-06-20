@@ -34,6 +34,7 @@ cc_library_static {
         "src/btif_config.cc",
         "src/config_cache.cc",
         "src/config_cache_helper.cc",
+        "src/device.cc",
         "src/legacy_config_file.cc",
         "src/shim_config.cc",
     ],
@@ -73,6 +74,8 @@ cc_test {
     srcs: [
         "test/config_cache_helper_test.cc",
         "test/config_cache_test.cc",
+        "test/device_test.cc",
+        "test/le_device_test.cc",
         "test/legacy_config_file_test.cc",
     ],
     static_libs: [
@@ -117,6 +120,7 @@ cc_library_static {
         "mock/mock_btif_config.cc",
         "src/config_cache.cc",
         "src/config_cache_helper.cc",
+        "src/device.cc",
         "src/legacy_config_file.cc",
     ],
     static_libs: [

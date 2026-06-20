@@ -15,6 +15,7 @@
  */
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/device.h>
 #include <bluetooth/storage/legacy_config_file.h>
 #include <bluetooth/types/string_helpers.h>
 
@@ -23,7 +24,6 @@
 #include <sstream>
 
 #include "os/files.h"
-#include "storage/device.h"
 
 namespace bluetooth {
 namespace storage {

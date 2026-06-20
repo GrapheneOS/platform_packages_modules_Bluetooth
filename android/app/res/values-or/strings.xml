@@ -71,6 +71,8 @@
     <string name="upload_fail_line1" msgid="7044307783071776426">"ଫାଇଲ୍‌ \"<xliff:g id="RECIPIENT">%1$s</xliff:g>\"ଙ୍କୁ ପଠାଯାଇନଥିଲା।"</string>
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"ଫାଇଲ୍‌: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"ବନ୍ଦ କରନ୍ତୁ"</string>
+    <!-- no translation found for bluetooth_obex_attribution_label (5994979205221072554) -->
+    <skip />
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"ଠିକ ଅଛି"</string>
     <string name="unknown_file" msgid="3719981572107052685">"ଅଜଣା ଫାଇଲ୍‌"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"ଏହିଭଳି ଫାଇଲ୍‌କୁ ସମ୍ଭାଳିବା ପାଇଁ କୌଣସି ଆପ୍‌ ନାହିଁ। \n"</string>

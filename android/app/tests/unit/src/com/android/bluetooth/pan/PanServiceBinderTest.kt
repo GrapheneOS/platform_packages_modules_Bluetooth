@@ -28,6 +28,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito.verify
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.whenever
 
 /** Test cases for [PanServiceBinder]. */
 @SmallTest
@@ -44,6 +46,7 @@ class PanServiceBinderTest {
 
     @Before
     fun setUp() {
+        doReturn(PanServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = PanServiceBinder(service)
     }
 

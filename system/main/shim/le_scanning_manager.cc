@@ -22,6 +22,8 @@
 #include <base/threading/thread.h>
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
+#include <bluetooth/storage/device.h>
+#include <bluetooth/storage/le_device.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
@@ -52,8 +54,6 @@
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/main_thread.h"
-#include "storage/device.h"
-#include "storage/le_device.h"
 #include "storage/storage_module.h"
 
 using namespace bluetooth;

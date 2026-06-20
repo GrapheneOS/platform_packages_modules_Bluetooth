@@ -16,6 +16,7 @@
 
 #include <bluetooth/storage/config_cache.h>
 #include <bluetooth/storage/config_keys.h>
+#include <bluetooth/storage/device.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -23,7 +24,6 @@
 
 #include "hci/enum_helper.h"
 #include "os/parameter_provider.h"
-#include "storage/device.h"
 
 namespace bluetooth::os {
 

@@ -14,15 +14,13 @@
  * limitations under the License.
  */
 
-#include "storage/device.h"
-
 #include <bluetooth/log.h>
 #include <bluetooth/storage/config_cache_helper.h>
+#include <bluetooth/storage/device.h>
+#include <bluetooth/storage/le_device.h>
 
 #include <algorithm>
 #include <limits>
-
-#include "storage/le_device.h"
 
 namespace bluetooth {
 namespace storage {

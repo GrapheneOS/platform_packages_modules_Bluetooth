@@ -173,3 +173,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_forward_connection_policy_to_btif"
+    namespace: "bluetooth"
+    description: "Forward A2DP connection policy to the btif layer"
+    bug: "525367751"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

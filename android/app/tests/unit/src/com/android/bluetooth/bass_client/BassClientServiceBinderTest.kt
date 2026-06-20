@@ -33,9 +33,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /** Test cases for [BassClientServiceBinder]. */
 @SmallTest
@@ -53,6 +55,7 @@ class BassClientServiceBinderTest {
 
     @Before
     fun setUp() {
+        doReturn(BassClientServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = BassClientServiceBinder(service)
     }
 

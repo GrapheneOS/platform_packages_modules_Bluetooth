@@ -90,6 +90,7 @@ class AdapterServiceBinderTest {
         // Default: Simulate caller is system/active
         mockCallerIsSystemOrActive(true)
 
+        doReturn(AdapterServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = AdapterServiceBinder(service)
     }
 

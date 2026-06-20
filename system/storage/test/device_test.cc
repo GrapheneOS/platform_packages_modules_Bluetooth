@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-#include "storage/device.h"
-
+#include <bluetooth/storage/device.h>
+#include <bluetooth/storage/le_device.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
-
-#include "storage/le_device.h"
 
 using bluetooth::hci::Address;
 using bluetooth::hci::DeviceType;

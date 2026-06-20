@@ -167,6 +167,7 @@ class HapClientServiceBinder extends IBluetoothHapClient.Stub implements IProfil
                     "Invalid connectionPolicy value: " + connectionPolicy);
         }
 
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

@@ -15,13 +15,12 @@
  */
 
 #include <bluetooth/storage/config_cache_helper.h>
+#include <bluetooth/storage/device.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <limits>
 #include <vector>
-
-#include "storage/device.h"
 
 namespace testing {
 

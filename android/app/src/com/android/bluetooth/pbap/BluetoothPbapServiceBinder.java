@@ -106,6 +106,7 @@ class BluetoothPbapServiceBinder extends IBluetoothPbap.Stub implements IProfile
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }
 

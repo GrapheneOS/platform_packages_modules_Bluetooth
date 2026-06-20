@@ -73,7 +73,6 @@ static_library("libbluetooth_gd") {
     "lpp/lpp_offload_manager.cc",
     "os/rand.cc",
     "storage/device.cc",
-    "storage/legacy_config_file.cc",
     "storage/storage_module.cc",
     "sysprops/sysprops_module.cc",
   ]
