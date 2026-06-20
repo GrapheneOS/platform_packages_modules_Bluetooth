@@ -124,7 +124,7 @@ static const char* bta_av_st_code(uint8_t state);
  *
  ******************************************************************************/
 static void bta_av_api_enable(tBTA_AV_DATA* p_data) {
-  if (btif_av_src_sink_coexist_enabled() && bta_av_cb.features != 0) {
+  if (btif_av_src_sink_coexist_enabled() && bta_av_cb.features != BTA_AV_FEAT_NONE) {
     tBTA_AV_ENABLE enable;
     tBTA_AV bta_av_data;
     bta_av_cb.sink_features = p_data->api_enable.features;
@@ -437,8 +437,8 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
   tBTA_UTL_COD cod;
   uint8_t local_role = 0;
 
-  if (bta_av_cb.disabling || (bta_av_cb.features == 0)) {
-    log::warn("AV instance (features={:#x}, reg_audio={:#x}) is not ready for app_id {}",
+  if (bta_av_cb.disabling || (bta_av_cb.features == BTA_AV_FEAT_NONE)) {
+    log::warn("AV instance (features={}, reg_audio={:#x}) is not ready for app_id {}",
               bta_av_cb.features, bta_av_cb.reg_audio, p_data->api_reg.app_id);
     tBTA_AV_API_REG* p_buf = (tBTA_AV_API_REG*)osi_malloc(sizeof(tBTA_AV_API_REG));
     memcpy(p_buf, &p_data->api_reg, sizeof(tBTA_AV_API_REG));
@@ -788,7 +788,7 @@ bool bta_av_chk_start(tBTA_AV_SCB* p_scb) {
     }
   }
 
-  log::info("peer {} channel:{} bta_av_cb.audio_open_cnt:{} role:0x{:x} features:0x{:x} start:{}",
+  log::info("peer {} channel:{} bta_av_cb.audio_open_cnt:{} role:0x{:x} features:{} start:{}",
             p_scb->PeerAddress(), p_scb->chnl, bta_av_cb.audio_open_cnt, p_scb->role,
             bta_av_cb.features, start);
   return start;
@@ -976,7 +976,7 @@ bool bta_av_link_role_ok(tBTA_AV_SCB* p_scb, uint8_t bits) {
   if (role != HCI_ROLE_CENTRAL && (A2DP_BitsSet(bta_av_cb.conn_audio) > bits)) {
     log::info(
             "Switch link role to central peer:{} bta_handle:0x{:x} current_role:{} "
-            "conn_audio:0x{:x} bits:{} features:0x{:x}",
+            "conn_audio:0x{:x} bits:{} features:{}",
             p_scb->PeerAddress(), p_scb->hndl, RoleText(role), bta_av_cb.conn_audio, bits,
             bta_av_cb.features);
     const tBTM_STATUS status =

@@ -282,7 +282,7 @@ struct btif_rc_interface {
   void (*handle_set_addressed_player_response)(tBTA_AV_META_MSG* pmeta_msg, tAVRC_RSP* p_rsp);
   void (*handle_set_browsed_player_response)(tBTA_AV_META_MSG* pmeta_msg,
                                              tAVRC_SET_BR_PLAYER_RSP* p_rsp);
-  [[nodiscard]] std::string (*dump_peer_features)(const uint16_t feats);
+  [[nodiscard]] std::string (*dump_peer_features)(tBTA_AV_FEAT feats);
   [[nodiscard]] uint8_t (*get_requested_attributes_list_size)(btif_rc_device_cb_t* p_dev);
 
   /*************************************************************************

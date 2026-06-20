@@ -119,7 +119,7 @@ static void get_folder_item_type_player(const tAVRC_ITEM* avrc_item,
                                         btrc_folder_items_t* btrc_item);
 static BtStatus get_folder_items_cmd(const RawAddress& bd_addr, uint8_t scope, uint32_t start_item,
                                      uint32_t end_item);
-static std::string dump_peer_features(const uint16_t feats);
+static std::string dump_peer_features(tBTA_AV_FEAT feats);
 
 #define CTRL_HAL_CBACK(P_CBACK, ...)                                          \
   do {                                                                        \
@@ -195,13 +195,13 @@ static void dealloc_device(btif_rc_device_cb_t* p_dev) {
   CHECK(p_dev != nullptr);
   p_dev->bd_addr = RawAddress::kEmpty;
   p_dev->rc_handle = 0;
-  p_dev->rc_features = 0;
+  p_dev->rc_features = BTA_AV_FEAT_NONE;
   p_dev->rc_state = BTRC_CONNECTION_STATE_DISCONNECTED;
   p_dev->br_state = BTRC_CONNECTION_STATE_DISCONNECTED;
   p_dev->rc_volume = MAX_VOLUME;
   p_dev->rc_vol_label = MAX_LABEL;
-  p_dev->peer_ct_features = 0;
-  p_dev->peer_tg_features = 0;
+  p_dev->peer_ct_features = BTA_AV_FEAT_NONE;
+  p_dev->peer_tg_features = BTA_AV_FEAT_NONE;
   p_dev->launch_cmd_pending = 0;
 }
 
@@ -285,7 +285,7 @@ static void handle_rc_ctrl_features_all(btif_rc_device_cb_t* p_dev) {
 
   int rc_features = 0;
 
-  log::verbose("peer_tg_features: 0x{:x}, rc_features_processed={}, connected={}, peer_is_src:{}",
+  log::verbose("peer_tg_features: {}, rc_features_processed={}, connected={}, peer_is_src:{}",
                p_dev->peer_tg_features, p_dev->rc_features_processed,
                btif_av_is_connected_addr(p_dev->bd_addr, A2dpType::kSink),
                btif_av_peer_is_source(p_dev->bd_addr));
@@ -386,10 +386,9 @@ void btif_rc_check_pending_cmd(const RawAddress& peer_address) {
     return;
   }
 
-  log::verbose(
-          "launch_cmd_pending={}, rc_state={}, peer_ct_features=0x{:x}, peer_tg_features=0x{:x}",
-          p_dev->launch_cmd_pending, p_dev->rc_state, p_dev->peer_ct_features,
-          p_dev->peer_tg_features);
+  log::verbose("launch_cmd_pending={}, rc_state={}, peer_ct_features={}, peer_tg_features={}",
+               p_dev->launch_cmd_pending, p_dev->rc_state, p_dev->peer_ct_features,
+               p_dev->peer_tg_features);
 
   uint8_t pending_cmds = p_dev->launch_cmd_pending;
   p_dev->launch_cmd_pending = 0;
@@ -500,8 +499,8 @@ static void handle_rc_connect(tBTA_AV_RC_OPEN* p_rc_open) {
   p_dev->rc_volume = MAX_VOLUME;
 
   log::verbose(
-          "handle_rc_connect in features={:#x}, out features={:#x}, "
-          "ct_feature={:#x}, tg_feature={:#x}, cover art psm={:#x}",
+          "handle_rc_connect in features={}, out features={}, "
+          "ct_feature={}, tg_feature={}, cover art psm={:#x}",
           p_rc_open->peer_features, p_dev->rc_features, p_dev->peer_ct_features,
           p_dev->peer_tg_features, p_dev->rc_cover_art_psm);
 
@@ -640,7 +639,7 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
   log::verbose("event: {}", event);
   switch (event) {
     case tBTA_AV_EVT::RC_OPEN: {
-      log::verbose("Peer_features: 0x{:x} Cover Art PSM: 0x{:x}", p_data->rc_open.peer_features,
+      log::verbose("Peer_features: {} Cover Art PSM: 0x{:x}", p_data->rc_open.peer_features,
                    p_data->rc_open.cover_art_psm);
       handle_rc_connect(&(p_data->rc_open));
     } break;
@@ -674,14 +673,14 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
     } break;
 
     case tBTA_AV_EVT::RC_FEAT: {
-      log::verbose("Peer_features: {:x}", p_data->rc_feat.peer_features);
+      log::verbose("Peer_features: {}", p_data->rc_feat.peer_features);
       btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(p_data->rc_feat.rc_handle);
       if (p_dev == nullptr) {
         log::error("RC Feature event for Invalid rc handle");
         break;
       }
-      log::verbose("peer_ct_features:0x{:x}, peer_tg_features=0x{:x}",
-                   p_data->rc_feat.peer_ct_features, p_data->rc_feat.peer_tg_features);
+      log::verbose("peer_ct_features:{}, peer_tg_features={}", p_data->rc_feat.peer_ct_features,
+                   p_data->rc_feat.peer_tg_features);
       if (btif_av_src_sink_coexist_enabled() &&
           (p_dev->peer_ct_features == p_data->rc_feat.peer_ct_features) &&
           (p_dev->peer_tg_features == p_data->rc_feat.peer_tg_features)) {
@@ -3670,10 +3669,10 @@ static void btif_rc_transaction_timer_timeout(void* data) {
  *
  * Returns        String of peer features info
  ******************************************************************************/
-static std::string dump_peer_features(const uint16_t feats) {
+static std::string dump_peer_features(tBTA_AV_FEAT feats) {
   std::stringstream ss;
 
-  if (feats == 0) {
+  if (feats == BTA_AV_FEAT_NONE) {
     ss << "        EMPTY" << "\n";
   }
   if (feats & BTA_AV_FEAT_RCTG) {

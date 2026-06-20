@@ -3366,7 +3366,7 @@ static void btif_av_handle_bta_av_event(tAVDT_TSEP peer_sep, const BtifAvEvent& 
   switch (event) {
     case tBTA_AV_EVT::ENABLE: {
       const tBTA_AV_ENABLE& enable = p_data->enable;
-      log::debug("Enable features=0x{:x}", enable.features);
+      log::debug("Enable features={}", enable.features);
       return;  // Nothing to do
     }
     case tBTA_AV_EVT::REGISTER: {
