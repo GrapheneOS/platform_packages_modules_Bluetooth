@@ -292,6 +292,9 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
     public void stopSearchingForSources() {
+        if (mCallbackWrapper.isEmpty()) {
+            throw new IllegalStateException("No callback was registered");
+        }
         if (DBG) Log.d(TAG, "stopSearchingForSources()");
 
         final IBluetoothLeBroadcastSink service = getService();
@@ -379,6 +382,9 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public void syncSourceStream(@NonNull BluetoothLeBroadcastSinkSettings settings) {
         requireNonNull(settings);
+        if (mCallbackWrapper.isEmpty()) {
+            throw new IllegalStateException("No callback was registered");
+        }
         if (DBG) Log.d(TAG, "syncSourceStream()");
 
         final IBluetoothLeBroadcastSink service = getService();
@@ -404,10 +410,13 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public void unsyncSourceStream(int broadcastId) {
-        if (DBG) Log.d(TAG, "unsyncSourceStream() broadcastId: " + broadcastId);
         if (broadcastId < 0 || broadcastId > 0xFFFFFF) {
             throw new IllegalArgumentException("broadcastId is not a 3-byte value");
         }
+        if (mCallbackWrapper.isEmpty()) {
+            throw new IllegalStateException("No callback was registered");
+        }
+        if (DBG) Log.d(TAG, "unsyncSourceStream() broadcastId: " + broadcastId);
 
         final IBluetoothLeBroadcastSink service = getService();
         if (service == null) {
