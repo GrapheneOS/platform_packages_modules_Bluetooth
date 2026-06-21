@@ -53,7 +53,7 @@
 
 /* Client Characteristic Configuration bits */
 #define GATT_CHAR_CLIENT_CONFIG_NOTIFICATION 0x0001
-#define GATT_CHAR_CLIENT_CONFIG_INDICTION 0x0002
+#define GATT_CHAR_CLIENT_CONFIG_INDICATION 0x0002
 
 /* GAP Profile Attributes */
 #define GATT_UUID_GAP_DEVICE_NAME 0x2A00

@@ -109,8 +109,6 @@ static void btif_a2dp_sink_init_delayed(bool offload_enabled);
 static void btif_a2dp_sink_startup_delayed();
 static void btif_a2dp_sink_start_session_delayed(const RawAddress& peer_address,
                                                  std::promise<void> peer_ready_promise);
-static void btif_a2dp_sink_end_session_delayed();
-static void btif_a2dp_sink_shutdown_delayed();
 static void btif_a2dp_sink_cleanup_delayed();
 static void btif_a2dp_sink_audio_handle_stop_decoding();
 static void btif_decode_alarm_cb(void* context);
@@ -321,10 +319,6 @@ bool btif_a2dp_sink_restart_session(const RawAddress& old_peer_address,
 
   log::assert_that(!new_peer_address.IsEmpty(), "assert failed: !new_peer_address.IsEmpty()");
 
-  if (!old_peer_address.IsEmpty()) {
-    btif_a2dp_sink_end_session(old_peer_address);
-  }
-
   if (!bta_av_co_set_active_sink_peer(new_peer_address)) {
     log::error("Cannot stream audio: cannot set active peer to {}", new_peer_address);
     peer_ready_promise.set_value();
@@ -340,36 +334,10 @@ bool btif_a2dp_sink_restart_session(const RawAddress& old_peer_address,
   return true;
 }
 
-bool btif_a2dp_sink_end_session(const RawAddress& peer_address) {
-  log::info("peer_address={}", peer_address);
-  btif_a2dp_sink_cb.worker_thread.DoInThread(base::BindOnce(btif_a2dp_sink_end_session_delayed));
-  return true;
-}
-
-static void btif_a2dp_sink_end_session_delayed() {
-  log::info("");
-  LockGuard lock(g_mutex);
-  // Nothing to do
-}
-
-void btif_a2dp_sink_shutdown() {
-  log::info("");
-  btif_a2dp_sink_cb.worker_thread.DoInThread(base::BindOnce(btif_a2dp_sink_shutdown_delayed));
-}
-
-static void btif_a2dp_sink_shutdown_delayed() {
-  log::info("");
-  LockGuard lock(g_mutex);
-  // Nothing to do
-}
-
 void btif_a2dp_sink_cleanup() {
   log::info("");
 
   alarm_t* decode_alarm;
-
-  // Make sure the sink is shutdown
-  btif_a2dp_sink_shutdown();
 
   {
     LockGuard lock(g_mutex);

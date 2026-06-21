@@ -649,7 +649,7 @@ public:
     if (characteristic->properties & GATT_CHAR_PROP_BIT_NOTIFY) {
       UINT16_TO_STREAM(value_ptr, GATT_CHAR_CLIENT_CONFIG_NOTIFICATION);
     } else {
-      UINT16_TO_STREAM(value_ptr, GATT_CHAR_CLIENT_CONFIG_INDICTION);
+      UINT16_TO_STREAM(value_ptr, GATT_CHAR_CLIENT_CONFIG_INDICATION);
     }
     BTA_GATTC_WriteCharDescr(
             tracker->conn_id_, ccc_handle, value, tGATT_AUTH_REQ::NONE,

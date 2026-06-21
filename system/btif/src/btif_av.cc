@@ -643,6 +643,12 @@ public:
   BtifAvPeer* popPeer(const RawAddress& peer_address);
   void AddPeer(BtifAvPeer* peer);
 
+  void SetConnectionPolicy(const RawAddress& peer_address,
+                           btav_connection_policy_t connection_policy) {
+    std::lock_guard<std::recursive_mutex> lock(btifavsource_peers_lock_);
+    connection_policies_[peer_address] = connection_policy;
+  }
+
 private:
   void CleanupAllPeers();
 
@@ -655,6 +661,7 @@ private:
   std::map<uint8_t, tBTA_AV_HNDL> peer_id2bta_handle_;
   // protect for BtifAvSource::peers_
   mutable std::recursive_mutex btifavsource_peers_lock_;
+  std::map<RawAddress, btav_connection_policy_t> connection_policies_;
 };
 
 class BtifAvSink {
@@ -723,8 +730,6 @@ public:
         log::warn("unable to set active peer to empty in BtaAvCo");
       }
 
-      btif_a2dp_sink_end_session(active_peer_);
-      btif_a2dp_sink_shutdown();
       active_peer_ = peer_address;
       peer_ready_promise.set_value();
       return true;
@@ -762,6 +767,12 @@ public:
   BtifAvPeer* popPeer(const RawAddress& peer_address);
   void AddPeer(BtifAvPeer* peer);
 
+  void SetConnectionPolicy(const RawAddress& peer_address,
+                           btav_connection_policy_t connection_policy) {
+    std::lock_guard<std::recursive_mutex> lock(btifavsink_peers_lock_);
+    connection_policies_[peer_address] = connection_policy;
+  }
+
 private:
   void CleanupAllPeers();
 
@@ -773,11 +784,13 @@ private:
   std::map<uint8_t, tBTA_AV_HNDL> peer_id2bta_handle_;
   // protect for BtifAvSink::peers_
   mutable std::recursive_mutex btifavsink_peers_lock_;
+  std::map<RawAddress, btav_connection_policy_t> connection_policies_;
 };
 
 /*****************************************************************************
  *  Static variables
  *****************************************************************************/
+
 static BtifAvSource btif_av_source;
 static BtifAvSink btif_av_sink;
 
@@ -1322,6 +1335,17 @@ BtifAvPeer* BtifAvSource::FindOrCreatePeer(const RawAddress& peer_address,
 
 bool BtifAvSource::AllowedToConnect(const RawAddress& peer_address) const {
   std::lock_guard<std::recursive_mutex> lock(btifavsource_peers_lock_);
+
+  if (com_android_bluetooth_flags_a2dp_forward_connection_policy_to_btif()) {
+    auto it = connection_policies_.find(peer_address);
+    if (it != connection_policies_.end()) {
+      if (it->second == BTAV_CONNECTION_POLICY_FORBIDDEN) {
+        log::warn("Reject connection from {} due to connection policy", peer_address);
+        return false;
+      }
+    }
+  }
+
   int connected = 0;
 
   // Count peers that are in the process of connecting or already connected
@@ -1594,6 +1618,17 @@ void BtifAvSink::DumpPeersInfo(int fd) {
 
 bool BtifAvSink::AllowedToConnect(const RawAddress& peer_address) const {
   std::lock_guard<std::recursive_mutex> lock(btifavsink_peers_lock_);
+
+  if (com_android_bluetooth_flags_a2dp_forward_connection_policy_to_btif()) {
+    auto it = connection_policies_.find(peer_address);
+    if (it != connection_policies_.end()) {
+      if (it->second == BTAV_CONNECTION_POLICY_FORBIDDEN) {
+        log::warn("Reject connection from {} due to connection policy", peer_address);
+        return false;
+      }
+    }
+  }
+
   int connected = 0;
 
   // Count peers that are in the process of connecting or already connected
@@ -3774,6 +3809,11 @@ BtStatus btif_av_sink_set_active_device(const RawAddress& peer_address) {
   return status;
 }
 
+void btif_av_sink_set_connection_policy(const RawAddress& peer_address,
+                                        btav_connection_policy_t connection_policy) {
+  btif_av_sink.SetConnectionPolicy(peer_address, connection_policy);
+}
+
 BtStatus btif_av_source_set_silence_device(const RawAddress& peer_address, bool silence) {
   log::info("peer={} silence={}", peer_address, silence);
 
@@ -3871,6 +3911,11 @@ BtStatus btif_av_source_set_optional_codecs_enabled(const RawAddress& peer_addre
   }
 
   return BtifStatus(SUCCESS);
+}
+
+void btif_av_source_set_connection_policy(const RawAddress& peer_address,
+                                          btav_connection_policy_t connection_policy) {
+  btif_av_source.SetConnectionPolicy(peer_address, connection_policy);
 }
 
 void btif_av_source_set_low_latency_codec(bool is_low_latency) {

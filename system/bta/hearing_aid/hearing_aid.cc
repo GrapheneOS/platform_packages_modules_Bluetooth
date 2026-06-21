@@ -1310,7 +1310,7 @@ public:
 
     std::vector<uint8_t> value(2);
     uint8_t* ptr = value.data();
-    UINT16_TO_STREAM(ptr, GATT_CHAR_CLIENT_CONFIG_INDICTION);
+    UINT16_TO_STREAM(ptr, GATT_CHAR_CLIENT_CONFIG_INDICATION);
 
     /* This should not happen, as GAP is disconnected when service change is received.
      * Just in case, log such occurrence, letting us know we may use the old handle.

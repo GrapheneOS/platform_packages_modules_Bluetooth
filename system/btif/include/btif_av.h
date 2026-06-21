@@ -106,6 +106,8 @@ BtStatus btif_av_source_set_active_device(const RawAddress& peer_address);
 BtStatus btif_av_source_set_codec_config_preference(
         const RawAddress& peer_address, std::vector<btav_a2dp_codec_config_t> codec_preferences);
 BtStatus btif_av_source_set_optional_codecs_enabled(const RawAddress& peer_address, bool enabled);
+void btif_av_source_set_connection_policy(const RawAddress& peer_address,
+                                          btav_connection_policy_t connection_policy);
 void btif_av_source_set_low_latency_codec(bool is_low_latency);
 void btif_av_source_cleanup();
 
@@ -118,6 +120,8 @@ void btif_av_sink_cleanup();
 void btif_av_sink_set_audio_focus_state(int focus_state);
 void btif_av_sink_set_audio_track_gain(float gain);
 BtStatus btif_av_sink_set_active_device(const RawAddress& peer_address);
+void btif_av_sink_set_connection_policy(const RawAddress& peer_address,
+                                        btav_connection_policy_t connection_policy);
 
 /**
  * Enum to represent the type of local a2dp profile.

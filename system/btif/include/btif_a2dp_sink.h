@@ -70,16 +70,6 @@ bool btif_a2dp_sink_restart_session(const RawAddress& old_peer_address,
                                     const RawAddress& new_peer_address,
                                     std::promise<void> peer_ready_promise);
 
-// End the A2DP Sink session.
-// This function should be called by the BTIF state machine to end the
-// streaming session for |peer_address|.
-bool btif_a2dp_sink_end_session(const RawAddress& peer_address);
-
-// Shutdown the A2DP Sink module.
-// This function should be called by the BTIF state machine before
-// btif_a2dp_sink_cleanup() to shutdown the processing of the audio streaming.
-void btif_a2dp_sink_shutdown(void);
-
 // Cleanup the A2DP Sink module.
 // This function should be called by the BTIF state machine during graceful
 // cleanup.

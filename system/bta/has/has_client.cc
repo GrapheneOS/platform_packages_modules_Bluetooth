@@ -1717,7 +1717,7 @@ private:
         }
 
         if (charac.properties & GATT_CHAR_PROP_BIT_INDICATE) {
-          ccc_val |= GATT_CHAR_CLIENT_CONFIG_INDICTION;
+          ccc_val |= GATT_CHAR_CLIENT_CONFIG_INDICATION;
         }
 
         if (ccc_val == 0) {

@@ -38,6 +38,13 @@ typedef enum {
   BTAV_CONNECTION_STATE_DISCONNECTING
 } btav_connection_state_t;
 
+// Must be kept in sync with BluetoothProfile.java
+typedef enum {
+  BTAV_CONNECTION_POLICY_UNKNOWN = -1,
+  BTAV_CONNECTION_POLICY_FORBIDDEN = 0,
+  BTAV_CONNECTION_POLICY_ALLOWED = 100,
+} btav_connection_policy_t;
+
 /* Bluetooth AV datapath states */
 typedef enum {
   BTAV_AUDIO_STATE_REMOTE_SUSPEND = 0,

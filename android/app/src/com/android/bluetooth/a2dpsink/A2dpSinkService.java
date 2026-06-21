@@ -264,6 +264,9 @@ public class A2dpSinkService extends ConnectableProfile {
         Log.i(TAG, "setConnectionPolicy(device=" + device + ", policy=" + connectionPolicy + ")");
 
         getAdapterService().setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
+        if (Flags.a2dpForwardConnectionPolicyToBtif()) {
+            mNativeInterface.setConnectionPolicy(device, connectionPolicy);
+        }
 
         if (connectionPolicy == CONNECTION_POLICY_ALLOWED) {
             connect(device);

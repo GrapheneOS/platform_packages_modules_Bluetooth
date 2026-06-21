@@ -127,6 +127,16 @@ class A2dpNativeInterface(
     fun setOptionalCodecsEnabled(device: BluetoothDevice, enabled: Boolean) =
         setOptionalCodecsEnabledNative(getByteAddress(device), enabled)
 
+    /**
+     * Set connection policy for a device.
+     *
+     * @param device the remote device
+     * @param connectionPolicy the connection policy to set
+     * @return true on success, otherwise false.
+     */
+    fun setConnectionPolicy(device: BluetoothDevice, connectionPolicy: Int) =
+        setConnectionPolicyNative(getByteAddress(device), connectionPolicy)
+
     private fun getByteAddress(device: BluetoothDevice?): ByteArray {
         if (device == null) {
             return Util.getBytesFromAddress("00:00:00:00:00:00")
@@ -159,4 +169,9 @@ class A2dpNativeInterface(
     ): Boolean
 
     private external fun setOptionalCodecsEnabledNative(address: ByteArray, enabled: Boolean)
+
+    private external fun setConnectionPolicyNative(
+        address: ByteArray,
+        connectionPolicy: Int,
+    ): Boolean
 }
