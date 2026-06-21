@@ -37,8 +37,7 @@
 
 using ::bluetooth::os::WakelockManager;
 
-namespace bluetooth {
-namespace shim {
+namespace bluetooth::shim {
 
 StackImpl::Modules::Modules(os::Handler* handler)
     : storage_(handler),
@@ -88,7 +87,7 @@ void StackImpl::StartEverything() {
     WakelockManager::Get().Acquire();
   }
 
-  this->handle_start_up();
+  modules_.emplace(stack_handler_);
 
   {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -124,8 +123,7 @@ void StackImpl::Stop() {
   stack_handler_->ClearAndWaitUntilStopped();
 
   WakelockManager::Get().Acquire();
-
-  this->handle_shut_down();
+  modules_.reset();
   WakelockManager::Get().Release();
   WakelockManager::Get().CleanUp();
 
@@ -253,19 +251,4 @@ void StackImpl::Dump(int fd, std::promise<void> promise) const {
     promise.set_value();
   }
 }
-
-void StackImpl::handle_start_up() { modules_.emplace(stack_handler_); }
-
-void StackImpl::handle_start_up_old(std::promise<void> promise) {
-  modules_.emplace(stack_handler_);
-  promise.set_value();
-}
-
-void StackImpl::handle_shut_down() { modules_.reset(); }
-
-void StackImpl::handle_shut_down_old(std::promise<void> promise) {
-  modules_.reset();
-  promise.set_value();
-}
-}  // namespace shim
-}  // namespace bluetooth
+}  // namespace bluetooth::shim
