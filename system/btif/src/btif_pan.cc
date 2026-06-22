@@ -243,7 +243,7 @@ static void btif_in_pan_generic_evt(uint16_t event, char* p_param) {
         btpan_conn_local_role = bta_role_to_btpan(conn->local_role);
         btpan_remote_role = bta_role_to_btpan(conn->remote_role);
         callback.connection_state_cb(BTPAN_STATE_DISCONNECTING, BtifStatus(), conn->peer,
-                                     btpan_conn_local_role, btpan_remote_role);
+                                     btpan_conn_local_role, btpan_remote_role, TAP_IF_NAME);
       }
     } break;
     default: {
@@ -603,7 +603,7 @@ static void bta_pan_callback_transfer(uint16_t event, char* p_param) {
         int btpan_conn_local_role = bta_role_to_btpan(conn->local_role);
         int btpan_remote_role = bta_role_to_btpan(conn->remote_role);
         callback.connection_state_cb(BTPAN_STATE_CONNECTING, BtifStatus(), p_data->opening.bd_addr,
-                                     btpan_conn_local_role, btpan_remote_role);
+                                     btpan_conn_local_role, btpan_remote_role, TAP_IF_NAME);
       } else {
         log::error("connection not found");
       }
@@ -631,7 +631,7 @@ static void bta_pan_callback_transfer(uint16_t event, char* p_param) {
       int btpan_conn_local_role = bta_role_to_btpan(p_data->open.local_role);
       int btpan_remote_role = bta_role_to_btpan(p_data->open.peer_role);
       callback.connection_state_cb(state, status, p_data->open.bd_addr, btpan_conn_local_role,
-                                   btpan_remote_role);
+                                   btpan_remote_role, TAP_IF_NAME);
       break;
     }
     case BTA_PAN_CLOSE_EVT: {
@@ -643,7 +643,7 @@ static void bta_pan_callback_transfer(uint16_t event, char* p_param) {
         int btpan_conn_local_role = bta_role_to_btpan(conn->local_role);
         int btpan_remote_role = bta_role_to_btpan(conn->remote_role);
         callback.connection_state_cb(BTPAN_STATE_DISCONNECTED, BtifStatus(), conn->peer,
-                                     btpan_conn_local_role, btpan_remote_role);
+                                     btpan_conn_local_role, btpan_remote_role, TAP_IF_NAME);
         btpan_cleanup_conn(conn);
       } else {
         log::error("pan handle not found ({})", p_data->close.handle);
