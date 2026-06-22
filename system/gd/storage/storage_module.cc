@@ -55,18 +55,6 @@ const std::string kConfigFileHash = "hash";
 const std::string StorageModule::kInfoSection = BTIF_STORAGE_SECTION_INFO;
 const std::string StorageModule::kAdapterSection = BTIF_STORAGE_SECTION_ADAPTER;
 
-struct StorageModuleImpl::impl {
-  explicit impl(Handler* handler, ConfigCache cache, size_t)
-      : config_save_alarm_(&handler->thread()), cache_(std::move(cache)) {}
-  Alarm config_save_alarm_;
-  ConfigCache cache_;
-  bool has_pending_config_save_ = false;
-};
-
-StorageModuleImpl::StorageModuleImpl()
-    : StorageModuleImpl(nullptr, os::ParameterProvider::ConfigFilePath(), kDefaultConfigSaveDelay,
-                        kDefaultTempDeviceCapacity, false, false) {}
-
 StorageModuleImpl::StorageModuleImpl(os::Handler* handler)
     : StorageModuleImpl(handler, os::ParameterProvider::ConfigFilePath(), kDefaultConfigSaveDelay,
                         kDefaultTempDeviceCapacity, false, false) {}
@@ -80,7 +68,9 @@ StorageModuleImpl::StorageModuleImpl(os::Handler* handler, std::string config_fi
       config_save_delay_(config_save_delay),
       temp_devices_capacity_(temp_devices_capacity),
       is_restricted_mode_(is_restricted_mode),
-      is_single_user_mode_(is_single_user_mode) {
+      is_single_user_mode_(is_single_user_mode),
+      config_save_alarm_(&handler->thread()),
+      cache_(temp_devices_capacity, Device::kLinkKeyProperties) {
   log::assert_that(config_save_delay > kMinConfigSaveDelay,
                    "Config save delay of {} ms is not enough, must be at least {} ms to avoid "
                    "overwhelming the disk",
@@ -95,53 +85,50 @@ StorageModuleImpl::StorageModuleImpl(os::Handler* handler, std::string config_fi
     log::warn("Failed to load config at {}; creating new empty ones", config_file_path_);
     config.emplace(temp_devices_capacity_, Device::kLinkKeyProperties);
   }
-  pimpl_ = std::make_unique<impl>(handler_, std::move(config.value()), temp_devices_capacity_);
-  pimpl_->cache_.SetPersistentConfigChangedCallback(
+  cache_ = std::move(config.value());
+  cache_.SetPersistentConfigChangedCallback(
           [this] { handler_->CallOn(this, &StorageModuleImpl::SaveDelayed); });
-  pimpl_->cache_.FixDeviceTypeInconsistencies();
+  cache_.FixDeviceTypeInconsistencies();
 
   log::verbose("Storage module started !!");
 }
 
 StorageModuleImpl::~StorageModuleImpl() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  log::assert_that(pimpl_ != nullptr, "StorageModule is not started");
-  if (pimpl_->has_pending_config_save_) {
+  if (has_pending_config_save_) {
     // Save pending changes before stopping the module.
     SaveImmediately();
   }
   if (bluetooth::os::ParameterProvider::GetBtKeystoreInterface() != nullptr) {
     bluetooth::os::ParameterProvider::GetBtKeystoreInterface()->clear_map();
   }
-  pimpl_.reset();
 
   log::verbose("Storage module stopped !!");
 }
 
 void StorageModuleImpl::SaveDelayed() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if (pimpl_->has_pending_config_save_) {
+  if (has_pending_config_save_) {
     return;
   }
-  pimpl_->config_save_alarm_.Schedule(
+  config_save_alarm_.Schedule(
           common::BindOnce(&StorageModuleImpl::SaveImmediately, common::Unretained(this)),
           config_save_delay_);
-  pimpl_->has_pending_config_save_ = true;
+  has_pending_config_save_ = true;
 }
 
 void StorageModuleImpl::SaveImmediately() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if (pimpl_->has_pending_config_save_) {
-    pimpl_->config_save_alarm_.Cancel();
-    pimpl_->has_pending_config_save_ = false;
+  if (has_pending_config_save_) {
+    config_save_alarm_.Cancel();
+    has_pending_config_save_ = false;
   }
   auto start_time = std::chrono::steady_clock::now();
 #ifndef TARGET_FLOSS
-  log::assert_that(
-          LegacyConfigFile::FromPath(config_file_path_).Write(pimpl_->cache_),
-          "assert failed: LegacyConfigFile::FromPath(config_file_path_).Write(pimpl_->cache_)");
+  log::assert_that(LegacyConfigFile::FromPath(config_file_path_).Write(cache_),
+                   "assert failed: LegacyConfigFile::FromPath(config_file_path_).Write(cache_)");
 #else
-  if (!LegacyConfigFile::FromPath(config_file_path_).Write(pimpl_->cache_)) {
+  if (!LegacyConfigFile::FromPath(config_file_path_).Write(cache_)) {
     log::error("Unable to write config file to disk");
   }
 #endif
@@ -162,29 +149,28 @@ void StorageModuleImpl::SaveImmediately() {
 
 Device StorageModuleImpl::GetDeviceByLegacyKey(hci::Address legacy_key_address) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&pimpl_->cache_, std::move(legacy_key_address),
+  return Device(&cache_, std::move(legacy_key_address),
                 Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
 }
 
 Device StorageModuleImpl::GetDeviceByClassicMacAddress(hci::Address classic_address) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&pimpl_->cache_, std::move(classic_address),
-                Device::ConfigKeyAddressType::CLASSIC_ADDRESS);
+  return Device(&cache_, std::move(classic_address), Device::ConfigKeyAddressType::CLASSIC_ADDRESS);
 }
 
 Device StorageModuleImpl::GetDeviceByLeIdentityAddress(hci::Address le_identity_address) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&pimpl_->cache_, std::move(le_identity_address),
+  return Device(&cache_, std::move(le_identity_address),
                 Device::ConfigKeyAddressType::LE_IDENTITY_ADDRESS);
 }
 
 std::vector<Device> StorageModuleImpl::GetBondedDevices() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  auto persistent_sections = pimpl_->cache_.GetPersistentSections();
+  auto persistent_sections = cache_.GetPersistentSections();
   std::vector<Device> result;
   result.reserve(persistent_sections.size());
   for (const auto& section : persistent_sections) {
-    result.emplace_back(&pimpl_->cache_, section);
+    result.emplace_back(&cache_, section);
   }
   return result;
 }
@@ -195,117 +181,117 @@ bool StorageModuleImpl::is_config_checksum_pass(int check_bit) {
 
 bool StorageModuleImpl::HasSection(const std::string& section) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return pimpl_->cache_.HasSection(section);
+  return cache_.HasSection(section);
 }
 
 bool StorageModuleImpl::HasProperty(const std::string& section, const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return pimpl_->cache_.HasProperty(section, property);
+  return cache_.HasProperty(section, property);
 }
 
 std::optional<std::string> StorageModuleImpl::GetProperty(const std::string& section,
                                                           const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return pimpl_->cache_.GetProperty(section, property);
+  return cache_.GetProperty(section, property);
 }
 
 void StorageModuleImpl::SetProperty(std::string section, std::string property, std::string value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  pimpl_->cache_.SetProperty(section, property, value);
+  cache_.SetProperty(section, property, value);
 }
 
 std::vector<std::string> StorageModuleImpl::GetPersistentSections() const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return pimpl_->cache_.GetPersistentSections();
+  return cache_.GetPersistentSections();
 }
 
 void StorageModuleImpl::RemoveSection(const std::string& section) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  pimpl_->cache_.RemoveSection(section);
+  cache_.RemoveSection(section);
 }
 
 bool StorageModuleImpl::RemoveProperty(const std::string& section, const std::string& property) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return pimpl_->cache_.RemoveProperty(section, property);
+  return cache_.RemoveProperty(section, property);
 }
 
 void StorageModuleImpl::ConvertEncryptOrDecryptKeyIfNeeded() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  pimpl_->cache_.ConvertEncryptOrDecryptKeyIfNeeded();
+  cache_.ConvertEncryptOrDecryptKeyIfNeeded();
 }
 
 void StorageModuleImpl::RemoveSectionWithProperty(const std::string& property) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return pimpl_->cache_.RemoveSectionWithProperty(property);
+  return cache_.RemoveSectionWithProperty(property);
 }
 
 void StorageModuleImpl::SetBool(const std::string& section, const std::string& property,
                                 bool value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(pimpl_->cache_).SetBool(section, property, value);
+  ConfigCacheHelper::FromConfigCache(cache_).SetBool(section, property, value);
 }
 
 std::optional<bool> StorageModuleImpl::GetBool(const std::string& section,
                                                const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(pimpl_->cache_).GetBool(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).GetBool(section, property);
 }
 
 void StorageModuleImpl::SetUint64(const std::string& section, const std::string& property,
                                   uint64_t value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(pimpl_->cache_).SetUint64(section, property, value);
+  ConfigCacheHelper::FromConfigCache(cache_).SetUint64(section, property, value);
 }
 
 std::optional<uint64_t> StorageModuleImpl::GetUint64(const std::string& section,
                                                      const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(pimpl_->cache_).GetUint64(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).GetUint64(section, property);
 }
 
 void StorageModuleImpl::SetUint32(const std::string& section, const std::string& property,
                                   uint32_t value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(pimpl_->cache_).SetUint32(section, property, value);
+  ConfigCacheHelper::FromConfigCache(cache_).SetUint32(section, property, value);
 }
 
 std::optional<uint32_t> StorageModuleImpl::GetUint32(const std::string& section,
                                                      const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(pimpl_->cache_).GetUint32(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).GetUint32(section, property);
 }
 void StorageModuleImpl::SetInt64(const std::string& section, const std::string& property,
                                  int64_t value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(pimpl_->cache_).SetInt64(section, property, value);
+  ConfigCacheHelper::FromConfigCache(cache_).SetInt64(section, property, value);
 }
 std::optional<int64_t> StorageModuleImpl::GetInt64(const std::string& section,
                                                    const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(pimpl_->cache_).GetInt64(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).GetInt64(section, property);
 }
 
 void StorageModuleImpl::SetInt(const std::string& section, const std::string& property, int value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(pimpl_->cache_).SetInt(section, property, value);
+  ConfigCacheHelper::FromConfigCache(cache_).SetInt(section, property, value);
 }
 
 std::optional<int> StorageModuleImpl::GetInt(const std::string& section,
                                              const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(pimpl_->cache_).GetInt(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).GetInt(section, property);
 }
 
 void StorageModuleImpl::SetBin(const std::string& section, const std::string& property,
                                const std::vector<uint8_t>& value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(pimpl_->cache_).SetBin(section, property, value);
+  ConfigCacheHelper::FromConfigCache(cache_).SetBin(section, property, value);
 }
 
 std::optional<std::vector<uint8_t>> StorageModuleImpl::GetBin(const std::string& section,
                                                               const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(pimpl_->cache_).GetBin(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).GetBin(section, property);
 }
 
 }  // namespace storage

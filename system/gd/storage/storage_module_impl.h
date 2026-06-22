@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "hci/address.h"
+#include "os/alarm.h"
 #include "os/handler.h"
 #include "storage/storage_module.h"
 
@@ -32,7 +33,6 @@ namespace bluetooth::storage {
 
 class StorageModuleImpl : public StorageModule {
 public:
-  StorageModuleImpl();
   StorageModuleImpl(os::Handler*);
   StorageModuleImpl(const StorageModuleImpl&) = delete;
   StorageModuleImpl& operator=(const StorageModuleImpl&) = delete;
@@ -151,9 +151,7 @@ protected:
   friend class StorageModuleTest;
 
 private:
-  struct impl;
   mutable std::recursive_mutex mutex_;
-  std::unique_ptr<impl> pimpl_;
   os::Handler* handler_;
   std::string config_file_path_;
   std::string config_backup_path_;
@@ -161,6 +159,10 @@ private:
   size_t temp_devices_capacity_;
   bool is_restricted_mode_;
   bool is_single_user_mode_;
+
+  os::Alarm config_save_alarm_;
+  mutable ConfigCache cache_;
+  bool has_pending_config_save_ = false;
   static bool is_config_checksum_pass(int check_bit);
 };
 
