@@ -20,6 +20,7 @@
 #include "le_audio_software.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <vector>
@@ -59,7 +60,96 @@ using ::aidl::android::hardware::bluetooth::audio::SessionType;
 using ::bluetooth::le_audio::CodecManager;
 using ::bluetooth::le_audio::types::AudioSetConfiguration;
 using ::bluetooth::le_audio::types::CodecLocation;
+
+using ::aidl::android::hardware::bluetooth::audio::ChannelMode;
+using ::aidl::android::hardware::bluetooth::audio::CodecId;
+using ::aidl::android::hardware::bluetooth::audio::CodecSpecificConfigurationLtv;
+using ::aidl::android::hardware::bluetooth::audio::CodecType;
+using ::aidl::android::hardware::bluetooth::audio::Lc3Configuration;
+using ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration;
+using ::aidl::android::hardware::bluetooth::audio::LeAudioCodecConfiguration;
+using ::aidl::android::hardware::bluetooth::audio::LeAudioConfiguration;
+using ::aidl::android::hardware::bluetooth::audio::PcmConfiguration;
 }  // namespace
+
+static LeAudioConfiguration get_start_session_le_audio_config(const PcmConfiguration& pcm_config) {
+  LeAudioConfiguration le_audio_config = {};
+  le_audio_config.codecType = CodecType::LC3;
+
+  Lc3Configuration lc3_config = {
+          .pcmBitDepth = static_cast<int8_t>(pcm_config.bitsPerSample),
+          .samplingFrequencyHz = static_cast<int32_t>(pcm_config.sampleRateHz),
+          .frameDurationUs = static_cast<int32_t>(pcm_config.dataIntervalUs),
+  };
+  le_audio_config.leAudioCodecConfig = LeAudioCodecConfiguration(lc3_config);
+
+  // Build a dummy StreamMap entry
+  LeAudioConfiguration::StreamMap dummy_map = {};
+  dummy_map.streamHandle = 0;
+  dummy_map.isStreamActive = false;
+  // Allocation: 0 (Mono) for Mono, 3 (Left + Right) for Stereo
+  dummy_map.audioChannelAllocation = (pcm_config.channelMode == ChannelMode::MONO ? 0 : 3);
+
+  LeAudioAseConfiguration ase_config = {};
+  ase_config.codecId = CodecId::make<CodecId::core>(CodecId::Core::LC3);
+
+  std::vector<CodecSpecificConfigurationLtv> codec_configuration;
+
+  CodecSpecificConfigurationLtv::SamplingFrequency sampling_freq;
+  switch (pcm_config.sampleRateHz) {
+    case 8000:
+      sampling_freq = CodecSpecificConfigurationLtv::SamplingFrequency::HZ8000;
+      break;
+    case 16000:
+      sampling_freq = CodecSpecificConfigurationLtv::SamplingFrequency::HZ16000;
+      break;
+    case 24000:
+      sampling_freq = CodecSpecificConfigurationLtv::SamplingFrequency::HZ24000;
+      break;
+    case 32000:
+      sampling_freq = CodecSpecificConfigurationLtv::SamplingFrequency::HZ32000;
+      break;
+    case 44100:
+      sampling_freq = CodecSpecificConfigurationLtv::SamplingFrequency::HZ44100;
+      break;
+    case 48000:
+      sampling_freq = CodecSpecificConfigurationLtv::SamplingFrequency::HZ48000;
+      break;
+    case 96000:
+      sampling_freq = CodecSpecificConfigurationLtv::SamplingFrequency::HZ96000;
+      break;
+    default:
+      sampling_freq = CodecSpecificConfigurationLtv::SamplingFrequency::HZ16000;
+      break;
+  }
+  codec_configuration.push_back(sampling_freq);
+
+  CodecSpecificConfigurationLtv::FrameDuration frame_duration;
+  switch (pcm_config.dataIntervalUs) {
+    case 7500:
+      frame_duration = CodecSpecificConfigurationLtv::FrameDuration::US7500;
+      break;
+    case 10000:
+      frame_duration = CodecSpecificConfigurationLtv::FrameDuration::US10000;
+      break;
+    default:
+      frame_duration = CodecSpecificConfigurationLtv::FrameDuration::US10000;
+      break;
+  }
+  codec_configuration.push_back(frame_duration);
+
+  // default octetsPerCodecFrame: 40 for 16k, 120 for 48k
+  int32_t octets_val = (pcm_config.sampleRateHz == 48000 ? 120 : 40);
+  codec_configuration.push_back(
+          CodecSpecificConfigurationLtv::OctetsPerCodecFrame{.value = octets_val});
+
+  ase_config.codecConfiguration = codec_configuration;
+  dummy_map.aseConfiguration = ase_config;
+
+  le_audio_config.streamMap.push_back(dummy_map);
+
+  return le_audio_config;
+}
 
 OffloadCapabilities get_offload_capabilities() {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
@@ -235,6 +325,12 @@ void LeAudioClientInterface::Sink::StartSession() {
             instance->LeAudioGetBroadcastConfig());
       } else {
         aidl::le_audio::LeAudioConfiguration le_audio_config = {};
+        if (com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session() &&
+            bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_sw_offload.lc3.enabled",
+                                                 false)) {
+          le_audio_config =
+                  get_start_session_le_audio_config(instance->LeAudioGetSelectedHalPcmConfig());
+        }
         audio_config.set<AudioConfigurationAIDL::leAudioConfig>(le_audio_config);
       }
     } else {
@@ -711,6 +807,12 @@ void LeAudioClientInterface::Source::StartSession() {
             instance->LeAudioGetBroadcastConfig());
       } else {
         aidl::le_audio::LeAudioConfiguration le_audio_config = {};
+        if (com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session() &&
+            bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_sw_offload.lc3.enabled",
+                                                 false)) {
+          le_audio_config =
+                  get_start_session_le_audio_config(instance->LeAudioGetSelectedHalPcmConfig());
+        }
         audio_config.set<AudioConfigurationAIDL::leAudioConfig>(le_audio_config);
       }
     } else {
