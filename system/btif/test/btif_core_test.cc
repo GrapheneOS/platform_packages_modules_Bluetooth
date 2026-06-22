@@ -17,7 +17,6 @@
 #include <bluetooth/sysprop_utils.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
-#include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <sys/socket.h>
@@ -60,7 +59,6 @@
 #include "stack/mock/mock_stack_btm_sec.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/common/core_interface.h"
-#include "test/mock/mock_btif_storage.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 void gatt_set_debug_conn_state_cb(void (*)(const RawAddress&, bool, const tGATT_DISCONN_REASON)) {}
@@ -141,15 +139,9 @@ std::map<std::string, std::function<void()>> callback_map_;
 
 void adapter_properties_callback(bt_status_t /* status */, int /* num_properties */,
                                  bt_property_t* /* properties */) {}
-std::function<void(int, bt_property_t*)> g_remote_device_properties_cb;
-
 void remote_device_properties_callback(bt_status_t /* status */, RawAddress /* bd_addr */,
-                                       uint8_t /* address_type */, int num_properties,
-                                       bt_property_t* properties) {
-  if (g_remote_device_properties_cb) {
-    g_remote_device_properties_cb(num_properties, properties);
-  }
-}
+                                       uint8_t /* address_type */, int /* num_properties */,
+                                       bt_property_t* /* properties */) {}
 void device_found_callback(int /* num_properties */, bt_property_t* /* properties */) {}
 void discovery_state_changed_callback(bt_discovery_state_t /* state */) {}
 void pin_request_callback(RawAddress /* remote_bd_addr */, bt_bdname_t* /* bd_name */,
@@ -311,15 +303,6 @@ TEST_F(BtifCoreTest, test_post_on_bt_jni_simple3) {
   post_on_bt_jni(closure);
   ASSERT_EQ(std::future_status::ready, future.wait_for(timeout_time));
   ASSERT_EQ(val, future.get());
-}
-
-TEST_F(BtifCoreTest, get_remote_device_properties_test) {
-  set_com_android_bluetooth_flags_report_le_appearance_value_to_apps(true);
-
-  // Note: btif_storage_get_remote_device_property will currently fail because
-  // the mock BtifConfigInterface::GetInt returns false by default, preventing
-  // property parsing via cfg2prop. We intentionally don't assert anything here.
-  btif_get_remote_device_properties(kRawAddress);
 }
 
 TEST_F(BtifUtilsTest, dump_dm_search_event) {

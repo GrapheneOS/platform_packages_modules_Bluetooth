@@ -26,12 +26,6 @@
 #include "hci/le_scanning_manager_mock.h"
 #include "storage/storage_module.h"
 
-namespace test {
-namespace mock {
-extern bool bluetooth_shim_is_gd_stack_started_up;
-}  // namespace mock
-}  // namespace test
-
 namespace bluetooth {
 namespace hci {
 namespace testing {

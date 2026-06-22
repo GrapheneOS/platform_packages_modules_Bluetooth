@@ -42,7 +42,6 @@
 
 #include "ble_appearance.h"
 #include "bta/include/bta_api.h"
-#include "btif/include/btif_dm.h"
 #include "btif/include/stack_manager.h"
 #include "common/time_util.h"
 #include "hci/controller.h"
@@ -922,10 +921,7 @@ static void btm_ble_read_remote_appearance_cmpl(bool status, const RawAddress& b
     return;
   }
 
-  LeAppearance appearance = static_cast<LeAppearance>(data[0] + (data[1] << 8));
-  if (com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
-    btif_dm_update_appearance(bda, appearance);
-  }
+  uint16_t appearance = data[0] + (data[1] << 8);
   DEV_CLASS cod = btm_ble_appearance_to_cod(appearance);
   log::info("Appearance 0x{:04x}, Class of Device {} found for {}", appearance, dev_class_text(cod),
             bda);

@@ -127,9 +127,6 @@ void btif_update_remote_properties(const RawAddress& /* bd_addr */, BD_NAME /* b
                                    DEV_CLASS /* dev_class */, tBT_DEVICE_TYPE /* dev_type */) {
   inc_func_call_count(__func__);
 }
-void btif_dm_update_appearance(const RawAddress& /* bd_addr */, LeAppearance /* appearance */) {
-  inc_func_call_count(__func__);
-}
 
 bool btif_dm_get_smp_config(tBTE_APPL_CFG* /* p_cfg */) {
   inc_func_call_count(__func__);

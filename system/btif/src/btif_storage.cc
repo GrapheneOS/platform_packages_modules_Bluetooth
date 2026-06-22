@@ -1108,6 +1108,7 @@ bt_status_t btif_storage_load_bonded_devices(void) {
                                    sizeof(remote_uuids_le), &remote_properties[num_props]);
       num_props++;
 
+      // Floss needs appearance for metrics purposes
       uint16_t appearance = 0;
       if (btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_APPEARANCE, &appearance,
                                        sizeof(appearance),
@@ -1620,17 +1621,6 @@ bool btif_storage_get_cod(const RawAddress& addr, uint32_t* cod) {
           .val = cod,
   };
 
-  return btif_storage_get_remote_device_property(addr, &property) == BT_STATUS_SUCCESS;
-}
-
-// Get the appearance.
-// TODO(b/519488910) : Use std::optional for return type.
-bool btif_storage_get_appearance(const RawAddress& addr, LeAppearance* appearance) {
-  bt_property_t property{
-          .type = BT_PROPERTY_APPEARANCE,
-          .len = sizeof(*appearance),
-          .val = appearance,
-  };
   return btif_storage_get_remote_device_property(addr, &property) == BT_STATUS_SUCCESS;
 }
 

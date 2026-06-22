@@ -321,21 +321,6 @@ struct btif_storage_get_cod {
 };
 extern struct btif_storage_get_cod btif_storage_get_cod;
 
-// Name: btif_storage_get_appearance
-// Params: const RawAddress& bd_addr, LeAppearance* appearance
-// Return: bool
-struct btif_storage_get_appearance {
-  static bool return_value;
-  std::function<bool(const RawAddress& bd_addr, LeAppearance* appearance)> body{
-          [](const RawAddress& /* bd_addr */, LeAppearance* /* appearance */) {
-            return return_value;
-          }};
-  bool operator()(const RawAddress& bd_addr, LeAppearance* appearance) {
-    return body(bd_addr, appearance);
-  }
-};
-extern struct btif_storage_get_appearance btif_storage_get_appearance;
-
 // Name: btif_storage_is_restricted_device
 // Params: RawAddress remote_bd_addr
 // Return: bool
