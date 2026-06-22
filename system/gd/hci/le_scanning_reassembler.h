@@ -72,6 +72,11 @@ private:
   /// Determine if scan responses should be processed or ignored.
   bool ignore_scan_responses_{false};
 
+  /// Maximum size of advertising data (including periodic advertising) in bytes.
+  /// Defined in the Bluetooth Core Specification (v5.0 and later, Vol 6, Part B, Section 4.4.2.1),
+  /// which states that the maximum size of the advertising data is 1650 octets.
+  static constexpr size_t kMaximumAdvertisingDataSize = 1650;
+
   /// Constants for parsing event_type.
   static constexpr uint8_t kConnectableBit = 0;
   static constexpr uint8_t kScannableBit = 1;
