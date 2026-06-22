@@ -170,6 +170,7 @@ struct HciLayer::impl {
   }
 
   ~impl() {
+    os::Handler* handler = handler_;
     handler_ = nullptr;
     incoming_acl_buffer_.Clear();
     incoming_sco_buffer_.Clear();
@@ -181,6 +182,7 @@ struct HciLayer::impl {
       delete hci_abort_alarm_;
     }
     command_queue_.clear();
+    handler->CallSynchronously([]() {});  // Make sure all events related to hci_layer are completed
   }
 
   void SetLeAclDataConsumer(LeAclDataConsumer* le_acl_data_consumer) {
