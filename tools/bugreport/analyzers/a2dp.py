@@ -941,7 +941,8 @@ def guess_stream_configuration(
     candidate_channel_id = None
     for channel_id, channel in channel_stats.items():
         # Reject channels with too much size variance.
-        if len(channel) > 2:
+        if len(channel) > 3:
+            print(f"too many packet sizes for channel: {channel_id:#x} {channel}")
             continue
         for size, count in channel.items():
             # Reject packet sizes with too little usage.
@@ -953,6 +954,9 @@ def guess_stream_configuration(
                 case 672:
                     codec_type = "aptx"
                     sampling_frequency = 48000
+                case 606 | 624 | 660:
+                    codec_type = "aptx_hd"
+                    sampling_frequency = 44100
                 case _:
                     raise ValueError("TODO add support for more values")
 
@@ -1035,6 +1039,7 @@ def plot_acl_connection(
     print(f"---- {started_ts} | 0x{acl_connection.connection_handle:04x} ----")
 
     if guess_configuration:
+        print("Guessing the stream configuration")
         if configuration := guess_stream_configuration(acl_packets):
             stream_cid, media_codec_capability = configuration
             session = AvdtpSession(0x00, 0x00)
