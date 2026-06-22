@@ -3097,6 +3097,12 @@ public final class BluetoothAdapter {
             }
         }
 
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            if (profile == BluetoothProfile.LE_AUDIO_BROADCAST_SINK && constructor == null) {
+                constructor = (c, a) -> new BluetoothLeBroadcastSink(c, a);
+            }
+        }
+
         if (constructor == null) {
             Log.e(TAG, "getProfileProxy(): Unknown profile " + profile);
             return false;

@@ -43,7 +43,9 @@ public:
                                 hci::Role local_hci_role, uint16_t interval,
                                 DistanceMeasurementMethod method,
                                 DistanceMeasurementSightType sight_type,
-                                DistanceMeasurementLocationType location_type) override;
+                                DistanceMeasurementLocationType location_type,
+                                CsRole cs_role = CsRole::INITIATOR,
+                                bool send_data_to_responder = false) override;
   void StopDistanceMeasurement(const Address& address, uint16_t connection_handle,
                                DistanceMeasurementMethod method) override;
   void SetBluetoothAudioStreaming(bool streaming) override;

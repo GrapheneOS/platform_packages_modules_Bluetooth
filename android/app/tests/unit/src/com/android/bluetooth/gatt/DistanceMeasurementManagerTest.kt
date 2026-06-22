@@ -158,6 +158,8 @@ class DistanceMeasurementManagerTest {
                 DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI,
                 ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
                 ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
             )
     }
 
@@ -200,6 +202,8 @@ class DistanceMeasurementManagerTest {
                 DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI,
                 ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
                 ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
             )
         distanceMeasurementManager.onDistanceMeasurementStarted(
             device.address,
@@ -225,6 +229,8 @@ class DistanceMeasurementManagerTest {
                 DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI,
                 ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
                 ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
             )
         distanceMeasurementManager.onDistanceMeasurementStopped(
             device.address,
@@ -254,6 +260,8 @@ class DistanceMeasurementManagerTest {
                 DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
                 ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
                 ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
             )
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
@@ -277,6 +285,8 @@ class DistanceMeasurementManagerTest {
                 DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
                 ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
                 ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
             )
 
         distanceMeasurementManager.onDistanceMeasurementStarted(
@@ -317,6 +327,91 @@ class DistanceMeasurementManagerTest {
         assertThat(result.detectedAttackLevel)
             .isEqualTo(DistanceMeasurementResult.NADM_ATTACK_IS_POSSIBLE)
         assertThat(result.velocityMetersPerSecond).isEqualTo(1.0)
+        distanceMeasurementManager.onDistanceMeasurementStopped(
+            device.address,
+            BluetoothStatusCodes.REASON_REMOTE_REQUEST,
+            DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+        )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    fun testCsStartSuccessForBondedBLE_filterEnabled() {
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(any())
+        val csParams = ChannelSoundingParams.Builder().setMovingAverageFilterEnabled(true).build()
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING)
+                .setChannelSoundingParams(csParams)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface)
+            .startDistanceMeasurement(
+                APP_UID,
+                device.address,
+                CS_FREQUENCY_LOW,
+                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+                ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
+                ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
+            )
+
+        distanceMeasurementManager.onDistanceMeasurementStarted(
+            device.address,
+            DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+        )
+
+        // First result: 10.0m
+        distanceMeasurementManager.onDistanceMeasurementResult(
+            device.address,
+            1000,
+            0,
+            100,
+            0,
+            45,
+            0,
+            10000L,
+            DistanceMeasurementResult.INVALID_TX_POWER_DBM,
+            -20,
+            50, // 50 * 0.01 = 0.5 confidence
+            /* delaySpreadMeters = */ 10.0,
+            /* detectedAttackLevel= */ DistanceMeasurementResult.NADM_ATTACK_IS_POSSIBLE,
+            /* velocityMetersPerSecond= */ 1.0,
+            DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+        )
+        var captor = argumentCaptor<DistanceMeasurementResult>()
+        verify(callback).onResult(eq(device), captor.capture())
+        assertThat(captor.firstValue.resultMeters).isEqualTo(10.00)
+
+        clearInvocations(callback)
+
+        // Second result: 20.0m
+        distanceMeasurementManager.onDistanceMeasurementResult(
+            device.address,
+            2000,
+            0,
+            100,
+            0,
+            45,
+            0,
+            20000L,
+            DistanceMeasurementResult.INVALID_TX_POWER_DBM,
+            -20,
+            50, // 50 * 0.01 = 0.5 confidence
+            /* delaySpreadMeters = */ 10.0,
+            /* detectedAttackLevel= */ DistanceMeasurementResult.NADM_ATTACK_IS_POSSIBLE,
+            /* velocityMetersPerSecond= */ 1.0,
+            DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+        )
+        captor = argumentCaptor<DistanceMeasurementResult>()
+        verify(callback).onResult(eq(device), captor.capture())
+        // EMA filtered: 29.0 / 1.9 = 15.26
+        assertThat(captor.firstValue.resultMeters).isEqualTo(15.26)
+
         distanceMeasurementManager.onDistanceMeasurementStopped(
             device.address,
             BluetoothStatusCodes.REASON_REMOTE_REQUEST,
@@ -469,7 +564,7 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface, never())
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
 
@@ -493,7 +588,7 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface, never())
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_NO_LE_CONNECTION)
     }
 
@@ -520,7 +615,7 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface, never())
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
 
@@ -548,7 +643,7 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface, never())
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
 
@@ -575,7 +670,8 @@ class DistanceMeasurementManagerTest {
                 .build()
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
-        verify(nativeInterface).startDistanceMeasurement(any(), any(), any(), any(), any(), any())
+        verify(nativeInterface)
+            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
     }
 
     @Test

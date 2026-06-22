@@ -1774,12 +1774,14 @@ static void distanceMeasurementCleanupNative(JNIEnv* env, jobject /* object */) 
 
 static void startDistanceMeasurementNative(JNIEnv* env, jobject /* object */, jint appUid,
                                            jstring address, jint interval, jint method,
-                                           jint sight_type, jint location_type) {
+                                           jint sight_type, jint location_type, jint cs_role,
+                                           jboolean send_data_to_responder) {
   if (!sGattIf) {
     return;
   }
   sGattIf->distance_measurement_manager->StartDistanceMeasurement(
-          appUid, str2addr(env, address), interval, method, sight_type, location_type);
+          appUid, str2addr(env, address), interval, method, sight_type, location_type, cs_role,
+          send_data_to_responder);
 }
 
 static void stopDistanceMeasurementNative(JNIEnv* env, jobject /* object */, jstring address,
@@ -1852,7 +1854,7 @@ static int register_com_android_bluetooth_gatt_distance_measurement(JNIEnv* env)
   const JNINativeMethod methods[] = {
           {"initializeNative", "()V", (void*)distanceMeasurementInitializeNative},
           {"cleanupNative", "()V", (void*)distanceMeasurementCleanupNative},
-          {"startDistanceMeasurementNative", "(ILjava/lang/String;IIII)V",
+          {"startDistanceMeasurementNative", "(ILjava/lang/String;IIIIIZ)V",
            (void*)startDistanceMeasurementNative},
           {"stopDistanceMeasurementNative", "(Ljava/lang/String;I)V",
            (void*)stopDistanceMeasurementNative},

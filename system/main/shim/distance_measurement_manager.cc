@@ -74,15 +74,17 @@ public:
   }
 
   void StartDistanceMeasurement(int32_t app_uid, RawAddress identity_addr, uint16_t interval,
-                                uint8_t method, uint8_t sight_type, uint8_t location_type) {
+                                uint8_t method, uint8_t sight_type, uint8_t location_type,
+                                uint8_t cs_role = 0, bool send_data_to_responder = false) override {
     do_in_main_thread(base::BindOnce(&DistanceMeasurementInterfaceImpl::DoStartDistanceMeasurement,
                                      base::Unretained(this), app_uid, identity_addr, interval,
-                                     method, sight_type, location_type, 0));
+                                     method, sight_type, location_type, cs_role,
+                                     send_data_to_responder, 0));
   }
 
   void DoStartDistanceMeasurement(int32_t app_uid, RawAddress identity_addr, uint16_t interval,
                                   uint8_t method, uint8_t sight_type, uint8_t location_type,
-                                  int retries = 0) {
+                                  uint8_t cs_role, bool send_data_to_responder, int retries = 0) {
     auto distance_measurement_method = static_cast<DistanceMeasurementMethod>(method);
     auto distance_measurement_sight_type = static_cast<DistanceMeasurementSightType>(sight_type);
     auto distance_measurement_location_type =
@@ -95,7 +97,8 @@ public:
         do_in_main_thread_delayed(
                 base::BindOnce(&DistanceMeasurementInterfaceImpl::DoStartDistanceMeasurement,
                                base::Unretained(this), app_uid, identity_addr, interval, method,
-                               sight_type, location_type, retries + 1),
+                               sight_type, location_type, cs_role, send_data_to_responder,
+                               retries + 1),
                 std::chrono::milliseconds(kRetryIntervalMs));
         return;
       }
@@ -106,10 +109,11 @@ public:
       return;
     }
     uint16_t connection_handle = GetConnectionHandleAndRole(identity_addr, &local_hci_role);
+    auto requested_cs_role = cs_role == 1 ? hci::CsRole::REFLECTOR : hci::CsRole::INITIATOR;
     bluetooth::shim::GetDistanceMeasurementManager()->StartDistanceMeasurement(
             app_uid, identity_addr, connection_handle, local_hci_role, interval,
             distance_measurement_method, distance_measurement_sight_type,
-            distance_measurement_location_type);
+            distance_measurement_location_type, requested_cs_role, send_data_to_responder);
     if (distance_measurement_method == DistanceMeasurementMethod::METHOD_CS) {
       bluetooth::ras::GetRasClient()->Connect(identity_addr);
     }

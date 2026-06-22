@@ -53,7 +53,8 @@ public:
               (int32_t app_uid, const Address&, uint16_t connection_handle,
                hci::Role local_hci_role, uint16_t interval, DistanceMeasurementMethod method,
                DistanceMeasurementSightType sight_type,
-               DistanceMeasurementLocationType location_type),
+               DistanceMeasurementLocationType location_type, CsRole cs_role,
+               bool send_data_to_responder),
               (override));
   MOCK_METHOD(void, StopDistanceMeasurement,
               (const Address& address, uint16_t connection_handle,

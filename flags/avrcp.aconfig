@@ -12,13 +12,6 @@ flag {
 }
 
 flag {
-    name: "avrcp_16_default"
-    namespace: "bluetooth"
-    description: "Set AVRCP 1.6 as default AVRCP version"
-    bug: "374271695"
-}
-
-flag {
     name: "use_returned_absolute_volume"
     namespace: "bluetooth"
     description: "Use the volume returned in an accepted SetAbsoluteVolume command"
