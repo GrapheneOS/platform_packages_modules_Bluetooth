@@ -26,11 +26,19 @@ class LeAudioBroadcastSinkNativeCallback(private val service: BroadcastSinkServi
 
     fun onSourceMetadataChanged(metadata: BluetoothLeBroadcastMetadata) {
         Log.d(TAG, "onSourceMetadataChanged: broadcastId=${metadata.broadcastId}")
+        if (!service.isAvailable) {
+            Log.d(TAG, "onSourceMetadataChanged: Ignored because service is not available")
+            return
+        }
         service.callbacks.post { service.notifySourceMetadataChanged(metadata) }
     }
 
     fun onSyncStatusChanged(state: BluetoothLeBroadcastSinkSyncStatus, reason: Int) {
         Log.d(TAG, "onSyncStatusChanged: state=$state, reason=$reason")
+        if (!service.isAvailable) {
+            Log.d(TAG, "onSyncStatusChanged: Ignored because service is not available")
+            return
+        }
         service.callbacks.post { service.notifySyncStatusChanged(state, reason) }
     }
 
