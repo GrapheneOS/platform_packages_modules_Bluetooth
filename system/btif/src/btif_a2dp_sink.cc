@@ -211,6 +211,7 @@ static void btif_a2dp_sink_on_decode_complete([[maybe_unused]] uint8_t* data,
 // Executes on a2dp sink worker thread.
 static bool btif_a2dp_sink_initialize_a2dp_control_block(const RawAddress& peer_address) {
   log::info("Initializing the control block for peer {}", peer_address);
+  btif_a2dp_sink_audio_handle_stop_decoding();
   std::unique_lock<std::mutex> lock(g_mutex);
 
   if (peer_address.IsEmpty()) {
