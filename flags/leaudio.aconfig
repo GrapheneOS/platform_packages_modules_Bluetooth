@@ -620,3 +620,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_populate_leaudioconfig_at_start_session"
+    namespace: "bluetooth"
+    description: "Populate LeAudioConfiguration with PCM parameters at StartSession"
+    bug: "526442068"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
