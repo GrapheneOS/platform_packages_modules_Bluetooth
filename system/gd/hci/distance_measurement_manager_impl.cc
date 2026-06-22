@@ -1212,6 +1212,20 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       }
       return;
     }
+
+    // Validate remote supported antenna and path counts per BT Core Spec v6.3 (range 1 to 4)
+    // Abort CS setup if remote peer sends malformed or out-of-spec capability parameters
+    uint8_t remote_num_antennas = event_view.GetNumAntennasSupported();
+    uint8_t remote_max_antenna_paths = event_view.GetMaxAntennaPathsSupported();
+    if (remote_num_antennas < 1 || remote_num_antennas > 4 || remote_max_antenna_paths < 1 ||
+        remote_max_antenna_paths > 4) {
+      log::warn("Received invalid remote CS capabilities (antennas:{}, paths:{})",
+                remote_num_antennas, remote_max_antenna_paths);
+      handle_cs_setup_failure(connection_handle, REASON_INTERNAL_ERROR,
+                              ChannelSoundingStopReason::REASON_READ_REMOTE_CAP_COMPLETE_FAILED);
+      return;
+    }
+
     auto res_it = cs_responder_trackers_.find(connection_handle);
     if (res_it != cs_responder_trackers_.end()) {
       res_it->second.remote_support_phase_based_ranging =

@@ -2131,6 +2131,29 @@ TEST_F(DistanceMeasurementManagerTest, audio_streaming_dynamic_recreation) {
   EXPECT_TRUE(procedure_enable_command.IsValid());
 }
 
+TEST_F(DistanceMeasurementManagerTest, invalid_remote_cs_capabilities) {
+  cs_requester_.ReceivedReadLocalCapabilitiesComplete();
+  StartMeasurementParameters params;
+  cs_requester_.StartMeasurementTillRasConnectedEvent(params);
+
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_READ_REMOTE_SUPPORTED_CAPABILITIES);
+  CsReadCapabilitiesCompleteEvent read_cs_complete_event;
+  read_cs_complete_event.num_antennas_supported = 5;  // Invalid value > 4 per BT Core Spec v6.3
+
+  EXPECT_CALL(cs_requester_.mock_dm_callbacks_,
+              OnDistanceMeasurementStopped(params.responder_addr, REASON_INTERNAL_ERROR, METHOD_CS))
+          .Times(1);
+
+  cs_requester_.test_hci_layer_->IncomingEvent(
+          LeCsReadRemoteSupportedCapabilitiesStatusBuilder::Create(
+                  /*status=*/ErrorCode::SUCCESS,
+                  /*num_hci_command_packets=*/0xFF));
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetRemoteSupportedCapabilitiesCompleteEvent(params.connection_handle,
+                                                                read_cs_complete_event));
+  cs_requester_.sync_client_handler();
+}
+
 }  // namespace
 }  // namespace hci
 }  // namespace bluetooth
