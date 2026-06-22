@@ -56,6 +56,7 @@ import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.InteropUtil;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.obex.IObexConnectionHandler;
 import com.android.bluetooth.obex.ObexServerSockets;
 import com.android.bluetooth.profile.ConnectableProfile;
@@ -66,6 +67,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 public class BluetoothPbapService extends ConnectableProfile implements IObexConnectionHandler {
     private static final String TAG = BluetoothPbapService.class.getSimpleName();
@@ -138,6 +141,8 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
 
     @VisibleForTesting
     final Map<BluetoothDevice, PbapStateMachine> mPbapStateMachineMap = new HashMap<>();
+
+    private final Set<BluetoothDevice> mPendingTimeoutSet = new CopyOnWriteArraySet<>();
 
     private final BluetoothPbapContentObserver mContactChangeObserver =
             new BluetoothPbapContentObserver();
@@ -255,13 +260,8 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
             }
 
             BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-            synchronized (mPbapStateMachineMap) {
-                PbapStateMachine sm = mPbapStateMachineMap.get(device);
-                if (sm == null) {
-                    Log.w(TAG, "device not connected! device=" + device);
-                    return;
-                }
-                mSessionStatusHandler.removeMessages(USER_TIMEOUT, sm);
+            if (Flags.pbapOmitDuplicatePermissionBroadcast()) {
+                mPendingTimeoutSet.remove(device);
                 int access =
                         intent.getIntExtra(
                                 BluetoothDevice.EXTRA_CONNECTION_ACCESS_RESULT,
@@ -269,18 +269,60 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
                 boolean savePreference =
                         intent.getBooleanExtra(BluetoothDevice.EXTRA_ALWAYS_ALLOWED, false);
 
-                if (access == BluetoothDevice.CONNECTION_ACCESS_YES) {
-                    if (savePreference) {
+                if (savePreference) {
+                    if (access == BluetoothDevice.CONNECTION_ACCESS_YES) {
                         getAdapterService().setPhonebookAccessPermission(device, ACCESS_ALLOWED);
                         Log.v(TAG, "setPhonebookAccessPermission(ACCESS_ALLOWED)");
-                    }
-                    sm.sendMessage(PbapStateMachine.AUTHORIZED);
-                } else {
-                    if (savePreference) {
+                    } else {
                         getAdapterService().setPhonebookAccessPermission(device, ACCESS_REJECTED);
                         Log.v(TAG, "setPhonebookAccessPermission(ACCESS_REJECTED)");
                     }
-                    sm.sendMessage(PbapStateMachine.REJECTED);
+                }
+
+                synchronized (mPbapStateMachineMap) {
+                    PbapStateMachine sm = mPbapStateMachineMap.get(device);
+                    if (sm == null) {
+                        Log.w(TAG, "device not connected! device=" + device);
+                        return;
+                    }
+                    mSessionStatusHandler.removeMessages(USER_TIMEOUT, sm);
+
+                    if (access == BluetoothDevice.CONNECTION_ACCESS_YES) {
+                        sm.sendMessage(PbapStateMachine.AUTHORIZED);
+                    } else {
+                        sm.sendMessage(PbapStateMachine.REJECTED);
+                    }
+                }
+            } else {
+                synchronized (mPbapStateMachineMap) {
+                    PbapStateMachine sm = mPbapStateMachineMap.get(device);
+                    if (sm == null) {
+                        Log.w(TAG, "device not connected! device=" + device);
+                        return;
+                    }
+                    mSessionStatusHandler.removeMessages(USER_TIMEOUT, sm);
+                    int access =
+                            intent.getIntExtra(
+                                    BluetoothDevice.EXTRA_CONNECTION_ACCESS_RESULT,
+                                    BluetoothDevice.CONNECTION_ACCESS_NO);
+                    boolean savePreference =
+                            intent.getBooleanExtra(BluetoothDevice.EXTRA_ALWAYS_ALLOWED, false);
+
+                    if (access == BluetoothDevice.CONNECTION_ACCESS_YES) {
+                        if (savePreference) {
+                            getAdapterService()
+                                    .setPhonebookAccessPermission(device, ACCESS_ALLOWED);
+                            Log.v(TAG, "setPhonebookAccessPermission(ACCESS_ALLOWED)");
+                        }
+                        sm.sendMessage(PbapStateMachine.AUTHORIZED);
+                    } else {
+                        if (savePreference) {
+                            getAdapterService()
+                                    .setPhonebookAccessPermission(device, ACCESS_REJECTED);
+                            Log.v(TAG, "setPhonebookAccessPermission(ACCESS_REJECTED)");
+                        }
+                        sm.sendMessage(PbapStateMachine.REJECTED);
+                    }
                 }
             }
         } else if (AUTH_RESPONSE_ACTION.equals(action)) {
@@ -501,19 +543,34 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
                     BluetoothPbapUtils.fetchPbapParams(BluetoothPbapService.this);
                 }
                 case USER_TIMEOUT -> {
+                    PbapStateMachine stateMachine = (PbapStateMachine) msg.obj;
+                    BluetoothDevice device = stateMachine.getRemoteDevice();
+                    if (Flags.pbapOmitDuplicatePermissionBroadcast()) {
+                        if (!mPendingTimeoutSet.remove(device)) {
+                            break;
+                        }
+                    }
                     Intent intent = new Intent(BluetoothDevice.ACTION_CONNECTION_ACCESS_CANCEL);
                     intent.setPackage(
                             SystemProperties.get(
                                     Util.PAIRING_UI_PROPERTY,
                                     getString(R.string.pairing_ui_package)));
-                    PbapStateMachine stateMachine = (PbapStateMachine) msg.obj;
-                    intent.putExtra(BluetoothDevice.EXTRA_DEVICE, stateMachine.getRemoteDevice());
+                    intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
                     intent.putExtra(
                             BluetoothDevice.EXTRA_ACCESS_REQUEST_TYPE,
                             BluetoothDevice.REQUEST_TYPE_PHONEBOOK_ACCESS);
                     BluetoothPbapService.this.sendBroadcast(
                             intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-                    stateMachine.sendMessage(PbapStateMachine.REJECTED);
+                    if (Flags.pbapOmitDuplicatePermissionBroadcast()) {
+                        synchronized (mPbapStateMachineMap) {
+                            PbapStateMachine activeSm = mPbapStateMachineMap.get(device);
+                            if (activeSm != null) {
+                                activeSm.sendMessage(PbapStateMachine.REJECTED);
+                            }
+                        }
+                    } else {
+                        stateMachine.sendMessage(PbapStateMachine.REJECTED);
+                    }
                 }
                 case MSG_ACQUIRE_WAKE_LOCK -> {
                     if (mWakeLock == null) {
@@ -547,7 +604,13 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
                     BluetoothDevice remoteDevice = sm.getRemoteDevice();
                     sm.quitNow();
                     synchronized (mPbapStateMachineMap) {
-                        mPbapStateMachineMap.remove(remoteDevice);
+                        if (Flags.pbapOmitDuplicatePermissionBroadcast()) {
+                            if (mPbapStateMachineMap.get(remoteDevice) == sm) {
+                                mPbapStateMachineMap.remove(remoteDevice);
+                            }
+                        } else {
+                            mPbapStateMachineMap.remove(remoteDevice);
+                        }
                     }
                 }
                 case GET_LOCAL_TELEPHONY_DETAILS -> getLocalTelephonyDetails();
@@ -737,31 +800,45 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
         } else if (permission == ACCESS_REJECTED) {
             stateMachine.sendMessage(PbapStateMachine.REJECTED);
         } else { // permission == BluetoothDevice.ACCESS_UNKNOWN
-            Intent intent = new Intent(BluetoothDevice.ACTION_CONNECTION_ACCESS_REQUEST);
-            intent.setClassName(
-                    BluetoothPbapService.ACCESS_AUTHORITY_PACKAGE,
-                    BluetoothPbapService.ACCESS_AUTHORITY_CLASS);
-            intent.putExtra(
-                    BluetoothDevice.EXTRA_ACCESS_REQUEST_TYPE,
-                    BluetoothDevice.REQUEST_TYPE_PHONEBOOK_ACCESS);
-            intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
-            intent.putExtra(BluetoothDevice.EXTRA_PACKAGE_NAME, this.getPackageName());
-            sendOrderedBroadcast(
-                    intent,
-                    BLUETOOTH_CONNECT,
-                    Util.getTempBroadcastBundle(),
-                    null /* resultReceiver */,
-                    null /* scheduler */,
-                    Activity.RESULT_OK /* initialCode */,
-                    null /* initialData */,
-                    null /* initialExtras */);
-            Log.v(TAG, "waiting for authorization for connection from: " + device);
-            /* In case car kit time out and try to use HFP for phonebook
-             * access, while UI still there waiting for user to confirm */
-            Message msg =
-                    mSessionStatusHandler.obtainMessage(
-                            BluetoothPbapService.USER_TIMEOUT, stateMachine);
-            mSessionStatusHandler.sendMessageDelayed(msg, USER_CONFIRM_TIMEOUT_VALUE);
+            boolean broadcastNeeded = true;
+            if (Flags.pbapOmitDuplicatePermissionBroadcast()) {
+                if (!mPendingTimeoutSet.add(device)) {
+                    Log.i(
+                            TAG,
+                            "checkOrGetPhonebookPermission(): Active dialog found for "
+                                    + device
+                                    + ". Omitting broadcast.");
+                    broadcastNeeded = false;
+                }
+            }
+            if (broadcastNeeded) {
+                Intent intent = new Intent(BluetoothDevice.ACTION_CONNECTION_ACCESS_REQUEST);
+                intent.setClassName(
+                        BluetoothPbapService.ACCESS_AUTHORITY_PACKAGE,
+                        BluetoothPbapService.ACCESS_AUTHORITY_CLASS);
+                intent.putExtra(
+                        BluetoothDevice.EXTRA_ACCESS_REQUEST_TYPE,
+                        BluetoothDevice.REQUEST_TYPE_PHONEBOOK_ACCESS);
+                intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
+                intent.putExtra(BluetoothDevice.EXTRA_PACKAGE_NAME, this.getPackageName());
+                sendOrderedBroadcast(
+                        intent,
+                        BLUETOOTH_CONNECT,
+                        Util.getTempBroadcastBundle(),
+                        null /* resultReceiver */,
+                        null /* scheduler */,
+                        Activity.RESULT_OK /* initialCode */,
+                        null /* initialData */,
+                        null /* initialExtras */);
+                Log.v(TAG, "waiting for authorization for connection from: " + device);
+
+                /* In case car kit time out and try to use HFP for phonebook
+                 * access, while UI still there waiting for user to confirm */
+                Message msg =
+                        mSessionStatusHandler.obtainMessage(
+                                BluetoothPbapService.USER_TIMEOUT, stateMachine);
+                mSessionStatusHandler.sendMessageDelayed(msg, USER_CONFIRM_TIMEOUT_VALUE);
+            }
             /* We will continue the process when we receive
              * BluetoothDevice.ACTION_CONNECTION_ACCESS_REPLY from Settings app. */
         }
