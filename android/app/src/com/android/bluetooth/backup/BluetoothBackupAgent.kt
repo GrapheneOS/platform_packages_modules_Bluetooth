@@ -24,7 +24,6 @@ import android.app.backup.BackupRestoreEventLogger
 import android.os.ParcelFileDescriptor
 import android.provider.Settings
 import android.util.Log
-import com.android.bluetooth.flags.Flags
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -61,10 +60,6 @@ class BluetoothBackupAgent : BackupAgent() {
         data: BackupDataOutput?,
         newState: ParcelFileDescriptor?,
     ) {
-        if (!Flags.brSettings()) {
-            return
-        }
-
         if (data == null) {
             Log.e(TAG, "Unable to backup settings as data object is null")
             mLogger.logItemsBackupFailed(DATA_TYPE_SETTING, 1, ERROR_DATA_OBJECT_NULL)
@@ -90,10 +85,6 @@ class BluetoothBackupAgent : BackupAgent() {
         appVersionCode: Int,
         newState: ParcelFileDescriptor?,
     ) {
-        if (!Flags.brSettings()) {
-            return
-        }
-
         if (data == null) {
             Log.e(TAG, "Unable to restore settings as data object is null")
             mLogger.logItemsRestoreFailed(DATA_TYPE_SETTING, 1, ERROR_DATA_OBJECT_NULL)
