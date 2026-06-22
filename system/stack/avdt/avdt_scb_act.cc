@@ -674,6 +674,13 @@ void avdt_scb_snd_snk_delay_rpt_req(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */
     return;
   }
 
+  // Send the delay report command only if supported by the remote device.
+  if (com_android_bluetooth_flags_a2dp_send_delay_report_if_supported_only() &&
+      (p_scb->curr_cfg.psc_mask & AVDT_PSC_DELAY_RPT) == 0) {
+    log::info("skip reporting delay report, not supported by the peer device");
+    return;
+  }
+
   tAVDT_SCB_EVT evt;
   evt.apidelay.hdr.seid = p_scb->peer_seid;
   evt.apidelay.delay = AVDT_SINK_DELAY_MS * 10;
