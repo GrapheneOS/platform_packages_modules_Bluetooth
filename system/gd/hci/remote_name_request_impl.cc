@@ -41,7 +41,7 @@ RemoteNameRequestModuleImpl::RemoteNameRequestModuleImpl(os::Handler* handler,
 }
 
 RemoteNameRequestModuleImpl::~RemoteNameRequestModuleImpl() {
-  log::info("Destructing RemoteNameRequestModuleImpl");
+  log::verbose("Destructing RemoteNameRequestModuleImpl");
   hci_layer_.UnregisterEventHandler(EventCode::REMOTE_HOST_SUPPORTED_FEATURES_NOTIFICATION);
   hci_layer_.UnregisterEventHandler(EventCode::REMOTE_NAME_REQUEST_COMPLETE);
   requests_.clear();
