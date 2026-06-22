@@ -183,3 +183,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_send_delay_report_if_supported_only"
+    namespace: "bluetooth"
+    description: "Send the AVDTP Delay Report command as sink only when supported by the peer"
+    bug: "526597099"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
