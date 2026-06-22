@@ -28,3 +28,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "pbap_omit_duplicate_permission_broadcast"
+    namespace: "bluetooth"
+    description: "Omits sending duplicate permission broadcast and showing duplicate UI for PBAP connection race conditions."
+    bug: "526484739"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
