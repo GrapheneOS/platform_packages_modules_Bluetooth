@@ -130,3 +130,13 @@ flag {
     description: "Enable PendingIntent scan result optimization and back-off logic"
     bug: "522782679"
 }
+
+flag {
+    name: "limit_reassembled_advertising_data_size"
+    namespace: "bluetooth"
+    description: "Validate and truncate reassembled advertising data and periodic advertising data to 1650 bytes"
+    bug: "526405988"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
