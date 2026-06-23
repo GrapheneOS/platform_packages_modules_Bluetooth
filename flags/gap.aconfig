@@ -131,6 +131,13 @@ flag {
 }
 
 flag {
+    name: "rssi_threshold_for_le_conn_impl"
+    namespace: "bluetooth"
+    description: "Implementation of Proximity threshold for LE connections"
+    bug: "526890141"
+}
+
+flag {
     name: "cache_lecoc_config_upon_connection"
     namespace: "bluetooth"
     description: "Cache the l2cap local configuration upon connection complete"
