@@ -579,7 +579,7 @@ impl Module for LeAudioModule {
                     return;
                 };
 
-                if stream.tx_state == StreamState::Enabled {
+                if stream.tx_state == StreamState::Enabled && state.link_feedback_supported {
                     Service::link_feedback(
                         e.iso_handle,
                         e.sequence_number,
