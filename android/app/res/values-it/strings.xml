@@ -71,8 +71,7 @@
     <string name="upload_fail_line1" msgid="7044307783071776426">"Impossibile inviare il file a \"<xliff:g id="RECIPIENT">%1$s</xliff:g>\"."</string>
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"File: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Chiudi"</string>
-    <!-- no translation found for bluetooth_obex_attribution_label (5994979205221072554) -->
-    <skip />
+    <string name="bluetooth_obex_attribution_label" msgid="5994979205221072554">"Condivisione Bluetooth OBEX"</string>
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"OK"</string>
     <string name="unknown_file" msgid="3719981572107052685">"File sconosciuto"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"Non sono disponibili applicazioni in grado di gestire questo tipo di file. \n"</string>

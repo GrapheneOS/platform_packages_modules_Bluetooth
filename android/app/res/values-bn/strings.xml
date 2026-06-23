@@ -71,8 +71,7 @@
     <string name="upload_fail_line1" msgid="7044307783071776426">"\"<xliff:g id="RECIPIENT">%1$s</xliff:g>\" কে ফাইলটি পাঠানো হয়নি।"</string>
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"ফাইল: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"বন্ধ করুন"</string>
-    <!-- no translation found for bluetooth_obex_attribution_label (5994979205221072554) -->
-    <skip />
+    <string name="bluetooth_obex_attribution_label" msgid="5994979205221072554">"ব্লুটুথ OBEX শেয়ারিং"</string>
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"ঠিক আছে"</string>
     <string name="unknown_file" msgid="3719981572107052685">"অজানা ফাইল"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"এই ধরণের ফাইল পরিচালনা করার জন্য কোনো অ্যাপ্লিকেশন নেই। \n"</string>

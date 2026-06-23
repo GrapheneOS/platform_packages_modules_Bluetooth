@@ -71,8 +71,7 @@
     <string name="upload_fail_line1" msgid="7044307783071776426">"„<xliff:g id="RECIPIENT">%1$s</xliff:g>“ fékk skrána ekki senda."</string>
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"Skrá: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Loka"</string>
-    <!-- no translation found for bluetooth_obex_attribution_label (5994979205221072554) -->
-    <skip />
+    <string name="bluetooth_obex_attribution_label" msgid="5994979205221072554">"Bluetooth OBEX-deiling"</string>
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"Í lagi"</string>
     <string name="unknown_file" msgid="3719981572107052685">"Óþekkt skrá"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"Ekkert forrit til að meðhöndla þessa skráargerð fyrir hendi. \n"</string>
