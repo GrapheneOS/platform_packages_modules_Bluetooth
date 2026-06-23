@@ -56,6 +56,7 @@ android_test {
         "mockito-target-extended",
         "modules-utils-handlerexecutor",
         "modules-utils-statemachine",
+        "platform-compat-test-rules",
         "platform-parametric-runner-lib",
         "platform-test-annotations",
         "truth",
