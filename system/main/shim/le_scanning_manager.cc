@@ -781,6 +781,14 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
       }
       btif_update_remote_properties(bd_addr, bdname.name, kDevClassEmpty, device_type);
     }
+
+    if (com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
+      auto appearance_field = AdvertiseDataParser::GetField(ad, HCI_EIR_APPEARANCE_TYPE);
+      if (appearance_field.has_value() && appearance_field->size() >= 2) {
+        LeAppearance appearance = appearance_field->data()[0] | (appearance_field->data()[1] << 8);
+        btif_dm_update_appearance(bd_addr, appearance);
+      }
+    }
   } else {
     uint8_t flag_len;
     const uint8_t* p_flag =
@@ -814,6 +822,19 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
         bdname.name[remote_name_len] = '\0';
       }
       btif_update_remote_properties(bd_addr, bdname.name, kDevClassEmpty, device_type);
+    }
+
+    if (com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
+      const uint8_t* p_eir_appearance = nullptr;
+      uint8_t appearance_len = 0;
+      p_eir_appearance =
+              AdvertiseDataParser::GetFieldByType(advertising_data.data(), advertising_data.size(),
+                                                  HCI_EIR_APPEARANCE_TYPE, &appearance_len);
+
+      if (p_eir_appearance && appearance_len >= 2) {
+        LeAppearance appearance = p_eir_appearance[0] | (p_eir_appearance[1] << 8);
+        btif_dm_update_appearance(bd_addr, appearance);
+      }
     }
   }
 

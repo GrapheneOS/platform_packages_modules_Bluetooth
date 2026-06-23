@@ -60,6 +60,7 @@ struct btif_storage_get_remote_device_property btif_storage_get_remote_device_pr
 struct btif_storage_get_sr_supp_feat btif_storage_get_sr_supp_feat;
 struct btif_storage_get_stored_remote_name btif_storage_get_stored_remote_name;
 struct btif_storage_get_cod btif_storage_get_cod;
+struct btif_storage_get_appearance btif_storage_get_appearance;
 struct btif_storage_is_restricted_device btif_storage_is_restricted_device;
 struct btif_storage_load_bonded_devices btif_storage_load_bonded_devices;
 struct btif_storage_load_le_devices btif_storage_load_le_devices;
@@ -110,6 +111,7 @@ bt_status_t btif_storage_get_remote_device_property::return_value = BT_STATUS_SU
 uint8_t btif_storage_get_sr_supp_feat::return_value = 0;
 bool btif_storage_get_stored_remote_name::return_value = false;
 bool btif_storage_get_cod::return_value = false;
+bool btif_storage_get_appearance::return_value = false;
 bool btif_storage_is_restricted_device::return_value = false;
 bt_status_t btif_storage_load_bonded_devices::return_value = BT_STATUS_SUCCESS;
 bt_status_t btif_storage_remove_ble_bonding_keys::return_value = BT_STATUS_SUCCESS;

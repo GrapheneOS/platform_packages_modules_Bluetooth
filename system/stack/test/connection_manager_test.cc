@@ -42,7 +42,7 @@ using testing::SaveArg;
 using bluetooth::hci::AddressWithType;
 
 using connection_manager::tAPP_ID;
-namespace test = bluetooth::hci::testing;
+namespace hci_test = bluetooth::hci::testing;
 
 const RawAddress address1("01:01:01:01:01:07");
 const RawAddress address2("22:22:02:22:33:22");
@@ -83,11 +83,11 @@ class BleConnectionManager : public testing::Test {
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     call_connection_complete_in_callback = false;
     localConnTimeoutMock = std::make_unique<MockConnTimeout>();
-    /* extern */ test::mock_acl_manager_ =
+    /* extern */ hci_test::mock_acl_manager_ =
             std::make_unique<bluetooth::hci::testing::MockAclManager>();
-    /* extern */ test::mock_controller_ =
+    /* extern */ hci_test::mock_controller_ =
             std::make_unique<testing::NiceMock<bluetooth::hci::testing::MockController>>();
-    ON_CALL(*test::mock_controller_, GetLeFilterAcceptListSize()).WillByDefault(Return(16));
+    ON_CALL(*hci_test::mock_controller_, GetLeFilterAcceptListSize()).WillByDefault(Return(16));
 
     auto alarm_mock = AlarmMock::Get();
     ON_CALL(*alarm_mock, AlarmNew(_)).WillByDefault(testing::Invoke([](const char* /*name*/) {
@@ -106,8 +106,8 @@ class BleConnectionManager : public testing::Test {
   void TearDown() override {
     connection_manager::reset(true);
     AlarmMock::Reset();
-    test::mock_controller_.reset();
-    test::mock_acl_manager_.reset();
+    hci_test::mock_controller_.reset();
+    hci_test::mock_acl_manager_.reset();
     localConnTimeoutMock.reset();
   }
 };
@@ -115,33 +115,35 @@ class BleConnectionManager : public testing::Test {
 /** Verify that app can add a device to acceptlist, it is returned as interested
  * app, and then can remove the device later. */
 TEST_F(BleConnectionManager, test_background_connection_add_remove) {
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
   std::set<tAPP_ID> apps = get_apps_connecting_to(address1);
   EXPECT_EQ(apps.size(), 1UL);
   EXPECT_EQ(apps.count(CLIENT1), 1UL);
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(_, _, _)).Times(0);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(_, _, _)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
 
   EXPECT_TRUE(background_connect_remove(CLIENT1, address1));
 
   EXPECT_EQ(get_apps_connecting_to(address1).size(), 0UL);
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 /** Verify that multiple clients adding same device multiple times, result in
  * device being added to whtie list only once, also, that device is removed only
  * after last client removes it. */
 TEST_F(BleConnectionManager, test_background_connection_multiple_clients) {
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
@@ -150,9 +152,9 @@ TEST_F(BleConnectionManager, test_background_connection_multiple_clients) {
 
   EXPECT_EQ(get_apps_connecting_to(address1).size(), 3UL);
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(_, _, _)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(_, _, _)).Times(0);
 
   // removing from nonexisting client, should fail
   EXPECT_FALSE(background_connect_remove(CLIENT10, address1));
@@ -162,12 +164,12 @@ TEST_F(BleConnectionManager, test_background_connection_multiple_clients) {
   EXPECT_FALSE(background_connect_remove(CLIENT1, address1));
   EXPECT_TRUE(background_connect_remove(CLIENT2, address1));
 
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
   EXPECT_TRUE(background_connect_remove(CLIENT3, address1));
 
   EXPECT_EQ(get_apps_connecting_to(address1).size(), 0UL);
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 /** Verify adding/removing device to direct connection. */
@@ -175,8 +177,8 @@ TEST_F(BleConnectionManager, test_direct_connection_client) {
   // Direct connect attempt: use faster scan parameters, add to acceptlist,
   // start 30 timeout
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _)).Times(1);
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
@@ -187,9 +189,9 @@ TEST_F(BleConnectionManager, test_direct_connection_client) {
   // Client that don't do direct connection should fail attempt to stop it
   EXPECT_FALSE(direct_connect_remove(CLIENT2, address1));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
 
   // Removal should lower the connection parameters, and free the alarm.
@@ -197,13 +199,13 @@ TEST_F(BleConnectionManager, test_direct_connection_client) {
   // acceptlist is in use, i.e. next connection attempt
   EXPECT_TRUE(direct_connect_remove(CLIENT1, address1));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 /** Verify direct connection timeout does remove device from acceptlist, and
  * lower the connection scan parameters */
 TEST_F(BleConnectionManager, test_direct_connect_timeout) {
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   alarm_callback_t alarm_callback = nullptr;
   void* alarm_data = nullptr;
@@ -215,38 +217,38 @@ TEST_F(BleConnectionManager, test_direct_connect_timeout) {
   // Start direct connect attempt...
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
   EXPECT_CALL(*localConnTimeoutMock, OnConnectionTimedOut(CLIENT1, address1)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
 
   // simulate timeout seconds passed, alarm executing
   alarm_callback(alarm_data);
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 /** Verify that we properly handle successfull direct connection */
 TEST_F(BleConnectionManager, test_direct_connection_success) {
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _)).Times(1);
 
   // Start direct connect attempt...
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
   EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
   // simulate event from lower layers - connections was established
   // successfully.
   on_connection_maybe(address1);
 
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
   on_connection_complete(address1);
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 /** Verify that we properly handle application unregistration */
@@ -258,38 +260,39 @@ TEST_F(BleConnectionManager, test_app_unregister) {
    * - unregistration of Client2 should trigger address2 removal
    */
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address2_hci, false, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address2_hci, false, false))
+          .Times(1);
   EXPECT_TRUE(background_connect_add(CLIENT1, address2));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address2_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address2_hci, true, false)).Times(1);
   EXPECT_TRUE(direct_connect_add(CLIENT2, address2, /* prefer_relax_mode */ false));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
   on_app_deregistered(CLIENT1);
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(address2_hci)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address2_hci)).Times(1);
   on_app_deregistered(CLIENT2);
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 /** Verify adding device to both direct connection and background connection. */
 TEST_F(BleConnectionManager, test_direct_and_background_connect) {
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _)).Times(1);
   // add device as both direct and background connection
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
   EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
   // not removing from acceptlist yet, as the background connection is still
@@ -297,17 +300,17 @@ TEST_F(BleConnectionManager, test_direct_and_background_connect) {
   EXPECT_TRUE(direct_connect_remove(CLIENT1, address1));
 
   // remove from acceptlist, because no more interest in device.
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
   EXPECT_TRUE(background_connect_remove(CLIENT1, address1));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 TEST_F(BleConnectionManager, test_direct_and_background_connect__direct_timeouts) {
   call_connection_complete_in_callback = true;
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   alarm_callback_t alarm_callback = nullptr;
   void* alarm_data = nullptr;
@@ -319,16 +322,17 @@ TEST_F(BleConnectionManager, test_direct_and_background_connect__direct_timeouts
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
   EXPECT_CALL(*localConnTimeoutMock, OnConnectionTimedOut(CLIENT1, address1)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
 
   /* it's a timeout - background connect should stay, we should NOT cancel it or have to
    * send it again to lower layers */
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(0);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelDirectConnect(address1_hci)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelDirectConnect(address1_hci)).Times(1);
 
   // simulate timeout on direct connect
   alarm_callback(alarm_data);
@@ -336,63 +340,67 @@ TEST_F(BleConnectionManager, test_direct_and_background_connect__direct_timeouts
   std::set<tAPP_ID> apps = get_apps_connecting_to(address1);
   EXPECT_EQ(apps.size(), 1UL);
   EXPECT_EQ(apps.count(CLIENT1), 1UL);
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
   Mock::VerifyAndClearExpectations(localConnTimeoutMock.get());
 }
 
 TEST_F(BleConnectionManager, test_target_announement_connect) {
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   EXPECT_TRUE(background_connect_targeted_announcement_add(CLIENT1, address1));
   EXPECT_TRUE(background_connect_targeted_announcement_add(CLIENT1, address1));
 }
 
 TEST_F(BleConnectionManager, test_add_targeted_announement_when_allow_list_used) {
   /* Accept adding to allow list */
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(1);
 
   /* This shall be called when registering announcements */
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
   EXPECT_TRUE(background_connect_targeted_announcement_add(CLIENT2, address1));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 TEST_F(BleConnectionManager, test_add_background_connect_when_targeted_announcement_are_enabled) {
   /* Accept adding to allow list */
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(0);
 
   /* This shall be called when registering announcements */
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_TRUE(background_connect_targeted_announcement_add(CLIENT2, address1));
 
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 TEST_F(BleConnectionManager, test_re_add_background_connect_to_allow_list) {
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(0);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_TRUE(background_connect_targeted_announcement_add(CLIENT2, address1));
 
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
   /* Now remove app using targeted announcement and expect device
    * to be added to white list
    */
 
   /* Accept adding to allow list */
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(1);
 
   EXPECT_TRUE(background_connect_remove(CLIENT2, address1));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
   EXPECT_TRUE(background_connect_remove(CLIENT1, address1));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 TEST_F(BleConnectionManager, test_re_add_to_allow_list_after_timeout_with_multiple_clients) {
@@ -400,12 +408,13 @@ TEST_F(BleConnectionManager, test_re_add_to_allow_list_after_timeout_with_multip
   alarm_callback_t alarm_callback = nullptr;
   void* alarm_data = nullptr;
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _))
           .Times(1)
@@ -413,17 +422,17 @@ TEST_F(BleConnectionManager, test_re_add_to_allow_list_after_timeout_with_multip
   // Start direct connect attempt...
   EXPECT_TRUE(direct_connect_add(CLIENT2, address1, /* prefer_relax_mode */ false));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
   // simulate timeout seconds passed, alarm executing
   EXPECT_CALL(*localConnTimeoutMock, OnConnectionTimedOut(CLIENT2, address1)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelDirectConnect(address1_hci)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelDirectConnect(address1_hci)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
 
   alarm_callback(alarm_data);
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 TEST_F(BleConnectionManager, test_direct_connection_add_remove_from_multiple_clients) {
@@ -432,8 +441,8 @@ TEST_F(BleConnectionManager, test_direct_connection_add_remove_from_multiple_cli
   alarm_callback_t alarm_callback2 = nullptr;
   void* alarm_data2 = nullptr;
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _))
@@ -442,7 +451,7 @@ TEST_F(BleConnectionManager, test_direct_connection_add_remove_from_multiple_cli
   // Client 1 connects
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
   Mock::VerifyAndClearExpectations(AlarmMock::Get());
 
   if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
@@ -453,21 +462,21 @@ TEST_F(BleConnectionManager, test_direct_connection_add_remove_from_multiple_cli
 
   // Expect NO CreateLeConnection call as one is already pending to same address
   // This is same expectation without the flag as it was merging the 2nd req with first one
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(0);
 
   // Client 2 connects to same address
   // Should NOT call CreateLeConnection again
   EXPECT_TRUE(direct_connect_add(CLIENT2, address1, /* prefer_relax_mode */ false));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
   Mock::VerifyAndClearExpectations(AlarmMock::Get());
 
   if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
     // Crucial check: Should NOT cancel connection because Client 2 is still waiting
-    EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   } else {
     // with previous implementation, cancelLeConnect was called on remove from 1st client
-    EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
   }
 
   // Now remove client1 & ensure no LE cancel connection called
@@ -478,8 +487,8 @@ TEST_F(BleConnectionManager, test_direct_connection_add_remove_from_multiple_cli
 
   if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
     // Now remove conn req from client2 & expect the LE cancel connection
-    Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
-    EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+    Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
     EXPECT_TRUE(direct_connect_remove(CLIENT2, address1));
   } else {
     // with previous implementation there was nothing added to queue
@@ -487,7 +496,7 @@ TEST_F(BleConnectionManager, test_direct_connection_add_remove_from_multiple_cli
     EXPECT_FALSE(direct_connect_remove(CLIENT2, address1));
   }
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
 TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
@@ -496,8 +505,8 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
   alarm_callback_t alarm_callback2 = nullptr;
   void* alarm_data2 = nullptr;
 
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
-  EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _))
@@ -506,7 +515,7 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
   // Client 1 connects
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
   Mock::VerifyAndClearExpectations(AlarmMock::Get());
 
   if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
@@ -517,13 +526,13 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
 
   // Expect NO CreateLeConnection call as one is already pending to same address
   // This is same expectation without the flag as it was merging the 2nd req with first one
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(0);
 
   // Client 2 connects to same address
   // Should NOT call CreateLeConnection again
   EXPECT_TRUE(direct_connect_add(CLIENT2, address1, /* prefer_relax_mode */ false));
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
   Mock::VerifyAndClearExpectations(AlarmMock::Get());
 
   // Client 1 times out
@@ -532,15 +541,15 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
 
   if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
     // Crucial check: Should NOT cancel connection because Client 2 is still waiting
-    EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   } else {
     // with previous implementation, connection was released after the 1st client cancels it
-    EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
   }
 
   alarm_callback1(alarm_data1);
 
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
   Mock::VerifyAndClearExpectations(localConnTimeoutMock.get());
   Mock::VerifyAndClearExpectations(AlarmMock::Get());
 
@@ -548,11 +557,11 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
     // Client 2 times out
     EXPECT_CALL(*localConnTimeoutMock, OnConnectionTimedOut(CLIENT2, address1)).Times(1);
     EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
-    EXPECT_CALL(*test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
 
     alarm_callback2(alarm_data2);
 
-    Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+    Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
   } else {
     // with previous implementation, connection was released after the 1st client cancels it
     // and there was no entry penging in the queue
@@ -561,17 +570,19 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
 
 TEST_F(BleConnectionManager, test_re_add_bg_connect_after_local_disconnect) {
   // 1. Add background connection
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(1);
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
   // 2. Simulate local disconnect (removed from accept list)
   on_removed_from_accept_list(address1);
 
   // 3. Re-add background connection (reconnect)
   // It should call CreateLeConnection again because it was removed from accept list
-  EXPECT_CALL(*test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+          .Times(1);
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
-  Mock::VerifyAndClearExpectations(test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 }  // namespace connection_manager

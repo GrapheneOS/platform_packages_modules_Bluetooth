@@ -31,8 +31,7 @@
 
 namespace test {
 namespace mock {
-extern bool bluetooth_shim_is_gd_stack_started_up;
-bool bluetooth_shim_is_gd_stack_started_up = false;
+bool bluetooth_shim_is_gd_stack_started_up{false};
 }  // namespace mock
 }  // namespace test
 
