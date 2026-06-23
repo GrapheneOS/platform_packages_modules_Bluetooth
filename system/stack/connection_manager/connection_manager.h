@@ -23,6 +23,8 @@
 
 #include <set>
 
+#include "stack/include/btm_ble_api_types.h"
+
 /* Must be provided by stack to connection manager, so it can dump nice client names in dumpsys */
 std::string get_client_name(uint8_t app_id);
 
@@ -48,7 +50,9 @@ bool background_connect_targeted_announcement_add(tAPP_ID app_id, const RawAddre
 /* Add a background connect request.
  *
  * @return true if device added to the list, false otherwise */
-bool background_connect_add(tAPP_ID app_id, const RawAddress& address);
+bool background_connect_add(tAPP_ID app_id, const RawAddress& address,
+                            int8_t path_loss_threshold = BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING,
+                            int8_t rssi_threshold = BTM_BLE_RSSI_THRESHOLD_NO_FILTERING);
 
 /* Remove a background connection request.
  *

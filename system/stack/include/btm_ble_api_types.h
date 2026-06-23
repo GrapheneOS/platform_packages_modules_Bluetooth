@@ -485,4 +485,25 @@ template <>
 struct formatter<DevInfo> : string_formatter<DevInfo, &DeviceInfoText> {};
 }  // namespace std
 
+constexpr int8_t BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING = 127;
+constexpr int8_t BTM_BLE_RSSI_THRESHOLD_NO_FILTERING = 127;
+
+struct ProximityThresholds {
+  int8_t pathloss;
+  int8_t rssi;
+
+  static constexpr ProximityThresholds NoFiltering() {
+    return {BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING, BTM_BLE_RSSI_THRESHOLD_NO_FILTERING};
+  }
+
+  bool operator==(const ProximityThresholds& other) const {
+    return pathloss == other.pathloss && rssi == other.rssi;
+  }
+  bool operator!=(const ProximityThresholds& other) const { return !(*this == other); }
+  bool IsNoFiltering() const {
+    return pathloss == BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING &&
+           rssi == BTM_BLE_RSSI_THRESHOLD_NO_FILTERING;
+  }
+};
+
 #endif  // BTM_BLE_API_TYPES_H

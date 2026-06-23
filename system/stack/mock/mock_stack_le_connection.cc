@@ -84,10 +84,11 @@ bool leConnectionCancelConnect(AppId app_id, const RawAddress& bd_addr, bool is_
 }
 bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                          tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode,
-                         bool auto_mtu_enabled) {
+                         bool auto_mtu_enabled, int8_t path_loss_threshold, int8_t rssi_threshold) {
   inc_func_call_count(__func__);
   return test::mock::stack_le_connection::leConnectionConnect(
-          app_id, bd_addr, addr_type, connection_type, prefer_relax_mode, auto_mtu_enabled);
+          app_id, bd_addr, addr_type, connection_type, prefer_relax_mode, auto_mtu_enabled,
+          path_loss_threshold, rssi_threshold);
 }
 bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                          tBTM_BLE_CONN_TYPE connection_type) {

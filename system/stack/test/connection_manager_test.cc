@@ -668,4 +668,150 @@ TEST_F(BleConnectionManager, test_re_add_bg_connect_after_local_disconnect) {
   Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
 
+TEST_F(BleConnectionManager, test_background_connection_proximity_thresholds) {
+  set_com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl(true);
+  // 1. Add background connection with thresholds for CLIENT1
+  // Resolved should be same as CLIENT1
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false, 50, -70))
+          .Times(1);
+  EXPECT_TRUE(background_connect_add(CLIENT1, address1, 50, -70));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 2. Add background connection with different thresholds for CLIENT2
+  // CLIENT1: pl=50, rssi=-70
+  // CLIENT2: pl=70, rssi=-90
+  // Resolved pathloss: max(50, 70) = 70
+  // Resolved rssi: min(-70, -90) = -90
+  // Expect CreateLeConnection to be called again with resolved thresholds (70, -90)
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false, 70, -90))
+          .Times(1);
+  EXPECT_TRUE(background_connect_add(CLIENT2, address1, 70, -90));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 3. Add background connection for CLIENT3 with "no filtering" (127) for RSSI
+  // CLIENT1: pl=50, rssi=-70
+  // CLIENT2: pl=70, rssi=-90
+  // CLIENT3: pl=60, rssi=BTM_BLE_RSSI_THRESHOLD_NO_FILTERING
+  // Resolved pathloss: max(50, 70, 60) = 70
+  // Resolved rssi: since CLIENT3 has no filtering, resolved must be no filtering
+  // Expect CreateLeConnection to be called again with (70, kRssiThresholdNoFiltering)
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false, 70,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
+  EXPECT_TRUE(background_connect_add(CLIENT3, address1, 60, BTM_BLE_RSSI_THRESHOLD_NO_FILTERING));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 4. Remove CLIENT3 (the one with no filtering)
+  // Remaining: CLIENT1 (50, -70), CLIENT2 (70, -90)
+  // Resolved pathloss: max(50, 70) = 70
+  // Resolved rssi: min(-70, -90) = -90
+  // Expect CreateLeConnection to be called again with (70, -90)
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false, 70, -90))
+          .Times(1);
+  EXPECT_TRUE(background_connect_remove(CLIENT3, address1));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 5. Remove CLIENT2 (remaining: CLIENT1 (50, -70))
+  // Resolved should be (50, -70)
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false, 50, -70))
+          .Times(1);
+  EXPECT_TRUE(background_connect_remove(CLIENT2, address1));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 6. Remove CLIENT1 (no background connections left)
+  // Expect CancelLeConnect
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
+  EXPECT_TRUE(background_connect_remove(CLIENT1, address1));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+}
+
+TEST_F(BleConnectionManager, test_background_connection_proximity_thresholds_with_direct_connect) {
+  set_com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl(true);
+
+  // 1. Add background connection with thresholds (50, -70)
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false, 50, -70))
+          .Times(1);
+  EXPECT_TRUE(background_connect_add(CLIENT1, address1, 50, -70));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 2. Add direct connection (is_direct = true, NoFiltering).
+  // Expect CreateLeConnection with is_direct = true and NoFiltering.
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
+  EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 3. Add a second background connection with different thresholds (70, -90) while direct connect
+  // is active. Expect NO CreateLeConnection call with is_direct = false (threshold update
+  // deferred!).
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(_, false, _, _, _)).Times(0);
+  EXPECT_TRUE(background_connect_add(CLIENT2, address1, 70, -90));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 4. Remove CLIENT2 background connection while direct connect is active.
+  // Expect NO CreateLeConnection call with is_direct = false (threshold update deferred!).
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(_, false, _, _, _)).Times(0);
+  EXPECT_TRUE(background_connect_remove(CLIENT2, address1));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 5. Add CLIENT2 with different thresholds (70, -90) while direct connect is active.
+  // Expect NO CreateLeConnection call with is_direct = false (threshold update deferred!).
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(_, false, _, _, _)).Times(0);
+  EXPECT_TRUE(background_connect_add(CLIENT2, address1, 70, -90));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 6. Now remove the direct connection while CLIENT1 (50, -70) and CLIENT2 (70, -90) are still in
+  // bg_conn. Resolved thresholds = max(50, 70) = 70, min(-70, -90) = -90. Active thresholds were
+  // (50, -70). Expect CreateLeConnection to be called with is_direct = false and the deferred
+  // background thresholds (70, -90)!
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false, 70, -90))
+          .Times(1);
+  EXPECT_TRUE(direct_connect_remove(CLIENT1, address1));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+}
+
+TEST_F(BleConnectionManager, test_app_deregister_proximity_thresholds_restoration) {
+  set_com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl(true);
+
+  // 1. Add background connection for CLIENT1 with (50, -70). Active thresholds = (50, -70).
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false, 50, -70))
+          .Times(1);
+  EXPECT_TRUE(background_connect_add(CLIENT1, address1, 50, -70));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 2. Add direct connection for CLIENT2 (is_direct=true).
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
+  EXPECT_TRUE(direct_connect_add(CLIENT2, address1, /* prefer_relax_mode */ false));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 3. Add background connection for CLIENT3 with different thresholds (70, -90) while direct
+  // connect is active. Threshold update is deferred, so active thresholds stay (50, -70).
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(_, false, _, _, _)).Times(0);
+  EXPECT_TRUE(background_connect_add(CLIENT3, address1, 70, -90));
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // 4. Unregister CLIENT2 (which was doing direct connect).
+  // Now direct connect is gone! Target thresholds = max(50,70)=70, min(-70,-90)=-90.
+  // Active thresholds (50, -70) != Target thresholds (70, -90), so CreateLeConnection (70, -90)
+  // must be called!
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false, 70, -90))
+          .Times(1);
+  on_app_deregistered(CLIENT2);
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+
+  // Cleanup
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
+  on_app_deregistered(CLIENT1);
+  on_app_deregistered(CLIENT3);
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+}
+
 }  // namespace connection_manager
