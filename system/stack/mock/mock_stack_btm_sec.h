@@ -839,6 +839,16 @@ struct btm_sec_get_min_enc_key_size {
 };
 extern struct btm_sec_get_min_enc_key_size btm_sec_get_min_enc_key_size;
 
+// Name: btm_sec_process_pending_enc_reqs
+// Params: const RawAddress& bd_addr, tBT_TRANSPORT transport
+// Return: void
+struct btm_sec_process_pending_enc_reqs {
+  std::function<void(const RawAddress& bd_addr, tBT_TRANSPORT transport)> body{
+          [](const RawAddress& /* bd_addr */, tBT_TRANSPORT /* transport */) {}};
+  void operator()(const RawAddress& bd_addr, tBT_TRANSPORT transport) { body(bd_addr, transport); }
+};
+extern struct btm_sec_process_pending_enc_reqs btm_sec_process_pending_enc_reqs;
+
 }  // namespace stack_btm_sec
 }  // namespace mock
 }  // namespace test

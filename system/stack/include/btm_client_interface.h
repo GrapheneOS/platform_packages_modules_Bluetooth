@@ -68,6 +68,7 @@ struct btm_client_interface_t {
                                                    tBT_TRANSPORT transport);
     [[nodiscard]] bool (*BTM_IsAclConnectionUpAndHandleValid)(const RawAddress& remote_bda,
                                                               tBT_TRANSPORT transport);
+    [[nodiscard]] bool (*BTM_IsBleConnection)(uint16_t hci_handle);
   } peer;
 
   struct {

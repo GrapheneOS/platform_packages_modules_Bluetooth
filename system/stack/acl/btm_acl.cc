@@ -450,6 +450,12 @@ void btm_acl_removed(uint16_t handle) {
     return;
   }
   p_acl->in_use = false;
+  // Satisfy and clear the pending encryption queue for this ACL handle.
+  if (com_android_bluetooth_flags_encrypt_post_pairing()) {
+    btm_sec_process_pending_enc_reqs(p_acl->active_addrt.bda, p_acl->is_transport_br_edr()
+                                                                      ? BT_TRANSPORT_BR_EDR
+                                                                      : BT_TRANSPORT_LE);
+  }
   NotifyAclLinkDown(*p_acl);
   if (p_acl->is_transport_br_edr()) {
     BTM_PM_OnDisconnected(handle);

@@ -38,7 +38,15 @@ struct EattExtension::impl : public MockEattExtension {
 
 void EattExtension::AddFromStorage(const RawAddress& /* bd_addr */) {}
 
-EattExtension::EattExtension() : pimpl_(std::make_unique<impl>()) {}
+thread_local bool in_constructor = false;
+EattExtension::EattExtension() {
+  // avoid recursive creation of the singleton
+  if (!in_constructor) {
+    in_constructor = true;
+    pimpl_ = std::make_unique<impl>();
+    in_constructor = false;
+  }
+}
 
 bool EattExtension::IsEattSupportedByPeer(const RawAddress& bd_addr) {
   return pimpl_->IsEattSupportedByPeer(bd_addr);

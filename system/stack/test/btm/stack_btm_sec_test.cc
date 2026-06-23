@@ -33,9 +33,12 @@
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_security.h"
 #include "stack/btm/internal/btm_api.h"
+#include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/main_thread.h"
 #include "stack/include/sec_hci_link_interface.h"
+#include "stack/include/smp_api_types.h"
+#include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/test/btm/btm_test_fixtures.h"
 #include "test/mock/mock_main_shim_entry.h"
 
@@ -678,5 +681,152 @@ TEST_F(StackBtmSecLinkKeyRequestTest, LinkKeyRequest_DisconnectCancelsTimer) {
   // Assert
   ASSERT_EQ(nullptr, BtmSecurity::Get().lk_req_timer_);
 
+  wipe_secrets_and_remove(p_device);
+}
+
+namespace {
+struct CallbackTracker {
+  bool called = false;
+  tBTM_STATUS status = tBTM_STATUS::BTM_SUCCESS;
+  void reset() {
+    called = false;
+    status = tBTM_STATUS::BTM_SUCCESS;
+  }
+};
+CallbackTracker g_callback_tracker;
+void encryption_callback(RawAddress /* bd_addr */, tBT_TRANSPORT /* transport */,
+                         void* /* p_ref_data */, tBTM_STATUS status) {
+  g_callback_tracker.called = true;
+  g_callback_tracker.status = status;
+}
+}  // namespace
+
+extern tSMP_STATUS smp_pair_return_value;
+
+TEST_F(StackBtmSecWithInitFreeTest, PairingLeCallbackPostPairingCompletion) {
+  set_com_android_bluetooth_flags_encrypt_post_pairing(true);
+  btm_sec_register(dummy_app_reg);
+
+  smp_pair_return_value = SMP_STARTED;
+
+  auto org_is_acl_up = get_btm_client_interface().peer.BTM_IsAclConnectionUp;
+  auto org_is_ble_conn = get_btm_client_interface().peer.BTM_IsBleConnection;
+  get_btm_client_interface().peer.BTM_IsAclConnectionUp = [](const RawAddress&, tBT_TRANSPORT) {
+    return true;
+  };
+  get_btm_client_interface().peer.BTM_IsBleConnection = [](uint16_t) { return true; };
+
+  bluetooth::testing::stack::l2cap::Mock mock_l2cap;
+  bluetooth::testing::stack::l2cap::set_interface(&mock_l2cap);
+  EXPECT_CALL(mock_l2cap, L2CA_GetBleConnRole(kRawAddress))
+          .WillRepeatedly(::testing::Return(HCI_ROLE_PERIPHERAL));
+
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(kRawAddress);
+  ASSERT_NE(nullptr, p_device);
+  p_device->ble_hci_handle = 0x1234;
+
+  BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_WAIT_AUTH_COMPLETE);
+  BtmSecurity::Get().link_spec_.addrt.bda = kRawAddress;
+  BtmSecurity::Get().link_spec_.transport = BT_TRANSPORT_LE;
+  BtmSecurity::Get().pairing_flags_ |= BTM_PAIR_FLAGS_LE_ACTIVE;
+  BtmSecurity::Get().pairing_state_ = BTM_PAIR_STATE_WAIT_AUTH_COMPLETE;
+
+  g_callback_tracker.reset();
+
+  tBTM_STATUS status = get_security_client_interface().BTM_SetEncryption(
+          kRawAddress, BT_TRANSPORT_LE, encryption_callback, nullptr, BTM_BLE_SEC_ENCRYPT);
+  EXPECT_EQ(tBTM_STATUS::BTM_CMD_STARTED, status);
+
+  btm_sec_encrypt_change(p_device->ble_hci_handle, HCI_SUCCESS, 0x01, 0x10);
+
+  EXPECT_FALSE(g_callback_tracker.called);
+
+  tSMP_EVT_DATA smp_data;
+  smp_data.cmplt.reason = SMP_SUCCESS;
+  smp_data.cmplt.sec_level = SMP_SEC_AUTHENTICATED;
+  smp_data.cmplt.smp_over_br = false;
+  smp_data.cmplt.is_pair_cancel = false;
+
+  btm_proc_smp_cback(SMP_COMPLT_EVT, kRawAddress, &smp_data);
+
+  EXPECT_TRUE(g_callback_tracker.called);
+  EXPECT_EQ(tBTM_STATUS::BTM_SUCCESS, g_callback_tracker.status);
+
+  get_btm_client_interface().peer.BTM_IsAclConnectionUp = org_is_acl_up;
+  get_btm_client_interface().peer.BTM_IsBleConnection = org_is_ble_conn;
+  bluetooth::testing::stack::l2cap::reset_interface();
+  smp_pair_return_value = SMP_SUCCESS;
+  wipe_secrets_and_remove(p_device);
+}
+
+TEST_F(StackBtmSecWithInitFreeTest, PairingBredrCallbackImmediatelyAfterEncryption) {
+  set_com_android_bluetooth_flags_encrypt_post_pairing(true);
+
+  auto org_is_acl_up = get_btm_client_interface().peer.BTM_IsAclConnectionUp;
+  get_btm_client_interface().peer.BTM_IsAclConnectionUp = [](const RawAddress&, tBT_TRANSPORT) {
+    return true;
+  };
+
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(kRawAddress);
+  ASSERT_NE(nullptr, p_device);
+  p_device->hci_handle = 0x1234;
+
+  BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_WAIT_AUTH_COMPLETE);
+  BtmSecurity::Get().link_spec_.addrt.bda = kRawAddress;
+  BtmSecurity::Get().link_spec_.transport = BT_TRANSPORT_BR_EDR;
+  BtmSecurity::Get().pairing_flags_ |= BTM_PAIR_FLAGS_WE_STARTED_DD;
+  p_device->sec_rec.classic_link = tSECURITY_STATE::AUTHENTICATING;
+
+  g_callback_tracker.reset();
+
+  tBTM_STATUS status = get_security_client_interface().BTM_SetEncryption(
+          kRawAddress, BT_TRANSPORT_BR_EDR, encryption_callback, nullptr, BTM_BLE_SEC_NONE);
+  EXPECT_EQ(tBTM_STATUS::BTM_CMD_STARTED, status);
+
+  btm_sec_encrypt_change(p_device->hci_handle, HCI_SUCCESS, 0x01, 0x10);
+
+  EXPECT_TRUE(g_callback_tracker.called);
+  EXPECT_EQ(tBTM_STATUS::BTM_SUCCESS, g_callback_tracker.status);
+
+  get_btm_client_interface().peer.BTM_IsAclConnectionUp = org_is_acl_up;
+  wipe_secrets_and_remove(p_device);
+}
+
+TEST_F(StackBtmSecWithInitFreeTest, BondedLeCallbackImmediatelyAfterEncryption) {
+  set_com_android_bluetooth_flags_encrypt_post_pairing(true);
+
+  auto org_is_acl_up = get_btm_client_interface().peer.BTM_IsAclConnectionUp;
+  auto org_is_ble_conn = get_btm_client_interface().peer.BTM_IsBleConnection;
+  get_btm_client_interface().peer.BTM_IsAclConnectionUp = [](const RawAddress&, tBT_TRANSPORT) {
+    return true;
+  };
+  get_btm_client_interface().peer.BTM_IsBleConnection = [](uint16_t) { return true; };
+
+  bluetooth::testing::stack::l2cap::Mock mock_l2cap;
+  bluetooth::testing::stack::l2cap::set_interface(&mock_l2cap);
+  EXPECT_CALL(mock_l2cap, L2CA_GetBleConnRole(kRawAddress))
+          .WillRepeatedly(::testing::Return(HCI_ROLE_CENTRAL));
+
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(kRawAddress);
+  ASSERT_NE(nullptr, p_device);
+  p_device->ble_hci_handle = 0x1234;
+
+  BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_IDLE);
+  p_device->sec_rec.le_link = tSECURITY_STATE::ENCRYPTING;
+
+  g_callback_tracker.reset();
+
+  tBTM_STATUS status = get_security_client_interface().BTM_SetEncryption(
+          kRawAddress, BT_TRANSPORT_LE, encryption_callback, nullptr, BTM_BLE_SEC_ENCRYPT);
+  EXPECT_EQ(tBTM_STATUS::BTM_CMD_STARTED, status);
+
+  btm_sec_encrypt_change(p_device->ble_hci_handle, HCI_SUCCESS, 0x01, 0x10);
+
+  EXPECT_TRUE(g_callback_tracker.called);
+  EXPECT_EQ(tBTM_STATUS::BTM_SUCCESS, g_callback_tracker.status);
+
+  get_btm_client_interface().peer.BTM_IsAclConnectionUp = org_is_acl_up;
+  get_btm_client_interface().peer.BTM_IsBleConnection = org_is_ble_conn;
+  bluetooth::testing::stack::l2cap::reset_interface();
   wipe_secrets_and_remove(p_device);
 }

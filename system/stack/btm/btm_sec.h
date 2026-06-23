@@ -780,3 +780,14 @@ void btm_sec_hci_delete_stored_link_key(const RawAddress& bd_addr);
  *
  ******************************************************************************/
 uint8_t btm_sec_get_min_enc_key_size();
+
+/*******************************************************************************
+ *
+ * Function         btm_sec_process_pending_encrypt_requests
+ *
+ * Description      Process pending encryption requests for the given address.
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT transport);
