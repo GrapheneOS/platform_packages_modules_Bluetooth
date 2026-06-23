@@ -463,7 +463,8 @@ constructor(
 
         // Dispatch scan results with backoff for pending intent scan
         if (Flags.scanPiOptimizationEnabled() && hasPendingIntentClients) {
-            val isNewDiscovery = scanResultDispatcher.recordRawScanResult(rawResult)
+            val isNewDiscovery = scanResultDispatcher.getIsNewDevice(rawResult)
+            scanResultDispatcher.recordRawScanResult(rawResult)
             for (client in scanManager.regularScanQueue) {
                 if (!client.isPendingIntentScan) {
                     continue
