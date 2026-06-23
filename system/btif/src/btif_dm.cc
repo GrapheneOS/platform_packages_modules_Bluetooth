@@ -4394,11 +4394,7 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
   // disconnect the link. This should be done at the end, as if the auth_cmpl failed because of
   // any reason, it will be handled above (such as re-pairing attempt).
   // Disconnect the link only when the device didn't recover from bond-loss as repairing failed.
-  // TODO (b/481170402): Replace the `fail_reason` with just the `state` check while removing
-  // bugfix_autonomous_repairing.
-  bool disconnect = com_android_bluetooth_flags_bugfix_autonomous_repairing()
-                            ? state == BT_BOND_STATE_NONE
-                            : p_auth_cmpl->fail_reason == HCI_ERR_ILLEGAL_COMMAND;
+  bool disconnect = state == BT_BOND_STATE_NONE;
   if (com_android_bluetooth_flags_reset_bond_loss_status()) {
     if (is_repairing(bd_addr) && disconnect) {
       log::warn("Repairing could not be started, disconnecting the link");
