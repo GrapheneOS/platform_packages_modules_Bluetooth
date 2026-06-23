@@ -2154,6 +2154,53 @@ TEST_F(DistanceMeasurementManagerTest, invalid_remote_cs_capabilities) {
   cs_requester_.sync_client_handler();
 }
 
+TEST_F(DistanceMeasurementManagerTest, out_of_order_cs_setup_events_responder) {
+  StartMeasurementParameters params;
+  CsModule cs_responder;
+  cs_responder.Start();
+  cs_responder.ReceivedReadLocalCapabilitiesComplete();
+  cs_responder.dm_manager_->HandleRasServerConnected(
+          params.requester_addr, params.connection_handle, params.resp_hci_role);
+  CsReadCapabilitiesCompleteEvent read_cs_complete_event;
+  cs_responder.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetRemoteSupportedCapabilitiesCompleteEvent(params.connection_handle,
+                                                                read_cs_complete_event));
+  cs_responder.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_DEFAULT_SETTINGS);
+  cs_responder.test_hci_layer_->IncomingEvent(LeCsSetDefaultSettingsCompleteBuilder::Create(
+          /*num_hci_command_packets=*/static_cast<uint8_t>(0xEE), ErrorCode::SUCCESS,
+          params.connection_handle));
+
+  // 1. Controller sends Security Enable Complete prematurely before Config Complete
+  cs_responder.test_hci_layer_->IncomingLeMetaEvent(
+          LeCsSecurityEnableCompleteBuilder::Create(ErrorCode::SUCCESS, params.connection_handle));
+
+  // 2. Controller sends CS Config Complete
+  CsConfigCompleteEvent cs_config_complete_event;
+  cs_config_complete_event.main_mode_type = params.main_mode_type;
+  cs_config_complete_event.rtt_type = params.rtt_type;
+  cs_config_complete_event.cs_role = CsRole::REFLECTOR;
+  cs_responder.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetConfigCompleteEvent(params.connection_handle, cs_config_complete_event));
+
+  // 3. Controller sends CS Procedure Enable Complete
+  CsProcedureEnableCompleteEvent complete_event;
+  cs_responder.test_hci_layer_->IncomingLeMetaEvent(CsModule::GetProcedureEnableCompleteEvent(
+          params.connection_handle, Enable::ENABLED, complete_event));
+  cs_responder.sync_client_handler();
+
+  // Verify responder tracker accepted Procedure Enable and processes ranging subevents
+  CsSubeventResultEvent resp_subevent_result;
+  resp_subevent_result.procedure_done_status = CsProcedureDoneStatus::ALL_RESULTS_COMPLETE;
+  resp_subevent_result.result_data_structures = CsModule::GetSubeventMode2Data(CsRole::REFLECTOR);
+
+  EXPECT_CALL(cs_responder.mock_dm_callbacks_, OnRasFragmentReady(params.requester_addr, _, _, _))
+          .Times(1);
+
+  cs_responder.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetSubeventResultEvent(params.connection_handle, 1, resp_subevent_result));
+  cs_responder.sync_client_handler();
+}
+
 }  // namespace
 }  // namespace hci
 }  // namespace bluetooth

@@ -206,6 +206,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     bool measurement_ongoing = false;
     bool ras_connected = false;
     bool setup_complete = false;
+    bool security_already_enabled = false;
     uint8_t retry_counter_for_read_remote_capability = 0;
     uint8_t retry_counter_for_create_config = 0;
     uint8_t retry_counter_for_set_procedure_parameter = 0;
@@ -1322,6 +1323,10 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       return;
     }
 
+    if (req_it != cs_requester_trackers_.end()) {
+      req_it->second.security_already_enabled = true;
+    }
+
     if (is_expected_by_requester) {
       if (com_android_bluetooth_flags_adapt_cs_config_for_audio() &&
           req_it->second.setup_complete) {
@@ -1337,11 +1342,13 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       }
     }
     auto res_it = cs_responder_trackers_.find(connection_handle);
-    if (res_it != cs_responder_trackers_.end() &&
-        res_it->second.state == CsTrackerState::WAIT_FOR_SECURITY_ENABLED) {
-      res_it->second.state = CsTrackerState::WAIT_FOR_PROCEDURE_ENABLED;
-      if (is_expected_by_requester) {
-        log::warn("both requester and responder were expecting the security_enable_complete!");
+    if (res_it != cs_responder_trackers_.end()) {
+      res_it->second.security_already_enabled = true;
+      if (res_it->second.state == CsTrackerState::WAIT_FOR_SECURITY_ENABLED) {
+        res_it->second.state = CsTrackerState::WAIT_FOR_PROCEDURE_ENABLED;
+        if (is_expected_by_requester) {
+          log::warn("both requester and responder were expecting the security_enable_complete!");
+        }
       }
     }
   }
@@ -1421,16 +1428,35 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       // send the cmd from the BLE central only.
       send_le_cs_security_enable(connection_handle, live_tracker->local_start);
     } else {
-      live_tracker->state = CsTrackerState::WAIT_FOR_SECURITY_ENABLED;
-      if (live_tracker->local_start) {
-        if (live_tracker->enable_security_timeout_alarm == nullptr) {
-          live_tracker->enable_security_timeout_alarm =
-                  std::make_unique<os::Alarm>(&handler_->thread());
+      if (live_tracker->security_already_enabled) {
+        log::info("Security enable already completed, skip WAIT_FOR_SECURITY_ENABLED.");
+        if (live_tracker->local_start) {
+          if (com_android_bluetooth_flags_adapt_cs_config_for_audio() &&
+              live_tracker->setup_complete) {
+            log::info(
+                    "Setup already complete, skip setting procedure parameters and enable "
+                    "procedure.");
+            send_le_cs_procedure_enable(connection_handle, Enable::ENABLED);
+          } else {
+            send_le_cs_set_procedure_parameters(connection_handle, live_tracker->used_config_id,
+                                                live_tracker->remote_num_antennas_supported_,
+                                                live_tracker->remote_max_antenna_paths_supported_);
+          }
+        } else {
+          live_tracker->state = CsTrackerState::WAIT_FOR_PROCEDURE_ENABLED;
         }
-        live_tracker->enable_security_timeout_alarm->Schedule(
-                common::Bind(&impl::le_cs_enable_security_timeout, common::Unretained(this),
-                             connection_handle),
-                std::chrono::milliseconds(kEnableSecurityTimeoutMs));
+      } else {
+        live_tracker->state = CsTrackerState::WAIT_FOR_SECURITY_ENABLED;
+        if (live_tracker->local_start) {
+          if (live_tracker->enable_security_timeout_alarm == nullptr) {
+            live_tracker->enable_security_timeout_alarm =
+                    std::make_unique<os::Alarm>(&handler_->thread());
+          }
+          live_tracker->enable_security_timeout_alarm->Schedule(
+                  common::Bind(&impl::le_cs_enable_security_timeout, common::Unretained(this),
+                               connection_handle),
+                  std::chrono::milliseconds(kEnableSecurityTimeoutMs));
+        }
       }
     }
   }
