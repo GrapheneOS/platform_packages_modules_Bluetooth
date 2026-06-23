@@ -996,13 +996,35 @@ static void gattClientUnregisterAppNative(JNIEnv* /* env */, jobject /* object *
 static void gattClientConnectNative(JNIEnv* env, jobject /* object */, jint app_id, jstring address,
                                     jint addressType, jboolean isDirect, jint transport,
                                     jboolean opportunistic, jboolean prefer_relax_mode,
-                                    jboolean auto_mtu_enabled) {
+                                    jboolean auto_mtu_enabled, jint path_loss_threshold,
+                                    jint rssi_threshold) {
+  constexpr jint JAVA_RSSI_THRESHOLD_NOT_SET = -128;
+  constexpr jint JAVA_PATHLOSS_THRESHOLD_NOT_SET = -1;
+
   if (!sGattIf) {
     return;
   }
 
+  // Map Java threshold parameters to native BTGATT/HCI values.
+  // Java uses specific constants (-128 for RSSI, -1 for Path Loss) to indicate "not set".
+  // Native/HCI layers use 127 (0x7F) to indicate "no filtering/disabled" as per HCI spec.
+  // We map the Java constants and any out-of-range values to the native "no filtering" constant,
+  // and safely cast valid in-range values to int8_t.
+  int8_t mapped_path_loss = BTGATT_PATH_LOSS_THRESHOLD_NO_FILTERING;
+  if (path_loss_threshold != JAVA_PATHLOSS_THRESHOLD_NOT_SET && path_loss_threshold >= 0 &&
+      path_loss_threshold <= 100) {
+    mapped_path_loss = static_cast<int8_t>(path_loss_threshold);
+  }
+
+  int8_t mapped_rssi = BTGATT_RSSI_THRESHOLD_NO_FILTERING;
+  if (rssi_threshold != JAVA_RSSI_THRESHOLD_NOT_SET && rssi_threshold >= -127 &&
+      rssi_threshold <= 20) {
+    mapped_rssi = static_cast<int8_t>(rssi_threshold);
+  }
+
   sGattIf->client->connect(app_id, str2addr(env, address), addressType, isDirect, transport,
-                           opportunistic, prefer_relax_mode, auto_mtu_enabled);
+                           opportunistic, prefer_relax_mode, auto_mtu_enabled, mapped_path_loss,
+                           mapped_rssi);
 }
 
 static void gattClientDisconnectNative(JNIEnv* env, jobject /* object */, jint app_id,
@@ -1973,7 +1995,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"gattClientRegisterAppNative", "(Ljava/util/UUID;Ljava/lang/String;Z)V",
            (void*)gattClientRegisterAppNative},
           {"gattClientUnregisterAppNative", "(I)V", (void*)gattClientUnregisterAppNative},
-          {"gattClientConnectNative", "(ILjava/lang/String;IZIZZZ)V",
+          {"gattClientConnectNative", "(ILjava/lang/String;IZIZZZII)V",
            (void*)gattClientConnectNative},
           {"gattClientDisconnectNative", "(ILjava/lang/String;I)V",
            (void*)gattClientDisconnectNative},

@@ -56,10 +56,11 @@ void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda,
 
 void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
-                    bool prefer_relax_mode, bool auto_mtu_enabled) {
+                    bool prefer_relax_mode, bool auto_mtu_enabled, int8_t path_loss_threshold,
+                    int8_t rssi_threshold) {
   log::assert_that(gatt_interface != nullptr, "Mock GATT interface not set!");
   gatt_interface->Open(app_id, remote_bda, addr_type, connection_type, transport, prefer_relax_mode,
-                       auto_mtu_enabled);
+                       auto_mtu_enabled, path_loss_threshold, rssi_threshold);
 }
 
 void BTA_GATTC_CancelOpen(AppId app_id, const RawAddress& remote_bda, bool is_direct) {

@@ -40,13 +40,13 @@ import com.android.bluetooth.flags.Flags;
  * @see BluetoothDevice#connectGatt
  */
 public final class BluetoothGattConnectionSettings {
-    /** Value for not using RSSI threshold for triggering the connection. */
-    @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
-    public static final int RSSI_THRESHOLD_NOT_SET = -128;
-
     /** Value for not using pathloss threshold for triggering the connection. */
     @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
     public static final int PATHLOSS_THRESHOLD_NOT_SET = -1;
+
+    /** Value for not using RSSI threshold for triggering the connection. */
+    @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
+    public static final int RSSI_THRESHOLD_NOT_SET = -128;
 
     /** Internal representation of the BluetoothGattConnectionSettings parameters. */
     private final InnerParcel mParcel;
@@ -78,19 +78,6 @@ public final class BluetoothGattConnectionSettings {
     }
 
     /**
-     * Returns the RSSI threshold (lower bound) in dBm for initiating connection.
-     *
-     * @see Builder#setRssiThresholdDbm(int)
-     *     <p>Return {@link #RSSI_THRESHOLD_NOT_SET} if rssi threshold is not set or a value in
-     *     range -127 to +20.
-     */
-    @RequiresNoPermission
-    @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
-    public @IntRange(from = -128, to = 20) int getRssiThresholdDbm() {
-        return mParcel.getRssiThresholdDbm();
-    }
-
-    /**
      * Returns the Pathloss threshold (upper bound) in dB for initiating connection.
      *
      * @see Builder#setPathlossThresholdDb(int)
@@ -101,6 +88,19 @@ public final class BluetoothGattConnectionSettings {
     @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
     public @IntRange(from = -1, to = 100) int getPathlossThresholdDb() {
         return mParcel.getPathlossThresholdDb();
+    }
+
+    /**
+     * Returns the RSSI threshold (lower bound) in dBm for initiating connection.
+     *
+     * @see Builder#setRssiThresholdDbm(int)
+     *     <p>Return {@link #RSSI_THRESHOLD_NOT_SET} if rssi threshold is not set or a value in
+     *     range -127 to +20.
+     */
+    @RequiresNoPermission
+    @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
+    public @IntRange(from = -128, to = 20) int getRssiThresholdDbm() {
+        return mParcel.getRssiThresholdDbm();
     }
 
     /**
@@ -118,10 +118,10 @@ public final class BluetoothGattConnectionSettings {
                 .append(getTransport())
                 .append(", AutomaticMtuEnabled=")
                 .append(isAutomaticMtuEnabled())
-                .append(", RssiThresholdDbm=")
-                .append(getRssiThresholdDbm())
                 .append(", PathlossThresholdDb=")
                 .append(getPathlossThresholdDb())
+                .append(", RssiThresholdDbm=")
+                .append(getRssiThresholdDbm())
                 .append("}");
         return builder.toString();
     }
@@ -221,48 +221,6 @@ public final class BluetoothGattConnectionSettings {
         }
 
         /**
-         * Sets the RSSI threshold for initiating a connection. If the device is already connected,
-         * then the GATT connection will succeed regardless of the RSSI.
-         *
-         * <p>The RSSI threshold is used to initiate an LE connection to a remote device when
-         * autoConnect is enabled. When autoConnect is enabled, the Bluetooth controller will add
-         * the remote device to the accept list and initiate the connection when the device is in
-         * range and has a strong signal. The Bluetooth controller will initiate the connection if
-         * the RSSI is greater than the given RSSI threshold value.
-         *
-         * <p>This is just a preference for the Bluetooth controller; the controller may or may not
-         * use this threshold to initiate the connection.
-         *
-         * <p>When multiple applications request connections with different RSSI threshold values,
-         * the Bluetooth system will use the lowest (least stringent) RSSI threshold among all
-         * active requests when initiating the next LE connection based on signal strength, allowing
-         * connections to be initiated at weaker signal levels if any app requests it.
-         *
-         * <p>Default RSSI threshold will be set to {@link #RSSI_THRESHOLD_NOT_SET} which indicates
-         * that RSSI based LE connection trigger is not enabled.
-         *
-         * <p>Pathloss threshold set using {@link #setPathlossThresholdDb} will be prioritized over
-         * RSSI threshold for triggering LE connection. RSSI threshold will be used for triggering
-         * LE connection only if pathloss threshold is not set.
-         *
-         * @param rssiThresholdDbm the RSSI threshold in dBm for initiating connection.
-         * @return This builder.
-         */
-        @NonNull
-        @RequiresNoPermission
-        @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
-        public Builder setRssiThresholdDbm(@IntRange(from = -128, to = 20) int rssiThresholdDbm) {
-            if (rssiThresholdDbm < -128 || rssiThresholdDbm > 20) {
-                throw new IllegalArgumentException(
-                        "Invalid rssiThresholdDbm: "
-                                + rssiThresholdDbm
-                                + ". Must be between -128 and 20");
-            }
-            mParcel.mRssiThresholdDbm = rssiThresholdDbm;
-            return this;
-        }
-
-        /**
          * Sets the Pathloss threshold for initiating a connection. If the device is already
          * connected, then the GATT connection will succeed regardless of the Pathloss Threshold.
          *
@@ -305,6 +263,48 @@ public final class BluetoothGattConnectionSettings {
         }
 
         /**
+         * Sets the RSSI threshold for initiating a connection. If the device is already connected,
+         * then the GATT connection will succeed regardless of the RSSI.
+         *
+         * <p>The RSSI threshold is used to initiate an LE connection to a remote device when
+         * autoConnect is enabled. When autoConnect is enabled, the Bluetooth controller will add
+         * the remote device to the accept list and initiate the connection when the device is in
+         * range and has a strong signal. The Bluetooth controller will initiate the connection if
+         * the RSSI is greater than the given RSSI threshold value.
+         *
+         * <p>This is just a preference for the Bluetooth controller; the controller may or may not
+         * use this threshold to initiate the connection.
+         *
+         * <p>When multiple applications request connections with different RSSI threshold values,
+         * the Bluetooth system will use the lowest (least stringent) RSSI threshold among all
+         * active requests when initiating the next LE connection based on signal strength, allowing
+         * connections to be initiated at weaker signal levels if any app requests it.
+         *
+         * <p>Default RSSI threshold will be set to {@link #RSSI_THRESHOLD_NOT_SET} which indicates
+         * that RSSI based LE connection trigger is not enabled.
+         *
+         * <p>Pathloss threshold set using {@link #setPathlossThresholdDb} will be prioritized over
+         * RSSI threshold for triggering LE connection. RSSI threshold will be used for triggering
+         * LE connection only if pathloss threshold is not set.
+         *
+         * @param rssiThresholdDbm the RSSI threshold in dBm for initiating connection.
+         * @return This builder.
+         */
+        @NonNull
+        @RequiresNoPermission
+        @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
+        public Builder setRssiThresholdDbm(@IntRange(from = -128, to = 20) int rssiThresholdDbm) {
+            if (rssiThresholdDbm < -128 || rssiThresholdDbm > 20) {
+                throw new IllegalArgumentException(
+                        "Invalid rssiThresholdDbm: "
+                                + rssiThresholdDbm
+                                + ". Must be between -128 and 20");
+            }
+            mParcel.mRssiThresholdDbm = rssiThresholdDbm;
+            return this;
+        }
+
+        /**
          * Builds a {@link BluetoothGattConnectionSettings} object.
          *
          * @return A new {@link BluetoothGattConnectionSettings} object with the configured
@@ -324,8 +324,8 @@ public final class BluetoothGattConnectionSettings {
         int mTransport = BluetoothDevice.TRANSPORT_LE;
         boolean mOpportunistic = false;
         boolean mAutoMtuEnabled = true;
-        int mRssiThresholdDbm = RSSI_THRESHOLD_NOT_SET;
         int mPathlossThresholdDb = PATHLOSS_THRESHOLD_NOT_SET;
+        int mRssiThresholdDbm = RSSI_THRESHOLD_NOT_SET;
 
         InnerParcel() {}
 
@@ -349,8 +349,8 @@ public final class BluetoothGattConnectionSettings {
                     transport,
                     opportunistic,
                     autoMtuEnabled,
-                    RSSI_THRESHOLD_NOT_SET,
-                    PATHLOSS_THRESHOLD_NOT_SET);
+                    PATHLOSS_THRESHOLD_NOT_SET,
+                    RSSI_THRESHOLD_NOT_SET);
         }
 
         public InnerParcel(
@@ -358,14 +358,14 @@ public final class BluetoothGattConnectionSettings {
                 int transport,
                 boolean opportunistic,
                 boolean autoMtuEnabled,
-                int rssiThresholdDbm,
-                int pathlossThresholdDb) {
+                int pathlossThresholdDb,
+                int rssiThresholdDbm) {
             mIsDirectConnection = isDirectConnection;
             mTransport = transport;
             mOpportunistic = opportunistic;
             mAutoMtuEnabled = autoMtuEnabled;
-            mRssiThresholdDbm = rssiThresholdDbm;
             mPathlossThresholdDb = pathlossThresholdDb;
+            mRssiThresholdDbm = rssiThresholdDbm;
         }
 
         @RequiresNoPermission
@@ -389,13 +389,13 @@ public final class BluetoothGattConnectionSettings {
         }
 
         @RequiresNoPermission
-        public int getRssiThresholdDbm() {
-            return mRssiThresholdDbm;
+        public int getPathlossThresholdDb() {
+            return mPathlossThresholdDb;
         }
 
         @RequiresNoPermission
-        public int getPathlossThresholdDb() {
-            return mPathlossThresholdDb;
+        public int getRssiThresholdDbm() {
+            return mRssiThresholdDbm;
         }
 
         @Override
@@ -409,8 +409,8 @@ public final class BluetoothGattConnectionSettings {
             out.writeInt(mTransport);
             out.writeBoolean(mOpportunistic);
             out.writeBoolean(mAutoMtuEnabled);
-            out.writeInt(mRssiThresholdDbm);
             out.writeInt(mPathlossThresholdDb);
+            out.writeInt(mRssiThresholdDbm);
         }
 
         @Override
@@ -422,8 +422,8 @@ public final class BluetoothGattConnectionSettings {
                     && mTransport == that.mTransport
                     && mOpportunistic == that.mOpportunistic
                     && mAutoMtuEnabled == that.mAutoMtuEnabled
-                    && mRssiThresholdDbm == that.mRssiThresholdDbm
-                    && mPathlossThresholdDb == that.mPathlossThresholdDb;
+                    && mPathlossThresholdDb == that.mPathlossThresholdDb
+                    && mRssiThresholdDbm == that.mRssiThresholdDbm;
         }
 
         @Override
@@ -433,8 +433,8 @@ public final class BluetoothGattConnectionSettings {
                     mTransport,
                     mOpportunistic,
                     mAutoMtuEnabled,
-                    mRssiThresholdDbm,
-                    mPathlossThresholdDb);
+                    mPathlossThresholdDb,
+                    mRssiThresholdDbm);
         }
 
         public static final @NonNull Parcelable.Creator<InnerParcel> CREATOR =

@@ -341,6 +341,8 @@ class GattServiceTest(flags: FlagsWrapper) {
                 opportunistic,
                 false,
                 isAutomaticMtuEnabled,
+                BluetoothGattConnectionSettings.PATHLOSS_THRESHOLD_NOT_SET,
+                BluetoothGattConnectionSettings.RSSI_THRESHOLD_NOT_SET,
             )
     }
 
@@ -379,6 +381,47 @@ class GattServiceTest(flags: FlagsWrapper) {
                 opportunistic,
                 true, /* preferRelaxMode */
                 isAutomaticMtuEnabled,
+                BluetoothGattConnectionSettings.PATHLOSS_THRESHOLD_NOT_SET,
+                BluetoothGattConnectionSettings.RSSI_THRESHOLD_NOT_SET,
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN_IMPL)
+    fun clientConnect_withProximityThresholds_passesThresholdsToNative() {
+        val isDirect = false
+        val transport = BluetoothDevice.TRANSPORT_LE
+        val opportunistic = false
+        val isAutomaticMtuEnabled = false
+        val pathLossThreshold = 50
+        val rssiThreshold = -70
+
+        service.clientConnect(
+            gattCallback,
+            device,
+            BluetoothGattConnectionSettings.InnerParcel(
+                isDirect,
+                transport,
+                opportunistic,
+                isAutomaticMtuEnabled,
+                pathLossThreshold,
+                rssiThreshold,
+            ),
+            source,
+        )
+
+        verify(nativeInterface)
+            .gattClientConnect(
+                CLIENT_IF,
+                device,
+                device.getAddressType(),
+                isDirect,
+                transport,
+                opportunistic,
+                false,
+                isAutomaticMtuEnabled,
+                pathLossThreshold,
+                rssiThreshold,
             )
     }
 
@@ -419,6 +462,8 @@ class GattServiceTest(flags: FlagsWrapper) {
                 opportunistic,
                 false,
                 isAutomaticMtuEnabled,
+                BluetoothGattConnectionSettings.PATHLOSS_THRESHOLD_NOT_SET,
+                BluetoothGattConnectionSettings.RSSI_THRESHOLD_NOT_SET,
             )
 
         service.onConnectedFromNative(
@@ -468,6 +513,8 @@ class GattServiceTest(flags: FlagsWrapper) {
                 opportunistic,
                 false,
                 isAutomaticMtuEnabled,
+                BluetoothGattConnectionSettings.PATHLOSS_THRESHOLD_NOT_SET,
+                BluetoothGattConnectionSettings.RSSI_THRESHOLD_NOT_SET,
             )
 
         service.onConnectedFromNative(CLIENT_IF, 15, transport, BluetoothGatt.GATT_SUCCESS, device)
@@ -513,6 +560,8 @@ class GattServiceTest(flags: FlagsWrapper) {
                 opportunistic,
                 false,
                 isAutomaticMtuEnabled,
+                BluetoothGattConnectionSettings.PATHLOSS_THRESHOLD_NOT_SET,
+                BluetoothGattConnectionSettings.RSSI_THRESHOLD_NOT_SET,
             )
 
         service.onConnectedFromNative(CLIENT_IF, 15, transport, BluetoothGatt.GATT_SUCCESS, device)

@@ -35,7 +35,9 @@ public:
   virtual void AppDeregister(AppId app_id) = 0;
   virtual void Open(AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
-                    bool prefer_relax_mode, bool auto_mtu_enabled) = 0;
+                    bool prefer_relax_mode, bool auto_mtu_enabled,
+                    int8_t path_loss_threshold = BTGATT_PATH_LOSS_THRESHOLD_NO_FILTERING,
+                    int8_t rssi_threshold = BTGATT_RSSI_THRESHOLD_NO_FILTERING) = 0;
   virtual void Open(AppId app_id, const RawAddress& remote_bda,
                     tBTM_BLE_CONN_TYPE connection_type) = 0;
   virtual void CancelOpen(AppId app_id, const RawAddress& remote_bda, bool is_direct) = 0;
@@ -100,7 +102,8 @@ public:
   MOCK_METHOD((void), Open,
               (AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
                tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
-               bool prefer_relax_mode, bool auto_mtu_enabled),
+               bool prefer_relax_mode, bool auto_mtu_enabled,
+               int8_t path_loss_threshold, int8_t rssi_threshold),
               (override));
   MOCK_METHOD((void), Open,
               (AppId app_id, const RawAddress& remote_bda,
