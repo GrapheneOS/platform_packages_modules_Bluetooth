@@ -34,7 +34,6 @@
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
-#include <com_android_bluetooth_flags.h>
 #include <hardware/bluetooth.h>
 #include <hardware/bt_gatt.h>
 #include <hardware/bt_gatt_types.h>
@@ -579,19 +578,15 @@ static void btif_gattc_reg_for_notification_impl(AppId app_id, const RawAddress&
                                                  uint16_t handle) {
   tGATT_STATUS status = BTA_GATTC_RegisterForNotifications(app_id, bda, handle);
   // TODO: conn_id is currently unused
-  if (com_android_bluetooth_flags_gatt_reg_notification_on_jni_thread()) {
-    do_in_jni_thread(BindOnce(
-            [](tGATT_STATUS status, uint16_t handle) {
-              auto callbacks = bt_gatt_callbacks;
-              HAL_CBACK(callbacks, client->register_for_notification_cb,
-                        /* conn_id */ 0, 1, status, handle);
-            },
-            status, handle));
-  } else {
-    auto callbacks = bt_gatt_callbacks;
-    HAL_CBACK(callbacks, client->register_for_notification_cb,
-              /* conn_id */ 0, 1, status, handle);
-  }
+
+  do_in_jni_thread(BindOnce(
+          [](tGATT_STATUS status, uint16_t handle) {
+            auto callbacks = bt_gatt_callbacks;
+            HAL_CBACK(callbacks, client->register_for_notification_cb,
+                      /* conn_id */ 0, 1, status, handle);
+          },
+          status, handle));
+
 }
 
 BtStatus btif_gattc_reg_for_notification(int app_id, const RawAddress& bd_addr, uint16_t handle) {
@@ -605,19 +600,15 @@ static void btif_gattc_dereg_for_notification_impl(AppId app_id, const RawAddres
                                                    uint16_t handle) {
   tGATT_STATUS status = BTA_GATTC_DeregisterForNotifications(app_id, bda, handle);
   // TODO: conn_id is currently unused
-  if (com_android_bluetooth_flags_gatt_reg_notification_on_jni_thread()) {
-    do_in_jni_thread(BindOnce(
-            [](tGATT_STATUS status, uint16_t handle) {
-              auto callbacks = bt_gatt_callbacks;
-              HAL_CBACK(callbacks, client->register_for_notification_cb,
-                        /* conn_id */ 0, 0, status, handle);
-            },
-            status, handle));
-  } else {
-    auto callbacks = bt_gatt_callbacks;
-    HAL_CBACK(callbacks, client->register_for_notification_cb,
-              /* conn_id */ 0, 0, status, handle);
-  }
+
+  do_in_jni_thread(BindOnce(
+          [](tGATT_STATUS status, uint16_t handle) {
+            auto callbacks = bt_gatt_callbacks;
+            HAL_CBACK(callbacks, client->register_for_notification_cb,
+                      /* conn_id */ 0, 0, status, handle);
+          },
+          status, handle));
+
 }
 
 BtStatus btif_gattc_dereg_for_notification(int app_id, const RawAddress& bd_addr, uint16_t handle) {

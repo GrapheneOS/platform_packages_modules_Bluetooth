@@ -47,16 +47,6 @@ flag {
 }
 
 flag {
-    name: "gatt_reg_notification_on_jni_thread"
-    namespace: "bluetooth"
-    description: "Push register notification callback on JNI thread"
-    bug: "462776109"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "gatt_service_changed_subscription"
     namespace: "bluetooth"
     description: "Subscribe to the GATT service changed indications on discovering GATT database"
