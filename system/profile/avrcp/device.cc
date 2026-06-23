@@ -876,26 +876,15 @@ void Device::PlaybackPosNotificationResponse(uint8_t label, bool interim, PlaySt
     log::verbose("Queue next play position update");
     play_pos_update_cb_.Reset(
             base::Bind(&Device::HandlePlayPosUpdate, weak_ptr_factory_.GetWeakPtr()));
-    if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-      /**
-       * The `replace_message_loop_thread_with_gd_handler` flag converts libchrome `base::Thread`
-       * usage to `GdThread`. This makes `btbase::AbstractMessageLoop::current_task_runner()` return
-       * `NULL`, so we must post delayed tasks directly to the main thread.
-       *
-       * Considering `play_pos_interval_` is in `seconds` unit.
-       */
-      do_in_main_thread_delayed(play_pos_update_cb_.callback(),
-                                std::chrono::microseconds(play_pos_interval_ * 1000000));
-      return;
-    }
-
-    btbase::AbstractMessageLoop::current_task_runner()->PostDelayedTask(
-            FROM_HERE, play_pos_update_cb_.callback(),
-#if BASE_VER < 931007
-            base::TimeDelta::FromSeconds(play_pos_interval_));
-#else
-            base::Seconds(play_pos_interval_));
-#endif
+    /**
+     * The `replace_message_loop_thread_with_gd_handler` flag converts libchrome `base::Thread`
+     * usage to `GdThread`. This makes `btbase::AbstractMessageLoop::current_task_runner()` return
+     * `NULL`, so we must post delayed tasks directly to the main thread.
+     *
+     * Considering `play_pos_interval_` is in `seconds` unit.
+     */
+    do_in_main_thread_delayed(play_pos_update_cb_.callback(),
+                              std::chrono::seconds(play_pos_interval_));
   }
 }
 

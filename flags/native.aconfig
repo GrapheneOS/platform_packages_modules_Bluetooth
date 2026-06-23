@@ -11,12 +11,6 @@ flag {
     }
 }
 
-flag {
-    name: "replace_message_loop_thread_with_gd_handler"
-    namespace: "bluetooth"
-    description: "Use GD Handler and Reactor Thread instead of MessageLoopThread in legacy stack"
-    bug: "418119118"
-}
 
 flag {
     name: "remove_handler_clear"

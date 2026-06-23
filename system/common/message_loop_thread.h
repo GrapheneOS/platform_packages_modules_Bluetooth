@@ -112,20 +112,7 @@ public:
   void ShutDown();
 
   /**
-   * Get the current thread ID returned by PlatformThread::CurrentId()
-   *
-   * On Android platform, this value should be the same as the tid logged by
-   * logcat, which is returned by gettid(). On other platform, this thread id
-   * may have different meanings. Therefore, this ID is only good for logging
-   * and thread comparison purpose
-   *
-   * @return this thread's ID
-   */
-  base::PlatformThreadId GetThreadId() const;
-
-  /**
    * Check if the current thread in use is same as this thread.
-   * Note: This is only valid when flag replace_message_loop_thread_with_gd_handler is enabled.
    *
    * @return true if the current thread in use is same as this thread.
    */
@@ -158,21 +145,6 @@ public:
    * @return true on success, false otherwise
    */
   bool EnableRealTimeScheduling();
-
-  /**
-   * Return the weak pointer to this object. This can be useful when posting
-   * delayed tasks to this MessageLoopThread using Timer.
-   */
-  base::WeakPtr<MessageLoopThread> GetWeakPtr();
-
-  /**
-   * Return the message loop for this thread. Accessing raw message loop is not
-   * recommended as message loop can be freed internally.
-   *
-   * @return message loop associated with this thread, nullptr if thread is not
-   * running
-   */
-  btbase::AbstractMessageLoop* message_loop() const;
 
   /**
    * Post a task to run on this thread after a specified delay. If the task
@@ -304,46 +276,14 @@ public:
    */
   static pid_t GetLinuxThreadId(MessageLoopThread* context = nullptr);
 
-  pid_t GetLinuxTid() const { return linux_tid_; }
-
 private:
-  /**
-   * Static method to run the thread
-   *
-   * This is used instead of a C++ lambda because of the use of std::shared_ptr
-   *
-   * @param context needs to be a pointer to an instance of MessageLoopThread
-   * @param start_up_promise a std::promise that is used to notify calling
-   * thread the completion of message loop start-up
-   */
-  static void RunThread(MessageLoopThread* context, std::promise<void> start_up_promise);
-
-  /**
-   * Actual method to run the thread, blocking until ShutDown() is called
-   *
-   * @param start_up_promise a std::promise that is used to notify calling
-   * thread the completion of message loop start-up
-   */
-  void Run(std::promise<void> start_up_promise);
-
   mutable std::recursive_mutex api_mutex_;
   const std::string thread_name_;
-  btbase::AbstractMessageLoop* message_loop_;
-  base::RunLoop* run_loop_;
-  std::thread* thread_;
-  base::PlatformThreadId thread_id_;
-  // Linux specific abstractions
-  pid_t linux_tid_;
-  bool shutting_down_;
 
   os::Thread* handler_thread_;
   os::Handler* handler_;
   os::Thread::Priority handler_thread_priority_;
   static os::BlockedThreads blocked_threads_;
-  // Member variables should appear before the WeakPtrFactory, to ensure
-  // that any WeakPtrs are invalidated before its members
-  // variable's destructors are executed, rendering them invalid.
-  base::WeakPtrFactory<MessageLoopThread> weak_ptr_factory_{this};
   static int sync_task_posted_count_;
 };
 

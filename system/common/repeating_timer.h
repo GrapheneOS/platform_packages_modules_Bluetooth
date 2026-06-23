@@ -82,7 +82,6 @@ public:
   bool IsScheduled() const;
 
 private:
-  base::WeakPtr<MessageLoopThread> message_loop_thread_weak_ptr_;
   MessageLoopThread* message_loop_thread_;
   base::CancelableClosure task_wrapper_;
   base::RepeatingClosure task_;
