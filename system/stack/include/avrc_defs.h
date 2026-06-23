@@ -25,7 +25,9 @@
 #define _AVRC_DEFS_H
 
 #include <cstdint>
+#include <string>
 
+#include "include/macros.h"
 #include "stack/include/bt_hdr.h"
 
 /*****************************************************************************
@@ -386,24 +388,68 @@ typedef uint8_t tAVRC_PLAYSTATE;
 
 /* Define the events that can be registered for notifications
  */
-#define AVRC_EVT_INVALID 0x00
-#define AVRC_EVT_PLAY_STATUS_CHANGE 0x01
-#define AVRC_EVT_TRACK_CHANGE 0x02
-#define AVRC_EVT_TRACK_REACHED_END 0x03
-#define AVRC_EVT_TRACK_REACHED_START 0x04
-#define AVRC_EVT_PLAY_POS_CHANGED 0x05
-#define AVRC_EVT_BATTERY_STATUS_CHANGE 0x06
-#define AVRC_EVT_SYSTEM_STATUS_CHANGE 0x07
-#define AVRC_EVT_APP_SETTING_CHANGE 0x08
-/* added in AVRCP 1.4 */
-#define AVRC_EVT_NOW_PLAYING_CHANGE 0x09
-#define AVRC_EVT_AVAL_PLAYERS_CHANGE 0x0a
-#define AVRC_EVT_ADDR_PLAYER_CHANGE 0x0b
-#define AVRC_EVT_UIDS_CHANGE 0x0c
-#define AVRC_EVT_VOLUME_CHANGE 0x0d
+enum tAVRC_EVT : uint8_t {
+  AVRC_EVT_INVALID = 0x00,
+  AVRC_EVT_PLAY_STATUS_CHANGE = 0x01,
+  AVRC_EVT_TRACK_CHANGE = 0x02,
+  AVRC_EVT_TRACK_REACHED_END = 0x03,
+  AVRC_EVT_TRACK_REACHED_START = 0x04,
+  AVRC_EVT_PLAY_POS_CHANGED = 0x05,
+  AVRC_EVT_BATTERY_STATUS_CHANGE = 0x06,
+  AVRC_EVT_SYSTEM_STATUS_CHANGE = 0x07,
+  AVRC_EVT_APP_SETTING_CHANGE = 0x08,
+  /* added in AVRCP 1.4 */
+  AVRC_EVT_NOW_PLAYING_CHANGE = 0x09,
+  AVRC_EVT_AVAL_PLAYERS_CHANGE = 0x0a,
+  AVRC_EVT_ADDR_PLAYER_CHANGE = 0x0b,
+  AVRC_EVT_UIDS_CHANGE = 0x0c,
+  AVRC_EVT_VOLUME_CHANGE = 0x0d,
+};
 
-/* the number of events that can be registered for notifications */
-#define AVRC_NUM_NOTIF_EVENTS 0x0d
+inline bool avrc_is_valid_evt(tAVRC_EVT event) {
+  return event >= AVRC_EVT_PLAY_STATUS_CHANGE && event <= AVRC_EVT_VOLUME_CHANGE;
+}
+
+inline std::string avrc_evt_text(const tAVRC_EVT& event) {
+  switch (event) {
+    case AVRC_EVT_INVALID:
+      return "INVALID";
+    case AVRC_EVT_PLAY_STATUS_CHANGE:
+      return "PLAY_STATUS_CHANGE";
+    case AVRC_EVT_TRACK_CHANGE:
+      return "TRACK_CHANGE";
+    case AVRC_EVT_TRACK_REACHED_END:
+      return "TRACK_REACHED_END";
+    case AVRC_EVT_TRACK_REACHED_START:
+      return "TRACK_REACHED_START";
+    case AVRC_EVT_PLAY_POS_CHANGED:
+      return "PLAY_POS_CHANGED";
+    case AVRC_EVT_BATTERY_STATUS_CHANGE:
+      return "BATTERY_STATUS_CHANGE";
+    case AVRC_EVT_SYSTEM_STATUS_CHANGE:
+      return "SYSTEM_STATUS_CHANGE";
+    case AVRC_EVT_APP_SETTING_CHANGE:
+      return "APP_SETTING_CHANGE";
+    case AVRC_EVT_NOW_PLAYING_CHANGE:
+      return "NOW_PLAYING_CHANGE";
+    case AVRC_EVT_AVAL_PLAYERS_CHANGE:
+      return "AVAL_PLAYERS_CHANGE";
+    case AVRC_EVT_ADDR_PLAYER_CHANGE:
+      return "ADDR_PLAYER_CHANGE";
+    case AVRC_EVT_UIDS_CHANGE:
+      return "UIDS_CHANGE";
+    case AVRC_EVT_VOLUME_CHANGE:
+      return "VOLUME_CHANGE";
+    default:
+      break;
+  }
+  RETURN_UNKNOWN_TYPE_STRING(tAVRC_EVT, event);
+}
+
+namespace std {
+template <>
+struct formatter<tAVRC_EVT> : string_formatter<tAVRC_EVT, avrc_evt_text> {};
+}  // namespace std
 
 #define AVRC_EVT_MSG_LEN_1 0x01
 #define AVRC_EVT_MSG_LEN_2 0x02
@@ -999,7 +1045,7 @@ typedef struct {
 
 typedef union {
   uint32_t company_id[AVRC_CAP_MAX_NUM_COMP_ID];
-  uint8_t event_id[AVRC_CAP_MAX_NUM_EVT_ID];
+  tAVRC_EVT event_id[AVRC_CAP_MAX_NUM_EVT_ID];
 } tAVRC_CAPS_PARAM;
 
 typedef struct {
@@ -1148,7 +1194,7 @@ typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
   uint8_t opcode; /* Op Code (assigned by AVRC_BldCommand according to pdu) */
-  uint8_t event_id;
+  tAVRC_EVT event_id;
   uint32_t param;
 } tAVRC_REG_NOTIF_CMD;
 
@@ -1387,7 +1433,7 @@ typedef struct {
   tAVRC_STS status;
   uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
                      user. Invalid one to generate according to PDU. */
-  uint8_t event_id;
+  tAVRC_EVT event_id;
   tAVRC_NOTIF_RSP_PARAM param;
 } tAVRC_REG_NOTIF_RSP;
 

@@ -462,7 +462,7 @@ typedef struct {
   uint8_t num_evt_ids;           /* event id count in p_meta_evt_ids */
   tBTA_AV_CODE rc_pass_rsp;      /* the default response code for pass through commands */
   const uint32_t* p_meta_co_ids; /* the metadata Get Capabilities response for company id */
-  const uint8_t* p_meta_evt_ids; /* the metadata Get Capabilities response for event id */
+  const tAVRC_EVT* p_meta_evt_ids; /* the metadata Get Capabilities response for event id */
   char avrc_controller_name[BTA_SERVICE_NAME_LEN]; /* Default AVRCP controller name */
   char avrc_target_name[BTA_SERVICE_NAME_LEN];     /* Default AVRCP target name*/
 } tBTA_AV_CFG;

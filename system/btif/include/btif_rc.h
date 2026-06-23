@@ -79,7 +79,7 @@ class RawAddress;
 typedef enum { eNOT_REGISTERED, eREGISTERED, eINTERIM } btif_rc_nfn_reg_status_t;
 
 struct btif_rc_supported_event_t {
-  uint8_t event_id;
+  tAVRC_EVT event_id;
   uint8_t label;
   btif_rc_nfn_reg_status_t status;
 };
@@ -108,7 +108,7 @@ struct rc_passthru_context_t {
 // The context associated with a vendor command
 struct rc_vendor_context_t {
   uint8_t pdu_id;
-  uint8_t event_id;
+  tAVRC_EVT event_id;
 };
 
 // The context associated with a browsing command
@@ -332,13 +332,13 @@ struct btif_rc_interface {
    * Focus: Management of asynchronous status updates and error recovery
    * for timed-out transactions.
    *************************************************************************/
-  [[nodiscard]] BtStatus (*register_notification_cmd)(uint8_t event_id, uint32_t event_value,
+  [[nodiscard]] BtStatus (*register_notification_cmd)(tAVRC_EVT event_id, uint32_t event_value,
                                                       btif_rc_device_cb_t* p_dev);
   void (*register_for_event_notification)(btif_rc_supported_event_t* p_event,
                                           btif_rc_device_cb_t* p_dev);
   void (*handle_notification_response)(tBTA_AV_META_MSG* pmeta_msg, tAVRC_REG_NOTIF_RSP* p_rsp);
   [[nodiscard]] bool (*iterate_supported_event_list_for_interim_rsp)(void* data, void* cb_data);
-  void (*rc_notification_interim_timeout)(btif_rc_device_cb_t* p_dev, uint8_t event_id);
+  void (*rc_notification_interim_timeout)(btif_rc_device_cb_t* p_dev, tAVRC_EVT event_id);
   void (*rc_ctrl_procedure_complete)(btif_rc_device_cb_t* p_dev);
   void (*start_transaction_timer)(btif_rc_device_cb_t* p_dev, uint8_t label, uint64_t timeout_ms);
   void (*clear_cmd_timeout)(btif_rc_device_cb_t* p_dev, uint8_t label);

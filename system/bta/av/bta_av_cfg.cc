@@ -95,7 +95,7 @@ static uint16_t get_bta_avk_rc_supf_tg() {
  * If the number of event IDs is changed in this array, BTA_AV_NUM_RC_EVT_IDS
  * also needs to be changed.
  */
-const uint8_t bta_av_meta_caps_evt_ids[] = {
+const tAVRC_EVT bta_av_meta_caps_evt_ids[] = {
         AVRC_EVT_PLAY_STATUS_CHANGE,  AVRC_EVT_TRACK_CHANGE,       AVRC_EVT_PLAY_POS_CHANGED,
         AVRC_EVT_AVAL_PLAYERS_CHANGE, AVRC_EVT_ADDR_PLAYER_CHANGE, AVRC_EVT_UIDS_CHANGE,
         AVRC_EVT_NOW_PLAYING_CHANGE,
@@ -109,9 +109,9 @@ const uint8_t bta_av_meta_caps_evt_ids[] = {
   (sizeof(bta_av_meta_caps_evt_ids) / sizeof(bta_av_meta_caps_evt_ids[0]))
 #endif /* BTA_AV_NUM_RC_EVT_IDS */
 
-static const uint8_t* get_bta_avk_meta_caps_evt_ids() {
+static const tAVRC_EVT* get_bta_avk_meta_caps_evt_ids() {
   if (avrcp_controller_absolute_volume_enabled()) {
-    static const uint8_t bta_avk_meta_caps_evt_ids[] = {
+    static const tAVRC_EVT bta_avk_meta_caps_evt_ids[] = {
             AVRC_EVT_VOLUME_CHANGE,
     };
     return bta_avk_meta_caps_evt_ids;
@@ -125,7 +125,7 @@ static uint8_t get_bta_avk_meta_caps_num_evt_ids() {
 }
 
 // These are the only events used with AVRCP1.3
-const uint8_t bta_av_meta_caps_evt_ids_avrcp13[] = {
+const tAVRC_EVT bta_av_meta_caps_evt_ids_avrcp13[] = {
         AVRC_EVT_PLAY_STATUS_CHANGE,
         AVRC_EVT_TRACK_CHANGE,
         AVRC_EVT_PLAY_POS_CHANGED,

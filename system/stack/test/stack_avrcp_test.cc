@@ -44,11 +44,11 @@ TEST_F(StackAvrcpTest, test_avrcp_ctrl_parse_vendor_rsp) {
   memset(vendor_rsp_buf, 0, sizeof(vendor_rsp_buf));
   vendor_rsp_buf[0] = AVRC_PDU_GET_ELEMENT_ATTR;
   uint8_t* p = &vendor_rsp_buf[2];
-  UINT16_TO_BE_STREAM(p, 0x0009);   // parameter length
-  UINT8_TO_STREAM(p, 0x01);         // number of attributes
+  UINT16_TO_BE_STREAM(p, 0x0009);                    // parameter length
+  UINT8_TO_STREAM(p, 0x01);                          // number of attributes
   UINT32_TO_BE_STREAM(p, AVRC_MEDIA_ATTR_ID_TITLE);  // attribute ID
-  UINT16_TO_STREAM(p, 0x0000);      // character set ID
-  UINT16_TO_STREAM(p, 0xffff);      // attribute value length
+  UINT16_TO_STREAM(p, 0x0000);                       // character set ID
+  UINT16_TO_STREAM(p, 0xffff);                       // attribute value length
   msg.vendor.p_vendor_data = vendor_rsp_buf;
   msg.vendor.vendor_len = 13;
   EXPECT_EQ(AVRC_Ctrl_ParsResponse(&msg, &result, scratch_buf, &scratch_buf_len),
@@ -221,8 +221,9 @@ TEST_F(StackAvrcpTest, test_avrcp_pdu_register_notification) {
   uint8_t id = 0;
   do {
     data.payload.event_id = id;
-    ASSERT_EQ((id == 0 || id > AVRC_NUM_NOTIF_EVENTS) ? AVRC_STS_BAD_PARAM : AVRC_STS_NO_ERROR,
-              AVRC_Ctrl_ParsCommand(&msg, &result));
+    ASSERT_EQ(
+            !avrc_is_valid_evt(static_cast<tAVRC_EVT>(id)) ? AVRC_STS_BAD_PARAM : AVRC_STS_NO_ERROR,
+            AVRC_Ctrl_ParsCommand(&msg, &result));
   } while (++id != 0);
 }
 
@@ -2168,7 +2169,7 @@ TEST_F(StackAvrcpTest, BldResponse_NotifyRsp_UnknownEvent) {
                   {
                           .pdu = AVRC_PDU_REGISTER_NOTIFICATION,
                           .status = AVRC_STS_NO_ERROR,
-                          .event_id = 0xFF,  // Unknown event
+                          .event_id = static_cast<tAVRC_EVT>(0xFF),  // Unknown event
                   },
   };
   BT_HDR* p_pkt = NULL;

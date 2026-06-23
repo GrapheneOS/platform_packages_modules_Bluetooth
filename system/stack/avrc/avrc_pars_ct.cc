@@ -41,7 +41,9 @@ static tAVRC_STS avrc_parse_notification_rsp(uint8_t* p_stream, uint16_t len,
   if (len < min_len) {
     goto length_error;
   }
-  BE_STREAM_TO_UINT8(p_rsp->event_id, p_stream);
+  uint8_t event_id;
+  BE_STREAM_TO_UINT8(event_id, p_stream);
+  p_rsp->event_id = static_cast<tAVRC_EVT>(event_id);
   switch (p_rsp->event_id) {
     case AVRC_EVT_PLAY_STATUS_CHANGE:
       min_len += 1;
@@ -523,7 +525,9 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPON
         }
         for (int xx = 0; ((xx < p_result->get_caps.count) && (xx < AVRC_CAP_MAX_NUM_EVT_ID));
              xx++) {
-          BE_STREAM_TO_UINT8(p_result->get_caps.param.event_id[xx], p);
+          uint8_t evt_id;
+          BE_STREAM_TO_UINT8(evt_id, p);
+          p_result->get_caps.param.event_id[xx] = static_cast<tAVRC_EVT>(evt_id);
         }
       }
       break;

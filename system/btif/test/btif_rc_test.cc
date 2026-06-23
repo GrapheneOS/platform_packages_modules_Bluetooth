@@ -650,20 +650,21 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_default) {
           .code = AVRC_RSP_INTERIM,
   };
 
-  std::vector<uint8_t> event_ids = {AVRC_EVT_TRACK_REACHED_END, AVRC_EVT_TRACK_REACHED_START,
-                                    AVRC_EVT_BATTERY_STATUS_CHANGE, AVRC_EVT_SYSTEM_STATUS_CHANGE};
+  std::vector<tAVRC_EVT> event_ids = {AVRC_EVT_TRACK_REACHED_END, AVRC_EVT_TRACK_REACHED_START,
+                                      AVRC_EVT_BATTERY_STATUS_CHANGE,
+                                      AVRC_EVT_SYSTEM_STATUS_CHANGE};
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
           .opcode = 0,
-          .event_id = 0,
+          .event_id = AVRC_EVT_INVALID,
           .param = param,
   };
   for (uint8_t i = 0; i < 4; i++) {
     track_change.event_id = event_ids[i];
     bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_notification_response(
             &meta_msg, &track_change);
-    track_change.event_id = 0;
+    track_change.event_id = AVRC_EVT_INVALID;
   }
 }
 
@@ -727,24 +728,24 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_changed_default) {
           .code = AVRC_RSP_CHANGED,
   };
 
-  std::vector<uint8_t> event_ids = {AVRC_EVT_NOW_PLAYING_CHANGE,  AVRC_EVT_AVAL_PLAYERS_CHANGE,
-                                    AVRC_EVT_ADDR_PLAYER_CHANGE,  AVRC_EVT_PLAY_POS_CHANGED,
-                                    AVRC_EVT_UIDS_CHANGE,         AVRC_EVT_TRACK_REACHED_END,
-                                    AVRC_EVT_TRACK_REACHED_START, AVRC_EVT_BATTERY_STATUS_CHANGE,
-                                    AVRC_EVT_SYSTEM_STATUS_CHANGE};
+  std::vector<tAVRC_EVT> event_ids = {AVRC_EVT_NOW_PLAYING_CHANGE,  AVRC_EVT_AVAL_PLAYERS_CHANGE,
+                                      AVRC_EVT_ADDR_PLAYER_CHANGE,  AVRC_EVT_PLAY_POS_CHANGED,
+                                      AVRC_EVT_UIDS_CHANGE,         AVRC_EVT_TRACK_REACHED_END,
+                                      AVRC_EVT_TRACK_REACHED_START, AVRC_EVT_BATTERY_STATUS_CHANGE,
+                                      AVRC_EVT_SYSTEM_STATUS_CHANGE};
 
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
           .opcode = 0,
-          .event_id = 0,
+          .event_id = AVRC_EVT_INVALID,
           .param = param,
   };
   for (uint8_t i = 0; i < 9; i++) {
     track_change.event_id = event_ids[i];
     bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_notification_response(
             &meta_msg, &track_change);
-    track_change.event_id = 0;
+    track_change.event_id = AVRC_EVT_INVALID;
   }
 }
 
@@ -1936,7 +1937,8 @@ TEST_F(BtifRcHandlerTest, TimeoutOpVendor) {
           .bd_addr = kDeviceAddress,
           .label = 4,
           .opcode = AVRC_OP_VENDOR,
-          .command = {.vendor = {.pdu_id = AVRC_PDU_GET_CAPABILITIES, .event_id = 0}},
+          .command = {.vendor = {.pdu_id = AVRC_PDU_GET_CAPABILITIES,
+                                 .event_id = AVRC_EVT_INVALID}},
   };
 
   // Add a transaction to be released. The label must match the index.
