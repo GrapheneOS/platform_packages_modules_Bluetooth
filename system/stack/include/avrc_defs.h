@@ -51,46 +51,55 @@
 #define AVRC_FEATURE_MASK_SIZE 16
 
 /* command type codes */
-#define AVRC_CMD_CTRL 0   /* Instruct a target to perform an operation */
-#define AVRC_CMD_STATUS 1 /* Check a device's current status */
-#define AVRC_CMD_SPEC_INQ                                                \
-  2                      /* Check whether a target supports a particular \
-                            control command; all operands are included */
-#define AVRC_CMD_NOTIF 3 /* Notification of a change in a device's state */
-#define AVRC_CMD_GEN_INQ                            \
-  4 /* Check whether a target supports a particular \
-       control command; operands are not included */
+
+// Instruct a target to perform an operation
+#define AVRC_CMD_CTRL 0
+
+// Check a device's current status
+#define AVRC_CMD_STATUS 1
+
+// Check whether a target supports a particular control command; all operands
+// are included
+#define AVRC_CMD_SPEC_INQ 2
+
+// Notification of a change in a device's state
+#define AVRC_CMD_NOTIF 3
+
+// Check whether a target supports a particular control command; operands are
+// not included
+#define AVRC_CMD_GEN_INQ 4
 
 /* response type codes */
-#define AVRC_RSP_NOT_IMPL                                  \
-  8 /* The target does not implement the command specified \
-       by the opcode and operand,                          \
-       or doesn't implement the specified subunit */
-#define AVRC_RSP_ACCEPT                                \
-  9 /* The target executed or is executing the command \
-     */
-#define AVRC_RSP_REJ                                        \
-  10 /* The target implements the command specified by the  \
-        opcode but cannot respond because the current state \
-        of the target doesn't allow it */
-#define AVRC_RSP_IN_TRANS                                  \
-  11 /* The target implements the status command but it is \
-        in a state of transition; the status command may   \
-        be retried at a future time */
-#define AVRC_RSP_IMPL_STBL                               \
-  12 /* For specific inquiry or general inquiy commands, \
-        the target implements the command; for status    \
-        commands, the target returns stable and includes \
-        the status results */
-#define AVRC_RSP_CHANGED                                    \
-  13 /* The response frame contains a notification that the \
-        target device's state has changed */
-#define AVRC_RSP_INTERIM                                        \
-  15 /* For control commands, the target has accepted the       \
-        request but cannot return information within 100        \
-        milliseconds; for notify commands, the target accepted  \
-        the command, and will notify the controller of a change \
-        of target state at a future time */
+
+// The target does not implement the command specified by the opcode and
+// operand, or doesn't implement the specified subunit
+#define AVRC_RSP_NOT_IMPL 8
+
+// The target executed or is executing the command
+#define AVRC_RSP_ACCEPT 9
+
+// The target implements the command specified by the opcode but cannot
+// respond because the current state of the target doesn't allow it
+#define AVRC_RSP_REJ 10
+
+// The target implements the status command but it is in a state of
+// transition; the status command may be retried at a future time
+#define AVRC_RSP_IN_TRANS 11
+
+// For specific inquiry or general inquiry commands, the target implements
+// the command; for status commands, the target returns stable and includes
+// the status results
+#define AVRC_RSP_IMPL_STBL 12
+
+// The response frame contains a notification that the target device's
+// state has changed
+#define AVRC_RSP_CHANGED 13
+
+// For control commands, the target has accepted the request but cannot
+// return information within 100 milliseconds; for notify commands, the
+// target accepted the command, and will notify the controller of a change
+// of target state at a future time
+#define AVRC_RSP_INTERIM 15
 
 /* subunit type */
 #define AVRC_SUB_MONITOR 0x00  /* Monitor */
@@ -894,9 +903,13 @@ typedef struct {
                          * valid when the op_id is AVRC_ID_VENDOR.*/
 } tAVRC_MSG_PASS;
 
-/* Command/Response indicator. */
-#define AVRC_CMD AVCT_CMD /* Command message */
-#define AVRC_RSP AVCT_RSP /* Response message */
+// Command/Response indicator
+
+// Command message
+#define AVRC_CMD AVCT_CMD
+
+// Response message
+#define AVRC_RSP AVCT_RSP
 
 /* Browsing channel message structure */
 typedef struct {
@@ -1281,8 +1294,8 @@ typedef union {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t capability_id;
   uint8_t count;
   tAVRC_CAPS_PARAM param;
@@ -1292,8 +1305,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t num_attr;
   uint8_t attrs[AVRC_MAX_APP_ATTR_SIZE];
 } tAVRC_LIST_APP_ATTR_RSP;
@@ -1302,8 +1315,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t num_val;
   uint8_t vals[AVRC_MAX_APP_ATTR_SIZE];
 } tAVRC_LIST_APP_VALUES_RSP;
@@ -1312,8 +1325,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t num_val;
   tAVRC_APP_SETTING* p_vals;
 } tAVRC_GET_CUR_APP_VALUE_RSP;
@@ -1322,8 +1335,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t num_attr;
   tAVRC_APP_SETTING_TEXT* p_attrs;
 } tAVRC_GET_APP_ATTR_TXT_RSP;
@@ -1332,8 +1345,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint32_t song_len;
   uint32_t song_pos;
   uint8_t play_status;
@@ -1372,8 +1385,8 @@ typedef union {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t event_id;
   tAVRC_NOTIF_RSP_PARAM param;
 } tAVRC_REG_NOTIF_RSP;
@@ -1382,8 +1395,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t volume;
 } tAVRC_SET_VOLUME_RSP;
 
@@ -1391,8 +1404,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint16_t uid_counter;
   uint32_t num_items;
   uint16_t charset_id;
@@ -1404,8 +1417,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint16_t uid_counter;
   uint16_t item_count;
   tAVRC_ITEM* p_item_list;
@@ -1415,8 +1428,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint32_t num_items;
 } tAVRC_CHG_PATH_RSP;
 
@@ -1424,8 +1437,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t num_attrs;
   tAVRC_ATTR_ENTRY* p_attrs;
 } tAVRC_GET_ATTRS_RSP;
@@ -1434,8 +1447,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint16_t uid_counter;
   uint32_t num_items;
 } tAVRC_GET_NUM_OF_ITEMS_RSP;
@@ -1444,8 +1457,8 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint16_t uid_counter;
   uint32_t num_items;
 } tAVRC_SEARCH_RSP;
@@ -1453,16 +1466,16 @@ typedef struct {
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
   uint8_t target_pdu;
 } tAVRC_NEXT_RSP;
 
 typedef struct {
   uint8_t pdu;
   tAVRC_STS status;
-  uint8_t opcode; /* Op Code (copied from avrc_cmd.opcode by AVRC_BldResponse
-                     user. invalid one to generate according to pdu) */
+  uint8_t opcode; /* Op Code, copied from avrc_cmd.opcode by AVRC_BldResponse
+                     user. Invalid one to generate according to PDU. */
 } tAVRC_RSP;
 
 typedef union {
