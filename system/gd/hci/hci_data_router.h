@@ -131,14 +131,10 @@ private:
     });
 
     if (waiting_packets_.empty()) {
-      if (!com_android_bluetooth_flags_fix_module_shutdown_sync_with_stack()) {
-        unknown_acl_alarm_.reset();
-      } else {
-        // Do not reset the alarm, instead just cancel it.
-        // Reset will wait on the reactable to shutdown, which will be a deadlock since the action
-        // is still going on waiting on itself.
-        unknown_acl_alarm_->Cancel();
-      }
+      // Do not reset the alarm, instead just cancel it.
+      // Reset will wait on the reactable to shutdown, which will be a deadlock since the action
+      // is still going on waiting on itself.
+      unknown_acl_alarm_->Cancel();
     } else if (timed_out) {
       unknown_acl_alarm_->Schedule(
               common::BindOnce(&HciDataRouter::on_unknown_acl_timer, common::Unretained(this)),
@@ -149,14 +145,6 @@ private:
   void on_unknown_acl_timer() {
     log::info("Timer fired!");
     retry_unknown_acl(/* timed_out = */ true);
-    if (!com_android_bluetooth_flags_discard_unknown_acl_packet() &&
-        !com_android_bluetooth_flags_fix_module_shutdown_sync_with_stack()) {
-      // Do not reset the alarm if the work is done as we are now waiting for the reactable to
-      // finished which will overlap with this and never succeed.
-      // Instead re-use this object as that will be rescheduled again in
-      // `dequeue_and_route_acl_packet_to_connection()`.
-      unknown_acl_alarm_.reset();
-    }
   }
 
   void dequeue_and_route_acl_packet_to_connection() {
@@ -189,13 +177,9 @@ private:
       return;
     }
     if (unknown_acl_alarm_ == nullptr) {
-      if (com_android_bluetooth_flags_fix_module_shutdown_sync_with_stack()) {
-        // Do a blocking wait for `kHandlerStopTimeout` before destructing the alarm. This prevents
-        // the HciDataRouter destruction while the alarm's task is still running.
-        unknown_acl_alarm_.reset(new os::Alarm(&handler_->thread(), kHandlerStopTimeout));
-      } else {
-        unknown_acl_alarm_.reset(new os::Alarm(&handler_->thread()));
-      }
+      // Do a blocking wait for `kHandlerStopTimeout` before destructing the alarm. This prevents
+      // the HciDataRouter destruction while the alarm's task is still running.
+      unknown_acl_alarm_.reset(new os::Alarm(&handler_->thread(), kHandlerStopTimeout));
       if (com_android_bluetooth_flags_discard_unknown_acl_packet()) {
         unknown_acl_alarm_->Schedule(
                 common::BindOnce(&HciDataRouter::on_unknown_acl_timer, common::Unretained(this)),
