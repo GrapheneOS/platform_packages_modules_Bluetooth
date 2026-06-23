@@ -3070,9 +3070,7 @@ public class AdapterService extends Service {
             return false;
         }
         final int bondState = deviceProp.getBondState();
-        if (bondState == BluetoothDevice.BOND_NONE
-                || (bondState == BluetoothDevice.BOND_BONDING
-                        && !Flags.cancelPairingWhileRemoveBond())) {
+        if (bondState == BluetoothDevice.BOND_NONE) {
             Log.w(TAG, header + "FAIL. Device bond state is " + bondState);
             return false;
         }

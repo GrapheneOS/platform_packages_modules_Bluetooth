@@ -3533,25 +3533,23 @@ void btif_dm_remove_bond(const RawAddress bd_addr) {
     btm_reset_bond_loss_state(bd_addr);
   }
 
-  if (com_android_bluetooth_flags_cancel_pairing_while_remove_bond()) {
-    // Take the bond state before any other operations, as cancel_bond may change the bond state.
-    bool is_bonded = get_security_client_interface().BTM_IsBonded(bd_addr, BT_TRANSPORT_AUTO);
-    if (is_pairing() && pairing_cb.bd_addr == bd_addr) {
-      log::warn("Ongoing pairing/sdp detected, cancelling it first before removing bond.");
-      btif_dm_cancel_bond(bd_addr);
-    }
-    if (!is_bonded) {
-      log::warn("Device is not bonded on any transport, skipping remove bond!!");
-      // TODO (b/489217572): Remove when the flag remove_bond_in_idle_state is shipped
-      // Without the flag remove_bond_in_idle_state, BondStateMachine tracks each remove bond
-      // request separately and expects a bond state changed callback for each remove bond request.
-      // If duplicate remove bond requests are received in quick succession, not sending bond state
-      // changed callback for each request may leave the BondStateMachine stuck in BONDING state.
-      GetInterfaceToProfiles()->events->invoke_bond_state_changed_cb(
-              BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_AUTO, BT_BOND_STATE_NONE, kPairingTypeNone,
-              HCI_SUCCESS, PairingInitiator::APP);
-      return;
-    }
+  // Take the bond state before any other operations, as cancel_bond may change the bond state.
+  bool is_bonded = get_security_client_interface().BTM_IsBonded(bd_addr, BT_TRANSPORT_AUTO);
+  if (is_pairing() && pairing_cb.bd_addr == bd_addr) {
+    log::warn("Ongoing pairing/sdp detected, cancelling it first before removing bond.");
+    btif_dm_cancel_bond(bd_addr);
+  }
+  if (!is_bonded) {
+    log::warn("Device is not bonded on any transport, skipping remove bond!!");
+    // TODO (b/489217572): Remove when the flag remove_bond_in_idle_state is shipped
+    // Without the flag remove_bond_in_idle_state, BondStateMachine tracks each remove bond
+    // request separately and expects a bond state changed callback for each remove bond request.
+    // If duplicate remove bond requests are received in quick succession, not sending bond state
+    // changed callback for each request may leave the BondStateMachine stuck in BONDING state.
+    GetInterfaceToProfiles()->events->invoke_bond_state_changed_cb(
+            BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_AUTO, BT_BOND_STATE_NONE, kPairingTypeNone,
+            HCI_SUCCESS, PairingInitiator::APP);
+    return;
   }
 
   BTM_LogHistory(kBtmLogTag, bd_addr, "Remove bond");
