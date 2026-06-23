@@ -121,11 +121,13 @@ public:
             .WillByDefault([](const RawAddress& /*bd_addr*/, BT_HDR* hdr) {
               ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
               osi_free(hdr);
+              return 1;
             });
     ON_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
             .WillByDefault([](const RawAddress& /*bd_addr*/, BT_HDR* hdr) {
               ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
               osi_free(hdr);
+              return 1;
             });
 
     GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount = []() { return 1; };

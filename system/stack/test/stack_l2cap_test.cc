@@ -76,7 +76,7 @@ protected:
     fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     test::mock::stack_acl::SetInstance(&mock_stack_acl_);
     bluetooth::hci::testing::mock_controller_ =
-            std::make_unique<bluetooth::hci::testing::MockController>();
+            std::make_unique<::testing::NiceMock<bluetooth::hci::testing::MockController>>();
     ON_CALL(*bluetooth::hci::testing::mock_controller_, GetNumAclPacketBuffers)
             .WillByDefault(Return(kAclBufferCountClassic));
     bluetooth::hci::LeBufferSize le_sizes;
@@ -335,10 +335,16 @@ TEST_F(StackL2capChannelTest, l2cu_send_peer_config_rej_malformed) {
 
   EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
           .Times(testing::AnyNumber())
-          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return 1;
+          });
   EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
           .Times(testing::AnyNumber())
-          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return 1;
+          });
 
   // Malformed L2CAP option data.
   // 1. Exactly 1 byte remaining in buffer (Issue 1)
@@ -481,6 +487,7 @@ TEST_F(StackL2capTest, test_for_max_incoming_sdp_connections) {
                 EXPECT_TRUE(expect_success);
               }
               osi_free(p_buf);
+              return 1;  // Return 1 segment
             });
 
     req_template[9] = static_cast<uint8_t>(i + 1);
@@ -1016,7 +1023,10 @@ TEST_F(StackL2capTest, l2cble_incoming_credit_based_conn_req_invalid_params_does
   l2c_link_process_ble_num_bufs(1);
 
   EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
-      .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return 1;
+          });
 
   RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
   tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
@@ -1087,7 +1097,10 @@ TEST_F(StackL2capTest, l2c_csm_term_w4_sec_comp_acl_disconnect_on_sec_failure_fl
 
   EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
           .Times(testing::AnyNumber())
-          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return 1;
+          });
   EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(handle, HCI_ERR_AUTH_FAILURE, _))
           .Times(1);
 
@@ -1120,7 +1133,10 @@ TEST_F(StackL2capTest, l2c_csm_term_w4_sec_comp_no_acl_disconnect_when_flag_disa
 
   EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
           .Times(testing::AnyNumber())
-          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return 1;
+          });
   EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(_, _, _)).Times(0);
 
   tL2C_CONN_INFO conn_info = {.bd_addr = bd_addr, .hci_status = HCI_ERR_AUTH_FAILURE};
@@ -1156,7 +1172,10 @@ TEST_F(StackL2capTest, l2c_csm_term_w4_sec_comp_no_acl_disconnect_when_not_last_
 
   EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
           .Times(testing::AnyNumber())
-          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return 1;
+          });
   EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(_, _, _)).Times(0);
 
   tL2C_CONN_INFO conn_info = {.bd_addr = bd_addr, .hci_status = HCI_ERR_AUTH_FAILURE};
@@ -1182,7 +1201,10 @@ TEST_F(StackL2capTest, L2CA_ReconfigCreditBasedConnsReq_SingleChannelMpsReductio
   p_ccb1->local_conn_cfg.mps = 100;
 
   EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
-          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return 1;
+          });
 
   tL2CAP_LE_CFG_INFO cfg;
   std::vector<uint16_t> lcids = {p_ccb1->local_cid};
@@ -1259,6 +1281,193 @@ TEST_F(StackL2capTest, L2CA_ReconfigCreditBasedConnsReq_MtuReduction_Failure) {
   l2cu_release_ccb(p_ccb1);
 
   l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, FlowControlLEImmediate) {
+  // Enable the flag
+  set_com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap(true);
+
+  // Initialize LE buffer info
+  l2c_link_process_ble_num_bufs(kAclBufferCountBle);
+  l2cb.controller_le_xmit_window = 10;
+
+  // Allocate LCB
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_lcb, acl_connection_handle);
+  p_lcb->link_state = LST_CONNECTED;
+
+  // Prepare a packet to send
+  // Packet size: preamble (8) + payload (100) = 108.
+  // With LE packet length (kAclBufferSizeBle = 45), it should be 3 segments.
+  uint16_t payload_size = 100;
+  uint16_t packet_size = HCI_DATA_PREAMBLE_SIZE + payload_size;
+  BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + packet_size);
+  p_buf->len = packet_size;
+  p_buf->offset = 0;
+
+  // Expect acl_send_data_packet_ble to be called and return 3 (segments)
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(bd_addr, p_buf))
+          .WillOnce([](const RawAddress&, BT_HDR* p) {
+            osi_free(p);
+            return 3;  // Return 3 segments
+          });
+
+  // Record initial states
+  uint16_t initial_xmit_window = l2cb.controller_le_xmit_window;
+  uint16_t initial_sent_not_acked = p_lcb->sent_not_acked;
+
+  // Trigger send
+  l2c_link_check_send_pkts(p_lcb, 0, p_buf);
+
+  // Verify states
+  // - xmit window should be decremented immediately by 3
+  EXPECT_EQ(l2cb.controller_le_xmit_window, initial_xmit_window - 3);
+  // - sent_not_acked should increase by 3
+  EXPECT_EQ(p_lcb->sent_not_acked, initial_sent_not_acked + 3);
+
+  // Trigger completion (credit arrival)
+  l2c_packets_completed(acl_connection_handle, 3);
+
+  // Verify window incremented back and sent_not_acked decremented
+  EXPECT_EQ(l2cb.controller_le_xmit_window, initial_xmit_window);
+  EXPECT_EQ(p_lcb->sent_not_acked, initial_sent_not_acked);
+
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, FlowControlClassicImmediate) {
+  // Enable the flag
+  set_com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap(true);
+
+  // Initialize L2CAP link
+  l2c_link_init(kAclBufferCountClassic);
+  l2cb.controller_xmit_window = 10;
+
+  // Mock GetAclPacketLength to return a specific size, e.g., 100
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, GetAclPacketLength)
+          .WillByDefault(Return(100));
+
+  // Allocate LCB
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_lcb, acl_connection_handle);
+  p_lcb->link_state = LST_CONNECTED;
+
+  // Prepare a packet to send
+  // Packet size: preamble (8) + payload (250) = 258.
+  // With ACL packet length 100, it should be 3 segments.
+  uint16_t payload_size = 250;
+  uint16_t packet_size = HCI_DATA_PREAMBLE_SIZE + payload_size;
+  BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + packet_size);
+  p_buf->len = packet_size;
+  p_buf->offset = 0;
+
+  // Expect acl_send_data_packet_br_edr to be called and return 3 (segments)
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(bd_addr, p_buf))
+          .WillOnce([](const RawAddress&, BT_HDR* p) {
+            osi_free(p);
+            return 3;  // Return 3 segments
+          });
+
+  // Record initial states
+  uint16_t initial_xmit_window = l2cb.controller_xmit_window;
+  uint16_t initial_sent_not_acked = p_lcb->sent_not_acked;
+
+  // Trigger send
+  l2c_link_check_send_pkts(p_lcb, 0, p_buf);
+
+  // Verify states
+  // - xmit window should be decremented immediately by 3
+  EXPECT_EQ(l2cb.controller_xmit_window, initial_xmit_window - 3);
+  // - sent_not_acked should increase by 3
+  EXPECT_EQ(p_lcb->sent_not_acked, initial_sent_not_acked + 3);
+
+  // Trigger completion (credit arrival)
+  l2c_packets_completed(acl_connection_handle, 3);
+
+  // Verify window incremented back and sent_not_acked decremented
+  EXPECT_EQ(l2cb.controller_xmit_window, initial_xmit_window);
+  EXPECT_EQ(p_lcb->sent_not_acked, initial_sent_not_acked);
+
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, FlowControlClassicImmediateClampedWindow) {
+  // Enable the flag
+  set_com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap(true);
+
+  // Initialize L2CAP link
+  l2c_link_init(kAclBufferCountClassic);
+  // Set a small transmit window
+  l2cb.controller_xmit_window = 1;
+
+  // Mock GetAclPacketLength to return a specific size, e.g., 100
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, GetAclPacketLength)
+          .WillByDefault(Return(100));
+
+  // Allocate LCB
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_lcb, acl_connection_handle);
+  p_lcb->link_state = LST_CONNECTED;
+
+  // Prepare a packet to send
+  // Packet size: preamble (8) + payload (250) = 258.
+  // With ACL packet length 100, it should be 3 segments.
+  uint16_t payload_size = 250;
+  uint16_t packet_size = HCI_DATA_PREAMBLE_SIZE + payload_size;
+  BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + packet_size);
+  p_buf->len = packet_size;
+  p_buf->offset = 0;
+
+  // Expect acl_send_data_packet_br_edr to be called and return 3 (segments)
+  // This is more than the current controller_xmit_window (1).
+  const int segments_sent = 3;
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(bd_addr, p_buf))
+          .WillOnce([](const RawAddress&, BT_HDR* p) {
+            osi_free(p);
+            return 3;  // Return 3 segments
+          });
+
+  // Record initial states
+  int initial_xmit_window = l2cb.controller_xmit_window;    // 1
+  uint16_t initial_sent_not_acked = p_lcb->sent_not_acked;  // 0
+
+  // Trigger send
+  l2c_link_check_send_pkts(p_lcb, 0, p_buf);
+
+  // Verify states after sending:
+  // - xmit window can take negative values (1 - 3 = -2)
+  EXPECT_EQ(l2cb.controller_xmit_window, -2);
+  // - sent_not_acked should increase by the actual number of segments sent (3).
+  EXPECT_EQ(p_lcb->sent_not_acked, initial_sent_not_acked + segments_sent);  // 3
+
+  // Trigger completion (credit arrival) for 1 segment.
+  l2c_packets_completed(acl_connection_handle, 1);
+  // Verify states:
+  // - xmit window increases from -2 to -1.
+  EXPECT_EQ(l2cb.controller_xmit_window, -1);
+  EXPECT_EQ(p_lcb->sent_not_acked, initial_sent_not_acked + segments_sent - 1);  // 2
+
+  // Trigger completion for the remaining 2 segments.
+  l2c_packets_completed(acl_connection_handle, 2);
+  // Verify states:
+  // - xmit window becomes 1 (-1 + 2 = 1).
+  EXPECT_EQ(l2cb.controller_xmit_window, 1);
+  EXPECT_EQ(p_lcb->sent_not_acked, initial_sent_not_acked);  // 0
+
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
 }
 
 TEST_F(StackL2capTest, signaling_channel_invalid_cmd_len) {

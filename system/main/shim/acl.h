@@ -18,6 +18,7 @@
 
 #include <bluetooth/types/address.h>
 
+#include <cstddef>
 #include <future>
 #include <memory>
 
@@ -91,7 +92,12 @@ public:
   void LeSetDefaultSubrate(uint16_t subrate_min, uint16_t subrate_max, uint16_t max_latency,
                            uint16_t cont_num, uint16_t sup_tout);
 
-  void WriteData(uint16_t hci_handle, std::unique_ptr<packet::RawBuilder> packet);
+  /**
+   * Writes the ACL packet to the controller.
+   *
+   * Returns the number of HCI data fragments (segments) used to send the packet.
+   */
+  size_t WriteData(uint16_t hci_handle, std::unique_ptr<packet::RawBuilder> packet, bool is_le);
 
   void Flush(uint16_t hci_handle);
 

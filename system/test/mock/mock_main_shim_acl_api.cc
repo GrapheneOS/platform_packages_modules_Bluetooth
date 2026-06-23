@@ -23,6 +23,7 @@
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_octets.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -40,8 +41,10 @@ void bluetooth::shim::ACL_CancelClassicConnection(const RawAddress& /* raw_addre
 void bluetooth::shim::ACL_ConfigureLePrivacy(bool /* is_le_privacy_enabled */) {
   inc_func_call_count(__func__);
 }
-void bluetooth::shim::ACL_WriteData(uint16_t /* handle */, BT_HDR* /* p_buf */) {
+size_t bluetooth::shim::ACL_WriteData(uint16_t /* handle */, BT_HDR* /* p_buf */,
+                                      bool /* is_le */) {
   inc_func_call_count(__func__);
+  return 0;
 }
 void bluetooth::shim::ACL_Flush(uint16_t /* handle */) { inc_func_call_count(__func__); }
 void bluetooth::shim::ACL_Disconnect(uint16_t /* handle */, bool /* is_classic */,

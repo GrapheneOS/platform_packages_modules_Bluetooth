@@ -22,6 +22,8 @@
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <future>
 #include <optional>
@@ -54,12 +56,19 @@ void bluetooth::shim::ACL_CancelClassicConnection(const RawAddress& address) {
   Stack::GetInstance()->GetAcl()->CancelClassicConnection(address);
 }
 
-void bluetooth::shim::ACL_WriteData(uint16_t handle, BT_HDR* p_buf) {
+/**
+ * Writes the ACL PDU to controller.
+ *
+ * Returns the number of HCI Data fragments used to send the PDU to the controller.
+ */
+size_t bluetooth::shim::ACL_WriteData(uint16_t handle, BT_HDR* p_buf, bool is_le) {
   std::unique_ptr<bluetooth::packet::RawBuilder> packet =
           MakeUniquePacket(p_buf->data + p_buf->offset + HCI_DATA_PREAMBLE_SIZE,
                            p_buf->len - HCI_DATA_PREAMBLE_SIZE, IsPacketFlushable(p_buf));
-  Stack::GetInstance()->GetAcl()->WriteData(handle, std::move(packet));
+  const size_t num_segs =
+          Stack::GetInstance()->GetAcl()->WriteData(handle, std::move(packet), is_le);
   osi_free(p_buf);
+  return num_segs;
 }
 
 void bluetooth::shim::ACL_Flush(uint16_t handle) { Stack::GetInstance()->GetAcl()->Flush(handle); }

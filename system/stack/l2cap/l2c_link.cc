@@ -30,6 +30,7 @@
 #include <bluetooth/types/bt_transport.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <cstddef>
 #include <cstdint>
 
 #include "device/include/device_iot_config.h"
@@ -956,14 +957,25 @@ void l2c_OnHciModeChangeSendPendingPackets(RawAddress remote) {
 static void l2c_link_send_to_lower_br_edr(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
   const uint16_t link_xmit_quota = p_lcb->link_xmit_quota;
 
-  if (link_xmit_quota == 0) {
-    l2cb.round_robin_unacked++;
-  }
-  p_lcb->sent_not_acked++;
   p_buf->layer_specific = 0;
-  l2cb.controller_xmit_window--;
+  const size_t num_segs = acl_send_data_packet_br_edr(p_lcb->remote_bd_addr, p_buf);
 
-  acl_send_data_packet_br_edr(p_lcb->remote_bd_addr, p_buf);
+  if (link_xmit_quota == 0) {
+    if (com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap()) {
+      l2cb.round_robin_unacked += num_segs;
+    } else {
+      l2cb.round_robin_unacked++;
+    }
+  }
+
+  if (com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap()) {
+    p_lcb->sent_not_acked += num_segs;
+    l2cb.controller_xmit_window -= static_cast<int>(num_segs);
+  } else {
+    p_lcb->sent_not_acked++;
+    l2cb.controller_xmit_window--;
+  }
+
   log::verbose("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
                l2cb.controller_xmit_window, p_lcb->Handle(), p_lcb->link_xmit_quota,
                p_lcb->sent_not_acked, l2cb.round_robin_quota, l2cb.round_robin_unacked);
@@ -972,14 +984,25 @@ static void l2c_link_send_to_lower_br_edr(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
 static void l2c_link_send_to_lower_ble(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
   const uint16_t link_xmit_quota = p_lcb->link_xmit_quota;
 
-  if (link_xmit_quota == 0) {
-    l2cb.ble_round_robin_unacked++;
-  }
-  p_lcb->sent_not_acked++;
   p_buf->layer_specific = 0;
-  l2cb.controller_le_xmit_window--;
+  const size_t num_segs = acl_send_data_packet_ble(p_lcb->remote_bd_addr, p_buf);
 
-  acl_send_data_packet_ble(p_lcb->remote_bd_addr, p_buf);
+  if (link_xmit_quota == 0) {
+    if (com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap()) {
+      l2cb.ble_round_robin_unacked += num_segs;
+    } else {
+      l2cb.ble_round_robin_unacked++;
+    }
+  }
+
+  if (com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap()) {
+    p_lcb->sent_not_acked += num_segs;
+    l2cb.controller_le_xmit_window -= static_cast<int>(num_segs);
+  } else {
+    p_lcb->sent_not_acked++;
+    l2cb.controller_le_xmit_window--;
+  }
+
   log::verbose("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
              l2cb.controller_le_xmit_window, p_lcb->Handle(), p_lcb->link_xmit_quota,
              p_lcb->sent_not_acked, l2cb.ble_round_robin_quota, l2cb.ble_round_robin_unacked);
@@ -1043,18 +1066,20 @@ void l2c_packets_completed(uint16_t handle, uint16_t num_sent) {
   l2cu_update_outstanding_packets_lcb(p_lcb, num_sent);
 
   switch (p_lcb->transport) {
-    case BT_TRANSPORT_BR_EDR:
+    case BT_TRANSPORT_BR_EDR: {
       l2cb.controller_xmit_window += num_sent;
       if (p_lcb->is_round_robin_scheduling()) {
         l2cb.update_outstanding_classic_packets(num_sent);
       }
       break;
-    case BT_TRANSPORT_LE:
+    }
+    case BT_TRANSPORT_LE: {
       l2cb.controller_le_xmit_window += num_sent;
       if (p_lcb->is_round_robin_scheduling()) {
         l2cb.update_outstanding_le_packets(num_sent);
       }
       break;
+    }
     default:
       log::error("Unknown transport received:{}", p_lcb->transport);
       return;
