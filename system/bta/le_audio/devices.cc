@@ -876,18 +876,6 @@ bool LeAudioDevice::HaveActiveAse(void) {
   return iter != ases_.end();
 }
 
-bool LeAudioDevice::HaveAnyReleasingAse(void) {
-  /* In configuring state when active in Idle or Configured and reconfigure */
-  auto iter = std::find_if(ases_.begin(), ases_.end(), [](const auto& ase) {
-    if (!ase.active) {
-      return false;
-    }
-    return ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_RELEASING;
-  });
-
-  return iter != ases_.end();
-}
-
 bool LeAudioDevice::HaveAnyStreamingAses(void) {
   /* In configuring state when active in Idle or Configured and reconfigure */
   auto iter = std::find_if(ases_.begin(), ases_.end(), [](const auto& ase) {
@@ -965,6 +953,24 @@ bool LeAudioDevice::HaveAllActiveAsesSameState(AseState state) {
   });
 
   return iter == ases_.end();
+}
+
+bool LeAudioDevice::IsAttachingTheStream() {
+  log::verbose("{}", address_);
+  /* If there is any ASE where ase.expected_state is different than ase.state and the ase.state
+   * is different than RELEASING and different than STREAMING it means, that device is trying to
+   * attach the stream.
+   */
+  auto iter = std::find_if(ases_.begin(), ases_.end(), [](const auto& ase) {
+    log::verbose("ASE id: {}, active: {}, expected state: {}, current state: {}", ase.id,
+                 ase.active, bluetooth::common::ToString(ase.expected_state),
+                 bluetooth::common::ToString(ase.state));
+    return ase.active && (ase.expected_state != ase.state) &&
+           ase.state != AseState::BTA_LE_AUDIO_ASE_STATE_RELEASING &&
+           ase.state != AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING;
+  });
+
+  return iter != ases_.end();
 }
 
 bool LeAudioDevice::HaveAllActiveAsesSameDataPathState(types::DataPathState state) const {

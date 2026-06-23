@@ -44,7 +44,7 @@
 #include "main/shim/stack.h"
 #include "os/handler.h"
 #include "os/thread.h"
-#include "storage/storage_module.h"
+#include "storage/storage_module_impl.h"
 
 #ifndef TARGET_FLOSS
 #include "hci/distance_measurement_manager_impl.h"
@@ -90,7 +90,7 @@ private:
     Modules(os::Handler* handler);
 
     Acl* acl_ = nullptr;
-    storage::StorageModule storage_;
+    storage::StorageModuleImpl storage_;
     hal::SnoopLogger snoop_logger_;
     hal::LinkClocker link_clocker_;
     hal::HciHalImpl hci_hal_;

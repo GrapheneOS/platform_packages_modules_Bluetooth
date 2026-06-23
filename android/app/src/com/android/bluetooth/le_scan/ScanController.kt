@@ -36,7 +36,6 @@ import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_MATCH_LOST
 import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.Intent
-import android.net.MacAddress
 import android.os.BatteryStatsManager
 import android.os.Binder
 import android.os.Build
@@ -77,7 +76,6 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.function.Predicate
 import java.util.function.Supplier
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanController"
@@ -104,7 +102,7 @@ constructor(
 
     private val filterIndexToMsftAdvMonitorMap = mutableMapOf<Int, Int>()
 
-    private val deferredScanResults = mutableMapOf<String, DeferredScanResult>()
+    private val deferredScanResults = mutableMapOf<String, RawScanResult>()
 
     private val testModeLock = Any()
 
@@ -114,26 +112,6 @@ constructor(
     private val scanRadioStats = ScanRadioStats(timeProvider)
     private val exposureNotificationPackage =
         adapterService.getString(R.string.exposure_notification_package)
-
-    private val locationDenylistPredicate =
-        Predicate<ScanResult> { scanResult ->
-            val parsedAddress = MacAddress.fromString(scanResult.device.address)
-            if (adapterService.locationDenylistMac.test(parsedAddress.toByteArray())) {
-                Log.v(TAG, "Skipping device matching denylist: ${scanResult.device}")
-                true
-            } else {
-                val scanRecord = scanResult.scanRecord
-                if (
-                    scanRecord != null &&
-                        scanRecord.matchesAnyField(adapterService.locationDenylistAdvertisingData)
-                ) {
-                    Log.v(TAG, "Skipping data matching denylist: $scanRecord")
-                    true
-                } else {
-                    false
-                }
-            }
-        }
 
     private val handlerThread = HandlerThread("bluetooth-scan").apply { start() }
     internal val handler = Handler(looperParam ?: handlerThread.looper)
@@ -328,17 +306,32 @@ constructor(
         val legacyAdvData = advData.copyOf(62)
         val device = adapterService.getRemoteDevice(address, addressType)
         // Aggregate skipped clients to reduce log spam
-        val scanTypeMismatch = mutableListOf<ScanClient>()
-        val legacyScanNonLegacyResult = mutableListOf<ScanClient>()
-        val locationDenyList = mutableListOf<ScanClient>()
-        val noPermission = mutableListOf<ScanClient>()
-        val noFilterMatched = mutableListOf<ScanClient>()
-        val notAllMatches = mutableListOf<ScanClient>()
+        val validator = ScanResultValidator()
 
+        val rawResult =
+            RawScanResult(
+                eventType,
+                addressType,
+                address,
+                primaryPhy,
+                secondaryPhy,
+                advertisingSid,
+                txPower,
+                rssi,
+                periodicAdvInt,
+                advData,
+                mutableOriginalAddress,
+                timeProvider.elapsedRealtime(),
+                isDeferred = isDeferredResult,
+            )
         // When a timeout occurs, treat it as if it were a scan response.
-        val isScanResponse = (eventType and ET_SCAN_RESPONSE_MASK) != 0 || isDeferredResult
+        val isScanResponse = rawResult.isScanResponse || isDeferredResult
         val requiresScanResponse =
-            (eventType and ET_SCANNABLE_MASK) != 0 && !isScanResponse && !isMsftAdvMonitorEnabled
+            ScanResultDispatcher.requiresScanResponse(
+                eventType,
+                isScanResponse,
+                isMsftAdvMonitorEnabled,
+            )
 
         if (Flags.scanResultWithoutScanResponse() && !isDeferredResult) {
             if (isScanResponse) {
@@ -346,52 +339,22 @@ constructor(
                 deferredScanResults.remove(address)
             } else if (requiresScanResponse) {
                 // If this is a scannable advertisement, add it to the buffer
-                deferredScanResults.putIfAbsent(
-                    address,
-                    DeferredScanResult(
-                        eventType,
-                        addressType,
-                        address,
-                        primaryPhy,
-                        secondaryPhy,
-                        advertisingSid,
-                        txPower,
-                        rssi,
-                        periodicAdvInt,
-                        advData,
-                        mutableOriginalAddress,
-                        timeProvider.elapsedRealtime(),
-                    ),
-                )
+                deferredScanResults.putIfAbsent(address, rawResult)
             }
         }
 
         for (client in scanManager.regularScanQueue) {
             val settings = client.settings
 
-            if (
-                (settings.scanType == ScanSettings.SCAN_TYPE_ACTIVE && requiresScanResponse) ||
-                    (settings.scanType == ScanSettings.SCAN_TYPE_PASSIVE &&
-                        (isDeferredResult || isScanResponse))
-            ) {
-                scanTypeMismatch.add(client)
+            if (validator.checkScanTypeMismatch(client, isScanResponse, requiresScanResponse)) {
                 continue
             }
 
             // This is for compatibility with applications that assume fixed size scan data.
-            val scanRecordData =
-                if (settings.legacy) {
-                    if ((eventType and ET_LEGACY_MASK) == 0) {
-                        // If this is legacy scan, but nonlegacy result - skip.
-                        legacyScanNonLegacyResult.add(client)
-                        continue
-                    } else {
-                        // Some apps are used to fixed-size advertise data.
-                        legacyAdvData
-                    }
-                } else {
-                    advData
-                }
+            if (validator.checkLegacyMismatch(client, eventType)) {
+                continue
+            }
+            val scanRecordData = if (settings.legacy) legacyAdvData else advData
 
             val scanRecord = ScanRecord.parseFromBytes(scanRecordData)
             var result =
@@ -408,33 +371,19 @@ constructor(
                     SystemClock.elapsedRealtimeNanos(),
                 )
 
-            if (client.hasDisavowedLocation && locationDenylistPredicate.test(result)) {
-                locationDenyList.add(client)
+            if (validator.checkLocationDenyList(adapterService, client, result)) {
                 continue
             }
 
-            var hasPermission = ScanUtil.hasScanResultPermission(adapterService, client)
-            if (!hasPermission) {
-                for (associatedDevice in client.associatedDevices) {
-                    if (associatedDevice.equals(address, ignoreCase = true)) {
-                        hasPermission = true
-                        break
-                    }
-                }
-            }
-            if (!hasPermission && client.isEligibleForSanitizedExposureNotification) {
-                val sanitized = ScanUtil.getSanitizedExposureNotification(scanRecord, rssi)
-                if (sanitized != null) {
-                    hasPermission = true
-                    result = sanitized
-                }
-            }
-            if (!hasPermission) {
-                noPermission.add(client)
+            val permitted =
+                ScanResultDispatcher.checkPermissionAndSanitize(adapterService, client, result)
+            if (permitted == null) {
+                validator.noPermission.add(client)
                 continue
             }
+            result = permitted
             if (!matchesFilters(client, result, mutableOriginalAddress)) {
-                noFilterMatched.add(client)
+                validator.noFilterMatched.add(client)
                 continue
             }
 
@@ -443,7 +392,7 @@ constructor(
                 !(callbackType == CALLBACK_TYPE_ALL_MATCHES ||
                     callbackType == CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH)
             ) {
-                notAllMatches.add(client)
+                validator.notAllMatches.add(client)
                 continue
             }
 
@@ -472,24 +421,7 @@ constructor(
                 }
             }
         }
-        if (scanTypeMismatch.isNotEmpty()) {
-            Log.v(TAG, "Scan type mismatch for $scanTypeMismatch; Skip")
-        }
-        if (legacyScanNonLegacyResult.isNotEmpty()) {
-            Log.v(TAG, "Legacy scan, non legacy result for $legacyScanNonLegacyResult; Skip")
-        }
-        if (locationDenyList.isNotEmpty()) {
-            Log.i(TAG, "Location deny list for $locationDenyList; Skip")
-        }
-        if (noPermission.isNotEmpty()) {
-            Log.v(TAG, "No permission for $noPermission; Skip")
-        }
-        if (noFilterMatched.isNotEmpty()) {
-            Log.v(TAG, "No filter match for $noFilterMatched; Skip")
-        }
-        if (notAllMatches.isNotEmpty()) {
-            Log.v(TAG, "Not CALLBACK_TYPE_ALL_MATCHES for $notAllMatches; Skip")
-        }
+        validator.logIfPresent(TAG)
     }
 
     @VisibleForTesting
@@ -689,7 +621,9 @@ constructor(
 
             val permittedResults = permittedResults(adapterService, client, results).toMutableList()
             if (client.hasDisavowedLocation) {
-                permittedResults.removeIf(locationDenylistPredicate)
+                permittedResults.removeIf {
+                    ScanResultValidator.isLocationDenyListed(adapterService, it)
+                }
             }
             if (permittedResults.isEmpty()) {
                 return
@@ -810,33 +744,21 @@ constructor(
             return
         }
 
-        if (client.hasDisavowedLocation && locationDenylistPredicate.test(result)) {
+        if (
+            client.hasDisavowedLocation &&
+                ScanResultValidator.isLocationDenyListed(adapterService, result)
+        ) {
             Log.i(TAG, "onTrackAdvFoundLost(): Location deny list for $client; Skip")
             return
         }
 
-        var hasPermission = ScanUtil.hasScanResultPermission(adapterService, client)
-        if (!hasPermission) {
-            for (associatedDevice in client.associatedDevices) {
-                if (associatedDevice.equals(address, ignoreCase = true)) {
-                    hasPermission = true
-                    break
-                }
-            }
-        }
-
-        if (!hasPermission && client.isEligibleForSanitizedExposureNotification) {
-            val sanitized = ScanUtil.getSanitizedExposureNotification(scanRecord, result.rssi)
-            if (sanitized != null) {
-                hasPermission = true
-                result = sanitized
-            }
-        }
-
-        if (!hasPermission) {
+        val permitted =
+            ScanResultDispatcher.checkPermissionAndSanitize(adapterService, client, result)
+        if (permitted == null) {
             Log.v(TAG, "onTrackAdvFoundLost(): No permission for $client; Skip")
             return
         }
+        result = permitted
 
         val isFoundMatch = advertiserState == ScanUtil.ADVT_STATE_ONFOUND && client.isFirstMatch
         val isLostMatch = advertiserState == ScanUtil.ADVT_STATE_ONLOST && client.isMatchLost
@@ -1332,10 +1254,6 @@ constructor(
 
         @VisibleForTesting const val SCAN_RESPONSE_TIMEOUT_MS = 5000L
         private const val SCAN_RESPONSE_STALE_MS = 30000L
-
-        private const val ET_SCANNABLE_MASK = 0x02
-        private const val ET_SCAN_RESPONSE_MASK = 0x08
-        private const val ET_LEGACY_MASK = 0x10
     }
 }
 

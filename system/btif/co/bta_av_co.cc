@@ -54,12 +54,14 @@
 #include "stack/include/a2dp_codec_api.h"
 #include "stack/include/a2dp_constants.h"
 #include "stack/include/a2dp_ext.h"
+#include "stack/include/a2dp_hardware_codec_manager.h"
 #include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_ble_api.h"
 
 using namespace bluetooth;
+using bluetooth::a2dp::HardwareCodecManager;
 
 // SCMS-T protect info
 const uint8_t bta_av_co_cp_scmst[AVDT_CP_INFO_LEN] = {0x02, 0x02, 0x00};
@@ -98,7 +100,12 @@ void BtaAvCo::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities
     BTM_BleGetVendorCapabilities(&vsc_cb);
     bool supports_a2dp_hw_offload_v2 =
             vsc_cb.version_supported >= 0x0104 && vsc_cb.a2dp_offload_v2_support;
-    bluetooth::audio::a2dp::update_codec_offloading_capabilities(supports_a2dp_hw_offload_v2);
+    if (supports_a2dp_hw_offload_v2) {
+      auto provider_info_opt = bluetooth::audio::a2dp::get_provider_info();
+      if (provider_info_opt.has_value()) {
+        HardwareCodecManager::GetInstance()->Initialize(provider_info_opt.value());
+      }
+    }
   }
 
   std::lock_guard<std::recursive_mutex> lock(peer_cache_->codec_lock_);
@@ -176,9 +183,9 @@ A2dpCodecConfig* BtaAvCo::GetPeerCurrentCodec(const RawAddress& peer_address) {
 }
 
 bool BtaAvCo::ProcessAudioInit(btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg) {
-  if (::bluetooth::audio::a2dp::provider::supports_codec(codec_index)) {
-    return ::bluetooth::audio::a2dp::provider::codec_info(codec_index, nullptr, p_cfg->codec_info,
-                                                          nullptr);
+  if (HardwareCodecManager::GetInstance()->SupportsCodec(codec_index)) {
+    return HardwareCodecManager::GetInstance()->CodecCapabilities(codec_index, nullptr,
+                                                                  p_cfg->codec_info, nullptr);
   }
   return A2DP_InitCodecConfig(codec_index, p_cfg);
 }
@@ -251,7 +258,7 @@ tA2DP_STATUS BtaAvCo::ProcessSourceGetConfig(tBTA_AV_HNDL bta_av_handle,
   // since the validation and selection will be performed by the
   // bluetooth audio HAL for offloaded codecs.
   auto codec_index = A2DP_SourceCodecIndex(p_codec_info);
-  bool is_offloaded_codec = ::bluetooth::audio::a2dp::provider::supports_codec(codec_index);
+  bool is_offloaded_codec = HardwareCodecManager::GetInstance()->SupportsCodec(codec_index);
 
   // Check the peer's Sink codec
   if (is_offloaded_codec || A2DP_IsPeerSinkCodecValid(p_codec_info)) {
@@ -391,7 +398,7 @@ tA2DP_STATUS BtaAvCo::ProcessSinkGetConfig(tBTA_AV_HNDL bta_av_handle,
   // since the validation and selection will be performed by the
   // bluetooth audio HAL for offloaded codecs.
   auto codec_index = A2DP_SinkCodecIndex(p_codec_info);
-  bool is_offloaded_codec = ::bluetooth::audio::a2dp::provider::supports_codec(codec_index);
+  bool is_offloaded_codec = HardwareCodecManager::GetInstance()->SupportsCodec(codec_index);
 
   // Check the peer's Source codec
   if (is_offloaded_codec || A2DP_IsPeerSourceCodecValid(p_codec_info)) {
@@ -523,7 +530,7 @@ void BtaAvCo::ProcessSetConfig(tBTA_AV_HNDL bta_av_handle, const RawAddress& pee
     if (t_local_sep == AVDT_TSEP_SNK) {
       log::debug("peer {} is A2DP Source", p_peer->addr);
 
-      if (::bluetooth::audio::a2dp::provider::supports_codec(A2DP_SinkCodecIndex(p_codec_info))) {
+      if (HardwareCodecManager::GetInstance()->SupportsCodec(A2DP_SinkCodecIndex(p_codec_info))) {
         std::vector<::bluetooth::audio::a2dp::provider::a2dp_remote_capabilities> a2dp_remote_caps;
         btav_a2dp_codec_config_t codec_config{};
         auto& capabilities = a2dp_remote_caps.emplace_back();
@@ -1082,6 +1089,9 @@ void BtaAvCo::DebugDump(int fd) {
 
 std::optional<::bluetooth::audio::a2dp::provider::a2dp_configuration>
 BtaAvCo::GetProviderCodecConfiguration(BtaAvCoPeer* p_peer) {
+  if (!HardwareCodecManager::GetInstance()->HasSourceCodecs()) {
+    return std::nullopt;
+  }
   // Gather peer codec capabilities.
   std::vector<::bluetooth::audio::a2dp::provider::a2dp_remote_capabilities> a2dp_remote_caps;
   for (size_t index = 0; index < p_peer->num_sup_sinks; index++) {
@@ -1098,11 +1108,11 @@ BtaAvCo::GetProviderCodecConfiguration(BtaAvCoPeer* p_peer) {
   // TODO: pass the highest priority codec from the list of offload-supported codecs
   std::optional<::bluetooth::a2dp::CodecId> user_preferred_codec_id = std::nullopt;
   if (com_android_bluetooth_flags_a2dp_offload_user_codec_selection()) {
-    if (::bluetooth::audio::a2dp::provider::supports_codec(a2dp_codec_config->codecIndex())) {
+    if (HardwareCodecManager::GetInstance()->SupportsCodec(a2dp_codec_config->codecIndex())) {
       user_preferred_codec_id = a2dp_codec_config->codecId();
     }
   } else {
-    if (!::bluetooth::audio::a2dp::provider::supports_codec(a2dp_codec_config->codecIndex())) {
+    if (!HardwareCodecManager::GetInstance()->SupportsCodec(a2dp_codec_config->codecIndex())) {
       log::debug("User preferred codec not supported by the provider: {}",
                  a2dp_codec_user_config.codec_type);
       return std::nullopt;

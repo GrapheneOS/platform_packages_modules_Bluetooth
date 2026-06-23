@@ -29,6 +29,7 @@
 #include "os/fake_timer/fake_timerfd.h"
 #include "packet/bit_inserter.h"
 #include "packet/raw_builder.h"
+#include "storage/storage_module_impl.h"
 
 using bluetooth::os::Thread;
 using bluetooth::packet::BitInserter;
@@ -207,7 +208,7 @@ public:
     client_handler_ = new os::Handler(thread_);
 
     hal = std::make_unique<hal::TestHciHal>();
-    storage = std::make_unique<storage::StorageModule>(client_handler_);
+    storage = std::make_unique<storage::StorageModuleImpl>(client_handler_);
 
     hci = std::make_unique<HciLayer>(client_handler_, hal.get(), storage.get());
     upper = std::make_unique<DependsOnHci>(client_handler_, hci.get());

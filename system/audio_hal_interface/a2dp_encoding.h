@@ -90,8 +90,6 @@ struct ahal_codec_configuration {
   std::string ToString() const;
 };
 
-bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2);
-
 // Check if new bluetooth_audio is enabled
 bool is_hal_enabled();
 
@@ -136,30 +134,6 @@ btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates();
 
 // Definitions for A2DP hardware offload codec extensibility.
 namespace provider {
-
-// Lookup the codec info in the list of supported offloaded sink codecs.
-std::optional<btav_a2dp_codec_index_t> sink_codec_index(const uint8_t* p_codec_info);
-
-// Lookup the codec info in the list of supported offloaded source codecs.
-std::optional<btav_a2dp_codec_index_t> source_codec_index(const uint8_t* p_codec_info);
-
-// Return the name of the codec which is assigned to the input index.
-// The codec index must be in the ranges
-// BTAV_A2DP_CODEC_INDEX_SINK_EXT_MIN..BTAV_A2DP_CODEC_INDEX_SINK_EXT_MAX or
-// BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MIN..BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MAX.
-// Returns nullopt if the codec_index is not assigned or codec extensibility
-// is not supported or enabled.
-std::optional<const char*> codec_index_str(btav_a2dp_codec_index_t codec_index);
-
-// Return true if the codec is supported for the session type
-// A2DP_HARDWARE_ENCODING_DATAPATH or A2DP_HARDWARE_DECODING_DATAPATH.
-bool supports_codec(btav_a2dp_codec_index_t codec_index);
-
-// Return the A2DP capabilities for the selected codec.
-// `codec_info` returns the OTA codec capabilities, `codec_config`
-// returns the supported capabilities in a generic format.
-bool codec_info(btav_a2dp_codec_index_t codec_index, bluetooth::a2dp::CodecId* codec_id,
-                uint8_t* codec_info, btav_a2dp_codec_config_t* codec_config);
 
 struct a2dp_configuration {
   int remote_seid;

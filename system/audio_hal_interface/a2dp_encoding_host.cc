@@ -66,7 +66,6 @@ std::string ahal_codec_configuration::ToString() const {
 }
 
 void set_remote_delay(uint16_t /*delay_report*/) {}
-bool update_codec_offloading_capabilities(bool /*supports_a2dp_hw_offload_v2*/) { return false; }
 
 bool is_hal_enabled() { return true; }
 bool is_hal_offloading() { return false; }
@@ -101,25 +100,6 @@ size_t read(uint8_t* /*p_buf*/, uint32_t /*len*/) { return 0; }
 void flush_source() {}
 
 namespace provider {
-
-std::optional<btav_a2dp_codec_index_t> sink_codec_index(const uint8_t* /*p_codec_info*/) {
-  return std::nullopt;
-}
-
-std::optional<btav_a2dp_codec_index_t> source_codec_index(const uint8_t* /*p_codec_info*/) {
-  return std::nullopt;
-}
-
-std::optional<const char*> codec_index_str(btav_a2dp_codec_index_t /*codec_index*/) {
-  return std::nullopt;
-}
-
-bool supports_codec(btav_a2dp_codec_index_t /*codec_index*/) { return false; }
-
-bool codec_info(btav_a2dp_codec_index_t /*codec_index*/, bluetooth::a2dp::CodecId* /*codec_id*/,
-                uint8_t* /*codec_info*/, btav_a2dp_codec_config_t* /*codec_config*/) {
-  return false;
-}
 
 std::optional<a2dp_configuration> get_a2dp_configuration(
         RawAddress /*peer_address*/, std::vector<a2dp_remote_capabilities> const& /*remote_seps*/,

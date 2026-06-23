@@ -23,16 +23,17 @@
 
 #include "a2dp_aidl_transport.h"
 #include "a2dp_encoding_aidl_utils.h"
-#include "a2dp_provider_info.h"
 #include "audio_aidl_interfaces.h"
 #include "client_interface_aidl.h"
 #include "codec_status_aidl.h"
+#include "stack/include/a2dp_hardware_codec_manager.h"
 
 namespace bluetooth {
 namespace audio {
 namespace aidl {
 namespace a2dp {
 
+using ::bluetooth::a2dp::HardwareCodecManager;
 using ::bluetooth::audio::a2dp::ahal_codec_configuration;
 
 using ::bluetooth::audio::a2dp::Status;
@@ -60,11 +61,6 @@ BluetoothAudioClientInterface* offloading_hal_interface = nullptr;
 BluetoothAudioClientInterface* decoder_offloading_hal_interface = nullptr;
 BluetoothAudioClientInterface* active_hal_interface = nullptr;
 
-// ProviderInfo for A2DP hardware offload encoding and decoding data paths,
-// if supported by the HAL and enabled. nullptr if not supported
-// or disabled.
-std::unique_ptr<::bluetooth::audio::aidl::a2dp::ProviderInfo> provider_info;
-
 // Save the value if the remote reports its delay before this interface is
 // initialized
 uint16_t remote_delay = 0;
@@ -74,14 +70,6 @@ bool is_low_latency_mode_allowed = false;
 bool capabilities_updated = false;
 
 }  // namespace
-
-bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2) {
-  /* Load the provider information if supported by the HAL. */
-  provider_info = ::bluetooth::audio::aidl::a2dp::ProviderInfo::GetProviderInfo(
-          supports_a2dp_hw_offload_v2);
-
-  return true;
-}
 
 // Checking if new bluetooth_audio is enabled
 bool is_hal_enabled() { return active_hal_interface != nullptr; }
@@ -210,7 +198,7 @@ bool setup_codec(const ahal_codec_configuration& config) {
     return false;
   }
 
-  if (provider::supports_codec(config.codec_config.codec_type)) {
+  if (HardwareCodecManager::GetInstance()->SupportsCodec(config.codec_config.codec_type)) {
     // The codec is supported in the provider info (AIDL v4).
     // In this case, the codec is offloaded, and the configuration passed
     // as A2dpStreamConfiguration to the UpdateAudioConfig() interface
@@ -421,50 +409,6 @@ void set_low_latency_mode_allowed(bool allowed) {
 }
 
 /***
- * Lookup the codec info in the list of supported offloaded sink codecs.
- ***/
-std::optional<btav_a2dp_codec_index_t> provider::sink_codec_index(const uint8_t* p_codec_info) {
-  return provider_info ? provider_info->SinkCodecIndex(p_codec_info) : std::nullopt;
-}
-
-/***
- * Lookup the codec info in the list of supported offloaded source codecs.
- ***/
-std::optional<btav_a2dp_codec_index_t> provider::source_codec_index(const uint8_t* p_codec_info) {
-  return provider_info ? provider_info->SourceCodecIndex(p_codec_info) : std::nullopt;
-}
-
-/***
- * Return the name of the codec which is assigned to the input index.
- * The codec index must be in the ranges
- * BTAV_A2DP_CODEC_INDEX_SINK_EXT_MIN..BTAV_A2DP_CODEC_INDEX_SINK_EXT_MAX or
- * BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MIN..BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MAX.
- * Returns nullopt if the codec_index is not assigned or codec extensibility
- * is not supported or enabled.
- ***/
-std::optional<const char*> provider::codec_index_str(btav_a2dp_codec_index_t codec_index) {
-  return provider_info ? provider_info->CodecIndexStr(codec_index) : std::nullopt;
-}
-
-/***
- * Return true if the codec is supported for the session type
- * A2DP_HARDWARE_ENCODING_DATAPATH or A2DP_HARDWARE_DECODING_DATAPATH.
- ***/
-bool provider::supports_codec(btav_a2dp_codec_index_t codec_index) {
-  return provider_info ? provider_info->SupportsCodec(codec_index) : false;
-}
-
-/***
- * Return the A2DP capabilities for the selected codec.
- ***/
-bool provider::codec_info(btav_a2dp_codec_index_t codec_index, bluetooth::a2dp::CodecId* codec_id,
-                          uint8_t* codec_info, btav_a2dp_codec_config_t* codec_config) {
-  return provider_info
-                 ? provider_info->CodecCapabilities(codec_index, codec_id, codec_info, codec_config)
-                 : false;
-}
-
-/***
  * Query the codec selection fromt the audio HAL.
  * The HAL is expected to pick the best audio configuration based on the
  * discovered remote SEPs.
@@ -622,9 +566,15 @@ provider::get_a2dp_configuration(
 
   log::info("provider selected {}", result->toString());
   auto a2dp_configuration = convertA2dpConfiguration(result.value());
+  auto stack_codec_id_opt = convertCodecId(result->id);
+  log::assert_that(stack_codec_id_opt.has_value(), "convertCodecId failed for result->id");
   a2dp_configuration.codec_parameters.codec_type =
-          is_source ? provider_info->SourceCodecIndex(result->id).value()
-                    : provider_info->SinkCodecIndex(result->id).value();
+          is_source ? HardwareCodecManager::GetInstance()
+                              ->SourceCodecIndex(stack_codec_id_opt.value())
+                              .value()
+                    : HardwareCodecManager::GetInstance()
+                              ->SinkCodecIndex(stack_codec_id_opt.value())
+                              .value();
   if (hint.codecId.has_value() && hint.codecId.value() == result->id) {
     a2dp_configuration.codec_parameters.codec_specific_1 = user_preferences.codec_specific_1;
   }

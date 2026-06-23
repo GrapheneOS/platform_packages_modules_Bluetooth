@@ -18,7 +18,6 @@
 
 #include <vector>
 
-#include "audio_hal_interface/a2dp_encoding.h"
 #include "stack/include/a2dp_codec_api.h"
 
 /// Codec configuration for codecs that are supported by a2dp hardware offload
@@ -29,7 +28,8 @@
 /// can be picked over offloaded codecs.
 class A2dpCodecConfigExt : public A2dpCodecConfig {
 public:
-  A2dpCodecConfigExt(btav_a2dp_codec_index_t codec_index, bool is_source);
+  A2dpCodecConfigExt(btav_a2dp_codec_index_t codec_index, const btav_a2dp_codec_info_t& codec_info,
+                     bool is_source);
 
   bool useRtpHeaderMarkerBit() const override { return false; }
   bool isHardwareProviderCodec() const override { return true; }

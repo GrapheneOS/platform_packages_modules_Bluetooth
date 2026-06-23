@@ -32,24 +32,13 @@
 
 using namespace bluetooth;
 
-static a2dp::CodecId codec_id(btav_a2dp_codec_index_t codec_index) {
-  bluetooth::a2dp::CodecId id;
-  auto result = ::bluetooth::audio::a2dp::provider::codec_info(codec_index, &id, nullptr, nullptr);
-  log::assert_that(result, "provider::codec_info unexpectdly failed");
-  return id;
-}
-
-A2dpCodecConfigExt::A2dpCodecConfigExt(btav_a2dp_codec_index_t codec_index, bool is_source)
-    : A2dpCodecConfig(codec_index, codec_id(codec_index),
-                      bluetooth::audio::a2dp::provider::codec_index_str(codec_index).value(),
+A2dpCodecConfigExt::A2dpCodecConfigExt(btav_a2dp_codec_index_t codec_index,
+                                       const btav_a2dp_codec_info_t& codec_info, bool is_source)
+    : A2dpCodecConfig(codec_index, codec_info.codec_id, codec_info.name,
                       BTAV_A2DP_CODEC_PRIORITY_DEFAULT),
       is_source_(is_source) {
-  // Load the local capabilities from the provider info.
-  uint8_t codec_info[AVDT_CODEC_SIZE];
-  auto result = ::bluetooth::audio::a2dp::provider::codec_info(codec_index, nullptr, codec_info,
-                                                               &codec_local_capability_);
-  log::assert_that(result, "provider::codec_info unexpectdly failed");
-  ota_codec_config_ = bluetooth::a2dp::MediaCodecCapabilities(codec_info);
+  codec_local_capability_ = codec_info.codec_capabilities;
+  ota_codec_config_ = bluetooth::a2dp::MediaCodecCapabilities(codec_info.media_codec_capabilities);
 }
 
 tA2DP_STATUS A2dpCodecConfigExt::setCodecConfig(const uint8_t* p_peer_codec_info,

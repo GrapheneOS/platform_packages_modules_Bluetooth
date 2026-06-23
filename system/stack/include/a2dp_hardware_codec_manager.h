@@ -59,9 +59,9 @@ public:
   bool CodecCapabilities(btav_a2dp_codec_index_t codec_index, CodecId* codec_id,
                          uint8_t* codec_info, btav_a2dp_codec_config_t* codec_config) const;
 
-  // Expose lists of available provider codecs.
-  std::vector<btav_a2dp_codec_info_t> GetSourceCodecs() const;
-  std::vector<btav_a2dp_codec_info_t> GetSinkCodecs() const;
+  // Check if the provider supports any hardware source or sink codecs.
+  bool HasSourceCodecs() const;
+  bool HasSinkCodecs() const;
 
 protected:
   HardwareCodecManager() = default;

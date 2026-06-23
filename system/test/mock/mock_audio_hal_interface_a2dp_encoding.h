@@ -72,36 +72,6 @@ struct cleanup {
 };
 extern struct cleanup cleanup;
 
-// Name: codec_index_str
-// Params: btav_a2dp_codec_index_t codec_index
-// Return: std::optional<const char*>
-struct codec_index_str {
-  static std::optional<const char*> return_value;
-  std::function<std::optional<const char*>(btav_a2dp_codec_index_t codec_index)> body{
-          [](btav_a2dp_codec_index_t /* codec_index */) { return return_value; }};
-  std::optional<const char*> operator()(btav_a2dp_codec_index_t codec_index) {
-    return body(codec_index);
-  }
-};
-extern struct codec_index_str codec_index_str;
-
-// Name: codec_info
-// Params: btav_a2dp_codec_index_t codec_index, CodecId *codec_id, uint8_t*
-// codec_info, btav_a2dp_codec_config_t* codec_config Return: bool
-struct codec_info {
-  static bool return_value;
-  std::function<bool(btav_a2dp_codec_index_t codec_index, bluetooth::a2dp::CodecId* codec_id,
-                     uint8_t* codec_info, btav_a2dp_codec_config_t* codec_config)>
-          body{[](btav_a2dp_codec_index_t /* codec_index */,
-                  bluetooth::a2dp::CodecId* /* codec_id */, uint8_t* /* codec_info */,
-                  btav_a2dp_codec_config_t* /* codec_config */) { return return_value; }};
-  bool operator()(btav_a2dp_codec_index_t codec_index, bluetooth::a2dp::CodecId* codec_id,
-                  uint8_t* codec_info, btav_a2dp_codec_config_t* codec_config) {
-    return body(codec_index, codec_id, codec_info, codec_config);
-  }
-};
-extern struct codec_info codec_info;
-
 // Name: end_session
 // Params:
 // Return: void
@@ -256,32 +226,6 @@ struct setup_codec {
 };
 extern struct setup_codec setup_codec;
 
-// Name: sink_codec_index
-// Params: const uint8_t* p_codec_info
-// Return: std::optional<btav_a2dp_codec_index_t>
-struct sink_codec_index {
-  static std::optional<btav_a2dp_codec_index_t> return_value;
-  std::function<std::optional<btav_a2dp_codec_index_t>(const uint8_t* p_codec_info)> body{
-          [](const uint8_t* /* p_codec_info */) { return return_value; }};
-  std::optional<btav_a2dp_codec_index_t> operator()(const uint8_t* p_codec_info) {
-    return body(p_codec_info);
-  }
-};
-extern struct sink_codec_index sink_codec_index;
-
-// Name: source_codec_index
-// Params: const uint8_t* p_codec_info
-// Return: std::optional<btav_a2dp_codec_index_t>
-struct source_codec_index {
-  static std::optional<btav_a2dp_codec_index_t> return_value;
-  std::function<std::optional<btav_a2dp_codec_index_t>(const uint8_t* p_codec_info)> body{
-          [](const uint8_t* /* p_codec_info */) { return return_value; }};
-  std::optional<btav_a2dp_codec_index_t> operator()(const uint8_t* p_codec_info) {
-    return body(p_codec_info);
-  }
-};
-extern struct source_codec_index source_codec_index;
-
 // Name: start_session
 // Params:
 // Return: void
@@ -290,27 +234,6 @@ struct start_session {
   void operator()() { body(); }
 };
 extern struct start_session start_session;
-
-// Name: supports_codec
-// Params: btav_a2dp_codec_index_t codec_index
-// Return: bool
-struct supports_codec {
-  static bool return_value;
-  std::function<bool(btav_a2dp_codec_index_t codec_index)> body{
-          [](btav_a2dp_codec_index_t /* codec_index */) { return return_value; }};
-  bool operator()(btav_a2dp_codec_index_t codec_index) { return body(codec_index); }
-};
-extern struct supports_codec supports_codec;
-
-// Name: update_codec_offloading_capabilities
-// Return: bool
-struct update_codec_offloading_capabilities {
-  static bool return_value;
-  std::function<bool(bool supports_a2dp_hw_offload_v2)> body{
-          [](bool /*supports_a2dp_hw_offload_v2*/) { return return_value; }};
-  bool operator()(bool supports_a2dp_hw_offload_v2) { return body(supports_a2dp_hw_offload_v2); }
-};
-extern struct update_codec_offloading_capabilities update_codec_offloading_capabilities;
 
 }  // namespace audio_hal_interface_a2dp_encoding
 }  // namespace mock

@@ -22,7 +22,6 @@
 #include "include/btif_av_co.h"
 
 using ::bluetooth::audio::a2dp::Status;
-using ::bluetooth::audio::a2dp::update_codec_offloading_capabilities;
 
 extern "C" {
 struct android_namespace_t* android_get_exported_namespace(const char*);
@@ -118,7 +117,6 @@ void A2dpEncodingFuzzer::process(const uint8_t* data, size_t size) {
   Status status = fdp.PickValueInArray(kStatus);
   bluetooth::audio::a2dp::ack_stream_started(status);
 
-  update_codec_offloading_capabilities(false);
   status = fdp.PickValueInArray(kStatus);
   bluetooth::audio::a2dp::ack_stream_suspended(status);
   bluetooth::audio::a2dp::cleanup();

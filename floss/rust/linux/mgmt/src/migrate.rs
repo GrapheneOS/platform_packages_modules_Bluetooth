@@ -570,7 +570,8 @@ pub fn migrate_bluez_devices() {
     }
 
     // Write migration to appropriate adapter files
-    // TODO(b/232138101): Update for multi-adapter support
+    // Floss currently only supports a single adapter for device migration.
+    // See b/232138101 for context.
     for (adapter, conf) in adapter_conf_map.iter_mut() {
         let mut existing_conf = Ini::new_cs();
         match existing_conf.load(FLOSS_CONF_FILE) {
@@ -910,7 +911,8 @@ fn convert_floss_conf(filename: &str) {
 /// This is the main function that handles the device migration from Floss to BlueZ.
 pub fn migrate_floss_devices() {
     // Find and parse all Floss conf files
-    // TODO(b/232138101): Currently Floss only supports a single adapter; update here for multi-adapter support
+    // Floss currently only supports a single adapter for device migration.
+    // See b/232138101 for context.
     let globbed = match glob(FLOSS_CONF_FILE) {
         Ok(v) => v,
         Err(_) => {

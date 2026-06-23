@@ -29,6 +29,7 @@
 #include "hci/hci_layer.h"
 #include "hci/remote_name_request_mock.h"
 #include "os/fake_timer/fake_timerfd.h"
+#include "storage/storage_module_impl.h"
 
 using bluetooth::fuzz::GetArbitraryBytes;
 using bluetooth::hci::HciLayer;
@@ -46,6 +47,7 @@ using bluetooth::os::fake_timer::fake_timerfd_advance;
 using bluetooth::os::fake_timer::fake_timerfd_cap_at;
 using bluetooth::os::fake_timer::fake_timerfd_reset;
 using bluetooth::storage::StorageModule;
+using bluetooth::storage::StorageModuleImpl;
 
 constexpr int32_t kMinTimeAdvanced = 0;
 /**
@@ -74,7 +76,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
           std::make_unique<AclScheduler>(&client_handler_);
   std::unique_ptr<RemoteNameRequestModule> test_rnr_ =
           std::make_unique<RemoteNameRequestModuleMock>();
-  std::unique_ptr<StorageModule> test_storage_ = std::make_unique<StorageModule>(&client_handler_);
+  std::unique_ptr<StorageModule> test_storage_ =
+          std::make_unique<StorageModuleImpl>(&client_handler_);
   std::unique_ptr<RoundRobinScheduler> test_round_robin_scheduler_ =
           std::make_unique<RoundRobinScheduler>(&client_handler_, *test_controller_,
                                                 fuzzHci->GetAclQueueEnd());

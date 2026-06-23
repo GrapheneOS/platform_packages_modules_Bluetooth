@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,139 +36,56 @@ class StorageModule {
 public:
   static const std::string kInfoSection;
   static const std::string kFileSourceProperty;
-
   static const std::string kAdapterSection;
 
-  StorageModule();
-  StorageModule(os::Handler*);
+  StorageModule() = default;
   StorageModule(const StorageModule&) = delete;
   StorageModule& operator=(const StorageModule&) = delete;
 
-  // Create the storage module where:
-  // - config_file_path is the path to the config file on disk
-  // - config_save_delay is the duration after which to dump config to disk after SaveDelayed() is
-  // called
-  // - temp_devices_capacity is the number of temporary, typically unpaired devices to hold in a
-  // memory based LRU
-  // - is_restricted_mode and is_single_user_mode are flags from upper layer
-  /* For tests only */
-  StorageModule(os::Handler* handler, std::string config_file_path,
-                std::chrono::milliseconds config_save_delay, size_t temp_devices_capacity,
-                bool is_restricted_mode, bool is_single_user_mode);
-
-  ~StorageModule();
+  virtual ~StorageModule() = default;
 
   // Methods to access the storage layer via Device abstraction
-  // - Devices will be lazily created when methods below are called. Hence, no std::optional<> nor
-  // nullptr is used in
-  //   the return type. User of the API can use the Device object's API to find out if the device
-  //   has existed before
-  // - Devices with no config values will not be saved to config cache
-  // - Devices that are not paired will also be discarded when stack shutdown
+  virtual Device GetDeviceByLegacyKey(hci::Address legacy_key_address) = 0;
+  virtual Device GetDeviceByClassicMacAddress(hci::Address classic_address) = 0;
+  virtual Device GetDeviceByLeIdentityAddress(hci::Address le_identity_address) = 0;
+  virtual std::vector<Device> GetBondedDevices() = 0;
 
-  // Concept:
-  //
-  // BR/EDR Address:
-  //  -> Public static address only, begin with 3 byte IEEE assigned OUI number
-  //
-  // BLE Addresses
-  //  -> Public Address: begin with IEEE assigned OUI number
-  //     -> Static: static public address do not change
-  //     -> Private/Variable: We haven't seen private/variable public address yet
-  //  -> Random Address: randomly generated, does not begin with IEEE assigned OUI number
-  //     -> Static: static random address do not change
-  //     -> Private/Variable: private random address changes once so often
-  //        -> Resolvable: this address can be resolved into a static address using identity
-  //        resolving key (IRK)
-  //        -> Non-resolvable: this address is for temporary use only, do not save this address
-  //
-  // MAC addresses are six bytes only and hence are only regionally unique
+  virtual void SetProperty(std::string section, std::string property, std::string value) = 0;
 
-  // Get a device object using the |legacy_key_address|. In legacy config, each device's config is
-  // stored in a config section keyed by a single MAC address. For BR/EDR device, this is
-  // straightforward as a BR/EDR device has only a single public static MAC address. However, for LE
-  // devices using private addresses, we only learn its real static address after pairing. Since we
-  // still need to store that device's information prior to pairing, we use the first-seen address
-  // of that device, no matter random private or static public, as a "key" to store that device's
-  // config. This method gives you a device object using this legacy key. If the key does not exist,
-  // the device will be lazily created in the config
-  Device GetDeviceByLegacyKey(hci::Address legacy_key_address);
+  virtual bool HasSection(const std::string& section) const = 0;
+  virtual bool HasProperty(const std::string& section, const std::string& property) const = 0;
 
-  // A classic (BR/EDR) or dual mode device can be uniquely located by its classic (BR/EDR) MAC
-  // address
-  Device GetDeviceByClassicMacAddress(hci::Address classic_address);
+  virtual std::optional<std::string> GetProperty(const std::string& section,
+                                                 const std::string& property) const = 0;
 
-  // A LE or dual mode device can be uniquely located by its identity address that is either:
-  //   -> Public static address
-  //   -> Random static address
-  // If remote device uses LE random private resolvable address, user of this API must resolve its
-  // identity address before calling this method to get the device object
-  //
-  // Note: A dual mode device's identity address is normally the same as its BR/EDR address, but
-  // they can also be different. Hence, please don't make such assumption and don't use
-  // GetDeviceByBrEdrMacAddress() interchangeably
-  Device GetDeviceByLeIdentityAddress(hci::Address le_identity_address);
+  virtual std::vector<std::string> GetPersistentSections() const = 0;
 
-  // Get a list of bonded devices from config
-  std::vector<Device> GetBondedDevices();
+  virtual void RemoveSection(const std::string& section) = 0;
+  virtual bool RemoveProperty(const std::string& section, const std::string& property) = 0;
+  virtual void ConvertEncryptOrDecryptKeyIfNeeded() = 0;
+  virtual void RemoveSectionWithProperty(const std::string& property) = 0;
 
-  void SetProperty(std::string section, std::string property, std::string value);
-
-  bool HasSection(const std::string& section) const;
-  bool HasProperty(const std::string& section, const std::string& property) const;
-
-  std::optional<std::string> GetProperty(const std::string& section,
-                                         const std::string& property) const;
-
-  std::vector<std::string> GetPersistentSections() const;
-
-  void RemoveSection(const std::string& section);
-  bool RemoveProperty(const std::string& section, const std::string& property);
-  void ConvertEncryptOrDecryptKeyIfNeeded();
-  // Remove sections with |property| set
-  void RemoveSectionWithProperty(const std::string& property);
-
-  void SetBool(const std::string& section, const std::string& property, bool value);
-  std::optional<bool> GetBool(const std::string& section, const std::string& property) const;
-  void SetUint64(const std::string& section, const std::string& property, uint64_t value);
-  std::optional<uint64_t> GetUint64(const std::string& section, const std::string& property) const;
-  void SetUint32(const std::string& section, const std::string& property, uint32_t value);
-  std::optional<uint32_t> GetUint32(const std::string& section, const std::string& property) const;
-  void SetInt64(const std::string& section, const std::string& property, int64_t value);
-  std::optional<int64_t> GetInt64(const std::string& section, const std::string& property) const;
-  void SetInt(const std::string& section, const std::string& property, int value);
-  std::optional<int> GetInt(const std::string& section, const std::string& property) const;
-  void SetBin(const std::string& section, const std::string& property,
-              const std::vector<uint8_t>& value);
-  std::optional<std::vector<uint8_t>> GetBin(const std::string& section,
-                                             const std::string& property) const;
-
-protected:
-  // For unit test only
-  ConfigCache* GetMemoryOnlyConfigCache();
-  // Normally, underlying config will be saved at most 3 seconds after the first config change in a
-  // series of changes This method triggers the delayed saving automatically, the delay is equal to
-  // |config_save_delay_|
-  void SaveDelayed();
-  // In some cases, one may want to save the config immediately to disk. Call this method with
-  // caution as it runs immediately on the calling thread
-  void SaveImmediately();
-
-  // Enable testing of internal methods
-  friend class StorageModuleTest;
-
-private:
-  struct impl;
-  mutable std::recursive_mutex mutex_;
-  std::unique_ptr<impl> pimpl_;
-  os::Handler* handler_;
-  std::string config_file_path_;
-  std::string config_backup_path_;
-  std::chrono::milliseconds config_save_delay_;
-  size_t temp_devices_capacity_;
-  bool is_restricted_mode_;
-  bool is_single_user_mode_;
-  static bool is_config_checksum_pass(int check_bit);
+  virtual void SetBool(const std::string& section, const std::string& property, bool value) = 0;
+  virtual std::optional<bool> GetBool(const std::string& section,
+                                      const std::string& property) const = 0;
+  virtual void SetUint64(const std::string& section, const std::string& property,
+                         uint64_t value) = 0;
+  virtual std::optional<uint64_t> GetUint64(const std::string& section,
+                                            const std::string& property) const = 0;
+  virtual void SetUint32(const std::string& section, const std::string& property,
+                         uint32_t value) = 0;
+  virtual std::optional<uint32_t> GetUint32(const std::string& section,
+                                            const std::string& property) const = 0;
+  virtual void SetInt64(const std::string& section, const std::string& property, int64_t value) = 0;
+  virtual std::optional<int64_t> GetInt64(const std::string& section,
+                                          const std::string& property) const = 0;
+  virtual void SetInt(const std::string& section, const std::string& property, int value) = 0;
+  virtual std::optional<int> GetInt(const std::string& section,
+                                    const std::string& property) const = 0;
+  virtual void SetBin(const std::string& section, const std::string& property,
+                      const std::vector<uint8_t>& value) = 0;
+  virtual std::optional<std::vector<uint8_t>> GetBin(const std::string& section,
+                                                     const std::string& property) const = 0;
 };
 
 }  // namespace bluetooth::storage
