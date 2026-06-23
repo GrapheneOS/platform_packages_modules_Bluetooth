@@ -64,13 +64,17 @@ void AclManagerLeImpl::UnregisterLeCallbacks(LeConnectionCallbacks* callbacks,
 }
 
 void AclManagerLeImpl::CreateLeConnection(AddressWithType address_with_type, bool is_direct,
-                                          bool prefer_relax_mode) {
+                                          bool prefer_relax_mode, int8_t path_loss_threshold,
+                                          int8_t rssi_threshold) {
   if (!is_direct) {
     handler_->CallOn(&le_impl_, &le_impl::add_device_to_background_connection_list,
-                     address_with_type);
+                     address_with_type, path_loss_threshold, rssi_threshold);
+    handler_->CallOn(&le_impl_, &le_impl::create_le_connection, address_with_type, true, is_direct,
+                     prefer_relax_mode, path_loss_threshold, rssi_threshold);
+  } else {
+    handler_->CallOn(&le_impl_, &le_impl::create_le_connection, address_with_type, true, is_direct,
+                     prefer_relax_mode, kPathLossThresholdNoFiltering, kRssiThresholdNoFiltering);
   }
-  handler_->CallOn(&le_impl_, &le_impl::create_le_connection, address_with_type, true, is_direct,
-                   prefer_relax_mode);
 }
 
 void AclManagerLeImpl::CancelLeConnect(AddressWithType address_with_type) {
@@ -174,8 +178,9 @@ void AclManagerLeImpl::dump(OutputT&& out) const {
                  "    le_connectability_state: \"{}\"\n"
                  "    le_filter_accept_list_count: {}\n    le_filter_accept_list: [",
                  le_connectability_state_text, accept_list.size());
-  for (const auto& it : accept_list) {
-    std::format_to(out, "\n        \"{}\",", it.ToString());
+  for (const auto& [address, thresholds] : accept_list) {
+    std::format_to(out, "\n        \"{}\": pl={}, rssi={},", address.ToString(),
+                   thresholds.path_loss_threshold, thresholds.rssi_threshold);
   }
   std::format_to(out, "\n    ]\n");
 }

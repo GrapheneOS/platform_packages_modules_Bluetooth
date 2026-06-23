@@ -47,7 +47,9 @@ public:
 
   // Generates OnLeConnectSuccess if connected, or OnLeConnectFail otherwise
   virtual void CreateLeConnection(AddressWithType address_with_type, bool is_direct,
-                                  bool prefer_relax_mode) = 0;
+                                  bool prefer_relax_mode,
+                                  int8_t path_loss_threshold = kPathLossThresholdNoFiltering,
+                                  int8_t rssi_threshold = kRssiThresholdNoFiltering) = 0;
   // Cancell all attempts to connect to device
   virtual void CancelLeConnect(AddressWithType address_with_type) = 0;
   // Cancel pending direct connection. If background connection is in progress, it's preserved

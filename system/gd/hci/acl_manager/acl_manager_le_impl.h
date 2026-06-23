@@ -80,8 +80,9 @@ public:
                              std::promise<void> promise) override;
 
   // Generates OnLeConnectSuccess if connected, or OnLeConnectFail otherwise
-  void CreateLeConnection(AddressWithType address_with_type, bool is_direct,
-                          bool prefer_relax_mode) override;
+  void CreateLeConnection(AddressWithType address_with_type, bool is_direct, bool prefer_relax_mode,
+                          int8_t path_loss_threshold = kPathLossThresholdNoFiltering,
+                          int8_t rssi_threshold = kRssiThresholdNoFiltering) override;
   void CancelLeConnect(AddressWithType address_with_type) override;
   void CancelDirectConnect(AddressWithType address_with_type) override;
 
