@@ -4036,6 +4036,10 @@ public class AdapterService extends Service {
         return mRemoteDevices.getBluetoothClass(device);
     }
 
+    public int getRemoteLeAppearance(BluetoothDevice device) {
+        return mRemoteDevices.getLeAppearance(device);
+    }
+
     /**
      * Get UUIDs for service supported by a remote device
      *

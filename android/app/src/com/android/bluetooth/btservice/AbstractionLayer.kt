@@ -54,6 +54,7 @@ object AbstractionLayer {
     const val BT_PROPERTY_REMOTE_CONTROLLER_SECURE_CONNECTIONS_SUPPORTED = 0x20
     const val BT_PROPERTY_BREDR_PAIRING_TYPE = 0x21
     const val BT_PROPERTY_LE_PAIRING_TYPE = 0x22
+    const val BT_PROPERTY_LE_APPEARANCE = 0x23
 
     const val BT_DEVICE_TYPE_BREDR = 0x01
     const val BT_DEVICE_TYPE_BLE = 0x02

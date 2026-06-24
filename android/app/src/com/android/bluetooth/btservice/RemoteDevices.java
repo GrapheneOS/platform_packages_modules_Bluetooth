@@ -308,6 +308,14 @@ public class RemoteDevices {
         return deviceProp.getBluetoothClass();
     }
 
+    public int getLeAppearance(BluetoothDevice device) {
+        DeviceProperties deviceProp = getDeviceProperties(device);
+        if (deviceProp == null) {
+            return 0;
+        }
+        return deviceProp.getLeAppearance();
+    }
+
     BluetoothDevice getDevice(String address) {
         if (address == null) {
             return null;
@@ -439,6 +447,7 @@ public class RemoteDevices {
         private int mOnHeadDetectionState = BluetoothDevice.ON_HEAD_DETECTION_STATE_UNKNOWN;
         @VisibleForTesting int mBondState = BluetoothDevice.BOND_NONE;
         @VisibleForTesting int mDeviceType;
+        @VisibleForTesting int mLeAppearance;
         @VisibleForTesting ParcelUuid[] mUuidsBrEdr;
         @VisibleForTesting ParcelUuid[] mUuidsLe;
         @VisibleForTesting ParcelUuid[] mUuidsFromExtendedInquiryResponse;
@@ -548,6 +557,18 @@ public class RemoteDevices {
         void setBluetoothClass(int bluetoothClass) {
             synchronized (mObject) {
                 this.mBluetoothClass = bluetoothClass;
+            }
+        }
+
+        int getLeAppearance() {
+            synchronized (mObject) {
+                return mLeAppearance;
+            }
+        }
+
+        void setLeAppearance(int leAppearance) {
+            synchronized (mObject) {
+                this.mLeAppearance = leAppearance;
             }
         }
 
@@ -1350,6 +1371,24 @@ public class RemoteDevices {
                         Log.d(
                                 TAG,
                                 header + "Remote class of device: " + Integer.toHexString(newCod));
+                    }
+                    case AbstractionLayer.BT_PROPERTY_LE_APPEARANCE -> {
+                        final int newAppearance = Util.byteArrayToInt(val);
+                        if (newAppearance == 0
+                                || newAppearance == deviceProperties.getLeAppearance()) {
+                            Log.d(
+                                    TAG,
+                                    header
+                                            + "Skip LE appearance update: "
+                                            + Integer.toHexString(newAppearance));
+                            break;
+                        }
+                        deviceProperties.setLeAppearance(newAppearance);
+                        Log.d(
+                                TAG,
+                                header
+                                        + "Remote LE appearance: "
+                                        + Integer.toHexString(newAppearance));
                     }
                     case AbstractionLayer.BT_PROPERTY_UUIDS -> {
                         final ParcelUuid[] newUuids = Util.byteArrayToUuid(val);
