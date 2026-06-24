@@ -6403,6 +6403,10 @@ public:
     size_t position = 0;
     int index = 0;
     while (position != total_len) {
+      if (index >= handles.num_attr || index >= GATT_MAX_READ_MULTI_HANDLES) {
+        log::error("Received more values than requested attributes");
+        break;
+      }
       uint8_t* ptr = value + position;
       uint16_t len;
       STREAM_TO_UINT16(len, ptr);
