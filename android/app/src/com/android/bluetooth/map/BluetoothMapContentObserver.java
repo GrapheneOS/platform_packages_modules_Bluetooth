@@ -3660,8 +3660,7 @@ public class BluetoothMapContentObserver {
 
         // TODO(b/480794923): Change this to SDK check once the SDK is finalized
         boolean isMessageUpgradeAvailable =
-                Flags.mapUseNewMessageApi()
-                        && com.android.internal.telephony.flags.Flags.messagePromotion();
+                com.android.internal.telephony.flags.Flags.messagePromotion();
         Log.d(TAG, "isMessageUpgradeAvailable: " + isMessageUpgradeAvailable);
         if (parts.size() == 1) {
             if (isMessageUpgradeAvailable) {
