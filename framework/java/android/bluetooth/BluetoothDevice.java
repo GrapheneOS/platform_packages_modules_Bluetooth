@@ -3941,7 +3941,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * @param transport the transport to get the bond status for.
      * @return The bond status of this device, or null if the device is not bonded.
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_GET_BOND_STATUS)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public @Nullable BondStatus getBondStatus(@SupportedTransport int transport) {
