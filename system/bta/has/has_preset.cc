@@ -81,7 +81,7 @@ uint8_t* HasPreset::Serialize(uint8_t* p_out, size_t buffer_size) const {
 }
 
 const uint8_t* HasPreset::Deserialize(const uint8_t* p_in, size_t len, HasPreset& preset) {
-  const uint8_t nonamed_size = HasPreset(0, 0).SerializedSize();
+  const size_t nonamed_size = HasPreset(0, 0).SerializedSize();
   auto* p_curr = p_in;
 
   if (len < nonamed_size) {

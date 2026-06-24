@@ -277,10 +277,10 @@ public:
   }
 
   /* Calculates the buffer space that all the preset will use when serialized */
-  uint8_t SerializedPresetsSize() const {
+  size_t SerializedPresetsSize() const {
     /* Two additional bytes are for the header and the number of presets */
-    return std::accumulate(has_presets.begin(), has_presets.end(), 0,
-                           [](uint8_t current, auto const& preset) {
+    return std::accumulate(has_presets.begin(), has_presets.end(), size_t{0},
+                           [](size_t current, auto const& preset) {
                              return current + preset.SerializedSize();
                            }) +
            2;
@@ -293,13 +293,13 @@ public:
 
     out.resize(out.size() + buffer_size);
     auto p_out = out.data() + buffer_offset;
+    auto* const p_end = p_out + buffer_size;
 
     UINT8_TO_STREAM(p_out, kHasDeviceBinaryBlobHdr);
     UINT8_TO_STREAM(p_out, has_presets.size());
 
-    auto* const p_end = p_out + buffer_size;
     for (auto& preset : has_presets) {
-      if (p_out + preset.SerializedSize() >= p_end) {
+      if (p_out + preset.SerializedSize() > p_end) {
         bluetooth::log::error("Serialization error.");
         return false;
       }
