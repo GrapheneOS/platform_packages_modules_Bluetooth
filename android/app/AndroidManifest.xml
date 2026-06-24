@@ -183,6 +183,16 @@
              android:exported="false">
         </provider>
 
+        <provider android:name="androidx.core.content.FileProvider"
+             android:authorities="com.android.bluetooth.mcp.provider"
+             android:enabled="false"
+             android:exported="false"
+             android:grantUriPermissions="true">
+             <meta-data
+                 android:name="android.support.FILE_PROVIDER_PATHS"
+                 android:resource="@xml/mcp_client_file_paths" />
+        </provider>
+
         <provider android:name="com.android.bluetooth.opp.BluetoothOppProvider"
              android:authorities="com.android.bluetooth.opp"
              android:enabled="false"

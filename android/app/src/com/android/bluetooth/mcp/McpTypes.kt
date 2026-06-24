@@ -17,6 +17,8 @@
 package com.android.bluetooth.mcp
 
 const val GMCS_ID = 0
+const val PROVIDER_AUTHORITY = "com.android.bluetooth.mcp.provider"
+const val SHARED_IMAGES_DIR = "mcp_client_shared_images"
 
 enum class MediaState(val value: Int) {
     INACTIVE(0x00),

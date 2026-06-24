@@ -44,6 +44,7 @@ class McpClientServiceTest {
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var nativeInterface: McpClientNativeInterface
     @Mock private lateinit var mediaAudioServer: MediaAudioServer
+    @Mock private lateinit var imageStore: McpImageStore
 
     private lateinit var service: McpClientService
     private lateinit var looper: TestLooper
@@ -52,6 +53,13 @@ class McpClientServiceTest {
 
     @Before
     fun setUp() {
+        val context =
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .getTargetContext()
+        doReturn(context.cacheDir).whenever(adapterService).cacheDir
+        doReturn(context.packageName).whenever(adapterService).packageName
+        doReturn(context.packageManager).whenever(adapterService).packageManager
+
         doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(any())
         doReturn(BluetoothProfile.CONNECTION_POLICY_ALLOWED)
             .whenever(adapterService)
@@ -59,7 +67,7 @@ class McpClientServiceTest {
         doReturn(Optional.of(mediaAudioServer)).whenever(adapterService).getMediaAudioServer()
 
         looper = TestLooper()
-        service = McpClientService(adapterService, looper.looper, nativeInterface)
+        service = McpClientService(adapterService, looper.looper, nativeInterface, imageStore)
         service.isAvailable = true
     }
 
@@ -72,12 +80,14 @@ class McpClientServiceTest {
     fun init() {
         // The service is initialized in setUp()
         verify(nativeInterface).init()
+        verify(imageStore).removeAllImages()
     }
 
     @Test
     fun cleanup() {
         service.cleanup()
         verify(nativeInterface).cleanup()
+        verify(imageStore, org.mockito.kotlin.times(2)).removeAllImages()
     }
 
     @Test
@@ -180,6 +190,6 @@ class McpClientServiceTest {
     fun dump() {
         val sb = StringBuilder()
         service.dump(sb)
-        assertThat(sb.toString()).isNotNull()
+        assertThat(sb.toString()).isNotEmpty()
     }
 }
