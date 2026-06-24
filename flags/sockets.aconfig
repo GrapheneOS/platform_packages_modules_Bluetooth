@@ -32,16 +32,6 @@ flag {
 }
 
 flag {
-    name: "add_address_mapping_for_lecoc"
-    namespace: "bluetooth"
-    description: "Derive the pseudo address from the identity address for LE CoC"
-    bug: "465859619"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "fix_flow_control_logic_at_l2cap"
     namespace: "bluetooth"
     description: "Fix the flow control logic at l2cap layer"

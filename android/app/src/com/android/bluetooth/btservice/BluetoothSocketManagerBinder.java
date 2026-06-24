@@ -66,12 +66,11 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
 
         String brEdrAddress = mService.getBrEdrAddress(device);
         String leDeviceAddr = device.getAddress();
-        if (Flags.addAddressMappingForLecoc()) {
-            if (type == BluetoothSocket.TYPE_LE) {
-                leDeviceAddr = mService.getIdentityAddress(device.getAddress());
-                if (leDeviceAddr == null) {
-                    leDeviceAddr = device.getAddress();
-                }
+
+        if (type == BluetoothSocket.TYPE_LE) {
+            leDeviceAddr = mService.getIdentityAddress(device.getAddress());
+            if (leDeviceAddr == null) {
+                leDeviceAddr = device.getAddress();
             }
         }
 
