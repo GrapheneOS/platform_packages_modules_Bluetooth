@@ -428,6 +428,31 @@ public class BluetoothCallingConnectionService extends ConnectionService {
         return connection;
     }
 
+    // This method is called when we notify Telecom of an incoming call, but Telecom is in a state
+    // where it knows it cannot accept a call (e.g. emergency call in progress)
+    @Override
+    public void onCreateIncomingConnectionFailed(
+            PhoneAccountHandle handle, ConnectionRequest request) {
+        BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        ParcelUuid parcelUuid =
+                request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
+        UUID uuid = (parcelUuid != null ? parcelUuid.getUuid() : null);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateIncomingConnectionFailed(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.w(
+                TAG,
+                ("onCreateIncomingConnectionFailed(handle=" + handle + ", uuid=" + uuid + "): ")
+                        + "Notify device block");
+
+        callingDevice.onCreateIncomingConnectionFailed(uuid);
+    }
+
     // This method is called *only if* our local device is used to place an outgoing call
     @Override
     public Connection onCreateOutgoingConnection(

@@ -990,6 +990,55 @@ public class BluetoothCallingConnectionServiceTest {
         assertThat(connection.getDisconnectCause().getCode()).isEqualTo(DisconnectCause.ERROR);
     }
 
+    // onCreateIncomingConnectionFailed
+
+    @Test
+    public void testOnCreateIncomingConnectionFailed_validRequest_deviceInvokesReject() {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        DirectCall call = spy(getDirectCall(mDevice, Call.State.INCOMING, TEST_NUMBER, null, true));
+
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
+        ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
+        doReturn(extras).when(connectionRequest).getExtras();
+
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+
+        PhoneAccountHandle handle = getPhoneAccountHandle(mDevice);
+        mConnectionService.onCreateIncomingConnectionFailed(handle, connectionRequest);
+
+        verify(call).reject();
+    }
+
+    @Test
+    public void testOnCreateIncomingConnectionFailed_deviceReturnsNull_deviceDoesntInvokeReject() {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        DirectCall call = spy(getDirectCall(mDevice, Call.State.INCOMING, TEST_NUMBER, null, true));
+
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
+        ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
+        doReturn(extras).when(connectionRequest).getExtras();
+
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+
+        // Disconnect the device
+        BluetoothCallingConnectionService.onConnectionStateChanged(
+                mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
+        assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
+
+        PhoneAccountHandle handle = getPhoneAccountHandle(mDevice);
+        mConnectionService.onCreateIncomingConnectionFailed(handle, connectionRequest);
+
+        verify(call, never()).reject();
+    }
+
     // onConference
 
     @Test
