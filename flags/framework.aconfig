@@ -49,3 +49,11 @@ flag {
     # is_exported: true
     bug: "520072444"
 }
+
+flag {
+    name: "add_carkit_rdi_metadata_api"
+    namespace: "bluetooth"
+    description: "Add new car-specific metadata keys to BluetoothDevice"
+    is_exported: true
+    bug: "517118370"
+}

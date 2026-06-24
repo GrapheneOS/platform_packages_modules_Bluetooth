@@ -48,8 +48,8 @@ namespace test {
 namespace mock {
 namespace stack_avrc_apt {
 
-AvctResult AVRC_VendorCmd::return_value = kAvctSuccess;
-AvctResult AVRC_VendorRsp::return_value = kAvctSuccess;
+AvctResult AVRC_VendorCmd::return_value = AvctResult::kSuccess;
+AvctResult AVRC_VendorRsp::return_value = AvctResult::kSuccess;
 
 }  // namespace stack_avrc_apt
 }  // namespace mock

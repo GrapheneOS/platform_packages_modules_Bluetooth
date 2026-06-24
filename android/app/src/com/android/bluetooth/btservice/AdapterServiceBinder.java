@@ -150,6 +150,22 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         return service;
     }
 
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    private @Nullable AdapterService validateAndGetRdiService(
+            BluetoothDevice device, String value, AttributionSource source, String method) {
+        requireNonNull(device);
+        requireNonNull(value);
+        if (value.length() > BluetoothDevice.CARKIT_RDI_STRING_MAX_LENGTH) {
+            throw new IllegalArgumentException("value exceeds maximum length");
+        }
+        AdapterService service = getServiceAndEnforceConnect(source, method);
+        if (service == null) {
+            return null;
+        }
+        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        return service;
+    }
+
     @RequiresPermission(BLUETOOTH_SCAN)
     private AdapterService getServiceAndEnforceCallerUserAndScan(
             AttributionSource source, String method) {
@@ -2079,5 +2095,78 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                 BluetoothStatsLog
                         .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__FETCH_UUIDS_WITH_SDP;
         MetricsLogger.getInstance().logBluetoothEvent(device, eventType, state, uid);
+    }
+
+    @Override
+    public boolean setCarManufacturerName(
+            BluetoothDevice device, String value, AttributionSource source) {
+        AdapterService service =
+                validateAndGetRdiService(device, value, source, "setCarManufacturerName");
+        if (service == null) {
+            return false;
+        }
+        return service.setCarManufacturerName(device, value);
+    }
+
+    @Override
+    public boolean setCarModelName(BluetoothDevice device, String value, AttributionSource source) {
+        AdapterService service = validateAndGetRdiService(device, value, source, "setCarModelName");
+        if (service == null) {
+            return false;
+        }
+        return service.setCarModelName(device, value);
+    }
+
+    @Override
+    public boolean setCarModelYear(BluetoothDevice device, String value, AttributionSource source) {
+        AdapterService service = validateAndGetRdiService(device, value, source, "setCarModelYear");
+        if (service == null) {
+            return false;
+        }
+        return service.setCarModelYear(device, value);
+    }
+
+    @Override
+    public boolean setHeadUnitManufacturerName(
+            BluetoothDevice device, String value, AttributionSource source) {
+        AdapterService service =
+                validateAndGetRdiService(device, value, source, "setHeadUnitManufacturerName");
+        if (service == null) {
+            return false;
+        }
+        return service.setHeadUnitManufacturerName(device, value);
+    }
+
+    @Override
+    public boolean setHeadUnitModelName(
+            BluetoothDevice device, String value, AttributionSource source) {
+        AdapterService service =
+                validateAndGetRdiService(device, value, source, "setHeadUnitModelName");
+        if (service == null) {
+            return false;
+        }
+        return service.setHeadUnitModelName(device, value);
+    }
+
+    @Override
+    public boolean setHeadUnitBuild(
+            BluetoothDevice device, String value, AttributionSource source) {
+        AdapterService service =
+                validateAndGetRdiService(device, value, source, "setHeadUnitBuild");
+        if (service == null) {
+            return false;
+        }
+        return service.setHeadUnitBuild(device, value);
+    }
+
+    @Override
+    public boolean setHeadUnitSoftwareVersion(
+            BluetoothDevice device, String value, AttributionSource source) {
+        AdapterService service =
+                validateAndGetRdiService(device, value, source, "setHeadUnitSoftwareVersion");
+        if (service == null) {
+            return false;
+        }
+        return service.setHeadUnitSoftwareVersion(device, value);
     }
 }

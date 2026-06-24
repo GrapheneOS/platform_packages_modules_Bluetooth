@@ -104,6 +104,7 @@ struct btm_get_security_mode btm_get_security_mode;
 struct btm_sec_report_bond_loss btm_sec_report_bond_loss;
 struct btm_sec_hci_delete_stored_link_key btm_sec_hci_delete_stored_link_key;
 struct btm_sec_get_min_enc_key_size btm_sec_get_min_enc_key_size;
+struct btm_sec_process_pending_enc_reqs btm_sec_process_pending_enc_reqs;
 
 }  // namespace stack_btm_sec
 }  // namespace mock
@@ -437,6 +438,10 @@ void btm_sec_hci_delete_stored_link_key(const RawAddress& bd_addr) {
 uint8_t btm_sec_get_min_enc_key_size() {
   inc_func_call_count(__func__);
   return test::mock::stack_btm_sec::btm_sec_get_min_enc_key_size();
+}
+void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
+  inc_func_call_count(__func__);
+  test::mock::stack_btm_sec::btm_sec_process_pending_enc_reqs(bd_addr, transport);
 }
 // Mocked functions complete
 // END mockcify generation

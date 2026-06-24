@@ -28,6 +28,7 @@
 #include "aidl/client_interface_aidl.h"
 #include "aidl/le_audio_software_aidl.h"
 #include "aidl/le_audio_utils.h"
+#include "bta/include/bta_le_audio_api.h"
 #include "bta/le_audio/codec_manager.h"
 #include "bta/le_audio/le_audio_types.h"
 #include "hal_version_manager.h"
@@ -246,6 +247,38 @@ void LeAudioClientInterface::Sink::StartSession() {
     }
     interface->StartSession();
   }
+}
+
+void LeAudioClientInterface::Sink::NotifyNonSuspendedReconfigInitiated() {
+  if (!LeAudioHalVerifier::SupportsIsoParameterUpdate()) {
+    return;
+  }
+
+  aidl::BluetoothAudioSinkClientInterface* interface =
+          get_aidl_sink_client_interface(is_broadcaster_);
+  if (interface == nullptr) {
+    log::error("sink client interface is nullptr");
+    return;
+  }
+
+  log::info("Notify HAL ISO update initiated");
+  interface->StreamStarted(aidl::BluetoothAudioCtrlAck::SUCCESS_RECONFIGURATION);
+}
+
+void LeAudioClientInterface::Sink::NotifyNonSuspendedReconfigComplete() {
+  if (!LeAudioHalVerifier::SupportsIsoParameterUpdate()) {
+    return;
+  }
+
+  aidl::BluetoothAudioSinkClientInterface* interface =
+          get_aidl_sink_client_interface(is_broadcaster_);
+  if (interface == nullptr) {
+    log::error("sink client interface is nullptr");
+    return;
+  }
+
+  log::info("Notify HAL ISO update completed");
+  interface->StreamStarted(aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
 }
 
 void LeAudioClientInterface::Sink::ConfirmStreamingRequest() {
@@ -739,6 +772,20 @@ void LeAudioClientInterface::Source::StreamSuspended() {
     }
     interface->StreamSuspended(aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
   }
+}
+
+void LeAudioClientInterface::Source::NotifyNonSuspendedReconfigInitiated() {
+  if (!LeAudioHalVerifier::SupportsIsoParameterUpdate()) {
+    return;
+  }
+  // Source direction ISO update (currently no action needed)
+}
+
+void LeAudioClientInterface::Source::NotifyNonSuspendedReconfigComplete() {
+  if (!LeAudioHalVerifier::SupportsIsoParameterUpdate()) {
+    return;
+  }
+  // Source direction ISO update complete (currently no action needed)
 }
 
 void LeAudioClientInterface::Source::ConfirmStreamingRequest() {

@@ -370,5 +370,21 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_BothConfigsNull) {
   EXPECT_FALSE(IsoUpdatePolicy::IsSuspensionRequired(group));
 }
 
+TEST_F(LeAudioIsoUpdatePolicyTest, IsTargetSequenceReached_Uninitialized) {
+  LeAudioDeviceGroup group(1);
+  group.SetTargetUpdatePacketSequenceNumber(
+          kUpdatePacketSequenceNumberUninitialized);
+
+  EXPECT_FALSE(IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsTargetSequenceReached_EmptyStreamMap) {
+  LeAudioDeviceGroup group(1);
+  group.SetTargetUpdatePacketSequenceNumber(100);
+  group.stream_conf.stream_params.sink.stream_config.stream_map.clear();
+
+  EXPECT_FALSE(IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(group));
+}
+
 }  // namespace
 }  // namespace bluetooth::le_audio

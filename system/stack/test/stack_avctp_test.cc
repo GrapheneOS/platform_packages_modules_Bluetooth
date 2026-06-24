@@ -151,7 +151,7 @@ protected:
             .control = AVRC_CT_TARGET,
     };
     // Open Control channel
-    ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle_, &cc, kRawAddress));
+    ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle_, &cc, kRawAddress));
 
     tL2CAP_CFG_INFO l2cap_cfg{};
     callback_map_[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kControlCid, tL2CAP_CONN::OK);
@@ -164,7 +164,7 @@ protected:
   void TearDown() override {
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(kControlCid))
             .WillOnce(::testing::Return(true));
-    ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle_));
+    ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveConn(handle_));
     StackAvctpTest::TearDown();
   }
 };
@@ -177,7 +177,7 @@ protected:
                 L2CA_ConnectReqWithSecurity(BT_PSM_AVCTP_BROWSE, kRawAddress,
                                             BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
             .WillOnce(::testing::Return(kBrowseCid));
-    ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle_, AVCT_ROLE_INITIATOR));
+    ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateBrowse(handle_, AVCT_ROLE_INITIATOR));
     tL2CAP_CFG_INFO l2cap_cfg{};
     callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kBrowseCid, tL2CAP_CONN::OK);
     callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConfigCfm_Cb(kBrowseCid, 0, &l2cap_cfg);
@@ -186,7 +186,7 @@ protected:
   void TearDown() override {
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(kBrowseCid))
             .WillOnce(::testing::Return(true));
-    ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle_));
+    ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveBrowse(handle_));
     StackAvctpInitiatorTest::TearDown();
   }
 };
@@ -204,11 +204,11 @@ protected:
             .role = AVCT_ROLE_ACCEPTOR,
             .control = AVRC_CT_TARGET,
     };
-    ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle_, &cc, kRawAddress));
+    ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle_, &cc, kRawAddress));
   }
 
   void TearDown() override {
-    ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle_));
+    ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveConn(handle_));
     StackAvctpTest::TearDown();
   }
 };
@@ -221,15 +221,15 @@ TEST_F(StackAvctpInitiatorTest, AVCT_CreateBrowse) {
                                           BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
           .WillOnce(::testing::Return(kBrowseCid));
 
-  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle_, AVCT_ROLE_INITIATOR));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateBrowse(handle_, AVCT_ROLE_INITIATOR));
 
-  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle_));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveBrowse(handle_));
 }
 
 TEST_F(StackAvctpTest, AVCT_CreateBrowse_BadHandle) {
   // Verifies that passing an invalid handle returns kAvctBadHandle
   uint8_t invalid_handle = 99;
-  ASSERT_EQ(kAvctBadHandle, AVCT_CreateBrowse(invalid_handle, AVCT_ROLE_INITIATOR));
+  ASSERT_EQ(AvctResult::kBadHandle, AVCT_CreateBrowse(invalid_handle, AVCT_ROLE_INITIATOR));
 }
 
 TEST_F(StackAvctpTest, AVCT_CreateBrowse_Acceptor) {
@@ -244,12 +244,12 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse_Acceptor) {
           .role = AVCT_ROLE_ACCEPTOR,
           .control = AVRC_CT_TARGET,
   };
-  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
 
-  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_ACCEPTOR));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_ACCEPTOR));
 
-  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle));
-  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveConn(handle));
 }
 
 TEST_F(StackAvctpTest, AVCT_CreateBrowse_NotOpen_NoLcb) {
@@ -265,12 +265,12 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse_NotOpen_NoLcb) {
           .role = AVCT_ROLE_ACCEPTOR,  // Acceptor connection does not create an LCB
           .control = AVRC_CT_TARGET,
   };
-  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
 
   // Attempting to create browse as initiator without an LCB should return kAvctNotOpen
-  ASSERT_EQ(kAvctNotOpen, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+  ASSERT_EQ(AvctResult::kNotOpen, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
 
-  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveConn(handle));
 }
 
 TEST_F(StackAvctpTest, AVCT_RemoteInitiatesControl) {
@@ -295,7 +295,7 @@ TEST_F(StackAvctpTest, AVCT_RemoteInitiatesBrowse) {
 TEST_F(StackAvctpTest, AVCT_MsgReq_NullMsg) {
   // Verifies that passing a null message returns kAvctNoResources
   uint8_t handle = 0;
-  ASSERT_EQ(kAvctNoResources, AVCT_MsgReq(handle, 0, 0, nullptr));
+  ASSERT_EQ(AvctResult::kNoResources, AVCT_MsgReq(handle, 0, 0, nullptr));
 }
 
 TEST_F(StackAvctpTest, AVCT_MsgReq_BadHandle) {
@@ -303,7 +303,7 @@ TEST_F(StackAvctpTest, AVCT_MsgReq_BadHandle) {
   uint8_t handle = 99;  // Invalid handle
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR));
 
-  ASSERT_EQ(kAvctBadHandle, AVCT_MsgReq(handle, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kBadHandle, AVCT_MsgReq(handle, 0, 0, p_msg));
 }
 
 TEST_F(StackAvctpAcceptorTest, AVCT_MsgReq_NotOpen) {
@@ -311,7 +311,7 @@ TEST_F(StackAvctpAcceptorTest, AVCT_MsgReq_NotOpen) {
   // message
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR));
 
-  ASSERT_EQ(kAvctNotOpen, AVCT_MsgReq(handle_, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kNotOpen, AVCT_MsgReq(handle_, 0, 0, p_msg));
 }
 
 TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Browse_BadHandle) {
@@ -319,7 +319,7 @@ TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Browse_BadHandle) {
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR));
   p_msg->layer_specific = AVCT_DATA_BROWSE;
 
-  ASSERT_EQ(kAvctBadHandle, AVCT_MsgReq(handle_, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kBadHandle, AVCT_MsgReq(handle_, 0, 0, p_msg));
 }
 
 TEST_F(StackAvctpInitiatorBrowseTest, AVCT_MsgReq_Browse_Success) {
@@ -332,7 +332,7 @@ TEST_F(StackAvctpInitiatorBrowseTest, AVCT_MsgReq_Browse_Success) {
   p_msg->offset = AVCT_BROWSE_OFFSET;
   p_msg->layer_specific = AVCT_DATA_BROWSE;
 
-  ASSERT_EQ(kAvctSuccess, AVCT_MsgReq(handle_, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_MsgReq(handle_, 0, 0, p_msg));
 }
 
 TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Control_Success) {
@@ -345,7 +345,7 @@ TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Control_Success) {
   p_msg->offset = AVCT_MSG_OFFSET;
   p_msg->layer_specific = AVCT_DATA_CTRL;
 
-  ASSERT_EQ(kAvctSuccess, AVCT_MsgReq(handle_, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_MsgReq(handle_, 0, 0, p_msg));
 }
 
 TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
@@ -382,8 +382,8 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
   };
 
   // Initiate the creation of both control and browse AVCT connections
-  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
-  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
 
   // Provide appropriate l2cap remote responses to open both channels
   tL2CAP_CFG_INFO l2cap_cfg{};
@@ -399,8 +399,8 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
 
   // Ensure that API calls with a cached handle value or any run from a reactor
   // thread or message loop do not fail
-  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle));
-  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveConn(handle));
 }
 
 TEST_F(StackAvctpInitiatorBrowseTest, BrowseReceiveFragmented) {

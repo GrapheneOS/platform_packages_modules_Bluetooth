@@ -1126,6 +1126,15 @@ struct iso_impl {
     hci->transmit_downward(packet, iso_buffer_size_);
   }
 
+  uint16_t get_tx_next_seq_nb(uint16_t conn_handle) {
+    iso_stream* iso = GetStream(conn_handle);
+    if (iso != nullptr) {
+      return iso->sync_info.tx_seq_nb;
+    }
+
+    return 0;
+  }
+
   void send_disconnect_complete_event(IsoManagerCallbacks* client_cbs, uint8_t cig_id,
                                       uint16_t handle, uint8_t reason) {
     cis_disconnected_evt evt = {

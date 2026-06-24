@@ -1116,7 +1116,8 @@ void btm_ble_link_encrypted(const RawAddress& bd_addr, uint8_t encr_enable) {
   }
 
   p_device->sec_rec.le_link = tSECURITY_STATE::IDLE;
-  if (p_device->sec_rec.p_callback && enc_cback) {
+  if ((com_android_bluetooth_flags_encrypt_post_pairing() || p_device->sec_rec.p_callback) &&
+      enc_cback) {
     if (encr_enable) {
       btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_SUCCESS, true);
     } else if (p_device->role_central && (p_device->sec_rec.sec_status == HCI_ERR_KEY_MISSING)) {

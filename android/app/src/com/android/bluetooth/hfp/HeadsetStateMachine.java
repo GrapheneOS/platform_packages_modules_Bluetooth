@@ -1343,8 +1343,10 @@ class HeadsetStateMachine extends StateMachine {
                 case HeadsetHalConstants.AUDIO_STATE_CONNECTED -> {
                     if (mHeadsetService.isScoAcceptable(mDevice) != BluetoothStatusCodes.SUCCESS) {
                         stateLogW("processAudioEvent: reject incoming audio connection");
-                        sendScoConnectionFailureToAudio(
-                                AudioManager.HFP_AUDIO_DISCONNECT_PRECONDITION_FAILED, mDevice);
+                        if (android.media.audio.Flags.btAudioDisconnectApi()) {
+                            sendScoConnectionFailureToAudio(
+                                    AudioManager.HFP_AUDIO_DISCONNECT_PRECONDITION_FAILED, mDevice);
+                        }
                         if (!mSystemInterface.isScoManagedByAudioEnabled()) {
                             if (!mNativeInterface.disconnectAudio(mDevice)) {
                                 stateLogE("processAudioEvent: failed to disconnect audio");
@@ -1363,8 +1365,10 @@ class HeadsetStateMachine extends StateMachine {
                 case HeadsetHalConstants.AUDIO_STATE_CONNECTING -> {
                     if (mHeadsetService.isScoAcceptable(mDevice) != BluetoothStatusCodes.SUCCESS) {
                         stateLogW("processAudioEvent: reject incoming pending audio connection");
-                        sendScoConnectionFailureToAudio(
-                                AudioManager.HFP_AUDIO_DISCONNECT_PRECONDITION_FAILED, mDevice);
+                        if (android.media.audio.Flags.btAudioDisconnectApi()) {
+                            sendScoConnectionFailureToAudio(
+                                    AudioManager.HFP_AUDIO_DISCONNECT_PRECONDITION_FAILED, mDevice);
+                        }
                         if (!mSystemInterface.isScoManagedByAudioEnabled()) {
                             if (!mNativeInterface.disconnectAudio(mDevice)) {
                                 stateLogE("processAudioEvent: failed to disconnect pending audio");
@@ -1454,8 +1458,11 @@ class HeadsetStateMachine extends StateMachine {
                         if (mHeadsetService.isScoAcceptable(mDevice)
                                 != BluetoothStatusCodes.SUCCESS) {
                             stateLogW("processAudioEvent: reject incoming audio connection");
-                            sendScoConnectionFailureToAudio(
-                                    AudioManager.HFP_AUDIO_DISCONNECT_PRECONDITION_FAILED, mDevice);
+                            if (android.media.audio.Flags.btAudioDisconnectApi()) {
+                                sendScoConnectionFailureToAudio(
+                                        AudioManager.HFP_AUDIO_DISCONNECT_PRECONDITION_FAILED,
+                                        mDevice);
+                            }
                             if (!mSystemInterface.isScoManagedByAudioEnabled()) {
                                 if (!mNativeInterface.disconnectAudio(mDevice)) {
                                     stateLogE("processAudioEvent: failed to disconnect audio");

@@ -28,9 +28,9 @@ using namespace bluetooth::legacy::stack::sdp;
 
 namespace bluetooth::avrcp {
 
-uint16_t AvrcSdpRecordHelper::AddRecord(const AvrcpSdpRecord& sdp_record_reference,
-                                        uint16_t& request_id, const bool add_sys_uid) {
-  uint16_t result = AVRC_FAIL;
+AvctResult AvrcSdpRecordHelper::AddRecord(const AvrcpSdpRecord& sdp_record_reference,
+                                          uint16_t& request_id, const bool add_sys_uid) {
+  AvctResult result = AVRC_FAIL;
   if (!sdp_record_request_map_.contains(request_id)) {
     request_id = ++request_id_counter_;
     log::debug("Generated request id: {}", request_id);
@@ -60,7 +60,7 @@ uint16_t AvrcSdpRecordHelper::AddRecord(const AvrcpSdpRecord& sdp_record_referen
   return result;
 }
 
-uint16_t AvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
+AvctResult AvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
   log::debug("Categories set to 0x{:x}", new_categories);
   uint8_t temp[sizeof(uint16_t)], *p;
   p = temp;
@@ -72,7 +72,7 @@ uint16_t AvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
                  : AVRC_FAIL;
 }
 
-uint16_t AvrcSdpRecordHelper::RemoveRecord(const uint16_t request_id) {
+AvctResult AvrcSdpRecordHelper::RemoveRecord(const uint16_t request_id) {
   if (!sdp_record_request_map_.contains(request_id)) {
     log::warn("Trying to remove request id: {} that doesn't exist", request_id);
     return AVRC_FAIL;
@@ -131,7 +131,7 @@ bool AvrcSdpRecordHelper::MergeSdpRecords(AvrcpSdpRecord& merged_sdp_record_refe
   }
   return true;
 }
-uint16_t TargetAvrcSdpRecordHelper::EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) {
+AvctResult TargetAvrcSdpRecordHelper::EnableCoverArt(uint16_t cover_art_psm, uint16_t request_id) {
   log::debug("Adding cover art support for request id {}", request_id);
   AVRC_RemoveRecord(sdp_record_handle_);
   sdp_record_handle_ = RECORD_NOT_ASSIGNED;
@@ -144,7 +144,7 @@ uint16_t TargetAvrcSdpRecordHelper::EnableCoverArt(uint16_t cover_art_psm, uint1
   return AVRC_FAIL;
 }
 
-uint16_t TargetAvrcSdpRecordHelper::DisableCoverArt(uint16_t request_id) {
+AvctResult TargetAvrcSdpRecordHelper::DisableCoverArt(uint16_t request_id) {
   log::debug("Disabling cover art support for request id {}", request_id);
   AVRC_RemoveRecord(sdp_record_handle_);
   sdp_record_handle_ = RECORD_NOT_ASSIGNED;
@@ -157,8 +157,8 @@ uint16_t TargetAvrcSdpRecordHelper::DisableCoverArt(uint16_t request_id) {
   return AVRC_FAIL;
 }
 
-uint16_t ControlAvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
-  bool result = AvrcSdpRecordHelper::UpdateRecord(new_categories) ? AVRC_SUCCESS : AVRC_FAIL;
+AvctResult ControlAvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories) {
+  bool result = AvrcSdpRecordHelper::UpdateRecord(new_categories) == AvctResult::kSuccess;
   AvrcpSdpRecord merged_sdp_records;
   const bool is_request_available = MergeSdpRecords(merged_sdp_records);
   if (is_request_available) {
@@ -179,14 +179,14 @@ uint16_t ControlAvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories)
   return result ? AVRC_SUCCESS : AVRC_FAIL;
 }
 
-uint16_t ControlAvrcSdpRecordHelper::EnableCoverArt(uint16_t /*cover_art_psm*/,
-                                                    const uint16_t /*request_id*/) {
+AvctResult ControlAvrcSdpRecordHelper::EnableCoverArt(uint16_t /*cover_art_psm*/,
+                                                      const uint16_t /*request_id*/) {
   log::warn("Enabling cover art support dynamically is not supported for service UUID {:x}",
             UUID_SERVCLASS_AV_REM_CTRL_CONTROL);
   return AVRC_FAIL;
 }
 
-uint16_t ControlAvrcSdpRecordHelper::DisableCoverArt(const uint16_t /*request_id*/) {
+AvctResult ControlAvrcSdpRecordHelper::DisableCoverArt(const uint16_t /*request_id*/) {
   log::warn("Disabling cover art support dynamically is not supported for service UUID {:x}",
             UUID_SERVCLASS_AV_REM_CTRL_CONTROL);
   return AVRC_FAIL;

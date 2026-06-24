@@ -49,6 +49,7 @@ public:
               (const RawAddress& bd_addr, tBT_TRANSPORT transport));
   MOCK_METHOD(bool, BTM_IsAclConnectionUpAndHandleValid,
               (const RawAddress& remote_bda, tBT_TRANSPORT transport));
+  MOCK_METHOD(bool, BTM_IsBleConnection, (uint16_t hci_handle));
   MOCK_METHOD(tBTM_STATUS, BTM_GetRole,
               (const RawAddress& remote_bd_addr, tBT_TRANSPORT transport, tHCI_ROLE* p_role));
   MOCK_METHOD(tBTM_STATUS, BTM_SetPowerMode,

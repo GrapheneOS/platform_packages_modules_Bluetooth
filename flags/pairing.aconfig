@@ -103,16 +103,6 @@ flag {
 }
 
 flag {
-    name: "cancel_pairing_while_remove_bond"
-    namespace: "bluetooth"
-    description: "Cancel the ongoing pairing or SDP when remove bond is called."
-    bug: "472917739"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "update_cod_on_incoming_connection"
     namespace: "bluetooth"
     description: "Update class of device from incoming connection request"
@@ -132,15 +122,6 @@ flag {
     }
 }
 
-flag {
-    name: "bugfix_autonomous_repairing"
-    namespace: "bluetooth"
-    description: "Add generic bugfixes for autonomous repairing feature."
-    bug: "481170402"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
 
 flag {
     name: "process_iocap_rsp_while_repairing"

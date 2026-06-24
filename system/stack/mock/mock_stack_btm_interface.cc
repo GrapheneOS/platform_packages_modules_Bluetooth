@@ -133,6 +133,10 @@ struct btm_client_interface_t btm_client_interface = {
                           return btm_client_interface_mock->BTM_IsAclConnectionUpAndHandleValid(
                                   remote_bda, transport);
                         },
+                .BTM_IsBleConnection =
+                        [](uint16_t hci_handle) {
+                          return btm_client_interface_mock->BTM_IsBleConnection(hci_handle);
+                        },
         },
         .link_policy = {
                 .BTM_GetRole =

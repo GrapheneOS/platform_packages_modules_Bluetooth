@@ -48,11 +48,11 @@ bool avrcp_target_absolute_volume_enabled() {
 
 AvctResult AVRC_Close(uint8_t /* handle */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 AvctResult AVRC_CloseBrowse(uint8_t /* handle */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 uint16_t AVRC_GetControlProfileVersion() {
   inc_func_call_count(__func__);
@@ -65,16 +65,16 @@ uint16_t AVRC_GetProfileVersion() {
 AvctResult AVRC_MsgReq(uint8_t /* handle */, uint8_t /* label */, uint8_t /* ctype */,
                        BT_HDR* /* p_pkt */, bool /* is_new_avrcp */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 AvctResult AVRC_Open(uint8_t* /* p_handle */, tAVRC_CONN_CB* /* p_ccb */,
                      const RawAddress& /* peer_addr */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 AvctResult AVRC_OpenBrowse(uint8_t /* handle */, tAVCT_ROLE /* conn_role */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 void AVRC_SaveControllerVersion(const RawAddress& /* bdaddr */, uint16_t /* version */) {
   inc_func_call_count(__func__);
@@ -86,11 +86,11 @@ void AVRC_UpdateCcb(RawAddress /* addr */, uint32_t /* company_id */) {
 
 AvctResult AVRC_PassCmd(uint8_t /* handle */, uint8_t /* label */, tAVRC_MSG_PASS* /* p_msg */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 AvctResult AVRC_PassRsp(uint8_t /* handle */, uint8_t /* label */, tAVRC_MSG_PASS* /* p_msg */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 void avrc_flush_cmd_q(uint8_t /* handle */) { inc_func_call_count(__func__); }
 void avrc_send_next_vendor_cmd(uint8_t /* handle */) { inc_func_call_count(__func__); }

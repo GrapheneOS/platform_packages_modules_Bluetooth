@@ -46,16 +46,6 @@ flag {
 }
 
 flag {
-    name: "fix_module_shutdown_sync_with_stack"
-    namespace : "bluetooth"
-    description: "Fix the module shutdown synchronization with the stack."
-    bug: "462626831"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "fix_classic_acl_conn_discon_race"
     namespace : "bluetooth"
     description: "Fix the classic ACL connection and disconnection race."

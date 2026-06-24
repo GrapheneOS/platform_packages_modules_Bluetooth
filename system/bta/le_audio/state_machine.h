@@ -86,6 +86,9 @@ public:
     virtual uint8_t OnGetEnabledDirections(int group_id) = 0;
     virtual void OnStateMachineInvalidStatusCb(int group_id,
                                                StateMachineInvalidStatus invalid_state) = 0;
+    virtual void OnActiveConfigUpdatedWithUpdatePacketSeqNum(int group_id,
+                                                   uint16_t update_packet_sequence_number) = 0;
+    virtual void OnIsoConfigurationUpdateCompleted(int group_id) = 0;
   };
 
   virtual ~LeAudioGroupStateMachine() = default;
@@ -111,6 +114,7 @@ public:
   virtual bool EnableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) = 0;
   virtual bool DisableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) = 0;
   virtual void StopStream(LeAudioDeviceGroup* group) = 0;
+  virtual void UpdateStreamConfiguration(LeAudioDeviceGroup* group) = 0;
   virtual void ProcessGattCtpNotification(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
                                           const uint8_t* value, uint16_t len) = 0;
   virtual void ProcessGattNotifEvent(const uint8_t* value, uint16_t len, struct types::ase* ase,

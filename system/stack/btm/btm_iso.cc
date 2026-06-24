@@ -141,6 +141,13 @@ void IsoManager::SendIsoData(uint16_t conn_handle, const uint8_t* data, uint16_t
   }
 }
 
+uint16_t IsoManager::GetTxNextSeqNb(uint16_t conn_handle) {
+  if (pimpl_->IsRunning()) {
+    return pimpl_->iso_impl_->get_tx_next_seq_nb(conn_handle);
+  }
+  return 0;
+}
+
 void IsoManager::CreateBig(IsoClientHandle client_handle, uint8_t big_handle,
                            struct big_create_params big_params) {
   if (pimpl_->IsRunning()) {

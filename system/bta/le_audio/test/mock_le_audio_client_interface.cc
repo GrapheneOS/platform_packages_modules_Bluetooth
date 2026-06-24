@@ -94,6 +94,8 @@ LeAudioClientInterface::Sink::GetUnicastConfig(
 }
 void LeAudioClientInterface::Sink::SuspendedForReconfiguration() {}
 void LeAudioClientInterface::Sink::ReconfigurationComplete() {}
+void LeAudioClientInterface::Sink::NotifyNonSuspendedReconfigInitiated() {}
+void LeAudioClientInterface::Sink::NotifyNonSuspendedReconfigComplete() {}
 void LeAudioClientInterface::Source::Cleanup() {}
 void LeAudioClientInterface::Source::SetPcmParameters(const PcmParameters&) {}
 void LeAudioClientInterface::Source::SetRemoteDelay(uint16_t) {}
@@ -108,6 +110,8 @@ void LeAudioClientInterface::Source::UpdateAudioConfigToHal(
         const ::bluetooth::le_audio::stream_config&) {}
 void LeAudioClientInterface::Source::SuspendedForReconfiguration() {}
 void LeAudioClientInterface::Source::ReconfigurationComplete() {}
+void LeAudioClientInterface::Source::NotifyNonSuspendedReconfigInitiated() {}
+void LeAudioClientInterface::Source::NotifyNonSuspendedReconfigComplete() {}
 size_t LeAudioClientInterface::Source::Write(const uint8_t*, uint32_t) { return 0; }
 size_t LeAudioClientInterface::Sink::Read(uint8_t*, uint32_t) { return 0; }
 bool LeAudioClientInterface::IsUnicastSinkAcquired() { return false; }

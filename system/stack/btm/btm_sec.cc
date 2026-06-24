@@ -128,6 +128,8 @@ static uint16_t btm_sec_set_serv_level4_flags(uint16_t cur_security, bool outgoi
 static void btm_sec_queue_encrypt_request(const RawAddress& bd_addr, tBT_TRANSPORT transport,
                                           tBTM_BLE_SEC_ACT sec_act, tBTM_SEC_CALLBACK* callback,
                                           void* ref);
+static void btm_sec_remove_encrypt_request(const RawAddress& bd_addr, tBT_TRANSPORT transport,
+                                           tBTM_SEC_CALLBACK* callback, void* ref);
 static void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT transport,
                                           bool encrypted);
 
@@ -955,15 +957,27 @@ tBTM_STATUS btm_set_encryption(const RawAddress& bd_addr, tBT_TRANSPORT transpor
 
   tSECURITY_STATE& state = (transport == BT_TRANSPORT_LE) ? p_device->sec_rec.le_link
                                                           : p_device->sec_rec.classic_link;
-
-  /* Enqueue security request if security is active */
-  if (p_device->sec_rec.p_callback || state != tSECURITY_STATE::IDLE) {
-    log::warn("Request enqueued, state: {}", security_state_text(state));
+  if (com_android_bluetooth_flags_encrypt_post_pairing()) {
+    // Always push the encryption request, so that .callback and .ref will be used while
+    // processing btm_sec_check_pending_enc_req() when encryption is completed.
     btm_sec_queue_encrypt_request(bd_addr, transport, sec_act, p_callback, p_ref_data);
-    return tBTM_STATUS::BTM_CMD_STARTED;
+    if (p_device->sec_rec.is_security_state_encrypting() || state != tSECURITY_STATE::IDLE) {
+      log::warn(
+              "Encryption already in progress, pushing this encryption request, bd_addr: {}, "
+              "state: {}",
+              bd_addr, security_state_text(state));
+      return tBTM_STATUS::BTM_CMD_STARTED;
+    }
+  } else {
+    /* Enqueue security request if security is active */
+    if (p_device->sec_rec.p_callback || state != tSECURITY_STATE::IDLE) {
+      log::warn("Request enqueued, state: {}", security_state_text(state));
+      btm_sec_queue_encrypt_request(bd_addr, transport, sec_act, p_callback, p_ref_data);
+      return tBTM_STATUS::BTM_CMD_STARTED;
+    }
+    p_device->sec_rec.p_callback = p_callback;
+    p_device->sec_rec.p_ref_data = p_ref_data;
   }
-  p_device->sec_rec.p_callback = p_callback;
-  p_device->sec_rec.p_ref_data = p_ref_data;
 
   p_device->sec_rec.security_required |= (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_ENCRYPT);
   p_device->outgoing = false;
@@ -1006,8 +1020,11 @@ tBTM_STATUS btm_set_encryption(const RawAddress& bd_addr, tBT_TRANSPORT transpor
         log::debug("Executing encryption callback peer:{} transport:{}", bd_addr,
                    bt_transport_text(transport));
         p_device->sec_rec.p_callback = nullptr;
-        do_in_main_thread(
-                base::BindOnce(p_callback, bd_addr, transport, p_device->sec_rec.p_ref_data, rc));
+        if (com_android_bluetooth_flags_encrypt_post_pairing()) {
+          // erase the callback and ref data from the queue
+          btm_sec_remove_encrypt_request(bd_addr, transport, p_callback, p_ref_data);
+        }
+        do_in_main_thread(base::BindOnce(p_callback, bd_addr, transport, p_ref_data, rc));
       }
       break;
   }
@@ -3213,8 +3230,9 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
     return;
   }
 
-  const tBT_TRANSPORT transport =
-          BTM_IsBleConnection(handle) ? BT_TRANSPORT_LE : BT_TRANSPORT_BR_EDR;
+  const tBT_TRANSPORT transport = get_btm_client_interface().peer.BTM_IsBleConnection(handle)
+                                          ? BT_TRANSPORT_LE
+                                          : BT_TRANSPORT_BR_EDR;
 
   if (transport == BT_TRANSPORT_LE) {
     key_size = p_device->sec_rec.ble_keys.key_size;
@@ -4941,15 +4959,16 @@ void btm_sec_dev_rec_cback_event(BtmDevice* p_device, tBTM_STATUS btm_status,
              btm_status_text(btm_status));
 
   tBTM_SEC_CALLBACK* p_callback = p_device->sec_rec.p_callback;
+  RawAddress address = is_le_transport ? p_device->ble.pseudo_addr : p_device->bd_addr;
+  tBT_TRANSPORT transport = is_le_transport ? BT_TRANSPORT_LE : BT_TRANSPORT_BR_EDR;
   p_device->sec_rec.p_callback = NULL;
   if (p_callback != nullptr) {
-    if (is_le_transport) {
-      (*p_callback)(p_device->ble.pseudo_addr, BT_TRANSPORT_LE, p_device->sec_rec.p_ref_data,
-                    btm_status);
-    } else {
-      (*p_callback)(p_device->bd_addr, BT_TRANSPORT_BR_EDR, p_device->sec_rec.p_ref_data,
-                    btm_status);
-    }
+    (*p_callback)(address, transport, p_device->sec_rec.p_ref_data, btm_status);
+  }
+
+  if (com_android_bluetooth_flags_encrypt_post_pairing()) {
+    // Start processing the pending pushed encryption requests.
+    btm_sec_check_pending_enc_req(p_device, transport, btm_is_encrypted(address, transport));
   }
 
   btm_sec_check_pending_reqs();
@@ -5081,30 +5100,96 @@ static void btm_sec_queue_encrypt_request(const RawAddress& bd_addr, tBT_TRANSPO
   BtmSecurity::Get().enc_request_q_.push_back(req);
 }
 
+// Removes the encryption request for the given device, transport, callback, and ref from the
+// encryption request queue.
+static void btm_sec_remove_encrypt_request(const RawAddress& bd_addr, tBT_TRANSPORT transport,
+                                           tBTM_SEC_CALLBACK* callback, void* ref) {
+  auto predicate = [bd_addr, transport, callback, ref](const tBTM_SEC_REQ& req) {
+    return req.bd_addr == bd_addr && req.transport == transport && req.callback == callback &&
+           req.ref == ref;
+  };
+  std::erase_if(BtmSecurity::Get().enc_request_q_, predicate);
+}
+
+void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+  bool encrypted = btm_is_encrypted(bd_addr, transport);
+  if (p_device == nullptr) {
+    log::warn("Device not found, device: {}, transport: {}", bd_addr, transport);
+    return;
+  }
+
+  // Find all the encryption requests for the given device and transport.
+  std::list<tBTM_SEC_REQ> pending_to_process;
+  for (const auto& req : BtmSecurity::Get().enc_request_q_) {
+    if (req.transport == transport &&
+        (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
+         req.bd_addr == p_device->ble.identity_address_with_type.bda)) {
+      pending_to_process.push_back(req);
+    }
+  }
+
+  // Remove the encryption requests for the given device and transport from the
+  // queue.
+  std::erase_if(BtmSecurity::Get().enc_request_q_, [p_device, transport](const tBTM_SEC_REQ& req) {
+    return req.transport == transport &&
+           (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
+            req.bd_addr == p_device->ble.identity_address_with_type.bda);
+  });
+
+  // Process the removed encryption requests.
+  for (const auto& req : pending_to_process) {
+    tBTM_STATUS res = encrypted ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_ERR_PROCESSING;
+    req.callback(req.bd_addr, req.transport, req.ref, res);
+  }
+}
+
 /*******************************************************************************
  *
  * Function         btm_sec_check_pending_enc_req
  *
- * Description      This function is called to send pending encryption callback
- *                  if waiting
- *
+ * Description      This function is called to send pending encryption callback if waiting. Remove
+ * all the encryption requests for the given device and transport, and inform the callers. If the
+ * link is encrypted but the link key is not authenticated, retry the security procedure.
  * Returns          void
  *
  ******************************************************************************/
 static void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT transport,
                                           bool encrypted) {
-  // Remove all the encryption requests for the given device and transport, and inform the callers.
-  // If the link is encrypted but the link key is not authenticated, retry the security procedure.
-  auto predicate = [p_device, transport, encrypted](const tBTM_SEC_REQ& req) {
-    if (req.transport != transport) {
-      return false;
-    }
+  BtmSecurity& btm_security = BtmSecurity::Get();
 
-    if (req.bd_addr != p_device->bd_addr && req.bd_addr != p_device->ble.pseudo_addr &&
-        req.bd_addr != p_device->ble.identity_address_with_type.bda) {
-      return false;
-    }
+  // Skip processing the encryption request for LE transport while in pairing mode. The pushed
+  // encryption requests will be handled post successful pairing to avoid interfering with the
+  // pairing process.
+  if (com_android_bluetooth_flags_encrypt_post_pairing() && transport == BT_TRANSPORT_LE &&
+      ((btm_security.link_spec_.addrt.bda == p_device->bd_addr ||
+        btm_security.link_spec_.addrt.bda == p_device->ble.pseudo_addr ||
+        btm_security.link_spec_.addrt.bda == p_device->ble.identity_address_with_type.bda) &&
+       btm_security.pairing_state_ != BTM_PAIR_STATE_IDLE)) {
+    log::info("Skipping encryption request for LE transport while pairing");
+    return;
+  }
 
+  // Find all the encryption requests for the given device and transport.
+  std::list<tBTM_SEC_REQ> pending_to_process;
+  for (const auto& req : btm_security.enc_request_q_) {
+    if (req.transport == transport &&
+        (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
+         req.bd_addr == p_device->ble.identity_address_with_type.bda)) {
+      pending_to_process.push_back(req);
+    }
+  }
+
+  // Remove the encryption requests for the given device and transport from the
+  // queue.
+  std::erase_if(btm_security.enc_request_q_, [p_device, transport](const tBTM_SEC_REQ& req) {
+    return req.transport == transport &&
+           (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
+            req.bd_addr == p_device->ble.identity_address_with_type.bda);
+  });
+
+  // Process the removed encryption requests.
+  for (const auto& req : pending_to_process) {
     if (encrypted && req.sec_act == BTM_BLE_SEC_ENCRYPT_MITM &&
         !p_device->sec_rec.is_le_link_key_authenticated()) {
       // Link encrypted but link key is not authenticated, retry the security procedure
@@ -5121,11 +5206,7 @@ static void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT tra
       tBTM_STATUS res = encrypted ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_ERR_PROCESSING;
       req.callback(req.bd_addr, req.transport, req.ref, res);
     }
-
-    return true;
-  };
-
-  std::erase_if(BtmSecurity::Get().enc_request_q_, predicate);
+  }
 }
 
 /*******************************************************************************

@@ -213,6 +213,15 @@ public:
   virtual void SendIsoData(uint16_t conn_handle, const uint8_t* data, uint16_t data_len);
 
   /**
+   * Returns the next sequence number to be used for the given ISO connection
+   * handle.
+   *
+   * @param conn_handle handle of BIS or CIS connection
+   * @return next sequence number
+   */
+  virtual uint16_t GetTxNextSeqNb(uint16_t conn_handle);
+
+  /**
    * Creates the Broadcast Isochronous Group
    *
    * @param client_handle client handle

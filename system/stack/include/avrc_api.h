@@ -44,14 +44,14 @@
  ****************************************************************************/
 
 /* API function return value result codes. */
-#define AVRC_SUCCESS kAvctSuccess
-#define AVRC_NO_RESOURCES kAvctNoResources
-#define AVRC_BAD_HANDLE kAvctBadHandle
-#define AVRC_PID_IN_USE kAvctPidInUse
-#define AVRC_NOT_OPEN kAvctNotOpen
-#define AVRC_MSG_TOO_BIG kAvctMsgTooBig
-#define AVRC_FAIL kAvctResultFail
-#define AVRC_BAD_PARAM kAvctBadParam
+#define AVRC_SUCCESS AvctResult::kSuccess
+#define AVRC_NO_RESOURCES AvctResult::kNoResources
+#define AVRC_BAD_HANDLE AvctResult::kBadHandle
+#define AVRC_PID_IN_USE AvctResult::kPidInUse
+#define AVRC_NOT_OPEN AvctResult::kNotOpen
+#define AVRC_MSG_TOO_BIG AvctResult::kMsgTooBig
+#define AVRC_FAIL AvctResult::kFail
+#define AVRC_BAD_PARAM AvctResult::kBadParam
 
 /* Control role - same as AVCT_TARGET/AVCT_CONTROL/AVCT_PASSIVE */
 /* target  */
@@ -320,9 +320,9 @@ uint16_t AVRC_GetProfileVersion();
  *                                    record.
  *
  *****************************************************************************/
-uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
-                        const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
-                        bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm);
+AvctResult AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
+                          const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
+                          bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm);
 
 /*******************************************************************************
  *
@@ -337,7 +337,7 @@ uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
  *                   AVRC_FAIL otherwise
  *
  *******************************************************************************/
-uint16_t AVRC_RemoveRecord(uint32_t sdp_handle);
+AvctResult AVRC_RemoveRecord(uint32_t sdp_handle);
 
 /******************************************************************************
  *
@@ -378,8 +378,8 @@ uint16_t AVRC_RemoveRecord(uint32_t sdp_handle);
  *                                    perform the service search.
  *
  *****************************************************************************/
-uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
-                          tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& cback);
+AvctResult AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
+                            tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& cback);
 
 /******************************************************************************
  *

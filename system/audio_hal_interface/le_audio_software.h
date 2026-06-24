@@ -101,6 +101,8 @@ private:
     virtual void SetRemoteDelay(uint16_t delay_report_ms) = 0;
     virtual void StartSession() = 0;
     virtual void StopSession() = 0;
+    virtual void NotifyNonSuspendedReconfigInitiated() = 0;
+    virtual void NotifyNonSuspendedReconfigComplete() = 0;
     virtual void ConfirmStreamingRequest() = 0;
     virtual void CancelStreamingRequest() = 0;
     virtual void UpdateAudioConfigToHal(const ::bluetooth::le_audio::stream_config& config) = 0;
@@ -122,6 +124,8 @@ public:
     void SetRemoteDelay(uint16_t delay_report_ms) override;
     void StartSession() override;
     void StopSession() override;
+    void NotifyNonSuspendedReconfigInitiated() override;
+    void NotifyNonSuspendedReconfigComplete() override;
     void ConfirmStreamingRequest() override;
     void CancelStreamingRequest() override;
     void UpdateAudioConfigToHal(const ::bluetooth::le_audio::stream_config& config) override;
@@ -157,6 +161,8 @@ public:
     void SetRemoteDelay(uint16_t delay_report_ms) override;
     void StartSession() override;
     void StopSession() override;
+    void NotifyNonSuspendedReconfigInitiated() override;
+    void NotifyNonSuspendedReconfigComplete() override;
     void ConfirmStreamingRequest() override;
     void CancelStreamingRequest() override;
     void UpdateAudioConfigToHal(const ::bluetooth::le_audio::stream_config& config) override;

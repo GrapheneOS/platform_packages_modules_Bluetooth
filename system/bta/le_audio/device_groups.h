@@ -503,9 +503,25 @@ public:
   static void ClearIsIpuEnabledCacheForTest();
 #endif
 
+  void SetTargetUpdatePacketSequenceNumber(uint16_t update_packet_sequence_number) {
+    target_update_packet_sequence_number_ = update_packet_sequence_number;
+  }
+  uint16_t GetTargetUpdatePacketSequenceNumber() const {
+    return target_update_packet_sequence_number_;
+  }
+  void AddPendingUpdatePacketSequenceNumber(uint16_t update_packet_sequence_number) {
+    pending_update_packet_sequence_numbers_.push_back(update_packet_sequence_number);
+  }
+  uint16_t GetMaxPendingUpdatePacketSequenceNumber() const;
+  void ClearPendingUpdatePacketSequenceNumbers() {
+    pending_update_packet_sequence_numbers_.clear();
+  }
+
 private:
   bool is_enabled_;
-
+  uint16_t target_update_packet_sequence_number_ =
+          kUpdatePacketSequenceNumberUninitialized;
+  std::vector<uint16_t> pending_update_packet_sequence_numbers_;
   uint32_t transport_latency_c_to_p_us_;
   uint32_t transport_latency_p_to_c_us_;
 

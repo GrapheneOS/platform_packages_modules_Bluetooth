@@ -2642,19 +2642,7 @@ public class BassClientService extends ConnectableProfile {
 
                 Log.i(TAG, "startSearchingForSources with filters: " + filters);
 
-                if (!Flags.leaudioBroadcastAlwaysClearNotifiedFlags()
-                        && foreground
-                        && !firstForegroundStart
-                        && isAnySearchInProgress()) {
-                    Log.e(TAG, "startSearchingForSources: already started");
-                    mCallbacks.notifySearchStartFailed(
-                            BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE);
-                    return;
-                }
-
-                if ((Flags.leaudioBroadcastAlwaysClearNotifiedFlags() && foreground)
-                        || (!Flags.leaudioBroadcastAlwaysClearNotifiedFlags()
-                                && firstForegroundStart)) {
+                if (foreground) {
                     // Has to checked before any addSelectSourceRequest which start searching too
                     if (isAnySearchInProgress()) {
                         // Notify about search started by APP if it was started previously by stack
@@ -2683,8 +2671,7 @@ public class BassClientService extends ConnectableProfile {
                     // this is to make sure the active sources are notified even if already synced
                     clearNotifiedFlags();
 
-                    if (Flags.leaudioBroadcastAlwaysClearNotifiedFlags()
-                            && !firstForegroundStart
+                    if (!firstForegroundStart
                             && isAnySearchInProgress()) {
                         Log.e(TAG, "startSearchingForSources: already started");
                         mCallbacks.notifySearchStartFailed(
@@ -2761,9 +2748,7 @@ public class BassClientService extends ConnectableProfile {
 
                 // Clear previous sources notify flag before scanning new result
                 // this is to make sure the active sources are notified even if already synced
-                if (Flags.leaudioBroadcastAlwaysClearNotifiedFlags() || firstForegroundStart) {
-                    clearNotifiedFlags();
-                }
+                clearNotifiedFlags();
 
                 if (isAnySearchInProgress()) {
                     // Notify about search started by APP if it was started previously by stack

@@ -202,6 +202,7 @@ constexpr uint16_t kLeAudioCodecFrameLen120 = 120;
 
 constexpr uint8_t kInvalidCisId = 0xFF;
 constexpr uint16_t kInvalidCisConnHandle = 0xFFFF;
+constexpr uint16_t kUpdatePacketSequenceNumberUninitialized = 0xFFFF;
 
 namespace codec_spec_caps {
 uint16_t constexpr SamplingFreqConfig2Capability(uint8_t conf) {
@@ -409,9 +410,33 @@ enum class CisType {
 };
 
 enum class CisUpdateState {
+  /* Occurs in any ASE state upon the Controller's completion of the CIS Configuration Definition
+   * Procedure. In preparation for an IPU reconfiguration (e.g., CodecConfig or Fast Enable), the
+   * stack shall complete this procedure for a given configuration prior to its use.
+   */
   CIS_CONFIG_CREATED,
+
+  /* Triggered by a dynamic switch on an active CIS.
+   * - "Fast Enable while Streaming" Supported: The Initiator performs the Fast Enable operation.
+   *   The ASE transitions to the ENABLING state as required by ASCS rules to manage the
+   *   configuration change.
+   * - "Fast Enable while Streaming" Not Supported: In-stream IPU reconfiguration is not permitted.
+   *   The stream must be disabled (transitioning the ASE to CODEC_CONFIGURED), parameters updated,
+   *   and the stream subsequently re-enabled.
+   */
   CIS_CONFIG_INITIATED,
+
+  /* Occurs when the Link Layer update instant passes and the update procedure completes
+   * successfully. This event is restricted to the ASCS ENABLING state. Following completion, the
+   * ASE transitions back to the STREAMING state, either autonomously or through a successful
+   * Receiver Start Ready handshake.
+   */
   CIS_CONFIG_COMPLETED,
+
+  /* Occurs upon the removal of an unused, alternate Config_ID from the Controller's memory.
+   * This is an administrative database update and shall not disconnect the active physical CIS
+   * or affect the active ASE state (which remains STREAMING).
+   */
   CIS_CONFIG_REMOVED,
 };
 
@@ -1527,6 +1552,7 @@ struct stream_config {
   uint16_t octets_per_codec_frame;
   uint8_t codec_frames_blocks_per_sdu;
   uint16_t peer_delay_ms;
+  uint16_t update_packet_sequence_number;
 
   void clear() {
     stream_map.clear();
@@ -1536,6 +1562,7 @@ struct stream_config {
     octets_per_codec_frame = 0;
     codec_frames_blocks_per_sdu = 0;
     peer_delay_ms = 0;
+    update_packet_sequence_number = 0;
   }
 };
 

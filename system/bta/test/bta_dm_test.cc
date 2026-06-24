@@ -32,7 +32,6 @@
 #include "bta/dm/bta_dm_disc.h"
 #include "bta/dm/bta_dm_disc_int.h"
 #include "bta/dm/bta_dm_int.h"
-#include "bta/dm/bta_dm_pm.cc"
 #include "bta/dm/bta_dm_sec_int.h"
 #include "bta/hf_client/bta_hf_client_int.h"
 #include "bta/include/bta_api.h"
@@ -42,6 +41,7 @@
 #include "osi/mock/mock_osi_alarm.h"
 #include "stack/include/btm_status.h"
 #include "stack/mock/mock_stack_acl.h"
+#include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_btm_interface.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "test/common/mock_functions.h"
@@ -61,6 +61,11 @@ constexpr uint8_t kUnusedTimer = BTA_ID_MAX;
 const RawAddress kRawAddress("11:22:33:44:55:66");
 const RawAddress kRawAddress2("12:34:56:78:9a:bc");
 constexpr char kRemoteName[] = "TheRemoteName";
+
+void dummy_on_gatt_results(RawAddress, std::vector<bluetooth::Uuid>&, bool) {}
+void dummy_on_did_received(RawAddress, uint8_t, uint16_t, uint16_t, uint16_t) {}
+void dummy_on_service_discovery_results(RawAddress, const std::vector<bluetooth::Uuid>&,
+                                        tBTA_STATUS) {}
 }  // namespace
 
 class BtaDmTest : public BtaWithContextTest {
@@ -502,4 +507,117 @@ TEST_F(BtaDmTest, bta_dm_ble_set_data_length_v1_fallback) {
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
   bta_dm_ble_set_data_length(kRawAddress);
+}
+
+TEST_F(BtaDmTest, PPCP_Read_When_Flag_Disabled) {
+  set_com_android_bluetooth_flags_fix_ppcp_behavior(false);
+
+  // Mock btm_find_dev to return a device with valid PPCP
+  BtmDevice fake_device;
+  fake_device.ppcp.min_conn_int = 0x0010;
+  fake_device.ppcp.max_conn_int = 0x0020;
+  test::mock::stack_btm_dev::btm_find_dev.body = [&](const RawAddress&) -> const BtmDevice* {
+    return &fake_device;
+  };
+
+  // Override GATT performer to do nothing
+  bta_dm_disc_override_gatt_performer_for_testing(base::BindRepeating([](const RawAddress&) {}));
+
+  reset_mock_function_count_map();
+
+  // Start service discovery
+  service_discovery_callbacks cbacks = {
+          .on_gatt_results = dummy_on_gatt_results,
+          .on_did_received = dummy_on_did_received,
+          .on_service_discovery_results = dummy_on_service_discovery_results,
+  };
+
+  std::promise<void> promise;
+  std::future<void> future = promise.get_future();
+  post_on_bt_main([&]() {
+    bta_dm_disc_start_service_discovery(cbacks, kRawAddress, BT_TRANSPORT_LE);
+    bta_dm_gatt_finished(kRawAddress, BTA_SUCCESS);
+    EXPECT_EQ(1, get_func_call_count("GAP_BleReadPeerPrefConnParams"));
+    promise.set_value();
+  });
+  future.wait();
+
+  // Clean up
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return nullptr; };
+  bta_dm_disc_override_gatt_performer_for_testing({});
+}
+
+TEST_F(BtaDmTest, PPCP_Read_When_Flag_Enabled_And_No_Cached_Params) {
+  set_com_android_bluetooth_flags_fix_ppcp_behavior(true);
+
+  // Mock btm_find_dev to return nullptr (no cached params)
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) -> const BtmDevice* {
+    return nullptr;
+  };
+
+  // Override GATT performer to do nothing
+  bta_dm_disc_override_gatt_performer_for_testing(base::BindRepeating([](const RawAddress&) {}));
+
+  reset_mock_function_count_map();
+
+  // Start service discovery
+  service_discovery_callbacks cbacks = {
+          .on_gatt_results = dummy_on_gatt_results,
+          .on_did_received = dummy_on_did_received,
+          .on_service_discovery_results = dummy_on_service_discovery_results,
+  };
+
+  std::promise<void> promise;
+  std::future<void> future = promise.get_future();
+  post_on_bt_main([&]() {
+    bta_dm_disc_start_service_discovery(cbacks, kRawAddress, BT_TRANSPORT_LE);
+    bta_dm_gatt_finished(kRawAddress, BTA_SUCCESS);
+    EXPECT_EQ(1, get_func_call_count("GAP_BleReadPeerPrefConnParams"));
+    promise.set_value();
+  });
+  future.wait();
+
+  // Clean up
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return nullptr; };
+  bta_dm_disc_override_gatt_performer_for_testing({});
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(BtaDmTest, PPCP_No_Read_When_Flag_Enabled_And_Cached_Params) {
+  set_com_android_bluetooth_flags_fix_ppcp_behavior(true);
+
+  // Mock btm_find_dev to return a device with valid PPCP
+  BtmDevice fake_device;
+  fake_device.ppcp.min_conn_int = 0x0010;
+  fake_device.ppcp.max_conn_int = 0x0020;
+  test::mock::stack_btm_dev::btm_find_dev.body = [&](const RawAddress&) -> const BtmDevice* {
+    return &fake_device;
+  };
+
+  // Override GATT performer to do nothing
+  bta_dm_disc_override_gatt_performer_for_testing(base::BindRepeating([](const RawAddress&) {}));
+
+  reset_mock_function_count_map();
+
+  // Start service discovery
+  service_discovery_callbacks cbacks = {
+          .on_gatt_results = dummy_on_gatt_results,
+          .on_did_received = dummy_on_did_received,
+          .on_service_discovery_results = dummy_on_service_discovery_results,
+  };
+
+  std::promise<void> promise;
+  std::future<void> future = promise.get_future();
+  post_on_bt_main([&]() {
+    bta_dm_disc_start_service_discovery(cbacks, kRawAddress, BT_TRANSPORT_LE);
+    bta_dm_gatt_finished(kRawAddress, BTA_SUCCESS);
+    EXPECT_EQ(0, get_func_call_count("GAP_BleReadPeerPrefConnParams"));
+    promise.set_value();
+  });
+  future.wait();
+
+  // Clean up
+  test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return nullptr; };
+  bta_dm_disc_override_gatt_performer_for_testing({});
+  com_android_bluetooth_flags_reset_flags();
 }

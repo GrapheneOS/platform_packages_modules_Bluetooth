@@ -130,16 +130,17 @@ public class BluetoothOppObexServerSession extends ServerRequestHandler
          */
         Log.d(TAG, "Stop!");
         mInterrupted = true;
-        if (mSession != null) {
+        ServerSession session = mSession;
+        mSession = null;
+        if (session != null) {
             try {
-                mSession.close();
+                session.close();
                 mTransport.close();
             } catch (IOException e) {
                 Log.e(TAG, "close mTransport error" + e);
             }
         }
         mCallback = null;
-        mSession = null;
     }
 
     @Override

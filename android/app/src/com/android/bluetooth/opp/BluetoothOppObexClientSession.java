@@ -85,24 +85,25 @@ public class BluetoothOppObexClientSession implements BluetoothOppObexSession {
     @Override
     public void stop() {
         Log.d(TAG, "Stop!");
-        if (mThread != null) {
+        ClientThread thread = mThread;
+        mThread = null;
+        if (thread != null) {
             // Let thread stop gracefully by setting mInterrupted
             mInterrupted = true;
             if (Flags.oppWaitForThreadTermination()) {
                 Log.v(TAG, "Shutdown transport and wait for thread to terminate");
-                mThread.shutdown();
+                thread.shutdown();
                 try {
-                    mThread.join(500);
+                    thread.join(500);
                 } catch (InterruptedException e) {
                     Log.e(TAG, "Interrupted while waiting for thread to join", e);
                 }
-                mThread.interrupt();
+                thread.interrupt();
             } else {
                 Log.v(TAG, "Interrupt thread to terminate it");
-                mThread.interrupt();
-                mThread.shutdown();
+                thread.interrupt();
+                thread.shutdown();
             }
-            mThread = null;
         }
         BluetoothOppUtility.cancelNotification(mContext);
     }

@@ -33,6 +33,7 @@ namespace bluetooth::le_audio {
 
 class MockLeAudioSinkAudioHalClient : public LeAudioSinkAudioHalClient {
 public:
+  // clang-format off
   MOCK_METHOD(bool, Start, (const LeAudioCodecConfiguration&, Callbacks*, DsaModes), (override));
   MOCK_METHOD(void, Stop, (), (override));
   MOCK_METHOD(size_t, SendData, (std::span<const uint8_t>), (override));
@@ -54,10 +55,14 @@ public:
               (const, override));
   MOCK_METHOD(std::optional<::bluetooth::le_audio::types::AudioSetConfiguration>, GetUnicastConfig,
               (const CodecManager::UnicastConfigurationRequirements&), (const, override));
+  MOCK_METHOD(void, NotifyNonSuspendedReconfigInitiated, (), (override));
+  MOCK_METHOD(void, NotifyNonSuspendedReconfigComplete, (), (override));
+  // clang-format on
 };
 
 class MockLeAudioSourceAudioHalClient : public LeAudioSourceAudioHalClient {
 public:
+  // clang-format off
   MOCK_METHOD(bool, Start, (const LeAudioCodecConfiguration&, Callbacks*, DsaModes), (override));
   MOCK_METHOD(void, Stop, (), (override));
   MOCK_METHOD(void, ConfirmStreamingRequest, (), (override));
@@ -78,6 +83,9 @@ public:
               (const, override));
   MOCK_METHOD(std::optional<::bluetooth::le_audio::types::AudioSetConfiguration>, GetUnicastConfig,
               (const CodecManager::UnicastConfigurationRequirements&), (const, override));
+  MOCK_METHOD(void, NotifyNonSuspendedReconfigInitiated, (), (override));
+  MOCK_METHOD(void, NotifyNonSuspendedReconfigComplete, (), (override));
+  // clang-format on
 };
 
 }  // namespace bluetooth::le_audio

@@ -27,12 +27,12 @@
 
 AvctResult AVCT_CreateBrowse(uint8_t /* handle */, tAVCT_ROLE /* role */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 AvctResult AVCT_CreateConn(uint8_t* /* p_handle */, tAVCT_CC* /* p_cc */,
                            const RawAddress& /* peer_addr */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 uint16_t AVCT_GetBrowseMtu(uint8_t /* handle */) {
   inc_func_call_count(__func__);
@@ -45,15 +45,15 @@ uint16_t AVCT_GetPeerMtu(uint8_t /* handle */) {
 AvctResult AVCT_MsgReq(uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                        BT_HDR* /* p_msg */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 AvctResult AVCT_RemoveBrowse(uint8_t /* handle */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 AvctResult AVCT_RemoveConn(uint8_t /* handle */) {
   inc_func_call_count(__func__);
-  return kAvctSuccess;
+  return AvctResult::kSuccess;
 }
 void AVCT_Deregister(void) { inc_func_call_count(__func__); }
 void AVCT_Register() { inc_func_call_count(__func__); }

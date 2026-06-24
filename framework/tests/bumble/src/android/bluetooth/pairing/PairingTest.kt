@@ -38,7 +38,6 @@ import android.bluetooth.toAddressBytes
 import android.bluetooth.toAddressString
 import android.content.Context
 import android.os.ParcelUuid
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -281,7 +280,6 @@ class PairingTest {
      * Pairing should be cancelled. BOND_NONE should be received on DUT, indicating pairing failure.
      */
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.cancel_pairing_while_remove_bond")
     fun testBrEdrPairing_removeBondWhilePairing() {
         val intentReceiver =
             IntentReceiver.Builder(

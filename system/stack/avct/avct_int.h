@@ -213,11 +213,11 @@ void avct_l2c_br_disconnect(uint16_t lcid);
 inline AvctResult l2cap_to_avct_result(const tL2CAP_CONN& l2cap_result) {
   switch (l2cap_result) {
     case tL2CAP_CONN::OK:
-      return kAvctSuccess;
+      return AvctResult::kSuccess;
     case tL2CAP_CONN::NO_RESOURCES:
-      return kAvctNoResources;
+      return AvctResult::kNoResources;
     default:
-      return kAvctResultFail;
+      return AvctResult::kFail;
   }
 }
 

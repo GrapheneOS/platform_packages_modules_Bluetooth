@@ -125,6 +125,65 @@ class BatteryServiceTest {
     }
 
     @Test
+    fun bondStateChanged_whenBonding_doesNothing() {
+        doReturn(CONNECTION_POLICY_ALLOWED)
+            .whenever(adapterService)
+            .getProfileConnectionPolicy(device, BluetoothProfile.BATTERY)
+        doReturn(arrayOf(BluetoothUuid.BATTERY)).whenever(adapterService).getRemoteUuids(device)
+
+        // 1. Trigger connection to create the state machine.
+        service.connect(device)
+        looper.dispatchAll()
+
+        assertThat(service.getDevices()).contains(device)
+
+        // 2. Trigger bond state change to BOND_BONDING
+        service.handleBondStateChanged(
+            device,
+            BOND_NONE,
+            BOND_BONDING,
+            BluetoothDevice.TRANSPORT_AUTO,
+        )
+        looper.dispatchAll()
+
+        // 3. Verify state machine is not removed
+        assertThat(service.getDevices()).contains(device)
+    }
+
+    @Test
+    fun bondStateChanged_whenNoneAndDisconnected_removesStateMachine() {
+        doReturn(CONNECTION_POLICY_ALLOWED)
+            .whenever(adapterService)
+            .getProfileConnectionPolicy(device, BluetoothProfile.BATTERY)
+        doReturn(arrayOf(BluetoothUuid.BATTERY)).whenever(adapterService).getRemoteUuids(device)
+
+        // 1. Trigger connection to create the state machine.
+        service.connect(device)
+        looper.dispatchAll()
+
+        // 2. Disconnect to move state machine to Disconnected state
+        service.disconnect(device)
+        looper.dispatchAll()
+
+        assertThat(service.getConnectionState(device)).isEqualTo(STATE_DISCONNECTED)
+        // State machine is still kept because device is bonded
+        assertThat(service.getDevices()).contains(device)
+
+        // 3. Trigger unbond
+        doReturn(BOND_NONE).whenever(adapterService).getBondState(device)
+        service.handleBondStateChanged(
+            device,
+            BOND_BONDED,
+            BOND_NONE,
+            BluetoothDevice.TRANSPORT_AUTO,
+        )
+        looper.dispatchAll()
+
+        // 4. Verify state machine is removed directly
+        assertThat(service.getDevices()).isEmpty()
+    }
+
+    @Test
     fun setConnectionPolicy() {
         assertThat(service.setConnectionPolicy(device, CONNECTION_POLICY_FORBIDDEN)).isTrue()
     }

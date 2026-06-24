@@ -204,7 +204,7 @@ static void Fuzz(const uint8_t* data, size_t size) {
   appl_info->pL2CA_ConnectInd_Cb(kDummyRemoteAddr, kDummyCid, 0, kDummyId);
 
   uint8_t handle;
-  if (kAvctSuccess != AVRC_Open(&handle, &ccb, kDummyRemoteAddr)) {
+  if (AvctResult::kSuccess != AVRC_Open(&handle, &ccb, kDummyRemoteAddr)) {
     return;
   }
 

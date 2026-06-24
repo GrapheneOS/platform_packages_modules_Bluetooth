@@ -3395,6 +3395,192 @@ public final class BluetoothDevice implements Parcelable, Attributable {
         return callServiceIfEnabled(s -> s.getMetadata(this, key, mAttributionSource), null);
     }
 
+    @Hide public static final int CARKIT_RDI_STRING_MAX_LENGTH = 256;
+
+    /**
+     * Sets the car manufacturer name (vehicle OEM) for this {@link BluetoothDevice}.
+     *
+     * <p>This is part of the dedicated CarKit Remote Device Identification (RDI) telemetry and
+     * represents the brand of the vehicle itself (e.g., "Toyota", "Ford").
+     *
+     * <p>This is distinct from:
+     *
+     * <ul>
+     *   <li>{@link #setHeadUnitManufacturerName(String)}, which represents the manufacturer of the
+     *       infotainment head unit hardware (which may be a tier-1 supplier like "Harman" or
+     *       "Pioneer").
+     *   <li>{@link #setMetadata(int, byte[])} with {@link #METADATA_MANUFACTURER_NAME}, which is
+     *       used for generic Bluetooth accessory manufacturer metadata and is not associated with
+     *       vehicle-specific RDI telemetry.
+     * </ul>
+     *
+     * @param value car manufacturer name to set
+     * @return true on success, false on error
+     * @throws IllegalArgumentException if the value length exceeds CARKIT_RDI_STRING_MAX_LENGTH
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ADD_CARKIT_RDI_METADATA_API)
+    public boolean setCarManufacturerName(@NonNull String value) {
+        requireNonNull(value);
+        if (value.length() > CARKIT_RDI_STRING_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "car manufacturer name exceeds maximum length of "
+                            + CARKIT_RDI_STRING_MAX_LENGTH);
+        }
+        return callServiceIfEnabled(
+                s -> s.setCarManufacturerName(this, value, mAttributionSource), false);
+    }
+
+    /**
+     * Sets the car model name for this {@link BluetoothDevice}.
+     *
+     * @param value car model name to set
+     * @return true on success, false on error
+     * @throws IllegalArgumentException if the value length exceeds CARKIT_RDI_STRING_MAX_LENGTH
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ADD_CARKIT_RDI_METADATA_API)
+    public boolean setCarModelName(@NonNull String value) {
+        requireNonNull(value);
+        if (value.length() > CARKIT_RDI_STRING_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "car model name exceeds maximum length of " + CARKIT_RDI_STRING_MAX_LENGTH);
+        }
+        return callServiceIfEnabled(s -> s.setCarModelName(this, value, mAttributionSource), false);
+    }
+
+    /**
+     * Sets the car model year for this {@link BluetoothDevice}.
+     *
+     * @param value model year to set
+     * @return true on success, false on error
+     * @throws IllegalArgumentException if the value length exceeds CARKIT_RDI_STRING_MAX_LENGTH
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ADD_CARKIT_RDI_METADATA_API)
+    public boolean setCarModelYear(@NonNull String value) {
+        requireNonNull(value);
+        if (value.length() > CARKIT_RDI_STRING_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "car model year exceeds maximum length of " + CARKIT_RDI_STRING_MAX_LENGTH);
+        }
+        return callServiceIfEnabled(s -> s.setCarModelYear(this, value, mAttributionSource), false);
+    }
+
+    /**
+     * Sets the head unit manufacturer name for this {@link BluetoothDevice}.
+     *
+     * <p>This is part of the dedicated CarKit Remote Device Identification (RDI) telemetry and
+     * represents the manufacturer of the infotainment head unit hardware (e.g., "Harman",
+     * "Pioneer").
+     *
+     * <p>This is distinct from:
+     *
+     * <ul>
+     *   <li>{@link #setCarManufacturerName(String)}, which represents the brand of the vehicle
+     *       itself (OEM).
+     *   <li>{@link #setMetadata(int, byte[])} with {@link #METADATA_MANUFACTURER_NAME}, which is
+     *       used for generic Bluetooth accessory manufacturer metadata and is not associated with
+     *       vehicle-specific RDI telemetry.
+     * </ul>
+     *
+     * @param value head unit manufacturer name to set
+     * @return true on success, false on error
+     * @throws IllegalArgumentException if the value length exceeds CARKIT_RDI_STRING_MAX_LENGTH
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ADD_CARKIT_RDI_METADATA_API)
+    public boolean setHeadUnitManufacturerName(@NonNull String value) {
+        requireNonNull(value);
+        if (value.length() > CARKIT_RDI_STRING_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "head unit manufacturer name exceeds maximum length of "
+                            + CARKIT_RDI_STRING_MAX_LENGTH);
+        }
+        return callServiceIfEnabled(
+                s -> s.setHeadUnitManufacturerName(this, value, mAttributionSource), false);
+    }
+
+    /**
+     * Sets the head unit model name for this {@link BluetoothDevice}.
+     *
+     * @param value head unit model name to set
+     * @return true on success, false on error
+     * @throws IllegalArgumentException if the value length exceeds CARKIT_RDI_STRING_MAX_LENGTH
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ADD_CARKIT_RDI_METADATA_API)
+    public boolean setHeadUnitModelName(@NonNull String value) {
+        requireNonNull(value);
+        if (value.length() > CARKIT_RDI_STRING_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "head unit model name exceeds maximum length of "
+                            + CARKIT_RDI_STRING_MAX_LENGTH);
+        }
+        return callServiceIfEnabled(
+                s -> s.setHeadUnitModelName(this, value, mAttributionSource), false);
+    }
+
+    /**
+     * Sets the head unit build for this {@link BluetoothDevice}.
+     *
+     * @param value head unit build to set
+     * @return true on success, false on error
+     * @throws IllegalArgumentException if the value length exceeds CARKIT_RDI_STRING_MAX_LENGTH
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ADD_CARKIT_RDI_METADATA_API)
+    public boolean setHeadUnitBuild(@NonNull String value) {
+        requireNonNull(value);
+        if (value.length() > CARKIT_RDI_STRING_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "head unit build exceeds maximum length of " + CARKIT_RDI_STRING_MAX_LENGTH);
+        }
+        return callServiceIfEnabled(
+                s -> s.setHeadUnitBuild(this, value, mAttributionSource), false);
+    }
+
+    /**
+     * Sets the head unit software version for this {@link BluetoothDevice}.
+     *
+     * @param value head unit software version to set
+     * @return true on success, false on error
+     * @throws IllegalArgumentException if the value length exceeds CARKIT_RDI_STRING_MAX_LENGTH
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ADD_CARKIT_RDI_METADATA_API)
+    public boolean setHeadUnitSoftwareVersion(@NonNull String value) {
+        requireNonNull(value);
+        if (value.length() > CARKIT_RDI_STRING_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "head unit software version exceeds maximum length of "
+                            + CARKIT_RDI_STRING_MAX_LENGTH);
+        }
+        return callServiceIfEnabled(
+                s -> s.setHeadUnitSoftwareVersion(this, value, mAttributionSource), false);
+    }
+
     /**
      * Get the maximum metadata key ID.
      *

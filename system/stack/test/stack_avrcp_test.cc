@@ -2673,8 +2673,7 @@ TEST_F(StackAvrcpTest, PassCmd_NullMsg) {
   uint8_t handle = 0;
   uint8_t label = 0;
   tAVRC_MSG_PASS* p_msg = NULL;
-  uint16_t result = AVRC_PassCmd(handle, label, p_msg);
-  EXPECT_EQ(result, AVRC_BAD_PARAM);
+  EXPECT_EQ(AvctResult::kBadParam, AVRC_PassCmd(handle, label, p_msg));
 }
 
 TEST_F(StackAvrcpTest, PassCmd_BadHandle) {
@@ -2687,17 +2686,14 @@ TEST_F(StackAvrcpTest, PassCmd_BadHandle) {
           .p_pass_data = NULL,
           .pass_len = 0,
   };
-
-  uint16_t result = AVRC_PassCmd(handle, label, &msg);
-  EXPECT_EQ(result, 0x02 /*AVCT_BAD_HANDLE*/);
+  EXPECT_EQ(AvctResult::kBadHandle, AVRC_PassCmd(handle, label, &msg));
 }
 
 TEST_F(StackAvrcpTest, PassRsp_NullMsg) {
   uint8_t handle = 0;
   uint8_t label = 0;
   tAVRC_MSG_PASS* p_msg = NULL;
-  uint16_t result = AVRC_PassRsp(handle, label, p_msg);
-  EXPECT_EQ(result, AVRC_BAD_PARAM);
+  EXPECT_EQ(AvctResult::kBadParam, AVRC_PassRsp(handle, label, p_msg));
 }
 
 TEST_F(StackAvrcpTest, PassRsp_BadHandle) {
@@ -2711,8 +2707,7 @@ TEST_F(StackAvrcpTest, PassRsp_BadHandle) {
           .pass_len = 0,
   };
   // This will fail because the handle is not open.
-  uint16_t result = AVRC_PassRsp(handle, label, &msg);
-  EXPECT_EQ(result, 0x02 /*AVCT_BAD_HANDLE*/);
+  EXPECT_EQ(AvctResult::kBadHandle, AVRC_PassRsp(handle, label, &msg));
 }
 
 TEST_F(StackAvrcpTest, MsgReq_NullPacket) {
@@ -2721,8 +2716,7 @@ TEST_F(StackAvrcpTest, MsgReq_NullPacket) {
   uint8_t ctype = AVRC_CMD_CTRL;
   BT_HDR* p_pkt = NULL;
   bool is_new_avrcp = false;
-  uint16_t result = AVRC_MsgReq(handle, label, ctype, p_pkt, is_new_avrcp);
-  EXPECT_EQ(result, AVRC_BAD_PARAM);
+  EXPECT_EQ(AvctResult::kBadParam, AVRC_MsgReq(handle, label, ctype, p_pkt, is_new_avrcp));
 }
 
 TEST_F(StackAvrcpTest, MsgReq_BadHandle) {
@@ -2737,8 +2731,7 @@ TEST_F(StackAvrcpTest, MsgReq_BadHandle) {
   // This will fail because the handle is not open.
   // AVRC_MsgReq will call AVCT_MsgReq, which will return AVCT_BAD_HANDLE
   // and free p_pkt.
-  uint16_t result = AVRC_MsgReq(handle, label, ctype, p_pkt, is_new_avrcp);
-  EXPECT_EQ(result, 0x02 /*AVCT_BAD_HANDLE*/);
+  EXPECT_EQ(AvctResult::kBadHandle, AVRC_MsgReq(handle, label, ctype, p_pkt, is_new_avrcp));
 }
 
 TEST_F(StackAvrcpTest, AVRC_ParsCommand_null_message) {

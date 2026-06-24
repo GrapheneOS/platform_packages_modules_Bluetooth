@@ -30,8 +30,8 @@ std::shared_ptr<AvrcpSdpService> AvrcpSdpService::Get() {
   return instance_;
 }
 
-uint16_t AvrcpSdpService::AddRecord(const AvrcpSdpRecord& add_sdp_record_request,
-                                    uint16_t& request_id) {
+AvctResult AvrcpSdpService::AddRecord(const AvrcpSdpRecord& add_sdp_record_request,
+                                      uint16_t& request_id) {
   if (add_sdp_record_request.service_uuid == UUID_SERVCLASS_AV_REM_CTRL_TARGET) {
     return target_sdp_record_helper_.AddRecord(add_sdp_record_request, request_id);
   } else if (add_sdp_record_request.service_uuid == UUID_SERVCLASS_AV_REMOTE_CONTROL) {
@@ -40,8 +40,8 @@ uint16_t AvrcpSdpService::AddRecord(const AvrcpSdpRecord& add_sdp_record_request
   return AVRC_FAIL;
 }
 
-uint16_t AvrcpSdpService::EnableCoverArt(const uint16_t service_uuid, uint16_t cover_art_psm,
-                                         const uint16_t request_id) {
+AvctResult AvrcpSdpService::EnableCoverArt(const uint16_t service_uuid, uint16_t cover_art_psm,
+                                           const uint16_t request_id) {
   if (service_uuid == UUID_SERVCLASS_AV_REM_CTRL_TARGET) {
     return target_sdp_record_helper_.EnableCoverArt(cover_art_psm, request_id);
   } else if (service_uuid == UUID_SERVCLASS_AV_REMOTE_CONTROL) {
@@ -50,7 +50,8 @@ uint16_t AvrcpSdpService::EnableCoverArt(const uint16_t service_uuid, uint16_t c
   return AVRC_FAIL;
 }
 
-uint16_t AvrcpSdpService::DisableCoverArt(const uint16_t service_uuid, const uint16_t request_id) {
+AvctResult AvrcpSdpService::DisableCoverArt(const uint16_t service_uuid,
+                                            const uint16_t request_id) {
   if (service_uuid == UUID_SERVCLASS_AV_REM_CTRL_TARGET) {
     return target_sdp_record_helper_.DisableCoverArt(request_id);
   } else if (service_uuid == UUID_SERVCLASS_AV_REMOTE_CONTROL) {
@@ -59,7 +60,7 @@ uint16_t AvrcpSdpService::DisableCoverArt(const uint16_t service_uuid, const uin
   return AVRC_FAIL;
 }
 
-uint16_t AvrcpSdpService::RemoveRecord(const uint16_t service_uuid, const uint16_t request_id) {
+AvctResult AvrcpSdpService::RemoveRecord(const uint16_t service_uuid, const uint16_t request_id) {
   if (service_uuid == UUID_SERVCLASS_AV_REM_CTRL_TARGET) {
     return target_sdp_record_helper_.RemoveRecord(request_id);
   } else if (service_uuid == UUID_SERVCLASS_AV_REMOTE_CONTROL) {

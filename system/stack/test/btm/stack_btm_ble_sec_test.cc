@@ -656,6 +656,28 @@ TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_smp_encrypt_request) {
   EXPECT_EQ(get_func_call_count("SMP_EncryptRequest"), initial_smp_encrypt_calls + 1);
 }
 
+TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_smp_pair_when_sec_req_act_is_pair) {
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  // By default without key materials, sec_req_act will evaluate to BTM_BLE_SEC_REQ_ACT_PAIR
+  p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;
+
+  int initial_smp_pair_calls = get_func_call_count("SMP_Pair");
+  int initial_smp_encrypt_calls = get_func_call_count("SMP_EncryptRequest");
+
+  set_com_android_bluetooth_flags_separate_smp_encryption_request(true);
+
+  // Even with the flag enabled and role as peripheral, if sec_req_act is PAIR,
+  // it should fallback to SMP_Pair instead of SMP_EncryptRequest.
+  EXPECT_EQ(tBTM_STATUS::BTM_NO_RESOURCES,
+            btm_ble_set_encryption(bd_addr, BTM_BLE_SEC_ENCRYPT_NO_MITM, HCI_ROLE_PERIPHERAL));
+
+  EXPECT_EQ(get_func_call_count("SMP_Pair"), initial_smp_pair_calls + 1);
+  EXPECT_EQ(get_func_call_count("SMP_EncryptRequest"), initial_smp_encrypt_calls);
+}
+
 TEST_F(StackBtmBleSecTest, btm_ble_set_encryption_peripheral_no_mitm) {
   set_com_android_bluetooth_flags_le_encrypt_security_requirements(true);
   set_com_android_bluetooth_flags_separate_smp_encryption_request(true);

@@ -51,6 +51,7 @@ static struct btm_client_interface_t btm_client_interface = {
                         .BTM_GetHCIConnHandle = ::BTM_GetHCIConnHandle,
                         .BTM_IsAclConnectionUpAndHandleValid =
                                 ::BTM_IsAclConnectionUpAndHandleValid,
+                        .BTM_IsBleConnection = ::BTM_IsBleConnection,
                 },
 
         .link_policy =

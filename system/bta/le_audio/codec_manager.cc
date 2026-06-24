@@ -332,7 +332,8 @@ public:
   void UpdateActiveAudioConfig(
           const types::BidirectionalPair<stream_parameters>& stream_params,
           std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
-          uint8_t remote_directions_to_update, bool force_update) {
+          uint8_t remote_directions_to_update, bool force_update,
+          uint16_t update_packet_sequence_number) {
     if (GetCodecLocation() != bluetooth::le_audio::types::CodecLocation::ADSP) {
       return;
     }
@@ -360,6 +361,7 @@ public:
               (stream_map.is_initial || LeAudioHalVerifier::SupportsStreamActiveApi())
                       ? stream_map.streams_map_target
                       : stream_map.streams_map_current;
+      unicast_cfg.update_packet_sequence_number = update_packet_sequence_number;
       update_receiver(unicast_cfg, direction);
       stream_map.is_initial = false;
       stream_map.has_changed = false;
@@ -1613,10 +1615,12 @@ std::vector<bluetooth::le_audio::btle_audio_codec_config_t> CodecManager::GetRem
 void CodecManager::UpdateActiveAudioConfig(
         const types::BidirectionalPair<stream_parameters>& stream_params,
         std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
-        uint8_t remote_directions_to_update, bool force_update) {
+        uint8_t remote_directions_to_update, bool force_update,
+        uint16_t update_packet_sequence_number) {
   if (pimpl_->IsRunning()) {
     pimpl_->codec_manager_impl_->UpdateActiveAudioConfig(stream_params, update_receiver,
-                                                         remote_directions_to_update, force_update);
+                                                         remote_directions_to_update, force_update,
+                                                         update_packet_sequence_number);
   }
 }
 

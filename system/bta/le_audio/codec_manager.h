@@ -151,7 +151,7 @@ public:
           std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
           uint8_t directions_to_update = (bluetooth::le_audio::types::kLeAudioDirectionSink |
                                           bluetooth::le_audio::types::kLeAudioDirectionSource),
-          bool force_update = false);
+          bool force_update = false, uint16_t update_packet_sequence_number = 0);
   virtual std::unique_ptr<::bluetooth::le_audio::types::AudioSetConfiguration> GetCodecConfig(
           const UnicastConfigurationRequirements& requirements,
           UnicastConfigurationProvider provider);

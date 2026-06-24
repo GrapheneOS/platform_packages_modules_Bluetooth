@@ -19,6 +19,7 @@
 #include <bluetooth/log.h>
 
 #include "audio_context_type_manager.h"
+#include "stack/include/btm_iso_api.h"
 
 namespace bluetooth::le_audio {
 
@@ -88,6 +89,42 @@ bool IsoUpdatePolicy::IsSuspensionRequired(const LeAudioDeviceGroup& group) {
   }
 
   return false;
+}
+
+bool IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(
+        const LeAudioDeviceGroup& group) {
+
+  if (group.GetTargetUpdatePacketSequenceNumber() ==
+      kUpdatePacketSequenceNumberUninitialized) {
+    return false;
+  }
+
+  if (group.stream_conf.stream_params.sink.stream_config.stream_map.empty()) {
+    return false;
+  }
+
+  /* The stream handle from the front of the stream map remains stable for querying
+   * sequence numbers during dynamic ISO parameter updates.
+   */
+  uint16_t handle =
+          group.stream_conf.stream_params.sink.stream_config.stream_map.front().stream_handle;
+  uint16_t next_seq = bluetooth::hci::IsoManager::GetInstance()->GetTxNextSeqNb(handle);
+
+  /* Standard 16-bit unsigned sequence number wraparound distance checking.
+   * Modulo 65536 arithmetic distance: if (next_seq - target) < 32768 (0x8000), next_seq
+   * has reached or passed the target sequence number.
+   */
+  bool reached = ((uint16_t)(next_seq - group.GetTargetUpdatePacketSequenceNumber()) < 0x8000);
+
+  if (reached) {
+    log::info("Target sequence number {} reached (next_seq {}).",
+              group.GetTargetUpdatePacketSequenceNumber(), next_seq);
+  } else {
+    log::debug("IPU transition - target sequence number not reached (next_seq {}, target {})",
+               next_seq, group.GetTargetUpdatePacketSequenceNumber());
+  }
+
+  return reached;
 }
 
 }  // namespace bluetooth::le_audio

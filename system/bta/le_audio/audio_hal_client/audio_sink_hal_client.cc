@@ -51,6 +51,8 @@ public:
              LeAudioSinkAudioHalClient::Callbacks* audioReceiver, DsaModes dsa_modes) override;
   void Stop();
   size_t SendData(std::span<const uint8_t> data) override;
+  void NotifyNonSuspendedReconfigInitiated() override;
+  void NotifyNonSuspendedReconfigComplete() override;
   void ConfirmStreamingRequest() override;
   void CancelStreamingRequest() override;
   void SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCodecId& codecId,
@@ -266,6 +268,22 @@ size_t SinkImpl::SendData(std::span<const uint8_t> data) {
   }
 
   return bytes_written;
+}
+
+void SinkImpl::NotifyNonSuspendedReconfigInitiated() {
+  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+    log::error("Audio HAL Audio source was not started!");
+    return;
+  }
+  halSourceInterface_->NotifyNonSuspendedReconfigInitiated();
+}
+
+void SinkImpl::NotifyNonSuspendedReconfigComplete() {
+  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+    log::error("Audio HAL Audio source was not started!");
+    return;
+  }
+  halSourceInterface_->NotifyNonSuspendedReconfigComplete();
 }
 
 void SinkImpl::ConfirmStreamingRequest() {

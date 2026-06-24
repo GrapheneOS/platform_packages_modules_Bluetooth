@@ -265,7 +265,10 @@ impl IHciProxyCallbacks for HciClient {
             );
         }
 
-        let clock = iso.clock.as_mut().unwrap();
+        let Some(clock) = iso.clock.as_mut() else {
+            log::warn!("Unexpected link feedback: clock is None");
+            return Ok(());
+        };
         clock.sn += sequence_number.wrapping_sub(clock.sn as u16) as i64;
 
         let t0 = iso.t0.unwrap_or(

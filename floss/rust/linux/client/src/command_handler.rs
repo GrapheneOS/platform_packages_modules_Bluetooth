@@ -1095,6 +1095,9 @@ impl CommandHandler {
                 self.lock_context().manager_dbus.set_floss_enabled(true);
             }
             "disable" => {
+                if self.lock_context().is_restricted {
+                    return Err("Disabling Floss is not allowed.".into());
+                }
                 self.lock_context().manager_dbus.set_floss_enabled(false);
             }
             "show" => {

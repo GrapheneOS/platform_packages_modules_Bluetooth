@@ -71,8 +71,7 @@
     <string name="upload_fail_line1" msgid="7044307783071776426">"El fitxer no s\'ha enviat a \"<xliff:g id="RECIPIENT">%1$s</xliff:g>\"."</string>
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"Fitxer: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Tanca"</string>
-    <!-- no translation found for bluetooth_obex_attribution_label (5994979205221072554) -->
-    <skip />
+    <string name="bluetooth_obex_attribution_label" msgid="5994979205221072554">"Compartició mitjançant OBEX de Bluetooth"</string>
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"D\'acord"</string>
     <string name="unknown_file" msgid="3719981572107052685">"Fitxer desconegut"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"No hi ha cap aplicació per gestionar aquest tipus de fitxer. \n"</string>

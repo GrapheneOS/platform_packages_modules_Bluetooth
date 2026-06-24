@@ -112,6 +112,8 @@ public:
                bluetooth::le_audio::LeAudioDevice* leAudioDevice,
                const bluetooth::hci::iso_manager::cis_update_evt* event),
               (override));
+  MOCK_METHOD((void), UpdateStreamConfiguration, (bluetooth::le_audio::LeAudioDeviceGroup * group),
+              (override));
   // clang-format on
 
   static void SetMockInstanceForTesting(MockLeAudioGroupStateMachine* machine);

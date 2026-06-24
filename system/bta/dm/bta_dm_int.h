@@ -302,6 +302,10 @@ void bta_dm_ble_get_energy_info(tBTA_BLE_ENERGY_INFO_CBACK*);
 
 void bta_dm_init_pm(void);
 void bta_dm_disable_pm(void);
+uint8_t bta_pm_action_to_timer_idx(uint8_t pm_action);
+void bta_dm_sniff_cback(uint8_t id, uint8_t app_id, const RawAddress& peer_addr);
+void bta_dm_pm_start_timer(tBTA_PM_TIMER* p_timer, uint8_t timer_idx, uint64_t timeout_ms,
+                           uint8_t srvc_id, uint8_t pm_action);
 
 uint8_t bta_dm_get_av_count(void);
 BtaDmLink* bta_dm_find_link(const RawAddress& peer_addr);

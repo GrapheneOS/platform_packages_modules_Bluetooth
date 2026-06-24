@@ -37,6 +37,7 @@ public:
 
   virtual ~MockCodecManager() = default;
 
+  // clang-format off
   MOCK_METHOD((bluetooth::le_audio::types::CodecLocation), GetCodecLocation, (), (const));
   MOCK_METHOD(bluetooth::le_audio::types::CodecLocation, GetBroadcastSinkCodecLocation, (),
               (const));
@@ -62,7 +63,8 @@ public:
                std::function<void(const ::bluetooth::le_audio::stream_config& config,
                                   uint8_t direction)>
                        update_receiver,
-               uint8_t directions_to_update, bool force_update));
+               uint8_t directions_to_update, bool force_update,
+               uint16_t update_packet_sequence_number));
   MOCK_METHOD(
           (std::unique_ptr<bluetooth::le_audio::types::AudioSetConfiguration>), GetCodecConfig,
           (const bluetooth::le_audio::CodecManager::UnicastConfigurationRequirements& requirements,
@@ -101,4 +103,5 @@ public:
               (hci_data_direction_t direction, uint8_t dataPathId,
                std::vector<uint8_t> dataPathConfig),
               (const));
+  // clang-format on
 };

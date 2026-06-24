@@ -24,6 +24,8 @@
 #include "stack/include/smp_api.h"
 #include "test/common/mock_functions.h"
 
+tSMP_STATUS smp_pair_return_value = SMP_SUCCESS;
+
 bool SMP_PairCancel(const RawAddress& /* bd_addr */) {
   inc_func_call_count(__func__);
   return false;
@@ -38,11 +40,11 @@ tSMP_STATUS SMP_BR_PairWith(const RawAddress& /* bd_addr */) {
 }
 tSMP_STATUS SMP_Pair(const RawAddress& /* bd_addr */, tBLE_ADDR_TYPE /* addr_type */) {
   inc_func_call_count(__func__);
-  return SMP_SUCCESS;
+  return smp_pair_return_value;
 }
 tSMP_STATUS SMP_Pair(const RawAddress& /* bd_addr */) {
   inc_func_call_count(__func__);
-  return SMP_SUCCESS;
+  return smp_pair_return_value;
 }
 tSMP_STATUS SMP_EncryptRequest(const RawAddress& /* bd_addr */) {
   inc_func_call_count(__func__);

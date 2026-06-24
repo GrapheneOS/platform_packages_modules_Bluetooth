@@ -193,3 +193,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "iop_config_disable_aptx_hd"
+    namespace: "bluetooth"
+    description: "IOP config to disable Aptx-HD codec for certain devices"
+    bug: "527344820"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

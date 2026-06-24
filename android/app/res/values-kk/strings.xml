@@ -71,8 +71,7 @@
     <string name="upload_fail_line1" msgid="7044307783071776426">"Файл \"<xliff:g id="RECIPIENT">%1$s</xliff:g>\" құрылғысына жіберілмеді."</string>
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"Файл: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Жабу"</string>
-    <!-- no translation found for bluetooth_obex_attribution_label (5994979205221072554) -->
-    <skip />
+    <string name="bluetooth_obex_attribution_label" msgid="5994979205221072554">"Bluetooth OBEX арқылы бөлісу"</string>
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"Жарайды"</string>
     <string name="unknown_file" msgid="3719981572107052685">"Белгісіз файл"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"Файлдың бұл түрін танитын қолданба жоқ. \n"</string>

@@ -35,29 +35,29 @@ class AvrcpInterface {
 public:
   virtual uint16_t GetAvrcpVersion() = 0;
 
-  virtual uint16_t AddRecord(uint16_t service_uuid, const char* p_service_name,
-                             const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
-                             bool browse_supported, uint16_t profile_version,
-                             uint16_t cover_art_psm) = 0;
+  virtual AvctResult AddRecord(uint16_t service_uuid, const char* p_service_name,
+                               const char* p_provider_name, uint16_t categories,
+                               uint32_t sdp_handle, bool browse_supported, uint16_t profile_version,
+                               uint16_t cover_art_psm) = 0;
 
-  virtual uint16_t RemoveRecord(uint32_t sdp_handle) = 0;
+  virtual AvctResult RemoveRecord(uint32_t sdp_handle) = 0;
 
-  virtual uint16_t FindService(uint16_t service_uuid, const RawAddress& bd_addr,
-                               tAVRC_SDP_DB_PARAMS* p_db, tAVRC_FIND_CBACK p_cback) = 0;
+  virtual AvctResult FindService(uint16_t service_uuid, const RawAddress& bd_addr,
+                                 tAVRC_SDP_DB_PARAMS* p_db, tAVRC_FIND_CBACK p_cback) = 0;
 
-  virtual uint16_t Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& bd_addr) = 0;
+  virtual AvctResult Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& bd_addr) = 0;
 
-  virtual uint16_t OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) = 0;
+  virtual AvctResult OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) = 0;
 
   virtual uint16_t GetPeerMtu(uint8_t handle) = 0;
 
   virtual uint16_t GetBrowseMtu(uint8_t handle) = 0;
 
-  virtual uint16_t Close(uint8_t handle) = 0;
+  virtual AvctResult Close(uint8_t handle) = 0;
 
-  virtual uint16_t CloseBrowse(uint8_t handle) = 0;
+  virtual AvctResult CloseBrowse(uint8_t handle) = 0;
 
-  virtual uint16_t MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt) = 0;
+  virtual AvctResult MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt) = 0;
 
   virtual void SaveControllerVersion(const RawAddress& bdaddr, uint16_t version) = 0;
 

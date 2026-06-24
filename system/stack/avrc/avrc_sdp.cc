@@ -127,8 +127,8 @@ static void avrc_sdp_cback(const RawAddress& bd_addr, tSDP_STATUS status) {
  *                                    perform the service search.
  *
  *****************************************************************************/
-uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
-                          tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& find_cback) {
+AvctResult AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
+                            tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& find_cback) {
   bool result = true;
 
   log::verbose("uuid: {:x}", service_uuid);
@@ -217,9 +217,9 @@ uint16_t AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
  *                                    record.
  *
  *****************************************************************************/
-uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
-                        const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
-                        bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm) {
+AvctResult AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
+                          const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
+                          bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm) {
   uint16_t browse_list[1];
   bool result = true;
   uint8_t temp[8];
@@ -362,7 +362,7 @@ uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
  *                   AVRC_FAIL otherwise
  *
  *******************************************************************************/
-uint16_t AVRC_RemoveRecord(uint32_t sdp_handle) {
+AvctResult AVRC_RemoveRecord(uint32_t sdp_handle) {
   log::verbose("remove AVRCP SDP record");
   bool result = get_legacy_stack_sdp_api()->SDP_DeleteRecord(sdp_handle);
   return result ? AVRC_SUCCESS : AVRC_FAIL;
