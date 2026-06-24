@@ -21,7 +21,6 @@ flag {
     }
 }
 
-
 flag {
     name: "flush_socket_accept_signal"
     namespace: "bluetooth"
@@ -67,16 +66,6 @@ flag {
     namespace: "bluetooth"
     description: "Support LE CoC with fixed PSM for offload sockets"
     bug: "478274484"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "close_conn_socket_on_failure"
-    namespace: "bluetooth"
-    description: "Close the connection socket on failure from OBEX server session"
-    bug: "481154811"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
