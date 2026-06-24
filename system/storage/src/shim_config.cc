@@ -69,7 +69,7 @@ bool BtifConfigInterface::SetUint64(const std::string& section, const std::strin
 }
 
 bool BtifConfigInterface::GetStr(const std::string& section, const std::string& property,
-                                 char* value, int* size_bytes) {
+                                 char* value, size_t* size_bytes) {
   log::assert_that(value != nullptr, "assert failed: value != nullptr");
   log::assert_that(size_bytes != nullptr, "assert failed: size_bytes != nullptr");
   if (*size_bytes == 0) {

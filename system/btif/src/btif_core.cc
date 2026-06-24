@@ -120,7 +120,7 @@ void btif_enable_bluetooth_evt() {
   std::string bdstr = local_bd_addr.ToString();
 
   char val[32] = "";  // Needs to be large enough for a bluetooth address.
-  int val_size = 32;
+  size_t val_size = 32;
   if (!btif_config_get_str(BTIF_STORAGE_SECTION_ADAPTER, BTIF_STORAGE_KEY_ADDRESS, val,
                            &val_size) ||
       strcmp(bdstr.c_str(), val) != 0) {

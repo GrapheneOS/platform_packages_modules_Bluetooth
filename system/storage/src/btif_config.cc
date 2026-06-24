@@ -229,7 +229,7 @@ bool btif_config_set_uint64(const std::string& section, const std::string& key, 
  ******************************************************************************/
 
 bool btif_config_get_str(const std::string& section, const std::string& key, char* value,
-                         int* size_bytes) {
+                         size_t* size_bytes) {
   log::assert_that(bluetooth::shim::is_gd_stack_started_up(),
                    "assert failed: bluetooth::shim::is_gd_stack_started_up()");
   return bluetooth::shim::BtifConfigInterface::GetStr(section, key, value, size_bytes);

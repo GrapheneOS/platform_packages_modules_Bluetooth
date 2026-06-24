@@ -34,7 +34,7 @@ public:
   static bool GetUint64(const std::string& section, const std::string& key, uint64_t* value);
   static bool SetUint64(const std::string& section, const std::string& key, uint64_t value);
   static bool GetStr(const std::string& section, const std::string& key, char* value,
-                     int* size_bytes);
+                     size_t* size_bytes);
   static std::optional<std::string> GetStr(const std::string& section, const std::string& key);
   static bool SetStr(const std::string& section, const std::string& key, const std::string& value);
   static bool GetBin(const std::string& section, const std::string& key, uint8_t* value,
