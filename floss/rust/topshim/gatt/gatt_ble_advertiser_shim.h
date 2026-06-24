@@ -76,9 +76,9 @@ public:
 private:
   // In-band callbacks will get binded to these and sent to Rust via static
   // callbacks.
-  void OnIdStatusCallback(uint8_t adv_id, uint8_t status);
-  void OnIdTxPowerStatusCallback(uint8_t adv_id, int8_t tx_power, uint8_t status);
-  void OnParametersCallback(uint8_t adv_id, uint8_t status, int8_t tx_power);
+  void OnAdvertiserStatusCallback(uint8_t adv_id, uint8_t status);
+  void OnAdvertisingSetStartedCallback(uint8_t adv_id, int8_t tx_power, uint8_t status);
+  void OnSetParametersCallback(uint8_t adv_id, uint8_t status, int8_t tx_power);
   void OnGetAddressCallback(uint8_t adv_id, uint8_t addr_type, RawAddress address);
 
   ::BleAdvertiserInterface* adv_intf_;

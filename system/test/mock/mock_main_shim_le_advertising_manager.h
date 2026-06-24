@@ -46,13 +46,13 @@ public:
               (override));
   MOCK_METHOD((void), StartAdvertisingSet,
               (uint8_t app_id, int reg_id,
-               ::BleAdvertiserInterface::IdTxPowerStatusCallback register_cb,
+               ::BleAdvertiserInterface::AdvertisingSetStartedCallback register_cb,
                ::AdvertiseParameters params, std::vector<uint8_t> advertise_data,
                std::vector<uint8_t> scan_response_data,
                ::PeriodicAdvertisingParameters periodic_params, std::vector<uint8_t> periodic_data,
-               uint16_t duration, uint8_t maxExtAdvEvents, IdStatusCallback timeout_cb),
+               uint16_t duration, uint8_t maxExtAdvEvents, AdvertiserStatusCallback timeout_cb),
               (override));
-  MOCK_METHOD((void), RegisterAdvertiser, (::BleAdvertiserInterface::IdStatusCallback cb),
+  MOCK_METHOD((void), RegisterAdvertiser, (::BleAdvertiserInterface::AdvertiserStatusCallback cb),
               (override));
   MOCK_METHOD((void), Enable,
               (uint8_t advertiser_id, bool enable, ::BleAdvertiserInterface::StatusCallback cb,
@@ -61,7 +61,7 @@ public:
               (override));
   MOCK_METHOD((void), SetParameters,
               (uint8_t advertiser_id, ::AdvertiseParameters params,
-               ::BleAdvertiserInterface::ParametersCallback cb),
+               ::BleAdvertiserInterface::SetParametersCallback cb),
               (override));
   MOCK_METHOD((void), SetData,
               (int advertiser_id, bool set_scan_rsp, std::vector<uint8_t> data,

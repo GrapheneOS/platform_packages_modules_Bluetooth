@@ -607,9 +607,9 @@ pub mod ffi {
         unsafe fn gdadv_on_own_address_read(adv_id: u8, addr_type: u8, address: *const RawAddress);
 
         // In-band callbacks also generated with cb_variant!.
-        unsafe fn gdadv_idstatus_callback(adv_id: u8, status: u8);
-        unsafe fn gdadv_idtxpowerstatus_callback(adv_id: u8, tx_power: i8, status: u8);
-        unsafe fn gdadv_parameters_callback(adv_id: u8, status: u8, tx_power: i8);
+        unsafe fn gdadv_advertiserstatus_callback(adv_id: u8, status: u8);
+        unsafe fn gdadv_advertisingsetstarted_callback(adv_id: u8, tx_power: i8, status: u8);
+        unsafe fn gdadv_setparameters_callback(adv_id: u8, status: u8, tx_power: i8);
         unsafe fn gdadv_getaddress_callback(adv_id: u8, addr_type: u8, address: *const RawAddress);
     }
 }
@@ -1341,13 +1341,13 @@ gdadv_on_own_address_read -> GattAdvCallbacks::OnOwnAddressRead, u8, u8,
 pub enum GattAdvInbandCallbacks {
     /// Params: Advertiser Id, Status
     /// StatusCallback isn't implemented because we always want advertiser id.
-    IdStatusCallback(u8, u8),
+    AdvertiserStatusCallback(u8, u8),
 
     /// Params: Advertiser Id, Tx Power, Status
-    IdTxPowerStatusCallback(u8, i8, u8),
+    AdvertisingSetStartedCallback(u8, i8, u8),
 
     /// Params: Advertiser Id, Status, Tx Power
-    ParametersCallback(u8, u8, i8),
+    SetParametersCallback(u8, u8, i8),
 
     /// Params: Advertiser Id, Addr Type, Address
     GetAddressCallback(u8, u8, RawAddress),
@@ -1365,9 +1365,9 @@ impl Debug for GattAdvInbandCallbacksDispatcher {
 
 type GDAdvInbandCb = Arc<Mutex<GattAdvInbandCallbacksDispatcher>>;
 
-cb_variant!(GDAdvInbandCb, gdadv_idstatus_callback -> GattAdvInbandCallbacks::IdStatusCallback, u8, u8);
-cb_variant!(GDAdvInbandCb, gdadv_idtxpowerstatus_callback -> GattAdvInbandCallbacks::IdTxPowerStatusCallback, u8, i8, u8);
-cb_variant!(GDAdvInbandCb, gdadv_parameters_callback -> GattAdvInbandCallbacks::ParametersCallback, u8, u8, i8);
+cb_variant!(GDAdvInbandCb, gdadv_advertiserstatus_callback -> GattAdvInbandCallbacks::AdvertiserStatusCallback, u8, u8);
+cb_variant!(GDAdvInbandCb, gdadv_advertisingsetstarted_callback -> GattAdvInbandCallbacks::AdvertisingSetStartedCallback, u8, i8, u8);
+cb_variant!(GDAdvInbandCb, gdadv_setparameters_callback -> GattAdvInbandCallbacks::SetParametersCallback, u8, u8, i8);
 cb_variant!(GDAdvInbandCb, gdadv_getaddress_callback -> GattAdvInbandCallbacks::GetAddressCallback,
 u8, u8, *const RawAddress, {
     let _2 = unsafe { *_2 };
