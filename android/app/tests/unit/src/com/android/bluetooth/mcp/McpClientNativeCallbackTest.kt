@@ -218,13 +218,141 @@ class McpClientNativeCallbackTest {
         )
     }
 
+    @Test
+    fun onCurrentTrackSegmentsObjectIdChanged() {
+        val id = 1
+        val objectId = 0x1234567890abL
+        nativeCallback.onCurrentTrackSegmentsObjectIdChanged(deviceAddress, id, objectId)
+        verifyStackEvent(
+            type = McpStackEvent.EVENT_TYPE_CURRENT_TRACK_SEGMENTS_OBJECT_ID_CHANGED,
+            int1 = id,
+            long1 = objectId,
+        )
+    }
+
+    @Test
+    fun onCurrentTrackObjectIdChanged() {
+        val id = 1
+        val objectId = 0x1234567890acL
+        nativeCallback.onCurrentTrackObjectIdChanged(deviceAddress, id, objectId)
+        verifyStackEvent(
+            type = McpStackEvent.EVENT_TYPE_CURRENT_TRACK_OBJECT_ID_CHANGED,
+            int1 = id,
+            long1 = objectId,
+        )
+    }
+
+    @Test
+    fun onNextTrackObjectIdChanged() {
+        val id = 1
+        val objectId = 0x1234567890adL
+        nativeCallback.onNextTrackObjectIdChanged(deviceAddress, id, objectId)
+        verifyStackEvent(
+            type = McpStackEvent.EVENT_TYPE_NEXT_TRACK_OBJECT_ID_CHANGED,
+            int1 = id,
+            long1 = objectId,
+        )
+    }
+
+    @Test
+    fun onParentGroupObjectIdChanged() {
+        val id = 1
+        val objectId = 0x1234567890aeL
+        nativeCallback.onParentGroupObjectIdChanged(deviceAddress, id, objectId)
+        verifyStackEvent(
+            type = McpStackEvent.EVENT_TYPE_PARENT_GROUP_OBJECT_ID_CHANGED,
+            int1 = id,
+            long1 = objectId,
+        )
+    }
+
+    @Test
+    fun onCurrentGroupObjectIdChanged() {
+        val id = 1
+        val objectId = 0x1234567890afL
+        nativeCallback.onCurrentGroupObjectIdChanged(deviceAddress, id, objectId)
+        verifyStackEvent(
+            type = McpStackEvent.EVENT_TYPE_CURRENT_GROUP_OBJECT_ID_CHANGED,
+            int1 = id,
+            long1 = objectId,
+        )
+    }
+
+    @Test
+    fun onMediaPlayerIconObjectIdChanged() {
+        val id = 1
+        val objectId = 0x1234567890f0L
+        nativeCallback.onMediaPlayerIconObjectIdChanged(deviceAddress, id, objectId)
+        verifyStackEvent(
+            type = McpStackEvent.EVENT_TYPE_MEDIA_PLAYER_ICON_OBJECT_ID_CHANGED,
+            int1 = id,
+            long1 = objectId,
+        )
+    }
+
+    @Test
+    fun onObjectDiscoveryComplete() {
+        val id = 1
+        val status = 0
+        val flatMetadata = byteArrayOf(0x0a, 0x0b, 0x0c)
+        nativeCallback.onObjectDiscoveryComplete(deviceAddress, id, status, flatMetadata)
+        verifyStackEvent(
+            type = McpStackEvent.EVENT_TYPE_OBJECT_DISCOVERY_COMPLETE,
+            int1 = id,
+            int2 = status,
+            byteArray1 = flatMetadata,
+        )
+    }
+
+    @Test
+    fun onObjectReadResult() {
+        val id = 1
+        val objectId = 0x1234567890bcL
+        val status = 0
+        val data = byteArrayOf(0x05, 0x06, 0x07)
+        val name = "Test Object"
+        val typeUuidBytes = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+        val currentSize = 100
+        val properties = 3
+        nativeCallback.onObjectReadResult(
+            deviceAddress,
+            id,
+            status,
+            objectId,
+            name,
+            typeUuidBytes,
+            currentSize,
+            properties,
+            data,
+        )
+
+        val buffer = java.nio.ByteBuffer.wrap(typeUuidBytes)
+        val expectedUuid = java.util.UUID(buffer.long, buffer.long)
+
+        verifyStackEvent(
+            type = McpStackEvent.EVENT_TYPE_OBJECT_READ_RESULT,
+            int1 = id,
+            int2 = status,
+            int3 = currentSize,
+            int4 = properties,
+            long1 = objectId,
+            string1 = name,
+            byteArray1 = data,
+            uuid1 = expectedUuid,
+        )
+    }
+
     /** Consolidates verification of McpStackEvents. */
     private fun verifyStackEvent(
         type: Int,
         int1: Int = 0,
         int2: Int = 0,
         int3: Int = 0,
+        int4: Int = 0,
+        long1: Long = 0L,
+        byteArray1: ByteArray? = null,
         string1: String? = null,
+        uuid1: java.util.UUID? = null,
     ) {
         val captor = argumentCaptor<McpStackEvent>()
         verify(service).messageFromNative(captor.capture())
@@ -235,6 +363,10 @@ class McpClientNativeCallbackTest {
         assertThat(event.valueInt1).isEqualTo(int1)
         assertThat(event.valueInt2).isEqualTo(int2)
         assertThat(event.valueInt3).isEqualTo(int3)
+        assertThat(event.valueInt4).isEqualTo(int4)
+        assertThat(event.valueLong1).isEqualTo(long1)
+        assertThat(event.valueByteArray1).isEqualTo(byteArray1)
         assertThat(event.valueString1).isEqualTo(string1)
+        assertThat(event.valueUuid1).isEqualTo(uuid1)
     }
 }

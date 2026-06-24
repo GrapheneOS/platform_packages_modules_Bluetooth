@@ -55,8 +55,12 @@ public:
   virtual void SetPlaybackSpeed(const RawAddress& address, int service_id, int8_t speed) = 0;
 
   // Playing Order Characteristic command
-  virtual void SetPlayingOrder(const RawAddress& address, int media_controller_id,
+  virtual void SetPlayingOrder(const RawAddress& address, int service_id,
                                PlayingOrder playing_order) = 0;
+
+  // OTS / Object transfer methods
+  virtual void DiscoverAllObjectsMetadata(const RawAddress& address, int service_id) = 0;
+  virtual void ReadObject(const RawAddress& address, int service_id, uint64_t object_id) = 0;
 
   virtual ~McpClient() = default;
 };

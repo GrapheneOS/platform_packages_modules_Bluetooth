@@ -76,6 +76,25 @@ public:
   MOCK_METHOD(void, OnOpcodesSupportedChanged, (const RawAddress&, int, uint32_t), (override));
   MOCK_METHOD(void, OnPlayingOrdersSupportedChanged, (const RawAddress&, int, uint16_t),
               (override));
+  MOCK_METHOD(void, OnCurrentTrackSegmentsObjectIdChanged,
+              (const RawAddress&, int, uint64_t), (override));
+  MOCK_METHOD(void, OnCurrentTrackObjectIdChanged,
+              (const RawAddress&, int, uint64_t), (override));
+  MOCK_METHOD(void, OnNextTrackObjectIdChanged,
+              (const RawAddress&, int, uint64_t), (override));
+  MOCK_METHOD(void, OnParentGroupObjectIdChanged,
+              (const RawAddress&, int, uint64_t), (override));
+  MOCK_METHOD(void, OnCurrentGroupObjectIdChanged,
+              (const RawAddress&, int, uint64_t), (override));
+  MOCK_METHOD(void, OnMediaPlayerIconObjectIdChanged,
+              (const RawAddress&, int, uint64_t), (override));
+  MOCK_METHOD(void, OnObjectDiscoveryComplete,
+              (const RawAddress&, int, OtsTransferStatus, const std::vector<uint8_t>&), (override));
+  MOCK_METHOD(void, OnObjectReadResult,
+              (const RawAddress&, int, OtsTransferStatus, uint64_t,
+               const std::string&, const bluetooth::Uuid&, uint32_t, uint32_t,
+               const std::vector<uint8_t>&),
+              (override));
   // clang-format on
 };
 
@@ -149,6 +168,14 @@ public:
                 RegisterForNotifications(_, address, kOpcodesSupportedHandle));
     EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, address, kPlaybackSpeedHandle));
     EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, address, kSeekingSpeedHandle));
+    EXPECT_CALL(gatt_client_interface_,
+                RegisterForNotifications(_, address, kCurrentTrackObjIdHandle));
+    EXPECT_CALL(gatt_client_interface_,
+                RegisterForNotifications(_, address, kNextTrackObjIdHandle));
+    EXPECT_CALL(gatt_client_interface_,
+                RegisterForNotifications(_, address, kParentGroupObjIdHandle));
+    EXPECT_CALL(gatt_client_interface_,
+                RegisterForNotifications(_, address, kCurrentGroupObjIdHandle));
 
     if (expect_cccd_writes) {
       // Verify CCCD descriptor configuration writes (all use Notifications as mandated by spec)
@@ -172,6 +199,14 @@ public:
       EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kPlaybackSpeedHandle + 1,
                                                     notification_value, GATT_WRITE, _, _));
       EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kSeekingSpeedHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kCurrentTrackObjIdHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kNextTrackObjIdHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kParentGroupObjIdHandle + 1,
+                                                    notification_value, GATT_WRITE, _, _));
+      EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, kCurrentGroupObjIdHandle + 1,
                                                     notification_value, GATT_WRITE, _, _));
     } else {
       EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(conn_id, _, _, _, _, _)).Times(0);
@@ -271,6 +306,22 @@ public:
     AddCharacteristicToBuilder(builder, kSeekingSpeedHandle, kSeekingSpeedUuid,
                                GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
                                missing_handles);
+    AddCharacteristicToBuilder(builder, kSegmentObjIdHandle, kSegmentObjIdUuid,
+                               GATT_CHAR_PROP_BIT_READ, missing_handles);
+    AddCharacteristicToBuilder(builder, kCurrentTrackObjIdHandle, kCurrentTrackObjIdUuid,
+                               GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
+                               missing_handles);
+    AddCharacteristicToBuilder(builder, kNextTrackObjIdHandle, kNextTrackObjIdUuid,
+                               GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
+                               missing_handles);
+    AddCharacteristicToBuilder(builder, kParentGroupObjIdHandle, kParentGroupObjIdUuid,
+                               GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
+                               missing_handles);
+    AddCharacteristicToBuilder(builder, kCurrentGroupObjIdHandle, kCurrentGroupObjIdUuid,
+                               GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY,
+                               missing_handles);
+    AddCharacteristicToBuilder(builder, kMediaPlayerIconObjIdHandle, kMediaPlayerIconObjIdUuid,
+                               GATT_CHAR_PROP_BIT_READ, missing_handles);
 
     return builder.Build().Services();
   }
@@ -294,6 +345,12 @@ protected:
   const uint16_t kPlayingOrderHandle = 0x0026;
   const uint16_t kPlaybackSpeedHandle = 0x0028;
   const uint16_t kSeekingSpeedHandle = 0x002A;
+  const uint16_t kSegmentObjIdHandle = 0x002C;
+  const uint16_t kCurrentTrackObjIdHandle = 0x002E;
+  const uint16_t kNextTrackObjIdHandle = 0x0030;
+  const uint16_t kParentGroupObjIdHandle = 0x0032;
+  const uint16_t kCurrentGroupObjIdHandle = 0x0034;
+  const uint16_t kMediaPlayerIconObjIdHandle = 0x0036;
   const uint16_t kGmcsServiceEndHandle = 0x0040;
 
   const uint16_t kOtsServiceStartHandle = 0x0050;
@@ -472,6 +529,14 @@ TEST_F(McpClientTest, optional_characteristics_missing_success) {
               RegisterForNotifications(_, kTestAddress, kTrackPositionHandle));
   EXPECT_CALL(gatt_client_interface_,
               RegisterForNotifications(_, kTestAddress, kPlayingOrderHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kCurrentTrackObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kNextTrackObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kParentGroupObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kCurrentGroupObjIdHandle));
 
   // Verify CCCD writes for present characteristics
   std::vector<uint8_t> notification_value = {0x01, 0x00};
@@ -488,6 +553,14 @@ TEST_F(McpClientTest, optional_characteristics_missing_success) {
   EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kTrackPositionHandle + 1,
                                                 notification_value, GATT_WRITE, _, _));
   EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kPlayingOrderHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kCurrentTrackObjIdHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kNextTrackObjIdHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kParentGroupObjIdHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kCurrentGroupObjIdHandle + 1,
                                                 notification_value, GATT_WRITE, _, _));
 
   // Verify that writes to missing optional and non-notifying characteristics are never attempted
@@ -719,6 +792,14 @@ TEST_F(McpClientTest, connect_cached_services_before_encryption) {
               RegisterForNotifications(_, kTestAddress, kPlaybackSpeedHandle));
   EXPECT_CALL(gatt_client_interface_,
               RegisterForNotifications(_, kTestAddress, kSeekingSpeedHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kCurrentTrackObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kNextTrackObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kParentGroupObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kCurrentGroupObjIdHandle));
 
   // Verify CCCD descriptor configuration writes occur strictly post-encryption
   std::vector<uint8_t> notification_value = {0x01, 0x00};
@@ -741,6 +822,14 @@ TEST_F(McpClientTest, connect_cached_services_before_encryption) {
   EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kPlaybackSpeedHandle + 1,
                                                 notification_value, GATT_WRITE, _, _));
   EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kSeekingSpeedHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kCurrentTrackObjIdHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kNextTrackObjIdHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kParentGroupObjIdHandle + 1,
+                                                notification_value, GATT_WRITE, _, _));
+  EXPECT_CALL(gatt_queue_mock_, WriteDescriptor(kTestConnId, kCurrentGroupObjIdHandle + 1,
                                                 notification_value, GATT_WRITE, _, _));
 
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaPlayerNameHandle, _, _));
@@ -923,6 +1012,14 @@ TEST_F(McpClientTest, ots_integration_test) {
               RegisterForNotifications(_, kTestAddress, kPlaybackSpeedHandle));
   EXPECT_CALL(gatt_client_interface_,
               RegisterForNotifications(_, kTestAddress, kSeekingSpeedHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kCurrentTrackObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kNextTrackObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kParentGroupObjIdHandle));
+  EXPECT_CALL(gatt_client_interface_,
+              RegisterForNotifications(_, kTestAddress, kCurrentGroupObjIdHandle));
 
   // OTS notifications
   EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, kTestAddress, kOtsOacpHandle));
@@ -957,6 +1054,13 @@ TEST_F(McpClientTest, ots_integration_test) {
   // Now verify callback routing:
   // Trigger read callback on OTS features handle and verify it routes without crash
   ASSERT_TRUE(features_read_cb != nullptr);
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaPlayerIconObjIdHandle, _, _));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kSegmentObjIdHandle, _, _));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kCurrentTrackObjIdHandle, _, _));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kNextTrackObjIdHandle, _, _));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kParentGroupObjIdHandle, _, _));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kCurrentGroupObjIdHandle, _, _));
+
   uint8_t features_val[] = {0x1F, 0x00, 0x00, 0x00, 0x7F, 0x00, 0x00, 0x00};
   features_read_cb(kTestConnId, GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
                    features_val, features_read_data);
@@ -966,4 +1070,489 @@ TEST_F(McpClientTest, ots_integration_test) {
   EXPECT_CALL(gatt_client_interface_, SendIndConfirm(kTestConnId, _));
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kOtsOacpHandle, sizeof(indication_val),
                              indication_val, false, 0, false);
+}
+
+TEST_F(McpClientTest, object_id_notifications) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
+          .WillOnce(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+  mcp_client_->Connect(kTestAddress);
+  SimulateGattConnect(kTestAddress, kTestConnId);
+  SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
+
+  // Object ID is 48-bit (6 bytes). Let's use 0x123456789abc
+  uint64_t expected_obj_id = 0x123456789abcULL;
+  std::vector<uint8_t> value = {0xbc, 0x9a, 0x78, 0x56, 0x34, 0x12};  // Little endian 48-bit
+
+  EXPECT_CALL(*mock_callbacks_, OnCurrentTrackObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCurrentTrackObjIdHandle, value.size(),
+                             value.data(), true, 0, false);
+
+  EXPECT_CALL(*mock_callbacks_, OnNextTrackObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kNextTrackObjIdHandle, value.size(),
+                             value.data(), true, 0, false);
+
+  EXPECT_CALL(*mock_callbacks_, OnParentGroupObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kParentGroupObjIdHandle, value.size(),
+                             value.data(), true, 0, false);
+
+  EXPECT_CALL(*mock_callbacks_, OnCurrentGroupObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCurrentGroupObjIdHandle, value.size(),
+                             value.data(), true, 0, false);
+
+  // Invalid notification length (less than 6 bytes) should be ignored
+  std::vector<uint8_t> invalid_value = {0xbc, 0x9a, 0x78, 0x56, 0x34};
+  EXPECT_CALL(*mock_callbacks_, OnCurrentTrackObjectIdChanged(_, _, _)).Times(0);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCurrentTrackObjIdHandle,
+                             invalid_value.size(), invalid_value.data(), true, 0, false);
+}
+
+TEST_F(McpClientTest, object_id_characteristic_reads) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
+          .WillOnce(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+  mcp_client_->Connect(kTestAddress);
+  SimulateGattConnect(kTestAddress, kTestConnId);
+
+  // We want to capture the read callbacks for the object ID characteristics during discovery
+  GATT_READ_OP_CB current_track_read_cb = nullptr;
+  void* current_track_read_data = nullptr;
+  GATT_READ_OP_CB next_track_read_cb = nullptr;
+  void* next_track_read_data = nullptr;
+  GATT_READ_OP_CB parent_group_read_cb = nullptr;
+  void* parent_group_read_data = nullptr;
+  GATT_READ_OP_CB current_group_read_cb = nullptr;
+  void* current_group_read_data = nullptr;
+  GATT_READ_OP_CB segment_read_cb = nullptr;
+  void* segment_read_data = nullptr;
+
+  // Mock all other expected reads to avoid expectations warning/errors
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, _, _, _)).Times(AnyNumber());
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kCurrentTrackObjIdHandle, _, _))
+          .WillOnce(
+                  DoAll(SaveArg<2>(&current_track_read_cb), SaveArg<3>(&current_track_read_data)));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kNextTrackObjIdHandle, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&next_track_read_cb), SaveArg<3>(&next_track_read_data)));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kParentGroupObjIdHandle, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&parent_group_read_cb), SaveArg<3>(&parent_group_read_data)));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kCurrentGroupObjIdHandle, _, _))
+          .WillOnce(
+                  DoAll(SaveArg<2>(&current_group_read_cb), SaveArg<3>(&current_group_read_data)));
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kSegmentObjIdHandle, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&segment_read_cb), SaveArg<3>(&segment_read_data)));
+
+  EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, _, _)).Times(AnyNumber());
+
+  GATT_READ_OP_CB features_read_cb = nullptr;
+  void* features_read_data = nullptr;
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+
+  fake_services_ = BuildServices({}, true);
+  EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
+  EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
+
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
+
+  ASSERT_NE(features_read_cb, nullptr);
+  uint8_t features_val[] = {0x1F, 0x00, 0x00, 0x00, 0x7F, 0x00, 0x00, 0x00};
+  features_read_cb(kTestConnId, GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
+                   features_val, features_read_data);
+
+  // Trigger read callbacks and verify the routed events
+  uint64_t expected_obj_id = 0xabcdef123456ULL;
+  std::vector<uint8_t> value = {0x56, 0x34, 0x12, 0xef, 0xcd, 0xab};  // Little endian
+
+  ASSERT_NE(current_track_read_cb, nullptr);
+  EXPECT_CALL(*mock_callbacks_, OnCurrentTrackObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  current_track_read_cb(kTestConnId, GATT_SUCCESS, kCurrentTrackObjIdHandle, value.size(),
+                        value.data(), current_track_read_data);
+
+  ASSERT_NE(next_track_read_cb, nullptr);
+  EXPECT_CALL(*mock_callbacks_, OnNextTrackObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  next_track_read_cb(kTestConnId, GATT_SUCCESS, kNextTrackObjIdHandle, value.size(), value.data(),
+                     next_track_read_data);
+
+  ASSERT_NE(parent_group_read_cb, nullptr);
+  EXPECT_CALL(*mock_callbacks_, OnParentGroupObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  parent_group_read_cb(kTestConnId, GATT_SUCCESS, kParentGroupObjIdHandle, value.size(),
+                       value.data(), parent_group_read_data);
+
+  ASSERT_NE(current_group_read_cb, nullptr);
+  EXPECT_CALL(*mock_callbacks_, OnCurrentGroupObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  current_group_read_cb(kTestConnId, GATT_SUCCESS, kCurrentGroupObjIdHandle, value.size(),
+                        value.data(), current_group_read_data);
+
+  ASSERT_NE(segment_read_cb, nullptr);
+  EXPECT_CALL(*mock_callbacks_,
+              OnCurrentTrackSegmentsObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  segment_read_cb(kTestConnId, GATT_SUCCESS, kSegmentObjIdHandle, value.size(), value.data(),
+                  segment_read_data);
+}
+
+TEST_F(McpClientTest, media_player_icon_object_id) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
+          .WillOnce(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+  mcp_client_->Connect(kTestAddress);
+  SimulateGattConnect(kTestAddress, kTestConnId);
+  EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, _, _)).Times(AnyNumber());
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, _, _, _)).Times(AnyNumber());
+
+  GATT_READ_OP_CB features_read_cb = nullptr;
+  void* features_read_data = nullptr;
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+
+  GATT_READ_OP_CB icon_read_cb = nullptr;
+  void* icon_read_data = nullptr;
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaPlayerIconObjIdHandle, _, _))
+          .WillRepeatedly(DoAll(SaveArg<2>(&icon_read_cb), SaveArg<3>(&icon_read_data)));
+
+  fake_services_ = BuildServices({}, true);
+  EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
+  EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
+
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
+
+  ASSERT_NE(features_read_cb, nullptr);
+  uint8_t features_val[] = {0x1F, 0x00, 0x00, 0x00, 0x7F, 0x00, 0x00, 0x00};
+  features_read_cb(kTestConnId, GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
+                   features_val, features_read_data);
+
+  // 1. Verify that when a MediaPlayerName notification occurs, we trigger a read on
+  // media_player_icon_obj_id_handle
+  EXPECT_CALL(*mock_callbacks_, OnMediaPlayerNameChanged(kTestAddress, 0, "Test Player"));
+
+  std::string name_str = "Test Player";
+  std::vector<uint8_t> name_val(name_str.begin(), name_str.end());
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMediaPlayerNameHandle, name_val.size(),
+                             name_val.data(), true, 0, false);
+
+  // Verify that the read callback was successfully captured
+  ASSERT_NE(icon_read_cb, nullptr);
+
+  // 2. Verify that when the Icon Object ID read completes, the OnMediaPlayerIconObjectIdChanged
+  // callback is invoked
+  uint64_t expected_obj_id = 0x112233445566ULL;
+  std::vector<uint8_t> obj_id_val = {0x66, 0x55, 0x44, 0x33, 0x22, 0x11};  // Little endian 48-bit
+
+  EXPECT_CALL(*mock_callbacks_, OnMediaPlayerIconObjectIdChanged(kTestAddress, 0, expected_obj_id));
+  icon_read_cb(kTestConnId, GATT_SUCCESS, kMediaPlayerIconObjIdHandle, obj_id_val.size(),
+               obj_id_val.data(), icon_read_data);
+
+  // 3. Verify that an invalid Object ID length (less than 6 bytes) is ignored and doesn't invoke
+  // the callback
+  EXPECT_CALL(*mock_callbacks_, OnMediaPlayerIconObjectIdChanged(_, _, _)).Times(0);
+  std::vector<uint8_t> invalid_obj_id_val = {0x66, 0x55, 0x44, 0x33, 0x22};
+  icon_read_cb(kTestConnId, GATT_SUCCESS, kMediaPlayerIconObjIdHandle, invalid_obj_id_val.size(),
+               invalid_obj_id_val.data(), icon_read_data);
+}
+
+TEST_F(McpClientTest, read_object_size_limit_validation) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
+          .WillOnce(Return(true));
+  mcp_client_->Connect(kTestAddress);
+
+  EXPECT_CALL(*mock_callbacks_, OnConnectionState(kTestAddress, ConnectionState::CONNECTED));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+  EXPECT_CALL(gatt_client_interface_, ServiceSearchRequest(kTestConnId));
+  SimulateGattConnect(kTestAddress, kTestConnId);
+
+  // Build service list with included OTS
+  fake_services_ = BuildServices({}, true);
+  EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
+
+  // Allow other initialization calls
+  EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, kTestAddress, _))
+          .Times(AnyNumber());
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, _, _, _)).Times(AnyNumber());
+  EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
+
+  // Expect reads on OTS initial features
+  GATT_READ_OP_CB features_read_cb = nullptr;
+  void* features_read_data = nullptr;
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+
+  // Trigger discovery search complete
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
+
+  // Trigger read callback on OTS features handle so features_loaded_ becomes true
+  ASSERT_TRUE(features_read_cb != nullptr);
+  uint8_t features_val[] = {0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
+  features_read_cb(kTestConnId, GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
+                   features_val, features_read_data);
+
+  // Trigger public ReadObject call
+  uint64_t object_id = 0x123456789abcULL;
+  mcp_client_->ReadObject(kTestAddress, 0, object_id);
+
+  // Simulate OLCP Goto indication success
+  uint8_t goto_success_ind[] = {otp::kOlcpOpcodeResponseCode, otp::kOlcpOpcodeGoto,
+                                static_cast<uint8_t>(otp::OlcpResultCode::SUCCESS)};
+
+  // Expect reads for characteristics: name, type, size, id, properties
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectNameHandle, _, _))
+          .WillOnce(Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb,
+                              void* cb_data) {
+            std::string name = "LargeIcon";
+            cb(conn_id, GATT_SUCCESS, handle, name.length(), (uint8_t*)name.data(), cb_data);
+          }));
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectTypeHandle, _, _))
+          .WillOnce(
+                  Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb, void* cb_data) {
+                    uint8_t type16_val[] = {0x00, 0x2A};
+                    cb(conn_id, GATT_SUCCESS, handle, sizeof(type16_val), type16_val, cb_data);
+                  }));
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectSizeHandle, _, _))
+          .WillOnce(
+                  Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb, void* cb_data) {
+                    // Size: current_size = 15 MB (0x00F00000), allocated_size = 15 MB (0x00F00000)
+                    uint8_t size_val[] = {0x00, 0x00, 0xF0, 0x00, 0x00, 0x00, 0xF0, 0x00};
+                    cb(conn_id, GATT_SUCCESS, handle, sizeof(size_val), size_val, cb_data);
+                  }));
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectIdHandle, _, _))
+          .WillOnce(
+                  Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb, void* cb_data) {
+                    uint8_t id_val[] = {0xbc, 0x9a, 0x78, 0x56, 0x34, 0x12};
+                    cb(conn_id, GATT_SUCCESS, handle, sizeof(id_val), id_val, cb_data);
+                  }));
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectPropertiesHandle, _, _))
+          .WillOnce(Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb,
+                              void* cb_data) {
+            uint8_t properties_val[] = {0x04, 0x00, 0x00, 0x00};  // read support
+            cb(conn_id, GATT_SUCCESS, handle, sizeof(properties_val), properties_val, cb_data);
+          }));
+
+  // Expect OnObjectReadResult to be called with READ_FAILED due to exceeding size limit!
+  EXPECT_CALL(*mock_callbacks_, OnObjectReadResult(kTestAddress, 0, OtsTransferStatus::READ_FAILED,
+                                                   object_id, "LargeIcon", _, 0x00F00000u, _, _));
+
+  // Trigger selection complete
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kOtsOlcpHandle, sizeof(goto_success_ind),
+                             goto_success_ind, false, 0, false);
+}
+
+TEST_F(McpClientTest, discover_objects_limit_validation) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
+          .WillOnce(Return(true));
+  mcp_client_->Connect(kTestAddress);
+
+  EXPECT_CALL(*mock_callbacks_, OnConnectionState(kTestAddress, ConnectionState::CONNECTED));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+  EXPECT_CALL(gatt_client_interface_, ServiceSearchRequest(kTestConnId));
+  SimulateGattConnect(kTestAddress, kTestConnId);
+
+  // Build service list with included OTS
+  fake_services_ = BuildServices({}, true);
+  EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
+
+  // Allow other initialization calls
+  EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, kTestAddress, _))
+          .Times(AnyNumber());
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, _, _, _)).Times(AnyNumber());
+  EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
+
+  // Expect reads on OTS initial features
+  GATT_READ_OP_CB features_read_cb = nullptr;
+  void* features_read_data = nullptr;
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+
+  // Trigger discovery search complete
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
+
+  // Trigger read callback on OTS features handle so features_loaded_ becomes true
+  ASSERT_TRUE(features_read_cb != nullptr);
+  uint8_t features_val[] = {0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
+  features_read_cb(kTestConnId, GATT_SUCCESS, kOtsFeaturesHandle, sizeof(features_val),
+                   features_val, features_read_data);
+
+  // Mock metadata reads to return success immediately
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectNameHandle, _, _))
+          .WillRepeatedly(Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb,
+                                    void* cb_data) {
+            std::string name = "Obj";
+            cb(conn_id, GATT_SUCCESS, handle, name.length(), (uint8_t*)name.data(), cb_data);
+          }));
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectTypeHandle, _, _))
+          .WillRepeatedly(
+                  Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb, void* cb_data) {
+                    uint8_t type16_val[] = {0x00, 0x2A};
+                    cb(conn_id, GATT_SUCCESS, handle, sizeof(type16_val), type16_val, cb_data);
+                  }));
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectSizeHandle, _, _))
+          .WillRepeatedly(
+                  Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb, void* cb_data) {
+                    uint8_t size_val[] = {0x64, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00};
+                    cb(conn_id, GATT_SUCCESS, handle, sizeof(size_val), size_val, cb_data);
+                  }));
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectIdHandle, _, _))
+          .WillRepeatedly(
+                  Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb, void* cb_data) {
+                    uint8_t id_val[] = {0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
+                    cb(conn_id, GATT_SUCCESS, handle, sizeof(id_val), id_val, cb_data);
+                  }));
+
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsObjectPropertiesHandle, _, _))
+          .WillRepeatedly(Invoke([](uint16_t conn_id, uint16_t handle, GATT_READ_OP_CB cb,
+                                    void* cb_data) {
+            uint8_t properties_val[] = {0x04, 0x00, 0x00, 0x00};
+            cb(conn_id, GATT_SUCCESS, handle, sizeof(properties_val), properties_val, cb_data);
+          }));
+
+  // Capture OLCP next writes and confirm them
+  int object_count = 0;
+  EXPECT_CALL(gatt_queue_mock_,
+              WriteCharacteristic(kTestConnId, kOtsOlcpHandle, _, GATT_WRITE, _, _))
+          .WillRepeatedly(Invoke([&object_count](uint16_t conn_id, uint16_t handle,
+                                                 std::vector<uint8_t> value, tGATT_WRITE_TYPE,
+                                                 GATT_WRITE_OP_CB cb, void* cb_data) {
+            if (cb) {
+              cb(conn_id, GATT_SUCCESS, handle, value.size(), value.data(), cb_data);
+            }
+            object_count++;
+          }));
+
+  // Expect OnObjectDiscoveryComplete to be called with READ_FAILED when limit is exceeded
+  EXPECT_CALL(*mock_callbacks_,
+              OnObjectDiscoveryComplete(kTestAddress, 0, OtsTransferStatus::READ_FAILED, _));
+
+  // Start Discovery (first OLCP write: First opcode)
+  EXPECT_CALL(gatt_queue_mock_, WriteCharacteristic(kTestConnId, kOtsFilterHandle, _, _, _, _))
+          .Times(AnyNumber());
+
+  mcp_client_->DiscoverAllObjectsMetadata(kTestAddress, 0);
+
+  // Trigger OLCP notifications sequentially in a loop to avoid stack recursion
+  for (int i = 0; i <= 1000; ++i) {
+    uint8_t op_code = (i == 0) ? otp::kOlcpOpcodeFirst : otp::kOlcpOpcodeNext;
+    uint8_t success_ind[] = {otp::kOlcpOpcodeResponseCode, op_code,
+                             static_cast<uint8_t>(otp::OlcpResultCode::SUCCESS)};
+    gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kOtsOlcpHandle, sizeof(success_ind),
+                               success_ind, false, 0, false);
+  }
+
+  // Verify that we stopped loop exactly when limit (1000) was reached
+  EXPECT_EQ(object_count, 1001);
+}
+
+TEST_F(McpClientTest, ots_shared_client_test) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
+          .WillOnce(Return(true));
+  mcp_client_->Connect(kTestAddress);
+
+  EXPECT_CALL(*mock_callbacks_, OnConnectionState(kTestAddress, ConnectionState::CONNECTED));
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(kTestAddress, BT_TRANSPORT_LE))
+          .WillRepeatedly(Return(true));
+  EXPECT_CALL(gatt_client_interface_, ServiceSearchRequest(kTestConnId));
+  SimulateGattConnect(kTestAddress, kTestConnId);
+
+  // Build database with GMCS (Service 0) and MCS (Service 1) both including the same OTS service
+  gatt::DatabaseBuilder builder;
+  builder.AddService(kGmcsServiceStartHandle, kGmcsServiceEndHandle,
+                     kGenericMediaControlServiceUuid, true);
+  builder.AddIncludedService(kIncludedServiceHandle, otp::kObjectTransferServiceUuid,
+                             kOtsServiceStartHandle, kOtsServiceEndHandle);
+  AddCharacteristicToBuilder(builder, kMediaPlayerNameHandle, kMediaPlayerNameUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, kMediaStateHandle, kMediaStateUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, kMcpHandle, kMediaControlPointUuid,
+                             GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, kOpcodesSupportedHandle,
+                             kMediaControlPointOpcodesSupportedUuid, GATT_CHAR_PROP_BIT_READ, {});
+  AddCharacteristicToBuilder(builder, kTrackChangedHandle, kTrackChangedUuid,
+                             GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, kTrackTitleHandle, kTrackTitleUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, kTrackDurationHandle, kTrackDurationUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(
+          builder, kTrackPositionHandle, kTrackPositionUuid,
+          GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, kContentControlIdHandle, kContentControlIdUuid,
+                             GATT_CHAR_PROP_BIT_READ, {});
+  AddCharacteristicToBuilder(builder, kPlayingOrdersSupportedHandle, kPlayingOrderSupportedUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(
+          builder, kPlayingOrderHandle, kPlayingOrderUuid,
+          GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(
+          builder, kPlaybackSpeedHandle, kPlaybackSpeedUuid,
+          GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, kSeekingSpeedHandle, kSeekingSpeedUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+
+  // Add MCS service (Service 1) with start handle 0x0100 to 0x0160
+  builder.AddService(0x0100, 0x0160, kMediaControlServiceUuid, true);
+  builder.AddIncludedService(kIncludedServiceHandle, otp::kObjectTransferServiceUuid,
+                             kOtsServiceStartHandle, kOtsServiceEndHandle);
+  AddCharacteristicToBuilder(builder, 0x0105, kMediaPlayerNameUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, 0x0108, kMediaStateUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, 0x010A, kMediaControlPointUuid,
+                             GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, 0x010D, kMediaControlPointOpcodesSupportedUuid,
+                             GATT_CHAR_PROP_BIT_READ, {});
+  AddCharacteristicToBuilder(builder, 0x010E, kTrackChangedUuid, GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, 0x0111, kTrackTitleUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, 0x0114, kTrackDurationUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(
+          builder, 0x0117, kTrackPositionUuid,
+          GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, 0x011A, kContentControlIdUuid, GATT_CHAR_PROP_BIT_READ, {});
+  AddCharacteristicToBuilder(builder, 0x011D, kPlayingOrderSupportedUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(
+          builder, 0x0120, kPlayingOrderUuid,
+          GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(
+          builder, 0x0123, kPlaybackSpeedUuid,
+          GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY, {});
+  AddCharacteristicToBuilder(builder, 0x0126, kSeekingSpeedUuid,
+                             GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY, {});
+
+  // Add the shared OTS service at kOtsServiceStartHandle
+  builder.AddService(kOtsServiceStartHandle, kOtsServiceEndHandle, otp::kObjectTransferServiceUuid,
+                     false);
+  builder.AddCharacteristic(kOtsFeaturesHandle, kOtsFeaturesHandle, otp::kOtsFeatureUuid,
+                            GATT_CHAR_PROP_BIT_READ);
+  builder.AddCharacteristic(kOtsOacpHandle, kOtsOacpHandle, otp::kObjectActionControlPointUuid,
+                            GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_INDICATE);
+  builder.AddCharacteristic(kOtsOlcpHandle, kOtsOlcpHandle, otp::kObjectListControlPointUuid,
+                            GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_INDICATE);
+  builder.AddCharacteristic(kOtsObjectChangedHandle, kOtsObjectChangedHandle,
+                            otp::kObjectChangedUuid, GATT_CHAR_PROP_BIT_NOTIFY);
+
+  fake_services_ = builder.Build().Services();
+  EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
+
+  EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, kTestAddress, _))
+          .Times(AnyNumber());
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, _, _, _)).Times(AnyNumber());
+  EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
+
+  // Verify that kOtsFeaturesHandle is read EXACTLY ONCE (not twice, proving OtpClient is shared and
+  // deduplicated!)
+  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _)).Times(1);
+
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 }

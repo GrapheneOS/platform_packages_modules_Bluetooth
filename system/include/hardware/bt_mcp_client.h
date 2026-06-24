@@ -17,6 +17,7 @@
 #pragma once
 
 #include <bluetooth/types/address.h>
+#include <bluetooth/types/uuid.h>
 #include <hardware/bluetooth.h>
 
 namespace bluetooth {
@@ -51,6 +52,13 @@ enum class MediaControlResultCode : uint8_t {
   COMMAND_CANNOT_BE_COMPLETED = 0x04,
 };
 
+enum class OtsTransferStatus : uint8_t {
+  SUCCESS = 0x00,
+  UNSUPPORTED_FEATURES = 0x01,
+  BUSY = 0x02,
+  READ_FAILED = 0x03,
+};
+
 class McpClientCallbacks {
 public:
   virtual ~McpClientCallbacks() = default;
@@ -79,6 +87,27 @@ public:
                                     uint8_t opcode, MediaControlResultCode result) = 0;
   virtual void OnOpcodesSupportedChanged(const RawAddress& address, int media_controller_id,
                                          uint32_t opcodes) = 0;
+  virtual void OnCurrentTrackSegmentsObjectIdChanged(const RawAddress& address,
+                                                     int media_controller_id,
+                                                     uint64_t object_id) = 0;
+  virtual void OnCurrentTrackObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                             uint64_t object_id) = 0;
+  virtual void OnNextTrackObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                          uint64_t object_id) = 0;
+  virtual void OnParentGroupObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                            uint64_t object_id) = 0;
+  virtual void OnCurrentGroupObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                             uint64_t object_id) = 0;
+  virtual void OnMediaPlayerIconObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                                uint64_t object_id) = 0;
+  virtual void OnObjectDiscoveryComplete(const RawAddress& address, int media_controller_id,
+                                         OtsTransferStatus status,
+                                         const std::vector<uint8_t>& flat_metadata) = 0;
+  virtual void OnObjectReadResult(const RawAddress& address, int media_controller_id,
+                                  OtsTransferStatus status, uint64_t object_id,
+                                  const std::string& name, const bluetooth::Uuid& type,
+                                  uint32_t current_size, uint32_t properties,
+                                  const std::vector<uint8_t>& data) = 0;
 };
 
 class McpClientInterface {
@@ -103,6 +132,9 @@ public:
                                 int8_t speed) = 0;
   virtual void SetPlayingOrder(const RawAddress& address, int media_controller_id,
                                PlayingOrder playing_order) = 0;
+  virtual void DiscoverAllObjectsMetadata(const RawAddress& address, int media_controller_id) = 0;
+  virtual void ReadObject(const RawAddress& address, int media_controller_id,
+                          uint64_t object_id) = 0;
 };
 
 }  // namespace mcp
@@ -119,4 +151,7 @@ struct formatter<bluetooth::mcp::PlayingOrder> : enum_formatter<bluetooth::mcp::
 template <>
 struct formatter<bluetooth::mcp::MediaControlResultCode>
     : enum_formatter<bluetooth::mcp::MediaControlResultCode> {};
+template <>
+struct formatter<bluetooth::mcp::OtsTransferStatus>
+    : enum_formatter<bluetooth::mcp::OtsTransferStatus> {};
 }  // namespace std

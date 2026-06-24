@@ -35,6 +35,7 @@ using bluetooth::mcp::McpClientCallbacks;
 using bluetooth::mcp::McpClientInterface;
 using bluetooth::mcp::MediaControlResultCode;
 using bluetooth::mcp::MediaState;
+using bluetooth::mcp::OtsTransferStatus;
 using bluetooth::mcp::PlayingOrder;
 
 namespace {
@@ -121,6 +122,16 @@ public:
                                media_controller_id, playing_order));
   }
 
+  void DiscoverAllObjectsMetadata(const RawAddress& address, int media_controller_id) override {
+    do_in_main_thread(BindOnce(&McpClient::DiscoverAllObjectsMetadata, Unretained(McpClient::Get()),
+                               address, media_controller_id));
+  }
+
+  void ReadObject(const RawAddress& address, int media_controller_id, uint64_t object_id) override {
+    do_in_main_thread(BindOnce(&McpClient::ReadObject, Unretained(McpClient::Get()), address,
+                               media_controller_id, object_id));
+  }
+
   // Callbacks
   void OnConnectionState(const RawAddress& address, ConnectionState state) override {
     do_in_jni_thread(BindOnce(&McpClientCallbacks::OnConnectionState, Unretained(callbacks_),
@@ -201,6 +212,59 @@ public:
                                  uint32_t opcodes) override {
     do_in_jni_thread(BindOnce(&McpClientCallbacks::OnOpcodesSupportedChanged,
                               Unretained(callbacks_), address, media_controller_id, opcodes));
+  }
+
+  void OnCurrentTrackSegmentsObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                             uint64_t object_id) override {
+    do_in_jni_thread(BindOnce(&McpClientCallbacks::OnCurrentTrackSegmentsObjectIdChanged,
+                              Unretained(callbacks_), address, media_controller_id, object_id));
+  }
+
+  void OnCurrentTrackObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                     uint64_t object_id) override {
+    do_in_jni_thread(BindOnce(&McpClientCallbacks::OnCurrentTrackObjectIdChanged,
+                              Unretained(callbacks_), address, media_controller_id, object_id));
+  }
+
+  void OnNextTrackObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                  uint64_t object_id) override {
+    do_in_jni_thread(BindOnce(&McpClientCallbacks::OnNextTrackObjectIdChanged,
+                              Unretained(callbacks_), address, media_controller_id, object_id));
+  }
+
+  void OnParentGroupObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                    uint64_t object_id) override {
+    do_in_jni_thread(BindOnce(&McpClientCallbacks::OnParentGroupObjectIdChanged,
+                              Unretained(callbacks_), address, media_controller_id, object_id));
+  }
+
+  void OnCurrentGroupObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                     uint64_t object_id) override {
+    do_in_jni_thread(BindOnce(&McpClientCallbacks::OnCurrentGroupObjectIdChanged,
+                              Unretained(callbacks_), address, media_controller_id, object_id));
+  }
+
+  void OnMediaPlayerIconObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                        uint64_t object_id) override {
+    do_in_jni_thread(BindOnce(&McpClientCallbacks::OnMediaPlayerIconObjectIdChanged,
+                              Unretained(callbacks_), address, media_controller_id, object_id));
+  }
+
+  void OnObjectDiscoveryComplete(const RawAddress& address, int media_controller_id,
+                                 OtsTransferStatus status,
+                                 const std::vector<uint8_t>& flat_metadata) override {
+    do_in_jni_thread(BindOnce(&McpClientCallbacks::OnObjectDiscoveryComplete,
+                              Unretained(callbacks_), address, media_controller_id, status,
+                              flat_metadata));
+  }
+
+  void OnObjectReadResult(const RawAddress& address, int media_controller_id,
+                          OtsTransferStatus status, uint64_t object_id, const std::string& name,
+                          const bluetooth::Uuid& type, uint32_t current_size, uint32_t properties,
+                          const std::vector<uint8_t>& data) override {
+    do_in_jni_thread(BindOnce(&McpClientCallbacks::OnObjectReadResult, Unretained(callbacks_),
+                              address, media_controller_id, status, object_id, name, type,
+                              current_size, properties, data));
   }
 
 private:

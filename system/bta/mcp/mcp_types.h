@@ -30,13 +30,17 @@ static constexpr bluetooth::Uuid kClientCharConfigUuid = bluetooth::Uuid::From16
 /* Media Control Service Characteristics */
 static constexpr bluetooth::Uuid kMediaPlayerNameUuid = bluetooth::Uuid::From16Bit(0x2B93);
 static constexpr bluetooth::Uuid kMediaPlayerIconObjIdUuid = bluetooth::Uuid::From16Bit(0x2B94);
-static constexpr bluetooth::Uuid kMediaPlayerIconUrlUuid = bluetooth::Uuid::From16Bit(0x2B95);
 static constexpr bluetooth::Uuid kTrackChangedUuid = bluetooth::Uuid::From16Bit(0x2B96);
 static constexpr bluetooth::Uuid kTrackTitleUuid = bluetooth::Uuid::From16Bit(0x2B97);
 static constexpr bluetooth::Uuid kTrackDurationUuid = bluetooth::Uuid::From16Bit(0x2B98);
 static constexpr bluetooth::Uuid kTrackPositionUuid = bluetooth::Uuid::From16Bit(0x2B99);
 static constexpr bluetooth::Uuid kPlaybackSpeedUuid = bluetooth::Uuid::From16Bit(0x2B9A);
 static constexpr bluetooth::Uuid kSeekingSpeedUuid = bluetooth::Uuid::From16Bit(0x2B9B);
+static constexpr bluetooth::Uuid kSegmentObjIdUuid = bluetooth::Uuid::From16Bit(0x2B9C);
+static constexpr bluetooth::Uuid kCurrentTrackObjIdUuid = bluetooth::Uuid::From16Bit(0x2B9D);
+static constexpr bluetooth::Uuid kNextTrackObjIdUuid = bluetooth::Uuid::From16Bit(0x2B9E);
+static constexpr bluetooth::Uuid kParentGroupObjIdUuid = bluetooth::Uuid::From16Bit(0x2B9F);
+static constexpr bluetooth::Uuid kCurrentGroupObjIdUuid = bluetooth::Uuid::From16Bit(0x2BA0);
 static constexpr bluetooth::Uuid kPlayingOrderUuid = bluetooth::Uuid::From16Bit(0x2BA1);
 static constexpr bluetooth::Uuid kPlayingOrderSupportedUuid = bluetooth::Uuid::From16Bit(0x2BA2);
 static constexpr bluetooth::Uuid kMediaStateUuid = bluetooth::Uuid::From16Bit(0x2BA3);
@@ -103,6 +107,7 @@ static constexpr uint8_t kOpcodesSupportedLen = 4;
 static constexpr uint8_t kTrackDurationLen = 4;
 static constexpr uint8_t kTrackPositionLen = 4;
 static constexpr uint8_t kMcpNotificationLen = 2;
+static constexpr uint8_t kObjectIdLen = 6;
 
 // Characteristic value indices
 static constexpr uint8_t kMediaStateIndex = 0;

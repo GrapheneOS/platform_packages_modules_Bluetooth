@@ -44,7 +44,8 @@ public:
               (const RawAddress&, uint16_t, tGATT_STATUS, uint32_t, uint32_t), (override));
   MOCK_METHOD((void), OnObjectSelected, (const RawAddress&, OtsStatus, const ObjectMetadata&),
               (override));
-  MOCK_METHOD((void), OnObjectRead, (const RawAddress&, OtsStatus, const std::vector<uint8_t>&),
+  MOCK_METHOD((void), OnObjectRead,
+              (const RawAddress&, OtsStatus, const ObjectMetadata&, const std::vector<uint8_t>&),
               (override));
   MOCK_METHOD((void), OnObjectAborted, (const RawAddress&, OtsStatus), (override));
   MOCK_METHOD((void), OnObjectDiscovered, (const RawAddress&, OtsStatus, const ObjectMetadata&),
@@ -60,6 +61,7 @@ public:
   void OnObjectSelected(const RawAddress& /*address*/, OtsStatus /*status*/,
                         const ObjectMetadata& /*metadata*/) override {}
   void OnObjectRead(const RawAddress& /*address*/, OtsStatus /*status*/,
+                    const ObjectMetadata& /*metadata*/,
                     const std::vector<uint8_t>& /*data*/) override {}
   void OnObjectAborted(const RawAddress& /*address*/, OtsStatus /*status*/) override {}
   void OnObjectDiscovered(const RawAddress& /*address*/, OtsStatus /*status*/,
@@ -384,7 +386,7 @@ TEST_F(OtpClientTest, otp_client_unsupported_features_failures) {
   otp_client.SelectObjectById(0x123456789abcULL);
 
   // 3. Test ReadObject (should fail pre-check as Read is not supported)
-  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::UNSUPPORTED_FEATURES, _));
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::UNSUPPORTED_FEATURES, _, _));
   otp_client.ReadObject(0, 100);
 
   // 4. Test AbortObject (should fail pre-check as Abort is not supported)
@@ -402,7 +404,7 @@ TEST_F(OtpClientTest, otp_client_unsupported_features_failures) {
 
   // Leave metadata_.properties as 0 (no read support). Expect
   // OtsStatus::UNSUPPORTED_FEATURES!
-  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::UNSUPPORTED_FEATURES, _));
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::UNSUPPORTED_FEATURES, _, _));
   otp_client.ReadObject(0, 100);
 }
 
@@ -562,7 +564,7 @@ TEST_F(OtpClientTest, otp_client_write_failures) {
   ASSERT_NE(oacp_cb, nullptr);
 
   // Verify that an OACP write error triggers OnObjectRead callback
-  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::READ_FAILED, _));
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::READ_FAILED, _, _));
   oacp_cb(kTestConnId, GATT_ERROR, kOtsOacpHandle, oacp_written_value.size(),
           oacp_written_value.data(), nullptr);
 
@@ -777,7 +779,7 @@ TEST_F(OtpClientTest, concurrent_read_busy_rejection) {
   otp_client.ReadObject(0, 100);
 
   // 2. Attempt concurrent read while first read is active
-  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::BUSY, _));
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::BUSY, _, _));
   otp_client.ReadObject(100, 200);
 }
 
@@ -899,7 +901,7 @@ TEST_F(OtpClientTest, otp_client_read_large_object_prevents_truncation) {
           }));
 
   // The read completes, so mock_callbacks->OnObjectRead should be triggered with SUCCESS
-  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::SUCCESS, _));
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(kTestAddress, OtsStatus::SUCCESS, _, _));
 
   auto l2cap_client = static_cast<OtpL2capClientInterface*>(&otp_client);
   l2cap_client->OnL2capDataAvailable(1);
@@ -1075,7 +1077,7 @@ TEST_F(OtpClientTest, otp_client_unsolicited_write_failures_ignored) {
   OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
 
   // We expect no callbacks to be called on write failure when active_procedure_ is NONE.
-  EXPECT_CALL(*mock_callbacks, OnObjectRead(_, _, _)).Times(0);
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(_, _, _, _)).Times(0);
   EXPECT_CALL(*mock_callbacks, OnObjectSelected(_, _, _)).Times(0);
 
   otp_client.OnControlPointWriteFailed(GATT_ERROR, kOtsOacpHandle, kOacpOpcodeRead);
@@ -1088,7 +1090,7 @@ TEST_F(OtpClientTest, otp_client_cross_opcode_oacp_notifications_ignored) {
   auto mock_callbacks = std::make_shared<NiceMock<MockOtpClientCallbacks>>();
   OtpClient otp_client(kTestAddress, kTestConnId, ots_service, mock_callbacks);
 
-  EXPECT_CALL(*mock_callbacks, OnObjectRead(_, _, _)).Times(0);
+  EXPECT_CALL(*mock_callbacks, OnObjectRead(_, _, _, _)).Times(0);
   EXPECT_CALL(*mock_callbacks, OnObjectAborted(_, _)).Times(0);
 
   // Setup features and properties to allow ReadObject
