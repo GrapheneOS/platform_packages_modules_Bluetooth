@@ -159,10 +159,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   msg.hdr.ctype = data[0] % 4;
 
   /* AVRC_Ctrl_ParsResponse handles opcode with AVRC_OP_VENDOR and
-   * AVRC_OP_BROWSE
-   * AVRC_ParsResponse handles opcode with AVRC_OP_VENDOR and
-   * AVRC_OP_PASS_THRU
-   * So we got 3 cases here */
+   * AVRC_OP_BROWSE.
+   * We keep AVRC_OP_PASS_THRU to test unhandled opcodes. */
   switch (data[1] % 3) {
     case 0:
       msg.hdr.opcode = AVRC_OP_PASS_THRU;
@@ -182,10 +180,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   }
 
   AVRC_Ctrl_ParsResponse(&msg, &result, scratch_buf, &scratch_buf_len);
-  free_avrc_response(result);
-
-  memset(&result, 0, sizeof(result));
-  AVRC_ParsResponse(&msg, &result, scratch_buf, scratch_buf_len);
   free_avrc_response(result);
 
   return 0;

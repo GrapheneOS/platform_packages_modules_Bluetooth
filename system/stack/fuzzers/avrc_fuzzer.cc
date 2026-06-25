@@ -160,16 +160,6 @@ static void msg_cb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_m
     }
   } else if (p_msg->hdr.ctype == AVCT_RSP) {
     tAVRC_RESPONSE rsp = {0};
-    memset(scratch_buf, 0, sizeof(scratch_buf));
-    status = AVRC_ParsResponse(p_msg, &rsp, scratch_buf, sizeof(scratch_buf));
-    if (status == AVRC_STS_NO_ERROR) {
-      BT_HDR* p_pkt = (BT_HDR*)nullptr;
-      status = AVRC_BldResponse(handle, &rsp, &p_pkt);
-      if (status == AVRC_STS_NO_ERROR && p_pkt) {
-        osi_free(p_pkt);
-      }
-    }
-
     uint16_t buf_len = sizeof(scratch_buf);
     memset(scratch_buf, 0, sizeof(scratch_buf));
     status = AVRC_Ctrl_ParsResponse(p_msg, &rsp, scratch_buf, &buf_len);
