@@ -587,11 +587,9 @@ class BluetoothPbapUtils {
             sContactsLastUpdated = System.currentTimeMillis();
             Log.d(
                     TAG,
-                    "Contacts updated between last BT OFF and current"
-                            + "Pbap Connect, primaryVersionCounter="
-                            + sPrimaryVersionCounter
-                            + ", secondaryVersionCounter="
-                            + sSecondaryVersionCounter);
+                    "Contacts updated between last BT OFF and current Pbap Connect,"
+                            + (", primaryVersionCounter=" + sPrimaryVersionCounter)
+                            + (", secondaryVersionCounter=" + sSecondaryVersionCounter));
         } else if (!isLoad) {
             sTotalFields++;
             sTotalSvcFields++;

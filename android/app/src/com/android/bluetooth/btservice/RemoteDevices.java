@@ -2332,7 +2332,7 @@ public class RemoteDevices {
                                     cmd)))) {
                 infoLog(
                         "Ignoring Battery Level update through vendor specific command as"
-                                + "HfpBatteryIndicator support is enabled.");
+                                + " HfpBatteryIndicator support is enabled.");
                 return;
             }
         }

@@ -355,6 +355,7 @@ java_defaults {
             "StaticFieldLeak",
             "StringFormatCount",
             "StringFormatInvalid",
+            "TextConcatSpace",
             "TextFields",
             "TypographyEllipsis",
             "UseSparseArrays",

@@ -134,54 +134,6 @@
     </issue>
 
     <issue
-        id="TextConcatSpace"
-        message="Missing space between &quot;not&quot; on the previous line and &quot;support&quot; here? Resulting string is &quot;notsupport&quot;."
-        errorLine1="                                    + &quot;support convocontact notifications&quot;);"
-        errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/map/BluetoothMapContentObserver.java"
-            line="2264"
-            column="39"/>
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/map/BluetoothMapContentObserver.java"
-            line="2263"
-            column="29"
-            message="Previous text here"/>
-    </issue>
-
-    <issue
-        id="TextConcatSpace"
-        message="Missing space between &quot;current&quot; on the previous line and &quot;Pbap&quot; here? Resulting string is &quot;currentPbap&quot;."
-        errorLine1="                            + &quot;Pbap Connect, primaryVersionCounter=&quot;"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/pbap/BluetoothPbapUtils.java"
-            line="591"
-            column="31"/>
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/pbap/BluetoothPbapUtils.java"
-            line="590"
-            column="21"
-            message="Previous text here"/>
-    </issue>
-
-    <issue
-        id="TextConcatSpace"
-        message="Missing space between &quot;as&quot; on the previous line and &quot;HfpBatteryIndicator&quot; here? Resulting string is &quot;asHfpBatteryIndicator&quot;."
-        errorLine1="                                + &quot;HfpBatteryIndicator support is enabled.&quot;);"
-        errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/btservice/RemoteDevices.java"
-            line="2335"
-            column="35"/>
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/btservice/RemoteDevices.java"
-            line="2334"
-            column="25"
-            message="Previous text here"/>
-    </issue>
-
-    <issue
         id="GuardedLogInvocation"
         message="Do not guard log invocations with if blocks using log enforcement variables or isLoggable(). The Log framework does this check for you. Remove the surrounding if block and call to log completely unguarded"
         errorLine1="        if (Log.isLoggable(TAG, Log.DEBUG)) {"
@@ -2817,7 +2769,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/broadcastsink/BroadcastSinkService.kt"
-            line="1415"
+            line="1413"
             column="35"/>
     </issue>
 
