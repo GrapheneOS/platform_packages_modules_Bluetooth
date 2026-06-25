@@ -28,6 +28,7 @@ import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElseGet;
 
 import android.annotation.NonNull;
+import android.annotation.RequiresApi;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothProfile;
@@ -72,6 +73,7 @@ import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.bluetooth.telephony.BluetoothInCallService;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.modules.utils.build.SdkLevel;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -269,6 +271,7 @@ public class HeadsetService extends ConnectableProfile {
         registerReceiver(mHeadsetReceiver, filter);
     }
 
+    @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
     private void initializeDeviceAbsoluteVolumeBehavior(BluetoothDevice device) {
         AudioManager audioManager = mSystemInterface.getAudioManager();
         AudioDeviceAttributes attributes =
@@ -1154,7 +1157,7 @@ public class HeadsetService extends ConnectableProfile {
             mActiveDevice = null;
             mNativeInterface.setActiveDevice(null);
             broadcastActiveDevice(null);
-            if (mSystemInterface.isScoManagedByAudioEnabled()) {
+            if (mSystemInterface.isScoManagedByAudioEnabled() && SdkLevel.isAtLeastC()) {
                 mSystemInterface
                         .getAudioManager()
                         .handleBluetoothActiveDeviceChanged(
@@ -1239,7 +1242,7 @@ public class HeadsetService extends ConnectableProfile {
                 initializeDeviceAbsoluteVolumeBehavior(mActiveDevice);
             }
 
-            if (mSystemInterface.isScoManagedByAudioEnabled()) {
+            if (mSystemInterface.isScoManagedByAudioEnabled() && SdkLevel.isAtLeastC()) {
                 // tell Audio Framework that active device changed
                 mSystemInterface
                         .getAudioManager()
@@ -2303,6 +2306,7 @@ public class HeadsetService extends ConnectableProfile {
         sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
     }
 
+    @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
     class AudioManagerDeviceVolumeListener
             implements AudioDeviceVolumeManager.OnAudioDeviceVolumeChangedListener {
 

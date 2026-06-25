@@ -68,50 +68,6 @@
     </issue>
 
     <issue
-        id="NewApi"
-        message="Call requires API level 36.1 (current min is 36): `android.media.AudioDeviceVolumeManager#setDeviceAbsoluteMultiVolumeBehavior`"
-        errorLine1="                .setDeviceAbsoluteMultiVolumeBehavior("
-        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/hfp/HeadsetService.java"
-            line="294"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 37 (current min is 36): `android.media.BluetoothProfileConnectionInfo#createHfpInfo`"
-        errorLine1="                                BluetoothProfileConnectionInfo.createHfpInfo());"
-        errorLine2="                                                               ~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/hfp/HeadsetService.java"
-            line="1153"
-            column="64"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 37 (current min is 36): `android.media.BluetoothProfileConnectionInfo#createHfpInfo`"
-        errorLine1="                                BluetoothProfileConnectionInfo.createHfpInfo());"
-        errorLine2="                                                               ~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/hfp/HeadsetService.java"
-            line="1239"
-            column="64"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Class requires API level 36.1 (current min is 36): `android.media.AudioDeviceVolumeManager.OnAudioDeviceVolumeChangedListener`"
-        errorLine1="            implements AudioDeviceVolumeManager.OnAudioDeviceVolumeChangedListener {"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/hfp/HeadsetService.java"
-            line="2296"
-            column="24"/>
-    </issue>
-
-    <issue
         id="GuardedLogInvocation"
         message="Do not guard log invocations with if blocks using log enforcement variables or isLoggable(). The Log framework does this check for you. Remove the surrounding if block and call to log completely unguarded"
         errorLine1="        if (Log.isLoggable(TAG, Log.DEBUG)) {"
