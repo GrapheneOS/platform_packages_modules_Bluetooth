@@ -203,3 +203,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_allow_latency_sync_on_started"
+    namespace: "bluetooth"
+    description: "Dynamic latency reconfiguration on start"
+    bug: "527289165"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
