@@ -44,6 +44,7 @@ import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
+import com.android.modules.utils.build.SdkLevel
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -763,10 +764,7 @@ object Util {
         }
     }
 
-    @JvmStatic
-    fun isAutonomousRepairingSupported() =
-        // TODO (b/440298497): Change this to flag and android check once the SDK check CL is in.
-        android.bluetooth.platform.flags.Flags.autonomousRepairingInitiation()
+    @JvmStatic fun isAutonomousRepairingSupported() = SdkLevel.isAtLeastC()
 
     @JvmStatic
     fun isBluetoothPairingHardeningSupported() =
