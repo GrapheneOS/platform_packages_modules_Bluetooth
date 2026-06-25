@@ -44,7 +44,6 @@ import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
-import com.android.modules.utils.build.SdkLevel
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -763,8 +762,6 @@ object Util {
             throw IllegalThreadStateException("Must NOT be called on main thread")
         }
     }
-
-    @JvmStatic fun isAutonomousRepairingSupported() = SdkLevel.isAtLeastC()
 
     @JvmStatic
     fun isBluetoothPairingHardeningSupported() =

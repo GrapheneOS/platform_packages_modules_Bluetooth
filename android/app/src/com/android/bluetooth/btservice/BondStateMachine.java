@@ -49,6 +49,7 @@ import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.State;
 import com.android.internal.util.StateMachine;
+import com.android.modules.utils.build.SdkLevel;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -476,7 +477,7 @@ public final class BondStateMachine extends StateMachine {
             boolean transition) {
         int bondState = mRemoteDevices.getBondState(dev);
         if (bondState != BluetoothDevice.BOND_NONE
-                && !(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(dev))) {
+                && !(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(dev))) {
             logW("createBond: " + dev + " already in " + bondStateToString(bondState) + " state");
             return false;
         }
@@ -531,7 +532,7 @@ public final class BondStateMachine extends StateMachine {
         if (!initiated) {
             logW("createBond: Failed to initiate pairing for " + dev);
 
-            if (Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(dev)) {
+            if (SdkLevel.isAtLeastC() && mAdapterService.isBondLost(dev)) {
                 // If it's a bond-loss scenario, disconnect the ACL.
                 // TODO (b/440298497): It is possible that createBond() is called on the device by
                 // any 1P/3P app and the bond loss was already detected. In this case, we should not
@@ -580,7 +581,7 @@ public final class BondStateMachine extends StateMachine {
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
         maybePin.ifPresent(pin -> intent.putExtra(BluetoothDevice.EXTRA_PAIRING_KEY, pin));
         intent.putExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, variant);
-        if (Util.isAutonomousRepairingSupported()) {
+        if (SdkLevel.isAtLeastC()) {
             intent.putExtra(BluetoothDevice.EXTRA_PAIRING_CONTEXT, pairingContext);
         }
         if (Flags.providePairingAlgo()) {
@@ -650,7 +651,7 @@ public final class BondStateMachine extends StateMachine {
 
         // Skip updating the bond state to RemoteDevices to protect updating the bonded devices
         // list.
-        if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
+        if (!(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device))) {
             // Internal bond state update.
             mRemoteDevices.onBondStateChange(
                     device, transport, newState, pairingAlgorithm, pairingVariant);
@@ -752,7 +753,7 @@ public final class BondStateMachine extends StateMachine {
         }
 
         // Skip broadcasting the bond state changed if the device is in bond-loss state.
-        if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
+        if (!(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device))) {
             broadcastBondStateChangeIntent(device, oldState, newState, reason, pairingInitiator);
         }
     }
@@ -806,7 +807,7 @@ public final class BondStateMachine extends StateMachine {
 
         // Skip updating the bond state to RemoteDevices to protect updating the bonded devices
         // list.
-        if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
+        if (!(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device))) {
             mRemoteDevices.onBondStateChange(
                     device, transport, newState, pairingAlgorithm, pairingVariant);
         }
@@ -844,7 +845,7 @@ public final class BondStateMachine extends StateMachine {
         }
 
         // Skip broadcasting the bond state changed if the device is in bond-loss state.
-        if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
+        if (!(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device))) {
             broadcastBondStateChangeIntent(device, oldState, newState, reason, pairingInitiator);
         }
     }
@@ -1060,9 +1061,7 @@ public final class BondStateMachine extends StateMachine {
 
         if (context == BluetoothDevice.PAIRING_CONTEXT_USER_APPROVAL_REQUESTED) {
             // Identify whether its re-pairing or pairing
-            if (device != null
-                    && Util.isAutonomousRepairingSupported()
-                    && mAdapterService.isBondLost(device)) {
+            if (device != null && SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device)) {
                 context = BluetoothDevice.PAIRING_CONTEXT_REPAIRING;
             }
         }
@@ -1129,7 +1128,7 @@ public final class BondStateMachine extends StateMachine {
         Bundle bundle = new Bundle();
         bundle.putInt(
                 KEY_PAIRING_CONTEXT,
-                (Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(bdDevice))
+                (SdkLevel.isAtLeastC() && mAdapterService.isBondLost(bdDevice))
                         ? BluetoothDevice.PAIRING_CONTEXT_REPAIRING
                         : BluetoothDevice.PAIRING_CONTEXT_USER_APPROVAL_REQUESTED);
         bundle.putInt(KEY_PAIRING_ALGORITHM, pairingAlgorithm);

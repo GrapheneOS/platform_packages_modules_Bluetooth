@@ -188,6 +188,7 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.BackgroundThread;
 import com.android.modules.utils.BytesMatcher;
+import com.android.modules.utils.build.SdkLevel;
 
 import libcore.util.SneakyThrow;
 
@@ -4081,7 +4082,7 @@ public class AdapterService extends Service {
                                             .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
                             source.getUid());
 
-            if (Util.isAutonomousRepairingSupported()
+            if (SdkLevel.isAtLeastC()
                     && getBondState(device) == BluetoothDevice.BOND_BONDING
                     && isBondLost(device)
                     && !accepted) {
