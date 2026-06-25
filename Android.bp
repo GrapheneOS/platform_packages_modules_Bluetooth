@@ -338,6 +338,7 @@ java_defaults {
             "InflateParams",
             // "InlinedApi", // TODO we must enforce this
             // "InvalidPermission", // TODO: b/289445022 - enable this check
+            "KotlinNullnessAnnotation",
             "LabelFor",
             "MissingClass",
             // "MissingVersion", // TODO: b/289445022 - enable this check

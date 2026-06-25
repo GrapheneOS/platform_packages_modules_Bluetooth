@@ -90,50 +90,6 @@
     </issue>
 
     <issue
-        id="KotlinNullnessAnnotation"
-        message="Do not use `@NonNull` in Kotlin; the nullability is already implied by the Kotlin type `List&lt;ScanFilter>` **not** ending with `?`"
-        errorLine1="        @NonNull filters: List&lt;ScanFilter> = emptyList(),"
-        errorLine2="        ~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/broadcastsink/BroadcastSinkService.kt"
-            line="314"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="KotlinNullnessAnnotation"
-        message="Do not use `@Nullable` in Kotlin; the nullability is already implied by the Kotlin type `ScanSettings?` ending with `?`"
-        errorLine1="        @Nullable preferredScanSettings: ScanSettings?,"
-        errorLine2="        ~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/broadcastsink/BroadcastSinkService.kt"
-            line="315"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="KotlinNullnessAnnotation"
-        message="Do not use `@NonNull` in Kotlin; the nullability is already implied by the Kotlin type `List&lt;ScanFilter>` **not** ending with `?`"
-        errorLine1="        @NonNull filters: List&lt;ScanFilter> = emptyList(),"
-        errorLine2="        ~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/broadcastsink/BroadcastSinkService.kt"
-            line="349"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="KotlinNullnessAnnotation"
-        message="Do not use `@Nullable` in Kotlin; the nullability is already implied by the Kotlin type `ScanSettings?` ending with `?`"
-        errorLine1="        @Nullable preferredScanSettings: ScanSettings?,"
-        errorLine2="        ~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/broadcastsink/BroadcastSinkService.kt"
-            line="350"
-            column="9"/>
-    </issue>
-
-    <issue
         id="NewApi"
         message="Call requires API level 36.1 (current min is 36): `android.media.AudioDeviceVolumeManager#setDeviceAbsoluteMultiVolumeBehavior`"
         errorLine1="                .setDeviceAbsoluteMultiVolumeBehavior("
