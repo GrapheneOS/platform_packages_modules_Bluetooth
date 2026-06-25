@@ -667,6 +667,10 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         }
 
         temp_p_ccb = l2cu_find_ccb_by_cid(p_lcb, cid);
+        if (temp_p_ccb == nullptr) {
+          log::error("L2CAP - cannot find CCB for cid: {}", cid);
+          continue;
+        }
         temp_p_ccb->remote_cid = rcid;
 
         log::verbose("local cid = {} remote cid = {}", cid, temp_p_ccb->remote_cid);

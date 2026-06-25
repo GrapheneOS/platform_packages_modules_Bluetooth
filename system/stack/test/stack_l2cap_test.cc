@@ -821,6 +821,55 @@ TEST_F(StackL2capTest, L2CA_LockBleConnParamsForServiceDiscovery_DefersPpcpWhenP
   com_android_bluetooth_flags_reset_flags();
 }
 
+TEST_F(StackL2capTest, L2CAP_CMD_CREDIT_BASED_CONN_RES_NullCCB) {
+  // Initialize buffers to avoid infinite loop in allocation
+  l2c_link_process_ble_num_bufs(1);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  // Allocate a valid CCB, register it under id=1, but with local_cid = 0x0040
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
+  ASSERT_NE(p_ccb, nullptr);
+  p_ccb->local_id = 1;
+
+  // Set pending connection parameters for a DIFFERENT local CID (0x0041)
+  p_lcb->pending_ecoc_connection_cids[0] = 0x0041;
+  p_lcb->pending_ecoc_conn_cnt = 1;
+
+  // Build the L2CAP_CMD_CREDIT_BASED_CONN_RES packet
+  // Payload:
+  // - mtu: 100 (0x0064)
+  // - mps: 100 (0x0064)
+  // - initial_credits: 10 (0x000a)
+  // - result: 0 (0x0000)
+  // - rcid: 0x2000 (0x2000)
+  uint8_t packet[] = {
+      L2CAP_CMD_CREDIT_BASED_CONN_RES,
+      1,            // id
+      10, 0,        // cmd_len
+      0x64, 0x00,   // mtu
+      0x64, 0x00,   // mps
+      0x0a, 0x00,   // initial_credits
+      0x00, 0x00,   // result
+      0x00, 0x20,   // rcid
+  };
+
+  // Call the function process_sig_cmd
+  l2cble_process_sig_cmd(p_lcb, packet, sizeof(packet));
+
+  // Clean up p_ccb manually to avoid mock SnoopLogger calls
+  l2cu_dequeue_ccb(p_ccb);
+  p_ccb->p_lcb = nullptr;
+  l2cu_release_ccb(p_ccb);
+
+  // Clean up
+  l2cu_release_lcb(p_lcb);
+}
+
 TEST_F(StackL2capTest, L2CA_GetLocalLECocConfig) {
   tL2C_CCB* p_ccb = l2cu_allocate_ccb(nullptr, 0);
   ASSERT_NE(p_ccb, nullptr);
