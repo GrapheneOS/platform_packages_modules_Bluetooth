@@ -197,86 +197,90 @@ const tBTA_AV_CFG* get_bta_av_cfg_compatibility() {
 const tBTA_AV_CFG* p_bta_av_cfg = NULL;
 
 const uint16_t bta_av_rc_id[] = {
-        0x0000, /* bit mask: 0=SELECT, 1=UP, 2=DOWN, 3=LEFT,
-                             4=RIGHT, 5=RIGHT_UP, 6=RIGHT_DOWN, 7=LEFT_UP,
-                             8=LEFT_DOWN, 9=ROOT_MENU, 10=SETUP_MENU, 11=CONT_MENU,
-                             12=FAV_MENU, 13=EXIT */
+        // bit mask: 0=SELECT, 1=UP, 2=DOWN, 3=LEFT,
+        //            4=RIGHT, 5=RIGHT_UP, 6=RIGHT_DOWN, 7=LEFT_UP,
+        //            8=LEFT_DOWN, 9=ROOT_MENU, 10=SETUP_MENU, 11=CONT_MENU,
+        //            12=FAV_MENU, 13=EXIT
+        0x0000,
 
-        0, /* not used */
+        // not used
+        0,
 
-        0x0000, /* bit mask: 0=0, 1=1, 2=2, 3=3,
-                             4=4, 5=5, 6=6, 7=7,
-                             8=8, 9=9, 10=DOT, 11=ENTER,
-                             12=CLEAR */
+        // bit mask: 0=0, 1=1, 2=2, 3=3,
+        //            4=4, 5=5, 6=6, 7=7,
+        //            8=8, 9=9, 10=DOT, 11=ENTER,
+        //            12=CLEAR
+        0x0000,
 
-        0x0000, /* bit mask: 0=CHAN_UP, 1=CHAN_DOWN, 2=PREV_CHAN, 3=SOUND_SEL,
-                             4=INPUT_SEL, 5=DISP_INFO, 6=HELP, 7=PAGE_UP,
-                             8=PAGE_DOWN */
+        // bit mask: 0=CHAN_UP, 1=CHAN_DOWN, 2=PREV_CHAN, 3=SOUND_SEL,
+        //            4=INPUT_SEL, 5=DISP_INFO, 6=HELP, 7=PAGE_UP,
+        //            8=PAGE_DOWN
+        0x0000,
 
-/* btui_app provides an example of how to leave the decision of rejecting a
- command or not
- * based on which media player is currently addressed (this is only applicable
- for AVRCP 1.4 or later)
- * If the decision is per player for a particular rc_id, the related bit is
- clear (not set)
- * bit mask: 0=POWER, 1=VOL_UP, 2=VOL_DOWN, 3=MUTE, 4=PLAY, 5=STOP,
-             6=PAUSE, 7=RECORD, 8=REWIND, 9=FAST_FOR, 10=EJECT, 11=FORWARD,
-             12=BACKWARD */
+// btui_app provides an example of how to leave the decision of rejecting a command or not
+// based on which media player is currently addressed (this is only applicable for AVRCP 1.4 or
+// later) If the decision is per player for a particular rc_id, the related bit is clear (not set)
+// bit mask: 0=POWER, 1=VOL_UP, 2=VOL_DOWN, 3=MUTE, 4=PLAY, 5=STOP,
+//            6=PAUSE, 7=RECORD, 8=REWIND, 9=FAST_FOR, 10=EJECT, 11=FORWARD,
+//            12=BACKWARD
 #if (BTA_AV_RC_PASS_RSP_CODE == AVRC_RSP_INTERIM)
-        0x0070, /* PLAY | STOP | PAUSE */
-#else           /* BTA_AV_RC_PASS_RSP_CODE != AVRC_RSP_INTERIM */
-        0x1b7E, /* PLAY | STOP | PAUSE | FF | RW | VOL_UP | VOL_DOWN | MUTE | FW |
-                   BACK */
-#endif          /* BTA_AV_RC_PASS_RSP_CODE */
+        // PLAY | STOP | PAUSE
+        0x0070,
+#else   // BTA_AV_RC_PASS_RSP_CODE != AVRC_RSP_INTERIM
+        // PLAY | STOP | PAUSE | FF | RW | VOL_UP | VOL_DOWN | MUTE | FW | BACK
+        0x1b7E,
+#endif  // BTA_AV_RC_PASS_RSP_CODE
 
-        0x0000, /* bit mask: 0=ANGLE, 1=SUBPICT */
+        // bit mask: 0=ANGLE, 1=SUBPICT
+        0x0000,
 
-        0, /* not used */
+        // not used
+        0,
 
-        0x0000 /* bit mask: 0=not used, 1=F1, 2=F2, 3=F3,
-                            4=F4, 5=F5 */
-};
+        // bit mask: 0=not used, 1=F1, 2=F2, 3=F3,
+        //            4=F4, 5=F5
+        0x0000};
 
 #if (BTA_AV_RC_PASS_RSP_CODE == AVRC_RSP_INTERIM)
 const uint16_t bta_av_rc_id_ac[] = {
-        0x0000, /* bit mask: 0=SELECT, 1=UP, 2=DOWN, 3=LEFT,
-                             4=RIGHT, 5=RIGHT_UP, 6=RIGHT_DOWN,
-                   7=LEFT_UP,
-                             8=LEFT_DOWN, 9=ROOT_MENU, 10=SETUP_MENU,
-                   11=CONT_MENU,
-                             12=FAV_MENU, 13=EXIT */
+        // bit mask: 0=SELECT, 1=UP, 2=DOWN, 3=LEFT,
+        //            4=RIGHT, 5=RIGHT_UP, 6=RIGHT_DOWN, 7=LEFT_UP,
+        //            8=LEFT_DOWN, 9=ROOT_MENU, 10=SETUP_MENU, 11=CONT_MENU,
+        //            12=FAV_MENU, 13=EXIT
+        0x0000,
 
-        0, /* not used */
+        // not used
+        0,
 
-        0x0000, /* bit mask: 0=0, 1=1, 2=2, 3=3,
-                             4=4, 5=5, 6=6, 7=7,
-                             8=8, 9=9, 10=DOT, 11=ENTER,
-                             12=CLEAR */
+        // bit mask: 0=0, 1=1, 2=2, 3=3,
+        //            4=4, 5=5, 6=6, 7=7,
+        //            8=8, 9=9, 10=DOT, 11=ENTER,
+        //            12=CLEAR
+        0x0000,
 
-        0x0000, /* bit mask: 0=CHAN_UP, 1=CHAN_DOWN, 2=PREV_CHAN,
-                   3=SOUND_SEL,
-                             4=INPUT_SEL, 5=DISP_INFO, 6=HELP,
-                   7=PAGE_UP,
-                             8=PAGE_DOWN */
+        // bit mask: 0=CHAN_UP, 1=CHAN_DOWN, 2=PREV_CHAN, 3=SOUND_SEL,
+        //            4=INPUT_SEL, 5=DISP_INFO, 6=HELP, 7=PAGE_UP,
+        //            8=PAGE_DOWN
+        0x0000,
 
-        /* btui_app provides an example of how to leave the decision of
-         * rejecting a command or not
-         * based on which media player is currently addressed (this is
-         * only applicable for AVRCP 1.4 or later)
-         * If the decision is per player for a particular rc_id, the
-         * related bit is set */
-        0x1800, /* bit mask: 0=POWER, 1=VOL_UP, 2=VOL_DOWN, 3=MUTE,
-                             4=PLAY, 5=STOP, 6=PAUSE, 7=RECORD,
-                             8=REWIND, 9=FAST_FOR, 10=EJECT, 11=FORWARD,
-                             12=BACKWARD */
+        // btui_app provides an example of how to leave the decision of rejecting a command or not
+        // based on which media player is currently addressed (this is only applicable for AVRCP 1.4
+        // or later)
+        // If the decision is per player for a particular rc_id, the related bit is set
+        // bit mask: 0=POWER, 1=VOL_UP, 2=VOL_DOWN, 3=MUTE, 4=PLAY, 5=STOP,
+        //            6=PAUSE, 7=RECORD, 8=REWIND, 9=FAST_FOR, 10=EJECT, 11=FORWARD,
+        //            12=BACKWARD
+        0x1800,
 
-        0x0000, /* bit mask: 0=ANGLE, 1=SUBPICT */
+        // bit mask: 0=ANGLE, 1=SUBPICT
+        0x0000,
 
-        0, /* not used */
+        // not used
+        0,
 
-        0x0000 /* bit mask: 0=not used, 1=F1, 2=F2, 3=F3,
-                            4=F4, 5=F5 */
-};
+        // bit mask: 0=not used, 1=F1, 2=F2, 3=F3,
+        //            4=F4, 5=F5
+        0x0000};
 uint16_t* p_bta_av_rc_id_ac = (uint16_t*)bta_av_rc_id_ac;
 #else
 uint16_t* p_bta_av_rc_id_ac = NULL;
