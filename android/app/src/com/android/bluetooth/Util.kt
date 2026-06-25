@@ -766,8 +766,7 @@ object Util {
     @JvmStatic
     fun isAutonomousRepairingSupported() =
         // TODO (b/440298497): Change this to flag and android check once the SDK check CL is in.
-        Flags.autonomousRepairingInitiation() &&
-            android.bluetooth.platform.flags.Flags.autonomousRepairingInitiation()
+        android.bluetooth.platform.flags.Flags.autonomousRepairingInitiation()
 
     @JvmStatic
     fun isBluetoothPairingHardeningSupported() =

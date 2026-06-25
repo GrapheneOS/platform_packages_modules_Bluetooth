@@ -564,7 +564,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * while the possible value for {@link #ACTION_BOND_STATE_CHANGED} is {@link
      * #PAIRING_CONTEXT_REPAIRING}.
      */
-    @FlaggedApi(Flags.FLAG_AUTONOMOUS_REPAIRING_INITIATION)
     @SuppressLint("ActionValue")
     public static final String EXTRA_PAIRING_CONTEXT =
             "android.bluetooth.device.extra.PAIRING_CONTEXT";
@@ -1242,14 +1241,12 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * rejecting or ignoring it results in immediate pairing failure. Note: This only authorizes the
      * process to start and does not constitute final pairing approval.
      */
-    @FlaggedApi(Flags.FLAG_AUTONOMOUS_REPAIRING_INITIATION)
     public static final int PAIRING_CONTEXT_USER_PARTICIPATION_REQUESTED = 0;
 
     /**
      * Indicates that the pairing process is initiated, and user approval is requested to complete
      * the pairing process.
      */
-    @FlaggedApi(Flags.FLAG_AUTONOMOUS_REPAIRING_INITIATION)
     public static final int PAIRING_CONTEXT_USER_APPROVAL_REQUESTED = 1;
 
     /**
@@ -1257,7 +1254,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * bond; rejection or ignoring preserves it. Failure results in immediate link disconnection and
      * an {@code ACTION_KEY_MISSING} intent broadcast.
      */
-    @FlaggedApi(Flags.FLAG_AUTONOMOUS_REPAIRING_INITIATION)
     public static final int PAIRING_CONTEXT_REPAIRING = 2;
 
     /**

@@ -207,7 +207,6 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
 
     # TODO: Remove this skip once the bug is fixed.
     @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.autonomous_repairing_initiation",
         "android.bluetooth.platform.flags.autonomous_repairing_initiation",
     )
     @navi_test_base.parameterized(*itertools.product(
@@ -394,7 +393,6 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
 
     # TODO: Remove this skip once the bug is fixed.
     @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.autonomous_repairing_initiation",
         "android.bluetooth.platform.flags.autonomous_repairing_initiation",
     )
     @navi_test_base.parameterized(
@@ -611,7 +609,6 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
 
     # TODO: Remove this skip once the bug is fixed.
     @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.autonomous_repairing_initiation",
         "android.bluetooth.platform.flags.autonomous_repairing_initiation",
     )
     @navi_test_base.parameterized(constants.Direction.OUTGOING, constants.Direction.INCOMING)
@@ -759,7 +756,6 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
 
     # TODO: Remove this skip once the bug is fixed.
     @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.autonomous_repairing_initiation",
         "android.bluetooth.platform.flags.autonomous_repairing_initiation",
     )
     @navi_test_base.parameterized(constants.Direction.OUTGOING, constants.Direction.INCOMING)
