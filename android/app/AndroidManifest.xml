@@ -97,6 +97,8 @@
     <uses-sdk android:minSdkVersion="36"/>
 
     <attribution android:tag="Bluetooth/OBEX" android:label="@string/bluetooth_obex_attribution_label" />
+    <attribution android:tag="BatteryService" android:label="@string/battery_service_attribution_label" />
+    <attribution android:tag="BassClient" android:label="@string/bass_client_attribution_label" />
 
     <application android:name="com.android.bluetooth.btservice.AdapterApp"
          android:icon="@mipmap/bt_share"
