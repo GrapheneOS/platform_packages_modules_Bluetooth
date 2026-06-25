@@ -195,6 +195,16 @@ flag {
 }
 
 flag {
+    name: "a2dp_active_device_rollback_on_switch_failure"
+    namespace: "bluetooth"
+    description: "Revert to the previous active device if native switch fails."
+    bug: "527823107"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "iop_config_disable_aptx_hd"
     namespace: "bluetooth"
     description: "IOP config to disable Aptx-HD codec for certain devices"
