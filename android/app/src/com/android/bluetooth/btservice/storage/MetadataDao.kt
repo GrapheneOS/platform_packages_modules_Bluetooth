@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,22 +14,18 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.btservice.storage;
+package com.android.bluetooth.btservice.storage
 
-import androidx.room.Dao;
-import androidx.room.Insert;
-import androidx.room.OnConflictStrategy;
-import androidx.room.Query;
-
-import java.util.List;
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
 
 @Dao
-public interface MetadataDao {
+interface MetadataDao {
     /** Load all items in the database */
-    @Query("SELECT * FROM metadata ORDER BY last_active_time DESC")
-    List<Metadata> load();
+    @Query("SELECT * FROM metadata ORDER BY last_active_time DESC") fun load(): List<Metadata>
 
     /** Create or update a Metadata in the database */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    void insert(Metadata... metadata);
+    @Insert(onConflict = OnConflictStrategy.REPLACE) fun insert(vararg metadata: Metadata)
 }
