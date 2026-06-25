@@ -30,7 +30,6 @@ import android.bluetooth.annotations.RequiresBluetoothConnectPermission;
 import android.compat.annotation.ChangeId;
 import android.compat.annotation.EnabledSince;
 import android.compat.annotation.UnsupportedAppUsage;
-import android.content.AttributionSource;
 import android.net.LocalSocket;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
@@ -1224,9 +1223,7 @@ public final class BluetoothSocket implements Closeable {
         bb.putShort((short) SOCK_ACCEPT_SIGNAL_SIZE);
         bb.putShort((short) (isAccepting ? 1 : 0));
         os.write(sig, 0, SOCK_ACCEPT_SIGNAL_SIZE);
-        if (Flags.flushSocketAcceptSignal()) {
-            os.flush();
-        }
+        os.flush();
     }
 
     private String waitSocketSignal(InputStream is) throws IOException {

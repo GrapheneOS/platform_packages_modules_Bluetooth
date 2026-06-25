@@ -22,16 +22,6 @@ flag {
 }
 
 flag {
-    name: "flush_socket_accept_signal"
-    namespace: "bluetooth"
-    description: "Flush the socket accept signal to minimize the latency"
-    bug: "461807788"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "fix_flow_control_logic_at_l2cap"
     namespace: "bluetooth"
     description: "Fix the flow control logic at l2cap layer"
