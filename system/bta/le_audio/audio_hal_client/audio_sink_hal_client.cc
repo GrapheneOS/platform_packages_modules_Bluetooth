@@ -37,13 +37,6 @@
 
 namespace bluetooth::le_audio {
 namespace {
-// TODO: HAL state should be in the HAL implementation
-enum {
-  HAL_UNINITIALIZED,
-  HAL_STOPPED,
-  HAL_STARTED,
-} le_audio_source_hal_state;
-
 class SinkImpl : public LeAudioSinkAudioHalClient {
 public:
   // Interface implementation
@@ -72,9 +65,11 @@ public:
   void StreamSuspended() override;
 
   // Internal functionality
-  SinkImpl(bool is_broadcast_sink = false) : is_broadcast_sink_(is_broadcast_sink) {}
+  SinkImpl(bool is_broadcast_sink = false)
+      : is_broadcast_sink_(is_broadcast_sink),
+        le_audio_source_hal_state_(AudioHalState::HAL_UNINITIALIZED) {}
   ~SinkImpl() override {
-    if (le_audio_source_hal_state != HAL_UNINITIALIZED) {
+    if (le_audio_source_hal_state_ != AudioHalState::HAL_UNINITIALIZED) {
       Release();
     }
   }
@@ -89,6 +84,14 @@ public:
 
   bluetooth::audio::le_audio::LeAudioClientInterface::Source* halSourceInterface_ = nullptr;
   LeAudioSinkAudioHalClient::Callbacks* audioSinkCallbacks_ = nullptr;
+
+private:
+  enum class AudioHalState {
+    HAL_UNINITIALIZED,
+    HAL_STOPPED,
+    HAL_STARTED,
+  };
+  AudioHalState le_audio_source_hal_state_;
 };
 
 bool SinkImpl::Acquire() {
@@ -114,21 +117,21 @@ bool SinkImpl::Acquire() {
   }
 
   log::debug("");
-  le_audio_source_hal_state = HAL_STOPPED;
+  le_audio_source_hal_state_ = AudioHalState::HAL_STOPPED;
   return true;
 }
 
 void SinkImpl::Release() {
-  if (le_audio_source_hal_state == HAL_UNINITIALIZED) {
+  if (le_audio_source_hal_state_ == AudioHalState::HAL_UNINITIALIZED) {
     log::warn("Audio HAL Audio source is not running");
     return;
   }
 
   log::debug("");
   if (halSourceInterface_) {
-    if (le_audio_source_hal_state == HAL_STARTED) {
+    if (le_audio_source_hal_state_ == AudioHalState::HAL_STARTED) {
       halSourceInterface_->StopSession();
-      le_audio_source_hal_state = HAL_STOPPED;
+      le_audio_source_hal_state_ = AudioHalState::HAL_STOPPED;
     }
 
     halSourceInterface_->Cleanup();
@@ -140,7 +143,7 @@ void SinkImpl::Release() {
       log::error("Can't get LE Audio HAL interface");
     }
 
-    le_audio_source_hal_state = HAL_UNINITIALIZED;
+    le_audio_source_hal_state_ = AudioHalState::HAL_UNINITIALIZED;
     halSourceInterface_ = nullptr;
   }
 }
@@ -206,7 +209,7 @@ bool SinkImpl::Start(const LeAudioCodecConfiguration& codec_configuration,
     return false;
   }
 
-  if (le_audio_source_hal_state == HAL_STARTED) {
+  if (le_audio_source_hal_state_ == AudioHalState::HAL_STARTED) {
     log::error("Audio HAL Audio source is already in use");
     return false;
   }
@@ -226,7 +229,7 @@ bool SinkImpl::Start(const LeAudioCodecConfiguration& codec_configuration,
   halSourceInterface_->StartSession();
 
   audioSinkCallbacks_ = audioReceiver;
-  le_audio_source_hal_state = HAL_STARTED;
+  le_audio_source_hal_state_ = AudioHalState::HAL_STARTED;
   return true;
 }
 
@@ -236,7 +239,7 @@ void SinkImpl::Stop() {
     return;
   }
 
-  if (le_audio_source_hal_state != HAL_STARTED) {
+  if (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -244,7 +247,7 @@ void SinkImpl::Stop() {
   log::debug("");
 
   halSourceInterface_->StopSession();
-  le_audio_source_hal_state = HAL_STOPPED;
+  le_audio_source_hal_state_ = AudioHalState::HAL_STOPPED;
   audioSinkCallbacks_ = nullptr;
 }
 
@@ -255,7 +258,7 @@ size_t SinkImpl::SendData(std::span<const uint8_t> data) {
     return 0;
   }
 
-  if (le_audio_source_hal_state != HAL_STARTED) {
+  if (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED) {
     log::error("Audio HAL Audio source was not started!");
     return 0;
   }
@@ -271,7 +274,8 @@ size_t SinkImpl::SendData(std::span<const uint8_t> data) {
 }
 
 void SinkImpl::NotifyNonSuspendedReconfigInitiated() {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -279,7 +283,8 @@ void SinkImpl::NotifyNonSuspendedReconfigInitiated() {
 }
 
 void SinkImpl::NotifyNonSuspendedReconfigComplete() {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -287,7 +292,8 @@ void SinkImpl::NotifyNonSuspendedReconfigComplete() {
 }
 
 void SinkImpl::ConfirmStreamingRequest() {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -296,7 +302,8 @@ void SinkImpl::ConfirmStreamingRequest() {
 }
 
 void SinkImpl::SuspendedForReconfiguration() {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -306,7 +313,8 @@ void SinkImpl::SuspendedForReconfiguration() {
 }
 
 void SinkImpl::ReconfigurationComplete() {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -316,7 +324,8 @@ void SinkImpl::ReconfigurationComplete() {
 }
 
 void SinkImpl::StreamSuspended() {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -326,7 +335,8 @@ void SinkImpl::StreamSuspended() {
 }
 
 void SinkImpl::CancelStreamingRequest() {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -337,7 +347,8 @@ void SinkImpl::CancelStreamingRequest() {
 
 void SinkImpl::SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCodecId& codecId,
                                 int32_t priority) {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -347,7 +358,8 @@ void SinkImpl::SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCodec
 }
 
 void SinkImpl::UpdateRemoteDelay(uint16_t remote_delay_ms) {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
@@ -357,7 +369,8 @@ void SinkImpl::UpdateRemoteDelay(uint16_t remote_delay_ms) {
 }
 
 void SinkImpl::UpdateAudioConfigToHal(const ::bluetooth::le_audio::stream_config& config) {
-  if ((halSourceInterface_ == nullptr) || (le_audio_source_hal_state != HAL_STARTED)) {
+  if ((halSourceInterface_ == nullptr) ||
+      (le_audio_source_hal_state_ != AudioHalState::HAL_STARTED)) {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
