@@ -204,8 +204,8 @@ void LeAudioClientInterface::Source::UpdateBroadcastAudioConfigToHal(
         const ::bluetooth::le_audio::broadcast_offload_config& /*config*/) {}
 std::optional<::le_audio::broadcaster::BroadcastConfiguration>
 LeAudioClientInterface::Source::GetBroadcastConfig(
-    const std::vector<std::pair<::le_audio::types::LeAudioContextType, uint8_t>>& quality,
-    const std::optional<std::vector<::bluetooth::le_audio::types::acs_ac_record>>& pacs) const {
+        const std::vector<std::pair<::le_audio::types::LeAudioContextType, uint8_t>>& quality,
+        const std::optional<std::vector<::bluetooth::le_audio::types::acs_ac_record>>& pacs) const {
   return source_mock->GetBroadcastConfig(quality, pacs);
 }
 

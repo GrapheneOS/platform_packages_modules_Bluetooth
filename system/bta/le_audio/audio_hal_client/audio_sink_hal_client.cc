@@ -105,8 +105,8 @@ bool SinkImpl::Acquire() {
     return false;
   }
 
-  halSourceInterface_ = halInterface->GetSource(
-      source_stream_cb, get_main_thread(), is_broadcast_sink_);
+  halSourceInterface_ =
+          halInterface->GetSource(source_stream_cb, get_main_thread(), is_broadcast_sink_);
 
   if (halSourceInterface_ == nullptr) {
     log::error("Can't get Audio HAL Audio source interface");
@@ -212,8 +212,8 @@ bool SinkImpl::Start(const LeAudioCodecConfiguration& codec_configuration,
   }
 
   log::debug("bit rate: {}, num channels: {}, sample rate: {}, data interval: {}",
-            codec_configuration.bits_per_sample, codec_configuration.num_channels,
-            codec_configuration.sample_rate, codec_configuration.data_interval_us);
+             codec_configuration.bits_per_sample, codec_configuration.num_channels,
+             codec_configuration.sample_rate, codec_configuration.data_interval_us);
 
   audio::le_audio::LeAudioClientInterface::PcmParameters pcmParameters = {
           .data_interval_us = codec_configuration.data_interval_us,
