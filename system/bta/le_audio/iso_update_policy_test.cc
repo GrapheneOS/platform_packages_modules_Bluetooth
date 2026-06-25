@@ -375,6 +375,49 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_BothConfigsNull) {
   EXPECT_TRUE(IsoUpdatePolicy::IsSuspensionRequired(group));
 }
 
+TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_RemoteContextNotAvailable) {
+  LeAudioDeviceGroup group(1);
+  // Device only supports MEDIA
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf =
+          CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  // Target is GAME
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::GAME)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  group.SetPendingConfiguration();
+  // Remote doesn't support GAME, so teardown is required (fallback to non-IPU)
+  EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_RemoteContextNotAvailable) {
+  LeAudioDeviceGroup group(1);
+  // Device only supports MEDIA
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf =
+          CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  // Target is GAME
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::GAME)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  // Remote doesn't support GAME, so suspension is required (fallback to non-IPU)
+  EXPECT_TRUE(IsoUpdatePolicy::IsSuspensionRequired(group));
+}
+
 TEST_F(LeAudioIsoUpdatePolicyTest, IsContextSwitchSupported_MediaToGame) {
   LeAudioDeviceGroup group(1);
   auto device = AddDummyDevice(

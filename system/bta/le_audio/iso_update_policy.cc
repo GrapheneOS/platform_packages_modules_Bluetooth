@@ -77,16 +77,10 @@ uint32_t GetConfigChangeConditionFlags(const LeAudioDeviceGroup& group) {
   return flags;
 }
 
-bool IsIsoUpdateSupportedContextSwitch(const LeAudioDeviceGroup& group) {
-  auto audio_context_type_manager = AudioContextTypeManager::Get();
-  if (!audio_context_type_manager) {
-    log::warn("audio_context_type_manager is null");
-    return false;
-  }
-
+bool IsIsoUpdateSupportedContextSwitch(
+        const LeAudioDeviceGroup& group, types::LeAudioContextType target_context,
+        const types::BidirectionalPair<types::AudioContexts>& remote_contexts) {
   auto current_context = group.GetConfigurationContextType();
-  auto [target_context, remote_contexts] =
-          audio_context_type_manager->GetAudioContextsForTheGroup(&group);
   auto current_direction = group.GetConfiguredDirections();
 
   auto is_supported = [](types::LeAudioContextType ctx) {
@@ -110,7 +104,20 @@ bool IsoUpdatePolicy::IsTeardownCisRequired(const LeAudioDeviceGroup& group) {
     return true;
   }
 
-  if (!IsIsoUpdateSupportedContextSwitch(group)) {
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  log::assert_that(audio_context_type_manager != nullptr,
+                   "audio_context_type_manager must not be null");
+
+  auto [target_context, remote_contexts] =
+          audio_context_type_manager->GetAudioContextsForTheGroup(&group);
+
+  if (!remote_contexts.sink.any() && !remote_contexts.source.any()) {
+    log::debug("group_id={}: New context type is not available on the remote side",
+               group.group_id_);
+    return true;
+  }
+
+  if (!IsIsoUpdateSupportedContextSwitch(group, target_context, remote_contexts)) {
     log::info("group_id={}: context switch not in IPU whitelist, requiring CIG teardown",
               group.group_id_);
     return true;
@@ -134,18 +141,24 @@ bool IsoUpdatePolicy::IsSuspensionRequired(const LeAudioDeviceGroup& group) {
     return true;
   }
 
-  if (!IsIsoUpdateSupportedContextSwitch(group)) {
-    log::info("group_id={}: context switch not in IPU whitelist, requiring suspension",
-              group.group_id_);
-    return true;
-  }
-
   auto audio_context_type_manager = AudioContextTypeManager::Get();
   log::assert_that(audio_context_type_manager != nullptr,
                    "audio_context_type_manager must not be null");
 
-  auto [config_context, remote_contexts] =
+  auto [target_context, remote_contexts] =
           audio_context_type_manager->GetAudioContextsForTheGroup(&group);
+
+  if (!remote_contexts.sink.any() && !remote_contexts.source.any()) {
+    log::debug("group_id={}: New context type is not available on the remote side",
+               group.group_id_);
+    return true;
+  }
+
+  if (!IsIsoUpdateSupportedContextSwitch(group, target_context, remote_contexts)) {
+    log::info("group_id={}: context switch not in IPU whitelist, requiring suspension",
+              group.group_id_);
+    return true;
+  }
   auto current_direction = group.GetConfiguredDirections();
 
   if ((remote_contexts.sink.any() != current_direction.sink) ||
@@ -158,13 +171,13 @@ bool IsoUpdatePolicy::IsSuspensionRequired(const LeAudioDeviceGroup& group) {
     return true;
   }
 
-  auto target_config = group.GetConfiguration(config_context);
+  auto target_config = group.GetConfiguration(target_context);
   auto current_config = group.GetActiveConfiguration();
 
   if (!target_config || !current_config) {
     log::info("missing config. target: {}, current: {}", target_config ? "yes" : "no",
               current_config ? "yes" : "no");
-    return target_config != current_config;
+    return true;
   }
 
   // TODO(b/524102896): Check other codec parameters like SDU interval and max SDU size.
