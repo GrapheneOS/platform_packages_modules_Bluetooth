@@ -1370,6 +1370,10 @@ void bta_ag_sco_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
     if (bta_ag_is_sco_managed_by_audio() && p_scb->sendAcceptConnectionRsp) {
       bta_ag_sco_conn_rsp(p_scb, &p_scb->conn_data);
       p_scb->sendAcceptConnectionRsp = false;
+      if (com_android_bluetooth_flags_hfp_ag_sco_listen_stuck_fix()) {
+        bta_ag_cb.sco.p_curr_scb = p_scb;
+        bta_ag_cb.sco.state = BTA_AG_SCO_OPENING_ST;
+      }
       bta_ag_sco_event(p_scb, BTA_AG_SCO_CONN_OPEN_E);
       return;
     }
@@ -1380,6 +1384,10 @@ void bta_ag_sco_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
     if (bta_ag_is_sco_managed_by_audio() && p_scb->sendAcceptConnectionRsp) {
       bta_ag_sco_conn_rsp(p_scb, &p_scb->conn_data);
       p_scb->sendAcceptConnectionRsp = false;
+      if (com_android_bluetooth_flags_hfp_ag_sco_listen_stuck_fix()) {
+        bta_ag_cb.sco.p_curr_scb = p_scb;
+        bta_ag_cb.sco.state = BTA_AG_SCO_OPENING_ST;
+      }
       bta_ag_sco_event(p_scb, BTA_AG_SCO_CONN_OPEN_E);
       return;
     }
