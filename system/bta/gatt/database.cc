@@ -226,7 +226,10 @@ Octet16 Database::Hash() const {
     len += 4 + UuidSize(service.uuid);
 
     for (const auto& is : service.included_services) {
-      len += 8 + UuidSize(is.uuid);
+      len += 8;
+      if (UuidSize(is.uuid) == Uuid::kNumBytes16) {
+        len += Uuid::kNumBytes16;
+      }
     }
 
     for (const Characteristic& c : service.characteristics) {
@@ -272,8 +275,6 @@ Octet16 Database::Hash() const {
 
       if (UuidSize(is.uuid) == Uuid::kNumBytes16) {
         UINT16_TO_STREAM(p, is.uuid.As16Bit());
-      } else {
-        ARRAY_TO_STREAM(p, is.uuid.To128BitLE(), (int)Uuid::kNumBytes128);
       }
     }
 
