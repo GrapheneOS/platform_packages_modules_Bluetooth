@@ -224,3 +224,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hfp_ag_sco_listen_stuck_fix"
+    namespace: "bluetooth"
+    description: "Fix HFP AG SCO state machine stuck in LISTEN_ST when accepting connection."
+    bug: "527744996"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
