@@ -16,6 +16,8 @@
 
 package com.android.bluetooth.le_scan
 
+import android.Manifest.permission.BLUETOOTH_SCAN
+import android.annotation.RequiresPermission
 import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.bluetooth.BluetoothDevice
@@ -35,6 +37,7 @@ import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_MATCH_LOST
 import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.BatteryStatsManager
 import android.os.Binder
 import android.os.Build
@@ -93,6 +96,7 @@ constructor(
     periodicScanManagerParam: PeriodicScanManager? = null,
     looperParam: Looper? = null,
     private val timeProvider: TimeProvider = TimeProvider.systemClock,
+    permissionListenerParam: PermissionListener? = null,
 ) {
 
     private val scanIntentCancelListener = PendingIntent.CancelListener { intent ->
@@ -142,15 +146,37 @@ constructor(
 
     @Volatile internal var isTestModeEnabled = false
     private var testModeHandler: Handler? = null
+    private lateinit var permissionListener: PermissionListener
+
+    @RequiresPermission(BLUETOOTH_SCAN)
+    fun onPermissionChanged(uid: Int) = enforceThread {
+        val hasScanPermission =
+            adapterService.checkPermission(BLUETOOTH_SCAN, -1, uid) ==
+                PackageManager.PERMISSION_GRANTED
+        if (!hasScanPermission) {
+            for (client in scanManager.regularScanQueue) {
+                if (client.appUid == uid && client.isPendingIntentScan) {
+                    val intent = (client.app.type as ScannerApp.Type.PendingIntent).intent
+                    stopScanForIntent(intent)
+                }
+            }
+        }
+    }
 
     init {
         Log.d(TAG, "Created")
         isScreenOn = adapterService.displayListener.isScreenOn()
         post { onDisplayChanged(isScreenOn) }
+        if (Flags.scanPiOptimizationEnabled()) {
+            permissionListener = permissionListenerParam ?: PermissionListener(adapterService)
+        }
     }
 
     fun cleanup() {
         Log.i(TAG, "cleanup()")
+        if (Flags.scanPiOptimizationEnabled()) {
+            permissionListener.close()
+        }
         isAvailable = false
         handler.removeCallbacksAndMessages(null)
         postSync {

@@ -321,11 +321,6 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         }
 
         if (matchedResults.isNotEmpty()) {
-            Log.d(
-                TAG,
-                "Dispatching PI results for $client uid=${client.appUid} " +
-                    "(isNewDiscovery=$isNewDiscovery, backoff=${client.triggerBackOff}ms)",
-            )
             sendResultsByPendingIntent(matchedResults)
             client.previousSendTime = currentTime
             if (isNewDiscovery) {
@@ -334,6 +329,11 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
             if (!isScreenOn) {
                 client.triggerBackOff = calculateNextBackOff(client.triggerBackOff, currentTime)
             }
+            Log.d(
+                TAG,
+                "Dispatching ${matchedResults.size} PI results for $client uid=${client.appUid} " +
+                    "(isNewDiscovery=$isNewDiscovery, backoff=${client.triggerBackOff}ms)",
+            )
         }
     }
 
