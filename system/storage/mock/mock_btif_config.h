@@ -114,15 +114,16 @@ struct btif_config_set_uint64 {
 };
 extern struct btif_config_set_uint64 btif_config_set_uint64;
 // Name: btif_config_get_str
-// Params: const std::string& section, const std::string& key, char* value, int*
+// Params: const std::string& section, const std::string& key, char* value,
+// size_t*
 // size_bytes Returns: bool
 struct btif_config_get_str {
   std::function<bool(const std::string& section, const std::string& key, char* value,
-                     int* size_bytes)>
+                     size_t* size_bytes)>
           body{[](const std::string& /* section */, const std::string& /* key */, char* /* value */,
-                  int* /* size_bytes */) { return false; }};
+                  size_t* /* size_bytes */) { return false; }};
   bool operator()(const std::string& section, const std::string& key, char* value,
-                  int* size_bytes) {
+                  size_t* size_bytes) {
     return body(section, key, value, size_bytes);
   }
 };

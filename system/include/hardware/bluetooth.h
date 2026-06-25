@@ -517,7 +517,7 @@ typedef enum {
 /** Bluetooth Adapter Property data structure */
 typedef struct {
   bt_property_type_t type;
-  int len;
+  size_t len;
   void* val;
 } bt_property_t;
 

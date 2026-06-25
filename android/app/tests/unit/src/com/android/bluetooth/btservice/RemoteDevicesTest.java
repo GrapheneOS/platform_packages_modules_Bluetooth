@@ -1333,6 +1333,62 @@ public class RemoteDevicesTest {
         assertThat(mRemoteDevices.getAlias(mDevice)).isEqualTo(testAlias);
     }
 
+    @Test
+    public void testLeAppearance_setAndGet() {
+        DeviceProperties prop =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress("11:22:33:44:55:66"));
+        assertThat(prop.getLeAppearance()).isEqualTo(0);
+
+        prop.setLeAppearance(1234);
+        assertThat(prop.getLeAppearance()).isEqualTo(1234);
+    }
+
+    @Test
+    public void devicePropertyChangedCallback_LeAppearance() {
+        DeviceProperties prop =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        assertThat(prop.getLeAppearance()).isEqualTo(0);
+        byte[] address = Util.getByteAddress(mDevice);
+        int[] types = new int[] {AbstractionLayer.BT_PROPERTY_LE_APPEARANCE};
+        byte[][] values = new byte[][] {Util.intToByteArray(1234)};
+        mRemoteDevices.devicePropertyChangedCallback(
+                address, mDevice.getAddressType(), types, values);
+        mLooper.dispatchNext();
+        assertThat(mRemoteDevices.getDeviceProperties(mDevice).getLeAppearance()).isEqualTo(1234);
+    }
+
+    @Test
+    public void devicePropertyChangedCallback_LeAppearance_zeroValue_isSkipped() {
+        DeviceProperties prop =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        prop.setLeAppearance(1234);
+        assertThat(prop.getLeAppearance()).isEqualTo(1234);
+
+        byte[] address = Util.getByteAddress(mDevice);
+        int[] types = new int[] {AbstractionLayer.BT_PROPERTY_LE_APPEARANCE};
+        byte[][] values = new byte[][] {Util.intToByteArray(0)};
+        mRemoteDevices.devicePropertyChangedCallback(
+                address, mDevice.getAddressType(), types, values);
+        mLooper.dispatchNext();
+
+        assertThat(mRemoteDevices.getDeviceProperties(mDevice).getLeAppearance()).isEqualTo(1234);
+    }
+
+    @Test
+    public void getLeAppearance_noDeviceProperties_returnsZero() {
+        assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
+        assertThat(mRemoteDevices.getLeAppearance(mDevice)).isEqualTo(0);
+    }
+
+    @Test
+    public void getLeAppearance_devicePropertiesExist_returnsStoredAppearance() {
+        DeviceProperties prop =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        prop.setLeAppearance(5678);
+
+        assertThat(mRemoteDevices.getLeAppearance(mDevice)).isEqualTo(5678);
+    }
+
     private List<BluetoothDevice> fillLruCacheWithDevices(
             int count, BiConsumer<Integer, DeviceProperties> propertySetter) {
         List<BluetoothDevice> devices = new ArrayList<>();

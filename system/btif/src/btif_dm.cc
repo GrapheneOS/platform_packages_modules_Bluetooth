@@ -841,8 +841,7 @@ void btif_update_remote_properties(const RawAddress& bdaddr, BD_NAME bd_name, DE
 
   /* remote name */
   if (strlen((const char*)bd_name)) {
-    properties.push_back(
-            bt_property_t{BT_PROPERTY_BDNAME, static_cast<int>(strlen((char*)bd_name)), bd_name});
+    properties.push_back(bt_property_t{BT_PROPERTY_BDNAME, strlen((char*)bd_name), bd_name});
     status = btif_storage_set_remote_device_property(bdaddr, &properties.back());
     ASSERTC(status == BT_STATUS_SUCCESS, "failed to save remote device name", status);
   }
@@ -1712,8 +1711,8 @@ static void btif_dm_search_devices_evt(tBTA_DM_SEARCH_EVT event, tBTA_DM_SEARCH*
         /* BD_NAME */
         /* Don't send BDNAME if it is empty */
         if (bdname.name[0]) {
-          bt_properties.push_back(bt_property_t{
-                  BT_PROPERTY_BDNAME, static_cast<int>(strlen((char*)bdname.name)), &bdname});
+          bt_properties.push_back(
+                  bt_property_t{BT_PROPERTY_BDNAME, strlen((char*)bdname.name), &bdname});
         }
 
         /* DEV_CLASS */
@@ -1904,8 +1903,8 @@ static void add_advertised_uuids_to_properties(std::vector<bt_property_t>& bt_pr
                                                ? BT_PROPERTY_UUIDS_FROM_LE_ADVERTISING_DATA
                                                : BT_PROPERTY_UUIDS_FROM_EXTENDED_INQUIRY_RESPONSE;
 
-    bt_properties.push_back(bt_property_t{property_type, static_cast<int>(uuids_value.size()),
-                                          (void*)uuids_value.data()});
+    bt_properties.push_back(
+            bt_property_t{property_type, uuids_value.size(), (void*)uuids_value.data()});
   }
 }
 
@@ -2318,7 +2317,7 @@ static void btif_on_service_discovery_results_(RawAddress bd_addr,
       }
     }
 
-    bredr_prop = {BT_PROPERTY_UUIDS, static_cast<int>(Uuid::kNumBytes128 * uuids.size()),
+    bredr_prop = {BT_PROPERTY_UUIDS, (Uuid::kNumBytes128 * uuids.size()),
                   (void*)bredr_property_value.data()};
 
     bt_status_t ret = btif_storage_set_remote_device_property(bd_addr, &bredr_prop);
@@ -2336,7 +2335,7 @@ static void btif_on_service_discovery_results_(RawAddress bd_addr,
       auto uuid_128bit = uuid.To128BitBE();
       le_property_value.insert(le_property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
     }
-    le_prop = {BT_PROPERTY_UUIDS_LE, static_cast<int>(Uuid::kNumBytes128 * le_uuids.size()),
+    le_prop = {BT_PROPERTY_UUIDS_LE, (Uuid::kNumBytes128 * le_uuids.size()),
                (void*)le_property_value.data()};
   }
 
@@ -2464,7 +2463,7 @@ static void btif_on_service_discovery_results(RawAddress bd_addr,
                                   uuid_128bit.end());
     }
 
-    bredr_prop = {BT_PROPERTY_UUIDS, static_cast<int>(Uuid::kNumBytes128 * uuids.size()),
+    bredr_prop = {BT_PROPERTY_UUIDS, (Uuid::kNumBytes128 * uuids.size()),
                   (void*)bredr_property_value.data()};
 
     bt_status_t ret = btif_storage_set_remote_device_property(bd_addr, &bredr_prop);
@@ -2481,7 +2480,7 @@ static void btif_on_service_discovery_results(RawAddress bd_addr,
       auto uuid_128bit = uuid.To128BitBE();
       le_property_value.insert(le_property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
     }
-    le_prop = {BT_PROPERTY_UUIDS_LE, static_cast<int>(Uuid::kNumBytes128 * le_uuids.size()),
+    le_prop = {BT_PROPERTY_UUIDS_LE, (Uuid::kNumBytes128 * le_uuids.size()),
                (void*)le_property_value.data()};
 
     tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
@@ -2578,8 +2577,7 @@ static void btif_on_gatt_results_(RawAddress bd_addr, std::vector<bluetooth::Uui
   }
 
   prop.push_back(bt_property_t{(is_transport_le) ? BT_PROPERTY_UUIDS_LE : BT_PROPERTY_UUIDS,
-                               static_cast<int>(Uuid::kNumBytes128 * uuids.size()),
-                               (void*)property_value.data()});
+                               (Uuid::kNumBytes128 * uuids.size()), (void*)property_value.data()});
 
   /* Also write this to the NVRAM */
   bt_status_t ret = btif_storage_set_remote_device_property(bd_addr, &prop[0]);
@@ -2617,8 +2615,7 @@ static void btif_on_gatt_results_(RawAddress bd_addr, std::vector<bluetooth::Uui
     bredr_property_value.insert(bredr_property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
   }
 
-  prop.push_back(bt_property_t{BT_PROPERTY_UUIDS,
-                               static_cast<int>(Uuid::kNumBytes128 * bredr_uuids.size()),
+  prop.push_back(bt_property_t{BT_PROPERTY_UUIDS, (Uuid::kNumBytes128 * bredr_uuids.size()),
                                (void*)bredr_property_value.data()});
 
   /* Send the event to the BTIF */
@@ -2697,8 +2694,7 @@ static void btif_on_gatt_results(RawAddress bd_addr, std::vector<bluetooth::Uuid
   }
 
   prop.push_back(bt_property_t{(is_transport_le) ? BT_PROPERTY_UUIDS_LE : BT_PROPERTY_UUIDS,
-                               static_cast<int>(Uuid::kNumBytes128 * uuids.size()),
-                               (void*)property_value.data()});
+                               (Uuid::kNumBytes128 * uuids.size()), (void*)property_value.data()});
 
   /* Also write this to the NVRAM */
   bt_status_t ret = btif_storage_set_remote_device_property(bd_addr, &prop[0]);
@@ -2744,8 +2740,7 @@ static void btif_on_gatt_results(RawAddress bd_addr, std::vector<bluetooth::Uuid
     bredr_property_value.insert(bredr_property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
   }
 
-  prop.push_back(bt_property_t{BT_PROPERTY_UUIDS,
-                               static_cast<int>(Uuid::kNumBytes128 * bredr_uuids.size()),
+  prop.push_back(bt_property_t{BT_PROPERTY_UUIDS, (Uuid::kNumBytes128 * bredr_uuids.size()),
                                (void*)bredr_property_value.data()});
 
   /* Send the event to the BTIF */
@@ -2768,8 +2763,7 @@ static void btif_on_name_read(const RawAddress& bd_addr, tHCI_ERROR_CODE hci_sta
   // Needs 3 properties if during_device_search is true
   std::vector<bt_property_t> properties;
 
-  properties.push_back(bt_property_t{BT_PROPERTY_BDNAME,
-                                     static_cast<int>(strnlen((char*)bd_name, BD_NAME_LEN)),
+  properties.push_back(bt_property_t{BT_PROPERTY_BDNAME, strnlen((char*)bd_name, BD_NAME_LEN),
                                      (void*)(bd_name)});
 
   const bt_status_t status = btif_storage_set_remote_device_property(bd_addr, properties.data());
@@ -4288,8 +4282,7 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
 
     // Apply the BR/EDR pairing variant in case of CTKD
     std::optional<PairingType> bredr_pairing_type = btif_storage_get_bredr_pairing_type(bd_addr);
-    if (com_android_bluetooth_flags_incoming_ctkd_requirements() && p_auth_cmpl->is_ctkd &&
-        bredr_pairing_type.has_value()) {
+    if (p_auth_cmpl->is_ctkd && bredr_pairing_type.has_value()) {
       pairing_cb.pairing_type.variant = bredr_pairing_type.value().variant;
     }
   }

@@ -21,22 +21,11 @@ flag {
     }
 }
 
-
 flag {
     name: "flush_socket_accept_signal"
     namespace: "bluetooth"
     description: "Flush the socket accept signal to minimize the latency"
     bug: "461807788"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "add_address_mapping_for_lecoc"
-    namespace: "bluetooth"
-    description: "Derive the pseudo address from the identity address for LE CoC"
-    bug: "465859619"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
@@ -67,16 +56,6 @@ flag {
     namespace: "bluetooth"
     description: "Support LE CoC with fixed PSM for offload sockets"
     bug: "478274484"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "close_conn_socket_on_failure"
-    namespace: "bluetooth"
-    description: "Close the connection socket on failure from OBEX server session"
-    bug: "481154811"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

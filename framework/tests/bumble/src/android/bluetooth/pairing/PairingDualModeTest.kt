@@ -525,10 +525,7 @@ class PairingDualModeTest {
      * 3. Remove Bond
      * 4. Call getBondStatus()
      */
-    @RequiresFlagsEnabled(
-        "com.android.bluetooth.flags.provide_pairing_algo",
-        "com.android.bluetooth.flags.enable_get_bond_status",
-    )
+    @RequiresFlagsEnabled("com.android.bluetooth.flags.provide_pairing_algo")
     @Test
     fun testGetBondStatus() {
         testStep_BondBrEdr(null)
@@ -551,10 +548,7 @@ class PairingDualModeTest {
      * 3. Remove Bond
      * 4. Call getBondStatus()
      */
-    @RequiresFlagsEnabled(
-        "com.android.bluetooth.flags.provide_pairing_algo",
-        "com.android.bluetooth.flags.enable_get_bond_status",
-    )
+    @RequiresFlagsEnabled("com.android.bluetooth.flags.provide_pairing_algo")
     @Test
     fun testLe_GetBondStatus() {
         testStep_BondLe(null, remoteLeDevice, OwnAddressType.RANDOM)

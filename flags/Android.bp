@@ -43,6 +43,7 @@ aconfig_declarations {
         "native.aconfig",
         "opp.aconfig",
         "pairing.aconfig",
+        "pan.aconfig",
         "pbap.aconfig",
         "ranging.aconfig",
         "rfcomm.aconfig",

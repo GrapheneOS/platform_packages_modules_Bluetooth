@@ -22,7 +22,7 @@
  *
  ******************************************************************************/
 
-#include <cstring>
+#include <algorithm>
 
 #include "p_256_ecc_pp.h"
 
@@ -38,8 +38,8 @@ void p_256_init_curve() {
   ec->p[1] = 0xFFFFFFFF;
   ec->p[0] = 0xFFFFFFFF;
 
-  memset(ec->omega, 0, KEY_LENGTH_DWORDS_P256);
-  memset(ec->a, 0, KEY_LENGTH_DWORDS_P256);
+  std::fill_n(ec->omega, KEY_LENGTH_DWORDS_P256, 0);
+  std::fill_n(ec->a, KEY_LENGTH_DWORDS_P256, 0);
 
   ec->a_minus3 = true;
 

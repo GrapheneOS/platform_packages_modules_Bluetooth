@@ -204,8 +204,8 @@ void LeAudioClientInterface::Source::UpdateBroadcastAudioConfigToHal(
         const ::bluetooth::le_audio::broadcast_offload_config& /*config*/) {}
 std::optional<::le_audio::broadcaster::BroadcastConfiguration>
 LeAudioClientInterface::Source::GetBroadcastConfig(
-    const std::vector<std::pair<::le_audio::types::LeAudioContextType, uint8_t>>& quality,
-    const std::optional<std::vector<::bluetooth::le_audio::types::acs_ac_record>>& pacs) const {
+        const std::vector<std::pair<::le_audio::types::LeAudioContextType, uint8_t>>& quality,
+        const std::optional<std::vector<::bluetooth::le_audio::types::acs_ac_record>>& pacs) const {
   return source_mock->GetBroadcastConfig(quality, pacs);
 }
 
@@ -571,5 +571,31 @@ TEST_F(LeAudioClientAudioTest, testLeAudioClientAudioSinkAcquireBroadcast) {
   ASSERT_NE(broadcast_sink, nullptr);
 
   EXPECT_CALL(mock_hal_interface_audio_source_, Cleanup());
+  broadcast_sink.reset();
+}
+
+// Verifies that concurrent Unicast and Broadcast sessions release cleanly without state conflicts
+TEST_F(LeAudioClientAudioTest, testLeAudioClientAudioSinkConcurrentAcquireRelease) {
+  // Acquire Unicast Sink
+  EXPECT_CALL(mock_client_interface_, GetSource(_, _, false));
+  auto unicast_sink = LeAudioSinkAudioHalClient::AcquireUnicast();
+  ASSERT_NE(unicast_sink, nullptr);
+
+  // Acquire Broadcast Sink
+  EXPECT_CALL(mock_client_interface_, GetSource(_, _, true));
+  auto broadcast_sink = LeAudioSinkAudioHalClient::AcquireBroadcast();
+  ASSERT_NE(broadcast_sink, nullptr);
+
+  // Start both
+  ASSERT_TRUE(unicast_sink->Start(default_codec_conf, &mock_hal_source_event_receiver_));
+  ASSERT_TRUE(broadcast_sink->Start(default_codec_conf, &mock_hal_source_event_receiver_));
+
+  // Release Unicast Sink first
+  EXPECT_CALL(mock_hal_interface_audio_source_, Cleanup()).Times(1);
+  unicast_sink.reset();
+
+  // Release Broadcast Sink (Must also trigger Cleanup; if the shared state bug existed, this would
+  // be skipped)
+  EXPECT_CALL(mock_hal_interface_audio_source_, Cleanup()).Times(1);
   broadcast_sink.reset();
 }

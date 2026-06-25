@@ -82,7 +82,7 @@ const tL2CAP_APPL_INFO avct_l2c_appl = {
  *                  determine if it should yield to the peer.
  *
  *                  If at least one client connection on this link is configured
- *                  as passive (AVCT_PASSIVE), the link is considered passive
+ *                  as passive (is_passive set to true), the link is considered passive
  *                  for collision resolution, and the incoming connection from
  *                  the peer will be accepted.
  *
@@ -94,7 +94,7 @@ static bool avct_l2c_is_any_passive(tAVCT_LCB* p_lcb) {
   const tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
-      if (p_ccb->cc.control & AVCT_PASSIVE) {
+      if (p_ccb->cc.is_passive) {
         log::verbose("Control channel configured as passive peer:{}", p_lcb->peer_addr);
         return true;
       }

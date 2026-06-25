@@ -81,7 +81,7 @@ const tL2CAP_APPL_INFO avct_l2c_br_appl = {avct_l2c_br_connect_ind_cback,
  *                  establishment collisions.
  *
  *                  It scans all client connections sharing the underlying link.
- *                  If at least one client is configured as passive (AVCT_PASSIVE),
+ *                  If at least one client is configured as passive (is_passive set to true),
  *                  the browsing channel collision is resolved by yielding to the
  *                  peer (accepting their incoming browse connection).
  *
@@ -94,7 +94,7 @@ static bool avct_l2c_br_is_any_passive(tAVCT_BCB* p_bcb) {
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
-      if (p_ccb->cc.control & AVCT_PASSIVE) {
+      if (p_ccb->cc.is_passive) {
         log::verbose("Browse channel configured as passive peer:{}", p_lcb->peer_addr);
         return true;
       }

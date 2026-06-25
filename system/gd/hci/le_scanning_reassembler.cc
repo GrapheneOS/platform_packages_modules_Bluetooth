@@ -163,7 +163,13 @@ std::list<LeScanningReassembler::AdvertisingFragment>::iterator
 LeScanningReassembler::AppendFragment(const AdvertisingKey& key, uint16_t extended_event_type,
                                       const std::vector<uint8_t>& data) {
   auto it = FindFragment(key);
-  if (it != cache_.end()) {
+  if (it == cache_.end()) {
+    if (cache_.size() >= kMaximumCacheSize) {
+      cache_.pop_back();
+    }
+    cache_.emplace_front(key, extended_event_type, data);
+    it = cache_.begin();
+  } else {
     // Legacy scan responses don't contain a 'connectable' bit, so this adds the
     // 'connectable' bit from the initial report.
     if ((extended_event_type & (1 << kLegacyBit)) &&
@@ -174,15 +180,16 @@ LeScanningReassembler::AppendFragment(const AdvertisingKey& key, uint16_t extend
       it->extended_event_type = extended_event_type;
     }
     it->data.insert(it->data.end(), data.cbegin(), data.cend());
-    return it;
   }
 
-  if (cache_.size() > kMaximumCacheSize) {
-    cache_.pop_back();
+  if (com_android_bluetooth_flags_limit_reassembled_advertising_data_size() &&
+      it->data.size() > kMaximumAdvertisingDataSize) {
+    log::warn("Reassembled advertising data would exceed maximum limit of {}. Truncating data.",
+              kMaximumAdvertisingDataSize);
+    it->data.resize(kMaximumAdvertisingDataSize);
   }
 
-  cache_.emplace_front(key, extended_event_type, data);
-  return cache_.begin();
+  return it;
 }
 
 void LeScanningReassembler::RemoveFragment(const AdvertisingKey& key) {
@@ -213,17 +220,26 @@ std::list<LeScanningReassembler::PeriodicAdvertisingFragment>::iterator
 LeScanningReassembler::AppendPeriodicFragment(uint16_t sync_handle,
                                               const std::vector<uint8_t>& data) {
   auto it = FindPeriodicFragment(sync_handle);
-  if (it != periodic_cache_.end()) {
+  if (it == periodic_cache_.end()) {
+    if (periodic_cache_.size() >= kMaximumPeriodicCacheSize) {
+      periodic_cache_.pop_back();
+    }
+    periodic_cache_.emplace_front(sync_handle, data);
+    it = periodic_cache_.begin();
+  } else {
     it->data.insert(it->data.end(), data.cbegin(), data.cend());
-    return it;
   }
 
-  if (periodic_cache_.size() > kMaximumPeriodicCacheSize) {
-    periodic_cache_.pop_back();
+  if (com_android_bluetooth_flags_limit_reassembled_advertising_data_size() &&
+      it->data.size() > kMaximumAdvertisingDataSize) {
+    log::warn(
+            "Reassembled periodic advertising data would exceed maximum limit of {}. Truncating "
+            "data.",
+            kMaximumAdvertisingDataSize);
+    it->data.resize(kMaximumAdvertisingDataSize);
   }
 
-  periodic_cache_.emplace_front(sync_handle, data);
-  return periodic_cache_.begin();
+  return it;
 }
 
 std::list<LeScanningReassembler::PeriodicAdvertisingFragment>::iterator

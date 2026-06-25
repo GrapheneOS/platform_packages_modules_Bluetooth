@@ -9,6 +9,9 @@
     "   3. qos_configurations : ",
     "        Array of QoS specific configurations",
     "        QoS configuration values are as per BAP spec 1.0",
+    "   4. latency_settings : ",
+    "        Array of latency specific configurations",
+    "        Predefined: Latency_One_TwoChan, Latency_One_OneChan, Latency_Two_OneChan, Latency_Two_TwoChan",
     " Example values which can be used as 'codec_configuration.type'",
     "   Codec Configuration parameter types:",
     "     SUPPORTED_SAMPLING_FREQUENCY = 1",
@@ -42,1148 +45,1312 @@
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "VND_One-OneChan-SnkAse-Lc3_48_2_155octs_High_Reliability_2",
       "codec_config_name": "VND_One-OneChan-SnkAse-Lc3_48_2_155octs_1",
       "qos_config_name": [
         "VND_QoS_Config_R24_L100"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "VND_Two-OneChan-SnkAse-Lc3_48_2_155octs_High_Reliability_2",
       "codec_config_name": "VND_Two-OneChan-SnkAse-Lc3_48_2_155octs",
       "qos_config_name": [
         "VND_QoS_Config_R24_L100"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_1_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_1_1",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_32_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_1_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_32_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_2_1",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_32_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_2_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_32_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_1_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_1_1",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_1_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_2_1",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_2_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2-Two-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2-Two-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2-Two-OneChan-SrcAse-Lc3_16_2_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2-Two-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2-Two-OneChan-SrcAse-Lc3_16_2_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2-Two-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1-Two-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1-Two-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_1-Two-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_1-Two-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_2-Two-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_2-Two-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1-Two-OneChan-SrcAse-Lc3_16_1_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1-Two-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_1-Two-OneChan-SrcAse-Lc3_16_1_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_1-Two-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "VND_Two-OneChan-SnkAse-Lc3_48_2-Two-OneChan-SrcAse-Lc3_48_2",
       "codec_config_name": "VND_Two-OneChan-SnkAse_Two-OneChan-SrcAse-Lc3_48",
       "qos_config_name": [
         "VND_QoS_Config_R31_L100"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_2-One-TwoChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_2-One-TwoChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_2-One-TwoChan-SrcAse-Lc3_32_2_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_2-One-TwoChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_32_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2-One-TwoChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2-One-TwoChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2-One-TwoChan-SrcAse-Lc3_16_2_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2-One-TwoChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2-One-TwoChan-SrcAse-Lc3_16_2_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2-One-TwoChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1-One-TwoChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1-One-TwoChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1-One-TwoChan-SrcAse-Lc3_16_1_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1-One-TwoChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1-One-TwoChan-SrcAse-Lc3_16_1_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1-One-TwoChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_1",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "Two-OneChan-SrcAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_48_4_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_48_3_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_48_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_48_1_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_48_2_Low_Latency",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_48_1_Low_Latency",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_32_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_32_1_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_24_1_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_24_1",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SrcAse-Lc3_16_1_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_16_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_1",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_16_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_16_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_24_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_24_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_24_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_24_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_24_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_24_2_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_24_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_24_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_24_2_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_24_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_24_2_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_24_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_2-Two-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_2-Two-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_1-Two-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_1-Two-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_1-Two-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_1-Two-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_2-Two-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_2-Two-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_2-Two-OneChan-SrcAse-Lc3_32_2_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_2-Two-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_32_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_32_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_32_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_3-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_3-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_48_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_48_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_1-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2_1",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_32_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_32_2_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4_High_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4_1",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_48_4_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_48_4_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_3_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_3_High_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_3_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_48_3_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_2_High_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_2_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_48_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_1_High_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_1_2",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_48_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4_High_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4_1",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_48_4_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_48_4_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_3_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_3_High_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_3_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_48_3_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_2_High_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_2_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_48_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_1_High_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_1_2",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_48_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4_High_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4_1",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_48_4_1"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_48_4_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_3_High_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_3_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_48_3_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_3_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_3",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_2_High_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_2_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_48_2_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_1_High_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_High_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_1_2",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_48_1_2"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "VND_SingleDev_TwoChanStereoSnk_OneChanStereoSrc_32khz_60octs_Low_Latency_1",
@@ -1260,266 +1427,304 @@
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4-Two-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4-Two-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4-Two-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_1-Two-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_1-Two-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_3-Two-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_3-Two-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_2-Two-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_2-Two-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4-Two-OneChan-SrcAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4-Two-OneChan-SrcAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4-Two-OneChan-SrcAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4-Two-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4-One-TwoChan-SrcAse-Lc3_32_2_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4-One-TwoChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4-One-TwoChan-SrcAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4-One-TwoChan-SrcAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4-One-TwoChan-SrcAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4-One-TwoChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_3-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_3-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_48_1_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_48_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "One-TwoChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "One-TwoChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_TwoChan"
     },
     {
       "name": "Two-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2_Balanced_Reliability",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_Two_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_16_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_16_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_16_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_48_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_1-One-OneChan-SrcAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_3-One-OneChan-SrcAse-Lc3_32_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_3-One-OneChan-SrcAse-Lc3_32_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_3-One-OneChan-SrcAse-Lc3_48_1_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_3-One-OneChan-SrcAse-Lc3_48_1",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_48_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_48_2_Low_Latency",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_2-One-OneChan-SrcAse-Lc3_48_2",
       "qos_config_name": [
         "QoS_Config_Low_Latency"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_24_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_24_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_16_2_Balanced_Reliability",
       "codec_config_name": "One-OneChan-SnkAse-Lc3_48_4-One-OneChan-SrcAse-Lc3_16_2",
       "qos_config_name": [
         "QoS_Config_Balanced_Reliability"
-      ]
+      ],
+      "latency_setting_name": "Latency_One_OneChan"
     },
     {
       "name": "VND_SingleDev_TwoChanStereoSrc_48khz_100octs_Balanced_Reliability_1",
@@ -4776,7 +4981,7 @@
         }
       ]
     },
-     {
+    {
       "name": "VND_One-OneChan-SnkAse-Lc3_48_2_155octs_1",
       "subconfigurations": [
         {
@@ -4830,7 +5035,7 @@
         }
       ]
     },
-     {
+    {
       "name": "VND_Two-OneChan-SnkAse-Lc3_48_2_155octs",
       "subconfigurations": [
         {
@@ -11751,6 +11956,48 @@
       "target_latency": "HIGH_RELIABILITY",
       "retransmission_number": 0,
       "max_transport_latency": 0
+    }
+  ],
+  "latency_settings": [
+    {
+      "name": "Latency_One_TwoChan",
+      "default_suggested_latency_ms": 200,
+      "suggested_latency_rules": [
+        {
+          "suggested_latency_ms": 5,
+          "config_change_condition_bitmask": 1
+        }
+      ]
+    },
+    {
+      "name": "Latency_One_OneChan",
+      "default_suggested_latency_ms": 100,
+      "suggested_latency_rules": [
+        {
+          "suggested_latency_ms": 5,
+          "config_change_condition_bitmask": 1
+        }
+      ]
+    },
+    {
+      "name": "Latency_Two_OneChan",
+      "default_suggested_latency_ms": 400,
+      "suggested_latency_rules": [
+        {
+          "suggested_latency_ms": 5,
+          "config_change_condition_bitmask": 1
+        }
+      ]
+    },
+    {
+      "name": "Latency_Two_TwoChan",
+      "default_suggested_latency_ms": 600,
+      "suggested_latency_rules": [
+        {
+          "suggested_latency_ms": 5,
+          "config_change_condition_bitmask": 1
+        }
+      ]
     }
   ]
 }

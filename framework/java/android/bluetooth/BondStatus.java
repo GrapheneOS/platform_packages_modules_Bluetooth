@@ -16,7 +16,6 @@
 
 package android.bluetooth;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -26,15 +25,12 @@ import android.bluetooth.BluetoothDevice.PairingVariant;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import com.android.bluetooth.flags.Flags;
-
 /**
  * Represents the bond status of a Bluetooth device.
  *
  * <p>This class is used to hold the bond status details like pairing algorithm and variant of a
  * Bluetooth device.
  */
-@FlaggedApi(Flags.FLAG_ENABLE_GET_BOND_STATUS)
 public final class BondStatus {
     private final InnerParcel mParcel;
 
@@ -61,7 +57,6 @@ public final class BondStatus {
     /**
      * @return the {@link BondStatus} associated with this parcel
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_GET_BOND_STATUS)
     @RequiresNoPermission
     static @Nullable BondStatus fromParcel(InnerParcel parcel) {
         if (parcel == null) {

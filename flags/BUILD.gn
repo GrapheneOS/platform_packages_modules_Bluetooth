@@ -36,6 +36,7 @@ aconfig("bluetooth_flags_c_lib") {
     "native.aconfig",
     "opp.aconfig",
     "pairing.aconfig",
+    "pan.aconfig",
     "pbap.aconfig",
     "ranging.aconfig",
     "rfcomm.aconfig",

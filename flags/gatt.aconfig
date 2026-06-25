@@ -155,3 +155,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "gatt_connection_update"
+    namespace: "bluetooth"
+    description: "Expose GATT connection update API"
+    bug: "527159501"
+}

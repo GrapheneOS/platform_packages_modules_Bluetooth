@@ -3512,11 +3512,9 @@ void btm_sec_encryption_change_evt(uint16_t handle, tHCI_STATUS status, uint8_t 
 
       // CTKD request from the remote central device will get rejected if the link is "not"
       // encrypted. So we should mark the link as encrypted immediately.
-      if (com_android_bluetooth_flags_incoming_ctkd_requirements()) {
-        BtmDevice* p_device = btm_get_dev_by_handle(handle);
-        if (p_device != nullptr) {
-          p_device->sec_rec.set_device_encrypted();
-        }
+      BtmDevice* p_device = btm_get_dev_by_handle(handle);
+      if (p_device != nullptr) {
+        p_device->sec_rec.set_device_encrypted();
       }
       return;
     }

@@ -849,15 +849,17 @@ static bt_os_callouts_t sBluetoothOsCallouts = {
 static bool initNative(JNIEnv* env, jobject obj, jboolean isGuest, jboolean isCommonCriteriaMode,
                        int configCompareResult, jboolean isAtvDevice, jstring jHciInstanceName,
                        jboolean platformSupportAutonomousRepairingInitiation) {
-  std::unique_lock<std::shared_timed_mutex> lock(jniObjMutex);
+  {
+    std::unique_lock<std::shared_timed_mutex> lock(jniObjMutex);
 
-  log::verbose("");
+    log::verbose("");
 
-  android_bluetooth_UidTraffic.clazz =
-          (jclass)env->NewGlobalRef(env->FindClass("android/bluetooth/UidTraffic"));
+    android_bluetooth_UidTraffic.clazz =
+            (jclass)env->NewGlobalRef(env->FindClass("android/bluetooth/UidTraffic"));
 
-  sJniAdapterServiceObj = env->NewGlobalRef(obj);
-  sJniCallbacksObj = env->NewGlobalRef(env->GetObjectField(obj, sJniCallbacksField));
+    sJniAdapterServiceObj = env->NewGlobalRef(obj);
+    sJniCallbacksObj = env->NewGlobalRef(env->GetObjectField(obj, sJniCallbacksField));
+  }
 
   if (!sBluetoothInterface) {
     return JNI_FALSE;
@@ -879,12 +881,11 @@ static bool initNative(JNIEnv* env, jobject obj, jboolean isGuest, jboolean isCo
 }
 
 static bool cleanupNative(JNIEnv* env, jobject /* obj */) {
-  std::unique_lock<std::shared_timed_mutex> lock(jniObjMutex);
-
   log::verbose("");
 
   bluetooth_cleanup();
   log::info("return from cleanup");
+  std::unique_lock<std::shared_timed_mutex> lock(jniObjMutex);
 
   if (sJniCallbacksObj) {
     env->DeleteGlobalRef(sJniCallbacksObj);

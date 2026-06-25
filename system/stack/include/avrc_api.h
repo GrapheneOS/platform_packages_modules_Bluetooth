@@ -53,14 +53,6 @@
 #define AVRC_FAIL AvctResult::kFail
 #define AVRC_BAD_PARAM AvctResult::kBadParam
 
-/* Control role - same as AVCT_TARGET/AVCT_CONTROL/AVCT_PASSIVE */
-/* target  */
-#define AVRC_CT_TARGET 1
-/* controller  */
-#define AVRC_CT_CONTROL 2
-/* If conflict, allow the other side to succeed  */
-#define AVRC_CT_PASSIVE 4
-
 enum tAVRC_EVENT : uint8_t {
   AVRC_OPEN_IND_EVT = 0,          /* Connection successfully opened */
   AVRC_CLOSE_IND_EVT = 1,         /* Connection closed */
@@ -201,7 +193,9 @@ typedef struct {
   tAVRC_MSG_CBACK msg_cback;   /* application message callback */
   uint32_t company_id;         /* the company ID  */
   tAVCT_ROLE conn;             /* Connection role (Initiator/acceptor) */
-  uint8_t control;             /* Control role (Control/Target) */
+  bool is_controller;          /* Request Controller role */
+  bool is_target;              /* Request Target role */
+  bool is_passive;             /* If conflict, allow the other side to succeed */
 } tAVRC_CONN_CB;
 
 typedef struct {
@@ -410,11 +404,8 @@ AvctResult AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
  *                      AVCTP_INT for initiator connections and AVCTP_ACP
  *                      for acceptor connections.
  *
- *                      p_ccb->control: Control role.  This is set to
- *                      AVRC_CT_TARGET for target connections, AVRC_CT_CONTROL
- *                      for control connections or
- *                      (AVRC_CT_TARGET|AVRC_CT_CONTROL) for connections that
- *                      support both roles.
+ *                      p_ccb->is_target: Target role supported.
+ *                      p_ccb->is_controller: Controller role supported.
  *
  *                      peer_addr: BD address of peer device.  This value is
  *                      only used for initiator connections; for acceptor

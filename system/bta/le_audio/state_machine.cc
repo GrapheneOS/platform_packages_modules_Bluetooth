@@ -1553,9 +1553,7 @@ public:
           log::info("waiting for more cis update events");
           return;
         }
-        uint16_t update_offset = 0;
-        IsoManager::GetInstance()->UpdateCigFromCentral(group->group_id_, event->config_id,
-                                                        update_offset);
+        UpdateCigParameters(group, event->config_id);
         break;
       }
       case CisUpdateState::CIS_CONFIG_INITIATED: {
@@ -2414,6 +2412,24 @@ private:
     return true;
   }
 
+  static void UpdateCigParameters(LeAudioDeviceGroup* group, uint8_t config_id) {
+    if (!group) {
+      log::error("group is null");
+      return;
+    }
+
+    if (!group->GetActiveConfiguration()) {
+      log::error("Group: {}, id: {} has no active configuration", std::format_ptr(group),
+                 group->group_id_);
+      return;
+    }
+
+    uint16_t update_offset = IsoUpdatePolicy::GetUpdateOffsetFromHalLatencySetting(*group);
+    log::info("Update CIG group_id: {}, config_id: {}, update_offset: {}", group->group_id_,
+              config_id, update_offset);
+    IsoManager::GetInstance()->UpdateCigFromCentral(group->group_id_, config_id, update_offset);
+  }
+
   bool AddOrUpdateCigConfiguration(LeAudioDeviceGroup* group) {
     if (!group->IsIsoParameterUpdateSupported()) {
       return true;
@@ -2449,9 +2465,7 @@ private:
                   std::format_ptr(group), group->group_id_);
         return false;
       case ConfigIdState::CREATED: {
-        uint16_t update_offset = 0;
-        IsoManager::GetInstance()->UpdateCigFromCentral(group->group_id_, *entry->config_id,
-                                                        update_offset);
+        UpdateCigParameters(group, *entry->config_id);
         return false;
       }
       case ConfigIdState::ACTIVE:

@@ -380,8 +380,9 @@ uint8_t bta_av_rc_create(tBTA_AV_CB* p_cb, tAVCT_ROLE role, uint8_t shdl, uint8_
   tAVRC_CONN_CB ccb = {
           .company_id = p_bta_av_cfg->company_id,
           .conn = role,
-          .control = static_cast<uint8_t>(p_cb->features &
-                                          (AVRC_CT_TARGET | AVRC_CT_CONTROL | AVCT_PASSIVE)),
+          .is_controller = (p_cb->features & BTA_AV_FEAT_RCCT) != 0,
+          .is_target = (p_cb->features & BTA_AV_FEAT_RCTG) != 0,
+          .is_passive = false,
   };
 
   ccb.ctrl_cback = base::Bind(bta_av_rc_ctrl_cback);

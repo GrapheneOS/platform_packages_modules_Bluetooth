@@ -342,4 +342,49 @@ TEST_F(LeScanningReassemblerTest, interleaved_periodic_advertising) {
             std::vector<uint8_t>({0x2, 0x1, 0x1}));
 }
 
+TEST_F(LeScanningReassemblerTest, advertising_data_size_limit_aligned) {
+  set_com_android_bluetooth_flags_limit_reassembled_advertising_data_size(true);
+
+  // Simulate receiving multiple small fragments sequentially (e.g., 250 bytes each)
+  // to mimic realistic Bluetooth extended advertising over-the-air limits.
+  for (int i = 0; i < 6; ++i) {
+    reassembler_.ProcessAdvertisingReport(kContinuation,
+                                          (uint8_t)AddressType::PUBLIC_DEVICE_ADDRESS, kTestAddress,
+                                          kSidNotPresent, std::vector<uint8_t>(250, 0x01));
+  }
+
+  // Seventh fragment pushes the accumulated size to 1700 bytes (exceeds 1650)
+  auto report = reassembler_.ProcessAdvertisingReport(
+          kComplete, (uint8_t)AddressType::PUBLIC_DEVICE_ADDRESS, kTestAddress, kSidNotPresent,
+          std::vector<uint8_t>(200, 0x02));
+
+  ASSERT_TRUE(report.has_value());
+  // Truncated to 1650. Since elements align perfectly, trimmed size is exactly 1650.
+  ASSERT_EQ(report.value().data.size(), 1650UL);
+}
+
+TEST_F(LeScanningReassemblerTest, advertising_data_size_limit_unaligned) {
+  set_com_android_bluetooth_flags_limit_reassembled_advertising_data_size(true);
+
+  // Simulate receiving unaligned fragments sequentially to trigger trimming to smaller size.
+  for (int i = 0; i < 6; ++i) {
+    reassembler_.ProcessAdvertisingReport(kContinuation,
+                                          (uint8_t)AddressType::PUBLIC_DEVICE_ADDRESS, kTestAddress,
+                                          kSidNotPresent, std::vector<uint8_t>(250, 0x01));
+  }
+  // Send 105 bytes to make the total 0x01 portion exactly 1605 bytes.
+  reassembler_.ProcessAdvertisingReport(kContinuation, (uint8_t)AddressType::PUBLIC_DEVICE_ADDRESS,
+                                        kTestAddress, kSidNotPresent,
+                                        std::vector<uint8_t>(105, 0x01));
+
+  // Eighth fragment pushes the accumulated size to 1700 bytes (exceeds 1650)
+  auto report = reassembler_.ProcessAdvertisingReport(
+          kComplete, (uint8_t)AddressType::PUBLIC_DEVICE_ADDRESS, kTestAddress, kSidNotPresent,
+          std::vector<uint8_t>(95, 0x02));
+
+  ASSERT_TRUE(report.has_value());
+  // Truncated to 1650. Due to unaligned trailing structures starting at 1648, trimmed size is 1648.
+  ASSERT_EQ(report.value().data.size(), 1648UL);
+}
+
 }  // namespace bluetooth::hci

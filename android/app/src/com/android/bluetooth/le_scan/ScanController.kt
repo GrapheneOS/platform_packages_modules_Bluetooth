@@ -382,7 +382,7 @@ constructor(
                 continue
             }
             result = permitted
-            if (!matchesFilters(client, result, mutableOriginalAddress)) {
+            if (!ScanResultDispatcher.matchesFilters(client, result, mutableOriginalAddress)) {
                 validator.noFilterMatched.add(client)
                 continue
             }
@@ -533,37 +533,6 @@ constructor(
         dispatchStartScan(app)
     }
 
-    // Check if a scan record matches a specific filters or original address (defaults to `null`)
-    @VisibleForTesting
-    fun matchesFilters(
-        client: ScanClient,
-        scanResult: ScanResult,
-        originalAddress: String? = null,
-    ): Boolean {
-        val settings = client.settings
-        if (scanResult.rssi < settings.rssiThreshold) {
-            return false
-        }
-        if (!client.isFiltered) {
-            // TODO: Do we really wanna return true here?
-            return true
-        }
-        for (filter in client.filters) {
-            // Need to check the filter matches, and the originalAddress without changing the API
-            if (filter.matches(scanResult)) {
-                return true
-            }
-            if (
-                originalAddress != null &&
-                    originalAddress.equals(filter.deviceAddress, ignoreCase = true) &&
-                    filter.matchesWithoutAddress(scanResult)
-            ) {
-                return true
-            }
-        }
-        return false
-    }
-
     private fun onDeadScanClient(scannerId: ScannerId) {
         val client =
             sequenceOf(scanManager.regularScanQueue, scanManager.batchScanQueue).flatten().find {
@@ -662,7 +631,7 @@ constructor(
             return
         }
         // Reconstruct the scan results.
-        val results = permittedResults.filter { matchesFilters(client, it) }
+        val results = permittedResults.filter { ScanResultDispatcher.matchesFilters(client, it) }
         sendBatchScanResults(client, results)
     }
 

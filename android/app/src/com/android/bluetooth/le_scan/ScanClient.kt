@@ -20,6 +20,7 @@ import android.bluetooth.le.ScanSettings
 import android.bluetooth.le.ScanSettings.SCAN_MODE_OPPORTUNISTIC
 import com.android.bluetooth.flags.Flags
 import java.util.Objects
+import kotlin.time.Duration
 
 /** Helper class identifying a client that has requested LE scan results. */
 class ScanClient(val app: ScannerApp.Registered) {
@@ -76,6 +77,9 @@ class ScanClient(val app: ScannerApp.Registered) {
     var started = false
     var appDied = false
     var startUseAllowanceTimestamp: Long? = null
+
+    var triggerBackOff = Duration.ZERO
+    var previousSendTime = Duration.ZERO
 
     override fun equals(other: Any?): Boolean {
         if (this === other) {

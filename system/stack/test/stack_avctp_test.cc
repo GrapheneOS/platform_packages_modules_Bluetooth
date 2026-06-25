@@ -148,7 +148,8 @@ protected:
                     },
             .pid = kProfileId,
             .role = AVCT_ROLE_INITIATOR,
-            .control = AVRC_CT_TARGET,
+            .is_controller = false,
+            .is_target = true,
     };
     // Open Control channel
     ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle_, &cc, kRawAddress));
@@ -202,7 +203,8 @@ protected:
                               BT_HDR* /* p_pkt */) {},
             .pid = kProfileId,
             .role = AVCT_ROLE_ACCEPTOR,
-            .control = AVRC_CT_TARGET,
+            .is_controller = false,
+            .is_target = true,
     };
     ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle_, &cc, kRawAddress));
   }
@@ -242,7 +244,8 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse_Acceptor) {
                             BT_HDR* /* p_pkt */) {},
           .pid = kProfileId,
           .role = AVCT_ROLE_ACCEPTOR,
-          .control = AVRC_CT_TARGET,
+          .is_controller = false,
+          .is_target = true,
   };
   ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
 
@@ -263,7 +266,8 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse_NotOpen_NoLcb) {
                             BT_HDR* /* p_pkt */) {},
           .pid = kProfileId,
           .role = AVCT_ROLE_ACCEPTOR,  // Acceptor connection does not create an LCB
-          .control = AVRC_CT_TARGET,
+          .is_controller = false,
+          .is_target = true,
   };
   ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
 
@@ -378,7 +382,8 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
                             BT_HDR* /* p_pkt */) {},
           .pid = kProfileId,
           .role = AVCT_ROLE_INITIATOR,
-          .control = AVRC_CT_TARGET,
+          .is_controller = false,
+          .is_target = true,
   };
 
   // Initiate the creation of both control and browse AVCT connections

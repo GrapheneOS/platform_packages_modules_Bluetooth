@@ -135,7 +135,7 @@ static bool prop2cfg(const RawAddress* addr, bt_property_t* prop) {
   }
 
   char value[1024];
-  if (prop->len <= 0 || prop->len > static_cast<int>(sizeof(value)) - 1) {
+  if (prop->len == 0 || prop->len >= sizeof(value)) {
     log::warn("Unable to save property to configuration file type:{},  len:{} is invalid",
               prop->type, prop->len);
     return false;
@@ -241,7 +241,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
   if (addr) {
     bdstr = addr->ToString();
   }
-  if (prop->len <= 0) {
+  if (prop->len == 0) {
     log::warn("Invalid property read from configuration file type:{}, len:{}", prop->type,
               prop->len);
     return false;
@@ -249,7 +249,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
   bool ret = false;
   switch (prop->type) {
     case BT_PROPERTY_REMOTE_DEVICE_TIMESTAMP:
-      if (prop->len >= static_cast<int>(sizeof(int))) {
+      if (prop->len >= sizeof(int)) {
         ret = btif_config_get_int(bdstr, BTIF_STORAGE_KEY_TIMESTAMP,
                                   reinterpret_cast<int*>(prop->val));
       }
@@ -258,7 +258,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
       if (!addr) {
         log::fatal("Invalid set/get name within native config");
       }
-      int len = prop->len;
+      size_t len = prop->len;
       if (addr) {
         ret = btif_config_get_str(bdstr, BTIF_STORAGE_KEY_NAME, reinterpret_cast<char*>(prop->val),
                                   &len);
@@ -275,7 +275,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
       break;
     }
     case BT_PROPERTY_REMOTE_FRIENDLY_NAME: {
-      int len = prop->len;
+      size_t len = prop->len;
       ret = btif_config_get_str(bdstr, BTIF_STORAGE_KEY_ALIAS, reinterpret_cast<char*>(prop->val),
                                 &len);
       if (ret && len && len <= prop->len) {
@@ -287,19 +287,19 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
       break;
     }
     case BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT:
-      if (prop->len >= static_cast<int>(sizeof(int))) {
+      if (prop->len >= sizeof(int)) {
         ret = btif_config_get_int(BTIF_STORAGE_SECTION_ADAPTER, BTIF_STORAGE_KEY_DISC_TIMEOUT,
                                   reinterpret_cast<int*>(prop->val));
       }
       break;
     case BT_PROPERTY_CLASS_OF_DEVICE:
-      if (prop->len >= static_cast<int>(sizeof(int))) {
+      if (prop->len >= sizeof(int)) {
         ret = btif_config_get_int(bdstr, BTIF_STORAGE_KEY_DEV_CLASS,
                                   reinterpret_cast<int*>(prop->val));
       }
       break;
     case BT_PROPERTY_TYPE_OF_DEVICE:
-      if (prop->len >= static_cast<int>(sizeof(int))) {
+      if (prop->len >= sizeof(int)) {
         ret = btif_config_get_int(bdstr, BTIF_STORAGE_KEY_DEV_TYPE,
                                   reinterpret_cast<int*>(prop->val));
       }
@@ -307,7 +307,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
     case BT_PROPERTY_UUIDS:
     case BT_PROPERTY_UUIDS_LE: {
       char value[1280];
-      int size = sizeof(value);
+      size_t size = sizeof(value);
 
       std::string key = (prop->type == BT_PROPERTY_UUIDS_LE) ? BTIF_STORAGE_KEY_REMOTE_SERVICE_LE
                                                              : BTIF_STORAGE_KEY_REMOTE_SERVICE;
@@ -326,7 +326,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
     case BT_PROPERTY_REMOTE_VERSION_INFO: {
       bt_remote_version_t* info = reinterpret_cast<bt_remote_version_t*>(prop->val);
 
-      if (prop->len >= static_cast<int>(sizeof(bt_remote_version_t))) {
+      if (prop->len >= sizeof(bt_remote_version_t)) {
         ret = btif_config_get_int(bdstr, BTIF_STORAGE_KEY_REMOTE_VER_MFCT, &info->manufacturer);
 
         if (ret) {
@@ -342,7 +342,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
     case BT_PROPERTY_APPEARANCE: {
       int val;
 
-      if (prop->len >= static_cast<int>(sizeof(uint16_t))) {
+      if (prop->len >= sizeof(uint16_t)) {
         ret = btif_config_get_int(bdstr, BTIF_STORAGE_KEY_APPEARANCE, &val);
         *reinterpret_cast<uint16_t*>(prop->val) = (uint16_t)val;
       }
@@ -352,7 +352,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
       bt_vendor_product_info_t* info = reinterpret_cast<bt_vendor_product_info_t*>(prop->val);
       int val;
 
-      if (prop->len >= static_cast<int>(sizeof(bt_vendor_product_info_t))) {
+      if (prop->len >= sizeof(bt_vendor_product_info_t)) {
         ret = btif_config_get_int(bdstr, BTIF_STORAGE_KEY_VENDOR_ID_SOURCE, &val);
         info->vendor_id_src = static_cast<uint8_t>(val);
 
@@ -372,7 +372,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
     } break;
 
     case BT_PROPERTY_REMOTE_MODEL_NUM: {
-      int len = prop->len;
+      size_t len = prop->len;
       ret = btif_config_get_str(bdstr, BTIF_STORAGE_KEY_DIS_MODEL_NUM,
                                 reinterpret_cast<char*>(prop->val), &len);
       if (ret && len && len <= prop->len) {
@@ -386,7 +386,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
     case BT_PROPERTY_REMOTE_ADDR_TYPE: {
       int val;
 
-      if (prop->len >= static_cast<int>(sizeof(uint8_t))) {
+      if (prop->len >= sizeof(uint8_t)) {
         ret = btif_config_get_int(bdstr, BTIF_STORAGE_KEY_ADDR_TYPE, &val);
         *reinterpret_cast<uint8_t*>(prop->val) = (uint8_t)val;
       }
@@ -395,7 +395,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
     case BT_PROPERTY_REMOTE_MAX_SESSION_KEY_SIZE: {
       int val;
 
-      if (prop->len >= static_cast<int>(sizeof(uint8_t))) {
+      if (prop->len >= sizeof(uint8_t)) {
         ret = btif_config_get_int(bdstr, BTIF_STORAGE_KEY_MAX_SESSION_KEY_SIZE, &val);
         *reinterpret_cast<uint8_t*>(prop->val) = (uint8_t)val;
       }
@@ -620,7 +620,7 @@ size_t btif_split_uuids_string(const char* str, bluetooth::Uuid* p_uuid, size_t 
 }
 
 /** Helper function for fetching a bt_property of the adapter. */
-static bt_status_t btif_storage_get_adapter_prop(bt_property_type_t type, void* buf, int size,
+static bt_status_t btif_storage_get_adapter_prop(bt_property_type_t type, void* buf, size_t size,
                                                  bt_property_t* property) {
   property->type = type;
   property->val = buf;
@@ -755,7 +755,7 @@ bt_status_t btif_storage_set_adapter_property(bt_property_t* property) {
 
 /** Helper function for fetching a bt_property of a remote device. */
 static bt_status_t btif_storage_get_remote_prop(const RawAddress& addr, bt_property_type_t type,
-                                                void* buf, int size, bt_property_t* property) {
+                                                void* buf, size_t size, bt_property_t* property) {
   property->type = type;
   property->val = buf;
   property->len = size;
@@ -980,10 +980,10 @@ void btif_storage_load_le_devices(void) {
   for (const auto& device : consolidated_devices) {
     serialized_bonded_devices.push_back(std::get<0>(device).ToSerialized());
   }
-  bt_property_t adapter_prop = {.type = BT_PROPERTY_ADAPTER_BONDED_DEVICES,
-                                .len = static_cast<int>(serialized_bonded_devices.size() *
-                                                        sizeof(tBLE_BD_ADDR_SERIALIZED)),
-                                .val = serialized_bonded_devices.data()};
+  bt_property_t adapter_prop = {
+          .type = BT_PROPERTY_ADAPTER_BONDED_DEVICES,
+          .len = (serialized_bonded_devices.size() * sizeof(tBLE_BD_ADDR_SERIALIZED)),
+          .val = serialized_bonded_devices.data()};
   btif_adapter_properties_evt(BT_STATUS_SUCCESS, /* num_props */ 1, &adapter_prop);
 
   for (const auto& device : consolidated_devices) {
@@ -1723,7 +1723,7 @@ std::vector<bluetooth::Uuid> btif_storage_get_services(const RawAddress& addr,
 
   // Get LE services from storage
   if (get_le_services) {
-    int size = (uuids.size() - count) * sizeof(uuids[0]);
+    size_t size = (uuids.size() - count) * sizeof(uuids[0]);
     bt_property_t remote_properties = {BT_PROPERTY_UUIDS_LE, size, &uuids[count]};
     if (btif_storage_get_remote_device_property(addr, &remote_properties) == BT_STATUS_SUCCESS) {
       count += remote_properties.len / sizeof(uuids[0]);
@@ -1766,7 +1766,7 @@ void btif_storage_migrate_services() {
       property_value.insert(property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
     }
 
-    bt_property_t le_uuids_prop{BT_PROPERTY_UUIDS_LE, static_cast<int>(property_value.size()),
+    bt_property_t le_uuids_prop{BT_PROPERTY_UUIDS_LE, property_value.size(),
                                 (void*)property_value.data()};
 
     /* Write LE services to storage */

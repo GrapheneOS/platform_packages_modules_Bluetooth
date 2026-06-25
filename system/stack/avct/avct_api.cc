@@ -144,8 +144,8 @@ AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& 
     return AvctResult::kFail;
   }
 
-  log::verbose("AVCT_CreateConn:{}, control:0x{:x} peer:{}", avct_role_text(p_cc->role),
-               p_cc->control, peer_addr);
+  log::verbose("AVCT_CreateConn:{}, target:{}, controller:{} peer:{}", avct_role_text(p_cc->role),
+               p_cc->is_target, p_cc->is_controller, peer_addr);
 
   /* Allocate ccb; if no ccbs, return failure */
   tAVCT_CCB* p_ccb = avct_ccb_alloc(p_cc);
@@ -458,8 +458,8 @@ void AVCT_Dumpsys(int fd) {
     if (!ccb.allocated) {
       continue;
     }
-    LOG_DUMPSYS(fd, " Id:%2u profile_uuid:0x%04x role:%s control:0x%2x", i, ccb.cc.pid,
-                avct_role_text(ccb.cc.role).c_str(), ccb.cc.control);
+    LOG_DUMPSYS(fd, " Id:%2u profile_uuid:0x%04x role:%s target:%d controller:%d", i, ccb.cc.pid,
+                avct_role_text(ccb.cc.role).c_str(), ccb.cc.is_target, ccb.cc.is_controller);
     if (ccb.p_lcb) {  // tAVCT_LCB
       LOG_DUMPSYS(fd,
                   "  Link  : peer:%s lcid:0x%04x sm_state:%-24s ch_state:%s conflict_lcid:0x%04x",

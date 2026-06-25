@@ -669,6 +669,25 @@ static ::bluetooth::le_audio::types::AudioSetConfiguration GetStackConfigSetting
     }
   }
 
+  if (aidl_ase_config.latencySetting.has_value()) {
+    log::debug("Latency setting update along with the config.");
+    ::bluetooth::le_audio::types::LeAudioUpdateLatencySetting latency_setting;
+    latency_setting.default_suggested_latency_ms =
+            aidl_ase_config.latencySetting->defaultSuggestedLatencyMs;
+
+    if (aidl_ase_config.latencySetting->suggestedLatencyRules.has_value()) {
+      for (auto const& rule : *aidl_ase_config.latencySetting->suggestedLatencyRules) {
+        if (rule.has_value()) {
+          latency_setting.suggested_latency_rules.push_back(
+                  {.suggested_latency_ms = (uint32_t)rule->suggestedLatencyMs,
+                   .config_change_condition_flags =
+                           (uint32_t)rule->configChangeConditionFlags.bitmask});
+        }
+      }
+    }
+    cig_config.latency_setting = std::move(latency_setting);
+  }
+
   cig_config.name = GenerateNameForConfig(cig_config);
   return cig_config;
 }

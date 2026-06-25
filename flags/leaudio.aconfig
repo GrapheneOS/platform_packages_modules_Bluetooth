@@ -602,6 +602,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_vap_direct_jni_synchronization"
+    namespace: "bluetooth"
+    description: "Direct JNI-based VAP synchronization for Voice Assistant"
+    bug: "525643867"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "protect_le_fallback_group_override"
     namespace: "bluetooth"
     description: "Prevent override of explicitly requested LE Audio fallback group"

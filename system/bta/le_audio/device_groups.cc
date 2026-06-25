@@ -244,6 +244,8 @@ void LeAudioDeviceGroup::Cleanup(void) {
     }
   }
 
+  last_active_configuration_ = nullptr;
+
   /* Note: CIG will stay in the controller. We cannot remove it here, because
    * Cises are not yet disconnected.
    * When user start Bluetooth, HCI Reset should remove it

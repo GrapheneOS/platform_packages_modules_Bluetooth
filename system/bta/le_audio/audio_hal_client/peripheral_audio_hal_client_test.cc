@@ -43,12 +43,6 @@ protected:
       bluetooth::log::warn("Unable to set real time scheduling");
     }
 
-    if (!com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-      if (message_loop_thread_->message_loop() == nullptr) {
-        FAIL() << "unable to get message loop.";
-      }
-    }
-
     // We own the unique_ptr's here. The factory will transfer ownership.
     mock_audio_out_unique_ptr = std::make_unique<MockPeripheralAudioOut>();
     mock_audio_in_unique_ptr = std::make_unique<MockPeripheralAudioIn>();

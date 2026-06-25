@@ -13739,7 +13739,9 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationFromCreatedConfigState) {
                                          cis_handle);
 
   // We expect UpdateCigFromCentral to be called because config state is CREATED
-  EXPECT_CALL(*mock_iso_manager_, UpdateCigFromCentral(leaudio_group_id, config_id, 0)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_,
+              UpdateCigFromCentral(leaudio_group_id, config_id, 160))
+          .Times(1);
 
   // We expect QoS configuration handlers to be called because we transition to QoS configured
   PrepareConfigureQosHandler(group, 1);

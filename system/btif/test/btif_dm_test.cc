@@ -301,10 +301,10 @@ TEST_F(BtifDmWithStackTest, btif_dm_search_services_evt__BTA_DM_NAME_READ_EVT) {
   ASSERT_EQ(0, invoke_remote_device_properties_cb.address_type);
   ASSERT_EQ(2, invoke_remote_device_properties_cb.num_properties);
   ASSERT_EQ(BT_PROPERTY_BDNAME, invoke_remote_device_properties_cb.properties[0].type);
-  ASSERT_EQ((int)strlen(kBdName), invoke_remote_device_properties_cb.properties[0].len);
+  ASSERT_EQ(strlen(kBdName), invoke_remote_device_properties_cb.properties[0].len);
   ASSERT_STREQ(kBdName, (const char*)invoke_remote_device_properties_cb.properties[0].val);
   ASSERT_EQ(BT_PROPERTY_REMOTE_ADDR_TYPE, invoke_remote_device_properties_cb.properties[1].type);
-  ASSERT_EQ((int)sizeof(tBLE_ADDR_TYPE), invoke_remote_device_properties_cb.properties[1].len);
+  ASSERT_EQ(sizeof(tBLE_ADDR_TYPE), invoke_remote_device_properties_cb.properties[1].len);
   ASSERT_EQ(BLE_ADDR_PUBLIC,
             *(tBLE_ADDR_TYPE*)invoke_remote_device_properties_cb.properties[1].val);
 }
@@ -415,8 +415,6 @@ TEST_F_WITH_FLAGS(BtifDmWithStackTest, btif_is_interesting_le_service_gmcs,
 }
 
 TEST_F(BtifDmWithStackTest, le_auth_cmpl_evt_ctkd_variant) {
-  set_com_android_bluetooth_flags_incoming_ctkd_requirements(true);
-
   main_thread_start_up();
 
   // Store BR/EDR pairing type in storage

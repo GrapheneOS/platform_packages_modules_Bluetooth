@@ -1,0 +1,12 @@
+package: "com.android.bluetooth.flags"
+container: "com.android.bt"
+
+flag {
+    name: "pan_pass_interface_name"
+    namespace: "bluetooth"
+    description: "Pass the interface name up from native"
+    bug: "526689748"
+    metadata {
+      purpose: PURPOSE_BUGFIX
+    }
+}

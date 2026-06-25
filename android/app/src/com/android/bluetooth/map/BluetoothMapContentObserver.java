@@ -2240,6 +2240,11 @@ public class BluetoothMapContentObserver {
         if (!uri.getAuthority().equals(mAuthority)) {
             return;
         }
+        if (mMapEventReportVersion == BluetoothMapUtils.MAP_EVENT_REPORT_V10
+                || mMapEventReportVersion == BluetoothMapUtils.MAP_EVENT_REPORT_V11) {
+            Log.v(TAG, "handleContactListChanges does not support convocontact notifications");
+            return;
+        }
         try {
             Log.v(TAG, "handleContactListChanges uri: " + uri.toString());
             Cursor c = null;
@@ -2247,23 +2252,14 @@ public class BluetoothMapContentObserver {
             try {
                 ConvoContactInfo cInfo = new ConvoContactInfo();
 
-                if (mMapEventReportVersion != BluetoothMapUtils.MAP_EVENT_REPORT_V10
-                        && mMapEventReportVersion != BluetoothMapUtils.MAP_EVENT_REPORT_V11) {
-                    c =
-                            mProviderClient.query(
-                                    mContactUri,
-                                    BluetoothMapContract.BT_CONTACT_CHATSTATE_PRESENCE_PROJECTION,
-                                    null,
-                                    null,
-                                    null);
-                    cInfo.setConvoColumns(c);
-                } else {
-                    Log.v(
-                            TAG,
-                            "handleContactListChanges MAP version does not"
-                                    + "support convocontact notifications");
-                    return;
-                }
+                c =
+                        mProviderClient.query(
+                                mContactUri,
+                                BluetoothMapContract.BT_CONTACT_CHATSTATE_PRESENCE_PROJECTION,
+                                null,
+                                null,
+                                null);
+                cInfo.setConvoColumns(c);
 
                 HashMap<String, BluetoothMapConvoContactElement> contactList =
                         new HashMap<String, BluetoothMapConvoContactElement>(
@@ -3660,8 +3656,7 @@ public class BluetoothMapContentObserver {
 
         // TODO(b/480794923): Change this to SDK check once the SDK is finalized
         boolean isMessageUpgradeAvailable =
-                Flags.mapUseNewMessageApi()
-                        && com.android.internal.telephony.flags.Flags.messagePromotion();
+                com.android.internal.telephony.flags.Flags.messagePromotion();
         Log.d(TAG, "isMessageUpgradeAvailable: " + isMessageUpgradeAvailable);
         if (parts.size() == 1) {
             if (isMessageUpgradeAvailable) {

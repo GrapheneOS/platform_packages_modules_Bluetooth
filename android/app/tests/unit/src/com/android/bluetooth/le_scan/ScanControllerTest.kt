@@ -814,11 +814,11 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
         val resultAboveThreshold =
             ScanResult(device, 0, 0, 0, 0, 0, rssiAboveThreshold, 0, mock<ScanRecord>(), 0)
-        assertThat(scanController.matchesFilters(client, resultAboveThreshold)).isTrue()
+        assertThat(ScanResultDispatcher.matchesFilters(client, resultAboveThreshold)).isTrue()
 
         val resultBelowThreshold =
             ScanResult(device, 0, 0, 0, 0, 0, rssiBelowThreshold, 0, mock<ScanRecord>(), 0)
-        assertThat(scanController.matchesFilters(client, resultBelowThreshold)).isFalse()
+        assertThat(ScanResultDispatcher.matchesFilters(client, resultBelowThreshold)).isFalse()
     }
 
     @Test
@@ -831,7 +831,8 @@ class ScanControllerTest(flags: FlagsWrapper) {
         val client = ScanClient(app)
         val scanResult = ScanResult(device, 0, 0, 0, 0, 0, 0, 0, mockScanRecord, 0)
 
-        assertThat(scanController.matchesFilters(client, scanResult, originalAddress)).isTrue()
+        assertThat(ScanResultDispatcher.matchesFilters(client, scanResult, originalAddress))
+            .isTrue()
     }
 
     @Test

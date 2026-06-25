@@ -1387,12 +1387,33 @@ struct AseConfiguration {
 
 std::ostream& operator<<(std::ostream& os, const AseConfiguration& config);
 
+struct LeAudioUpdateLatencySetting {
+  struct ConfigChangeConditionFlags {
+    static const int kWithTransportLatencyChange = 0x0001;
+    static const int kWithConfigParametersChange = 0x0002;
+    static const int kWithCodecTypeChange = 0x0004;
+    static const int kWithCisDirectionsChange = 0x0008;
+    static const int kWithPhyChange = 0x0010;
+  };
+
+  struct SuggestedLatencyRule {
+    uint32_t suggested_latency_ms;
+    uint32_t config_change_condition_flags;
+  };
+
+  uint32_t default_suggested_latency_ms;
+  std::vector<SuggestedLatencyRule> suggested_latency_rules;
+};
+
 /* Defined audio scenarios */
 struct AudioSetConfiguration {
   std::string name = "";
   /* ISO data packing within the CIG */
   uint8_t packing = bluetooth::hci::kIsoCigPackingSequential;
   types::BidirectionalPair<std::vector<struct AseConfiguration>> confs;
+
+  /* HAL latency settings update along with the config */
+  std::optional<LeAudioUpdateLatencySetting> latency_setting;
 
   bool operator!=(const AudioSetConfiguration& other) { return !(*this == other); }
 

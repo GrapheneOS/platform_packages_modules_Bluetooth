@@ -248,23 +248,21 @@ bool ConnectionHandler::SdpLookup(const RawAddress& bdaddr, SdpCallback cb, bool
 bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
   log::info("Connect to device {}", bdaddr);
 
-  tAVRC_CONN_CB open_cb;
-  if (initiator) {
-    open_cb.ctrl_cback =
-            base::Bind(&ConnectionHandler::InitiatorControlCb, weak_ptr_factory_.GetWeakPtr());
-  } else {
-    open_cb.ctrl_cback =
-            base::Bind(&ConnectionHandler::AcceptorControlCb, weak_ptr_factory_.GetWeakPtr());
-  }
+  tAVRC_CONN_CB open_cb = {
+          .company_id = AVRC_CO_GOOGLE,
+          .conn = initiator ? AVCT_ROLE_INITIATOR : AVCT_ROLE_ACCEPTOR,
+          // TODO: We shouldn't need a controller bit to do absolute volume. The current AVRC_API
+          // requires it though.
+          .is_controller = avrcp_target_absolute_volume_enabled(),
+          .is_target = true,
+          .is_passive = true,
+  };
+
+  open_cb.ctrl_cback = initiator ? base::Bind(&ConnectionHandler::InitiatorControlCb,
+                                              weak_ptr_factory_.GetWeakPtr())
+                                 : base::Bind(&ConnectionHandler::AcceptorControlCb,
+                                              weak_ptr_factory_.GetWeakPtr());
   open_cb.msg_cback = base::Bind(&ConnectionHandler::MessageCb, weak_ptr_factory_.GetWeakPtr());
-  open_cb.company_id = AVRC_CO_GOOGLE;
-  open_cb.conn = initiator ? AVCT_ROLE_INITIATOR : AVCT_ROLE_ACCEPTOR;
-  // TODO: We shouldn't need a controller bit to do absolute volume. The current AVRC_API requires
-  // it though.
-  open_cb.control = AVRC_CT_TARGET | AVCT_PASSIVE;
-  if (avrcp_target_absolute_volume_enabled()) {
-    open_cb.control |= AVRC_CT_CONTROL;
-  }
 
   uint8_t handle = 0;
   AvctResult status = avrc_->Open(&handle, &open_cb, bdaddr);

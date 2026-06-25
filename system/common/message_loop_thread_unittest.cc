@@ -40,10 +40,6 @@ class MessageLoopThreadTest : public ::testing::Test {
 public:
   void ShouldNotHappen() { FAIL() << "Should not happen"; }
 
-  void GetThreadId(std::promise<base::PlatformThreadId> thread_id_promise) {
-    thread_id_promise.set_value(base::PlatformThread::CurrentId());
-  }
-
   void GetLinuxTid(std::promise<pid_t> tid_promise) {
     tid_promise.set_value(static_cast<pid_t>(syscall(SYS_gettid)));
   }
@@ -82,58 +78,12 @@ protected:
   }
 };
 
-TEST_F(MessageLoopThreadTest, get_weak_ptr) {
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    GTEST_SKIP()
-            << "Skipping this test, flag replace_message_loop_thread_with_gd_handler is enabled.";
-  }
-  base::WeakPtr<MessageLoopThread> message_loop_thread_ptr;
-  {
-    MessageLoopThread message_loop_thread("test_thread");
-    message_loop_thread_ptr = message_loop_thread.GetWeakPtr();
-    ASSERT_NE(message_loop_thread_ptr, nullptr);
-  }
-  ASSERT_EQ(message_loop_thread_ptr, nullptr);
-}
-
 TEST_F(MessageLoopThreadTest, test_running_thread) {
   MessageLoopThread message_loop_thread("test_thread");
   message_loop_thread.StartUp();
-  if (!com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    ASSERT_GE(message_loop_thread.GetThreadId(), 0);
-    ASSERT_TRUE(message_loop_thread.IsRunning());
-    message_loop_thread.ShutDown();
-    ASSERT_LT(message_loop_thread.GetThreadId(), 0);
-    ASSERT_FALSE(message_loop_thread.IsRunning());
-    return;
-  }
-
   ASSERT_TRUE(message_loop_thread.IsRunning());
   message_loop_thread.ShutDown();
   ASSERT_FALSE(message_loop_thread.IsRunning());
-}
-
-TEST_F(MessageLoopThreadTest, test_not_self) {
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    GTEST_SKIP()
-            << "Skipping this test, flag replace_message_loop_thread_with_gd_handler is enabled.";
-  }
-
-  MessageLoopThread message_loop_thread("test_thread");
-  message_loop_thread.StartUp();
-  ASSERT_GE(message_loop_thread.GetThreadId(), 0);
-  ASSERT_NE(message_loop_thread.GetThreadId(), base::PlatformThread::CurrentId());
-}
-
-TEST_F(MessageLoopThreadTest, test_shutdown_without_start) {
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    GTEST_SKIP()
-            << "Skipping this test, flag replace_message_loop_thread_with_gd_handler is enabled.";
-  }
-
-  MessageLoopThread message_loop_thread("test_thread");
-  message_loop_thread.ShutDown();
-  ASSERT_LT(message_loop_thread.GetThreadId(), 0);
 }
 
 TEST_F(MessageLoopThreadTest, test_do_in_thread_before_start) {
@@ -156,9 +106,6 @@ TEST_F(MessageLoopThreadTest, test_name) {
   std::string name = "test_thread";
   MessageLoopThread message_loop_thread(name);
   message_loop_thread.StartUp();
-  if (!com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    ASSERT_GE(message_loop_thread.GetThreadId(), 0);
-  }
   std::promise<std::string> name_promise;
   std::future<std::string> name_future = name_promise.get_future();
   message_loop_thread.DoInThread(base::BindOnce(&MessageLoopThreadTest::GetName,
@@ -166,26 +113,6 @@ TEST_F(MessageLoopThreadTest, test_name) {
   std::string my_name = name_future.get();
   ASSERT_EQ(name, my_name);
   ASSERT_EQ(name, message_loop_thread.GetName());
-}
-
-TEST_F(MessageLoopThreadTest, test_thread_id) {
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    GTEST_SKIP()
-            << "Skipping this test, flag replace_message_loop_thread_with_gd_handler is enabled.";
-  }
-
-  std::string name = "test_thread";
-  MessageLoopThread message_loop_thread(name);
-  message_loop_thread.StartUp();
-  base::PlatformThreadId thread_id = message_loop_thread.GetThreadId();
-  ASSERT_GE(thread_id, 0);
-  std::promise<base::PlatformThreadId> thread_id_promise;
-  std::future<base::PlatformThreadId> thread_id_future = thread_id_promise.get_future();
-  message_loop_thread.DoInThread(base::BindOnce(&MessageLoopThreadTest::GetThreadId,
-                                                base::Unretained(this),
-                                                std::move(thread_id_promise)));
-  base::PlatformThreadId my_thread_id = thread_id_future.get();
-  ASSERT_EQ(thread_id, my_thread_id);
 }
 
 TEST_F(MessageLoopThreadTest, test_set_realtime_priority_fail_before_start) {
@@ -238,41 +165,6 @@ TEST_F(MessageLoopThreadTest, test_set_realtime_priority_success) {
   ASSERT_EQ(param.sched_priority, 1);
 }
 
-TEST_F(MessageLoopThreadTest, test_message_loop_null_before_start) {
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    GTEST_SKIP()
-            << "Skipping this test, flag replace_message_loop_thread_with_gd_handler is enabled.";
-  }
-  std::string name = "test_thread";
-  MessageLoopThread message_loop_thread(name);
-  ASSERT_EQ(message_loop_thread.message_loop(), nullptr);
-}
-
-TEST_F(MessageLoopThreadTest, test_message_loop_not_null_start) {
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    GTEST_SKIP()
-            << "Skipping this test, flag replace_message_loop_thread_with_gd_handler is enabled.";
-  }
-  std::string name = "test_thread";
-  MessageLoopThread message_loop_thread(name);
-  message_loop_thread.StartUp();
-  ASSERT_NE(message_loop_thread.message_loop(), nullptr);
-}
-
-TEST_F(MessageLoopThreadTest, test_message_loop_null_after_stop) {
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    GTEST_SKIP()
-            << "Skipping this test, flag replace_message_loop_thread_with_gd_handler is enabled.";
-  }
-
-  std::string name = "test_thread";
-  MessageLoopThread message_loop_thread(name);
-  message_loop_thread.StartUp();
-  ASSERT_NE(message_loop_thread.message_loop(), nullptr);
-  message_loop_thread.ShutDown();
-  ASSERT_EQ(message_loop_thread.message_loop(), nullptr);
-}
-
 TEST_F(MessageLoopThreadTest, test_to_string_method) {
   std::string name = "test_thread";
   MessageLoopThread message_loop_thread(name);
@@ -306,21 +198,6 @@ TEST_F(MessageLoopThreadTest, shut_down_while_in_callback) {
   message_loop_thread.ShutDown();
   std::string my_name = name_future.get();
   ASSERT_EQ(name, my_name);
-}
-
-// Verify the message loop thread will shutdown after callback finishes
-TEST_F(MessageLoopThreadTest, shut_down_while_in_callback_check_lock) {
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    GTEST_SKIP()
-            << "Skipping this test, flag replace_message_loop_thread_with_gd_handler is enabled.";
-  }
-
-  std::string name = "test_thread";
-  MessageLoopThread message_loop_thread(name);
-  message_loop_thread.StartUp();
-  message_loop_thread.DoInThread(base::BindOnce(
-          [](MessageLoopThread* thread) { thread->IsRunning(); }, &message_loop_thread));
-  message_loop_thread.ShutDown();
 }
 
 // Verify multiple threads try shutdown, no deadlock/crash

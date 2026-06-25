@@ -16,8 +16,6 @@
 
 package com.android.bluetooth.broadcastsink
 
-import android.annotation.NonNull
-import android.annotation.Nullable
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeBroadcastMetadata
@@ -311,8 +309,8 @@ class BroadcastSinkService(
      *   determined by the scanManager.
      */
     fun startSearchingForSources(
-        @NonNull filters: List<ScanFilter> = emptyList(),
-        @Nullable preferredScanSettings: ScanSettings?,
+        filters: List<ScanFilter> = emptyList(),
+        preferredScanSettings: ScanSettings?,
     ) {
         startSearchingForSourcesInternal(filters, preferredScanSettings, foreground = true)
     }
@@ -346,8 +344,8 @@ class BroadcastSinkService(
      */
     @VisibleForTesting
     fun startSearchingForSourcesInternal(
-        @NonNull filters: List<ScanFilter> = emptyList(),
-        @Nullable preferredScanSettings: ScanSettings?,
+        filters: List<ScanFilter> = emptyList(),
+        preferredScanSettings: ScanSettings?,
         foreground: Boolean,
     ) {
         Log.d(

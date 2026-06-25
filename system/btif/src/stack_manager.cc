@@ -253,11 +253,7 @@ void stack_cleanup() {
 
   btif_cleanup_bluetooth();
 
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    main_thread_suspend();
-  } else {
-    main_thread_shut_down();
-  }
+  main_thread_suspend();
 
   module_clean_up(get_local_module(STACK_CONFIG_MODULE));
   module_clean_up(get_local_module(INTEROP_MODULE));
@@ -270,9 +266,7 @@ void stack_cleanup() {
 
   module_clean_up(get_local_module(OSI_MODULE));
 
-  if (com_android_bluetooth_flags_replace_message_loop_thread_with_gd_handler()) {
-    main_thread_shut_down();
-  }
+  main_thread_shut_down();
 
   module_management_stop();
   log::info("finished");

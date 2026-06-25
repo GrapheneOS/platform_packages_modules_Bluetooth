@@ -18,10 +18,66 @@
 
 #include <bluetooth/log.h>
 
+#include <algorithm>
+
 #include "audio_context_type_manager.h"
 #include "stack/include/btm_iso_api.h"
 
 namespace bluetooth::le_audio {
+
+namespace {
+uint32_t GetAseConfigChangeFlags(const std::vector<types::AseConfiguration>& current_confs,
+                                 const std::vector<types::AseConfiguration>& other_confs) {
+  uint32_t flags = 0;
+  if (current_confs.size() != other_confs.size()) {
+    flags |= types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+            kWithConfigParametersChange;
+  } else {
+    for (size_t i = 0; i < current_confs.size(); ++i) {
+      if (current_confs[i].codec.id != other_confs[i].codec.id) {
+        return types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+                kWithCodecTypeChange;
+      }
+
+      // TODO(b/524102896): Check other codec parameters like SDU interval and max SDU size.
+      if (current_confs[i].codec.GetSamplingFrequencyHz() !=
+          other_confs[i].codec.GetSamplingFrequencyHz()) {
+        flags |= types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+                kWithConfigParametersChange;
+      }
+      if (current_confs[i].qos.max_transport_latency != other_confs[i].qos.max_transport_latency) {
+        flags |= types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+                kWithTransportLatencyChange;
+      }
+    }
+  }
+  return flags;
+}
+
+uint32_t GetConfigChangeConditionFlags(const LeAudioDeviceGroup& group) {
+  uint32_t flags = 0;
+
+  const auto& current = group.GetActiveConfiguration();
+  const auto& last = group.GetLastActiveConfiguration();
+
+  if (!current || !last) {
+    return flags;
+  }
+
+  if (current->getDirections() != last->getDirections()) {
+    flags |= types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+            kWithCisDirectionsChange;
+  }
+
+  /* Compare sink ASEs */
+  flags |= GetAseConfigChangeFlags(current->confs.sink, last->confs.sink);
+
+  /* Compare source ASEs */
+  flags |= GetAseConfigChangeFlags(current->confs.source, last->confs.source);
+
+  return flags;
+}
+}  // namespace
 
 bool IsoUpdatePolicy::IsTeardownCisRequired(const LeAudioDeviceGroup& group) {
   if (!group.IsIsoParameterUpdateSupported()) {
@@ -126,5 +182,59 @@ bool IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(
 
   return reached;
 }
+
+uint16_t IsoUpdatePolicy::GetUpdateOffsetFromHalLatencySetting(const LeAudioDeviceGroup& group) {
+  auto current_config = group.GetActiveConfiguration();
+  if (!current_config) {
+    return 0;
+  }
+
+  uint32_t flags = GetConfigChangeConditionFlags(group);
+  if (!current_config->latency_setting.has_value()) {
+    return 0;
+  }
+
+  uint32_t latency_ms = current_config->latency_setting->default_suggested_latency_ms;
+  if (flags != 0) {
+    for (auto const& rule : current_config->latency_setting->suggested_latency_rules) {
+      if (rule.config_change_condition_flags != 0) {
+        if ((rule.config_change_condition_flags &
+             types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+                     kWithCisDirectionsChange) &&
+            (flags & types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+                             kWithCisDirectionsChange)) {
+          latency_ms = rule.suggested_latency_ms;
+          break;
+        }
+
+        if ((rule.config_change_condition_flags &
+             types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+                     kWithCodecTypeChange) &&
+            (flags & types::LeAudioUpdateLatencySetting::ConfigChangeConditionFlags::
+                             kWithCodecTypeChange)) {
+          latency_ms = rule.suggested_latency_ms;
+          break;
+        }
+
+        /* Priority 1 & 2 (CIS direction change and Codec type change) require longer latency
+         * buffers and are evaluated individually by bitwise presence.
+         * All other general compound rules enforce strict subset matching ((rule & flags) == rule)
+         * to verify that all compound conditions required by the rule are fully satisfied.
+         * If a compound rule is not satisfied, the loop continues checking subsequent rules,
+         * falling back to default_suggested_latency_ms if no rules match.
+         */
+        if ((rule.config_change_condition_flags & flags) == rule.config_change_condition_flags) {
+          latency_ms = rule.suggested_latency_ms;
+          break;
+        }
+      }
+    }
+  }
+  /* Convert suggested latency (ms) to 1.25ms (1250 us) units per Core Spec CR26.
+   * Apply std::min clamping against 65535 to prevent 16-bit integer truncation overflow.
+   */
+  return static_cast<uint16_t>(std::min<uint32_t>((latency_ms * 1000) / 1250, 65535u));
+}
+
 
 }  // namespace bluetooth::le_audio
