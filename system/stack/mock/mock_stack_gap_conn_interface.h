@@ -31,7 +31,7 @@ class Interface {
 public:
   virtual ~Interface() = default;
 
-  virtual uint16_t GAP_ConnOpen(const char* p_serv_name, uint8_t service_id, bool is_server,
+  virtual uint16_t GAP_ConnOpen(const char* p_serv_name, bool is_server,
                                 const RawAddress* p_rem_bda, uint16_t psm, uint16_t le_mps,
                                 const tL2CAP_CFG_INFO& cfg, tL2CAP_ERTM_INFO* ertm_info,
                                 uint16_t security, tGAP_CONN_CALLBACK* p_cb,
@@ -45,10 +45,9 @@ public:
   ~Mock() = default;
 
   MOCK_METHOD(uint16_t, GAP_ConnOpen,
-              (const char* p_serv_name, uint8_t service_id, bool is_server,
-               const RawAddress* p_rem_bda, uint16_t psm, uint16_t le_mps,
-               const tL2CAP_CFG_INFO& p_cfg, tL2CAP_ERTM_INFO* ertm_info, uint16_t security,
-               tGAP_CONN_CALLBACK* p_cb, tBT_TRANSPORT transport));
+              (const char* p_serv_name, bool is_server, const RawAddress* p_rem_bda, uint16_t psm,
+               uint16_t le_mps, const tL2CAP_CFG_INFO& p_cfg, tL2CAP_ERTM_INFO* ertm_info,
+               uint16_t security, tGAP_CONN_CALLBACK* p_cb, tBT_TRANSPORT transport));
 
   MOCK_METHOD(const RawAddress*, GAP_ConnGetRemoteAddr, (uint16_t gap_handle));
 };

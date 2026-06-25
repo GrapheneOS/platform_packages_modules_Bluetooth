@@ -221,7 +221,6 @@ unsafe extern "C" fn gap_conn_callback(
 /// Initiate an L2CAP channel connection.
 pub async fn open(
     is_server: bool,
-    service_id: u8,
     address: Address,
     psm: Psm,
     mode: gap::ChannelMode,
@@ -271,7 +270,6 @@ pub async fn open(
         unsafe {
             bluetooth_stack_sys::GAP_ConnOpen(
                 ptr::null_mut(),
-                service_id,
                 is_server,
                 &address_bytes,
                 psm.value(),

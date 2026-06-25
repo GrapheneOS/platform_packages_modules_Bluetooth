@@ -53,7 +53,6 @@ typedef struct {
 #define GAP_CCB_FLAGS_CONN_DONE 0x0E
   uint8_t con_flags;
 
-  uint8_t service_id;     /* Used by BTM */
   uint16_t gap_handle;    /* GAP handle */
   uint16_t local_cid;     /* Local L2CAP CID */
   uint16_t remote_cid;    /* Remote L2CAP CID */
@@ -140,10 +139,6 @@ static void gap_conn_init(void) {
  *                                but put into a "listen" mode waiting for
  *                                the remote side to connect.
  *
- *                  service_id  - Unique service ID from
- *                                BTM_SEC_SERVICE_FIRST_EMPTY (6)
- *                                to BTM_SEC_MAX_SERVICE_RECORDS (32)
- *
  *                  p_rem_bda   - Pointer to remote BD Address.
  *                                If a server, and we don't care about the
  *                                remote BD Address, then NULL should be passed.
@@ -166,10 +161,10 @@ static void gap_conn_init(void) {
  *                            GAP_INVALID_HANDLE
  *
  ******************************************************************************/
-uint16_t GAP_ConnOpen(const char* /* p_serv_name */, uint8_t service_id, bool is_server,
-                      const RawAddress* p_rem_bda, uint16_t psm, uint16_t le_mps,
-                      const tL2CAP_CFG_INFO& cfg, tL2CAP_ERTM_INFO* ertm_info, uint16_t security,
-                      tGAP_CONN_CALLBACK* p_cb, tBT_TRANSPORT transport) {
+uint16_t GAP_ConnOpen(const char* /* p_serv_name */, bool is_server, const RawAddress* p_rem_bda,
+                      uint16_t psm, uint16_t le_mps, const tL2CAP_CFG_INFO& cfg,
+                      tL2CAP_ERTM_INFO* ertm_info, uint16_t security, tGAP_CONN_CALLBACK* p_cb,
+                      tBT_TRANSPORT transport) {
   /* Allocate a new CCB. Return if none available. */
   tGAP_CCB* p_ccb = gap_allocate_ccb();
   if (p_ccb == NULL) {
@@ -178,9 +173,6 @@ uint16_t GAP_ConnOpen(const char* /* p_serv_name */, uint8_t service_id, bool is
 
   /* update the transport */
   p_ccb->transport = transport;
-
-  /* The service_id must be set before calling gap_release_ccb(). */
-  p_ccb->service_id = service_id;
 
   /* If caller specified a BD address, save it */
   if (p_rem_bda) {
