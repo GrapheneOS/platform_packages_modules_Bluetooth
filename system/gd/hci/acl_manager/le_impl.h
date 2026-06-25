@@ -681,6 +681,12 @@ public:
       log::error("Received on_le_phy_update_complete with invalid packet");
       return;
     }
+
+    if (complete_view.GetStatus() == hci::ErrorCode::LINK_LAYER_COLLISION) {
+      log::info("PHY update procedure collided (0x23), waiting for peer's PHY update to complete");
+      return;
+    }
+
     auto handle = complete_view.GetConnectionHandle();
     if (!round_robin_scheduler_.IsRegistered(handle)) {
       log::error("This LE link has not existed");
