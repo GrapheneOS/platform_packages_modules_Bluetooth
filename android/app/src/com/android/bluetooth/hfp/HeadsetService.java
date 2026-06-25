@@ -49,6 +49,7 @@ import android.media.VolumeInfo;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -1814,9 +1815,8 @@ public class HeadsetService extends ConnectableProfile {
                 }
                 mVoiceRecognitionStarted = false;
             }
-            if (!mSystemInterface.deactivateVoiceRecognition(fromDevice)) {
-                Log.w(TAG, "stopVoiceRecognitionByHeadset: failed request from " + fromDevice);
-                return false;
+            if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+                mSystemInterface.deactivateVoiceRecognition(fromDevice);
             }
             enableSwbCodec(HeadsetHalConstants.BTHF_SWB_CODEC_VENDOR_APTX, false, fromDevice);
             logScoSessionMetric(

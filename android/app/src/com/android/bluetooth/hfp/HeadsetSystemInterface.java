@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.hfp;
 
+import android.annotation.RequiresApi;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothProfile;
@@ -26,6 +27,7 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioDeviceVolumeManager;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.telecom.PhoneAccount;
@@ -363,20 +365,13 @@ class HeadsetSystemInterface {
         return true;
     }
 
-    /**
-     * Deactivate voice recognition on Android system
-     *
-     * @return true if activation succeeds, caller should wait for {@link
-     *     BluetoothHeadset#stopVoiceRecognition(BluetoothDevice)} callback that will then trigger
-     *     {@link HeadsetService#stopVoiceRecognition(BluetoothDevice)}, false if failed to activate
-     */
-    boolean deactivateVoiceRecognition(BluetoothDevice device) {
+    @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
+    void deactivateVoiceRecognition(BluetoothDevice device) {
         Intent intent = new Intent(Intent.ACTION_STOP_VOICE_COMMAND);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
         intent.putExtra(BluetoothProfile.EXTRA_PROFILE, BluetoothProfile.HEADSET);
         Log.d(TAG, "deactivateVoiceRecognition, device: " + device);
         mHeadsetService.sendBroadcast(intent);
-        return true;
     }
 
     /**

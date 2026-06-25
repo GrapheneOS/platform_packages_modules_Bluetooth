@@ -337,7 +337,7 @@ java_defaults {
             "GuardedLogInvocation",
             "HandlerLeak",
             "InflateParams",
-            // "InlinedApi", // TODO we must enforce this
+            "InlinedApi",
             // "InvalidPermission", // TODO: b/289445022 - enable this check
             "KotlinNullnessAnnotation",
             "LabelFor",
