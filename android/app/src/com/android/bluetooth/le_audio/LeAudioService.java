@@ -1780,10 +1780,6 @@ public class LeAudioService extends ConnectableProfile {
      * @param broadcastId The Broadcast ID.
      */
     public void setBigChannelMapClassification(int action, BluetoothDevice sink, int broadcastId) {
-        if (!Flags.leaudioBroadcastSourceChannelMapClassification()) {
-            return;
-        }
-
         if (!getAdapterService().isLeBigSetChannelClassificationSupported()) {
             return;
         }

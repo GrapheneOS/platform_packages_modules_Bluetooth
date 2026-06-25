@@ -962,10 +962,6 @@ public:
 
   void SetBigChannelMapClassification(uint8_t action, const RawAddress& sink_addr,
                                       uint32_t broadcast_id) override {
-    if (!com_android_bluetooth_flags_leaudio_broadcast_source_channel_map_classification()) {
-      return;
-    }
-
     if (instance->broadcasts_.count(broadcast_id) == 0) {
       log::error("No such broadcast_id={}", broadcast_id);
       return;

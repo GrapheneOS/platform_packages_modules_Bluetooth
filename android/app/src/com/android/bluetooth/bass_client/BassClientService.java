@@ -1742,10 +1742,6 @@ public class BassClientService extends ConnectableProfile {
      */
     private void CheckAndTriggerUpdateChannelMapClassification(
             BluetoothDevice sink, int broadcastId, BluetoothLeBroadcastReceiveState receiveState) {
-        if (!Flags.leaudioBroadcastSourceChannelMapClassification()) {
-            return;
-        }
-
         if (!getAdapterService().isLeBigSetChannelClassificationSupported()) {
             return;
         }
