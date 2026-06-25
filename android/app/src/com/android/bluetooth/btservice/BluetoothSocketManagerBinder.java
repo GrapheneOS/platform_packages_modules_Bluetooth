@@ -32,7 +32,6 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 
 class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
@@ -245,9 +244,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
             enforceSocketOffloadSupport(type);
         }
 
-        if ((Flags.fixedPsmForOffloadSocket()
-                && type == BluetoothSocket.TYPE_LE
-                && !PermissionUtil.callerHasPrivileged(mService))) {
+        if ((type == BluetoothSocket.TYPE_LE && !PermissionUtil.callerHasPrivileged(mService))) {
             // for non privileged app, ignore the input LE CoC Psm
             port = BluetoothAdapter.SOCKET_CHANNEL_AUTO_STATIC_NO_SDP;
         }
