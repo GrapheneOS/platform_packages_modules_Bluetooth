@@ -147,6 +147,26 @@ public final class BluetoothGatt implements BluetoothProfile {
     /** A GATT operation failed, errors other than the above */
     public static final int GATT_FAILURE = 0x101;
 
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            prefix = {"GATT_"},
+            value = {
+                GATT_SUCCESS,
+                GATT_READ_NOT_PERMITTED,
+                GATT_WRITE_NOT_PERMITTED,
+                GATT_INSUFFICIENT_AUTHENTICATION,
+                GATT_REQUEST_NOT_SUPPORTED,
+                GATT_INSUFFICIENT_ENCRYPTION,
+                GATT_INVALID_OFFSET,
+                GATT_INSUFFICIENT_AUTHORIZATION,
+                GATT_INVALID_ATTRIBUTE_LENGTH,
+                GATT_CONNECTION_CONGESTED,
+                GATT_CONNECTION_TIMEOUT,
+                GATT_FAILURE
+            })
+    public @interface GattStatus {}
+
     /**
      * Connection parameter update - Use the connection parameters recommended by the Bluetooth SIG.
      * This is the default value if no connection parameter update is requested.

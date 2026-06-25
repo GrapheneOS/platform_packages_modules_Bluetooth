@@ -182,5 +182,6 @@ flag {
     namespace: "bluetooth"
     description: "Expose GATT connection update API"
     bug: "527159501"
+    is_exported: true
 }
 
