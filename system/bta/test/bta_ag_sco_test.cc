@@ -176,6 +176,7 @@ protected:
     com_android_bluetooth_flags_reset_flags();
 
     reset_mock_btm_client_interface();
+    test::mock::device_esco_parameters::esco_parameters_for_codec = {};
   }
 
   MockBtmClientInterface btm_client_interface_;
@@ -230,7 +231,16 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, msbc_offload_path) {
   ASSERT_EQ(scb.inuse_codec, tBTA_AG_UUID_CODEC::UUID_CODEC_MSBC);
 }
 
-TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, lc3_offload_path) {
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest,
+       lc3_offload_path_supported_by_controller) {
+  test::mock::device_esco_parameters::esco_parameters_for_codec.body = [](esco_codec_t /* codec */,
+                                                                          bool /* offload */) {
+    enh_esco_params_t params = {};
+    params.input_coding_format.coding_format = ESCO_CODING_FORMAT_LINEAR;
+    params.transmit_coding_format.coding_format = ESCO_CODING_FORMAT_LC3;
+    return params;
+  };
+
   EXPECT_CALL(*mock_offload_, GetHfpScoConfig())
           .WillOnce(Return(std::unordered_map<tBTA_AG_UUID_CODEC, ::hfp::sco_config>{
                   {tBTA_AG_UUID_CODEC::UUID_CODEC_LC3,
@@ -253,11 +263,85 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, lc3_offload_path) {
               IsSupported(bluetooth::hci::OpCode::ENHANCED_SETUP_SYNCHRONOUS_CONNECTION))
           .WillOnce(Return(true));
 
-  EXPECT_CALL(
-          btm_client_interface_,
-          BTM_SetEScoMode(AllOf(
-                  Pointee(Field(&enh_esco_params_t::input_data_path, Eq(ESCO_DATA_PATH_PCM))),
-                  Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_PCM))))))
+  EXPECT_CALL(*bluetooth::hci::testing::mock_controller_, GetLocalSupportedBrEdrCodecIds())
+          .WillRepeatedly(Return(std::vector<uint8_t>{ESCO_CODING_FORMAT_LC3}));
+
+  EXPECT_CALL(btm_client_interface_,
+              BTM_SetEScoMode(AllOf(
+                      Pointee(Field(&enh_esco_params_t::input_data_path, Eq(ESCO_DATA_PATH_PCM))),
+                      Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_PCM))),
+                      Pointee(Field(&enh_esco_params_t::input_coding_format,
+                                    Field(&esco_coding_id_format_t::coding_format,
+                                          Eq(ESCO_CODING_FORMAT_LINEAR)))),
+                      Pointee(Field(&enh_esco_params_t::transmit_coding_format,
+                                    Field(&esco_coding_id_format_t::coding_format,
+                                          Eq(ESCO_CODING_FORMAT_LC3)))))))
+          .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
+
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
+
+  bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
+  bta_ag_api_set_active_device(kRawAddress);
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .features = BTA_AG_FEAT_ESCO_S4,
+          .peer_features = BTA_AG_FEAT_ESCO_S4,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+          .sco_codec = BTM_SCO_CODEC_LC3,
+          .inuse_codec = tBTA_AG_UUID_CODEC::UUID_CODEC_NONE,
+  };
+  bta_ag_create_sco(&scb, /* is_local = */ true);
+  bta_clear_active_device();
+
+  ASSERT_TRUE(bta_ag_get_swb_supported());
+  ASSERT_EQ(scb.inuse_codec, tBTA_AG_UUID_CODEC::UUID_CODEC_LC3);
+}
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest,
+       lc3_offload_path_unsupported_by_controller) {
+  test::mock::device_esco_parameters::esco_parameters_for_codec.body = [](esco_codec_t /* codec */,
+                                                                          bool /* offload */) {
+    enh_esco_params_t params = {};
+    params.input_coding_format.coding_format = ESCO_CODING_FORMAT_LC3;
+    params.transmit_coding_format.coding_format = ESCO_CODING_FORMAT_LC3;
+    return params;
+  };
+
+  EXPECT_CALL(*mock_offload_, GetHfpScoConfig())
+          .WillOnce(Return(std::unordered_map<tBTA_AG_UUID_CODEC, ::hfp::sco_config>{
+                  {tBTA_AG_UUID_CODEC::UUID_CODEC_LC3,
+                   {
+                           .inputDataPath = ESCO_DATA_PATH_PCM,
+                           .outputDataPath = ESCO_DATA_PATH_PCM,
+                           .useControllerCodec = true,
+                   }},
+          }));
+
+  EXPECT_CALL(*mock_decode_, StartSession()).Times(0);
+  EXPECT_CALL(*mock_encode_, StartSession()).Times(0);
+  EXPECT_CALL(*mock_offload_, StartSession()).Times(1);
+
+  EXPECT_CALL(*mock_decode_, StopSession()).Times(0);
+  EXPECT_CALL(*mock_encode_, StopSession()).Times(0);
+  EXPECT_CALL(*mock_offload_, StopSession()).Times(1);
+
+  EXPECT_CALL(*bluetooth::hci::testing::mock_controller_,
+              IsSupported(bluetooth::hci::OpCode::ENHANCED_SETUP_SYNCHRONOUS_CONNECTION))
+          .WillOnce(Return(true));
+
+  EXPECT_CALL(*bluetooth::hci::testing::mock_controller_, GetLocalSupportedBrEdrCodecIds())
+          .WillRepeatedly(Return(std::vector<uint8_t>{}));
+
+  EXPECT_CALL(btm_client_interface_,
+              BTM_SetEScoMode(AllOf(
+                      Pointee(Field(&enh_esco_params_t::input_data_path, Eq(ESCO_DATA_PATH_PCM))),
+                      Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_PCM))),
+                      Pointee(Field(&enh_esco_params_t::input_coding_format,
+                                    Field(&esco_coding_id_format_t::coding_format,
+                                          Eq(ESCO_CODING_FORMAT_LC3)))),
+                      Pointee(Field(&enh_esco_params_t::transmit_coding_format,
+                                    Field(&esco_coding_id_format_t::coding_format,
+                                          Eq(ESCO_CODING_FORMAT_LC3)))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
   bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
