@@ -1817,9 +1817,6 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     // Update procedure status
     procedure_data->local_status = procedure_done_status;
     procedure_data->procedure_data_v2_.local_procedure_abort_reason_ = procedure_abort_reason;
-    post_handle_local_subevent_result(connection_handle, live_tracker, procedure_data,
-                                      result_data_structures, subevent_done_status,
-                                      subevent_abort_reason);
     if (live_tracker->local_start && is_hal_v2()) {
       if (procedure_data->procedure_data_v2_.local_subevent_data_.empty()) {
         log::error("no subevent result is available for subevent continue event");
@@ -1828,6 +1825,9 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
         last_subevent_result->subevent_abort_reason_ = subevent_abort_reason;
       }
     }
+    post_handle_local_subevent_result(connection_handle, live_tracker, procedure_data,
+                                      result_data_structures, subevent_done_status,
+                                      subevent_abort_reason);
   }
 
   void post_handle_local_subevent_result(
@@ -1881,12 +1881,10 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
 
     parse_cs_result_data(result_data_structures, *procedure_data, live_tracker->role);
 
-    if (live_tracker->local_start) {
+    if (live_tracker->local_start && !live_tracker->send_data_to_responder) {
+      // Skip to send remote
       check_cs_procedure_complete(live_tracker, procedure_data, connection_handle);
-      if (!live_tracker->send_data_to_responder) {
-        // Skip to send remote
-        return;
-      }
+      return;
     }
 
     // Send data to RAS server
@@ -1906,9 +1904,13 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                             get_ras_raw_payload_size(connection_handle));
       }
       // remove procedure data sent previously
-      if (procedure_done_status != CsProcedureDoneStatus::PARTIAL_RESULTS) {
+      if (!live_tracker->local_start &&
+          procedure_done_status != CsProcedureDoneStatus::PARTIAL_RESULTS) {
         delete_consumed_procedure_data(live_tracker, live_tracker->procedure_counter);
       }
+    }
+    if (live_tracker->local_start) {
+      check_cs_procedure_complete(live_tracker, procedure_data, connection_handle);
     }
   }
 
