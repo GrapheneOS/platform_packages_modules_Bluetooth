@@ -151,11 +151,15 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
 
     @After
     public void tearDown() throws Exception {
-        mService.cleanup();
-        // Verify that the service unregisters the audio device callback upon cleanup.
-        assertThat(mAudioDeviceCb.getValue()).isNotNull();
-        verify(mAudioManager).unregisterAudioDeviceCallback(mAudioDeviceCb.getValue());
-        mLooper.stopAutoDispatchAndIgnoreExceptions();
+        if (mService != null) {
+            mService.cleanup();
+            // Verify that the service unregisters the audio device callback upon cleanup.
+            assertThat(mAudioDeviceCb.getValue()).isNotNull();
+            verify(mAudioManager).unregisterAudioDeviceCallback(mAudioDeviceCb.getValue());
+        }
+        if (mLooper != null) {
+            mLooper.stopAutoDispatchAndIgnoreExceptions();
+        }
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .dropShellPermissionIdentity();

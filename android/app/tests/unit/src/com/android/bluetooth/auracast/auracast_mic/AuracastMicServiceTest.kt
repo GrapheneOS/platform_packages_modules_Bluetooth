@@ -25,6 +25,7 @@ import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +80,15 @@ class AuracastMicServiceTest {
 
         doNothing().whenever(service).stopSelf()
         doNothing().whenever(service).stopForeground(any<Int>())
+    }
+
+    @After
+    fun tearDown() {
+        if (::service.isInitialized) {
+            org.mockito.Mockito.reset(loopbackManager)
+            org.mockito.Mockito.reset(broadcastController)
+            service.onDestroy()
+        }
     }
 
     @Test
