@@ -268,6 +268,9 @@ bool btm_sec_delete_device(const RawAddress& bd_addr) {
                  std::format("device_type:{} bond_type:{}", DeviceTypeText(p_device->device_type),
                              bond_type_text(p_device->sec_rec.bond_type)));
 
+  // Remove all pending encryption requests for the device.
+  btm_sec_process_pending_enc_reqs(p_device->bd_addr, BT_TRANSPORT_AUTO);
+
   /* Clear out any saved BLE keys */
   btm_sec_clear_ble_keys(p_device);
   wipe_secrets_and_remove(p_device);

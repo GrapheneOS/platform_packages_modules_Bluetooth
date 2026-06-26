@@ -5109,31 +5109,34 @@ static void btm_sec_remove_encrypt_request(const RawAddress& bd_addr, tBT_TRANSP
   std::erase_if(BtmSecurity::Get().enc_request_q_, predicate);
 }
 
-void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
-  BtmDevice* p_device = btm_get_dev(bd_addr);
-  bool encrypted = btm_is_encrypted(bd_addr, transport);
-  if (p_device == nullptr) {
-    log::warn("Device not found, device: {}, transport: {}", bd_addr, transport);
-    return;
-  }
-
-  // Find all the encryption requests for the given device and transport.
+// Extracts the encryption requests for the given device, transport from the encryption request
+// queue. This function also removes the encryption requests from the queue.
+// Note: bd_addr argument is used as a fallback for raw address lookup if the device record is
+// already missing
+static std::list<tBTM_SEC_REQ> btm_sec_pop_pending_enc_reqs(const BtmDevice* p_device,
+                                                            const RawAddress& bd_addr,
+                                                            tBT_TRANSPORT transport) {
   std::list<tBTM_SEC_REQ> pending_to_process;
-  for (const auto& req : BtmSecurity::Get().enc_request_q_) {
-    if (req.transport == transport &&
-        (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
-         req.bd_addr == p_device->ble.identity_address_with_type.bda)) {
-      pending_to_process.push_back(req);
+  auto& queue = BtmSecurity::Get().enc_request_q_;
+  for (auto it = queue.begin(); it != queue.end();) {
+    if ((transport == BT_TRANSPORT_AUTO || it->transport == transport) &&
+        ((p_device != nullptr && p_device->MatchesAddress(it->bd_addr)) ||
+         it->bd_addr == bd_addr)) {
+      pending_to_process.push_back(std::move(*it));
+      it = queue.erase(it);
+    } else {
+      ++it;
     }
   }
+  return pending_to_process;
+}
 
-  // Remove the encryption requests for the given device and transport from the
-  // queue.
-  std::erase_if(BtmSecurity::Get().enc_request_q_, [p_device, transport](const tBTM_SEC_REQ& req) {
-    return req.transport == transport &&
-           (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
-            req.bd_addr == p_device->ble.identity_address_with_type.bda);
-  });
+void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+  bool encrypted = (transport != BT_TRANSPORT_AUTO) && btm_is_encrypted(bd_addr, transport);
+
+  std::list<tBTM_SEC_REQ> pending_to_process =
+          btm_sec_pop_pending_enc_reqs(p_device, bd_addr, transport);
 
   // Process the removed encryption requests.
   for (const auto& req : pending_to_process) {
@@ -5160,31 +5163,14 @@ static void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT tra
   // encryption requests will be handled post successful pairing to avoid interfering with the
   // pairing process.
   if (com_android_bluetooth_flags_encrypt_post_pairing() && transport == BT_TRANSPORT_LE &&
-      ((btm_security.link_spec_.addrt.bda == p_device->bd_addr ||
-        btm_security.link_spec_.addrt.bda == p_device->ble.pseudo_addr ||
-        btm_security.link_spec_.addrt.bda == p_device->ble.identity_address_with_type.bda) &&
+      (p_device->MatchesAddress(btm_security.link_spec_.addrt.bda) &&
        btm_security.pairing_state_ != BTM_PAIR_STATE_IDLE)) {
     log::info("Skipping encryption request for LE transport while pairing");
     return;
   }
 
-  // Find all the encryption requests for the given device and transport.
-  std::list<tBTM_SEC_REQ> pending_to_process;
-  for (const auto& req : btm_security.enc_request_q_) {
-    if (req.transport == transport &&
-        (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
-         req.bd_addr == p_device->ble.identity_address_with_type.bda)) {
-      pending_to_process.push_back(req);
-    }
-  }
-
-  // Remove the encryption requests for the given device and transport from the
-  // queue.
-  std::erase_if(btm_security.enc_request_q_, [p_device, transport](const tBTM_SEC_REQ& req) {
-    return req.transport == transport &&
-           (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
-            req.bd_addr == p_device->ble.identity_address_with_type.bda);
-  });
+  std::list<tBTM_SEC_REQ> pending_to_process =
+          btm_sec_pop_pending_enc_reqs(p_device, p_device->bd_addr, transport);
 
   // Process the removed encryption requests.
   for (const auto& req : pending_to_process) {
