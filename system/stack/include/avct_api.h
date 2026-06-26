@@ -151,7 +151,8 @@ typedef void(tAVCT_MSG_CBACK)(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR*
 /* Structure used by AVCT_CreateConn. */
 typedef struct {
   tAVCT_CTRL_CBACK* p_ctrl_cback; /* Control callback */
-  tAVCT_MSG_CBACK* p_msg_cback;   /* Message callback */
+  tAVCT_MSG_CBACK* p_msg_control_cback; /* Control message callback */
+  tAVCT_MSG_CBACK* p_msg_browse_cback;  /* Browse message callback */
   uint16_t pid;                   /* Profile ID */
   tAVCT_ROLE role;                /* Initiator/acceptor role */
   bool is_controller;             /* Request Controller role */

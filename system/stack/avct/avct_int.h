@@ -192,7 +192,8 @@ uint8_t avct_ccb_to_idx(tAVCT_CCB* p_ccb);
 tAVCT_CCB* avct_ccb_by_idx(uint8_t idx);
 
 extern bool avct_msg_ind_for_src_sink_coexist(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data,
-                                              uint8_t label, uint8_t cr_ipid, uint16_t pid);
+                                              uint8_t label, uint8_t cr_ipid, uint16_t pid,
+                                              bool is_browse);
 
 std::string avct_sm_state_text(const int& state);
 

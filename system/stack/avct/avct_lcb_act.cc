@@ -667,7 +667,7 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   uint16_t pid;
   tAVCT_CCB* p_ccb;
 
-  /* this p_buf is to be reported through p_msg_cback. The layer_specific
+  /* this p_buf is to be reported through p_msg_control_cback. The layer_specific
    * needs to be set properly to indicate that it is received through
    * control channel */
   p_data->p_buf->layer_specific = AVCT_DATA_CTRL;
@@ -695,7 +695,7 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
 
   bool bind = false;
   if (btif_av_src_sink_coexist_enabled()) {
-    bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, pid);
+    bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, pid, false);
     osi_free_and_reset((void**)&p_data->p_buf);
     if (bind) {
       return;
@@ -704,10 +704,15 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
     /* lookup PID */
     p_ccb = avct_lcb_has_pid(p_lcb, pid);
     if (p_ccb) {
-      /* PID found; send msg up, adjust bt hdr and call msg callback */
       p_data->p_buf->offset += AVCT_HDR_LEN_SINGLE;
       p_data->p_buf->len -= AVCT_HDR_LEN_SINGLE;
-      (*p_ccb->cc.p_msg_cback)(avct_ccb_to_idx(p_ccb), label, cr_ipid, p_data->p_buf);
+      tAVCT_MSG_CBACK* p_cback = p_ccb->cc.p_msg_control_cback;
+      if (p_cback) {
+        (*p_cback)(avct_ccb_to_idx(p_ccb), label, cr_ipid, p_data->p_buf);
+      } else {
+        log::warn("Received control packet but control callback is null. Dropping.");
+        osi_free_and_reset((void**)&p_data->p_buf);
+      }
       return;
     }
   }
@@ -735,24 +740,52 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   }
 }
 
+/**
+ * Handles incoming AVCTP messages when Source and Sink coexist.
+ *
+ * This function is called when an AVCTP message is received. When both A2DP Source
+ * and Sink roles coexist, multiple Connection Control Blocks (CCBs) might share the
+ * same Protocol ID (PID) on the same Link Control Block (LCB).
+ *
+ * This function iterates through all allocated CCBs, and for each CCB that matches
+ * the incoming LCB and PID, it duplicates the message buffer (after stripping the
+ * AVCTP single packet header) and delivers it to the registered callback.
+ *
+ * @param p_lcb     Pointer to the Link Control Block (LCB) on which the message
+ *                  was received.
+ * @param p_data    Pointer to the event data containing the incoming message buffer.
+ * @param label     The AVCTP transaction label.
+ * @param cr_ipid   Command/Response and Profile ID indicator.
+ * @param pid       The Protocol ID (PID) of the message.
+ * @param is_browse Identifies if the message is from the browse channel (true) or
+ *                  control channel (false).
+ *
+ * @return true     If at least one matching CCB was found and the message was delivered.
+ * @return false    If no matching CCB was found.
+ */
 bool avct_msg_ind_for_src_sink_coexist(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data, uint8_t label,
-                                       uint8_t cr_ipid, uint16_t pid) {
+                                       uint8_t cr_ipid, uint16_t pid, bool is_browse) {
   bool bind = false;
-  tAVCT_CCB* p_ccb;
-  int p_buf_len;
+  tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
+  int p_buf_len = BT_HDR_SIZE + p_data->p_buf->offset + p_data->p_buf->len;
 
-  p_ccb = &avct_cb.ccb[0];
   p_data->p_buf->offset += AVCT_HDR_LEN_SINGLE;
   p_data->p_buf->len -= AVCT_HDR_LEN_SINGLE;
-  p_buf_len = BT_HDR_SIZE + p_data->p_buf->offset + p_data->p_buf->len;
 
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb->cc.pid == pid)) {
       /* PID found; send msg up, adjust bt hdr and call msg callback */
       bind = true;
-      BT_HDR* p_tmp_buf = (BT_HDR*)osi_malloc(p_buf_len);
-      memcpy(p_tmp_buf, p_data->p_buf, p_buf_len);
-      (*p_ccb->cc.p_msg_cback)(i, label, cr_ipid, p_tmp_buf);
+      tAVCT_MSG_CBACK* p_cback =
+              (is_browse) ? p_ccb->cc.p_msg_browse_cback : p_ccb->cc.p_msg_control_cback;
+      if (p_cback) {
+        BT_HDR* p_tmp_buf = (BT_HDR*)osi_malloc(p_buf_len);
+        memcpy(p_tmp_buf, p_data->p_buf, p_buf_len);
+        (*p_cback)(i, label, cr_ipid, p_tmp_buf);
+      } else {
+        log::warn("Received packet (type:{}) but callback is null. Dropping.",
+                  is_browse ? "browse" : "control");
+      }
     }
   }
 

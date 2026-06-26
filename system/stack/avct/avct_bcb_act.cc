@@ -499,7 +499,7 @@ void avct_bcb_free_msg_ind(tAVCT_BCB* /* p_bcb */, tAVCT_LCB_EVT* p_data) {
  *
  * Function         avct_bcb_msg_ind
  *
- * Description      Handle an incoming AVCTP message.
+ * Description      Handle an incoming AVCTP browse message.
  *
  *
  * Returns          Nothing.
@@ -511,7 +511,7 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
     return;
   }
 
-  // this p_buf is to be reported through p_msg_cback. The layer_specific
+  // this p_buf is to be reported through p_msg_browse_cback. The layer_specific
   // needs to be set properly to indicate that it is received through
   // browsing channel
   p_data->p_buf->layer_specific = AVCT_DATA_BROWSE;
@@ -558,7 +558,7 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
   if (btif_av_src_sink_coexist_enabled()) {
-    bool bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, pid);
+    bool bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, pid, true);
     osi_free_and_reset((void**)&p_data->p_buf);
     if (bind) {
       return;
@@ -570,7 +570,13 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
       // PID found; send msg up, adjust bt hdr and call msg callback
       p_data->p_buf->offset += AVCT_HDR_LEN_SINGLE;
       p_data->p_buf->len -= AVCT_HDR_LEN_SINGLE;
-      (*p_ccb->cc.p_msg_cback)(avct_ccb_to_idx(p_ccb), label, cr_ipid, p_data->p_buf);
+      tAVCT_MSG_CBACK* p_cback = p_ccb->cc.p_msg_browse_cback;
+      if (p_cback) {
+        (*p_cback)(avct_ccb_to_idx(p_ccb), label, cr_ipid, p_data->p_buf);
+      } else {
+        log::warn("Received browse packet but browse callback is null. Dropping.");
+        osi_free_and_reset((void**)&p_data->p_buf);
+      }
       return;
     }
   }

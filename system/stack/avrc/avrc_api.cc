@@ -699,7 +699,54 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
 
 /******************************************************************************
  *
- * Function         avrc_msg_cback
+ * Function         avrc_msg_browse_cback
+ *
+ * Description      This is the callback function used by AVCTP to report
+ *                  received AVRCP browsing messages.
+ *
+ * Returns          Nothing.
+ *
+ *****************************************************************************/
+static void avrc_msg_browse_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
+  if (cr == AVCT_REJ) {
+    log::warn("Browse message rejected by peer (handle={}). Removing connection.", handle);
+    osi_free(p_pkt);
+    AVCT_RemoveConn(handle);
+    return;
+  } else if (cr == AVCT_RSP) {
+    log::verbose("AVRC: stopping timer (handle=0x{:02x})", handle);
+    alarm_cancel(avrc_cb.ccb_int[handle].tle);
+  }
+
+  if (cr == AVCT_RSP && avrc_cb.ccb[handle].is_controller) {
+    // If browse response received and operating as a controller, then
+    // check queue for additional commands to send
+    avrc_send_next_vendor_cmd(handle);
+  }
+
+  uint8_t* p_data = avrc_get_data_ptr(p_pkt);
+  tAVRC_MSG msg = {
+          .browse =
+                  {
+                          .hdr.ctype = cr,
+                          .hdr.opcode = AVRC_OP_BROWSE,
+                          .p_browse_data = p_data,
+                          .browse_len = p_pkt->len,
+                          .p_browse_pkt = p_pkt,
+                  },
+  };
+  if (avrc_cb.ccb[handle].msg_browse_cback) {
+    avrc_cb.ccb[handle].msg_browse_cback.Run(handle, label, AVRC_OP_BROWSE, &msg);
+  } else {
+    log::warn("No browse callback registered for handle {}", handle);
+  }
+
+  osi_free_and_reset(reinterpret_cast<void**>(&msg.browse.p_browse_pkt));
+}
+
+/******************************************************************************
+ *
+ * Function         avrc_msg_control_cback
  *
  * Description      This is the callback function used by AVCTP to report
  *                  received AV control messages.
@@ -707,7 +754,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
  * Returns          Nothing.
  *
  *****************************************************************************/
-static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
+static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
   uint8_t opcode;
   tAVRC_MSG msg;
   uint8_t* p_data;
@@ -742,25 +789,17 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
   p_data = avrc_get_data_ptr(p_pkt);
   memset(&msg, 0, sizeof(tAVRC_MSG));
 
-  if (p_pkt->layer_specific == AVCT_DATA_BROWSE) {
-    opcode = AVRC_OP_BROWSE;
-    msg.browse.hdr.ctype = cr;
-    msg.browse.p_browse_data = p_data;
-    msg.browse.browse_len = p_pkt->len;
-    msg.browse.p_browse_pkt = p_pkt;
-  } else {
-    if (p_pkt->len < AVRC_AVC_HDR_SIZE) {
-      log::warn("message length {} too short: must be at least {}", p_pkt->len, AVRC_AVC_HDR_SIZE);
-      osi_free(p_pkt);
-      return;
-    }
-    msg.hdr.ctype = p_data[0] & AVRC_CTYPE_MASK;
-    log::verbose("handle:{}, ctype:{}, offset:{}, len: {}", handle, msg.hdr.ctype, p_pkt->offset,
-                 p_pkt->len);
-    msg.hdr.subunit_type = (p_data[1] & AVRC_SUBTYPE_MASK) >> AVRC_SUBTYPE_SHIFT;
-    msg.hdr.subunit_id = p_data[1] & AVRC_SUBID_MASK;
-    opcode = p_data[2];
+  if (p_pkt->len < AVRC_AVC_HDR_SIZE) {
+    log::warn("message length {} too short: must be at least {}", p_pkt->len, AVRC_AVC_HDR_SIZE);
+    osi_free(p_pkt);
+    return;
   }
+  msg.hdr.ctype = p_data[0] & AVRC_CTYPE_MASK;
+  log::verbose("handle:{}, ctype:{}, offset:{}, len: {}", handle, msg.hdr.ctype, p_pkt->offset,
+               p_pkt->len);
+  msg.hdr.subunit_type = (p_data[1] & AVRC_SUBTYPE_MASK) >> AVRC_SUBTYPE_SHIFT;
+  msg.hdr.subunit_id = p_data[1] & AVRC_SUBID_MASK;
+  opcode = p_data[2];
 
   if ((avrc_cb.ccb[handle].is_target && (cr == AVCT_CMD)) ||
       (avrc_cb.ccb[handle].is_controller && (cr == AVCT_RSP))) {
@@ -936,14 +975,6 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
         }
         break;
 
-      case AVRC_OP_BROWSE:
-        /* If browse response received, then check queue for additional commands
-         * to send */
-        if (cr == AVCT_RSP) {
-          avrc_send_next_vendor_cmd(handle);
-        }
-        break;
-
       default:
         if (avrc_cb.ccb[handle].is_target && (cr == AVCT_CMD)) {
           /* reject unsupported opcode */
@@ -954,9 +985,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
     }
   } else /* drop the event */
   {
-    if (opcode != AVRC_OP_BROWSE) {
-      drop = true;
-    }
+    drop = true;
   }
 
   if (reject) {
@@ -977,14 +1006,10 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
 
   if (!drop) {
     msg.hdr.opcode = opcode;
-    avrc_cb.ccb[handle].msg_cback.Run(handle, label, opcode, &msg);
+    avrc_cb.ccb[handle].msg_control_cback.Run(handle, label, opcode, &msg);
   } else {
     log::warn("{} msg handle:{}, target:{}, controller:{}, cr:{}, opcode:x{:x}", p_drop_msg, handle,
               avrc_cb.ccb[handle].is_target, avrc_cb.ccb[handle].is_controller, cr, opcode);
-  }
-
-  if (opcode == AVRC_OP_BROWSE && msg.browse.p_browse_pkt == nullptr) {
-    do_free = false;
   }
 
   if (do_free) {
@@ -1114,8 +1139,8 @@ uint16_t AVRC_GetProfileVersion() {
  *                      p_ccb->p_ctrl_cback:  Pointer to control callback
  *                                            function.
  *
- *                      p_ccb->p_msg_cback:  Pointer to message callback
- *                                            function.
+ *                      p_ccb->msg_control_cback:  Pointer to message callback
+ *                                                 function.
  *
  *                      p_ccb->conn: AVCTP connection role.  This is set to
  *                      AVCTP_INT for initiator connections and AVCTP_ACP
@@ -1139,10 +1164,11 @@ uint16_t AVRC_GetProfileVersion() {
  *****************************************************************************/
 AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr) {
   tAVCT_CC cc = {
-          .p_ctrl_cback = avrc_ctrl_cback,         /* Control callback */
-          .p_msg_cback = avrc_msg_cback,           /* Message callback */
-          .pid = UUID_SERVCLASS_AV_REMOTE_CONTROL, /* Profile ID */
-          .role = p_ccb->conn,                     /* Initiator/acceptor role */
+          .p_ctrl_cback = avrc_ctrl_cback,               /* Control callback */
+          .p_msg_control_cback = avrc_msg_control_cback, /* Control message callback */
+          .p_msg_browse_cback = avrc_msg_browse_cback,   /* Browse message callback */
+          .pid = UUID_SERVCLASS_AV_REMOTE_CONTROL,       /* Profile ID */
+          .role = p_ccb->conn,                           /* Initiator/acceptor role */
           .is_controller = p_ccb->is_controller,
           .is_target = p_ccb->is_target,
           .is_passive = p_ccb->is_passive, /* If conflict, allow the other side to succeed */
