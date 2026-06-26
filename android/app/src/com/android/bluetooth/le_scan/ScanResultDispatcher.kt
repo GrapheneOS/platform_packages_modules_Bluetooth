@@ -161,18 +161,23 @@ data class RawScanResult(
         get() = (eventType and ScanResultDispatcher.ET_SCAN_RESPONSE_MASK) != 0
 
     // Wrapper class to enable content-based equality for ByteArray in Map keys
-    data class Key(val advData: ByteArray) {
+    data class Key(val advData: ByteArray, val eventType: Int) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Key) return false
+            if (eventType != other.eventType) return false
             return advData.contentEquals(other.advData)
         }
 
-        override fun hashCode(): Int = advData.contentHashCode()
+        override fun hashCode(): Int {
+            var result = advData.contentHashCode()
+            result = 31 * result + eventType
+            return result
+        }
     }
 
     val key: Key
-        get() = Key(advData)
+        get() = Key(advData, eventType)
 
     /**
      * Reconstructs a ScanResult based on the client settings (legacy vs non-legacy). Parsed

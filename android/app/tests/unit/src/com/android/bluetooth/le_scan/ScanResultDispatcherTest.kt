@@ -521,13 +521,15 @@ class ScanResultDispatcherTest {
         val advData2 = byteArrayOf(1, 2, 3)
         val advData3 = byteArrayOf(4, 5, 6)
 
-        val result1 = createRawScanResult(advData = advData1)
-        val result2 = createRawScanResult(advData = advData2)
-        val result3 = createRawScanResult(advData = advData3)
+        val result1 = createRawScanResult(advData = advData1, eventType = 19)
+        val result2 = createRawScanResult(advData = advData2, eventType = 19)
+        val result3 = createRawScanResult(advData = advData3, eventType = 19)
+        val result4 = createRawScanResult(advData = advData1, eventType = 27)
 
         assertThat(result1.key).isEqualTo(result2.key)
         assertThat(result1.key.hashCode()).isEqualTo(result2.key.hashCode())
         assertThat(result1.key).isNotEqualTo(result3.key)
+        assertThat(result1.key).isNotEqualTo(result4.key)
     }
 
     @Test
