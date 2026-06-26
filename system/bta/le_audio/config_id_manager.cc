@@ -291,12 +291,9 @@ struct ConfigIdManager::impl {
   bool IsValidAbrUpdate(LeAudioDeviceGroup* group, uint8_t config_id,
                         types::BidirectionalPair<uint16_t> event_sdu) const {
     auto state = GetConfigIdState(config_id);
-    if (state < types::ConfigIdState::CREATED) {
-      log::error("config_id {} is not created (state={})", config_id, common::ToString(state));
-      return false;
-    }
-    if (current_active_config_id_ && *current_active_config_id_ == config_id) {
-      log::error("config_id {} is already active", config_id);
+    if (state != types::ConfigIdState::CREATED) {
+      log::error("config_id {} is not in CREATED state (state={})", config_id,
+                 common::ToString(state));
       return false;
     }
     auto conf = group->GetActiveConfiguration();

@@ -1569,10 +1569,18 @@ public:
         break;
       }
       case CisUpdateState::CIS_CONFIG_INITIATED: {
-        bool is_abr = false;
+        std::optional<BidirectionalPair<uint16_t>> updated_sdu = std::nullopt;
         if (!pending_update_config_id.has_value() ||
             pending_update_config_id.value() != event->config_id) {
-          is_abr = true;
+          // TODO(b/528405090): Review naming of max_sdu and updated_sdu for clarity
+          // (SDU size vs codec frame size).
+          updated_sdu = {.sink = event->max_sdu_c_to_p, .source = event->max_sdu_p_to_c};
+          if (!config_id_manager->IsValidAbrUpdate(group, event->config_id, updated_sdu.value())) {
+            log::warn("IsValidAbrUpdate failed for config_id={}, sink={}, source={}",
+                      event->config_id, updated_sdu.value().sink, updated_sdu.value().source);
+            group->ClearPendingUpdatePacketSequenceNumbers();
+            return;
+          }
         }
 
         config_id_manager->SetCisConfigIdState(group, event->config_id,
@@ -1585,18 +1593,8 @@ public:
         }
 
         uint16_t target_upsn = group->GetMaxPendingUpdatePacketSequenceNumber();
-        std::optional<BidirectionalPair<uint16_t>> updated_sdu = std::nullopt;
-        if (is_abr) {
-          // TODO(b/528405090): Review naming of max_sdu and updated_sdu for clarity
-          // (SDU size vs codec frame size).
-          updated_sdu = {.sink = event->max_sdu_c_to_p, .source = event->max_sdu_p_to_c};
+        if (updated_sdu.has_value()) {
           log::info("Received ABR update event for config_id={}", event->config_id);
-          if (!config_id_manager->IsValidAbrUpdate(group, event->config_id, updated_sdu.value())) {
-            log::warn("IsValidAbrUpdate failed for config_id={}, sink={}, source={}",
-                      event->config_id, updated_sdu.value().sink, updated_sdu.value().source);
-            group->ClearPendingUpdatePacketSequenceNumbers();
-            return;
-          }
 
           auto current_sdu = group->GetCurrentActiveSduOrDefault(group->stream_conf.conf.get());
           group->SetLastActiveSdu(current_sdu);
