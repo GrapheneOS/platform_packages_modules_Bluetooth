@@ -503,6 +503,49 @@ TEST_F(LeAudioIsoUpdatePolicyTest,
   EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
 }
 
+TEST_F(LeAudioIsoUpdatePolicyTest,
+       IsContextSwitchSupported_MediaToGame_SourceOnlyTarget_RequiresTeardown) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA |
+                                                    types::LeAudioContextType::GAME));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz,
+                                        codec_spec_conf::kLeAudioSamplingFreq16000Hz);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  ASSERT_NE(audio_context_type_manager, nullptr);
+
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(types::LeAudioContextType::GAME), types::AudioContexts()};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  group.SetPendingConfiguration();
+  EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsContextSwitchSupported_GameToMedia_SinkOnly_Supported) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA |
+                                                    types::LeAudioContextType::GAME));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::GAME);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  ASSERT_NE(audio_context_type_manager, nullptr);
+
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::MEDIA)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  group.SetPendingConfiguration();
+  EXPECT_FALSE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
 TEST_F(LeAudioIsoUpdatePolicyTest, IsTargetSequenceReached_Uninitialized) {
   LeAudioDeviceGroup group(1);
   group.SetTargetUpdatePacketSequenceNumber(
