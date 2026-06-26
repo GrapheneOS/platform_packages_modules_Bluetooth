@@ -18,7 +18,6 @@
 
 #include <base/functional/bind.h>
 #include <base/location.h>
-#include <base/threading/platform_thread.h>
 #include <bluetooth/log.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -34,7 +33,6 @@
 #define BT_EVT_BTIF 0xA000
 #define BT_EVT_CONTEXT_SWITCH_EVT (0x0001 | BT_EVT_BTIF)
 
-using base::PlatformThread;
 using namespace bluetooth;
 
 static bluetooth::common::MessageLoopThread jni_thread("bt_jni_thread");

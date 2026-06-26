@@ -28,7 +28,6 @@
 #include <utility>
 
 #include "common/bind.h"
-#include "os/alarm.h"
 #include "os/files.h"
 #include "os/handler.h"
 #include "os/parameter_provider.h"
@@ -37,7 +36,6 @@
 namespace bluetooth {
 namespace storage {
 
-using os::Alarm;
 using os::Handler;
 
 static const size_t kDefaultTempDeviceCapacity = 10000;
