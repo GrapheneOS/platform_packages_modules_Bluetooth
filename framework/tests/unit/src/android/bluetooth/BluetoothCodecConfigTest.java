@@ -559,6 +559,181 @@ public class BluetoothCodecConfigTest {
     }
 
     @Test
+    public void testSameCodecSpecificParameters() {
+        BluetoothCodecConfig bccLdac1 =
+                buildBluetoothCodecConfig(
+                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_32,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1000,
+                        0,
+                        0,
+                        0);
+
+        BluetoothCodecConfig bccLdacSame =
+                buildBluetoothCodecConfig(
+                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_32,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1000,
+                        0,
+                        0,
+                        0);
+
+        BluetoothCodecConfig bccLdacDiff =
+                buildBluetoothCodecConfig(
+                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_32,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1001,
+                        0,
+                        0,
+                        0);
+
+        BluetoothCodecConfig bccLdacDiffSpecific2 =
+                buildBluetoothCodecConfig(
+                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_32,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1000,
+                        2000,
+                        0,
+                        0);
+
+        assertThat(bccLdac1.sameCodecSpecificParameters(bccLdacSame)).isTrue();
+        assertThat(bccLdac1.sameCodecSpecificParameters(null)).isFalse();
+        assertThat(bccLdac1.sameCodecSpecificParameters(bccLdacDiff)).isFalse();
+        // For LDAC, non-codecSpecific1 changes are ignored in sameCodecSpecificParameters
+        assertThat(bccLdac1.sameCodecSpecificParameters(bccLdacDiffSpecific2)).isTrue();
+
+        BluetoothCodecConfig bccSbc1 =
+                buildBluetoothCodecConfig(
+                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_44100,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_16,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1000,
+                        0,
+                        0,
+                        0);
+
+        BluetoothCodecConfig bccSbcDiff =
+                buildBluetoothCodecConfig(
+                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_44100,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_16,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1001,
+                        0,
+                        0,
+                        0);
+
+        // For SBC, sameCodecSpecificParameters always returns true since it's not AAC, LDAC, OPUS
+        // or vendor
+        assertThat(bccSbc1.sameCodecSpecificParameters(bccSbcDiff)).isTrue();
+
+        // LHDC V5 codec: only compares codecSpecific1
+        BluetoothCodecType lhdcV5 =
+                BluetoothCodecType.createFromId(BluetoothCodecType.CODEC_ID_LHDCV5);
+        BluetoothCodecConfig bccLhdc1 =
+                buildExtendedBluetoothCodecConfig(
+                        lhdcV5,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_24,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1000,
+                        2000,
+                        3000,
+                        4000);
+
+        BluetoothCodecConfig bccLhdcDiffSpecific1 =
+                buildExtendedBluetoothCodecConfig(
+                        lhdcV5,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_24,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1001,
+                        2000,
+                        3000,
+                        4000);
+
+        BluetoothCodecConfig bccLhdcDiffSpecific4 =
+                buildExtendedBluetoothCodecConfig(
+                        lhdcV5,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_24,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1000,
+                        2000,
+                        3000,
+                        4004);
+
+        assertThat(bccLhdc1.sameCodecSpecificParameters(bccLhdcDiffSpecific1)).isFalse();
+        // LHDC V5 ignores changes outside codecSpecific1
+        assertThat(bccLhdc1.sameCodecSpecificParameters(bccLhdcDiffSpecific4)).isTrue();
+
+        // Generic Vendor codec: SOURCE_CODEC_TYPE_INVALID with unrecognized codec ID
+        // Comparing all 4 parameters
+        BluetoothCodecType genericVendor =
+                new BluetoothCodecType(
+                        BluetoothCodecConfig.SOURCE_CODEC_TYPE_INVALID,
+                        0x9999_9999_ffL,
+                        "GenericVendor");
+
+        BluetoothCodecConfig bccVendor1 =
+                buildExtendedBluetoothCodecConfig(
+                        genericVendor,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_24,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1000,
+                        2000,
+                        3000,
+                        4000);
+
+        BluetoothCodecConfig bccVendorDiffSpecific1 =
+                buildExtendedBluetoothCodecConfig(
+                        genericVendor,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_24,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1001,
+                        2000,
+                        3000,
+                        4000);
+
+        BluetoothCodecConfig bccVendorDiffSpecific4 =
+                buildExtendedBluetoothCodecConfig(
+                        genericVendor,
+                        BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT,
+                        BluetoothCodecConfig.SAMPLE_RATE_96000,
+                        BluetoothCodecConfig.BITS_PER_SAMPLE_24,
+                        BluetoothCodecConfig.CHANNEL_MODE_STEREO,
+                        1000,
+                        2000,
+                        3000,
+                        4004);
+
+        assertThat(bccVendor1.sameCodecSpecificParameters(bccVendorDiffSpecific1)).isFalse();
+        assertThat(bccVendor1.sameCodecSpecificParameters(bccVendorDiffSpecific4)).isFalse();
+    }
+
+    @Test
     public void codecType_isNull() {
         // The default extended codec type is null when using the Builder.
         // The matching codec type is SOURCE_CODEC_TYPE_INVALID.
@@ -608,6 +783,29 @@ public class BluetoothCodecConfigTest {
             long codecSpecific4) {
         return new BluetoothCodecConfig.Builder()
                 .setCodecType(sourceCodecType)
+                .setCodecPriority(codecPriority)
+                .setSampleRate(sampleRate)
+                .setBitsPerSample(bitsPerSample)
+                .setChannelMode(channelMode)
+                .setCodecSpecific1(codecSpecific1)
+                .setCodecSpecific2(codecSpecific2)
+                .setCodecSpecific3(codecSpecific3)
+                .setCodecSpecific4(codecSpecific4)
+                .build();
+    }
+
+    private static BluetoothCodecConfig buildExtendedBluetoothCodecConfig(
+            BluetoothCodecType codecType,
+            int codecPriority,
+            int sampleRate,
+            int bitsPerSample,
+            int channelMode,
+            long codecSpecific1,
+            long codecSpecific2,
+            long codecSpecific3,
+            long codecSpecific4) {
+        return new BluetoothCodecConfig.Builder()
+                .setExtendedCodecType(codecType)
                 .setCodecPriority(codecPriority)
                 .setSampleRate(sampleRate)
                 .setBitsPerSample(bitsPerSample)
