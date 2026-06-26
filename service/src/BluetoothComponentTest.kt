@@ -22,6 +22,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.content.res.Resources
 import android.os.Process
@@ -83,6 +84,68 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
     }
 
     @Test(expected = IllegalStateException::class)
+    fun `when disabled Bluetooth package - throw exception`() {
+        val pm = shadowOf(context.packageManager)
+
+        val componentName = ComponentName(PACKAGE_NAME, BLUETOOTH_SERVICE)
+
+        val serviceInfo =
+            ServiceInfo().apply {
+                packageName = PACKAGE_NAME
+                name = BLUETOOTH_SERVICE
+                enabled = true // service enabled
+                applicationInfo =
+                    ApplicationInfo().apply {
+                        flags = ApplicationInfo.FLAG_SYSTEM
+                        enabled = false // But application is disabled
+                    }
+            }
+        pm.addOrUpdateService(serviceInfo)
+
+        val intentFilter = IntentFilter(IAdapter::class.java.name)
+        pm.addIntentFilterForService(componentName, intentFilter)
+        pm.setPackagesForUid(Process.BLUETOOTH_UID, PACKAGE_NAME)
+
+        BluetoothComponent(context)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun `when disabled Bluetooth component at runtime - throw exception`() {
+        setupPackage(context)
+
+        val componentName = ComponentName(PACKAGE_NAME, BLUETOOTH_SERVICE)
+
+        context.packageManager.setComponentEnabledSetting(
+            componentName,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            0,
+        )
+
+        BluetoothComponent(context)
+    }
+
+    @Test
+    fun `when enabled Bluetooth component at runtime - do not throw exception`() {
+        setupPackage(context)
+
+        val componentName = ComponentName(PACKAGE_NAME, BLUETOOTH_SERVICE)
+
+        context.packageManager.setComponentEnabledSetting(
+            componentName,
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            0,
+        )
+        BluetoothComponent(context)
+    }
+
+    @Test
+    fun `when component disabled but in safe mode - do not throw exception`() {
+        shadowOf(context.packageManager).setSafeMode(true)
+
+        `when disabled Bluetooth component at runtime - throw exception`()
+    }
+
+    @Test(expected = IllegalStateException::class)
     fun `when system config is invalid - throw exception`() {
         sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(true)
         setup("my.pkg.name")
@@ -97,12 +160,14 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
     @Test
     fun `when system config is invalid but safe mode is on - can create`() {
         sdkLevelMock.`when`<Boolean> { SdkLevel.isAtLeastC() }.thenReturn(true)
-        setup("my.pkg.name", true)
+        shadowOf(context.packageManager).setSafeMode(true)
+
+        setup("my.pkg.name")
     }
 
     @Test
     fun `when UID has multiples packages - can create with valid values`() {
-        setupPackage(context, false)
+        setupPackage(context)
 
         // Only the last call to setPackagesForUid is taken into consideration
         shadowOf(context.packageManager)
@@ -123,27 +188,24 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
     companion object {
         const val BLUETOOTH_SERVICE = "my.awesome.bluetooth.service"
 
-        internal fun setup(
-            config_systemBluetoothStack: String = PACKAGE_NAME,
-            safeMode: Boolean = false,
-        ): BluetoothComponent {
+        internal fun setup(config_systemBluetoothStack: String = PACKAGE_NAME): BluetoothComponent {
             val context = ApplicationProvider.getApplicationContext<Context>()
 
             ShadowBluetoothResources.configValue = config_systemBluetoothStack
-            setupPackage(context, safeMode)
+            setupPackage(context)
 
             return BluetoothComponent(context)
         }
 
-        private fun setupPackage(context: Context, safeMode: Boolean) {
+        private fun setupPackage(context: Context) {
             val pm = shadowOf(context.packageManager)
-            pm.setSafeMode(safeMode)
 
             val componentName = ComponentName(PACKAGE_NAME, BLUETOOTH_SERVICE)
 
             val serviceInfo =
                 ServiceInfo().apply {
-                    this.packageName = PACKAGE_NAME
+                    packageName = PACKAGE_NAME
+                    enabled = true
                     name = BLUETOOTH_SERVICE
                     applicationInfo =
                         ApplicationInfo().apply { flags = ApplicationInfo.FLAG_SYSTEM }

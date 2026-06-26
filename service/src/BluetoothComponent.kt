@@ -30,22 +30,17 @@ private const val TAG = "BluetoothComponent"
 
 /** Stores the package and component name of the Bluetooth application */
 class BluetoothComponent(context: Context) {
+    /** The component name for the Bluetooth AdapterService */
+    val componentName = validateComponentName(context)
+
     /**
      * The package name of the Bluetooth application.
      *
      * Can be either `com.android.bluetooth` or `com.google.android.bluetooth`
      */
-    val packageName: String
-
-    /** The component name of the Bluetooth AdapterService */
-    val componentName: ComponentName
+    val packageName = componentName.packageName
 
     init {
-        val serviceInfo = validateServiceInfo(context)
-
-        packageName = serviceInfo.packageName
-        componentName = ComponentName(serviceInfo.packageName, serviceInfo.name)
-
         if (SdkLevel.isAtLeastC()) {
             validateDeviceConfiguration(context)
         }
@@ -53,68 +48,125 @@ class BluetoothComponent(context: Context) {
     }
 
     /**
-     * Deduct the Bluetooth service info based on the installed application
+     * Deduce the Bluetooth ComponentName based on installed applications
      *
-     * Bluetooth apk name is different when packaged as a mainline module. To manage the Bluetooth
+     * Bluetooth APK name is different when packaged as a mainline module. To manage the Bluetooth
      * lifecycle, we need to know which package contains the service that expose [IAdapter]
      *
-     * A missing service indicate that [PackageManager.hasSystemFeature(FEATURE_BLUETOOTH)] is true
-     * but that there are no Bluetooth apk installed. This is an invalid configuration.
+     * This code only run if [PackageManager.hasSystemFeature(FEATURE_BLUETOOTH)] is true, cf code
+     * at com.android.server.SystemServer.java (frameworks/base/services)
      *
-     * To disable Bluetooth for some user, see [UserManager.setUserRestriction]. This can also be
-     * configured for work-profile using `bluetoothDisabled` option.
+     * A missing service indicates that there are no Bluetooth apk installed. This is an invalid
+     * configuration.
      *
-     * Hanlding of the user restriction can be found at [BluetoothRestriction]
+     * A disabled service is also an invalid configuration. To disable Bluetooth for some user, see
+     * [UserManager.setUserRestriction]. This can also be configured for work-profile using
+     * [bluetoothDisabled] option.
+     *
+     * Handling of the user restriction can be found at [BluetoothRestriction]
      *
      * @throws IllegalStateException If no service can handle the IAdapter intent
      */
     @Throws(IllegalStateException::class)
-    private fun validateServiceInfo(context: Context): ServiceInfo {
+    private fun validateComponentName(context: Context): ComponentName {
         val pm = context.packageManager
         val intent = Intent(IAdapter::class.java.name)
 
         // The Bluetooth UID is shared by a very limited number of packages.
         // We can optimize the resolveService lookup by only considering those packages.
         val bluetoothPackages = pm.getPackagesForUid(Process.BLUETOOTH_UID)
-        if (bluetoothPackages != null && bluetoothPackages.size == 1) {
+        if (bluetoothPackages?.size == 1) {
             intent.setPackage(bluetoothPackages[0])
         }
 
-        val resolveInfo = pm.resolveService(intent, PackageManager.MATCH_SYSTEM_ONLY)
+        val flags = PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DISABLED_COMPONENTS
+        val resolveInfo = pm.resolveService(intent, flags)
+
         if (resolveInfo == null) {
+            // The APK is physically missing from the device. This is a fatal error no matter what.
             val msg =
                 """
             Conflicting system configuration detected.
-                - Device is starting with `hasSystemFeature(FEATURE_BLUETOOTH) == true`.
-                - No services installed on the device can handle: $intent.
+            - Device is starting with `hasSystemFeature(FEATURE_BLUETOOTH) == true`.
+            - No services installed on the device can handle: $intent.
 
             Resolution (One of):
-                - Make sure the Bluetooth APK is installed
-                - Change device configuration to not support the FEATURE_BLUETOOTH.
-
-            Note:
-                To restrict Bluetooth usage from work profile, use [bluetoothDisabled] option."""
+            - Change device configuration to not support the FEATURE_BLUETOOTH.
+            - Make sure the Bluetooth APK is installed"""
                     .trimIndent()
             throw IllegalStateException("FATAL: $msg")
         }
 
-        return resolveInfo.serviceInfo
+        val serviceInfo = resolveInfo.serviceInfo
+        val component = ComponentName(serviceInfo.packageName, serviceInfo.name)
+
+        if (isComponentEffectivelyEnabled(pm, serviceInfo, component)) {
+            return component
+        }
+
+        val msg =
+            """
+        Conflicting system configuration detected.
+        - Device is starting with `hasSystemFeature(FEATURE_BLUETOOTH) == true`.
+        - The service responsible to handle $intent is disabled.
+
+        Resolution (One of):
+        - Change device configuration to not support the FEATURE_BLUETOOTH.
+        - Enable the APK that can handle $intent
+
+        Note:
+        To restrict Bluetooth usage from work profile, use [bluetoothDisabled] option."""
+                .trimIndent()
+        // Downgrade fatal exception to a log when the device boot in Safe Mode
+        if (!pm.isSafeMode) {
+            throw IllegalStateException("FATAL: $msg")
+        }
+
+        Log.e(TAG, "Bypass FATAL due to SafeMode. Original message: $msg")
+        return component
+    }
+
+    private fun isComponentEffectivelyEnabled(
+        pm: PackageManager,
+        serviceInfo: ServiceInfo,
+        component: ComponentName,
+    ): Boolean {
+        // If the entire application is disabled, all of its components are effectively disabled.
+        if (!serviceInfo.applicationInfo.enabled) {
+            return false
+        }
+
+        val componentState = pm.getComponentEnabledSetting(component)
+
+        return when (componentState) {
+            // Explicitly enabled at runtime
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+
+            // Explicitly disabled at runtime
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED -> false
+
+            // No runtime overrides exist, so we defer to whatever is in the AndroidManifest.xml.
+            // This includes PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            else -> serviceInfo.enabled
+        }
     }
 
     /**
      * Validate detected Bluetooth package name match the declared configuration.
      *
-     * Bluetooth apk name is different when packaged as a mainline module. Some components of the
+     * Bluetooth APK name is different when packaged as a mainline module. Some components of the
      * system (permission, telephony) will rely on a global resource to know the name of the
      * Bluetooth package and grant some permissions.
      *
      * If the config is missing, permission may be missing and Bluetooth may not work. If there is a
-     * mis-match, an exception will be thrown and prevent boot.
+     * mismatch, an exception will be thrown and prevent boot.
      *
      * To help debugging, booting in safe mode will never throw an exception.
      *
      * The name is most likely to be
-     * - `com.android.bluetooth` on a non-mainline device (may be customized by OEM)
+     * - `com.android.bluetooth` on a non-mainline device (It may be customized by OEM)
      * - `com.google.android.bluetooth` on a mainline device
      *
      * @throws IllegalStateException If the device configuration is invalid
@@ -130,6 +182,7 @@ class BluetoothComponent(context: Context) {
         if (configPackageName == packageName) {
             return
         }
+
         val msg =
             """
         The system config does not match the installed Bluetooth APK. Bluetooth will not work.
@@ -144,10 +197,9 @@ class BluetoothComponent(context: Context) {
              Reboot into Safe Mode to temporarily bypass this check (Bluetooth will be disabled)."""
                 .trimIndent()
         // Downgrade fatal exception to a log when the device boot in Safe Mode
-        if (ctx.packageManager.isSafeMode()) {
-            Log.e(TAG, "Bypass FATAL due to SafeMode. Original message: $msg")
-        } else {
+        if (!ctx.packageManager.isSafeMode) {
             throw IllegalStateException("FATAL: $msg")
         }
+        Log.e(TAG, "Bypass FATAL due to SafeMode. Original message: $msg")
     }
 }
