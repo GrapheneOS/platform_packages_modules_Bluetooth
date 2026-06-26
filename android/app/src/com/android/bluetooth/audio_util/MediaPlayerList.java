@@ -26,6 +26,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.AudioPlaybackConfiguration;
 import android.media.session.MediaSession;
@@ -1122,7 +1123,19 @@ public class MediaPlayerList {
                                         || (config.getAudioAttributes().getUsage()
                                                 == AudioAttributes.USAGE_MEDIA)
                                         || (config.getAudioAttributes().getUsage()
-                                                == AudioAttributes.USAGE_NOTIFICATION_RINGTONE))) {
+                                                        == AudioAttributes
+                                                                .USAGE_NOTIFICATION_RINGTONE
+                                                && config.getAudioDeviceInfo() != null
+                                                && (config.getAudioDeviceInfo().getType()
+                                                                == AudioDeviceInfo
+                                                                        .TYPE_BLUETOOTH_A2DP
+                                                        || config.getAudioDeviceInfo().getType()
+                                                                == AudioDeviceInfo.TYPE_BLE_HEADSET
+                                                        || config.getAudioDeviceInfo().getType()
+                                                                == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                                                        || config.getAudioDeviceInfo().getType()
+                                                                == AudioDeviceInfo
+                                                                        .TYPE_BLE_BROADCAST)))) {
                             activeConfig = config;
                             isActive = true;
                         }
