@@ -6412,9 +6412,13 @@ public:
 
     size_t position = 0;
     int index = 0;
-    while (position != total_len) {
+    while (position < total_len) {
       if (index >= handles.num_attr || index >= GATT_MAX_READ_MULTI_HANDLES) {
         log::error("Received more values than requested attributes");
+        break;
+      }
+      if (position + 2 > total_len) {
+        log::warn("Multi read was too long, length truncated conn_id: 0x{:04x}", conn_id);
         break;
       }
       uint8_t* ptr = value + position;
@@ -6422,7 +6426,7 @@ public:
       STREAM_TO_UINT16(len, ptr);
       uint16_t hdl = handles.handles[index];
 
-      if (position + len >= total_len) {
+      if (position + 2 + len > total_len) {
         log::warn("Multi read was too long, value truncated conn_id: 0x{:04x} handle: 0x{:04x}",
                   conn_id, hdl);
         break;
