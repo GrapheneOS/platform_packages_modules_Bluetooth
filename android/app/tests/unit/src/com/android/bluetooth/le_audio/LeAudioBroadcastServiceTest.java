@@ -241,6 +241,8 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
 
         mLooper = new TestLooper();
 
+        doReturn("com.android.bluetooth").when(mAdapterService).getPackageName();
+
         mService =
                 new LeAudioService(
                         mAdapterService,

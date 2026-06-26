@@ -1,20 +1,175 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     app:layout_behavior="@string/appbar_scrolling_view_behavior"
     tools:context="com.android.bluetooth.leaudio.MainActivity"
     tools:showIn="@layout/activity_main">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recycler_view"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingBottom="90dp"
-        android:scrollbars="vertical"
-        tools:listitem="@layout/le_audio_device_fragment" />
+        <!-- Property Flipper Card -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/property_flipper_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="8dp"
+            android:visibility="gone"
+            app:cardCornerRadius="8dp"
+            app:cardElevation="4dp"
+            app:cardBackgroundColor="#1E293B">
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- Collapsible Header -->
+                <LinearLayout
+                    android:id="@+id/property_flipper_header"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="#0F172A"
+                    android:orientation="horizontal"
+                    android:padding="12dp"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/property_flipper_title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="LE Audio Peripheral System Properties"
+                        android:textColor="#F8FAFC"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/property_flipper_indicator"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="▼"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Collapsible Content -->
+                <LinearLayout
+                    android:id="@+id/property_flipper_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <!-- Property 1 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingVertical="6dp"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/prop_status_1"
+                            android:layout_width="24dp"
+                            android:layout_height="wrap_content"
+                            android:text="✗"
+                            android:textColor="#EF4444"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="TMAP Call Terminal\n(bluetooth.profile.tmap.call_terminal.enabled)"
+                            android:textColor="#E2E8F0"
+                            android:textSize="12sp" />
+
+                        <CheckBox
+                            android:id="@+id/prop_checkbox_1"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="#10B981" />
+                    </LinearLayout>
+
+                    <!-- Property 2 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingVertical="6dp"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/prop_status_2"
+                            android:layout_width="24dp"
+                            android:layout_height="wrap_content"
+                            android:text="✗"
+                            android:textColor="#EF4444"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="TMAP Unicast Media Receiver\n(bluetooth.profile.tmap.unicast_media_receiver.enabled)"
+                            android:textColor="#E2E8F0"
+                            android:textSize="12sp" />
+
+                        <CheckBox
+                            android:id="@+id/prop_checkbox_2"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="#10B981" />
+                    </LinearLayout>
+
+                    <!-- Property 3 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingVertical="6dp"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/prop_status_3"
+                            android:layout_width="24dp"
+                            android:layout_height="wrap_content"
+                            android:text="✗"
+                            android:textColor="#EF4444"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Use Legacy HAL Client\n(bluetooth.leaudio.peripheral.use_legacy_hal_client)"
+                            android:textColor="#E2E8F0"
+                            android:textSize="12sp" />
+
+                        <CheckBox
+                            android:id="@+id/prop_checkbox_3"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="#10B981" />
+                    </LinearLayout>
+
+                </LinearLayout>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recycler_view"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingBottom="90dp"
+            android:scrollbars="vertical"
+            tools:listitem="@layout/le_audio_device_fragment" />
+
+</LinearLayout>

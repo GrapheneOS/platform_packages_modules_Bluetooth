@@ -133,6 +133,14 @@ public class LeAudioViewModel extends AndroidViewModel {
         return bluetoothProxy.getAllLeAudioDevices();
     }
 
+    public LiveData<Boolean> getShowAllBondedDevicesLive() {
+        return bluetoothProxy.getShowAllBondedDevicesState();
+    }
+
+    public void setShowAllBondedDevices(boolean showAll) {
+        bluetoothProxy.setShowAllBondedDevices(showAll);
+    }
+
     public LiveData<Boolean> getLeAudioAdvertisingState() {
         return bluetoothProxy.getLeAudioAdvertisingState();
     }

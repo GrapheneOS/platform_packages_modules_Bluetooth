@@ -126,22 +126,23 @@ protected:
     BroadcastStateMachine::Initialize(sm_callbacks_.get(), adv_callbacks_.get(), kClientHandle);
 
     ON_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
-            .WillByDefault([this](uint8_t /*app_id*/, int /*reg_id*/,
-                                  ::BleAdvertiserInterface::IdTxPowerStatusCallback /*register_cb*/,
-                                  ::AdvertiseParameters /*params*/,
-                                  std::vector<uint8_t> /*advertise_data*/,
-                                  std::vector<uint8_t> /*scan_response_data*/,
-                                  ::PeriodicAdvertisingParameters /*periodic_params*/,
-                                  std::vector<uint8_t> /*periodic_data*/, uint16_t /*duration*/,
-                                  uint8_t /*maxExtAdvEvents*/,
-                                  ::BleAdvertiserInterface::IdStatusCallback /*timeout_cb*/) {
-              static uint8_t advertiser_id = 1;
-              uint8_t tx_power = 32;
-              uint8_t status = 0;
-              this->adv_callbacks_->OnAdvertisingSetStarted(
-                      BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id++, tx_power,
-                      status);
-            });
+            .WillByDefault(
+                    [this](uint8_t /*app_id*/, int /*reg_id*/,
+                           ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
+                           ::AdvertiseParameters /*params*/,
+                           std::vector<uint8_t> /*advertise_data*/,
+                           std::vector<uint8_t> /*scan_response_data*/,
+                           ::PeriodicAdvertisingParameters /*periodic_params*/,
+                           std::vector<uint8_t> /*periodic_data*/, uint16_t /*duration*/,
+                           uint8_t /*maxExtAdvEvents*/,
+                           ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
+                      static uint8_t advertiser_id = 1;
+                      uint8_t tx_power = 32;
+                      uint8_t status = 0;
+                      this->adv_callbacks_->OnAdvertisingSetStarted(
+                              BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id++,
+                              tx_power, status);
+                    });
 
     ON_CALL(*mock_ble_advertising_manager_, Enable)
             .WillByDefault([this](uint8_t advertiser_id, bool enable,
@@ -380,14 +381,14 @@ protected:
 TEST_F(StateMachineTest, CreateInstanceFailed) {
   EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
           .WillOnce([this](uint8_t /*app_id*/, int /*reg_id*/,
-                           ::BleAdvertiserInterface::IdTxPowerStatusCallback /*register_cb*/,
+                           ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
                            ::AdvertiseParameters /*params*/,
                            std::vector<uint8_t> /*advertise_data*/,
                            std::vector<uint8_t> /*scan_response_data*/,
                            ::PeriodicAdvertisingParameters /*periodic_params*/,
                            std::vector<uint8_t> /*periodic_data*/, uint16_t /*duration*/,
                            uint8_t /*maxExtAdvEvents*/,
-                           ::BleAdvertiserInterface::IdStatusCallback /*timeout_cb*/) {
+                           ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
             uint8_t tx_power = 0;
             uint8_t status = 1;
@@ -1124,13 +1125,13 @@ TEST_F(StateMachineTest, AnnouncementTest) {
   EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
           .WillOnce([this, &p_data, &a_data, &adv_params](
                             uint8_t /*app_id*/, int /*reg_id*/,
-                            ::BleAdvertiserInterface::IdTxPowerStatusCallback /*register_cb*/,
+                            ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
                             ::AdvertiseParameters params, std::vector<uint8_t> advertise_data,
                             std::vector<uint8_t> /*scan_response_data*/,
                             ::PeriodicAdvertisingParameters /*periodic_params*/,
                             std::vector<uint8_t> periodic_data, uint16_t /*duration*/,
                             uint8_t /*maxExtAdvEvents*/,
-                            ::BleAdvertiserInterface::IdStatusCallback /*timeout_cb*/) {
+                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
             uint8_t tx_power = 0;
             uint8_t status = 0;

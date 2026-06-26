@@ -43,16 +43,6 @@
  *  constants
  ****************************************************************************/
 
-/* API function return value result codes. */
-#define AVRC_SUCCESS AvctResult::kSuccess
-#define AVRC_NO_RESOURCES AvctResult::kNoResources
-#define AVRC_BAD_HANDLE AvctResult::kBadHandle
-#define AVRC_PID_IN_USE AvctResult::kPidInUse
-#define AVRC_NOT_OPEN AvctResult::kNotOpen
-#define AVRC_MSG_TOO_BIG AvctResult::kMsgTooBig
-#define AVRC_FAIL AvctResult::kFail
-#define AVRC_BAD_PARAM AvctResult::kBadParam
-
 enum tAVRC_EVENT : uint8_t {
   AVRC_OPEN_IND_EVT = 0,          /* Connection successfully opened */
   AVRC_CLOSE_IND_EVT = 1,         /* Connection closed */
@@ -309,14 +299,14 @@ uint16_t AVRC_GetProfileVersion();
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_NO_RESOURCES if not enough resources to build the SDP
+ * Returns          tSDP_STATUS::SDP_SUCCESS if successful.
+ *                  tSDP_STATUS::SDP_NO_RESOURCES if not enough resources to build the SDP
  *                                    record.
  *
  *****************************************************************************/
-AvctResult AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
-                          const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
-                          bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm);
+tSDP_STATUS AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
+                           const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
+                           bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm);
 
 /*******************************************************************************
  *
@@ -327,11 +317,11 @@ AvctResult AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
  *                   Input Parameters:
  *                       sdp_handle:  Handle you used with AVRC_AddRecord
  *
- * Returns           AVRC_SUCCESS if successful.
- *                   AVRC_FAIL otherwise
+ * Returns           tSDP_STATUS::SDP_SUCCESS if successful.
+ *                   tSDP_STATUS::SDP_GENERIC_ERROR otherwise
  *
  *******************************************************************************/
-AvctResult AVRC_RemoveRecord(uint32_t sdp_handle);
+tSDP_STATUS AVRC_RemoveRecord(uint32_t sdp_handle);
 
 /******************************************************************************
  *
@@ -365,15 +355,15 @@ AvctResult AVRC_RemoveRecord(uint32_t sdp_handle);
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_PARAMS if discovery database parameters are
+ * Returns          tSDP_STATUS::SDP_SUCCESS if successful.
+ *                  tSDP_STATUS::SDP_ILLEGAL_PARAMETER if discovery database parameters are
  *                                  invalid.
- *                  AVRC_NO_RESOURCES if there are not enough resources to
+ *                  tSDP_STATUS::SDP_NO_RESOURCES if there are not enough resources to
  *                                    perform the service search.
  *
  *****************************************************************************/
-AvctResult AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
-                            tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& cback);
+tSDP_STATUS AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
+                             tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& cback);
 
 /******************************************************************************
  *
@@ -413,10 +403,10 @@ AvctResult AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
  *
  *                  Output Parameters:
  *                      p_handle: Pointer to handle.  This parameter is only
- *                                valid if AVRC_SUCCESS is returned.
+ *                                valid if AvctResult::kSuccess is returned.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_NO_RESOURCES if there are not enough resources to open
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kNoResources if there are not enough resources to open
  *                  the connection.
  *
  *****************************************************************************/
@@ -436,8 +426,8 @@ AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& 
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_Close(uint8_t handle);
@@ -451,8 +441,8 @@ AvctResult AVRC_Close(uint8_t handle);
  *                  acceptor, as determined by the conn_role.
  *                  The handle is returned by a previous call to AVRC_Open.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_NO_RESOURCES if there are not enough resources to open
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kNoResources if there are not enough resources to open
  *                  the connection.
  *
  *****************************************************************************/
@@ -466,8 +456,8 @@ AvctResult AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role);
  *                  This function is called when the
  *                  application is no longer using a connection.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_CloseBrowse(uint8_t handle);
@@ -487,8 +477,8 @@ AvctResult AVRC_CloseBrowse(uint8_t handle);
  *                  The above BT_HDR settings are set by the AVRC_Bld*
  *                  functions.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
@@ -534,8 +524,8 @@ void AVRC_SaveControllerVersion(const RawAddress& bdaddr, uint16_t new_version);
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
@@ -562,8 +552,8 @@ AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
@@ -587,8 +577,8 @@ AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
@@ -615,8 +605,8 @@ AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);

@@ -55,15 +55,15 @@ public:
   }
 
   // ::BleAdvertiserInterface
-  void RegisterAdvertiser(IdStatusCallback cb) override {
+  void RegisterAdvertiser(AdvertiserStatusCallback cb) override {
     log::info("in shim layer");
 
     bluetooth::shim::GetAdvertising()->RegisterAdvertiser(
             bluetooth::shim::GetGdShimHandler()->BindOnce(
-                    [](::BleAdvertiserInterface::IdStatusCallback cb, uint8_t id,
+                    [](::BleAdvertiserInterface::AdvertiserStatusCallback cb, uint8_t id,
                        AdvertisingCallback::AdvertisingStatus status) {
                       do_in_main_thread(base::BindOnce(
-                              [](::BleAdvertiserInterface::IdStatusCallback cb, uint8_t id,
+                              [](::BleAdvertiserInterface::AdvertiserStatusCallback cb, uint8_t id,
                                  AdvertisingCallback::AdvertisingStatus status) {
                                 cb.Run(id, static_cast<uint8_t>(status));
                               },
@@ -101,7 +101,7 @@ public:
 
   // ::BleAdvertiserInterface
   void SetParameters(uint8_t advertiser_id, ::AdvertiseParameters params,
-                     ::BleAdvertiserInterface::ParametersCallback /* cb */) override {
+                     ::BleAdvertiserInterface::SetParametersCallback /* cb */) override {
     log::info("in shim layer");
     bluetooth::hci::AdvertisingConfig config{};
     parse_parameter(config, params);
@@ -146,14 +146,13 @@ public:
   }
 
   // ::BleAdvertiserInterface
-  void StartAdvertisingSet(uint8_t app_id, int reg_id,
-                           ::BleAdvertiserInterface::IdTxPowerStatusCallback register_cb,
-                           ::AdvertiseParameters params, std::vector<uint8_t> advertise_data,
-                           std::vector<uint8_t> scan_response_data,
-                           ::PeriodicAdvertisingParameters periodic_params,
-                           std::vector<uint8_t> periodic_data, uint16_t duration,
-                           uint8_t maxExtAdvEvents,
-                           ::BleAdvertiserInterface::IdStatusCallback /* timeout_cb */) override {
+  void StartAdvertisingSet(
+          uint8_t app_id, int reg_id,
+          ::BleAdvertiserInterface::AdvertisingSetStartedCallback register_cb,
+          ::AdvertiseParameters params, std::vector<uint8_t> advertise_data,
+          std::vector<uint8_t> scan_response_data, ::PeriodicAdvertisingParameters periodic_params,
+          std::vector<uint8_t> periodic_data, uint16_t duration, uint8_t maxExtAdvEvents,
+          ::BleAdvertiserInterface::AdvertiserStatusCallback /* timeout_cb */) override {
     log::info("in shim layer");
 
     bluetooth::hci::AdvertisingConfig config{};
@@ -434,7 +433,7 @@ private:
   std::map<uint8_t, std::set<int>> native_reg_id_map_;
 
   std::mutex reg_callback_mutex_;
-  std::map<uint8_t, ::BleAdvertiserInterface::IdTxPowerStatusCallback> reg_id_to_reg_callback_
+  std::map<uint8_t, ::BleAdvertiserInterface::AdvertisingSetStartedCallback> reg_id_to_reg_callback_
           GUARDED_BY(reg_callback_mutex_);
 };
 

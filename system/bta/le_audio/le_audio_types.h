@@ -1354,6 +1354,7 @@ struct QosConfigSetting {
   uint16_t max_transport_latency;
   int sduIntervalUs;
   int maxSdu;
+  std::vector<int> max_sdu_for_abr;
 
   bool operator!=(const QosConfigSetting& other) { return !(*this == other); }
 
@@ -1524,6 +1525,19 @@ struct AudioSetConfiguration {
 
     return max_sdu;
   }
+
+  BidirectionalPair<uint16_t> getDefaultSdu() const {
+    BidirectionalPair<uint16_t> default_sdu = {0, 0};
+    if (!confs.sink.empty()) {
+      default_sdu.sink = confs.sink[0].qos.maxSdu;
+    }
+    if (!confs.source.empty()) {
+      default_sdu.source = confs.source[0].qos.maxSdu;
+    }
+    return default_sdu;
+  }
+
+  std::vector<types::BidirectionalPair<uint16_t>> GetAbrSduSizesToConfigure() const;
 };
 
 std::ostream& operator<<(std::ostream& os, const AudioSetConfiguration& config);

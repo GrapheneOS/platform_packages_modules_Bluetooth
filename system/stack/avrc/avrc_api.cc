@@ -379,8 +379,8 @@ static void avrc_prep_end_frag(uint8_t handle) {
  *
  * Description      This function sends a continue response fragment
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 static AvctResult avrc_send_continue_frag(uint8_t handle, uint8_t label) {
@@ -1117,10 +1117,10 @@ uint16_t AVRC_GetProfileVersion() {
  *
  *                  Output Parameters:
  *                      p_handle: Pointer to handle.  This parameter is only
- *                                valid if AVRC_SUCCESS is returned.
+ *                                valid if AvctResult::kSuccess is returned.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_NO_RESOURCES if there are not enough resources to open
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kNoResources if there are not enough resources to open
  *                  the connection.
  *
  *****************************************************************************/
@@ -1164,8 +1164,8 @@ AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& 
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_Close(uint8_t handle) {
@@ -1183,8 +1183,8 @@ AvctResult AVRC_Close(uint8_t handle) {
  *                  acceptor, as determined by the p_conn_role.
  *                  The handle is returned by a previous call to AVRC_Open.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_NO_RESOURCES if there are not enough resources to open
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kNoResources if there are not enough resources to open
  *                  the connection.
  *
  *****************************************************************************/
@@ -1200,8 +1200,8 @@ AvctResult AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) {
  *                  This function is called when the
  *                  application is no longer using a connection.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); }
@@ -1221,8 +1221,8 @@ AvctResult AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); 
  *                  The above BT_HDR settings are set by the AVRC_Bld*
  *                  functions.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 /* legacy and new avrcp send the different packet format for VENDOR op */
@@ -1239,7 +1239,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
   uint16_t peer_mtu;
 
   if (!p_pkt) {
-    return AVRC_BAD_PARAM;
+    return AvctResult::kBadParam;
   }
 
   log::verbose("handle = {} label = {} ctype = {} len = {}", handle, label, ctype, p_pkt->len);
@@ -1294,7 +1294,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
       log::error("bigger than peer mtu (p_pkt->len({}) > peer_mtu({}-{}))", p_pkt->len, peer_mtu,
                  AVCT_HDR_LEN_SINGLE);
       osi_free(p_pkt);
-      return AVRC_MSG_TOO_BIG;
+      return AvctResult::kMsgTooBig;
     }
   }
 
@@ -1304,7 +1304,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
   if (p_fcb == NULL) {
     log::error("p_fcb is NULL");
     osi_free(p_pkt);
-    return AVRC_NOT_OPEN;
+    return AvctResult::kNotOpen;
   }
 
   if (p_fcb->frag_enabled) {
@@ -1349,7 +1349,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
         /* TODO: Is this "else" block valid? Remove it? */
         log::error("no buffers for fragmentation");
         osi_free(p_pkt);
-        return AVRC_NO_RESOURCES;
+        return AvctResult::kNoResources;
       }
     }
   } else if ((p_pkt->event == AVRC_OP_VENDOR) && (cr == AVCT_CMD) &&
@@ -1369,7 +1369,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
 
     /* Enqueue the command */
     fixed_queue_enqueue(avrc_cb.ccb_int[handle].cmd_q, p_pkt);
-    return AVRC_SUCCESS;
+    return AvctResult::kSuccess;
   }
 
   /* Send the message */
@@ -1405,15 +1405,15 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   BT_HDR* p_buf;
   AvctResult status = AvctResult::kNoResources;
   if (!p_msg) {
-    return AVRC_BAD_PARAM;
+    return AvctResult::kBadParam;
   }
 
   p_msg->hdr.ctype = AVRC_CMD_CTRL;
@@ -1450,21 +1450,21 @@ AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
  *                  Output Parameters:
  *                      None.
  *
- * Returns          AVRC_SUCCESS if successful.
- *                  AVRC_BAD_HANDLE if handle is invalid.
+ * Returns          AvctResult::kSuccess if successful.
+ *                  AvctResult::kBadHandle if handle is invalid.
  *
  *****************************************************************************/
 AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   BT_HDR* p_buf;
   if (!p_msg) {
-    return AVRC_BAD_PARAM;
+    return AvctResult::kBadParam;
   }
 
   p_buf = avrc_pass_msg(p_msg);
   if (p_buf) {
     return AVCT_MsgReq(handle, label, AVCT_RSP, p_buf);
   }
-  return AVRC_NO_RESOURCES;
+  return AvctResult::kNoResources;
 }
 
 /******************************************************************************

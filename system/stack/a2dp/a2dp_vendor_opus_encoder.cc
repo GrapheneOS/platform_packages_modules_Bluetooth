@@ -152,6 +152,7 @@ void a2dp_vendor_opus_encoder_init(const tA2DP_ENCODER_INIT_PEER_PARAMS* p_peer_
             "chs {}, error {})",
             size, A2DP_OPUS_CODEC_DEFAULT_SAMPLERATE, A2DP_OPUS_CODEC_OUTPUT_CHS, error_val);
     osi_free(a2dp_opus_encoder_cb.opus_handle);
+    a2dp_opus_encoder_cb.opus_handle = nullptr;
     return;
   } else {
     a2dp_opus_encoder_cb.has_opus_handle = true;

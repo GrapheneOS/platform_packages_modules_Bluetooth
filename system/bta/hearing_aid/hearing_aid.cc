@@ -1088,10 +1088,8 @@ public:
 
     SendEnableServiceChangedInd(hearingDevice);
 
-    uint8_t service_id = hearingDevice->isLeft() ? BTM_SEC_SERVICE_HEARING_AID_LEFT
-                                                 : BTM_SEC_SERVICE_HEARING_AID_RIGHT;
     uint16_t gap_handle =
-            GAP_ConnOpen("", service_id, false, &hearingDevice->address, hearingDevice->psm.value(),
+            GAP_ConnOpen("", false, &hearingDevice->address, hearingDevice->psm.value(),
                          514 /* MPS */, cfg_info, nullptr,
                          /// b/309483354:
                          /// Encryption needs to be explicitly requested at channel

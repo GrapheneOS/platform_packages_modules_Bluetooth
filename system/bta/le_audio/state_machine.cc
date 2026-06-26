@@ -141,6 +141,7 @@ using bluetooth::le_audio::types::BidirectionalPair;
 using bluetooth::le_audio::types::CigState;
 using bluetooth::le_audio::types::CisState;
 using bluetooth::le_audio::types::CisUpdateState;
+using bluetooth::le_audio::types::ConfigIdEntry;
 using bluetooth::le_audio::types::ConfigIdState;
 using bluetooth::le_audio::types::DataPathState;
 using bluetooth::le_audio::types::kDefaultConfigId;
@@ -885,6 +886,10 @@ public:
     /* Assign all connection handles to multiple device ASEs */
     group->AssignCisConnHandlesToAses();
 
+    if (group->IsIsoParameterUpdateSupported()) {
+      AddAbrCigConfigurations(group);
+    }
+
     /* No need to handle return here. If QoS fails, PrepareAndSendQoSToTheGroup will handle the
      * error path. */
     PrepareAndSendQoSToTheGroup(group);
@@ -1538,6 +1543,7 @@ public:
       group->SetNotifyStreamingWhenCisUpdateCompleted(false);
       group->SetTargetUpdatePacketSequenceNumber(
               bluetooth::le_audio::kUpdatePacketSequenceNumberUninitialized);
+      group->ClearPendingUpdateConfigId();
       state_machine_callbacks_->OnStateMachineInvalidStatusCb(
               group->group_id_, StateMachineInvalidStatus::FAILED_TO_UPDATE_CONFIG);
       return;
@@ -1545,12 +1551,18 @@ public:
 
     log::info("{} with state: {}", __func__, static_cast<int>(event->state));
     auto* config_id_manager = ConfigIdManager::GetInstance();
+    auto pending_update_config_id = group->GetPendingUpdateConfigId();
     switch (static_cast<CisUpdateState>(event->state)) {
       case CisUpdateState::CIS_CONFIG_CREATED: {
         config_id_manager->SetCisConfigIdState(group, event->config_id, ConfigIdState::CREATED,
                                                event->cis_conn_hdl);
         if (config_id_manager->GetConfigIdState(event->config_id) != ConfigIdState::CREATED) {
           log::info("waiting for more cis update events");
+          return;
+        }
+        if (!group->IsPendingConfiguration() || !pending_update_config_id.has_value() ||
+            pending_update_config_id.value() != event->config_id) {
+          log::debug("Not the pending update config, skipping update cig operations");
           return;
         }
         UpdateCigParameters(group, event->config_id);
@@ -1580,6 +1592,14 @@ public:
           log::info("waiting for more cis update events");
           return;
         }
+        if (group->IsPendingConfiguration()) {
+          AddAbrCigConfigurations(group);
+        }
+        if (!pending_update_config_id.has_value() ||
+            pending_update_config_id.value() == event->config_id) {
+            group->ClearPendingUpdateConfigId();
+        }
+
         if (group->GetNotifyStreamingWhenCisUpdateCompleted()) {
           group->ClearPendingConfiguration();
           group->SetNotifyStreamingWhenCisUpdateCompleted(false);
@@ -2365,12 +2385,67 @@ private:
     }
   }
 
-  bool AddCigConfiguration(LeAudioDeviceGroup* group) {
+  void AddAbrCigConfigurations(LeAudioDeviceGroup* group) {
+    if (!group) {
+      log::error("group is null. Should not happen");
+      return;
+    }
+    auto active_config = group->GetActiveConfiguration();
+
+    if (!active_config) {
+      log::warn("Active_config is null for group_id={}",
+                group->group_id_);
+      return;
+    }
+
+    auto sdu_sizes_to_configure = active_config->GetAbrSduSizesToConfigure();
+    if (sdu_sizes_to_configure.empty()) {
+      return;
+    }
+
+    std::stringstream sdu_sizes_str;
+    for (const auto& sdu_pair : sdu_sizes_to_configure) {
+      sdu_sizes_str << "[" << sdu_pair.sink << ":" << sdu_pair.source << "] ";
+    }
+    log::info(
+            "group id={}, active_config={}, sdu_sizes_to_configure size={}, "
+            "values={}",
+            group->group_id_, active_config->name, sdu_sizes_to_configure.size(),
+            sdu_sizes_str.str());
     auto* config_id_manager = ConfigIdManager::GetInstance();
-    auto entry = config_id_manager->AcquireConfigEntry(group);
+    uint16_t update_offset = IsoUpdatePolicy::GetUpdateOffsetFromHalLatencySetting(*group);
+    log::info("SetDefaultCisUpdateOffset for ABR, update_offset: {}", update_offset);
+    bluetooth::hci::IsoManager::GetInstance()->SetDefaultCisUpdateOffset(update_offset);
+    for (const auto& sdu_pair : sdu_sizes_to_configure) {
+      bluetooth::le_audio::ConfigKey key{.name = active_config->name, .sdu = sdu_pair};
+      bool is_created = config_id_manager->IsConfigIdCreated(key);
+      log::info("Checking sdu_pair={}:{} is_created={}", sdu_pair.sink,
+                sdu_pair.source, is_created);
+      if (is_created) {
+        continue;
+      }
+      AddCigConfiguration(group, sdu_pair);
+    }
+  }
+
+  bool AddCigConfiguration(LeAudioDeviceGroup* group,
+                           std::optional<BidirectionalPair<uint16_t>> abr_max_sdu = std::nullopt) {
+    if (abr_max_sdu.has_value()) {
+      log::debug("group_id={}, abr_max_sdu: [sink={}, source={}]", group->group_id_,
+                 abr_max_sdu->sink, abr_max_sdu->source);
+    } else {
+      log::debug("group_id={}", group->group_id_);
+    }
+    auto* config_id_manager = ConfigIdManager::GetInstance();
+    std::optional<ConfigIdEntry> entry;
+    if (abr_max_sdu.has_value()) {
+      entry = config_id_manager->AcquireAbrConfigEntry(group, *abr_max_sdu);
+    } else {
+      entry = config_id_manager->AcquireConfigEntry(group);
+    }
     if (!entry) {
-      log::error("Group {}, id: {} couldn't get or assign the config id for active config",
-                 std::format_ptr(group), group->group_id_);
+      log::error("Group {}, id: {} couldn't get or assign the config id", std::format_ptr(group),
+                 group->group_id_);
       return false;
     }
 
@@ -2385,6 +2460,11 @@ private:
       log::error("Group {}, id: {} couldn't get the QOS config", std::format_ptr(group),
                  group->group_id_);
       return false;
+    }
+
+    if (abr_max_sdu.has_value()) {
+      qos_config->max_sdu_size_p_to_c = abr_max_sdu.value().source;  // Source
+      qos_config->max_sdu_size_c_to_p = abr_max_sdu.value().sink;    // Sink
     }
 
     for (const auto& cis : group->cig.GetCises()) {
@@ -2451,9 +2531,12 @@ private:
 
     switch (entry->state) {
       case ConfigIdState::INITIAL:
-        if (!AddCigConfiguration(group)) {
+        if (AddCigConfiguration(group)) {
+          group->SetPendingUpdateConfigId(*entry->config_id);
+        } else {
           log::error(
-                  "Group: {}, id: {} removing CIG and disconnecting CIS due to procedure failure",
+                  "Group: {}, id: {} removing CIG and disconnecting CIS due to failure to "
+                  "initiate configuration",
                   std::format_ptr(group), group->group_id_);
           group->cig.SetState(CigState::RECOVERING);
           IsoManager::GetInstance()->RemoveCig(group->group_id_, true);

@@ -76,7 +76,7 @@ void BleAdvertiserIntf::OnOwnAddressRead(uint8_t advertiser_id, uint8_t address_
 
 void BleAdvertiserIntf::RegisterAdvertiser() {
   adv_intf_->RegisterAdvertiser(
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this)));
+          base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback, base::Unretained(this)));
 }
 
 void BleAdvertiserIntf::Unregister(uint8_t adv_id) { adv_intf_->Unregister(adv_id); }
@@ -89,25 +89,26 @@ void BleAdvertiserIntf::GetOwnAddress(uint8_t adv_id) {
 void BleAdvertiserIntf::SetParameters(uint8_t adv_id, AdvertiseParameters params) {
   adv_intf_->SetParameters(
           adv_id, params,
-          base::Bind(&BleAdvertiserIntf::OnParametersCallback, base::Unretained(this), adv_id));
+          base::Bind(&BleAdvertiserIntf::OnSetParametersCallback, base::Unretained(this), adv_id));
 }
 
 void BleAdvertiserIntf::SetData(uint8_t adv_id, bool set_scan_rsp, ::rust::Vec<uint8_t> data) {
   std::vector<uint8_t> converted;
   std::copy(data.begin(), data.end(), std::back_inserter(converted));
 
-  adv_intf_->SetData(
-          adv_id, set_scan_rsp, converted,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this), adv_id));
+  adv_intf_->SetData(adv_id, set_scan_rsp, converted,
+                     base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback,
+                                base::Unretained(this), adv_id));
 }
 
 void BleAdvertiserIntf::Enable(uint8_t adv_id, bool enable, uint16_t duration,
                                uint8_t max_ext_adv_events) {
-  adv_intf_->Enable(
-          adv_id, enable,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this), adv_id),
-          duration, max_ext_adv_events,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this), adv_id));
+  adv_intf_->Enable(adv_id, enable,
+                    base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback,
+                               base::Unretained(this), adv_id),
+                    duration, max_ext_adv_events,
+                    base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback,
+                               base::Unretained(this), adv_id));
 }
 
 void BleAdvertiserIntf::StartAdvertising(uint8_t adv_id, AdvertiseParameters params,
@@ -119,11 +120,12 @@ void BleAdvertiserIntf::StartAdvertising(uint8_t adv_id, AdvertiseParameters par
   std::copy(scan_response_data.begin(), scan_response_data.end(),
             std::back_inserter(converted_scan_rsp_data));
 
-  adv_intf_->StartAdvertising(
-          adv_id,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this), adv_id),
-          params, converted_adv_data, converted_scan_rsp_data, timeout_in_sec,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this), adv_id));
+  adv_intf_->StartAdvertising(adv_id,
+                              base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback,
+                                         base::Unretained(this), adv_id),
+                              params, converted_adv_data, converted_scan_rsp_data, timeout_in_sec,
+                              base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback,
+                                         base::Unretained(this), adv_id));
 }
 
 void BleAdvertiserIntf::StartAdvertisingSet(int32_t reg_id, AdvertiseParameters params,
@@ -141,47 +143,49 @@ void BleAdvertiserIntf::StartAdvertisingSet(int32_t reg_id, AdvertiseParameters 
 
   adv_intf_->StartAdvertisingSet(
           kAdvertiserClientIdJni, reg_id,
-          base::Bind(&BleAdvertiserIntf::OnIdTxPowerStatusCallback, base::Unretained(this)), params,
-          converted_adv_data, converted_scan_rsp_data, periodic_params, converted_periodic_data,
-          duration, max_ext_adv_events,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this)));
+          base::Bind(&BleAdvertiserIntf::OnAdvertisingSetStartedCallback, base::Unretained(this)),
+          params, converted_adv_data, converted_scan_rsp_data, periodic_params,
+          converted_periodic_data, duration, max_ext_adv_events,
+          base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback, base::Unretained(this)));
 }
 
 void BleAdvertiserIntf::SetPeriodicAdvertisingParameters(uint8_t adv_id,
                                                          PeriodicAdvertisingParameters params) {
   adv_intf_->SetPeriodicAdvertisingParameters(
           adv_id, params,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this), adv_id));
+          base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback, base::Unretained(this),
+                     adv_id));
 }
 
 void BleAdvertiserIntf::SetPeriodicAdvertisingData(uint8_t adv_id, ::rust::Vec<uint8_t> data) {
   std::vector<uint8_t> converted;
   std::copy(data.begin(), data.end(), std::back_inserter(converted));
 
-  adv_intf_->SetPeriodicAdvertisingData(
-          adv_id, converted,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this), adv_id));
+  adv_intf_->SetPeriodicAdvertisingData(adv_id, converted,
+                                        base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback,
+                                                   base::Unretained(this), adv_id));
 }
 
 void BleAdvertiserIntf::SetPeriodicAdvertisingEnable(uint8_t adv_id, bool enable,
                                                      bool include_adi) {
-  adv_intf_->SetPeriodicAdvertisingEnable(
-          adv_id, enable, include_adi,
-          base::Bind(&BleAdvertiserIntf::OnIdStatusCallback, base::Unretained(this), adv_id));
+  adv_intf_->SetPeriodicAdvertisingEnable(adv_id, enable, include_adi,
+                                          base::Bind(&BleAdvertiserIntf::OnAdvertiserStatusCallback,
+                                                     base::Unretained(this), adv_id));
 }
 
 void BleAdvertiserIntf::RegisterCallbacks() { adv_intf_->RegisterCallbacks(this); }
 
 // Inband callbacks
 
-void BleAdvertiserIntf::OnIdStatusCallback(uint8_t adv_id, uint8_t status) {
-  gdadv_idstatus_callback(adv_id, status);
+void BleAdvertiserIntf::OnAdvertiserStatusCallback(uint8_t adv_id, uint8_t status) {
+  gdadv_advertiserstatus_callback(adv_id, status);
 }
-void BleAdvertiserIntf::OnIdTxPowerStatusCallback(uint8_t adv_id, int8_t tx_power, uint8_t status) {
-  gdadv_idtxpowerstatus_callback(adv_id, tx_power, status);
+void BleAdvertiserIntf::OnAdvertisingSetStartedCallback(uint8_t adv_id, int8_t tx_power,
+                                                        uint8_t status) {
+  gdadv_advertisingsetstarted_callback(adv_id, tx_power, status);
 }
-void BleAdvertiserIntf::OnParametersCallback(uint8_t adv_id, uint8_t status, int8_t tx_power) {
-  gdadv_parameters_callback(adv_id, status, tx_power);
+void BleAdvertiserIntf::OnSetParametersCallback(uint8_t adv_id, uint8_t status, int8_t tx_power) {
+  gdadv_setparameters_callback(adv_id, status, tx_power);
 }
 void BleAdvertiserIntf::OnGetAddressCallback(uint8_t adv_id, uint8_t addr_type, RawAddress addr) {
   gdadv_getaddress_callback(adv_id, addr_type, &addr);

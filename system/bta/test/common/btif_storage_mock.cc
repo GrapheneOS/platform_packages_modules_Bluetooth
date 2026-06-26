@@ -167,3 +167,13 @@ bool btif_storage_get_vap_server_data(const RawAddress& address,
   log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
   return btif_storage_interface->GetVapServerData(address, data);
 }
+
+void btif_storage_set_gatt_multi_read_broken(const RawAddress& address) {
+  log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
+  btif_storage_interface->SetGattMultiReadBroken(address);
+}
+
+bool btif_storage_is_gatt_multi_read_broken(const RawAddress& address) {
+  log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
+  return btif_storage_interface->IsGattMultiReadBroken(address);
+}

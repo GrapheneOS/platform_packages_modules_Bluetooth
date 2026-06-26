@@ -136,6 +136,14 @@ prop {
     prop_name: "bluetooth.ble.client.subrate_mode_low_cont_number.config"
 }
 
+prop {
+    api_name: "subrate_mode_low_max_latency"
+    type: Integer
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.ble.client.subrate_mode_low_max_latency.config"
+}
+
 # Bluetooth Subrate Mode - BALANCED configurations
 prop {
     api_name: "subrate_mode_balanced_min_subrate"
@@ -159,6 +167,14 @@ prop {
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.ble.client.subrate_mode_balanced_cont_number.config"
+}
+
+prop {
+    api_name: "subrate_mode_balanced_max_latency"
+    type: Integer
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.ble.client.subrate_mode_balanced_max_latency.config"
 }
 
 
@@ -188,6 +204,14 @@ prop {
 }
 
 prop {
+    api_name: "subrate_mode_high_max_latency"
+    type: Integer
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.ble.client.subrate_mode_high_max_latency.config"
+}
+
+prop {
     api_name: "subrate_le_audio_mode_max_subrate"
     type: Integer
     scope: Internal
@@ -209,6 +233,14 @@ prop {
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.ble.client.subrate_le_audio_mode_cont_number.config"
+}
+
+prop {
+    api_name: "subrate_le_audio_mode_max_latency"
+    type: Integer
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.ble.client.subrate_le_audio_mode_max_latency.config"
 }
 
 # Bluetooth Subrate Manager Mode Configurations : continuation number ratio

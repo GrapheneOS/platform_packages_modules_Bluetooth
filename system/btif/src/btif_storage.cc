@@ -1832,3 +1832,25 @@ bt_status_t btif_storage_get_ble_ppcp(const RawAddress& addr, uint16_t* min_conn
   }
   return BT_STATUS_FAIL;
 }
+
+/** Set/Unset GATT multi-read broken flag for a device. */
+void btif_storage_set_gatt_multi_read_broken(const RawAddress& addr) {
+  do_in_jni_thread(BindOnce(
+          [](const RawAddress& bd_addr) {
+            std::string bdstr = bd_addr.ToString();
+            log::verbose("saving gatt multi-read broken flag for {}", bd_addr);
+            btif_config_set_int(bdstr, BTIF_STORAGE_KEY_GATT_MULTI_READ_BROKEN, 1);
+          },
+          addr));
+}
+
+/** Check if a device's GATT multi-read is broken. */
+bool btif_storage_is_gatt_multi_read_broken(const RawAddress& addr) {
+  const std::string bdstr = addr.ToString();
+
+  int value = 0;
+  btif_config_get_int(bdstr, BTIF_STORAGE_KEY_GATT_MULTI_READ_BROKEN, &value);
+  log::verbose("Remote device: {} GATT multi-read broken: {}", addr, value == 1);
+
+  return value == 1;
+}

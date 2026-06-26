@@ -287,11 +287,15 @@ void LeAddressManager::unregister_client(LeAddressManagerCallback* callback) {
 
 bool LeAddressManager::UnregisterSync(LeAddressManagerCallback* callback,
                                       std::chrono::milliseconds timeout) {
-  handler_->BindOnceOn(this, &LeAddressManager::unregister_client, callback)();
   std::promise<void> promise;
   auto future = promise.get_future();
-  handler_->Post(base::BindOnce([](std::promise<void> promise) { promise.set_value(); },
-                                std::move(promise)));
+
+  handler_->Post(base::BindOnce(
+          [](LeAddressManager* manager, LeAddressManagerCallback* cb, std::promise<void> promise) {
+            manager->unregister_client(cb);
+            promise.set_value();
+          },
+          base::Unretained(this), callback, std::move(promise)));
 
   return future.wait_for(timeout) == std::future_status::ready;
 }

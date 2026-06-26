@@ -73,6 +73,7 @@ constexpr uint8_t call_ccid = 0xD0;
 constexpr auto call_context = LeAudioContextType::CONVERSATIONAL;
 
 constexpr char kPropGmapEnabled[] = "bluetooth.profile.gmap.enabled";
+constexpr uint8_t kCisUpdateCapabilitiesIpu = 4;
 
 const std::string kSmpOptions("mock smp options");
 static bool get_pts_avrcp_test(void) { return false; }
@@ -13569,13 +13570,16 @@ protected:
     set_com_android_bluetooth_flags_core_ipu_support(true);
     bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "true");
     LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest();
+    AudioContextTypeManager::Get()->OverrideContextTypes(
+            {.sink = types::AudioContexts(),
+             .source = types::AudioContexts(types::LeAudioContextType::MEDIA)});
 
     ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
             .WillByDefault(Return(true));
     ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
             .WillByDefault(Return(true));
     ON_CALL(*bluetooth::hci::testing::mock_controller_, GetCisUpdateCapabilities())
-            .WillByDefault(Return(2));
+            .WillByDefault(Return(kCisUpdateCapabilitiesIpu));
 
     ON_CALL(btm_manager_interface, AclPeerSupportsCisParameterUpdate(_))
             .WillByDefault(Return(true));
@@ -13595,7 +13599,7 @@ protected:
 };
 
 TEST_F(StateMachineIpuTest, testIpuSeamlessResumeWithSameConfig) {
-  const auto context_type = kContextTypeRingtone;
+  const auto context_type = kContextTypeMedia;
   const int leaudio_group_id = 4;
   channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
 
@@ -13671,7 +13675,7 @@ TEST_F(StateMachineIpuTest, testIpuSeamlessResumeWithSameConfig) {
 }
 
 TEST_F(StateMachineIpuTest, testIpuReconfigurationFromCreatedConfigState) {
-  const auto context_type = kContextTypeRingtone;
+  const auto context_type = kContextTypeMedia;
   const int leaudio_group_id = 4;
   channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
 
@@ -13739,9 +13743,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationFromCreatedConfigState) {
                                          cis_handle);
 
   // We expect UpdateCigFromCentral to be called because config state is CREATED
-  EXPECT_CALL(*mock_iso_manager_,
-              UpdateCigFromCentral(leaudio_group_id, config_id, 160))
-          .Times(1);
+  EXPECT_CALL(*mock_iso_manager_, UpdateCigFromCentral(leaudio_group_id, config_id, 160)).Times(1);
 
   // We expect QoS configuration handlers to be called because we transition to QoS configured
   PrepareConfigureQosHandler(group, 1);
@@ -14339,6 +14341,208 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationWatchdogCanceled) {
 
   // Watchdog should be canceled (alarm_cancel count = 1)
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+}
+
+TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
+  const auto context_type_media = kContextTypeMedia;
+  const auto context_type_game = kContextTypeGame;
+  const int leaudio_group_id = 4;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+  sample_freq_ = codec_specific::kCapSamplingFrequency16000Hz |
+                 codec_specific::kCapSamplingFrequency48000Hz;
+
+  // Mock configurations with different names to force IPU reconfiguration
+  auto prune_sinks = [](auto& config) {
+    if (config->confs.sink.size() > 1) {
+      config->confs.sink.erase(config->confs.sink.begin() + 1,
+                               config->confs.sink.end());
+    }
+  };
+
+  auto configs_med = *bluetooth::le_audio::AudioSetConfigurationProvider::Get()->GetConfigurations(
+          context_type_media);
+  ASSERT_FALSE(configs_med.empty());
+  auto config_media_tpl = std::make_shared<types::AudioSetConfiguration>(*configs_med[0]);
+  config_media_tpl->name = "Media_Config";
+  prune_sinks(config_media_tpl);
+
+  auto configs_game = *bluetooth::le_audio::AudioSetConfigurationProvider::Get()->GetConfigurations(
+          context_type_game);
+  ASSERT_FALSE(configs_game.empty());
+  auto config_game_tpl = std::make_shared<types::AudioSetConfiguration>(*configs_game[0]);
+  config_game_tpl->name = "Game_Config";
+  prune_sinks(config_game_tpl);
+
+  EXPECT_CALL(*mock_codec_manager_,
+              GetCodecConfig(
+                      ::testing::Field(&bluetooth::le_audio::CodecManager::
+                                               UnicastConfigurationRequirements::audio_context_type,
+                                        context_type_media),
+                      _))
+          .WillRepeatedly(Invoke([config_media_tpl](const auto&, auto) {
+            return std::make_unique<types::AudioSetConfiguration>(*config_media_tpl);
+          }));
+
+  EXPECT_CALL(*mock_codec_manager_,
+              GetCodecConfig(
+                      ::testing::Field(&bluetooth::le_audio::CodecManager::
+                                               UnicastConfigurationRequirements::audio_context_type,
+                                        context_type_game),
+                      _))
+          .WillRepeatedly(Invoke([config_game_tpl](const auto&, auto) {
+            return std::make_unique<types::AudioSetConfiguration>(*config_game_tpl);
+          }));
+
+  // Prepare group with MEDIA and update with GAME context
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type_media, 1,
+                                             types::AudioContexts(context_type_game));
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  // Update configuration cache for Game context before starting stream
+  group->UpdateAudioSetConfigurationCache(context_type_game);
+
+  // --- Step 1: Start Stream (Media) ---
+  PrepareConfigureCodecHandler(group, 1);
+  PrepareConfigureQosHandler(group, 1);
+  PrepareEnableHandler(group, 1);
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(1);
+
+  InjectInitialIdleNotification(group);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(1);
+
+  StartStream_onMainloop(
+          group, context_type_media,
+          {.sink = types::AudioContexts(context_type_media), .source = types::AudioContexts()});
+
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  // --- Step 2: Suspend Stream (IPU Trigger) ---
+  group_is_suspending_ = true;
+  group->SetPendingConfiguration();
+  PrepareDisableHandler(group, 1);
+
+  EXPECT_CALL(*mock_iso_manager_, RemoveCig(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::SUSPENDING))
+          .Times(1);
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id,
+                             bluetooth::le_audio::GroupStreamStatus::CONFIGURED_AUTONOMOUS))
+          .Times(1);
+
+  LeAudioGroupStateMachine::Get()->SuspendStream(group);
+  SyncOnMainLoop();
+
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+  ASSERT_EQ(group->cig.GetState(), types::CigState::CREATED);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  // --- Step 3: Reconfigure & Resume (Game) ---
+  group_is_suspending_ = false;
+
+  PrepareConfigureCodecHandler(group, 1);
+  PrepareConfigureQosHandler(group, 1);
+  PrepareEnableHandler(group, 1);
+
+  EXPECT_CALL(*mock_iso_manager_, RemoveCig(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, AddCigConfig(_, _)).Times(1);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(1);
+
+  // Configure stream with Game context
+  ConfigureStream_onMainloop(
+          group, context_type_game,
+          {.sink = types::AudioContexts(context_type_game), .source = types::AudioContexts()});
+
+  // Get config_id assigned by ConfigIdManager
+  auto* config_id_manager = ConfigIdManager::GetInstance();
+  auto entry = config_id_manager->AcquireConfigEntry(group);
+  ASSERT_TRUE(entry.has_value());
+  uint8_t config_id = *entry->config_id;
+  uint16_t cis_handle = group->cig.GetCises()[0].conn_handle;
+
+  // We expect UpdateCigFromCentral to be called ONLY for target config_id, NOT for background one.
+  uint8_t background_config_id = config_id ^ 0xFF;
+  EXPECT_CALL(*mock_iso_manager_,
+              UpdateCigFromCentral(leaudio_group_id, background_config_id, _))
+          .Times(0);
+  EXPECT_CALL(*mock_iso_manager_, UpdateCigFromCentral(leaudio_group_id, config_id, _)).Times(1);
+
+  // 1. Inject CIS_CONFIG_CREATED for WRONG config_id (simulate background CIG creation)
+  InjectHciNotifyCisUpdated(
+          group, leAudioDevice,
+          {.status = HCI_SUCCESS,
+           .cig_id = static_cast<uint8_t>(group->group_id_),
+           .cis_conn_hdl = cis_handle,
+           .config_id = background_config_id,
+           .tl_group_id = 0,
+           .state = static_cast<uint8_t>(types::CisUpdateState::CIS_CONFIG_CREATED)});
+  SyncOnMainLoop();
+
+  // Group state should still be CODEC_CONFIGURED
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+
+  // 2. Inject CIS_CONFIG_CREATED for CORRECT config_id
+  InjectHciNotifyCisUpdated(
+          group, leAudioDevice,
+          {.status = HCI_SUCCESS,
+           .cig_id = static_cast<uint8_t>(group->group_id_),
+           .cis_conn_hdl = cis_handle,
+           .config_id = config_id,
+           .tl_group_id = 0,
+           .state = static_cast<uint8_t>(types::CisUpdateState::CIS_CONFIG_CREATED)});
+  SyncOnMainLoop();
+
+  // Group state should still be CODEC_CONFIGURED (needs INITIATED to progress)
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+
+  // Inject CIS_CONFIG_INITIATED for CORRECT config_id to trigger QoS configuration
+  InjectHciNotifyCisUpdated(
+          group, leAudioDevice,
+          {.status = HCI_SUCCESS,
+           .cig_id = static_cast<uint8_t>(group->group_id_),
+           .cis_conn_hdl = cis_handle,
+           .config_id = config_id,
+           .tl_group_id = 0,
+           .state = static_cast<uint8_t>(types::CisUpdateState::CIS_CONFIG_INITIATED)});
+  SyncOnMainLoop();
+
+  // Group state should now be in ENABLING
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
+
+  // Inject CIS_CONFIG_COMPLETED to complete the transition
+  InjectHciNotifyCisUpdated(
+          group, leAudioDevice,
+          {.status = HCI_SUCCESS,
+           .cig_id = static_cast<uint8_t>(group->group_id_),
+           .cis_conn_hdl = cis_handle,
+           .config_id = config_id,
+           .tl_group_id = 0,
+           .state = static_cast<uint8_t>(types::CisUpdateState::CIS_CONFIG_COMPLETED)});
+  SyncOnMainLoop();
+
+  // Group should now be in STREAMING state
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  ASSERT_FALSE(group->IsPendingConfiguration());
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(mock_iso_manager_);

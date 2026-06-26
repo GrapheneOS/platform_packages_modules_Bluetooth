@@ -652,5 +652,37 @@ TEST_F(ConfigIdManagerTest, GetConfigIdState_InvalidConfigId_ReturnsUnknown) {
   EXPECT_EQ(ConfigIdManager::GetInstance()->GetConfigIdState(2), types::ConfigIdState::UNKNOWN);
 }
 
+TEST_F(ConfigIdManagerTest, AcquireAbrConfigEntry_SameGroup) {
+  EXPECT_CALL(*hci::testing::mock_controller_, GetCisUpdateCapabilities()).WillOnce(Return(4));
+  ConfigIdManager::GetInstance()->Start();
+
+  LeAudioDeviceGroup group(1);
+  auto dummy_device = AddDummyDevice(&group);
+  auto config1 = CreateDummyConfig("Config1", 10000, 1);
+
+  EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
+          .WillOnce(Return(::testing::ByMove(std::move(config1))));
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf = group.GetConfiguration(types::LeAudioContextType::MEDIA);
+
+  // 1. Acquire default config -> should get group ID 0
+  auto entry_default = ConfigIdManager::GetInstance()->AcquireConfigEntry(&group);
+  ASSERT_TRUE(entry_default.has_value());
+  EXPECT_EQ(entry_default->tl_group_id, 0);
+
+  // 2. Acquire ABR config 1 (SDU 155) -> should get group ID 0 (same group!)
+  types::BidirectionalPair<uint16_t> abr_sdu_1 = {.sink = 155, .source = 0};
+  auto entry_abr1 = ConfigIdManager::GetInstance()->AcquireAbrConfigEntry(&group, abr_sdu_1);
+  ASSERT_TRUE(entry_abr1.has_value());
+  EXPECT_EQ(entry_abr1->tl_group_id, 0);
+
+  // 3. Acquire ABR config 2 (SDU 100) -> should get group ID 0 (same group!)
+  types::BidirectionalPair<uint16_t> abr_sdu_2 = {.sink = 100, .source = 0};
+  auto entry_abr2 = ConfigIdManager::GetInstance()->AcquireAbrConfigEntry(&group, abr_sdu_2);
+  ASSERT_TRUE(entry_abr2.has_value());
+  EXPECT_EQ(entry_abr2->tl_group_id, 0);
+}
+
 }  // namespace
 }  // namespace bluetooth::le_audio

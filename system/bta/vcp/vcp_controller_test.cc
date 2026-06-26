@@ -40,6 +40,7 @@
 #include "stack/mock/mock_stack_btm_interface.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/common/mock_functions.h"
+#include "test/mock/mock_btif_storage.h"
 
 struct alarm_t {
   alarm_callback_t cb = nullptr;
@@ -1091,6 +1092,31 @@ TEST_F(VolumeControlTest, test_read_vcs_volume_state) {
   EXPECT_CALL(callbacks, OnVolumeStateChanged(test_address, _, _, _, true)).Times(1);
   std::vector<uint16_t> handles({0x0021});
   TestReadCharacteristic(test_address, 1, handles);
+}
+
+TEST_F(VolumeControlTest, test_read_vcs_volume_state_when_gatt_multi_read_broken) {
+  const RawAddress test_address = GetTestAddress(0);
+  EXPECT_CALL(callbacks, OnVolumeStateChanged(test_address, _, _, _, true)).Times(1);
+
+  // Mark the device as GATT multi-read broken in mock storage
+  test::mock::btif_storage::btif_storage_is_gatt_multi_read_broken.return_value = true;
+
+  SetSampleDatabase(1);
+  TestAppRegister();
+  TestConnect(test_address);
+  GetConnectedEvent(test_address, 1);
+
+  // Since it is broken, we expect 0 ReadMultiCharacteristic calls
+  EXPECT_CALL(gatt_queue, ReadMultiCharacteristic(_, _, _, _)).Times(0);
+
+  // And instead we expect individual ReadCharacteristic calls
+  EXPECT_CALL(gatt_queue, ReadCharacteristic(_, _, _, _)).Times(testing::AtLeast(1));
+
+  GetSearchCompleteEvent(1);
+  TestAppUnregister();
+
+  // Reset the mock storage return value to default (false) for subsequent tests
+  test::mock::btif_storage::btif_storage_is_gatt_multi_read_broken.return_value = false;
 }
 
 TEST_F(VolumeControlTest, test_read_vcs_volume_flags) {

@@ -24,7 +24,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/sysprop.h>
-
+#include <com_android_bluetooth_flags.h>
 #include <cstdint>
 
 #include "gatt_int.h"
@@ -114,11 +114,23 @@ static tGATT_SUBRATE_CONFIG create_config_by_mode(tGATT_SUBRATE_MODE target_mode
 
     config.cont_num = get_cont_num_by_mode(target_mode, config.subrate_min, config.subrate_max);
 
-    config.max_latency = (target_mode == GATT_SUBRATE_MODE_OFF) ? config.periph_latency : 0;
+    if (!com_android_bluetooth_flags_gatt_subrating_max_latency_configuration_support()) {
+        config.max_latency = (target_mode == GATT_SUBRATE_MODE_OFF) ? config.periph_latency : 0;
+    } else {
+        if (target_mode == GATT_SUBRATE_MODE_OFF) {
+            config.max_latency = config.periph_latency;
+        } else if (gatt_cb.subrate_mode_config[target_mode].fixed_config) {
+            config.max_latency = gatt_cb.subrate_mode_config[target_mode].max_latency;
+        } else {
+            config.max_latency = 0;
+        }
+    }
+
     config.timeout = stack::l2cap::get_interface().L2CA_GetBleSupervisionTimeout(bd_addr);
 
-    log::info("conn_interval: {} subrate_min:{} subrate_max:{} cont_num:{} ",
-              config.conn_interval, config.subrate_min, config.subrate_max, config.cont_num);
+    log::info("conn_interval: {} subrate_min:{} subrate_max:{} cont_num:{} max_latency: {}",
+              config.conn_interval, config.subrate_min, config.subrate_max,
+              config.cont_num, config.max_latency);
     return config;
 }
 
@@ -496,6 +508,9 @@ void gatt_init_subrate_mode_config() {
                 config.cont_num
                     = android::sysprop::bluetooth::Ble::subrate_le_audio_mode_cont_number()
                       .value_or(kDefaultSubrateLeAudioModeContNum);
+                config.max_latency
+                    = android::sysprop::bluetooth::Ble::subrate_le_audio_mode_max_latency()
+                      .value_or(kDefaultSubrateLeAudioModeMaxLatency);
                 break;
             case GATT_SUBRATE_MODE_HIGH:
                 config.fixed_config
@@ -516,6 +531,9 @@ void gatt_init_subrate_mode_config() {
                 config.cont_num
                     = android::sysprop::bluetooth::Ble::subrate_mode_high_cont_number()
                       .value_or(kDefaultSubrateHighModeContNum);
+                config.max_latency
+                    = android::sysprop::bluetooth::Ble::subrate_mode_high_max_latency()
+                      .value_or(kDefaultSubrateHighModeMaxLatency);
                 break;
             case GATT_SUBRATE_MODE_BALANCED:
                 config.fixed_config
@@ -536,6 +554,9 @@ void gatt_init_subrate_mode_config() {
                 config.cont_num
                     = android::sysprop::bluetooth::Ble::subrate_mode_balanced_cont_number()
                       .value_or(kDefaultSubrateBalancedModeContNum);
+                config.max_latency
+                    = android::sysprop::bluetooth::Ble::subrate_mode_balanced_max_latency()
+                      .value_or(kDefaultSubrateBalancedModeMaxLatency);
                 break;
             case GATT_SUBRATE_MODE_LOW:
                 config.fixed_config
@@ -556,6 +577,9 @@ void gatt_init_subrate_mode_config() {
                 config.cont_num
                     = android::sysprop::bluetooth::Ble::subrate_mode_low_cont_number()
                       .value_or(kDefaultSubrateLowModeContNum);
+                config.max_latency
+                    = android::sysprop::bluetooth::Ble::subrate_mode_low_max_latency()
+                      .value_or(kDefaultSubrateLowModeMaxLatency);
                 break;
             default: // GATT_SUBRATE_MODE_OFF
                 config.fixed_config = true;
@@ -563,6 +587,7 @@ void gatt_init_subrate_mode_config() {
                 config.subrate_max = 1;
                 config.subrate_min = 1;
                 config.cont_num = 0;
+                config.max_latency = 0;
                 break;
         }
         gatt_cb.subrate_mode_config[mode] = config;

@@ -37,6 +37,7 @@ class PanNativeCallback(adapterService: AdapterService, private val service: Pan
         error: Int,
         localRole: Int,
         remoteRole: Int,
+        ifname: String,
     ) {
         service.onConnectStateChanged(
             address,
@@ -44,6 +45,7 @@ class PanNativeCallback(adapterService: AdapterService, private val service: Pan
             error,
             localRole,
             remoteRole,
+            ifname,
         )
     }
 

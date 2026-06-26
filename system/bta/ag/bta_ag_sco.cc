@@ -536,6 +536,15 @@ void bta_ag_create_sco(tBTA_AG_SCB* p_scb, bool is_orig) {
     }
   }
 
+  if (params.input_coding_format.coding_format != ESCO_CODING_FORMAT_LINEAR) {
+    auto it = sco_config_map.find(esco_codec);
+    if (it != sco_config_map.end()) {
+      log::info("Codec {} is not supported by controller, setting useControllerCodec to false",
+                bta_ag_uuid_codec_text(esco_codec));
+      it->second.useControllerCodec = false;
+    }
+  }
+
   updateCodecParametersFromProviderInfo(esco_codec, params);
 
   /* Configure input/output data path based on HAL settings. */
@@ -611,7 +620,7 @@ static void updateCodecParametersFromProviderInfo(tBTA_AG_UUID_CODEC esco_codec,
     log::verbose("use ProviderInfo to update (e)sco parameters");
     params.input_data_path = sco_config_it->second.inputDataPath;
     params.output_data_path = sco_config_it->second.outputDataPath;
-    if (!sco_config_it->second.useControllerCodec) {
+    if (!sco_config_it->second.useControllerCodec && hfp_software_datapath_enabled) {
       log::verbose("use DSP Codec instead of controller codec");
       params.input_coding_format.coding_format = ESCO_CODING_FORMAT_TRANSPNT;
       params.output_coding_format.coding_format = ESCO_CODING_FORMAT_TRANSPNT;

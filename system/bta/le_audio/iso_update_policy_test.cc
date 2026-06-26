@@ -49,6 +49,7 @@ static RawAddress GetTestAddress(uint8_t index) {
 class LeAudioIsoUpdatePolicyTest : public Test {
 protected:
   void SetUp() override {
+    AudioContextTypeManager::Cleanup();
     // Reset and enable IPU flag for this test suite
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_core_ipu_support(true);
@@ -100,8 +101,9 @@ protected:
   NiceMock<MockCsisClient> mock_csis_client_;
 };
 
-std::shared_ptr<LeAudioDevice> AddDummyDevice(LeAudioDeviceGroup* group, const RawAddress& addr,
-                                              types::AudioContexts supported_contexts) {
+std::shared_ptr<LeAudioDevice> AddDummyDevice(
+        LeAudioDeviceGroup* group, const RawAddress& addr, types::AudioContexts sink_contexts,
+        types::AudioContexts source_contexts = types::AudioContexts()) {
   auto device = std::make_shared<LeAudioDevice>(addr, DeviceConnectState::CONNECTING_BY_USER);
 
   // Set audio locations
@@ -111,8 +113,7 @@ std::shared_ptr<LeAudioDevice> AddDummyDevice(LeAudioDeviceGroup* group, const R
                                           codec_spec_conf::kLeAudioLocationFrontLeft);
 
   // Set supported and available contexts
-  types::BidirectionalPair<types::AudioContexts> contexts = {supported_contexts,
-                                                             supported_contexts};
+  types::BidirectionalPair<types::AudioContexts> contexts = {sink_contexts, source_contexts};
   device->SetSupportedContexts(contexts);
   device->SetAvailableContexts(contexts);
 
@@ -179,9 +180,18 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_NoPendingConfig) {
 
 TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_HasPendingConfig) {
   LeAudioDeviceGroup group(1);
-  auto device = AddDummyDevice(&group, GetTestAddress(0),
-                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  auto device = AddDummyDevice(
+          &group, GetTestAddress(0),
+          types::LeAudioContextType::MEDIA | types::LeAudioContextType::GAME);
   SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::GAME)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
 
   group.SetPendingConfiguration();
   EXPECT_FALSE(IsoUpdatePolicy::IsTeardownCisRequired(group));
@@ -213,6 +223,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_DirectionChange) {
   // Support MEDIA context (must be bidirectional in supported_contexts to test
   // direction change to bidir)
   auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA),
                                types::AudioContexts(types::LeAudioContextType::MEDIA));
   SetIpuSupport(device, true);
 
@@ -272,6 +283,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_FalseWhenNoConfiguration
   auto device = AddDummyDevice(&group, GetTestAddress(0),
                                types::AudioContexts(types::LeAudioContextType::MEDIA));
   SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
 
   // Setup current stream config as SINK 16kHz
   auto current_config = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
@@ -299,6 +311,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_TargetConfigNull) {
   auto device = AddDummyDevice(&group, GetTestAddress(0),
                                types::AudioContexts(types::LeAudioContextType::MEDIA));
   SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
 
   // Setup current stream config as SINK 16kHz
   auto current_config = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
@@ -322,24 +335,22 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_TargetConfigNull) {
 TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_CurrentConfigNull) {
   LeAudioDeviceGroup group(1);
   auto device = AddDummyDevice(&group, GetTestAddress(0),
-                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+                               types::AudioContexts(types::LeAudioContextType::GAME));
   SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::GAME);
+
+  EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
+          .WillOnce(Return(::testing::ByMove(
+                  CreateConfig("Target", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0))));
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::GAME);
 
   // Setup current stream config as null
   group.stream_conf.conf = nullptr;
 
-  // Setup target context as UNINITIALIZED (so expected_remote_context_types is empty to match
-  // current_direction)
   auto audio_context_type_manager = AudioContextTypeManager::Get();
-  audio_context_type_manager->SetInCall(true);
-  types::BidirectionalPair<types::AudioContexts> context_pair = {types::AudioContexts(0),
-                                                                 types::AudioContexts(0)};
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::GAME)};
   audio_context_type_manager->OverrideContextTypes(context_pair);
-
-  // Setup target config as non-null (for CONVERSATIONAL)
-  auto target_config = CreateConfig("Target", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
-  EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
-          .WillOnce(Return(::testing::ByMove(std::move(target_config))));
 
   // Target config is not null, current config is null, suspension is required.
   EXPECT_TRUE(IsoUpdatePolicy::IsSuspensionRequired(group));
@@ -348,26 +359,191 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_CurrentConfigNull) {
 TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_BothConfigsNull) {
   LeAudioDeviceGroup group(1);
   auto device = AddDummyDevice(&group, GetTestAddress(0),
-                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+                               types::AudioContexts(types::LeAudioContextType::GAME));
   SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::GAME);
 
   // Setup current stream config as null
   group.stream_conf.conf = nullptr;
 
-  // Setup target context as UNINITIALIZED (so expected_remote_context_types is empty to match
-  // current_direction)
   auto audio_context_type_manager = AudioContextTypeManager::Get();
-  audio_context_type_manager->SetInCall(true);
-  types::BidirectionalPair<types::AudioContexts> context_pair = {types::AudioContexts(0),
-                                                                 types::AudioContexts(0)};
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::GAME)};
   audio_context_type_manager->OverrideContextTypes(context_pair);
 
-  // Setup target config as null (for CONVERSATIONAL)
-  EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
-          .WillOnce(Return(::testing::ByMove(nullptr)));
+  // Both target and current configs are null, suspension is required.
+  EXPECT_TRUE(IsoUpdatePolicy::IsSuspensionRequired(group));
+}
 
-  // Both target and current configs are null, suspension is not required.
-  EXPECT_FALSE(IsoUpdatePolicy::IsSuspensionRequired(group));
+TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_RemoteContextNotAvailable) {
+  LeAudioDeviceGroup group(1);
+  // Device only supports MEDIA
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf =
+          CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  // Target is GAME
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::GAME)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  group.SetPendingConfiguration();
+  // Remote doesn't support GAME, so teardown is required (fallback to non-IPU)
+  EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_RemoteContextNotAvailable) {
+  LeAudioDeviceGroup group(1);
+  // Device only supports MEDIA
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf =
+          CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  // Target is GAME
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::GAME)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  // Remote doesn't support GAME, so suspension is required (fallback to non-IPU)
+  EXPECT_TRUE(IsoUpdatePolicy::IsSuspensionRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsContextSwitchSupported_MediaToGame) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(
+          &group, GetTestAddress(0),
+          types::LeAudioContextType::MEDIA | types::LeAudioContextType::GAME);
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.SetPendingConfiguration();
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  ASSERT_NE(audio_context_type_manager, nullptr);
+
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::GAME)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  EXPECT_FALSE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest,
+       IsContextSwitchSupported_MediaToConversational_RequiresTeardown) {
+  LeAudioDeviceGroup group(1);
+  auto sink_contexts = types::LeAudioContextType::MEDIA |
+                       types::LeAudioContextType::CONVERSATIONAL;
+  auto device = AddDummyDevice(
+          &group, GetTestAddress(0), sink_contexts,
+          types::AudioContexts(types::LeAudioContextType::CONVERSATIONAL));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  ASSERT_NE(audio_context_type_manager, nullptr);
+
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(types::LeAudioContextType::CONVERSATIONAL),
+          types::AudioContexts(types::LeAudioContextType::CONVERSATIONAL)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest,
+       IsContextSwitchSupported_MediaToGame_BidirectionalTarget_RequiresTeardown) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  ASSERT_NE(audio_context_type_manager, nullptr);
+
+  // Target has GAME in both sink and source (bidirectional target)
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(types::LeAudioContextType::GAME),
+          types::AudioContexts(types::LeAudioContextType::GAME)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest,
+       IsContextSwitchSupported_MediaToGame_BidirectionalCurrent_RequiresTeardown) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  // Current config is bidirectional
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz,
+                                        codec_spec_conf::kLeAudioSamplingFreq16000Hz);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  ASSERT_NE(audio_context_type_manager, nullptr);
+
+  // Target is sink-only GAME
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(types::LeAudioContextType::GAME), types::AudioContexts()};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest,
+       IsContextSwitchSupported_MediaToGame_SourceOnlyTarget_RequiresTeardown) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA |
+                                                    types::LeAudioContextType::GAME));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz,
+                                        codec_spec_conf::kLeAudioSamplingFreq16000Hz);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  ASSERT_NE(audio_context_type_manager, nullptr);
+
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(types::LeAudioContextType::GAME), types::AudioContexts()};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  group.SetPendingConfiguration();
+  EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsContextSwitchSupported_GameToMedia_SinkOnly_Supported) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA |
+                                                    types::LeAudioContextType::GAME));
+  SetIpuSupport(device, true);
+  group.SetConfigurationContextType(types::LeAudioContextType::GAME);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+
+  auto audio_context_type_manager = AudioContextTypeManager::Get();
+  ASSERT_NE(audio_context_type_manager, nullptr);
+
+  types::BidirectionalPair<types::AudioContexts> context_pair = {
+          types::AudioContexts(), types::AudioContexts(types::LeAudioContextType::MEDIA)};
+  audio_context_type_manager->OverrideContextTypes(context_pair);
+
+  group.SetPendingConfiguration();
+  EXPECT_FALSE(IsoUpdatePolicy::IsTeardownCisRequired(group));
 }
 
 TEST_F(LeAudioIsoUpdatePolicyTest, IsTargetSequenceReached_Uninitialized) {

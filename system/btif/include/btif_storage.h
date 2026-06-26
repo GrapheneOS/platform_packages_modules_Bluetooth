@@ -472,6 +472,28 @@ bt_status_t btif_storage_get_hid_connection_policy(const AclLinkSpec& link_spec,
 std::vector<bluetooth::Uuid> btif_storage_get_services(const RawAddress& bd_addr,
                                                        tBT_TRANSPORT transport = BT_TRANSPORT_AUTO);
 
+/*******************************************************************************
+ *
+ * Function         btif_storage_set_gatt_multi_read_broken
+ *
+ * Description      Stores GATT multi-read broken flag in nvram.
+ *
+ * Returns          None
+ *
+ ******************************************************************************/
+void btif_storage_set_gatt_multi_read_broken(const RawAddress& address);
+
+/*******************************************************************************
+ *
+ * Function         btif_storage_is_gatt_multi_read_broken
+ *
+ * Description      Retrieves GATT multi-read broken flag from nvram.
+ *
+ * Returns          true if GATT multi-read is broken, otherwise false
+ *
+ ******************************************************************************/
+bool btif_storage_is_gatt_multi_read_broken(const RawAddress& address);
+
 void btif_storage_migrate_services();
 /******************************************************************************
  * Exported for unit tests

@@ -112,6 +112,8 @@ public:
   [[nodiscard]] bool L2CA_SetLeGattTimeout(const RawAddress& bd_addr, uint16_t idle_tout) override;
   [[nodiscard]] bool L2CA_MarkLeLinkAsActive(const RawAddress& bd_addr) override;
   [[nodiscard]] bool L2CA_GetPeerLECocConfig(uint16_t lcid, tL2CAP_LE_CFG_INFO* peer_cfg) override;
+  [[nodiscard]] bool L2CA_GetLocalLECocConfig(uint16_t lcid,
+                                              tL2CAP_LE_CFG_INFO* local_cfg) override;
   // Method to consolidate two BLE addresses into a single device
   void L2CA_Consolidate(const RawAddress& identity_addr, const RawAddress& rpa) override;
 

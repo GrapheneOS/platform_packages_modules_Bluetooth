@@ -48,6 +48,7 @@ import android.util.Log;
 
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.VisibleForTesting;
@@ -253,19 +254,22 @@ public class PanService extends ConnectableProfile
                 case MESSAGE_CONNECT_STATE_CHANGED -> {
                     ConnectState cs = (ConnectState) msg.obj;
                     final BluetoothDevice device = getAdapterService().getDeviceFromByte(cs.addr);
-                    // TBD get iface from the msg
-                    Log.d(TAG, "MESSAGE_CONNECT_STATE_CHANGED: " + device + " state: " + cs.state);
+                    String iface = Flags.panPassInterfaceName() ? cs.ifname : mPanIfName;
+                    Log.d(
+                            TAG,
+                            "MESSAGE_CONNECT_STATE_CHANGED: "
+                                    + device
+                                    + " state: "
+                                    + cs.state
+                                    + " iface: "
+                                    + iface);
                     // It could be null if the connection up is coming when the
                     // Bluetooth is turning off.
                     if (device == null) {
                         break;
                     }
                     handlePanDeviceStateChange(
-                            device,
-                            mPanIfName /* iface */,
-                            cs.state,
-                            cs.local_role,
-                            cs.remote_role);
+                            device, iface, cs.state, cs.local_role, cs.remote_role);
                 }
                 default -> {} // Nothing to do
             }
@@ -398,12 +402,19 @@ public class PanService extends ConnectableProfile
     }
 
     protected static class ConnectState {
-        public ConnectState(byte[] address, int state, int error, int localRole, int remoteRole) {
+        public ConnectState(
+                byte[] address,
+                int state,
+                int error,
+                int localRole,
+                int remoteRole,
+                String ifname) {
             this.addr = address;
             this.state = state;
             this.error = error;
             this.local_role = localRole;
             this.remote_role = remoteRole;
+            this.ifname = ifname;
         }
 
         public byte[] addr;
@@ -411,10 +422,11 @@ public class PanService extends ConnectableProfile
         public int error;
         public int local_role;
         public int remote_role;
+        public String ifname;
     }
 
     void onConnectStateChanged(
-            byte[] address, int state, int error, int localRole, int remoteRole) {
+            byte[] address, int state, int error, int localRole, int remoteRole, String ifname) {
         Log.d(
                 TAG,
                 "onConnectStateChanged: "
@@ -422,9 +434,11 @@ public class PanService extends ConnectableProfile
                         + ", local role:"
                         + localRole
                         + ", remoteRole: "
-                        + remoteRole);
+                        + remoteRole
+                        + ", ifname: "
+                        + ifname);
         Message msg = mHandler.obtainMessage(MESSAGE_CONNECT_STATE_CHANGED);
-        msg.obj = new ConnectState(address, state, error, localRole, remoteRole);
+        msg.obj = new ConnectState(address, state, error, localRole, remoteRole, ifname);
         mHandler.sendMessage(msg);
     }
 

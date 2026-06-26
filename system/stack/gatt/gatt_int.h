@@ -423,12 +423,13 @@ typedef struct {
   // true: fixed value, false:dynamic
   bool fixed_config;
 
-  // cont_num config for dymaic
+  // cont_num config for dynamic
   uint16_t cont_num_ratio;
   uint16_t cont_num_max;
   // subrate parameter for fixed
   uint16_t subrate_min;
   uint16_t subrate_max;
+  uint16_t max_latency;
   uint16_t cont_num;
 } tGATT_SUBRATE_MODE_CONFIG;
 
@@ -577,18 +578,22 @@ static constexpr uint16_t kDefaultSubrateMgrLeaModeRatio = 100;
 static constexpr uint16_t kDefaultSubrateLeAudioModeMaxSubrate = 2;
 static constexpr uint16_t kDefaultSubrateLeAudioModeMinSubrate = 1;
 static constexpr uint16_t kDefaultSubrateLeAudioModeContNum = 1;
+static constexpr uint16_t kDefaultSubrateLeAudioModeMaxLatency = 0;
 
 static constexpr uint16_t kDefaultSubrateHighModeMaxSubrate = 4;
 static constexpr uint16_t kDefaultSubrateHighModeMinSbrate = 2;
 static constexpr uint16_t kDefaultSubrateHighModeContNum = 1;
+static constexpr uint16_t kDefaultSubrateHighModeMaxLatency = 0;
 
 static constexpr uint16_t kDefaultSubrateBalancedModeMaxSubrate = 7;
 static constexpr uint16_t kDefaultSubrateBalancedModeMinSubrate = 5;
 static constexpr uint16_t kDefaultSubrateBalancedModeContNum = 4;
+static constexpr uint16_t kDefaultSubrateBalancedModeMaxLatency = 0;
 
 static constexpr uint16_t kDefaultSubrateLowModeMaxSubrate = 10;
 static constexpr uint16_t kDefaultSubrateLowModeMinSubrate = 8;
 static constexpr uint16_t kDefaultSubrateLowModeContNum = 6;
+static constexpr uint16_t kDefaultSubrateLowModeMaxLatency = 0;
 
 /* from gatt_main.cc */
 void gatt_force_disconnect(tGATT_TCB* p_tcb, std::string comment);

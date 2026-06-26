@@ -137,6 +137,17 @@ flag {
 }
 
 flag {
+    name: "avoid_service_change_on_turn_down"
+    namespace: "bluetooth"
+    description: "Avoid sending Service Changed indications during Bluetooth teardown"
+    bug: "524849868"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+
+flag {
     name: "gatt_op_completion_during_discovery_fix"
     namespace: "bluetooth"
     description: "Forward application GATT operations completion during service discovery"
@@ -157,8 +168,19 @@ flag {
 }
 
 flag {
+    name: "gatt_subrating_max_latency_configuration_support"
+    namespace: "bluetooth"
+    description: "Make GATT subrate max_latency configurable"
+    bug: "524416454"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "gatt_connection_update"
     namespace: "bluetooth"
     description: "Expose GATT connection update API"
     bug: "527159501"
 }
+

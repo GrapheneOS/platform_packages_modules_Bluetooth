@@ -53,18 +53,19 @@ namespace stack_avrc_sdp {
 // browse_supported, uint16_t profile_version, uint16_t cover_art_psm Return:
 // uint16_t
 struct AVRC_AddRecord {
-  static AvctResult return_value;
-  std::function<AvctResult(uint16_t service_uuid, const char* p_service_name,
-                           const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
-                           bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm)>
+  static tSDP_STATUS return_value;
+  std::function<tSDP_STATUS(uint16_t service_uuid, const char* p_service_name,
+                            const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
+                            bool browse_supported, uint16_t profile_version,
+                            uint16_t cover_art_psm)>
           body{[](uint16_t /* service_uuid */, const char* /* p_service_name */,
                   const char* /* p_provider_name */, uint16_t /* categories */,
                   uint32_t /* sdp_handle */, bool /* browse_supported */,
                   uint16_t /* profile_version */,
                   uint16_t /* cover_art_psm */) { return return_value; }};
-  AvctResult operator()(uint16_t service_uuid, const char* p_service_name,
-                        const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
-                        bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm) {
+  tSDP_STATUS operator()(uint16_t service_uuid, const char* p_service_name,
+                         const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
+                         bool browse_supported, uint16_t profile_version, uint16_t cover_art_psm) {
     return body(service_uuid, p_service_name, p_provider_name, categories, sdp_handle,
                 browse_supported, profile_version, cover_art_psm);
   }
@@ -76,14 +77,14 @@ extern struct AVRC_AddRecord AVRC_AddRecord;
 // tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& find_cback Return:
 // uint16_t
 struct AVRC_FindService {
-  static AvctResult return_value;
-  std::function<AvctResult(uint16_t service_uuid, const RawAddress& bd_addr,
-                           tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& find_cback)>
+  static tSDP_STATUS return_value;
+  std::function<tSDP_STATUS(uint16_t service_uuid, const RawAddress& bd_addr,
+                            tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& find_cback)>
           body{[](uint16_t /* service_uuid */, const RawAddress& /* bd_addr */,
                   tAVRC_SDP_DB_PARAMS* /* p_db */,
                   const tAVRC_FIND_CBACK& /* find_cback */) { return return_value; }};
-  AvctResult operator()(uint16_t service_uuid, const RawAddress& bd_addr, tAVRC_SDP_DB_PARAMS* p_db,
-                        const tAVRC_FIND_CBACK& find_cback) {
+  tSDP_STATUS operator()(uint16_t service_uuid, const RawAddress& bd_addr,
+                         tAVRC_SDP_DB_PARAMS* p_db, const tAVRC_FIND_CBACK& find_cback) {
     return body(service_uuid, bd_addr, p_db, find_cback);
   }
 };
@@ -102,10 +103,10 @@ extern struct AVRC_Init AVRC_Init;
 // Params: uint32_t sdp_handle
 // Return: uint16_t
 struct AVRC_RemoveRecord {
-  static AvctResult return_value;
-  std::function<AvctResult(uint32_t sdp_handle)> body{
+  static tSDP_STATUS return_value;
+  std::function<tSDP_STATUS(uint32_t sdp_handle)> body{
           [](uint32_t /* sdp_handle */) { return return_value; }};
-  AvctResult operator()(uint32_t sdp_handle) { return body(sdp_handle); }
+  tSDP_STATUS operator()(uint32_t sdp_handle) { return body(sdp_handle); }
 };
 extern struct AVRC_RemoveRecord AVRC_RemoveRecord;
 

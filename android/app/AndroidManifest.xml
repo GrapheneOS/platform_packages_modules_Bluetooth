@@ -61,6 +61,10 @@
     <uses-permission android:name="android.permission.NFC_HANDOVER_STATUS"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <uses-permission android:name="android.permission.READ_COMPAT_CHANGE_CONFIG" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
     <uses-permission android:name="android.permission.QUERY_AUDIO_STATE"/>
@@ -335,6 +339,28 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="bluetooth" android:sspPrefix="UUID:184F" />
             </intent-filter>
+        </activity>
+
+        <service android:name="com.android.bluetooth.auracast.auracast_mic.AuracastMicTileService"
+            android:label="@string/auracast_mic_title"
+            android:icon="@drawable/ic_auracast_mic"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service android:name="com.android.bluetooth.auracast.auracast_mic.AuracastMicService"
+            android:foregroundServiceType="microphone|connectedDevice"
+            android:exported="false">
+        </service>
+
+        <activity android:name="com.android.bluetooth.auracast.auracast_mic.QsSetupActivity"
+                android:theme="@style/dialog_day_night"
+                android:excludeFromRecents="true"
+                android:exported="false">
         </activity>
     </application>
 </manifest>

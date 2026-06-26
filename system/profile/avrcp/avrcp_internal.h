@@ -35,15 +35,15 @@ class AvrcpInterface {
 public:
   virtual uint16_t GetAvrcpVersion() = 0;
 
-  virtual AvctResult AddRecord(uint16_t service_uuid, const char* p_service_name,
-                               const char* p_provider_name, uint16_t categories,
-                               uint32_t sdp_handle, bool browse_supported, uint16_t profile_version,
-                               uint16_t cover_art_psm) = 0;
+  virtual tSDP_STATUS AddRecord(uint16_t service_uuid, const char* p_service_name,
+                                const char* p_provider_name, uint16_t categories,
+                                uint32_t sdp_handle, bool browse_supported,
+                                uint16_t profile_version, uint16_t cover_art_psm) = 0;
 
-  virtual AvctResult RemoveRecord(uint32_t sdp_handle) = 0;
+  virtual tSDP_STATUS RemoveRecord(uint32_t sdp_handle) = 0;
 
-  virtual AvctResult FindService(uint16_t service_uuid, const RawAddress& bd_addr,
-                                 tAVRC_SDP_DB_PARAMS* p_db, tAVRC_FIND_CBACK p_cback) = 0;
+  virtual tSDP_STATUS FindService(uint16_t service_uuid, const RawAddress& bd_addr,
+                                  tAVRC_SDP_DB_PARAMS* p_db, tAVRC_FIND_CBACK p_cback) = 0;
 
   virtual AvctResult Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& bd_addr) = 0;
 

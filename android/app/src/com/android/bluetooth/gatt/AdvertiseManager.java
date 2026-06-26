@@ -142,6 +142,11 @@ public class AdvertiseManager {
     }
 
     void dump(StringBuilder sb) {
+        if (!mIsAvailable) {
+            Log.w(TAG, "dump() - AdvertiseManager not available");
+            sb.append("AdvertiseManager: Not available\n");
+            return;
+        }
         forceRunSyncOnAdvertiseThread(() -> mAdvertiserMap.dump(sb));
     }
 

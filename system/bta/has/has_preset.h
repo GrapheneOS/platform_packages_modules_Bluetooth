@@ -86,7 +86,7 @@ public:
   void ToCharacteristicValue(std::vector<uint8_t>& value) const;
 
   /* Calculates buffer space that the preset will use when serialized */
-  uint8_t SerializedSize() const {
+  size_t SerializedSize() const {
     return sizeof(index_) + sizeof(properties_) + 1 /* name length */
            + name_.length();
   }

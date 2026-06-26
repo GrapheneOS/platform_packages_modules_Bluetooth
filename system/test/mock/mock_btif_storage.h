@@ -347,6 +347,17 @@ struct btif_storage_is_restricted_device {
 };
 extern struct btif_storage_is_restricted_device btif_storage_is_restricted_device;
 
+// Name: btif_storage_is_gatt_multi_read_broken
+// Params: const RawAddress& address
+// Return: bool
+struct btif_storage_is_gatt_multi_read_broken {
+  static bool return_value;
+  std::function<bool(const RawAddress& address)> body{
+          [](const RawAddress& /* address */) { return return_value; }};
+  bool operator()(const RawAddress& address) { return body(address); }
+};
+extern struct btif_storage_is_gatt_multi_read_broken btif_storage_is_gatt_multi_read_broken;
+
 // Name: btif_storage_load_bonded_devices
 // Params: void
 // Return: bt_status_t

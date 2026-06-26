@@ -81,7 +81,7 @@ std::optional<base::OnceClosure> Handler::Post(base::OnceClosure closure) {
 }
 
 void Handler::ClearAndWaitUntilStopped(std::chrono::milliseconds timeout) {
-  std::queue<base::OnceClosure>* tmp = nullptr;
+  std::queue<base::OnceClosure>* tasks = nullptr;
   Reactor::Reactable* reactable = nullptr;
   DelayedTaskQueue* delayed_tasks = nullptr;
   Alarm* alarm = nullptr;
@@ -90,7 +90,7 @@ void Handler::ClearAndWaitUntilStopped(std::chrono::milliseconds timeout) {
     std::lock_guard<std::mutex> lock(mutex_);
     log::assert_that(!was_cleared(), "Handlers must only be cleared once, thread: {}",
                      thread_->GetThreadName());
-    std::swap(tasks_, tmp);
+    std::swap(tasks_, tasks);
     std::swap(reactable_, reactable);
     std::swap(delayed_tasks_, delayed_tasks);
     std::swap(alarm_, alarm);
@@ -98,7 +98,7 @@ void Handler::ClearAndWaitUntilStopped(std::chrono::milliseconds timeout) {
 
   alarm->Cancel();
 
-  delete tmp;
+  delete tasks;
   delete delayed_tasks;
   delete alarm;
   // TODO: Log all the pending tasks from the queue.

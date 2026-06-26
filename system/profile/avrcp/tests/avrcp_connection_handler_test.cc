@@ -60,7 +60,7 @@ public:
   void SetUpSdp(tAVRC_FIND_CBACK* sdp_cb, bool browsing, bool absolute_volume) {
     EXPECT_CALL(mock_avrcp_, FindService(_, _, _, _))
             .Times(1)
-            .WillOnce(DoAll(SaveArg<3>(sdp_cb), Return(AvctResult::kSuccess)));
+            .WillOnce(DoAll(SaveArg<3>(sdp_cb), Return(tSDP_STATUS::SDP_SUCCESS)));
 
     static tSDP_DISC_ATTR fake_features;
 
@@ -596,7 +596,7 @@ TEST_F(AvrcpConnectionHandlerTest, connectionCollisionTest) {
   // Set an Expectations that SDP search will be performed again but will fail
   EXPECT_CALL(mock_avrcp_, FindService(_, _, _, _))
           .Times(1)
-          .WillOnce(DoAll(SaveArg<3>(&sdp_cb), Return(AvctResult::kFail)));
+          .WillOnce(DoAll(SaveArg<3>(&sdp_cb), Return(tSDP_STATUS::SDP_GENERIC_ERROR)));
 
   // Set an expectation that the incoming connection will be closed
   EXPECT_CALL(mock_avrcp_, Close(1));
@@ -644,7 +644,7 @@ TEST_F(AvrcpConnectionHandlerTest, acceptorSdpSearchFailTest) {
   tAVRC_FIND_CBACK sdp_cb;
   EXPECT_CALL(mock_avrcp_, FindService(_, _, _, _))
           .Times(1)
-          .WillOnce(DoAll(SaveArg<3>(&sdp_cb), Return(AvctResult::kFail)));
+          .WillOnce(DoAll(SaveArg<3>(&sdp_cb), Return(tSDP_STATUS::SDP_GENERIC_ERROR)));
 
   // Set an expectation that the incoming connection will be closed
   EXPECT_CALL(mock_avrcp_, Close(1));

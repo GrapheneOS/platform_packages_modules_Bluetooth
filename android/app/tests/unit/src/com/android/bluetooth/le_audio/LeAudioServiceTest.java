@@ -346,6 +346,8 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         mInOrder = inOrder(mAdapterService, mAudioManager, mNativeInterface, mStorage);
 
+        doReturn("com.android.bluetooth").when(mAdapterService).getPackageName();
+
         mService =
                 new LeAudioService(
                         mAdapterService,

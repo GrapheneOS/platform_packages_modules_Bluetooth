@@ -394,6 +394,33 @@ void reset_alarm_mock_function_count_map() {
   _get_alarm_set_mloop_mock_func_call_count_map().clear();
 }
 
+bool fake_osi_alarm_expired_by_name(const char* alarm_name) {
+  std::lock_guard<std::mutex> lock(alarm_mock_mutex_);
+
+  if (fake_osi_alarm_set_on_mloop_.alarm &&
+      std::strcmp((const char*)(fake_osi_alarm_set_on_mloop_.alarm), alarm_name) == 0) {
+    bluetooth::log::debug(" Expired alarm {} ", alarm_name);
+    fake_osi_alarm_set_on_mloop_.cb(fake_osi_alarm_set_on_mloop_.data);
+    fake_osi_alarm_set_on_mloop_.alarm = nullptr;
+    fake_osi_alarm_set_on_mloop_.interval_ms = 0;
+    fake_osi_alarm_set_on_mloop_.cb = nullptr;
+    fake_osi_alarm_set_on_mloop_.data = nullptr;
+    return true;
+  }
+
+  auto iter = find_if(previous_fake_osi_alarms_.begin(), previous_fake_osi_alarms_.end(),
+                      [alarm_name](auto const& a) {
+                        return std::strcmp((const char*)(a.alarm), alarm_name) == 0;
+                      });
+  if (iter != previous_fake_osi_alarms_.end()) {
+    bluetooth::log::debug(" Expired alarm {} ", alarm_name);
+    iter->cb(iter->data);
+    previous_fake_osi_alarms_.erase(iter);
+    return true;
+  }
+  return false;
+}
+
 void fake_osi_alarm_expired(struct fake_osi_alarm_set_on_mloop& fake_alarm, bool is_periodic) {
   bluetooth::log::info("Simulating alarm {} to be fired, is periodic: {}", (char*)fake_alarm.alarm,
                        is_periodic);

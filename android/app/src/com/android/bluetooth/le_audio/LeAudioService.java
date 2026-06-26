@@ -149,6 +149,9 @@ public class LeAudioService extends ConnectableProfile {
     /** Filter for Targeted Announcements */
     static final byte[] CAP_TARGETED_ANNOUNCEMENT_PAYLOAD = new byte[] {0x01};
 
+    private static final String AURACAST_MIC_TILE_SERVICE_NAME =
+            com.android.bluetooth.auracast.auracast_mic.AuracastMicTileService.class.getName();
+
     /**
      * Per PBP 1.0 4.3. High Quality Public Broadcast Audio, Broadcast HIGH quality audio configs
      * are with sampling frequency 48khz
@@ -436,6 +439,11 @@ public class LeAudioService extends ConnectableProfile {
 
         if (!Flags.leaudioGameHandlingFixes()) {
             registerOnUidImportanceListener();
+        }
+
+        if (Flags.leaudioAuracastLiveMicFeature()
+                && Config.isProfileSupported(BluetoothProfile.LE_AUDIO_BROADCAST)) {
+            setComponentAvailable(AURACAST_MIC_TILE_SERVICE_NAME, true);
         }
     }
 

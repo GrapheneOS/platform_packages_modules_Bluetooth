@@ -22,6 +22,7 @@
 #include <memory>
 
 #include "avrcp_sdp_records.h"
+#include "stack/include/sdp_status.h"
 
 namespace bluetooth::avrcp {
 
@@ -45,10 +46,10 @@ public:
    * Add the sdp record for the service based on the UUID.
    * @param add_sdp_record_request request to the add the sdp record.
    * @param request_id unique request id that needs to be assigned.
-   * @return AVRC_SUCCESS if successful.
-   *         AVRC_FAIL otherwise
+   * @return tSDP_STATUS::SDP_SUCCESS if successful.
+   *         tSDP_STATUS::SDP_GENERIC_ERROR otherwise
    */
-  AvctResult AddRecord(const AvrcpSdpRecord& add_sdp_record_request, uint16_t& request_id);
+  tSDP_STATUS AddRecord(const AvrcpSdpRecord& add_sdp_record_request, uint16_t& request_id);
 
   /**
    * Enables the cover art dynamically for the Target SDP records. It also sets
@@ -58,11 +59,11 @@ public:
    * enabled.
    * @param cover_art_psm Hanle for the cover art psm.
    * @param request_id id of the previous request for which cover art needs to be enabled.
-   * @return AVRC_SUCCESS if successful.
-   *         AVRC_FAIL otherwise
+   * @return tSDP_STATUS::SDP_SUCCESS if successful.
+   *         tSDP_STATUS::SDP_GENERIC_ERROR otherwise
    */
-  AvctResult EnableCoverArt(const uint16_t service_uuid, uint16_t cover_art_psm,
-                            const uint16_t request_id);
+  tSDP_STATUS EnableCoverArt(const uint16_t service_uuid, uint16_t cover_art_psm,
+                             const uint16_t request_id);
 
   /**
    * Dynamically disable the cover art for Control SDP records. It also removes
@@ -70,19 +71,19 @@ public:
    * @param service_uuid service UUID for which the cover art needs to be
    * disabled.
    * @param request_id id of the previous request for which cover art needs to be disabled.
-   * @return AVRC_SUCCESS if successful.
-   *         AVRC_FAIL otherwise
+   * @return tSDP_STATUS::SDP_SUCCESS if successful.
+   *         tSDP_STATUS::SDP_GENERIC_ERROR otherwise
    */
-  AvctResult DisableCoverArt(const uint16_t service_uuid, const uint16_t request_id);
+  tSDP_STATUS DisableCoverArt(const uint16_t service_uuid, const uint16_t request_id);
 
   /**
    * Removes the entire record for the corresponding service.
    * @param service_uuid
    * @param request_id id of the previous request that needs to be removed.
-   * @return AVRC_SUCCESS if successful.
-   *         AVRC_FAIL otherwise
+   * @return tSDP_STATUS::SDP_SUCCESS if successful.
+   *         tSDP_STATUS::SDP_GENERIC_ERROR otherwise
    */
-  AvctResult RemoveRecord(const uint16_t service_uuid, const uint16_t request_id);
+  tSDP_STATUS RemoveRecord(const uint16_t service_uuid, const uint16_t request_id);
 
   ~AvrcpSdpService() = default;
 

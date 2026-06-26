@@ -33,3 +33,4 @@ struct fake_osi_alarm_set_on_mloop {
 
 void fake_osi_alarm_expired(struct fake_osi_alarm_set_on_mloop& fake_alarm,
                             bool is_periodic = false);
+bool fake_osi_alarm_expired_by_name(const char* alarm_name);

@@ -54,8 +54,10 @@ static void control_state_callback(btpan_control_state_t state, int local_role, 
 }
 
 static void connection_state_callback(btpan_connection_state_t state, BtStatus error,
-                                      const RawAddress bd_addr, int local_role, int remote_role) {
-  log::debug("state:{}, local_role:{}, remote_role:{}", state, local_role, remote_role);
+                                      const RawAddress bd_addr, int local_role, int remote_role,
+                                      const char* ifname) {
+  log::debug("state:{}, local_role:{}, remote_role:{}, ifname:{}", state, local_role, remote_role,
+             ifname ? ifname : "NULL");
   if (mCallbacksObj == NULL) {
     log::error("Callbacks Obj is NULL");
     return;
@@ -67,8 +69,11 @@ static void connection_state_callback(btpan_connection_state_t state, BtStatus e
   }
 
   ScopedLocalRef<jbyteArray> jaddr = addressToJByteArray(sCallbackEnv, bd_addr);
+  ScopedLocalRef<jstring> js_ifname(sCallbackEnv.get(),
+                                    sCallbackEnv->NewStringUTF(ifname ? ifname : ""));
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onConnectStateChanged, jaddr.get(),
-                               (jint)state, (jint)error, (jint)local_role, (jint)remote_role);
+                               (jint)state, (jint)error, (jint)local_role, (jint)remote_role,
+                               js_ifname.get());
 }
 
 static btpan_callbacks_t sBluetoothPanCallbacks = {
@@ -200,7 +205,7 @@ int register_com_android_bluetooth_pan(JNIEnv* env) {
 
   // Client callback functions defined in PanNativeCallback
   const JNIJavaMethod javaMethods[]{
-          {"onConnectStateChanged", "([BIIII)V", &method_onConnectStateChanged},
+          {"onConnectStateChanged", "([BIIIILjava/lang/String;)V", &method_onConnectStateChanged},
           {"onControlStateChanged", "(IIILjava/lang/String;)V", &method_onControlStateChanged},
   };
   GET_JAVA_METHODS(env, "com/android/bluetooth/pan/PanNativeCallback", javaMethods);

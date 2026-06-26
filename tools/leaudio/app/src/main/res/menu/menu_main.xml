@@ -1,26 +1,37 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <item android:id="@+id/action_scan" android:title="scan" />
-    <item
-        android:id="@+id/action_broadcast"
-        android:title="@string/action_broadcast"
-    />
-    <item
-        android:id="@+id/action_advertise"
-        android:title="Advertise LE Audio"
-        android:checkable="true"
-        android:checked="false"
-    />
-    <item
-        android:id="@+id/action_advertise_general_announcement"
-        android:title="BAP General Announcement"
-        android:checkable="true"
-        android:checked="false"
-    />
-    <item
-        android:id="@+id/action_advertise_targeted_announcement"
-        android:title="BAP Targeted Announcement"
-        android:checkable="true"
-        android:checked="false"
-    />
+    <group android:id="@+id/group_actions">
+        <item
+            android:id="@+id/action_scan"
+            android:title="scan" />
+        <item
+            android:id="@+id/action_broadcast"
+            android:title="@string/action_broadcast" />
+    </group>
+
+    <group android:id="@+id/group_bonded_devices">
+        <item
+            android:id="@+id/action_show_all_bonded_devices"
+            android:title="Show all bonded devices"
+            android:checkable="true"
+            android:checked="false" />
+    </group>
+
+    <group android:id="@+id/group_advertise">
+        <item
+            android:id="@+id/action_advertise"
+            android:title="Advertise LE Audio"
+            android:checkable="true"
+            android:checked="false" />
+        <item
+            android:id="@+id/action_advertise_general_announcement"
+            android:title="BAP General Announcement"
+            android:checkable="true"
+            android:checked="false" />
+        <item
+            android:id="@+id/action_advertise_targeted_announcement"
+            android:title="BAP Targeted Announcement"
+            android:checkable="true"
+            android:checked="false" />
+    </group>
 </menu>

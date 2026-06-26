@@ -82,6 +82,7 @@ public class LeAudioRecycleViewAdapter
     private OnGattBrListener gattBrListener;
     private final ArrayList<LeAudioDeviceStateWrapper> devices;
     private final Role role;
+    private boolean showAllBondedDevices = false;
 
     private int GROUP_NODE_ADDED = 1;
     private int GROUP_NODE_REMOVED = 2;
@@ -95,6 +96,10 @@ public class LeAudioRecycleViewAdapter
         this.parent = context;
         this.devices = new ArrayList<>();
         this.role = role;
+    }
+
+    public void setShowAllBondedDevices(boolean showAll) {
+        this.showAllBondedDevices = showAll;
     }
 
     @NonNull
@@ -1171,16 +1176,31 @@ public class LeAudioRecycleViewAdapter
         if (deviceStates != null) {
             for (LeAudioDeviceStateWrapper deviceState : deviceStates) {
                 boolean shouldAdd = false;
-                if (role == Role.CENTRAL) {
-                    if (deviceState.leAudioData != null
-                            || deviceState.volumeControlData != null
-                            || deviceState.bassData != null
-                            || deviceState.hapData != null) {
-                        shouldAdd = true;
-                    }
-                } else if (role == Role.PERIPHERAL) {
-                    if (deviceState.leAudioPeripheralData != null) {
-                        shouldAdd = true;
+                if (showAllBondedDevices) {
+                    shouldAdd = true;
+                } else {
+                    if (role == Role.CENTRAL) {
+                        if (deviceState.leAudioData != null
+                                || deviceState.volumeControlData != null
+                                || deviceState.bassData != null
+                                || deviceState.hapData != null) {
+                            shouldAdd = true;
+                        }
+                    } else if (role == Role.PERIPHERAL) {
+                        if (deviceState.leAudioPeripheralData != null) {
+                            final List<ParcelUuid> uuidList =
+                                    Arrays.asList(
+                                            deviceState.device.getUuids() != null
+                                                    ? deviceState.device.getUuids()
+                                                    : new ParcelUuid[0]);
+                            boolean hasLeAudioUuid =
+                                    uuidList.contains(
+                                            ParcelUuid.fromString(
+                                                    parent.getString(R.string.svc_uuid_le_audio)));
+                            if (!hasLeAudioUuid) {
+                                shouldAdd = true;
+                            }
+                        }
                     }
                 }
 

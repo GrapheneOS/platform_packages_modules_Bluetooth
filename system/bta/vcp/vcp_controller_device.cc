@@ -33,6 +33,7 @@
 #include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_gatt_queue.h"
 #include "bta/vcp/vcp_controller_devices.h"
+#include "btif/include/btif_storage.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_types.h"
@@ -458,7 +459,7 @@ void VolumeControllerDevice::EnqueueRemainingRequests(AppId /*app_id*/,
   log::debug("{}, number of variable-size attribute handles={}", address,
              handles_to_read_variable_length.size());
 
-  if (is_eatt_supported) {
+  if (is_eatt_supported && !btif_storage_is_gatt_multi_read_broken(address)) {
     const size_t payload_limit = this->mtu_ - 1;
 
     auto pair_it = handles_to_read.begin();
