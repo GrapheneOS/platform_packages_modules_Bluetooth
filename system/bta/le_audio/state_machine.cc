@@ -794,7 +794,7 @@ public:
 
   void ProcessGattNotifEvent(const uint8_t* value, uint16_t len, struct ase* ase,
                              LeAudioDevice* leAudioDevice, LeAudioDeviceGroup* group) override {
-    struct bluetooth::le_audio::client_parser::ascs::ase_rsp_hdr arh;
+    struct bluetooth::le_audio::client_parser::ascs::ase_rsp_hdr arh = {};
 
     ParseAseStatusHeader(arh, len, value);
 

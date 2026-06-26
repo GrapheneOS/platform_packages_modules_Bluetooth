@@ -420,7 +420,10 @@ public:
         const auto channel_allocation =
                 AdjustAllocationForOffloader(ase_cfg.codec.GetAudioChannelAllocation());
         bluetooth::le_audio::stream_map_info map_info(stream_handle, channel_allocation, false);
-
+        map_info.address = RawAddress::kEmpty;
+        map_info.address_type = 0;
+        map_info.target_latency = 0;
+        map_info.target_phy = 0;
         map_info.codec_config = ase_cfg.codec;
         config.stream_map.push_back(map_info);
         config.sampling_frequency_hz = ase_cfg.codec.GetSamplingFrequencyHz();
