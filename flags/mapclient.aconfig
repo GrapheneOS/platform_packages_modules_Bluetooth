@@ -22,16 +22,6 @@ flag {
     bug: "331478849"
 }
 
-flag {
-  name: "message_upgrade"
-  namespace: "bluetooth"
-  description: "Use new platform APIs for sending text messages via the default messaging app"
-  bug: "480317524"
-  metadata {
-      purpose: PURPOSE_BUGFIX
-  }
-}
-
 
 flag {
     name: "map_fix_memory_leak_in_content_observer"
