@@ -892,7 +892,7 @@ impl From<BluetoothProperty> for (Box<[u8]>, CxxBluetoothProperty) {
         let mut data: Box<[u8]> = dvec.into_boxed_slice();
         let prop = CxxBluetoothProperty {
             type_: prop.get_type() as u32,
-            len: prop.get_len() as i32,
+            len: prop.get_len(),
             val: prop.get_data_ptr(&mut data).cast_into::<std::os::raw::c_void>(),
         };
 
