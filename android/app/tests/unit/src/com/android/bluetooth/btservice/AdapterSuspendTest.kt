@@ -19,8 +19,10 @@ package com.android.bluetooth.btservice
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothDevice.TRANSPORT_BREDR
 import android.bluetooth.BluetoothDevice.TRANSPORT_LE
+import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothProfile
 import android.hardware.devicestate.DeviceStateManager
+import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -29,6 +31,7 @@ import com.android.bluetooth.btservice.AdapterSuspend.AWAKE
 import com.android.bluetooth.btservice.AdapterSuspend.DEEP_SLEEP
 import com.android.bluetooth.btservice.AdapterSuspend.SHALLOW_SLEEP
 import com.android.bluetooth.btservice.RemoteDevices.AclLinkSpec
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.gatt.AdvertiseManager
 import com.android.bluetooth.gatt.GattService
 import com.android.bluetooth.hid.HidHostService
@@ -281,5 +284,35 @@ class AdapterSuspendTest {
 
         adapterSuspend.handleResume()
         verify(hidHostService).onSuspendStateChange(AWAKE)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WAKELOCK_SCO_CONN_OPEN)
+    fun testHfpAudioStateChanged_triggersSuspendReschedule() {
+        // 1. Trigger HFP Audio Connected
+        adapterSuspend.hfpAudioStateChanged(
+            bluetoothDevice,
+            BluetoothHeadset.STATE_AUDIO_DISCONNECTED,
+            BluetoothHeadset.STATE_AUDIO_CONNECTED,
+        )
+        testLooper.dispatchAll()
+
+        // 2. Trigger Screen Off
+        adapterSuspend.onDisplayChanged(false)
+        testLooper.dispatchAll()
+
+        // Since it is busy (HFP active), it should NOT suspend.
+        verify(adapterService, never()).setSuspendState(true)
+
+        // 3. Trigger HFP Audio Disconnected
+        adapterSuspend.hfpAudioStateChanged(
+            bluetoothDevice,
+            BluetoothHeadset.STATE_AUDIO_CONNECTED,
+            BluetoothHeadset.STATE_AUDIO_DISCONNECTED,
+        )
+        testLooper.dispatchAll()
+
+        // Now it should suspend because screen is off and busy reason is cleared.
+        verify(adapterService).setSuspendState(true)
     }
 }

@@ -124,6 +124,14 @@ uint16_t LeAudioDeviceGroup::GetMaxPendingUpdatePacketSequenceNumber() const {
                            pending_update_packet_sequence_numbers_.end());
 }
 
+uint16_t LeAudioDeviceGroup::GetMinPendingUpdatePacketSequenceNumber() const {
+  if (pending_update_packet_sequence_numbers_.empty()) {
+    return kUpdatePacketSequenceNumberUninitialized;
+  }
+  return *std::min_element(pending_update_packet_sequence_numbers_.begin(),
+                           pending_update_packet_sequence_numbers_.end());
+}
+
 bool LeAudioDeviceGroup::IsEmpty(void) const { return leAudioDevices_.size() == 0; }
 
 bool LeAudioDeviceGroup::IsAnyDeviceConnected(void) const { return NumOfConnected() != 0; }

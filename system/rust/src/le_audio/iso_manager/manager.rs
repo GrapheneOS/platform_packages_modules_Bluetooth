@@ -1063,7 +1063,7 @@ impl IsoManagerImpl {
             big_params.packing,
             big_params.framing,
             big_params.encryption,
-            big_params.broadcast_code,
+            &big_params.broadcast_code,
         );
 
         let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
@@ -1129,7 +1129,7 @@ impl IsoManagerImpl {
             big_handle.into(),
             sync_params.sync_handle.into(),
             sync_params.encryption,
-            sync_params.broadcast_code,
+            &sync_params.broadcast_code,
             sync_params.mse,
             (sync_params.big_sync_timeout.as_millis() / (HCI_TIMEOUT_UNIT_MS as u128)) as u16,
             sync_params.bis_indices,

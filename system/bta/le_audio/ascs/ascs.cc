@@ -569,8 +569,7 @@ struct Ascs::service_impl {
                                                            entry.codec_id_.vendor_company_id_,
                                                    .vendor_codec_id =
                                                            entry.codec_id_.vendor_codec_id_},
-                                   .codec_spec_conf =
-                                           std::move(entry.codec_specific_configuration_)},
+                                   .codec_spec_conf = entry.codec_specific_configuration_},
                   };
                 });
       } break;
@@ -604,8 +603,7 @@ struct Ascs::service_impl {
                                                 ascs::AseEnableReq>(
                 request_packet, pending_request,
                 [](const ::bluetooth::ascs::AseControlPointAseMetadataEntry& entry) {
-                  return ascs::AseEnableReq{.ase_id = entry.ase_id_,
-                                            .metadata = std::move(entry.metadata_)};
+                  return ascs::AseEnableReq{.ase_id = entry.ase_id_, .metadata = entry.metadata_};
                 });
       } break;
 
@@ -616,7 +614,7 @@ struct Ascs::service_impl {
                 request_packet, pending_request,
                 [](const ::bluetooth::ascs::AseControlPointAseMetadataEntry& entry) {
                   return ascs::AseUpdateMetadataReq{.ase_id = entry.ase_id_,
-                                                    .metadata = std::move(entry.metadata_)};
+                                                    .metadata = entry.metadata_};
                 });
       } break;
 

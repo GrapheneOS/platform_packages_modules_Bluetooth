@@ -187,7 +187,7 @@ impl SourceAudioHalClientCallbacks for DataPathCallbacks {
         let _ = self.event_sender.send(DataPathEvent::Control(DataPathControl::SuspendRequest));
     }
 
-    fn on_metadata_update(&self, _dsa_mode: lea_types::DsaMode) {
+    fn on_metadata_update(&self, _dsa_mode: &lea_types::DsaMode) {
         info!("Source HAL metadata update received.");
     }
 }

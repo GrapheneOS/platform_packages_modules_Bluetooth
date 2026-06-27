@@ -151,7 +151,7 @@ uint16_t IsoManager::GetTxNextSeqNb(uint16_t conn_handle) {
 void IsoManager::CreateBig(IsoClientHandle client_handle, uint8_t big_handle,
                            struct big_create_params big_params) {
   if (pimpl_->IsRunning()) {
-    pimpl_->iso_impl_->create_big(client_handle, big_handle, std::move(big_params));
+    pimpl_->iso_impl_->create_big(client_handle, big_handle, big_params);
   }
 }
 

@@ -1810,10 +1810,6 @@ tBTM_STATUS btm_sec_service_access_request(const RawAddress& bd_addr, bool outgo
  *
  ******************************************************************************/
 void btm_sec_conn_req(const RawAddress& bda, const DEV_CLASS dc) {
-  // Host is not interested or approved connection. Save BDA and DC and pass request to L2CAP
-  BtmSecurity::Get().connecting_bda_ = bda;
-  BtmSecurity::Get().connecting_dc_ = dc;
-
   BtmDevice* p_device = btm_find_or_alloc_dev(bda);
   if (p_device == nullptr) {
     log::error("No memory to allocate new p_device");
@@ -1821,12 +1817,22 @@ void btm_sec_conn_req(const RawAddress& bda, const DEV_CLASS dc) {
   }
   p_device->sm4 |= BTM_SM4_CONN_PEND;
 
+  DEV_CLASS effective_dc = dc;
+  if ((dc == kDevClassEmpty || dc == kDevClassUnclassified) &&
+      p_device->dev_class != kDevClassEmpty && p_device->dev_class != kDevClassUnclassified) {
+    effective_dc = p_device->dev_class;
+  }
+
+  // Host is not interested or approved connection. Save BDA and DC and pass request to L2CAP
+  BtmSecurity::Get().connecting_bda_ = bda;
+  BtmSecurity::Get().connecting_dc_ = effective_dc;
+
   if (!com_android_bluetooth_flags_update_cod_on_incoming_connection()) {
     if (p_device->sec_rec.is_bonded() &&
         (p_device->dev_class == kDevClassEmpty || p_device->dev_class == kDevClassUnclassified)) {
-      log::debug("Updating CoD for bonded device {} to [0x{:x}, 0x{:x}, 0x{:x}]", bda, dc[0], dc[1],
-                 dc[2]);
-      p_device->dev_class = dc;
+      log::debug("Updating CoD for bonded device {} to [0x{:x}, 0x{:x}, 0x{:x}]", bda,
+                 effective_dc[0], effective_dc[1], effective_dc[2]);
+      p_device->dev_class = effective_dc;
       btif_update_remote_properties(bda, p_device->sec_bd_name, p_device->dev_class,
                                     p_device->device_type);
     }
@@ -1834,10 +1840,11 @@ void btm_sec_conn_req(const RawAddress& bda, const DEV_CLASS dc) {
   }
 
   // Update CoD if cached value does not match
-  if (dc != kDevClassEmpty && p_device->dev_class != kDevClassUnclassified &&
-      p_device->dev_class != dc) {
-    log::debug("Updating CoD for {} to [0x{:x}, 0x{:x}, 0x{:x}]", bda, dc[0], dc[1], dc[2]);
-    p_device->dev_class = dc;
+  if (effective_dc != kDevClassEmpty && effective_dc != kDevClassUnclassified &&
+      p_device->dev_class != effective_dc) {
+    log::debug("Updating CoD for {} to [0x{:x}, 0x{:x}, 0x{:x}]", bda,
+               effective_dc[0], effective_dc[1], effective_dc[2]);
+    p_device->dev_class = effective_dc;
     btif_update_remote_properties(bda, p_device->sec_bd_name, p_device->dev_class,
                                   p_device->device_type);
   }
@@ -2510,7 +2517,10 @@ void btm_io_capabilities_req(const RawAddress& bda) {
   BtmSecurity::Get().link_spec_.addrt.bda = evt_data.bd_addr;
   BtmSecurity::Get().link_spec_.transport = BT_TRANSPORT_BR_EDR;
 
-  if (evt_data.bd_addr == BtmSecurity::Get().connecting_bda_) {
+  if (evt_data.bd_addr == BtmSecurity::Get().connecting_bda_ &&
+      BtmSecurity::Get().connecting_dc_ != kDevClassEmpty &&
+      (BtmSecurity::Get().connecting_dc_ != kDevClassUnclassified ||
+       p_device->dev_class == kDevClassEmpty || p_device->dev_class == kDevClassUnclassified)) {
     p_device->dev_class = BtmSecurity::Get().connecting_dc_;
   }
 
@@ -2600,7 +2610,10 @@ void btm_io_capabilities_rsp(const tBTM_SP_IO_RSP evt_data) {
 
   /* We must have a device record here.
    * Use the connecting device's CoD for the connection */
-  if (evt_data.bd_addr == BtmSecurity::Get().connecting_bda_) {
+  if (evt_data.bd_addr == BtmSecurity::Get().connecting_bda_ &&
+      BtmSecurity::Get().connecting_dc_ != kDevClassEmpty &&
+      (BtmSecurity::Get().connecting_dc_ != kDevClassUnclassified ||
+       p_device->dev_class == kDevClassEmpty || p_device->dev_class == kDevClassUnclassified)) {
     p_device->dev_class = BtmSecurity::Get().connecting_dc_;
   }
 
@@ -4505,7 +4518,9 @@ void btm_sec_pin_code_request(const RawAddress& bda) {
 
   /* Use the connecting device's CoD for the connection */
   if ((bda == BtmSecurity::Get().connecting_bda_) &&
-      (BtmSecurity::Get().connecting_dc_ != kDevClassEmpty)) {
+      (BtmSecurity::Get().connecting_dc_ != kDevClassEmpty) &&
+      (BtmSecurity::Get().connecting_dc_ != kDevClassUnclassified ||
+       p_device->dev_class == kDevClassEmpty || p_device->dev_class == kDevClassUnclassified)) {
     log::info("CoD: previous value {}, replaced with {}", dev_class_text(p_device->dev_class),
               dev_class_text(BtmSecurity::Get().connecting_dc_));
     p_device->dev_class = BtmSecurity::Get().connecting_dc_;
@@ -5109,31 +5124,34 @@ static void btm_sec_remove_encrypt_request(const RawAddress& bd_addr, tBT_TRANSP
   std::erase_if(BtmSecurity::Get().enc_request_q_, predicate);
 }
 
-void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
-  BtmDevice* p_device = btm_get_dev(bd_addr);
-  bool encrypted = btm_is_encrypted(bd_addr, transport);
-  if (p_device == nullptr) {
-    log::warn("Device not found, device: {}, transport: {}", bd_addr, transport);
-    return;
-  }
-
-  // Find all the encryption requests for the given device and transport.
+// Extracts the encryption requests for the given device, transport from the encryption request
+// queue. This function also removes the encryption requests from the queue.
+// Note: bd_addr argument is used as a fallback for raw address lookup if the device record is
+// already missing
+static std::list<tBTM_SEC_REQ> btm_sec_pop_pending_enc_reqs(const BtmDevice* p_device,
+                                                            const RawAddress& bd_addr,
+                                                            tBT_TRANSPORT transport) {
   std::list<tBTM_SEC_REQ> pending_to_process;
-  for (const auto& req : BtmSecurity::Get().enc_request_q_) {
-    if (req.transport == transport &&
-        (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
-         req.bd_addr == p_device->ble.identity_address_with_type.bda)) {
-      pending_to_process.push_back(req);
+  auto& queue = BtmSecurity::Get().enc_request_q_;
+  for (auto it = queue.begin(); it != queue.end();) {
+    if ((transport == BT_TRANSPORT_AUTO || it->transport == transport) &&
+        ((p_device != nullptr && p_device->MatchesAddress(it->bd_addr)) ||
+         it->bd_addr == bd_addr)) {
+      pending_to_process.push_back(std::move(*it));
+      it = queue.erase(it);
+    } else {
+      ++it;
     }
   }
+  return pending_to_process;
+}
 
-  // Remove the encryption requests for the given device and transport from the
-  // queue.
-  std::erase_if(BtmSecurity::Get().enc_request_q_, [p_device, transport](const tBTM_SEC_REQ& req) {
-    return req.transport == transport &&
-           (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
-            req.bd_addr == p_device->ble.identity_address_with_type.bda);
-  });
+void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+  bool encrypted = (transport != BT_TRANSPORT_AUTO) && btm_is_encrypted(bd_addr, transport);
+
+  std::list<tBTM_SEC_REQ> pending_to_process =
+          btm_sec_pop_pending_enc_reqs(p_device, bd_addr, transport);
 
   // Process the removed encryption requests.
   for (const auto& req : pending_to_process) {
@@ -5160,31 +5178,14 @@ static void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT tra
   // encryption requests will be handled post successful pairing to avoid interfering with the
   // pairing process.
   if (com_android_bluetooth_flags_encrypt_post_pairing() && transport == BT_TRANSPORT_LE &&
-      ((btm_security.link_spec_.addrt.bda == p_device->bd_addr ||
-        btm_security.link_spec_.addrt.bda == p_device->ble.pseudo_addr ||
-        btm_security.link_spec_.addrt.bda == p_device->ble.identity_address_with_type.bda) &&
+      (p_device->MatchesAddress(btm_security.link_spec_.addrt.bda) &&
        btm_security.pairing_state_ != BTM_PAIR_STATE_IDLE)) {
     log::info("Skipping encryption request for LE transport while pairing");
     return;
   }
 
-  // Find all the encryption requests for the given device and transport.
-  std::list<tBTM_SEC_REQ> pending_to_process;
-  for (const auto& req : btm_security.enc_request_q_) {
-    if (req.transport == transport &&
-        (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
-         req.bd_addr == p_device->ble.identity_address_with_type.bda)) {
-      pending_to_process.push_back(req);
-    }
-  }
-
-  // Remove the encryption requests for the given device and transport from the
-  // queue.
-  std::erase_if(btm_security.enc_request_q_, [p_device, transport](const tBTM_SEC_REQ& req) {
-    return req.transport == transport &&
-           (req.bd_addr == p_device->bd_addr || req.bd_addr == p_device->ble.pseudo_addr ||
-            req.bd_addr == p_device->ble.identity_address_with_type.bda);
-  });
+  std::list<tBTM_SEC_REQ> pending_to_process =
+          btm_sec_pop_pending_enc_reqs(p_device, p_device->bd_addr, transport);
 
   // Process the removed encryption requests.
   for (const auto& req : pending_to_process) {

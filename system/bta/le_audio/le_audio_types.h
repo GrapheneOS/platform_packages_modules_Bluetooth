@@ -354,9 +354,12 @@ constexpr uint32_t kPresDelayNoPreference = 0x00000000;
 constexpr uint16_t kMaxTransportLatencyMin = 0x0005;
 constexpr uint16_t kMaxTransportLatencyMax = 0x0FA0;
 
+constexpr uint8_t kInvalidConfigId = 0xFF;
 constexpr uint8_t kInvalidTlGroupId = 0xFF;
 constexpr uint8_t kDefaultConfigId = 0;
+constexpr uint8_t kInvalidConfigGroupId = 0xFF;
 constexpr uint8_t kMaxTlGroupCount = 32;
+constexpr uint8_t kMaxConfigGroupId = 127;
 
 enum class CigState : uint8_t { NONE, CREATING, CREATED, REMOVING, RECOVERING, RECONFIGURING };
 
@@ -390,8 +393,12 @@ enum class ConfigIdState : uint8_t {
 
 struct ConfigIdEntry {
   ConfigIdEntry()
-      : config_id(std::nullopt), tl_group_id(kInvalidTlGroupId), state(ConfigIdState::UNKNOWN) {}
+      : config_id(std::nullopt),
+        config_group_id(kInvalidConfigGroupId),
+        tl_group_id(kInvalidTlGroupId),
+        state(ConfigIdState::UNKNOWN) {}
   std::optional<uint8_t> config_id;
+  uint8_t config_group_id;
   uint8_t tl_group_id;
   ConfigIdState state;
 };
@@ -1587,7 +1594,8 @@ struct stream_config {
   uint16_t octets_per_codec_frame;
   uint8_t codec_frames_blocks_per_sdu;
   uint16_t peer_delay_ms;
-  uint16_t update_packet_sequence_number;
+  uint16_t update_packet_sequence_number = kUpdatePacketSequenceNumberUninitialized;
+  bool is_abr = false;
 
   void clear() {
     stream_map.clear();
@@ -1597,7 +1605,8 @@ struct stream_config {
     octets_per_codec_frame = 0;
     codec_frames_blocks_per_sdu = 0;
     peer_delay_ms = 0;
-    update_packet_sequence_number = 0;
+    update_packet_sequence_number = kUpdatePacketSequenceNumberUninitialized;
+    is_abr = false;
   }
 };
 

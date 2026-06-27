@@ -75,6 +75,11 @@ class BtmDevice {
 public:
   RawAddress RemoteAddress() const { return bd_addr; }
 
+  bool MatchesAddress(const RawAddress& address) const {
+    return address == bd_addr || address == ble.pseudo_addr ||
+           address == ble.identity_address_with_type.bda;
+  }
+
   /* Data length extension */
   void set_suggested_tx_octect(uint16_t octets) { suggested_tx_octets = octets; }
 

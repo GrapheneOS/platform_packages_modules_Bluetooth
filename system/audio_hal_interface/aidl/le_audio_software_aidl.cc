@@ -29,6 +29,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "aidl/android/hardware/bluetooth/audio/ConfigurationFlags.h"
 #include "hal_version_manager.h"
 #include "le_audio_utils.h"
 
@@ -41,6 +42,7 @@ using ::aidl::android::hardware::bluetooth::audio::AudioConfiguration;
 using ::aidl::android::hardware::bluetooth::audio::AudioLocation;
 using ::aidl::android::hardware::bluetooth::audio::ChannelMode;
 using ::aidl::android::hardware::bluetooth::audio::CodecType;
+using ::aidl::android::hardware::bluetooth::audio::ConfigurationFlags;
 using ::aidl::android::hardware::bluetooth::audio::Lc3Configuration;
 using ::aidl::android::hardware::bluetooth::audio::LeAudioCodecConfiguration;
 using ::aidl::android::hardware::bluetooth::audio::LeAudioConfiguration;
@@ -64,12 +66,12 @@ static ChannelMode le_audio_channel_mode2audio_hal(uint8_t channels_count) {
 
 LeAudioTransport::LeAudioTransport(void (*flush)(void), StreamCallbacks stream_cb,
                                    PcmConfiguration pcm_config)
-    : flush_(std::move(flush)),
+    : flush_(flush),
       stream_cb_(std::move(stream_cb)),
       remote_delay_report_ms_(0),
       total_bytes_processed_(0),
       data_position_({}),
-      pcm_config_(std::move(pcm_config)),
+      pcm_config_(pcm_config),
       start_request_state_(BluetoothRequestState::IDLE),
       dsa_mode_(DsaMode::DISABLED),
       cached_source_metadata_({}) {}
@@ -279,7 +281,7 @@ void LeAudioTransport::LeAudioSetBroadcastConfig(
     broadcast_config_.streamMap.push_back({
             .streamHandle = handle,
             .audioChannelAllocation = static_cast<int32_t>(location),
-            .leAudioCodecConfig = std::move(lc3_config),
+            .leAudioCodecConfig = lc3_config,
     });
   }
 }
@@ -868,10 +870,25 @@ AudioConfiguration stream_config_to_hal_audio_config(
             .isStreamActive = info.is_stream_active,
     };
 
+    if (offload_config.update_packet_sequence_number !=
+        ::bluetooth::le_audio::kUpdatePacketSequenceNumberUninitialized) {
+      if (!map_entry.flags.has_value()) {
+        map_entry.flags = ConfigurationFlags{.bitmask = 0};
+      }
+      map_entry.flags->bitmask |= ConfigurationFlags::ISO_PARAMETER_UPDATE;
+      if (offload_config.is_abr) {
+        map_entry.flags->bitmask |= ConfigurationFlags::ADAPTER_BIT_RATE;
+      }
+    }
+
     // Add the additional codec extensibility data fields
     if (IsUsingCodecExtensibility()) {
+      auto modified_codec_config = info.codec_config;
+      modified_codec_config.params.Add(
+              ::bluetooth::le_audio::codec_spec_conf::kLeAudioLtvTypeOctetsPerCodecFrame,
+              offload_config.octets_per_codec_frame);
       map_entry.aseConfiguration = GetAidlLeAudioAseConfigurationFromStackFormat(
-              info.codec_config, info.target_latency, info.target_phy, info.metadata);
+              modified_codec_config, info.target_latency, info.target_phy, info.metadata);
       map_entry.bluetoothDeviceAddress = aidl_device_address;
     }
 

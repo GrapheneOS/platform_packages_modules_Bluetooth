@@ -79,19 +79,22 @@ static tAVRC_STS avrc_ctrl_pars_vendor_cmd(tAVRC_MSG_VENDOR* p_msg, tAVRC_COMMAN
       }
       break;
     }
-    case AVRC_PDU_REGISTER_NOTIFICATION: /* 0x31 */
+    case AVRC_PDU_REGISTER_NOTIFICATION: { /* 0x31 */
       if (len < 5) {
         return AVRC_STS_INTERNAL_ERR;
       }
 
-      BE_STREAM_TO_UINT8(p_result->reg_notif.event_id, p);
+      uint8_t raw_evt;
+      BE_STREAM_TO_UINT8(raw_evt, p);
       BE_STREAM_TO_UINT32(p_result->reg_notif.param, p);
 
-      if (p_result->reg_notif.event_id == 0 ||
-          p_result->reg_notif.event_id > AVRC_NUM_NOTIF_EVENTS) {
+      tAVRC_EVT evt_id = static_cast<tAVRC_EVT>(raw_evt);
+      if (!avrc_is_valid_evt(evt_id)) {
         status = AVRC_STS_BAD_PARAM;
       }
+      p_result->reg_notif.event_id = evt_id;
       break;
+    }
     default:
       status = AVRC_STS_BAD_CMD;
       break;
@@ -335,11 +338,14 @@ static tAVRC_STS avrc_pars_vendor_cmd(tAVRC_MSG_VENDOR* p_msg, tAVRC_COMMAND* p_
       if (len != 5) {
         return AVRC_STS_INTERNAL_ERR;
       } else {
-        BE_STREAM_TO_UINT8(p_result->reg_notif.event_id, p);
-        if (!AVRC_IS_VALID_EVENT_ID(p_result->reg_notif.event_id)) {
-          log::error("Invalid event id: {}", p_result->reg_notif.event_id);
+        uint8_t raw_evt;
+        BE_STREAM_TO_UINT8(raw_evt, p);
+        tAVRC_EVT evt_id = static_cast<tAVRC_EVT>(raw_evt);
+        if (!avrc_is_valid_evt(evt_id)) {
+          log::error("Invalid event id: {}", evt_id);
           return AVRC_STS_BAD_PARAM;
         }
+        p_result->reg_notif.event_id = evt_id;
 
         BE_STREAM_TO_UINT32(p_result->reg_notif.param, p);
       }
@@ -450,8 +456,7 @@ tAVRC_STS AVRC_Ctrl_ParsCommand(tAVRC_MSG* p_msg, tAVRC_COMMAND* p_result) {
 static tAVRC_STS avrc_pars_browsing_cmd(tAVRC_MSG_BROWSE* p_msg, tAVRC_COMMAND* p_result,
                                         uint8_t* p_buf, uint16_t buf_len) {
   tAVRC_STS status = AVRC_STS_NO_ERROR;
-  RETURN_STATUS_IF_FALSE(AVRC_STS_BAD_CMD, (p_msg->p_browse_data != nullptr),
-                         "NULL p_browse_data");
+  RETURN_STATUS_IF_FALSE(AVRC_STS_BAD_CMD, (p_msg->p_browse_data != nullptr), "NULL p_browse_data");
   uint8_t* p = p_msg->p_browse_data;
   int count;
 

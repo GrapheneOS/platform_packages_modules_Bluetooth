@@ -99,13 +99,13 @@ public:
   void CreateBig(uint8_t big_handle, uint8_t advertising_handle, uint8_t num_bis,
                  uint32_t sdu_interval, uint16_t max_sdu_size, uint16_t max_transport_latency,
                  uint8_t rtn, uint8_t phy, bool packing, bool framing, bool encryption,
-                 std::array<uint8_t, 16> broadcast_code);
+                 const std::array<uint8_t, 16>& broadcast_code);
 
   void TerminateBig(uint8_t big_handle, uint8_t reason);
 
   void BigCreateSync(uint8_t big_handle, uint16_t sync_handle, bool encryption,
-                     std::array<uint8_t, 16> broadcast_code, uint8_t mse, uint16_t big_sync_timeout,
-                     rust::Vec<uint8_t> bis_indices);
+                     const std::array<uint8_t, 16>& broadcast_code, uint8_t mse,
+                     uint16_t big_sync_timeout, rust::Vec<uint8_t> bis_indices);
 
   void BigTerminateSync(uint8_t big_handle);
 

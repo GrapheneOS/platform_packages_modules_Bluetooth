@@ -31,7 +31,7 @@ pub mod inner_ffi {
         type CodecInterfaceShim;
 
         #[cxx_name = "GetCodecInterfaceShim"]
-        fn get_codec_interface_shim(codec_id: LeAudioCodecId) -> UniquePtr<CodecInterfaceShim>;
+        fn get_codec_interface_shim(codec_id: &LeAudioCodecId) -> UniquePtr<CodecInterfaceShim>;
 
         #[allow(clippy::too_many_arguments)]
         #[cxx_name = "InitDecoder"]

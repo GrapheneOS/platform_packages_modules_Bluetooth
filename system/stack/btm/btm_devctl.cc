@@ -98,7 +98,7 @@ void BTM_db_reset(void) {
     auto packet_ptr = std::make_shared<std::vector<uint8_t>>(std::move(packet));
     auto packet_view =
             bluetooth::hci::PacketView<bluetooth::hci::kLittleEndian>(std::move(packet_ptr));
-    auto event_view = bluetooth::hci::EventView::Create(std::move(packet_view));
+    auto event_view = bluetooth::hci::EventView::Create(packet_view);
     auto view = bluetooth::hci::CommandCompleteView::Create(std::move(event_view));
     (*btm_cb.devcb.p_rln_cmpl_cb)(std::move(view));
     btm_cb.devcb.p_rln_cmpl_cb = NULL;

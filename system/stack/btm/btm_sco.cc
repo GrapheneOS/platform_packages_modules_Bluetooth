@@ -526,7 +526,7 @@ void btm_send_sco_packet(std::vector<uint8_t> data) {
                    HCI_HANDLE_MAX, handle);
 
   auto sco_packet = bluetooth::hci::ScoBuilder::Create(
-          handle, bluetooth::hci::PacketStatusFlag::CORRECTLY_RECEIVED, std::move(data));
+          handle, bluetooth::hci::PacketStatusFlag::CORRECTLY_RECEIVED, data);
 
   cpp::pending_sco_data->Enqueue(std::move(sco_packet), bluetooth::shim::GetGdShimHandler());
 }

@@ -333,7 +333,8 @@ public:
           const types::BidirectionalPair<stream_parameters>& stream_params,
           std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
           uint8_t remote_directions_to_update, bool force_update,
-          uint16_t update_packet_sequence_number) {
+          uint16_t update_packet_sequence_number,
+          std::optional<types::BidirectionalPair<uint16_t>> updated_sdu = std::nullopt) {
     if (GetCodecLocation() != bluetooth::le_audio::types::CodecLocation::ADSP) {
       return;
     }
@@ -357,6 +358,13 @@ public:
       }
 
       auto unicast_cfg = stream_params.get(direction).stream_config;
+      // TODO(b/528405090): Review updated_sdu naming and blocks_per_sdu handling consistency.
+      if (updated_sdu.has_value()) {
+        unicast_cfg.octets_per_codec_frame =
+                updated_sdu->get(direction) /
+                std::max<uint8_t>(1, unicast_cfg.codec_frames_blocks_per_sdu);
+        unicast_cfg.is_abr = true;
+      }
       unicast_cfg.stream_map =
               (stream_map.is_initial || LeAudioHalVerifier::SupportsStreamActiveApi())
                       ? stream_map.streams_map_target
@@ -1616,11 +1624,12 @@ void CodecManager::UpdateActiveAudioConfig(
         const types::BidirectionalPair<stream_parameters>& stream_params,
         std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
         uint8_t remote_directions_to_update, bool force_update,
-        uint16_t update_packet_sequence_number) {
+        uint16_t update_packet_sequence_number,
+        std::optional<types::BidirectionalPair<uint16_t>> updated_sdu) {
   if (pimpl_->IsRunning()) {
-    pimpl_->codec_manager_impl_->UpdateActiveAudioConfig(stream_params, update_receiver,
-                                                         remote_directions_to_update, force_update,
-                                                         update_packet_sequence_number);
+    pimpl_->codec_manager_impl_->UpdateActiveAudioConfig(
+            stream_params, update_receiver, remote_directions_to_update, force_update,
+            update_packet_sequence_number, updated_sdu);
   }
 }
 

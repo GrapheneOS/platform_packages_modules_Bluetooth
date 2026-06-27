@@ -276,8 +276,8 @@ void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_pro
   // Synchronize with the controller before continuing.
   // In test this can be imeediate, so keep it at end of this function.
   bta_dm_le_rand(get_main_thread()->BindOnce(
-          [](const std::string local_name, std::promise<void> enable_promise, uint64_t /*value*/) {
-            BTIF_dm_enable(std::move(local_name));
+          [](std::string local_name, std::promise<void> enable_promise, uint64_t /*value*/) {
+            BTIF_dm_enable(local_name);
             enable_promise.set_value();
           },
           std::move(local_name), std::move(enable_promise)));

@@ -43,7 +43,11 @@ static size_t calculate_database_info_size(
         len += 4 + gatt_build_uuid_to_stream_len(attr_it->p_value->uuid);
       } else if (attr_it->uuid == Uuid::From16Bit(GATT_UUID_INCLUDE_SERVICE)) {
         // Included service declaration (Handle + Type + Value)
-        len += 8 + gatt_build_uuid_to_stream_len(attr_it->p_value->incl_handle.service_type);
+        len += 8;
+        if (attr_it->p_value->incl_handle.service_type.GetShortestRepresentationSize() ==
+            Uuid::kNumBytes16) {
+          len += Uuid::kNumBytes16;
+        }
       } else if (attr_it->uuid == Uuid::From16Bit(GATT_UUID_CHAR_DECLARE)) {
         // Characteristic declaration (Handle + Type + Value)
         len += 7 + gatt_build_uuid_to_stream_len((++attr_it)->uuid);
@@ -89,7 +93,10 @@ static void fill_database_info(std::shared_ptr<std::list<tGATT_SRV_LIST_ELEM>> l
         UINT16_TO_STREAM(p_data, attr_it->p_value->incl_handle.s_handle);
         UINT16_TO_STREAM(p_data, attr_it->p_value->incl_handle.e_handle);
 
-        gatt_build_uuid_to_stream(&p_data, attr_it->p_value->incl_handle.service_type);
+        if (attr_it->p_value->incl_handle.service_type.GetShortestRepresentationSize() ==
+            Uuid::kNumBytes16) {
+          gatt_build_uuid_to_stream(&p_data, attr_it->p_value->incl_handle.service_type);
+        }
       } else if (attr_it->uuid == Uuid::From16Bit(GATT_UUID_CHAR_DECLARE)) {
         // Characteristic declaration
         UINT16_TO_STREAM(p_data, attr_it->handle);

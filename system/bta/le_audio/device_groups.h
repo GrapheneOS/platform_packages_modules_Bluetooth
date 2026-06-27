@@ -346,6 +346,7 @@ public:
       configuration_context_type_ = context_type;
       current_active_sdu_ = {0, 0};
       pending_update_config_id_ = std::nullopt;
+      last_active_sdu_ = {0, 0};
     }
   }
 
@@ -524,10 +525,25 @@ public:
     pending_update_packet_sequence_numbers_.push_back(update_packet_sequence_number);
   }
   uint16_t GetMaxPendingUpdatePacketSequenceNumber() const;
+  uint16_t GetMinPendingUpdatePacketSequenceNumber() const;
   void ClearPendingUpdatePacketSequenceNumbers() {
     pending_update_packet_sequence_numbers_.clear();
   }
+  bool IsAbrPending() const { return !pending_update_packet_sequence_numbers_.empty(); }
+  void SetCurrentActiveSdu(const types::BidirectionalPair<uint16_t>& sdu) {
+    current_active_sdu_ = sdu;
+  }
   types::BidirectionalPair<uint16_t> GetCurrentActiveSdu() const { return current_active_sdu_; }
+  void SetLastActiveSdu(const types::BidirectionalPair<uint16_t>& sdu) { last_active_sdu_ = sdu; }
+  types::BidirectionalPair<uint16_t> GetLastActiveSdu() const { return last_active_sdu_; }
+  types::BidirectionalPair<uint16_t> GetCurrentActiveSduOrDefault(
+          const types::AudioSetConfiguration* audio_set_conf) const {
+    auto current_sdu = GetCurrentActiveSdu();
+    if (current_sdu.sink == 0 && current_sdu.source == 0) {
+      current_sdu = audio_set_conf->getDefaultSdu();
+    }
+    return current_sdu;
+  }
 
 private:
   bool is_enabled_;
@@ -578,6 +594,7 @@ private:
   bool active_confirmed_;
   std::shared_ptr<const types::AudioSetConfiguration> last_active_configuration_;
   types::BidirectionalPair<uint16_t> current_active_sdu_ = {0, 0};
+  types::BidirectionalPair<uint16_t> last_active_sdu_ = {0, 0};
 };
 
 /* LeAudioDeviceGroup class represents a wraper helper over all device groups in

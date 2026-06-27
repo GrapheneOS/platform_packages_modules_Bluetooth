@@ -428,7 +428,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 );
                 self.shim.lock().unwrap().pin_mut().create_sync(
                     advertiser.advertising_sid.into(),
-                    advertiser.advertiser_addr,
+                    &advertiser.advertiser_addr,
                     advertiser.advertiser_addr_type.into(),
                     params.skip,
                     (params.sync_timeout.as_millis() / (HCI_TIMEOUT_UNIT_MS as u128)) as u16,
@@ -496,7 +496,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
         info!("create_sync_cancel: advertiser: {:?}", advertiser);
         self.shim.lock().unwrap().pin_mut().create_sync_cancel(
             advertiser.advertising_sid.into(),
-            advertiser.advertiser_addr,
+            &advertiser.advertiser_addr,
             advertiser.advertiser_addr_type.into(),
         );
         Ok(())
@@ -522,7 +522,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 Entry::Vacant(entry) => {
                     entry.insert(sender);
                     self.shim.lock().unwrap().pin_mut().sync_transfer(
-                        address,
+                        &address,
                         service_data,
                         sync_handle.into(),
                         pa_source as i32,
@@ -581,7 +581,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 Entry::Vacant(entry) => {
                     entry.insert(sender);
                     self.shim.lock().unwrap().pin_mut().set_info_transfer(
-                        address,
+                        &address,
                         service_data,
                         advertising_handle,
                         pa_source as i32,
@@ -882,7 +882,7 @@ mod test {
             TEST_SYNC_HANDLE_1.into(),
             TEST_ADVERTISING_SID.into(),
             AddressType::PublicDeviceAddress.into(),
-            Address::default(),
+            &Address::default(),
             1,
             100,
         );
@@ -1142,7 +1142,7 @@ mod test {
             manager.sync_registry.clone(),
             Arc::downgrade(&manager),
         );
-        callbacks.on_periodic_advertising_sync_transferred(1, 0, address);
+        callbacks.on_periodic_advertising_sync_transferred(1, 0, &address);
 
         let result = lease_handle.await.expect("Join failed");
         expect_that!(result, ok(anything()));
@@ -1272,7 +1272,7 @@ mod test {
             TEST_SYNC_HANDLE_1.into(),
             TEST_ADVERTISING_SID.into(),
             AddressType::PublicDeviceAddress.into(),
-            address,
+            &address,
             1,
             100,
         );
@@ -1332,7 +1332,7 @@ mod test {
             TEST_SYNC_HANDLE_1.into(),
             TEST_ADVERTISING_SID.into(),
             AddressType::PublicDeviceAddress.into(),
-            address,
+            &address,
             1,
             100,
         );
@@ -1409,7 +1409,7 @@ mod test {
             0xffff, // Invalid sync handle
             TEST_ADVERTISING_SID.into(),
             AddressType::PublicDeviceAddress.into(),
-            Address::default(),
+            &Address::default(),
             1,
             100,
         );
@@ -1497,7 +1497,7 @@ mod test {
             TEST_SYNC_HANDLE_1.into(),
             params1.advertiser.advertising_sid.into(),
             AddressType::PublicDeviceAddress.into(),
-            params1.advertiser.advertiser_addr,
+            &params1.advertiser.advertiser_addr,
             1,
             100,
         );
@@ -1508,7 +1508,7 @@ mod test {
             TEST_SYNC_HANDLE_2.into(),
             params2.advertiser.advertising_sid.into(),
             AddressType::PublicDeviceAddress.into(),
-            params2.advertiser.advertiser_addr,
+            &params2.advertiser.advertiser_addr,
             1,
             100,
         );
@@ -1553,7 +1553,7 @@ mod test {
             TEST_SYNC_HANDLE_1.into(),
             TEST_ADVERTISING_SID.into(),
             AddressType::PublicDeviceAddress.into(),
-            address,
+            &address,
             1,
             100,
         );

@@ -661,10 +661,11 @@ class MapClientContent {
             return 0;
         }
 
-        cursor.moveToFirst();
-        int count = cursor.getInt(0);
+        int count = 0;
+        if (cursor.moveToFirst()) {
+            count = cursor.getInt(0);
+        }
         cursor.close();
-
         return count;
     }
 

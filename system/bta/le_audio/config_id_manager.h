@@ -49,12 +49,14 @@ public:
   void InitDefaultConfigEntry(const LeAudioDeviceGroup* group);
   std::optional<types::ConfigIdEntry> AcquireConfigEntry(const LeAudioDeviceGroup* group);
   std::optional<types::ConfigIdEntry> AcquireAbrConfigEntry(
-          const LeAudioDeviceGroup* group, types::BidirectionalPair<uint16_t> abr_max_sdu);
+          const LeAudioDeviceGroup* group, types::BidirectionalPair<uint16_t> updated_sdu);
   void ResetConfigId();
   bool IsConfigIdCreated(const ConfigKey& key) const;
   void SetCisConfigIdState(const LeAudioDeviceGroup* group, uint8_t config_id,
                            types::ConfigIdState state, uint16_t connection_handle);
   types::ConfigIdState GetConfigIdState(uint8_t config_id) const;
+  bool IsValidAbrUpdate(LeAudioDeviceGroup* group, uint8_t config_id,
+                        types::BidirectionalPair<uint16_t> event_sdu) const;
   bool IsActiveConfigReady(LeAudioDeviceGroup* group);
 
 private:

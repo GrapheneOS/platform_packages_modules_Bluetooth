@@ -138,6 +138,7 @@ mod inner {
 
     #[namespace = "bluetooth::gatt"]
     extern "Rust" {
+        include!("src/gatt/ffi.rs.h");
         include!("stack/arbiter/acl_arbiter.h");
 
         type PrivateGattServerManager;

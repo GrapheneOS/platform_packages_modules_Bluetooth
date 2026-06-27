@@ -655,20 +655,6 @@ tAVRC_STS AVRC_ParsCommand(tAVRC_MSG* p_msg, tAVRC_COMMAND* p_result, uint8_t* p
 
 /*******************************************************************************
  *
- * Function         AVRC_ParsResponse
- *
- * Description      This function is used to parse the received response.
- *
- * Returns          AVRC_STS_NO_ERROR, if the message in p_data is parsed
- *                      successfully.
- *                  Otherwise, the error code defined by AVRCP 1.4
- *
- ******************************************************************************/
-tAVRC_STS AVRC_ParsResponse(tAVRC_MSG* p_msg, tAVRC_RESPONSE* p_result, uint8_t* p_buf,
-                            uint16_t buf_len);
-
-/*******************************************************************************
- *
  * Function         AVRC_Ctrl_ParsResponse
  *
  * Description      This function is a parse response for AVRCP Controller.

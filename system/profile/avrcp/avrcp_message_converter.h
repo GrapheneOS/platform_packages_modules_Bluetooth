@@ -57,11 +57,12 @@ public:
     return ss.str();
   }
 
+  virtual bool IsValid() const override { return true; }
+
+private:
   virtual std::pair<size_t, size_t> GetPayloadIndecies() const override {
     return std::pair<size_t, size_t>(packet_start_index_, packet_end_index_);
   }
-
-  virtual bool IsValid() const override { return true; }
 };
 
 // TODO (apanicke): When deleting the old AVRCP Stack, remove this class and

@@ -4037,29 +4037,24 @@ public final class BluetoothAdapter {
             }
             socket.setServiceName(settings.getRfcommServiceName());
         } else if (type == BluetoothSocket.TYPE_LE) {
-            int psm = SOCKET_CHANNEL_AUTO_STATIC_NO_SDP;
             if (settings.getDataPath() == BluetoothSocketSettings.DATA_PATH_NO_OFFLOAD) {
-                psm = settings.getL2capPsm();
                 socket =
                         new BluetoothServerSocket(
                                 this,
                                 settings.getSocketType(),
                                 settings.isAuthenticationRequired(),
                                 settings.isEncryptionRequired(),
-                                psm,
+                                settings.getL2capPsm(),
                                 false,
                                 false);
             } else {
-                if (Flags.fixedPsmForOffloadSocket()) {
-                    psm = settings.getL2capPsm();
-                }
                 socket =
                         new BluetoothServerSocket(
                                 this,
                                 settings.getSocketType(),
                                 settings.isAuthenticationRequired(),
                                 settings.isEncryptionRequired(),
-                                psm,
+                                settings.getL2capPsm(),
                                 null,
                                 false,
                                 false,

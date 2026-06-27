@@ -41,15 +41,7 @@ flag {
     }
 }
 
-flag {
-    name: "fixed_psm_for_offload_socket"
-    namespace: "bluetooth"
-    description: "Support LE CoC with fixed PSM for offload sockets"
-    bug: "478274484"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
+
 
 flag {
     name: "donot_release_wakelock_if_tx_queue_is_not_empty"

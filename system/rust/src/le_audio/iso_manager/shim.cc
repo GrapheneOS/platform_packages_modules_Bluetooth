@@ -151,7 +151,7 @@ void IsoManagerShim::CreateBig(uint8_t big_handle, uint8_t advertising_handle, u
                                uint32_t sdu_interval, uint16_t max_sdu_size,
                                uint16_t max_transport_latency, uint8_t rtn, uint8_t phy,
                                bool packing, bool framing, bool encryption,
-                               std::array<uint8_t, 16> broadcast_code) {
+                               const std::array<uint8_t, 16>& broadcast_code) {
   big_create_params cpp_params{
           .adv_handle = advertising_handle,
           .num_bis = num_bis,
@@ -173,7 +173,7 @@ void IsoManagerShim::TerminateBig(uint8_t big_handle, uint8_t reason) {
 }
 
 void IsoManagerShim::BigCreateSync(uint8_t big_handle, uint16_t sync_handle, bool encryption,
-                                   std::array<uint8_t, 16> broadcast_code, uint8_t mse,
+                                   const std::array<uint8_t, 16>& broadcast_code, uint8_t mse,
                                    uint16_t big_sync_timeout, rust::Vec<uint8_t> bis_indices) {
   big_create_sync_params cpp_params{
           .big_handle = big_handle,

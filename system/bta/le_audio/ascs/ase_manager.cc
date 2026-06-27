@@ -423,7 +423,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
                             "SetupIsoDataPath {}, conn_hdl: {}, peer: {}",
                             sm->IsSinkAse() ? "Sink" : "Source", cis_conn_hdl, sm->GetPeer());
 
-    auto const data_path_params =
+    auto data_path_params =
             GetIsoDataPathParams(sm->data_path_configuration.value(), sm->IsSinkAse());
 
     log::info("configure_data_path for {}", sm->IsSinkAse() ? "Decode" : "Encode");
@@ -431,7 +431,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
                                       : hci_data_direction_t::HOST_TO_CONTROLLER,
                       sm->data_path_configuration->dataPathId,
                       sm->data_path_configuration->dataPathConfig);
-    iso_app_->SetupIsoDataPath(cis_conn_hdl, std::move(data_path_params));
+    iso_app_->SetupIsoDataPath(cis_conn_hdl, data_path_params);
 
     if (sm->IsSinkAse()) {
       app_callbacks_->OnDecodingIsoChannelParametersUpdated(

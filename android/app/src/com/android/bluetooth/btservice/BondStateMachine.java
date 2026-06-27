@@ -91,6 +91,7 @@ public final class BondStateMachine extends StateMachine {
     static final String KEY_PAIRING_CONTEXT = "pairing_context";
     static final String KEY_PAIRING_INITIATOR = "pairing_initiator";
     static final String KEY_HCI_REASON = "hci_reason";
+    static final String KEY_CLASS_OF_DEVICE = "class_of_device";
 
     // Bond retry values
     private static final int BOND_MAX_RETRIES = 30;
@@ -344,7 +345,11 @@ public final class BondStateMachine extends StateMachine {
                         break;
                     }
                     int btDeviceClass =
-                            new BluetoothClass(mRemoteDevices.getBluetoothClass(dev))
+                            new BluetoothClass(
+                                            msg.getData()
+                                                    .getInt(
+                                                            KEY_CLASS_OF_DEVICE,
+                                                            mRemoteDevices.getBluetoothClass(dev)))
                                     .getDeviceClass();
                     if (btDeviceClass == BluetoothClass.Device.PERIPHERAL_KEYBOARD
                             || btDeviceClass
@@ -1128,6 +1133,7 @@ public final class BondStateMachine extends StateMachine {
                         ? BluetoothDevice.PAIRING_CONTEXT_REPAIRING
                         : BluetoothDevice.PAIRING_CONTEXT_USER_APPROVAL_REQUESTED);
         bundle.putInt(KEY_PAIRING_ALGORITHM, pairingAlgorithm);
+        bundle.putInt(KEY_CLASS_OF_DEVICE, deviceClass);
         msg.setData(bundle);
         msg.arg2 = min16Digits ? 1 : 0; // Use arg2 to pass the min16Digit boolean
 

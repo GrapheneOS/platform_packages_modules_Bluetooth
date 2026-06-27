@@ -2466,6 +2466,12 @@ public class AdapterService extends Service {
                                 profile, device, prevState, state));
     }
 
+    /** Forward SCO audio state changes. */
+    public void onScoAudioStateChanged(BluetoothDevice device, int prevState, int state) {
+        mAdapterSuspend.ifPresent(
+                adapterSuspend -> adapterSuspend.hfpAudioStateChanged(device, prevState, state));
+    }
+
     /**
      * Gets the preferred audio profiles for the device. See {@link
      * BluetoothAdapter#getPreferredAudioProfiles(BluetoothDevice)} for more details.

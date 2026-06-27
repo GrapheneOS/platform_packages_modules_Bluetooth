@@ -99,7 +99,7 @@ static BtStatus get_player_app_setting_attr_text_cmd(uint8_t* attrs, uint8_t num
                                                      btif_rc_device_cb_t* p_dev);
 static BtStatus get_player_app_setting_value_text_cmd(uint8_t* vals, uint8_t num_vals,
                                                       btif_rc_device_cb_t* p_dev);
-static BtStatus register_notification_cmd(uint8_t event_id, uint32_t event_value,
+static BtStatus register_notification_cmd(tAVRC_EVT event_id, uint32_t event_value,
                                           btif_rc_device_cb_t* p_dev);
 static BtStatus get_metadata_attribute_cmd(uint8_t num_attribute, const uint32_t* p_attr_ids,
                                            btif_rc_device_cb_t* p_dev);
@@ -884,10 +884,10 @@ static void rc_ctrl_procedure_complete(btif_rc_device_cb_t* p_dev) {
  *
  **************************************************************************/
 static bool iterate_supported_event_list_for_interim_rsp(void* data, void* cb_data) {
-  uint8_t* p_event_id;
+  const tAVRC_EVT* p_event_id;
   btif_rc_supported_event_t* p_event = (btif_rc_supported_event_t*)data;
 
-  p_event_id = (uint8_t*)cb_data;
+  p_event_id = (const tAVRC_EVT*)cb_data;
 
   if (p_event->event_id == *p_event_id) {
     p_event->status = eINTERIM;
@@ -906,7 +906,7 @@ static bool iterate_supported_event_list_for_interim_rsp(void* data, void* cb_da
  * Returns          None
  *
  **************************************************************************/
-static void rc_notification_interim_timeout(btif_rc_device_cb_t* p_dev, uint8_t event_id) {
+static void rc_notification_interim_timeout(btif_rc_device_cb_t* p_dev, tAVRC_EVT event_id) {
   /* Device disconnections clear the event list but can't free the timer */
   if (p_dev == nullptr || p_dev->rc_supported_event_list == nullptr) {
     log::warn("timeout for null device or event list");
@@ -1184,7 +1184,7 @@ static void handle_notification_response(tBTA_AV_META_MSG* pmeta_msg, tAVRC_REG_
     btif_rc_supported_event_t* p_event;
     list_node_t* node;
 
-    log::verbose("Interim response: 0x{:2X}", p_rsp->event_id);
+    log::verbose("Interim response: {}", p_rsp->event_id);
     switch (p_rsp->event_id) {
       case AVRC_EVT_PLAY_STATUS_CHANGE:
         get_play_status_cmd(p_dev);
@@ -1233,7 +1233,7 @@ static void handle_notification_response(tBTA_AV_META_MSG* pmeta_msg, tAVRC_REG_
       case AVRC_EVT_BATTERY_STATUS_CHANGE:
       case AVRC_EVT_SYSTEM_STATUS_CHANGE:
       default:
-        log::error("Unhandled interim response: 0x{:2X}", p_rsp->event_id);
+        log::error("Unhandled interim response: {}", p_rsp->event_id);
         return;
     }
 
@@ -1268,7 +1268,7 @@ static void handle_notification_response(tBTA_AV_META_MSG* pmeta_msg, tAVRC_REG_
     btif_rc_supported_event_t* p_event;
     list_node_t* node;
 
-    log::verbose("Notification completed: 0x{:2X}", p_rsp->event_id);
+    log::verbose("Notification completed: {}", p_rsp->event_id);
 
     node = list_begin(p_dev->rc_supported_event_list);
 
@@ -1336,7 +1336,7 @@ static void handle_notification_response(tBTA_AV_META_MSG* pmeta_msg, tAVRC_REG_
       case AVRC_EVT_BATTERY_STATUS_CHANGE:
       case AVRC_EVT_SYSTEM_STATUS_CHANGE:
       default:
-        log::error("Unhandled completion response: 0x{:2X}", p_rsp->event_id);
+        log::error("Unhandled completion response: {}", p_rsp->event_id);
         return;
     }
   }
@@ -2910,7 +2910,7 @@ static BtStatus get_player_app_setting_value_text_cmd(uint8_t* vals, uint8_t num
  * Returns          void
  *
  **************************************************************************/
-static BtStatus register_notification_cmd(uint8_t event_id, uint32_t event_value,
+static BtStatus register_notification_cmd(tAVRC_EVT event_id, uint32_t event_value,
                                           btif_rc_device_cb_t* p_dev) {
   log::verbose("event_id: {} event_value {}", event_id, event_value);
   CHECK_RC_CONNECTED(p_dev);

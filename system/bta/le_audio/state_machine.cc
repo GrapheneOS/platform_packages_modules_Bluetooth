@@ -1569,6 +1569,12 @@ public:
         break;
       }
       case CisUpdateState::CIS_CONFIG_INITIATED: {
+        bool is_abr = false;
+        if (!pending_update_config_id.has_value() ||
+            pending_update_config_id.value() != event->config_id) {
+          is_abr = true;
+        }
+
         config_id_manager->SetCisConfigIdState(group, event->config_id,
                                                ConfigIdState::PENDING_UPDATE, event->cis_conn_hdl);
         group->AddPendingUpdatePacketSequenceNumber(event->update_packet_sequence_number);
@@ -1577,10 +1583,44 @@ public:
           log::info("waiting for more cis update events");
           return;
         }
-        uint16_t max_update_packet_sequence_number =
-                group->GetMaxPendingUpdatePacketSequenceNumber();
+
+        uint16_t target_upsn = group->GetMaxPendingUpdatePacketSequenceNumber();
+        std::optional<BidirectionalPair<uint16_t>> updated_sdu = std::nullopt;
+        if (is_abr) {
+          // TODO(b/528405090): Review naming of max_sdu and updated_sdu for clarity
+          // (SDU size vs codec frame size).
+          updated_sdu = {.sink = event->max_sdu_c_to_p, .source = event->max_sdu_p_to_c};
+          log::info("Received ABR update event for config_id={}", event->config_id);
+          if (!config_id_manager->IsValidAbrUpdate(group, event->config_id, updated_sdu.value())) {
+            log::warn("IsValidAbrUpdate failed for config_id={}, sink={}, source={}",
+                      event->config_id, updated_sdu.value().sink, updated_sdu.value().source);
+            group->ClearPendingUpdatePacketSequenceNumbers();
+            return;
+          }
+
+          auto current_sdu = group->GetCurrentActiveSduOrDefault(group->stream_conf.conf.get());
+          group->SetLastActiveSdu(current_sdu);
+          group->SetCurrentActiveSdu(updated_sdu.value());
+
+          log::info("current_sdu: sink={}, source={}, updated_sdu: sink={}, source={}",
+                    current_sdu.sink, current_sdu.source, updated_sdu.value().sink,
+                    updated_sdu.value().source);
+          // If we are downscaling (or keeping the same SDU sizes), we can apply the update
+          // immediately to release bandwidth/resources as early as possible.
+          // Otherwise (upscaling), we delay the application to the latest possible instant
+          // (max pending UPSN) to prevent buffer overflows on the controller.
+          if (event->max_sdu_c_to_p <= current_sdu.sink &&
+              event->max_sdu_p_to_c <= current_sdu.source) {
+            target_upsn = group->GetMinPendingUpdatePacketSequenceNumber();
+          }
+        }
+
+        log::info("target_upsn={}, min_pending_upsn={}, max_pending_upsn={}", target_upsn,
+                  group->GetMinPendingUpdatePacketSequenceNumber(),
+                  group->GetMaxPendingUpdatePacketSequenceNumber());
+
         state_machine_callbacks_->OnActiveConfigUpdatedWithUpdatePacketSeqNum(
-                group->group_id_, max_update_packet_sequence_number);
+                group->group_id_, target_upsn, updated_sdu);
         group->ClearPendingUpdatePacketSequenceNumbers();
         PrepareAndSendQoSToTheGroup(group);
         break;
@@ -2538,6 +2578,7 @@ private:
                   "Group: {}, id: {} removing CIG and disconnecting CIS due to failure to "
                   "initiate configuration",
                   std::format_ptr(group), group->group_id_);
+          group->ClearPendingUpdateConfigId();
           group->cig.SetState(CigState::RECOVERING);
           IsoManager::GetInstance()->RemoveCig(group->group_id_, true);
         }
@@ -2548,6 +2589,7 @@ private:
                   std::format_ptr(group), group->group_id_);
         return false;
       case ConfigIdState::CREATED: {
+        group->SetPendingUpdateConfigId(*entry->config_id);
         UpdateCigParameters(group, *entry->config_id);
         return false;
       }

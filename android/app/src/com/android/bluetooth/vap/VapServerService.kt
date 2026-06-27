@@ -15,6 +15,7 @@
  */
 package com.android.bluetooth.vap
 
+import android.annotation.RequiresApi
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeAudio
 import android.bluetooth.BluetoothProfile
@@ -23,6 +24,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemProperties
@@ -159,13 +161,13 @@ constructor(
         return true
     }
 
-    fun deactivateVoiceRecognition(device: BluetoothDevice): Boolean {
+    @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
+    fun deactivateVoiceRecognition(device: BluetoothDevice) {
         Log.d(TAG, "deactivateVoiceRecognition: ")
         val intent = Intent(Intent.ACTION_STOP_VOICE_COMMAND)
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device)
         intent.putExtra(BluetoothProfile.EXTRA_PROFILE, BluetoothProfile.LE_AUDIO)
         adapterService.sendBroadcast(intent)
-        return true
     }
 
     /** The profile is initialized. */
@@ -202,8 +204,8 @@ constructor(
      */
     fun onStopVaSession(device: BluetoothDevice) {
         Log.d(TAG, "stop VA session by remote Headset:$device")
-        if (!deactivateVoiceRecognition(device)) {
-            Log.w(TAG, "stop VA session by remote Headset: failed request from $device")
+        if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+            deactivateVoiceRecognition(device)
         }
     }
 

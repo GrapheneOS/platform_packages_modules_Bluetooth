@@ -4997,8 +4997,10 @@ public:
     return AudioReconfigurationResult::RECONFIGURATION_NEEDED;
   }
 
-  void handleInvalidContextTypeResumeRequest(LeAudioDeviceGroup* group) {
-    log::warn("Requested context type not available on the remote side");
+  void handleInvalidContextTypeResumeRequest(LeAudioDeviceGroup* group,
+                                             LeAudioContextType requested_context_type) {
+    log::warn("Requested context type {} not available on the remote side for group: {}",
+              common::ToString(requested_context_type), group->group_id_);
 
     /* When source monitor is enabled, that means that we don't want to notify healf module about
      * this incident. This is because LeAudioService will already handle this case.
@@ -5008,7 +5010,15 @@ public:
       return;
     }
 
-    if (leAudioHealthStatus_ && !group->IsStreaming()) {
+    bool should_report = true;
+    if (com_android_bluetooth_flags_leaudio_fix_low_prio_contexts_handling()) {
+      auto low_prio_contexts = LeAudioContextType::SOUNDEFFECTS | LeAudioContextType::NOTIFICATIONS;
+      if (low_prio_contexts.test(requested_context_type)) {
+        should_report = false;
+      }
+    }
+
+    if (leAudioHealthStatus_ && !group->IsStreaming() && should_report) {
       leAudioHealthStatus_->AddStatisticForGroup(
               group, LeAudioHealthGroupStatType::STREAM_CONTEXT_NOT_AVAILABLE);
     }
@@ -5025,7 +5035,7 @@ public:
     auto remote_contexts = config.second;
 
     if (!remote_contexts.sink.any() && !remote_contexts.source.any()) {
-      handleInvalidContextTypeResumeRequest(group);
+      handleInvalidContextTypeResumeRequest(group, config.first);
       return false;
     }
 
@@ -5267,7 +5277,7 @@ public:
        */
       if (audioContextTypeManager_->IsAnyMetadataSet(
                   bluetooth::le_audio::types::kLeAudioDirectionSource)) {
-        handleInvalidContextTypeResumeRequest(group);
+        handleInvalidContextTypeResumeRequest(group, upcoming_configuration_context_type);
       } else {
         log::warn("Audio HAL did not set metadata for local source");
       }
@@ -5629,7 +5639,7 @@ public:
        */
       if (audioContextTypeManager_->IsAnyMetadataSet(
                   bluetooth::le_audio::types::kLeAudioDirectionSink)) {
-        handleInvalidContextTypeResumeRequest(group);
+        handleInvalidContextTypeResumeRequest(group, configuration_context_type_);
       } else {
         log::warn("Audio HAL did not set metadata for local sink {}", audio_receiver_state_);
       }
@@ -6402,13 +6412,21 @@ public:
 
     size_t position = 0;
     int index = 0;
-    while (position != total_len) {
+    while (position < total_len) {
+      if (index >= handles.num_attr || index >= GATT_MAX_READ_MULTI_HANDLES) {
+        log::error("Received more values than requested attributes");
+        break;
+      }
+      if (position + 2 > total_len) {
+        log::warn("Multi read was too long, length truncated conn_id: 0x{:04x}", conn_id);
+        break;
+      }
       uint8_t* ptr = value + position;
       uint16_t len;
       STREAM_TO_UINT16(len, ptr);
       uint16_t hdl = handles.handles[index];
 
-      if (position + len >= total_len) {
+      if (position + 2 + len > total_len) {
         log::warn("Multi read was too long, value truncated conn_id: 0x{:04x} handle: 0x{:04x}",
                   conn_id, hdl);
         break;
@@ -7222,7 +7240,8 @@ public:
   }
 
   void OnActiveConfigUpdatedWithUpdatePacketSeqNum(
-          int group_id, uint16_t update_packet_sequence_number) {
+          int group_id, uint16_t update_packet_sequence_number,
+          std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>> updated_sdu) {
     bool is_active_group_operation =
             (group_id == active_group_id_ || active_group_id_ == bluetooth::groups::kGroupUnknown);
 
@@ -7238,22 +7257,26 @@ public:
       return;
     }
 
-    log::info(
-            "group_id: {}, audio_sender_state {}, audio_receiver_state {}, "
-            "is_active_group_operation {}. Update config to HAL",
-            group_id, bluetooth::common::ToString(audio_sender_state_),
-            bluetooth::common::ToString(audio_receiver_state_), is_active_group_operation);
+    log::info("group_id: {}, update_packet_sequence_number: {}", group_id,
+              update_packet_sequence_number);
+
     group->SetTargetUpdatePacketSequenceNumber(update_packet_sequence_number);
+
+    auto update_receiver = [weak_ptr = weak_factory_.GetWeakPtr()](
+                                   const bluetooth::le_audio::stream_config& config,
+                                   uint8_t remote_direction) {
+      if (weak_ptr) {
+        weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+      }
+    };
+
+    // NOTE: We currently only propagate ABR/IPU updates to the HAL for the Sink (downlink)
+    // direction, as dynamic parameter updates are primarily supported/required for the
+    // playback path in the ADSP offload implementation.
     CodecManager::GetInstance()->UpdateActiveAudioConfig(
-            group->stream_conf.stream_params,
-            [weak_ptr = weak_factory_.GetWeakPtr()](
-                    const bluetooth::le_audio::stream_config& config, uint8_t remote_direction) {
-              if (weak_ptr) {
-                weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
-              }
-            },
+            group->stream_conf.stream_params, update_receiver,
             ::bluetooth::le_audio::types::kLeAudioDirectionSink, true,
-            update_packet_sequence_number);
+            update_packet_sequence_number, updated_sdu);
   }
 
   void OnIsoConfigurationUpdateCompleted(int group_id) {
@@ -7740,15 +7763,18 @@ public:
   }
 
   void OnActiveConfigUpdatedWithUpdatePacketSeqNum(
-          int group_id, uint16_t update_packet_sequence_number) {
+          int group_id, uint16_t update_packet_sequence_number,
+          std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>> updated_sdu)
+          override {
     do_in_main_thread(base::BindOnce(
-            [](int group_id, uint16_t update_packet_sequence_number) {
+            [](int group_id, uint16_t update_packet_sequence_number,
+               std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>> updated_sdu) {
               if (instance) {
-                instance->OnActiveConfigUpdatedWithUpdatePacketSeqNum(group_id,
-                                                            update_packet_sequence_number);
+                instance->OnActiveConfigUpdatedWithUpdatePacketSeqNum(
+                        group_id, update_packet_sequence_number, updated_sdu);
               }
             },
-            group_id, update_packet_sequence_number));
+            group_id, update_packet_sequence_number, updated_sdu));
   }
 
   void OnIsoConfigurationUpdateCompleted(int group_id) {

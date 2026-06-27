@@ -540,4 +540,38 @@ TEST(GattDatabaseTest, serialized_hash_test) {
 
   EXPECT_EQ(db_from_disk.Hash(), db_from_serialized.Hash());
 }
+
+TEST(GattDatabaseTest, hash_with_128bit_included_service_test) {
+  DatabaseBuilder builder;
+  Uuid uuid_128bit = Uuid::FromString("12345678-1234-1234-1234-123456789012").value();
+
+  builder.AddService(0x0001, 0x0005, Uuid::From16Bit(0x1800), true);
+  builder.AddService(0x0010, 0x0010, uuid_128bit, false);
+
+  builder.AddIncludedService(0x0002, uuid_128bit, 0x0010, 0x0010);
+
+  Database db = builder.Build();
+
+  Octet16 expected_hash{0x21, 0x61, 0xB7, 0x6F, 0x6C, 0x44, 0x19, 0xD2,
+                        0xB2, 0xFC, 0x2A, 0x0B, 0xC3, 0xEA, 0xCB, 0x71};
+
+  EXPECT_EQ(db.Hash(), expected_hash);
+
+  auto serialized = db.Serialize();
+  std::vector<uint8_t> bytes;
+  for (auto attr : serialized) {
+    StoredAttribute::SerializeStoredAttribute(attr, bytes);
+  }
+  std::vector<StoredAttribute> attr_from_disk(serialized.size());
+  std::copy(bytes.cbegin(), bytes.cend(), (uint8_t*)attr_from_disk.data());
+  bool is_successful = false;
+  Database db_from_disk = gatt::Database::Deserialize(attr_from_disk, &is_successful);
+  ASSERT_TRUE(is_successful);
+  is_successful = false;
+  Database db_from_serialized = gatt::Database::Deserialize(serialized, &is_successful);
+  ASSERT_TRUE(is_successful);
+
+  EXPECT_EQ(db_from_disk.Hash(), db_from_serialized.Hash());
+}
+
 }  // namespace gatt

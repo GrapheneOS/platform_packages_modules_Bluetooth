@@ -62,7 +62,7 @@ static tAVRC_STS avrc_bld_get_capability_rsp(tAVRC_GET_CAPS_RSP* p_rsp, BT_HDR* 
   uint16_t len = 0;
   uint8_t xx;
   uint32_t* p_company_id;
-  uint8_t* p_event_id;
+  const tAVRC_EVT* p_event_id;
   tAVRC_STS status = AVRC_STS_NO_ERROR;
 
   if (!(AVRC_IS_VALID_CAP_ID(p_rsp->capability_id))) {
@@ -99,7 +99,7 @@ static tAVRC_STS avrc_bld_get_capability_rsp(tAVRC_GET_CAPS_RSP* p_rsp, BT_HDR* 
     p_event_id = p_rsp->param.event_id;
     *p_count = 0;
     for (xx = 0; xx < p_rsp->count; xx++) {
-      if (AVRC_IS_VALID_EVENT_ID(p_event_id[xx])) {
+      if (avrc_is_valid_evt(p_event_id[xx])) {
         (*p_count)++;
         UINT8_TO_BE_STREAM(p_data, p_event_id[xx]);
       }
@@ -486,7 +486,7 @@ static tAVRC_STS avrc_bld_get_elem_attrs_rsp(tAVRC_GET_ATTRS_RSP* p_rsp, BT_HDR*
     p_data = p_pdu_start + p_pkt->len;
   }
   remaining_buffer_capacity -= p_data - p_pdu_start;
-  ;
+
   if (remaining_buffer_capacity < 0) {
     log::error("not enough buffer capacity for response");
     return AVRC_STS_BAD_PARAM;

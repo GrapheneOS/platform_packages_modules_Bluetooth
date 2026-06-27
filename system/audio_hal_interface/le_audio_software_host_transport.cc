@@ -32,7 +32,7 @@ LeAudioTransport::LeAudioTransport(std::function<void()> flush, StreamCallbacks 
       remote_delay_report_ms_(0),
       total_bytes_processed_(0),
       data_position_({}),
-      pcm_config_(std::move(pcm_config)),
+      pcm_config_(pcm_config),
       start_request_state_(BluetoothRequestState::IDLE) {}
 
 bool LeAudioTransport::StartRequest() {

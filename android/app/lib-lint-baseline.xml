@@ -68,35 +68,13 @@
     </issue>
 
     <issue
-        id="InlinedApi"
-        message="Field requires API level 36.1 (current min is 36): `android.content.Intent#ACTION_STOP_VOICE_COMMAND`"
-        errorLine1="        Intent intent = new Intent(Intent.ACTION_STOP_VOICE_COMMAND);"
-        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/hfp/HeadsetSystemInterface.java"
-            line="374"
-            column="36"/>
-    </issue>
-
-    <issue
-        id="InlinedApi"
-        message="Field requires API level 36.1 (current min is 36): `android.content.Intent#ACTION_STOP_VOICE_COMMAND`"
-        errorLine1="        val intent = Intent(Intent.ACTION_STOP_VOICE_COMMAND)"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/vap/VapServerService.kt"
-            line="164"
-            column="29"/>
-    </issue>
-
-    <issue
         id="NewApi"
         message="Call requires API level 36.1 (current min is 36): `android.media.AudioDeviceVolumeManager#setDeviceAbsoluteMultiVolumeBehavior`"
         errorLine1="                .setDeviceAbsoluteMultiVolumeBehavior("
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/hfp/HeadsetService.java"
-            line="293"
+            line="294"
             column="18"/>
     </issue>
 
@@ -107,7 +85,7 @@
         errorLine2="                                                               ~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/hfp/HeadsetService.java"
-            line="1152"
+            line="1153"
             column="64"/>
     </issue>
 
@@ -118,7 +96,7 @@
         errorLine2="                                                               ~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/hfp/HeadsetService.java"
-            line="1238"
+            line="1239"
             column="64"/>
     </issue>
 

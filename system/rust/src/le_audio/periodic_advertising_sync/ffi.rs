@@ -51,7 +51,7 @@ pub mod inner_ffi {
         fn create_sync(
             self: Pin<&mut BleScannerInterfaceShim>,
             advertising_sid: u8,
-            advertiser_addr: Address,
+            advertiser_addr: &Address,
             advertiser_addr_type: u8,
             skip: u16,
             sync_timeout: u16,
@@ -65,14 +65,14 @@ pub mod inner_ffi {
         fn create_sync_cancel(
             self: Pin<&mut BleScannerInterfaceShim>,
             advertising_sid: u8,
-            advertiser_addr: Address,
+            advertiser_addr: &Address,
             advertiser_addr_type: u8,
         );
 
         #[cxx_name = "SyncTransfer"]
         fn sync_transfer(
             self: Pin<&mut BleScannerInterfaceShim>,
-            peer_addr: Address,
+            peer_addr: &Address,
             service_data: u16,
             sync_handle: u16,
             pa_source: i32,
@@ -81,7 +81,7 @@ pub mod inner_ffi {
         #[cxx_name = "SetInfoTransfer"]
         fn set_info_transfer(
             self: Pin<&mut BleScannerInterfaceShim>,
-            peer_addr: Address,
+            peer_addr: &Address,
             service_data: u16,
             advertising_handle: u8,
             pa_source: i32,
@@ -108,7 +108,7 @@ pub mod inner_ffi {
             sync_handle: u16,
             advertising_sid: u8,
             advertiser_addr_type: u8,
-            advertiser_addr: Address,
+            advertiser_addr: &Address,
             advertiser_phy: u8,
             periodic_advertising_interval: u16,
         );
@@ -134,7 +134,7 @@ pub mod inner_ffi {
             self: &PeriodicAdvertisingSyncCallbacks,
             pa_source: i32,
             status: u8,
-            peer_addr: Address,
+            peer_addr: &Address,
         );
 
         #[cxx_name = "OnBigInfoAdvertisingReport"]
@@ -172,7 +172,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         sync_handle_raw: u16,
         advertising_sid_raw: u8,
         advertiser_addr_type_raw: u8,
-        advertiser_addr: Address,
+        advertiser_addr: &Address,
         advertiser_phy: u8,
         periodic_advertising_interval: u16,
     ) {
@@ -193,7 +193,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         let advertiser = advertising_sid.map(|sid| PeriodicAdvertiser {
             advertising_sid: sid,
             advertiser_addr_type,
-            advertiser_addr,
+            advertiser_addr: *advertiser_addr,
         });
 
         let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
@@ -374,7 +374,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         &self,
         pa_source_raw: i32,
         status_raw: u8,
-        peer_addr: Address,
+        peer_addr: &Address,
     ) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
         let result: result::Result<(), PeriodicAdvertisingSyncError> =
@@ -393,7 +393,7 @@ impl PeriodicAdvertisingSyncCallbacks {
 
         let mut sync_registry = self.sync_registry.lock().unwrap();
         if let Some(sender) =
-            sync_registry.pending_requests.sync_transfer.remove(&(peer_addr, pa_source))
+            sync_registry.pending_requests.sync_transfer.remove(&(*peer_addr, pa_source))
         {
             let _ = sender.send(result);
         }
@@ -481,7 +481,7 @@ mod test {
             TEST_SYNC_HANDLE.into(),
             advertising_sid.into(),
             AddressType::RandomDeviceAddress.into(),
-            address,
+            &address,
             3, // advertiser_phy
             4, // interval
         );
@@ -544,7 +544,7 @@ mod test {
             TEST_SYNC_HANDLE.into(),
             advertising_sid.into(),
             AddressType::PublicDeviceAddress.into(),
-            address,
+            &address,
             0,
             0,
         );
@@ -703,7 +703,7 @@ mod test {
             .sync_transfer
             .insert((address, PaSource::Local), sender);
 
-        callbacks.on_periodic_advertising_sync_transferred(1, HciStatus::Success.into(), address);
+        callbacks.on_periodic_advertising_sync_transferred(1, HciStatus::Success.into(), &address);
 
         expect_that!(receiver.await, ok(ok(anything())));
     }

@@ -57,10 +57,9 @@ import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.profile.ConnectableProfile;
 
 import java.time.Duration;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -110,8 +109,7 @@ public class HidHostService extends ConnectableProfile {
 
     private final Looper mLooper;
     private final HidHostServiceHandler mHandler;
-    private final Map<BluetoothDevice, InputDevice> mInputDevices =
-            Collections.synchronizedMap(new HashMap<>());
+    private final Map<BluetoothDevice, InputDevice> mInputDevices = new ConcurrentHashMap<>();
 
     private final HidHostNativeInterface mNativeInterface;
 

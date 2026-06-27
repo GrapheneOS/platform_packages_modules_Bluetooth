@@ -30,6 +30,7 @@ import static com.android.bluetooth.TestUtils.mockGetRemoteDevice;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -58,6 +59,7 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioDeviceVolumeManager;
 import android.media.AudioManager;
 import android.media.VolumeInfo;
+import android.os.Build;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
 import android.os.SystemClock;
@@ -1697,12 +1699,14 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
 
     @Test
     public void onAudioStateChanged_scoNotManagedByAudio_cleansUpVr() {
+        // deactivateVoiceRecognition uses Intent.ACTION_STOP_VOICE_COMMAND, available since 36.1
+        assumeTrue(Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1);
+
         BluetoothDevice device = getTestDevice(0);
         connectAndSetActiveDevice(device);
         doReturn(false).when(mSystemInterface).isScoManagedByAudioEnabled();
         doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
         doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
-        doReturn(true).when(mSystemInterface).deactivateVoiceRecognition(device);
 
         // Start voice recognition
         assertThat(mHeadsetService.startVoiceRecognition(device)).isTrue();
@@ -1752,13 +1756,11 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    public void cleanUpAfterScoDisconnection_vrStarted_stopSucceeds() {
+    public void cleanUpAfterScoDisconnection_vrStarted() {
         BluetoothDevice device = getTestDevice(0);
         connectAndSetActiveDevice(device);
         doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
         doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
-        // Make stopVoiceRecognitionByHeadset succeed
-        doReturn(true).when(mSystemInterface).deactivateVoiceRecognition(device);
 
         // Start voice recognition to set mVoiceRecognitionStarted = true
         assertThat(mHeadsetService.startVoiceRecognition(device)).isTrue();
@@ -1771,28 +1773,6 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
         verify(mNativeInterface).atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_OK, 0);
         verify(mNativeInterface, never())
                 .atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_ERROR, 0);
-    }
-
-    @Test
-    public void cleanUpAfterScoDisconnection_vrStarted_stopFails() {
-        BluetoothDevice device = getTestDevice(0);
-        connectAndSetActiveDevice(device);
-        doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
-        doReturn(true).when(mSystemInterface).isCallIdle(); // for isAudioModeIdle check
-        // Make stopVoiceRecognitionByHeadset fail
-        doReturn(false).when(mSystemInterface).deactivateVoiceRecognition(device);
-
-        // Start voice recognition to set mVoiceRecognitionStarted = true
-        assertThat(mHeadsetService.startVoiceRecognition(device)).isTrue();
-
-        // Execute the method under test
-        mHeadsetService.cleanUpAfterScoDisconnection(device);
-
-        // Verify stop was attempted and native interface was called with ERROR
-        verify(mSystemInterface).deactivateVoiceRecognition(device);
-        verify(mNativeInterface).atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_ERROR, 0);
-        verify(mNativeInterface, never())
-                .atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_OK, 0);
     }
 
     @Test

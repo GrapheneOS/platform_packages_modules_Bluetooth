@@ -30,10 +30,16 @@ namespace bluetooth::le_audio {
 namespace {
 struct ConfigIdInfo {
   ConfigIdInfo()
-      : config_id(0), tl_group_id(types::kInvalidTlGroupId), state(types::ConfigIdState::UNKNOWN) {}
+      : config_id(types::kInvalidConfigId),
+        config_group_id(types::kInvalidConfigGroupId),
+        tl_group_id(types::kInvalidTlGroupId),
+        state(types::ConfigIdState::UNKNOWN),
+        sdu_size({.sink = 0, .source = 0}) {}
   uint8_t config_id;
+  uint8_t config_group_id;
   uint8_t tl_group_id;
   types::ConfigIdState state;
+  types::BidirectionalPair<uint16_t> sdu_size;
   // Maps CIS connection handle to its ConfigIdState
   std::map<uint16_t, types::ConfigIdState> cis_handle_states;
 };
@@ -61,6 +67,7 @@ struct ConfigIdManager::impl {
     }
     current_active_config_id_ = std::nullopt;
     used_tl_ids_mask_ = 0;
+    next_config_group_id_ = 0;
   }
 
   void Stop() {
@@ -84,7 +91,7 @@ struct ConfigIdManager::impl {
 
   std::optional<types::ConfigIdEntry> AcquireConfigEntry(
           const LeAudioDeviceGroup* group,
-          std::optional<types::BidirectionalPair<uint16_t>> abr_max_sdu = std::nullopt) {
+          std::optional<types::BidirectionalPair<uint16_t>> updated_sdu = std::nullopt) {
     auto conf = group->GetActiveConfiguration();
     if (conf == nullptr) {
       log::error("group_id: {}, active configuration is null!", group->group_id_);
@@ -93,16 +100,28 @@ struct ConfigIdManager::impl {
     const auto& config_name = conf->name;
     types::BidirectionalPair<uint16_t> default_sdu = conf->getDefaultSdu();
 
-    ConfigKey key{.name = conf->name, .sdu = abr_max_sdu.value_or(default_sdu)};
+    ConfigKey key{.name = conf->name, .sdu = updated_sdu.value_or(default_sdu)};
     log::info("group_id={}, config_name={}, sdu=[sink={}, source={}], is_abr_sdu={}",
-               group->group_id_, conf->name, key.sdu.sink, key.sdu.source, abr_max_sdu.has_value());
+              group->group_id_, conf->name, key.sdu.sink, key.sdu.source, updated_sdu.has_value());
 
     if (auto entry = GetConfigId(key)) {
-      log::info("Found config_id: {}, tl_group_id: {}, state: {}",
-                 entry->config_id ? static_cast<int>(*entry->config_id) : -1,
-                 entry->tl_group_id,
-                 entry->state);
+      log::info("Found config_id: {}, config_group_id: {}, tl_group_id: {}, state: {}",
+                entry->config_id ? static_cast<int>(*entry->config_id) : -1, entry->config_group_id,
+                entry->tl_group_id, entry->state);
       return entry;
+    }
+
+    uint8_t config_group_id = types::kInvalidConfigGroupId;
+    if (config_name_to_config_group_id_map_.count(conf->name)) {
+      config_group_id = config_name_to_config_group_id_map_.at(conf->name);
+    } else {
+      if (next_config_group_id_ <= types::kMaxConfigGroupId) {
+        config_group_id = next_config_group_id_++;
+        config_name_to_config_group_id_map_[conf->name] = config_group_id;
+      } else {
+        log::error("Could not assign config group id for {}, reached limit", conf->name);
+        return std::nullopt;
+      }
     }
 
     for (uint8_t i = 0; i < max_cis_config_id_; i++) {
@@ -130,6 +149,10 @@ struct ConfigIdManager::impl {
           return std::nullopt;
         }
         config_id_info_[config_id].tl_group_id = tl_group_id;
+        config_id_info_[config_id].config_group_id = config_group_id;
+        if (updated_sdu.has_value()) {
+          config_id_info_[config_id].sdu_size = updated_sdu.value();
+        }
 
         auto entry = MakeConfigIdEntry(config_id);
         log::debug("group_id: {}, config_name: {}, config_id: {}, tl_group_id: {}, state: {}",
@@ -151,13 +174,16 @@ struct ConfigIdManager::impl {
   void ResetConfigId() {
     log::verbose("");
     config_id_map_.clear();
+    config_name_to_config_group_id_map_.clear();
     tl_group_id_map_.clear();
     for (auto& info : config_id_info_) {
       info.state = types::ConfigIdState::UNKNOWN;
+      info.config_group_id = types::kInvalidConfigGroupId;
       info.tl_group_id = types::kInvalidTlGroupId;
       info.cis_handle_states.clear();
     }
     current_active_config_id_ = std::nullopt;
+    next_config_group_id_ = 0;
     used_tl_ids_mask_ = 0;
   }
 
@@ -262,6 +288,44 @@ struct ConfigIdManager::impl {
     log::debug("config_id: {}, state: {}", config_id, state);
     return state;
   }
+  bool IsValidAbrUpdate(LeAudioDeviceGroup* group, uint8_t config_id,
+                        types::BidirectionalPair<uint16_t> event_sdu) const {
+    auto state = GetConfigIdState(config_id);
+    if (state < types::ConfigIdState::CREATED) {
+      log::error("config_id {} is not created (state={})", config_id, common::ToString(state));
+      return false;
+    }
+    if (current_active_config_id_ && *current_active_config_id_ == config_id) {
+      log::error("config_id {} is already active", config_id);
+      return false;
+    }
+    auto conf = group->GetActiveConfiguration();
+    if (!conf) {
+      log::error("No active configuration for group {}", group->group_id_);
+      return false;
+    }
+    auto current_sdu = group->GetCurrentActiveSduOrDefault(conf.get());
+    ConfigKey key{.name = conf->name, .sdu = current_sdu};
+    auto entry = GetConfigId(key);
+    if (!entry) {
+      log::error("No config id entry for group {}, config {}", group->group_id_, key);
+      return false;
+    }
+    if (entry->config_group_id != config_id_info_[config_id].config_group_id) {
+      log::error("Config group ID mismatch: active={}, event={}", entry->config_group_id,
+                 config_id_info_[config_id].config_group_id);
+      return false;
+    }
+    const auto& stored_sdu = config_id_info_[config_id].sdu_size;
+    if (event_sdu.sink != stored_sdu.sink || event_sdu.source != stored_sdu.source) {
+      log::error(
+              "SDU size mismatch for config_id {}: event(sink={}, source={}), stored(sink={}, "
+              "source={})",
+              config_id, event_sdu.sink, event_sdu.source, stored_sdu.sink, stored_sdu.source);
+      return false;
+    }
+    return true;
+  }
 
   bool IsActiveConfigReady(LeAudioDeviceGroup* group) {
     if (!group->IsIsoParameterUpdateSupported()) {
@@ -294,6 +358,7 @@ struct ConfigIdManager::impl {
   types::ConfigIdEntry MakeConfigIdEntry(uint8_t config_id) const {
     types::ConfigIdEntry entry;
     entry.config_id = config_id;
+    entry.config_group_id = config_id_info_[config_id].config_group_id;
     entry.tl_group_id = config_id_info_[config_id].tl_group_id;
     entry.state = config_id_info_[config_id].state;
     return entry;
@@ -381,8 +446,11 @@ struct ConfigIdManager::impl {
     }
     for (size_t i = 0; i < config_id_info_.size(); ++i) {
       const auto& info = config_id_info_[i];
-      log::verbose("config_id_info_[{}]: id: {}, state: {}, tl_group_id: {}", i, info.config_id,
-                   info.state, info.tl_group_id);
+      log::verbose(
+              "config_id_info_[{}]: id: {}, state: {}, config_group_id: {}, tl_group_id: {}, "
+              "sdu_size: [sink: {}, source: {}]",
+              i, info.config_id, common::ToString(info.state), info.config_group_id,
+              info.tl_group_id, info.sdu_size.sink, info.sdu_size.source);
       for (const auto& handle_entry : info.cis_handle_states) {
         log::verbose("  handle: 0x{:04x}, state: {}", handle_entry.first, handle_entry.second);
       }
@@ -392,12 +460,14 @@ struct ConfigIdManager::impl {
   bool is_running_;
   std::unordered_map<ConfigKey, uint8_t, ConfigKeyHash> config_id_map_;
   std::unordered_map<size_t, uint8_t> tl_group_id_map_;
+  std::unordered_map<std::string, uint8_t> config_name_to_config_group_id_map_;
   std::vector<ConfigIdInfo> config_id_info_;
   uint8_t max_cis_config_id_;
   std::optional<uint8_t> current_active_config_id_;
   uint32_t used_tl_ids_mask_;
   static_assert(sizeof(used_tl_ids_mask_) * 8 >= types::kMaxTlGroupCount,
                 "used_tl_ids_mask_ is too small to hold kMaxTlGroupCount bits");
+  uint8_t next_config_group_id_;
   mutable std::mutex mutex_;
 };
 
@@ -444,10 +514,10 @@ std::optional<types::ConfigIdEntry> ConfigIdManager::AcquireConfigEntry(
 }
 
 std::optional<types::ConfigIdEntry> ConfigIdManager::AcquireAbrConfigEntry(
-        const LeAudioDeviceGroup* group, types::BidirectionalPair<uint16_t> abr_max_sdu) {
+        const LeAudioDeviceGroup* group, types::BidirectionalPair<uint16_t> updated_sdu) {
   std::lock_guard<std::mutex> lock(pimpl_->mutex_);
   if (pimpl_->IsRunning()) {
-    return pimpl_->AcquireConfigEntry(group, abr_max_sdu);
+    return pimpl_->AcquireConfigEntry(group, updated_sdu);
   }
   return std::nullopt;
 }
@@ -482,6 +552,15 @@ types::ConfigIdState ConfigIdManager::GetConfigIdState(uint8_t config_id) const 
   }
 
   return types::ConfigIdState::UNKNOWN;
+}
+
+bool ConfigIdManager::IsValidAbrUpdate(LeAudioDeviceGroup* group, uint8_t config_id,
+                                       types::BidirectionalPair<uint16_t> event_sdu) const {
+  std::lock_guard<std::mutex> lock(pimpl_->mutex_);
+  if (pimpl_->IsRunning()) {
+    return pimpl_->IsValidAbrUpdate(group, config_id, event_sdu);
+  }
+  return false;
 }
 
 bool ConfigIdManager::IsActiveConfigReady(LeAudioDeviceGroup* group) {

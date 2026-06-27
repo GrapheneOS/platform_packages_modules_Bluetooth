@@ -69,6 +69,7 @@ class SourceAudioHalAsrc::ClockRecovery : public bluetooth::hal::ReadClockHandle
     int drift_us;
   } output_stats_;
 
+public:
   __attribute__((no_sanitize("integer"))) void OnEvent(uint32_t timestamp_us,
                                                        uint32_t bt_clock) override {
     auto& state = state_;
@@ -167,7 +168,6 @@ class SourceAudioHalAsrc::ClockRecovery : public bluetooth::hal::ReadClockHandle
               output_stats.sample_rate, output_stats.drift_us);
   }
 
-public:
   ClockRecovery(bluetooth::common::MessageLoopThread* thread)
       : state_{.id = StateId::RESET}, reference_timing_{0, 0, 0} {
     read_clock_timer_.SchedulePeriodic(

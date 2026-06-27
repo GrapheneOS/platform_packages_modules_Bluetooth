@@ -48,26 +48,26 @@ void PacketDef::GenParserDefinition(std::ostream& s, bool generate_fuzzing,
     // Create
     s << std::format(R"(
       static {}View Create({}View parent) {{
-        return {}View(std::move(parent));
+        return {}View(parent);
       }})",
                      name_, parent_->name_, name_);
     // CreateOptional
     s << std::format(R"(
       static std::optional<{}View> CreateOptional({}View parent) {{
-        auto view = {}View(std::move(parent));
+        auto view = {}View(parent);
         return view.IsValid() ? std::optional<{}View>(view) : std::nullopt;
       }})",
                      name_, parent_->name_, name_, name_);
   } else {
     s << std::format(R"(
       static {}View Create(PacketView<{}> packet) {{
-        return {}View(std::move(packet));
+        return {}View(packet);
       }})",
                      name_, is_little_endian_ ? "kLittleEndian" : "!kLittleEndian", name_);
     // CreateOptional
     s << std::format(R"(
       static std::optional<{}View> CreateOptional(PacketView<{}> packet) {{
-        auto view = {}View(std::move(packet));
+        auto view = {}View(packet);
         return view.IsValid() ? std::optional<{}View>(view) : std::nullopt;
       }})",
                      name_, is_little_endian_ ? "kLittleEndian" : "!kLittleEndian", name_, name_);

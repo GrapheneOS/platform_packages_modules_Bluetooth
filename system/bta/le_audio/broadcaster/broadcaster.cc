@@ -717,7 +717,7 @@ public:
             .streaming_phy = GetStreamingPhy(),
             .config = *config,
             .announcement = prepareBasicAnnouncement(config->subgroups, subgroup_ltvs),
-            .broadcast_code = std::move(broadcast_code)};
+            .broadcast_code = broadcast_code};
     if (is_public) {
       msg.public_announcement = preparePublicAnnouncement(public_features, public_ltv);
     }
@@ -856,7 +856,7 @@ public:
       log::error("No metadata for broadcast_id={}", broadcast_id);
       return;
     }
-    callbacks_->OnBroadcastMetadataChanged(broadcast_id, std::move(meta.value()));
+    callbacks_->OnBroadcastMetadataChanged(broadcast_id, meta.value());
   }
 
   void GetAllBroadcastStates(void) override {

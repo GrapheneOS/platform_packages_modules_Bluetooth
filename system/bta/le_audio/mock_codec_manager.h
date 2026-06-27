@@ -64,7 +64,8 @@ public:
                                   uint8_t direction)>
                        update_receiver,
                uint8_t directions_to_update, bool force_update,
-               uint16_t update_packet_sequence_number));
+               uint16_t update_packet_sequence_number,
+               std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>> updated_sdu));
   MOCK_METHOD(
           (std::unique_ptr<bluetooth::le_audio::types::AudioSetConfiguration>), GetCodecConfig,
           (const bluetooth::le_audio::CodecManager::UnicastConfigurationRequirements& requirements,

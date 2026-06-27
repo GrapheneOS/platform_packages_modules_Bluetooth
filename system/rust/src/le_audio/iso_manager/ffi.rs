@@ -116,7 +116,7 @@ pub mod inner_ffi {
             packing: bool,
             framing: bool,
             encryption: bool,
-            broadcast_code: [u8; 16],
+            broadcast_code: &[u8; 16],
         );
 
         #[cxx_name = "TerminateBig"]
@@ -129,7 +129,7 @@ pub mod inner_ffi {
             big_handle: u8,
             sync_handle: u16,
             encryption: bool,
-            broadcast_code: [u8; 16],
+            broadcast_code: &[u8; 16],
             mse: u8,
             big_sync_timeout: u16,
             bis_indices: Vec<u8>,

@@ -22,6 +22,8 @@ import static android.hardware.devicestate.DeviceState.PROPERTY_LAPTOP_HARDWARE_
 import static android.hardware.devicestate.DeviceState.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_OPEN;
 import static android.hardware.devicestate.DeviceState.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_SLATE;
 
+import static com.android.bluetooth.btservice.AdapterSuspendStateMachine.MSG_AUDIO_HFP_ACTIVE;
+import static com.android.bluetooth.btservice.AdapterSuspendStateMachine.MSG_AUDIO_HFP_INACTIVE;
 import static com.android.bluetooth.btservice.AdapterSuspendStateMachine.MSG_SCREEN_OFF;
 import static com.android.bluetooth.btservice.AdapterSuspendStateMachine.MSG_SCREEN_ON;
 
@@ -30,6 +32,7 @@ import static java.util.stream.Collectors.toCollection;
 
 import android.annotation.NonNull;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothStatusCodes;
 import android.hardware.devicestate.DeviceState;
@@ -116,6 +119,28 @@ public class AdapterSuspend {
     private boolean mAllowWakeByHid;
     private EnumSet<SuspendTasks> mDelayedSuspendTasks = EnumSet.noneOf(SuspendTasks.class);
 
+    void hfpAudioStateChanged(BluetoothDevice device, int prevState, int state) {
+        if (!Flags.wakelockScoConnOpen()) {
+            return;
+        }
+        mHandler.post(
+                () -> {
+                    Log.d(
+                            TAG,
+                            "HFP Audio state changed: "
+                                    + device
+                                    + ", state="
+                                    + state
+                                    + ", prevState="
+                                    + prevState);
+                    if (state == BluetoothHeadset.STATE_AUDIO_CONNECTED) {
+                        mSuspendStateMachine.dispatchMessage(MSG_AUDIO_HFP_ACTIVE);
+                    } else if (prevState == BluetoothHeadset.STATE_AUDIO_CONNECTED) {
+                        mSuspendStateMachine.dispatchMessage(MSG_AUDIO_HFP_INACTIVE);
+                    }
+                });
+    }
+
     private final DeviceStateManager.DeviceStateCallback mDeviceStateCallback =
             new DeviceStateManager.DeviceStateCallback() {
                 @Override
@@ -138,13 +163,14 @@ public class AdapterSuspend {
                         case DEVICE_STATE_LID_OPEN -> {
                             Log.d(TAG, "Lid open, screen on");
                             mSuspendStateMachine.setTabletMode(false);
-                            mSuspendStateMachine.sendMessage(MSG_SCREEN_ON);
+                            mSuspendStateMachine.dispatchMessage(MSG_SCREEN_ON);
                         }
                         case DEVICE_STATE_DOCKED -> mSuspendStateMachine.setTabletMode(false);
                         case DEVICE_STATE_TABLET -> mSuspendStateMachine.setTabletMode(true);
                         case DEVICE_STATE_LID_CLOSED -> {
                             Log.d(TAG, "Lid closed");
-                            mSuspendStateMachine.sendMessage(AdapterSuspendStateMachine.MSG_CLOSED);
+                            mSuspendStateMachine.dispatchMessage(
+                                    AdapterSuspendStateMachine.MSG_CLOSED);
                         }
                         default -> Log.d(TAG, "Unknown state " + nextState);
                     }
@@ -379,9 +405,9 @@ public class AdapterSuspend {
     void updateWakeLockState(boolean enabled) {
         Log.d(TAG, "Wakelock state=" + enabled);
         if (enabled) {
-            mSuspendStateMachine.sendMessage(AdapterSuspendStateMachine.MSG_WAKELOCK_ACQUIRED);
+            mSuspendStateMachine.dispatchMessage(AdapterSuspendStateMachine.MSG_WAKELOCK_ACQUIRED);
         } else {
-            mSuspendStateMachine.sendMessage(AdapterSuspendStateMachine.MSG_WAKELOCK_RELEASED);
+            mSuspendStateMachine.dispatchMessage(AdapterSuspendStateMachine.MSG_WAKELOCK_RELEASED);
         }
     }
 

@@ -292,6 +292,16 @@ class RequestGetMessagesListingForOwnNumber extends Request {
         executeGet(session);
     }
 
+    /**
+     * Close the input and output streams immediately and mark the search as finished so the object
+     * can't be reused
+     */
+    @Override
+    public void abort() {
+        super.abort();
+        mSearchCompleted = true;
+    }
+
     private static void logD(String message) {
         Log.d(TAG, message);
     }

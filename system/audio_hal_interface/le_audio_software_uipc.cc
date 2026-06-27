@@ -239,6 +239,9 @@ void LeAudioClientInterface::Sink::StopSession() {
   host::le_audio::LeAudioSinkTransport::stream_started = btle_stream_started_status::IDLE;
 }
 
+void LeAudioClientInterface::Sink::NotifyNonSuspendedReconfigInitiated() {}
+void LeAudioClientInterface::Sink::NotifyNonSuspendedReconfigComplete() {}
+
 void LeAudioClientInterface::Sink::ConfirmStreamingRequest() {
   if (!host::le_audio::LeAudioSinkTransport::instance) {
     log::warn("instance is null");
@@ -397,6 +400,9 @@ void LeAudioClientInterface::Source::StopSession() {
 
   host::le_audio::LeAudioSourceTransport::stream_started = btle_stream_started_status::IDLE;
 }
+
+void LeAudioClientInterface::Source::NotifyNonSuspendedReconfigInitiated() {}
+void LeAudioClientInterface::Source::NotifyNonSuspendedReconfigComplete() {}
 
 void LeAudioClientInterface::Source::ConfirmStreamingRequest() {
   if (!host::le_audio::LeAudioSourceTransport::instance) {

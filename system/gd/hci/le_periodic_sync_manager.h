@@ -60,7 +60,7 @@ struct PendingPeriodicSyncRequest {
   PendingPeriodicSyncRequest(uint8_t advertiser_sid, AddressWithType address_with_type,
                              uint16_t skip, uint16_t sync_timeout, os::Handler* handler)
       : advertiser_sid(advertiser_sid),
-        address_with_type(std::move(address_with_type)),
+        address_with_type(address_with_type),
         skip(skip),
         sync_timeout(sync_timeout),
         sync_timeout_alarm(&handler->thread()) {}

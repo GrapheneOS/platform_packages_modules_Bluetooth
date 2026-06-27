@@ -138,7 +138,7 @@ pub trait SourceAudioHalClientCallbacks: Send + Sync {
     fn on_suspend(&self);
 
     /// Notifies of an audio metadata update.
-    fn on_metadata_update(&self, dsa_mode: lea_types::DsaMode);
+    fn on_metadata_update(&self, dsa_mode: &lea_types::DsaMode);
 }
 
 /// Interface for the local LE Audio HAL client acting as an audio source.
@@ -203,7 +203,7 @@ mockall::mock! {
         fn on_data_ready(&self, data: AudioBuffer);
         fn on_resume(&self) -> BoxFuture<'static, Result<()>>;
         fn on_suspend(&self);
-        fn on_metadata_update(&self, dsa_mode: lea_types::DsaMode);
+        fn on_metadata_update(&self, dsa_mode: &lea_types::DsaMode);
     }
 }
 

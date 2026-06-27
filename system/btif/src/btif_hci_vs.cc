@@ -114,7 +114,7 @@ public:
     shim::GetHciLayer()->EnqueueCommand(
             hci::CommandBuilder::Create(
                     op_code, std::make_unique<packet::RawBuilder>(std::move(parameters))),
-            get_main()->BindOnce(CommandStatusOrCompleteCallback, callbacks_, std::move(cookie)));
+            get_main()->BindOnce(CommandStatusOrCompleteCallback, callbacks_, cookie));
   }
 
 private:

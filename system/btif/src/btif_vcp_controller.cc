@@ -190,7 +190,7 @@ public:
     }
 
     do_in_main_thread(BindOnce(&VolumeController::SetVolume, Unretained(VolumeController::Get()),
-                               std::move(addr_or_group_id), volume));
+                               addr_or_group_id, volume));
   }
 
   void Mute(std::variant<RawAddress, int> addr_or_group_id) override {
@@ -201,7 +201,7 @@ public:
     }
 
     do_in_main_thread(BindOnce(&VolumeController::Mute, Unretained(VolumeController::Get()),
-                               std::move(addr_or_group_id)));
+                               addr_or_group_id));
   }
 
   void Unmute(std::variant<RawAddress, int> addr_or_group_id) override {
@@ -212,7 +212,7 @@ public:
     }
 
     do_in_main_thread(BindOnce(&VolumeController::UnMute, Unretained(VolumeController::Get()),
-                               std::move(addr_or_group_id)));
+                               addr_or_group_id));
   }
 
   void RemoveDevice(const RawAddress& address) override {
