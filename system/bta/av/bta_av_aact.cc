@@ -489,7 +489,6 @@ void bta_av_sink_data_cback(uint8_t handle, BT_HDR* p_pkt, uint32_t /*time_stamp
     osi_free(p_pkt);
     return;
   }
-  p_pkt->event = BTA_AV_SINK_MEDIA_DATA_EVT;
   p_scb->seps[p_scb->sep_idx].p_app_sink_data_cback(p_scb->PeerAddress(),
                                                     BTA_AV_SINK_MEDIA_DATA_EVT,
                                                     reinterpret_cast<tBTA_AV_MEDIA*>(p_pkt));
