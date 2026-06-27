@@ -131,7 +131,7 @@ static void bta_av_api_enable(tBTA_AV_DATA* p_data) {
 
     enable.features = p_data->api_enable.features;
     bta_av_data.enable = enable;
-    (*bta_av_cb.p_cback)(BTA_AV_ENABLE_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::ENABLE, &bta_av_data);
 
     /* if this is source feature, then exchange them */
     if (p_data->api_enable.features & BTA_AV_FEAT_SRC) {
@@ -197,7 +197,7 @@ static void bta_av_api_enable(tBTA_AV_DATA* p_data) {
   /* call callback with enable event */
   tBTA_AV bta_av_data;
   bta_av_data.enable = enable;
-  (*bta_av_cb.p_cback)(BTA_AV_ENABLE_EVT, &bta_av_data);
+  (*bta_av_cb.p_cback)(tBTA_AV_EVT::ENABLE, &bta_av_data);
 }
 
 /*******************************************************************************
@@ -697,7 +697,7 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
   /* call callback with register event */
   tBTA_AV bta_av_data;
   bta_av_data.reg = reg_data;
-  (*bta_av_cb.p_cback)(BTA_AV_REGISTER_EVT, &bta_av_data);
+  (*bta_av_cb.p_cback)(tBTA_AV_EVT::REGISTER, &bta_av_data);
 }
 
 /*******************************************************************************

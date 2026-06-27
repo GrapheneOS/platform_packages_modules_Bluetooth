@@ -54,7 +54,6 @@ std::string dump_thread_evt(bt_cb_thread_evt evt);
 std::string dump_av_conn_state(uint16_t event);
 std::string dump_av_audio_state(uint16_t event);
 std::string dump_rc_opcode(uint8_t opcode);
-std::string dump_rc_event(uint8_t event);
 std::string dump_rc_notification_event_id(uint8_t event_id);
 std::string dump_rc_pdu(uint8_t pdu);
 uint32_t devclass2uint(const DEV_CLASS dev_class);

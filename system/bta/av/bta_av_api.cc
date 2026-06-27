@@ -61,7 +61,7 @@ static const tBTA_SYS_REG bta_av_reg = {bta_av_hdl_event, BTA_AvDisable};
  *
  * Description      Enable the advanced audio/video service. When the enable
  *                  operation is complete the callback function will be
- *                  called with a BTA_AV_ENABLE_EVT. This function must
+ *                  called with a tBTA_AV_EVT::ENABLE. This function must
  *                  be called before other function in the AV API are
  *                  called.
  *
@@ -105,7 +105,7 @@ void BTA_AvDisable(void) {
  *
  * Description      Register the audio or video service to stack. When the
  *                  operation is complete the callback function will be
- *                  called with a BTA_AV_REGISTER_EVT. This function must
+ *                  called with a tBTA_AV_EVT::REGISTER. This function must
  *                  be called before AVDT stream is open.
  *
  *
@@ -154,7 +154,7 @@ void BTA_AvDeregister(tBTA_AV_HNDL hndl) {
  *
  * Description      Opens an advanced audio/video connection to a peer device.
  *                  When connection is open callback function is called
- *                  with a BTA_AV_OPEN_EVT.
+ *                  with a tBTA_AV_EVT::OPEN.
  *
  * Returns          void
  *
@@ -354,7 +354,7 @@ void BTA_AvProtectReq(tBTA_AV_HNDL hndl, uint8_t* p_data, uint16_t len) {
  * Function         BTA_AvProtectRsp
  *
  * Description      Send a content protection response.  This function must
- *                  be called if a BTA_AV_PROTECT_REQ_EVT is received.
+ *                  be called if a tBTA_AV_EVT::PROTECT_REQ is received.
  *                  This function can only be used if AV is enabled with
  *                  feature BTA_AV_FEAT_PROTECT.
  *
@@ -473,7 +473,7 @@ void BTA_AvVendorCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_CODE cmd_code, ui
  * Function         BTA_AvVendorRsp
  *
  * Description      Send a vendor dependent remote control response.
- *                  This function must be called if a BTA_AV_VENDOR_CMD_EVT
+ *                  This function must be called if a tBTA_AV_EVT::VENDOR_CMD
  *                  is received. This function can only be used if AV is
  *                  enabled with feature BTA_AV_FEAT_VENDOR.
  *

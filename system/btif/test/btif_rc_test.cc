@@ -996,7 +996,7 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt) {
   p_dev->bd_addr = RawAddress::kEmpty;
   p_dev->rc_state = BTRC_CONNECTION_STATE_CONNECTED;
 
-  btif_rc_handler(BTA_AV_RC_OPEN_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::RC_OPEN, &data);
 
   ASSERT_EQ(bluetooth::testing::avrc::btif_rc_ctrl_get_interface()
                     ->get_device_cb(data.rc_open.rc_handle)
@@ -1036,7 +1036,7 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt_coexist_disabled) {
   p_dev->bd_addr = RawAddress::kEmpty;
   p_dev->rc_state = BTRC_CONNECTION_STATE_CONNECTED;
 
-  btif_rc_handler(BTA_AV_RC_OPEN_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::RC_OPEN, &data);
   EXPECT_EQ(p_dev->launch_cmd_pending, 0);
   EXPECT_EQ(p_dev->rc_vol_label, MAX_LABEL);
   EXPECT_EQ(p_dev->rc_volume, static_cast<unsigned int>(MAX_VOLUME));
@@ -1068,7 +1068,7 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt_rc_state_connected) {
   p_dev->bd_addr = RawAddress::kEmpty;
   p_dev->rc_state = BTRC_CONNECTION_STATE_CONNECTED;
 
-  btif_rc_handler(BTA_AV_RC_OPEN_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::RC_OPEN, &data);
   // no check as function just returns
 }
 
@@ -1144,10 +1144,10 @@ TEST_F(BtifTrackChangeCBTest, handle_get_metadata_attr_response) {
 TEST_F(BtifRcTest, btif_rc_handler_no_op_events) {
   tBTA_AV data{};
   // These events only log and do nothing else.
-  btif_rc_handler(BTA_AV_RC_BROWSE_CLOSE_EVT, &data);
-  btif_rc_handler(BTA_AV_REMOTE_CMD_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::RC_BROWSE_CLOSE, &data);
+  btif_rc_handler(tBTA_AV_EVT::REMOTE_CMD, &data);
   // Default case
-  btif_rc_handler(BTA_AV_ENABLE_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::ENABLE, &data);
 }
 
 TEST_F(BtifRcConnectionTest, bt_av_rc_close_evt) {
@@ -1163,7 +1163,7 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_close_evt) {
                           .peer_addr = kDeviceAddress,
                   },
   };
-  btif_rc_handler(BTA_AV_RC_CLOSE_EVT, &close_data);
+  btif_rc_handler(tBTA_AV_EVT::RC_CLOSE, &close_data);
 
   // Verify disconnected state
   ASSERT_EQ(p_dev->rc_state, BTRC_CONNECTION_STATE_DISCONNECTED);
@@ -1390,7 +1390,7 @@ TEST_F(BtifRcHandlerTest, remote_rsp_passthrough) {
                           .label = 1,
                   }};
 
-  btif_rc_handler(BTA_AV_REMOTE_RSP_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::REMOTE_RSP, &data);
 
   ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
   auto res = future.get();
@@ -1417,7 +1417,7 @@ TEST_F(BtifRcHandlerTest, remote_rsp_vendor) {
                           .label = 2,
                   }};
 
-  btif_rc_handler(BTA_AV_REMOTE_RSP_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::REMOTE_RSP, &data);
 
   ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
   auto res = future.get();
@@ -1445,7 +1445,7 @@ TEST_F(BtifRcHandlerTest, bt_av_rc_feat_evt) {
                                        BTA_AV_FEAT_BROWSE | BTA_AV_FEAT_COVER_ARTWORK),
           }};
 
-  btif_rc_handler(BTA_AV_RC_FEAT_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::RC_FEAT, &data);
 
   ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
   auto res = future.get();
@@ -1471,7 +1471,7 @@ TEST_F(BtifRcHandlerTest, bt_av_rc_psm_evt) {
                   },
   };
 
-  btif_rc_handler(BTA_AV_RC_PSM_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::RC_PSM, &data);
 
   ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
   auto res = future.get();
@@ -1515,7 +1515,7 @@ TEST_F(BtifRcHandlerTest, meta_msg_vendor_rsp_get_caps) {
                   },
   };
 
-  btif_rc_handler(BTA_AV_META_MSG_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::META_MSG, &data);
 }
 
 TEST_F(BtifRcHandlerTest, meta_msg_vendor_rsp_get_caps_op_browse) {
@@ -1554,7 +1554,7 @@ TEST_F(BtifRcHandlerTest, meta_msg_vendor_rsp_get_caps_op_browse) {
                   },
   };
 
-  btif_rc_handler(BTA_AV_META_MSG_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::META_MSG, &data);
 }
 
 TEST_F(BtifRcHandlerTest, meta_msg_vendor_rsp_get_caps_op_browse_rsp) {
@@ -1593,7 +1593,7 @@ TEST_F(BtifRcHandlerTest, meta_msg_vendor_rsp_get_caps_op_browse_rsp) {
                   },
   };
 
-  btif_rc_handler(BTA_AV_META_MSG_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::META_MSG, &data);
 }
 
 TEST_F(BtifRcHandlerTest, bt_av_rc_browse_open_evt) {
@@ -1615,7 +1615,7 @@ TEST_F(BtifRcHandlerTest, bt_av_rc_browse_open_evt) {
   p_dev->bd_addr = RawAddress::kEmpty;
   p_dev->rc_state = BTRC_CONNECTION_STATE_CONNECTED;
 
-  btif_rc_handler(BTA_AV_RC_BROWSE_OPEN_EVT, &data);
+  btif_rc_handler(tBTA_AV_EVT::RC_BROWSE_OPEN, &data);
   ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
   auto res = future.get();
   ASSERT_TRUE(res.bt_state);

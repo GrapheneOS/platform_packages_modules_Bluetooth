@@ -732,7 +732,7 @@ static void btif_a2dp_source_encoder_user_config_update_event(
     }
     // Codec reconfiguration is in progress, and it is safe to unlock since
     // remaining tasks like starting audio session and reporting new codec
-    // will be handled by BTA_AV_RECONFIG_EVT later.
+    // will be handled by tBTA_AV_EVT::RECONFIG later.
     peer_ready_promise.set_value();
     return;
   }
