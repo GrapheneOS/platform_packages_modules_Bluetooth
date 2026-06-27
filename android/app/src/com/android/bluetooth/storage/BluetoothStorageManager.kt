@@ -325,6 +325,36 @@ constructor(
         storage.copy { isTetheringOn = value }
     }
 
+    fun getAuracastBlocklistedBroadcastNames(): Map<String, Long> {
+        return currentStorage.auracastBlocklistedBroadcastNamesMap
+    }
+
+    fun addAuracastBlocklistedBroadcastName(name: String, expirationTime: Long) {
+        updateAuracastBlocklistedBroadcastNames(mapOf(name to expirationTime), emptyList())
+    }
+
+    fun removeAuracastBlocklistedBroadcastName(name: String) {
+        updateAuracastBlocklistedBroadcastNames(emptyMap(), listOf(name))
+    }
+
+    fun updateAuracastBlocklistedBroadcastNames(
+        toAdd: Map<String, Long>,
+        toRemove: Collection<String>,
+    ) {
+        ioScope.launch {
+            dataStore.updateStorageData { storage ->
+                storage.copy {
+                    for (name in toRemove) {
+                        auracastBlocklistedBroadcastNames.remove(name)
+                    }
+                    for ((name, time) in toAdd) {
+                        auracastBlocklistedBroadcastNames[name] = time
+                    }
+                }
+            }
+        }
+    }
+
     fun getPreferredAudioProfiles(device: BluetoothDevice): Bundle {
         val proto = currentStorage.devicesMap[device.address]
         val leAudioSettings = proto?.leAudioSettings

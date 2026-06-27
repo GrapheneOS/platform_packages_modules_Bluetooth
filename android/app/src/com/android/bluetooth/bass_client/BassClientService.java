@@ -80,6 +80,7 @@ import com.android.bluetooth.le_audio.LeAudioStackEvent;
 import com.android.bluetooth.le_audio.LeAudioUtils;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.profile.ConnectableProfile;
+import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -765,13 +766,20 @@ public class BassClientService extends ConnectableProfile {
         return mEncryptionStates.getOrDefault(device, false);
     }
 
-    public BassClientService(AdapterService adapterService, ScanController scanController) {
-        this(adapterService, scanController, null);
+    public BassClientService(
+            AdapterService adapterService,
+            BluetoothStorageManager storage,
+            ScanController scanController) {
+        this(adapterService, storage, scanController, null);
     }
 
     @VisibleForTesting
-    BassClientService(AdapterService adapterService, ScanController scanController, Looper looper) {
-        super(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, adapterService);
+    BassClientService(
+            AdapterService adapterService,
+            BluetoothStorageManager storage,
+            ScanController scanController,
+            Looper looper) {
+        super(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, adapterService, storage);
         mScanController = requireNonNull(scanController);
 
         if (looper == null) {
@@ -793,7 +801,9 @@ public class BassClientService extends ConnectableProfile {
         setBassClientService(this);
 
         if (Flags.leaudioAuracastEntrypointsFeature()) {
-            mAuracastDiscoveryManager = new AuracastDiscoveryManager(adapterService, this);
+            mAuracastDiscoveryManager =
+                    new AuracastDiscoveryManager(
+                            adapterService, this, getStorage(), null, null);
             mAuracastDiscoveryManager.start();
         }
 

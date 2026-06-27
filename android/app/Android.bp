@@ -196,7 +196,6 @@ android_library {
         "androidx.core_core",
         "androidx.datastore_datastore",
         "androidx.datastore_datastore-core",
-        "androidx.datastore_datastore-preferences",
         "androidx.media_media",
         "androidx.room_room-runtime",
         "bluetooth-common-kotlinutils",

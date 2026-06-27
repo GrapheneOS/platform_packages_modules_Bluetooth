@@ -105,6 +105,8 @@ import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.le_audio.LeAudioStackEvent;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.mcp.McpService;
+import com.android.bluetooth.storage.BaseRealStorageManagerTest;
+import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -137,7 +139,7 @@ import java.util.stream.Collectors;
 /** Test cases for {@link BassClientService}. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
-public class BassClientServiceTest {
+public class BassClientServiceTest extends BaseRealStorageManagerTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
     @Rule public Expect expect = Expect.create();
@@ -145,7 +147,6 @@ public class BassClientServiceTest {
     @Spy private BassObjectsFactory mObjectsFactory = BassObjectsFactory.getInstance();
     @Mock private BluetoothManager mBluetoothManager;
     @Mock private BluetoothAdapter mAdapter;
-    @Mock private AdapterService mAdapterService;
     @Mock private ScanController mScanController;
     @Mock private CsipSetCoordinatorService mCsipService;
     @Mock private LeAudioService mLeAudioService;
@@ -405,7 +406,6 @@ public class BassClientServiceTest {
 
         Context applicationContext = ApplicationProvider.getApplicationContext();
         doReturn(applicationContext).when(mAdapterService).getApplicationContext();
-        doReturn(applicationContext.getFilesDir()).when(mAdapterService).getFilesDir();
         doReturn(mAdapterService).when(mAdapterService).getBaseContext();
         doReturn(new ParcelUuid[] {BluetoothUuid.BASS})
                 .when(mAdapterService)
@@ -462,7 +462,8 @@ public class BassClientServiceTest {
         mLooper = new TestLooper();
 
         mBassClientService =
-                new BassClientService(mAdapterService, mScanController, mLooper.getLooper());
+                new BassClientService(
+                        mAdapterService, mStorage, mScanController, mLooper.getLooper());
         mBassClientService.setAvailable(true);
 
         doReturn(Optional.of(mCsipService)).when(mAdapterService).getCsipSetCoordinatorService();
@@ -776,7 +777,8 @@ public class BassClientServiceTest {
 
         // Start again
         mBassClientService =
-                new BassClientService(mAdapterService, mScanController, mLooper.getLooper());
+                new BassClientService(
+                        mAdapterService, mStorage, mScanController, mLooper.getLooper());
         mBassClientService.setAvailable(true);
         doReturn(mBinder).when(mCallback).asBinder();
         mBassClientService.registerCallback(mCallback);
@@ -10429,7 +10431,8 @@ public class BassClientServiceTest {
     public void testAuracastDiscoveryManagerStartedWhenFlagEnabled() {
         // Re-initialize BassClientService to trigger constructor with the flag enabled
         mBassClientService =
-                new BassClientService(mAdapterService, mScanController, mLooper.getLooper());
+                new BassClientService(
+                        mAdapterService, mStorage, mScanController, mLooper.getLooper());
 
         // Verify that AuracastDiscoveryManager registers its receivers via adapterService
         verify(mAdapterService, atLeast(1))
@@ -10449,7 +10452,8 @@ public class BassClientServiceTest {
 
         // Re-initialize BassClientService to trigger constructor with the flag disabled
         mBassClientService =
-                new BassClientService(mAdapterService, mScanController, mLooper.getLooper());
+                new BassClientService(
+                        mAdapterService, mStorage, mScanController, mLooper.getLooper());
 
         // Verify that AuracastDiscoveryManager does NOT register its receivers
         verify(mAdapterService, never())
