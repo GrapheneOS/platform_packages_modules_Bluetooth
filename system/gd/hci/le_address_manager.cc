@@ -24,6 +24,7 @@
 
 #include "include/macros.h"
 #include "os/rand.h"
+using namespace std::chrono_literals;
 
 // TODO(b/378143579) For peer address not in resolving list
 
@@ -547,7 +548,7 @@ PrivateAddressIntervalRange LeAddressManager::GetNextPrivateAddressIntervalRange
   // - Wake      : Random between [(maximum_rotation_time_ - 2 min), maximum_rotation_time_]
   // - Ensure that delays are in the given range [minimum_rotation_time_, maximum_rotation_time_]
   // - Ensure that the non-wake alarm's delay is not greater than wake alarm's delay.
-  auto random_part_max_length = std::chrono::minutes(2);
+  auto random_part_max_length = 2min;
 
   auto nonwake_delay = minimum_rotation_time_ +
                        (std::chrono::milliseconds(os::GenerateRandom()) % random_part_max_length);
@@ -574,8 +575,8 @@ void LeAddressManager::CheckAddressRotationHappenedInExpectedTimeInterval(
         const std::chrono::time_point<std::chrono::system_clock>& event_time,
         const std::string& client_name) {
   // Give some tolerance since alarms may ring a little bit early or late.
-  auto lower_limit_tolerance = std::chrono::seconds(2);
-  auto upper_limit_tolerance = std::chrono::seconds(5);
+  auto lower_limit_tolerance = 2s;
+  auto upper_limit_tolerance = 5s;
 
   if (event_time < interval_min - lower_limit_tolerance ||
       event_time > interval_max + upper_limit_tolerance) {

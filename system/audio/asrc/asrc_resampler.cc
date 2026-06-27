@@ -35,6 +35,8 @@
 #include "main/shim/entry.h"
 #include "stack/include/main_thread.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth::audio::asrc {
 
 class SourceAudioHalAsrc::ClockRecovery : public bluetooth::hal::ReadClockHandler {
@@ -181,7 +183,7 @@ public:
                                       [](const bluetooth::hci::CommandCompleteView&) {}));
                     },
                     nullptr),
-            std::chrono::milliseconds(100));
+            100ms);
 
     hal::LinkClocker::Register(this);
   }

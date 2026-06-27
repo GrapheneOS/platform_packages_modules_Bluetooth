@@ -35,6 +35,8 @@
 #include "stack/include/main_thread.h"
 #include "bluetooth/types/address.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 namespace sniff_offload {
 namespace {
@@ -184,7 +186,7 @@ class SniffOffloadTest : public ::testing::Test {
                            subrate_min_local_timeout, suppress_mode_change_event,
                            suppress_subrating_event, mock_callbacks_);
      log::info("Going to wait now for the start to complete!!");
-     start_future.wait_for(std::chrono::milliseconds(50));
+     start_future.wait_for(50ms);
    }
 
   /**

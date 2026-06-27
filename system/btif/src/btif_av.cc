@@ -80,6 +80,7 @@
 #endif
 
 using namespace bluetooth;
+using namespace std::chrono_literals;
 
 /*****************************************************************************
  *  Constants & Macros
@@ -3905,7 +3906,7 @@ BtStatus btif_av_source_set_codec_config_preference(
 
   btif_av_source_dispatch_sm_event(peer_address, tBTA_AV_EVT::RECONFIGURE_REQ);
 
-  if (peer_ready_future.wait_for(std::chrono::seconds(10)) != std::future_status::ready) {
+  if (peer_ready_future.wait_for(10s) != std::future_status::ready) {
     log::error("BTIF AV Source fails to config codec");
     return BtifStatus(FAIL);
   }
@@ -3944,7 +3945,7 @@ BtStatus btif_av_source_set_optional_codecs_enabled(const RawAddress& peer_addre
     return status;
   }
 
-  if (peer_ready_future.wait_for(std::chrono::seconds(10)) != std::future_status::ready) {
+  if (peer_ready_future.wait_for(10s) != std::future_status::ready) {
     log::error("BTIF AV Source fails to set optional codecs");
     return BtifStatus(FAIL);
   }

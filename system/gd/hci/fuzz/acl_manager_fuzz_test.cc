@@ -49,6 +49,8 @@ using bluetooth::os::fake_timer::fake_timerfd_reset;
 using bluetooth::storage::StorageModule;
 using bluetooth::storage::StorageModuleImpl;
 
+using namespace std::chrono_literals;
+
 constexpr int32_t kMinTimeAdvanced = 0;
 /**
  * kMaxTotalTimeAdvanced value is referenced from
@@ -123,7 +125,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
 
   client_handler_.ClearAndWaitUntilStopped();
 
-  thread_->GetReactor()->WaitForIdle(std::chrono::milliseconds(100));
+  thread_->GetReactor()->WaitForIdle(100ms);
 
   fake_timerfd_reset();
   return 0;

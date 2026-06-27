@@ -48,6 +48,8 @@
 #include "stack/sdp/internal/sdp_api.h"
 #include "stack/sdp/sdpint.h"
 
+using namespace std::chrono_literals;
+
 using bluetooth::Uuid;
 using namespace bluetooth;
 
@@ -1128,7 +1130,7 @@ void SDP_DumpConnectionControlBlock(int fd, const tCONN_CB& conn_cb) {
   }
 }
 
-constexpr std::chrono::seconds kDumpsysTimeout = std::chrono::seconds(2);
+constexpr std::chrono::seconds kDumpsysTimeout = 2s;
 
 void sdp_dumpsys_write_string(std::string& output, const std::string& line) {
   output.append(std::format("{} {}\n", DUMPSYS_TAG, line));

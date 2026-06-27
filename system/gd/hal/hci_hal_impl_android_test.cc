@@ -28,6 +28,7 @@
 #include "os/thread.h"
 
 using ::bluetooth::os::Thread;
+using namespace std::chrono_literals;
 
 namespace bluetooth::hal {
 
@@ -58,7 +59,7 @@ public:
 };
 
 std::shared_ptr<TestBackend> backend;
-std::chrono::milliseconds TestBackend::initialization_delay = std::chrono::milliseconds(0);
+std::chrono::milliseconds TestBackend::initialization_delay = 0ms;
 
 std::shared_ptr<HciBackend> HciBackend::CreateAidl() {
   backend = std::make_shared<TestBackend>();
@@ -107,13 +108,13 @@ private:
 TEST_F(HciHalAndroidTest, init) {
   TearDown();
 
-  TestBackend::initialization_delay = std::chrono::milliseconds(100);
+  TestBackend::initialization_delay = 100ms;
   const auto t0 = std::chrono::steady_clock::now();
   SetUp();
   const auto t1 = std::chrono::steady_clock::now();
 
   EXPECT_GE(t1 - t0, TestBackend::initialization_delay);
-  TestBackend::initialization_delay = std::chrono::milliseconds(0);
+  TestBackend::initialization_delay = 0ms;
 }
 
 }  // namespace

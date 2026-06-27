@@ -32,6 +32,8 @@
 #include <memory>
 #include <mutex>
 
+using namespace std::chrono_literals;
+
 namespace testing {
 
 using aidl::android::system::suspend::BnSuspendCallback;
@@ -69,7 +71,7 @@ public:
   }
 
   ~PromiseFutureContext() {
-    auto future_status = future_.wait_for(std::chrono::seconds(2));
+    auto future_status = future_.wait_for(2s);
     if (expect_fulfillment_) {
       EXPECT_EQ(future_status, std::future_status::ready);
     } else {

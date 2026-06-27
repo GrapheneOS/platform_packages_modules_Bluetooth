@@ -21,9 +21,11 @@
 
 #include "stack/include/main_thread.h"
 
+using namespace std::chrono_literals;
+
 void sync_main_handler() {
   std::promise promise = std::promise<void>();
   std::future future = promise.get_future();
   post_on_bt_main([&promise]() { promise.set_value(); });
-  future.wait_for(std::chrono::milliseconds(3000));
+  future.wait_for(3000ms);
 }

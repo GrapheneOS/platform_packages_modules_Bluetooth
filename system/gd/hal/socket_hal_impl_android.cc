@@ -33,6 +33,8 @@
 using ::aidl::android::hardware::bluetooth::socket::BnBluetoothSocketCallback;
 using ::aidl::android::hardware::bluetooth::socket::IBluetoothSocket;
 
+using namespace std::chrono_literals;
+
 namespace bluetooth::hal {
 
 constexpr uint16_t kLeCocMtuMin = 23;
@@ -121,7 +123,7 @@ SocketHalImpl::SocketHalImpl() {
           ::ndk::ScopedAIBinder_DeathRecipient(AIBinder_DeathRecipient_new([](void* /* cookie*/) {
             log::error("The Socket HAL service died.");
             // At shutdown, sometimes the HAL service gets killed before Bluetooth.
-            std::this_thread::sleep_for(std::chrono::seconds(1));
+            std::this_thread::sleep_for(1s);
             log::fatal("Restarting Bluetooth after the socket HAL has died.");
           }));
 

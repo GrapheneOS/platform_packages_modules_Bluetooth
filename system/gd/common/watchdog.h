@@ -28,8 +28,6 @@
 namespace bluetooth {
 namespace common {
 
-using namespace std::chrono_literals;
-
 //
 // A scoped Resource Acquisition Is Initialization (RAII) watchdog timer.
 //
@@ -67,7 +65,7 @@ using namespace std::chrono_literals;
 // 'wd' goes out of scope here; the timer is safely stopped and deleted.
 class Watchdog final {
 public:
-  static constexpr std::chrono::milliseconds kMinimumTimeoutMs = 200ms;
+  static constexpr std::chrono::milliseconds kMinimumTimeoutMs = std::chrono::milliseconds(200);
   Watchdog(std::chrono::milliseconds timeout_ms);
   ~Watchdog();
   static void Dump();

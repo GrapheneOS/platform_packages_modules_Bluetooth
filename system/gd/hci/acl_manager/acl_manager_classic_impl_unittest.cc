@@ -136,8 +136,8 @@ protected:
 
   void TearDown() override {
     test_storage_.reset();
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
+    client_handler_->Synchronize(20ms);
     acl_manager_classic_.reset();
     test_round_robin_scheduler_.reset();
     test_rnr_.reset();
@@ -155,7 +155,7 @@ protected:
     auto future = promise.get_future();
     client_handler_->Post(
             common::BindOnce(&std::promise<void>::set_value, common::Unretained(&promise)));
-    auto future_status = future.wait_for(std::chrono::seconds(1));
+    auto future_status = future.wait_for(1s);
     ASSERT_EQ(future_status, std::future_status::ready);
   }
 
@@ -195,9 +195,9 @@ protected:
   }
 
   void TearDown() override {
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
+    client_handler_->Synchronize(20ms);
+    client_handler_->Synchronize(20ms);
     {
       std::promise<void> promise;
       auto future = promise.get_future();
@@ -255,8 +255,8 @@ protected:
   }
 
   void TearDown() override {
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
+    client_handler_->Synchronize(20ms);
 
     AclManagerClassicWithCallbacksTest::TearDown();
   }
@@ -485,7 +485,7 @@ TEST_F(AclManagerClassicWithCallbacksTest, test_disconnection_after_request_sync
   });
   test_hci_layer_->IncomingEvent(ConnectionRequestBuilder::Create(remote, ClassOfDevice({1, 2, 3}),
                                                                   ConnectionRequestLinkType::ACL));
-  ASSERT_EQ(std::future_status::ready, request_future.wait_for(std::chrono::seconds(1)));
+  ASSERT_EQ(std::future_status::ready, request_future.wait_for(1s));
   test_hci_layer_->IncomingEvent(
           ConnectionCompleteBuilder::Create(ErrorCode::REMOTE_USER_TERMINATED_CONNECTION, 0, remote,
                                             LinkType::ACL, Enable::DISABLED));

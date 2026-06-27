@@ -32,6 +32,7 @@
 
 using bluetooth::common::MessageLoopThread;
 using namespace bluetooth;
+using namespace std::chrono_literals;
 
 /**
  * Unit tests to verify MessageLoopThread. Must have CAP_SYS_NICE capability.
@@ -318,11 +319,11 @@ TEST_F(MessageLoopThreadTest, test_do_in_thread_synchronously_deadlock) {
   message_loop_thread2.DoInThread(base::BindOnce(
           [](MessageLoopThread* thread1, MessageLoopThread* thread2, int* value,
              std::promise<void> promise_t2_blocked) {
-            promise_t2_blocked.set_value();  // Indicates that T2 is now blocked, we can now ask T1
-                                             // to block on T2.
-            std::this_thread::sleep_for(std::chrono::milliseconds(
-                    10));  // wait for some time, so that T1 blocks on T2 (refer to next
-                           // task after future_t2_blocked.wait()).
+            // Indicates that T2 is now blocked, we can now ask T1 to block on T2.
+            promise_t2_blocked.set_value();
+            // Wait for some time, so that T1 blocks on T2
+            // (refer to next task after future_t2_blocked.wait()).
+            std::this_thread::sleep_for(10ms);
 
             // Now the attempt for T2 to block on T1 will fail, and T2 will execute this lambda on
             // T2 itself.
@@ -356,7 +357,7 @@ TEST_F(MessageLoopThreadTest, test_do_in_thread_synchronously_deadlock) {
                     [](int* value) {
                       // This sleep is just to make sure that T1 -> T2 dependency does not vanish
                       // before "thread1->DoInThreadSynchronously()" call starts.
-                      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                      std::this_thread::sleep_for(10ms);
 
                       // If *value == 1, it means the test failed, this internal lambda should not
                       // be executed first.
@@ -436,8 +437,7 @@ TEST_F(MessageLoopThreadTest, test_do_in_thread_delayed_else_return_with_move_on
           [](std::promise<int> promise, int value_set) { promise.set_value(value_set); },
           std::move(p), value_set);
 
-  auto returned_task = message_loop_thread.DoInThreadDelayedElseReturn(
-          std::move(task), std::chrono::milliseconds(1));
+  auto returned_task = message_loop_thread.DoInThreadDelayedElseReturn(std::move(task), 1ms);
 
   // The task should be returned since the thread is not running
   ASSERT_TRUE(returned_task.has_value());

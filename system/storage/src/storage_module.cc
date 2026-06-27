@@ -32,6 +32,8 @@
 #include "os/handler.h"
 #include "os/parameter_provider.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 namespace storage {
 
@@ -40,10 +42,10 @@ using os::Handler;
 static const size_t kDefaultTempDeviceCapacity = 10000;
 // Save config whenever there is a change, but delay it by this value so that burst config change
 // won't overwhelm disk
-static const std::chrono::milliseconds kDefaultConfigSaveDelay = std::chrono::milliseconds(3000);
+static const std::chrono::milliseconds kDefaultConfigSaveDelay = 3s;
 // Writing a config to disk takes a minimum 10 ms on a decent x86_64 machine
 // The config saving delay must be bigger than this value to avoid overwhelming the disk
-static const std::chrono::milliseconds kMinConfigSaveDelay = std::chrono::milliseconds(20);
+static const std::chrono::milliseconds kMinConfigSaveDelay = 20ms;
 
 const int kConfigFileComparePass = 1;
 const std::string kConfigFilePrefix = "bt_config-origin";
@@ -135,7 +137,7 @@ void StorageModuleImpl::SaveImmediately() {
   auto write_duration =
           std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
   // TODO(b/493507987): Remove this log after debugging.
-  if (write_duration >= std::chrono::milliseconds(500)) {
+  if (write_duration >= 500ms) {
     log::error("Config write took too long: {}ms", write_duration.count());
   }
 }

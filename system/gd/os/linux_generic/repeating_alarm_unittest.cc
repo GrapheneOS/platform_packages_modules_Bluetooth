@@ -118,7 +118,7 @@ TEST_F(RepeatingAlarmTest, cancel_alarm_from_callback) {
                            base::Unretained(this->alarm_), base::Unretained(&promise)),
                    1ms);
   fake_timer_advance(1);
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(1)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(1s));
 }
 
 TEST_F(RepeatingAlarmTest, schedule_while_alarm_armed) {
@@ -128,7 +128,7 @@ TEST_F(RepeatingAlarmTest, schedule_while_alarm_armed) {
   alarm_->Schedule(base::BindRepeating(&std::promise<void>::set_value, base::Unretained(&promise)),
                    10ms);
   fake_timer_advance(10);
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(1)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(1s));
   alarm_->Cancel();
 }
 

@@ -40,6 +40,7 @@
 #include "test/common/mock_functions.h"
 
 using namespace bluetooth;
+using namespace std::chrono_literals;
 
 namespace bluetooth {
 namespace avrcp {
@@ -375,7 +376,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_rc_ctrl_features) {
 
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_rc_ctrl_features(&p_dev);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   log::info("FEATURES:{}", res.feature);
   ASSERT_EQ(res.feature, BTRC_FEAT_ABSOLUTE_VOLUME | BTRC_FEAT_METADATA | BTRC_FEAT_BROWSE |
@@ -397,7 +398,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_rc_ctrl_features_coexist_disabled) {
 
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_rc_ctrl_features(&p_dev);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   log::info("FEATURES:{}", res.feature);
   ASSERT_EQ(res.feature, BTRC_FEAT_ABSOLUTE_VOLUME | BTRC_FEAT_METADATA | BTRC_FEAT_BROWSE |
@@ -958,8 +959,7 @@ TEST_F(BtifRcConnectionTest, handle_rc_browse_connect) {
 
   /* process unit test  handle_rc_browse_connect */
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_rc_browse_connect(&browse_data);
-  ASSERT_EQ(std::future_status::ready,
-            g_btrc_connection_state_future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, g_btrc_connection_state_future.wait_for(2s));
   auto res = g_btrc_connection_state_future.get();
   ASSERT_TRUE(res.bt_state);
 }
@@ -975,8 +975,7 @@ TEST_F(BtifRcConnectionTest, btif_rc_check_pending_cmd) {
 
   btif_rc_check_pending_cmd(kDeviceAddress);
 
-  ASSERT_EQ(std::future_status::ready,
-            g_btrc_connection_state_future.wait_for(std::chrono::seconds(3)));
+  ASSERT_EQ(std::future_status::ready, g_btrc_connection_state_future.wait_for(3s));
   auto res = g_btrc_connection_state_future.get();
   ASSERT_TRUE(res.rc_state);
 }
@@ -1017,8 +1016,7 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt) {
                     ->rc_state,
             BTRC_CONNECTION_STATE_CONNECTED);
 
-  ASSERT_EQ(std::future_status::ready,
-            g_btrc_connection_state_future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, g_btrc_connection_state_future.wait_for(2s));
   auto res = g_btrc_connection_state_future.get();
   ASSERT_TRUE(res.rc_state);
 }
@@ -1179,8 +1177,7 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_close_evt) {
   ASSERT_EQ(p_dev->rc_state, BTRC_CONNECTION_STATE_DISCONNECTED);
 
   // Verify callback
-  ASSERT_EQ(std::future_status::ready,
-            g_btrc_connection_state_future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, g_btrc_connection_state_future.wait_for(2s));
   auto res = g_btrc_connection_state_future.get();
   ASSERT_FALSE(res.rc_state);
   ASSERT_EQ(res.raw_address, kDeviceAddress);
@@ -1402,7 +1399,7 @@ TEST_F(BtifRcHandlerTest, remote_rsp_passthrough) {
 
   btif_rc_handler(tBTA_AV_EVT::REMOTE_RSP, &data);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.id, data.remote_rsp.rc_id);
@@ -1429,7 +1426,7 @@ TEST_F(BtifRcHandlerTest, remote_rsp_vendor) {
 
   btif_rc_handler(tBTA_AV_EVT::REMOTE_RSP, &data);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.id, 0);  // vendor_id is 0 when p_data is null
   ASSERT_EQ(res.key_state, 1);
@@ -1457,7 +1454,7 @@ TEST_F(BtifRcHandlerTest, bt_av_rc_feat_evt) {
 
   btif_rc_handler(tBTA_AV_EVT::RC_FEAT, &data);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.feature, BTRC_FEAT_ABSOLUTE_VOLUME | BTRC_FEAT_METADATA | BTRC_FEAT_BROWSE |
@@ -1483,7 +1480,7 @@ TEST_F(BtifRcHandlerTest, bt_av_rc_psm_evt) {
 
   btif_rc_handler(tBTA_AV_EVT::RC_PSM, &data);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.psm, psm);
@@ -1626,7 +1623,7 @@ TEST_F(BtifRcHandlerTest, bt_av_rc_browse_open_evt) {
   p_dev->rc_state = BTRC_CONNECTION_STATE_CONNECTED;
 
   btif_rc_handler(tBTA_AV_EVT::RC_BROWSE_OPEN, &data);
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_TRUE(res.bt_state);
 }
@@ -1754,7 +1751,7 @@ TEST_F(BtifRcHandlerTest, vendor_cmd_timeout_handler_set_app_value) {
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->vendor_cmd_timeout_handler(p_dev, 0,
                                                                                      &context);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.accepted, 0);
@@ -1971,7 +1968,7 @@ TEST_F(BtifRcHandlerTest, handle_app_cur_val_response_success) {
   tAVRC_GET_CUR_APP_VALUE_RSP rsp = {.status = AVRC_STS_NO_ERROR, .num_val = 1, .p_vals = setting};
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_app_cur_val_response(&meta_msg,
                                                                                       &rsp);
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
 }
@@ -2034,7 +2031,7 @@ TEST_F(BtifRcHandlerTest, handle_set_addressed_player_response_success) {
   tAVRC_RSP rsp = {.status = AVRC_STS_NO_ERROR};
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_set_addressed_player_response(
           &meta_msg, &rsp);
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.status, (uint8_t)AVRC_STS_NO_ERROR);
@@ -2080,7 +2077,7 @@ TEST_F(BtifRcHandlerTest, handle_change_path_response_success) {
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_change_path_response(&meta_msg,
                                                                                       &rsp);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.count, 1u);
@@ -2107,7 +2104,7 @@ TEST_F(BtifRcHandlerTest, handle_set_browsed_player_success) {
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_set_browsed_player_response(
           &meta_msg, &rsp);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.num_items, 1u);
@@ -2176,12 +2173,12 @@ TEST_F(BtifRcHandlerTest, handle_get_statusplay) {
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_get_playstatus_response(&meta_msg,
                                                                                          &rsp);
 
-  ASSERT_EQ(std::future_status::ready, future_play_status.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future_play_status.wait_for(2s));
   auto res_play_status = future_play_status.get();
   ASSERT_EQ(res_play_status.raw_address, kDeviceAddress);
   ASSERT_EQ(res_play_status.play_status, static_cast<btrc_play_status_t>(AVRC_PLAYSTATE_PLAYING));
 
-  ASSERT_EQ(std::future_status::ready, future_play_position.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future_play_position.wait_for(2s));
   auto res_play_position = future_play_position.get();
   ASSERT_EQ(res_play_position.raw_address, kDeviceAddress);
   ASSERT_EQ(res_play_position.song_len, 1u);
@@ -2204,7 +2201,7 @@ TEST_F(BtifRcHandlerTest, handle_get_folder_items_response_error_status_test) {
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_get_folder_items_response(
           &meta_msg, &rsp);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   // Expect the callback with the error status and zero count
   ASSERT_EQ(res.raw_address, kDeviceAddress);
@@ -2227,7 +2224,7 @@ TEST_F(BtifRcHandlerTest, handle_get_folder_items_response_success_zero_items_te
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_get_folder_items_response(
           &meta_msg, &rsp);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   // Expect the callback with success status and zero count
   ASSERT_EQ(res.status, BTRC_STS_NO_ERROR);
@@ -2334,7 +2331,7 @@ TEST_F(BtifRcHandlerTest, btif_rc_ctrl_upstreams_rsp_cmd_test) {
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->btif_rc_ctrl_upstreams_rsp_cmd(
           AVRC_PDU_SET_ABSOLUTE_VOLUME, &avrc_cmd, label, &p_dev);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.abs_vol, 0x5A);
@@ -2355,7 +2352,7 @@ TEST_F(BtifRcHandlerTest, btif_rc_ctrl_upstreams_rsp_cmd_test_reg_notif) {
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->btif_rc_ctrl_upstreams_rsp_cmd(
           AVRC_PDU_REGISTER_NOTIFICATION, &avrc_cmd, label, &p_dev);
 
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
   ASSERT_EQ(res.label, label);

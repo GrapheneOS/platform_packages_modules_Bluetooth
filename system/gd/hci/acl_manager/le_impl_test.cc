@@ -1370,7 +1370,7 @@ TEST_F(LeImplWithConnectionTest, on_le_event__REMOTE_CONNECTION_PARAMETER_REQUES
     le_impl_->on_le_event(view);
   }
 
-  ASSERT_EQ(std::future_status::ready, request.wait_for(std::chrono::seconds(1)));
+  ASSERT_EQ(std::future_status::ready, request.wait_for(1s));
 }
 
 // b/260920739

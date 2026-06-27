@@ -267,7 +267,7 @@ protected:
   void TearDown() override {
     sync_client_handler();
     if (le_scanning_manager != nullptr) {
-      client_handler_->Synchronize(std::chrono::milliseconds(20));
+      client_handler_->Synchronize(20ms);
     }
     test_le_address_manager_.reset();
     test_controller_.reset();
@@ -288,7 +288,7 @@ protected:
   }
 
   void sync_client_handler() {
-    log::assert_that(thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2)),
+    log::assert_that(thread_->GetReactor()->WaitForIdle(2s),
                      "assert failed: thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2))");
   }
 

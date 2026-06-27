@@ -55,6 +55,8 @@
 using bluetooth::core::testing::MockCoreInterface;
 using ::testing::ElementsAre;
 
+using namespace std::chrono_literals;
+
 namespace {
 const RawAddress kRawAddress("11:22:33:44:55:66");
 constexpr char kBdName[] = {'k', 'B', 'd', 'N', 'a', 'm', 'e', '\0'};
@@ -394,7 +396,7 @@ TEST_F(BtifDmWithStackTest, test_btif_dm_reset_irk) {
   auto paired_devices = btif_config_get_paired_devices();
 
   ASSERT_TRUE(paired_devices.empty());
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2));
+  thread_->GetReactor()->WaitForIdle(2s);
 }
 
 TEST_F_WITH_FLAGS(BtifDmWithStackTest, btif_is_interesting_le_service_gmcs,

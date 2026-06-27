@@ -27,6 +27,8 @@
 using ::aidl::android::hardware::bluetooth::gatt::BnBluetoothGattCallback;
 using ::aidl::android::hardware::bluetooth::gatt::IBluetoothGatt;
 
+using namespace std::chrono_literals;
+
 namespace bluetooth::hal {
 
 constexpr int32_t kGattPropertyNotify = 0x10;
@@ -128,7 +130,7 @@ GattHalImpl::GattHalImpl() {
           ::ndk::ScopedAIBinder_DeathRecipient(AIBinder_DeathRecipient_new([](void* /* cookie*/) {
             log::error("The Gatt HAL service died.");
             // At shutdown, sometimes the HAL service gets killed before Bluetooth.
-            std::this_thread::sleep_for(std::chrono::seconds(1));
+            std::this_thread::sleep_for(1s);
             log::fatal("Restarting Bluetooth after the Gatt HAL has died.");
           }));
 

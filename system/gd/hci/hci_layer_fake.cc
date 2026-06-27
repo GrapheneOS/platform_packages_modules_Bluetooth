@@ -34,6 +34,7 @@ using common::BidiQueueEnd;
 using packet::kLittleEndian;
 using packet::PacketView;
 using packet::RawBuilder;
+using namespace std::chrono_literals;
 
 PacketView<packet::kLittleEndian> GetPacketView(std::unique_ptr<packet::BasePacketBuilder> packet) {
   auto bytes = std::make_shared<std::vector<uint8_t>>();
@@ -112,9 +113,9 @@ void HciLayerFake::EnqueueCommand(
 CommandView HciLayerFake::GetCommand() {
   std::lock_guard<std::mutex> lock(mutex_);
 
-  if (!condition_.wait_for(
-              mutex_, std::chrono::milliseconds(1000),
-              [this]() EXCLUSIVE_LOCKS_REQUIRED(mutex_) { return !command_queue_.empty(); })) {
+  if (!condition_.wait_for(mutex_, 1000ms, [this]() EXCLUSIVE_LOCKS_REQUIRED(mutex_) {
+        return !command_queue_.empty();
+      })) {
     ADD_FAILURE() << "Command queue is empty";
     return empty_command_view_;
   }
@@ -310,7 +311,7 @@ void HciLayerFake::IncomingAclData(uint16_t handle, std::unique_ptr<AclBuilder> 
                               return std::make_unique<AclView>(acl2);
                             },
                             queue_end, handle, acl_view, base::Passed(std::move(promise))));
-  auto status = future.wait_for(std::chrono::milliseconds(1000));
+  auto status = future.wait_for(1000ms);
   ASSERT_EQ(status, std::future_status::ready);
 }
 

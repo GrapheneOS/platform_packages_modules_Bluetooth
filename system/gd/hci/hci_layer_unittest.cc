@@ -445,7 +445,7 @@ TEST_F(HciLayerTest, vendor_specific_status_instead_of_complete) {
                                                  OpCode::LE_GET_VENDOR_CAPABILITIES,
                                                  std::make_unique<RawBuilder>()));
 
-  ASSERT_EQ(std::future_status::ready, callback_future.wait_for(std::chrono::seconds(1)));
+  ASSERT_EQ(std::future_status::ready, callback_future.wait_for(1s));
   ASSERT_EQ(OpCode::LE_GET_VENDOR_CAPABILITIES, callback_future.get());
 }
 

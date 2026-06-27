@@ -129,7 +129,7 @@ public:
     std::promise<void> promise;
     auto future = promise.get_future();
     handler_->Post(base::BindOnce(&std::promise<void>::set_value, base::Unretained(&promise)));
-    auto future_status = future.wait_for(std::chrono::seconds(1));
+    auto future_status = future.wait_for(1s);
     EXPECT_EQ(future_status, std::future_status::ready);
   }
 

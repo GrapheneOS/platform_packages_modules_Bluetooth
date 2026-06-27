@@ -55,8 +55,10 @@ using testing::TestParamInfo;
 using testing::Values;
 using testing::WithParamInterface;
 
+using namespace std::chrono_literals;
+
 namespace {
-static constexpr auto kTimeout = std::chrono::seconds(5);
+static constexpr auto kTimeout = 5s;
 static constexpr uint8_t kMaxRetryCounterForReadRemoteCapability = 0x03;
 static constexpr uint8_t kMaxRetryCounterForCreateConfig = 0x03;
 static constexpr uint8_t kMaxRetryCounterForSetProcedureParameter = 0x0a;
@@ -232,7 +234,7 @@ struct CsModule {
   }
 
   void Stop() {
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
 
     client_handler_->ClearAndWaitUntilStopped();
     test_hci_layer_.reset();

@@ -37,6 +37,8 @@ using bluetooth::os::Handler;
 using bluetooth::os::Thread;
 using bluetooth::os::fake_timer::fake_timerfd_reset;
 
+using namespace std::chrono_literals;
+
 static Thread* thread_ = nullptr;
 
 extern "C" int LLVMFuzzerInitialize(int* /* argc */, char*** /* argv */) {
@@ -73,8 +75,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   hciLayer.reset();
   fuzzHal.reset();
 
-  thread_->GetReactor()->WaitForIdle(std::chrono::milliseconds(100));
-
+  thread_->GetReactor()->WaitForIdle(100ms);
 
   fake_timerfd_reset();
   return 0;

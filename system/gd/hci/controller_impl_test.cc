@@ -713,7 +713,7 @@ TEST_F(ControllerTest, feature_spec_version_098_no_dab_test) {
 
 TEST_F(ControllerTest, set_dynamic_audio_buffer_time) {
   controller_->SetDabAudioBufferTime(123);
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
   ASSERT_EQ(0, test_hci_layer_->dynamic_audio_buffer_time);
 }
 
@@ -738,7 +738,7 @@ TEST_F(Controller103Test, feature_spec_version_103_dab_test) {
 
 TEST_F(Controller103Test, set_dynamic_audio_buffer_time) {
   controller_->SetDabAudioBufferTime(123);
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
   ASSERT_EQ(123, test_hci_layer_->dynamic_audio_buffer_time);
 }
 
@@ -932,7 +932,7 @@ TEST_F(ControllerTest, GetLeSuggestedDefaultAndMaxDataLengthV2) {
 
   // Re-initialize the controller to query and parse V2 parameters during startup
   controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
 
   // Verify that V2 Suggested Default is populated
   ASSERT_EQ(controller_->GetLeSuggestedDefaultDataLengthV2(), 0x1FEF);
@@ -1390,7 +1390,7 @@ TEST_F(ControllerTest, IpuSupported) {
 
   // Re-initialize the controller to read the new features
   controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
 
   // Verify LE_SET_HOST_FEATURE calls
   EXPECT_THAT(test_hci_layer_->le_set_host_feature_bits,
@@ -1425,7 +1425,7 @@ TEST_F(ControllerTest, IpuSupported_PropertyDisabled) {
 
   // Re-initialize the controller to read the new features
   controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
 
   // Verify LE_SET_HOST_FEATURE calls do not contain IPU features
   EXPECT_THAT(test_hci_layer_->le_set_host_feature_bits,
@@ -1452,7 +1452,7 @@ TEST_F(ControllerTest, IpuSupported_FlagDisabled) {
 
   // Re-initialize the controller to read the new features
   controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
 
   // Verify LE_SET_HOST_FEATURE calls are empty
   EXPECT_THAT(test_hci_layer_->le_set_host_feature_bits,
@@ -1475,7 +1475,7 @@ TEST_F(ControllerTest, HdtSupported) {
   test_hci_layer_->le_features_to_return = le_features;
 
   controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
 
   ASSERT_TRUE(controller_->IsLeHdtSupported());
 
@@ -1492,7 +1492,7 @@ TEST_F(ControllerTest, DataLengthV2Support) {
   test_hci_layer_->le_features_to_return = le_features;
 
   controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
 
   auto max_data_len_v2 = controller_->GetLeMaximumDataLengthV2(Controller::kHdtPhy);
   ASSERT_EQ(max_data_len_v2.supported_max_tx_octets_, 0x1FEF);
@@ -1516,7 +1516,7 @@ TEST_F(ControllerTest, LeSetHdtDefaultParametersCommandTest) {
   le_features |= (1ULL << 56);
   test_hci_layer_->le_features_to_return = le_features;
   controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
-  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+  thread_->GetReactor()->WaitForIdle(1s);
   ASSERT_TRUE(controller_->IsLeHdtSupported());
 
   bluetooth::os::SetSystemProperty("bluetooth.ble.high_data_throughput_phy.enabled", "false");

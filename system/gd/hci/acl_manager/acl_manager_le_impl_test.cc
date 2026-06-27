@@ -40,10 +40,12 @@ using bluetooth::packet::kLittleEndian;
 using bluetooth::packet::PacketView;
 using testing::_;
 
+using namespace std::chrono_literals;
+
 namespace {
 
-constexpr auto kTimeout = std::chrono::seconds(2);
-constexpr auto kShortTimeout = std::chrono::milliseconds(100);
+constexpr auto kTimeout = 2s;
+constexpr auto kShortTimeout = 100ms;
 const bluetooth::hci::AddressWithType empty_address_with_type = bluetooth::hci::AddressWithType();
 
 }  // namespace
@@ -149,10 +151,10 @@ protected:
     // through fake_registry_.
     test_storage_.reset();
     le_connections_.clear();
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
+    client_handler_->Synchronize(20ms);
+    client_handler_->Synchronize(20ms);
+    client_handler_->Synchronize(20ms);
     acl_manager_.reset();
     test_round_robin_scheduler_.reset();
     test_controller_.reset();
@@ -164,7 +166,7 @@ protected:
   }
 
   void sync_client_handler() {
-    log::assert_that(thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2)),
+    log::assert_that(thread_->GetReactor()->WaitForIdle(2s),
                      "assert failed: thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2))");
   }
 
@@ -301,7 +303,7 @@ protected:
     // is cleared after the AclConnectionInterface is deleted
     // through fake_registry_.
     connection_.reset();
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
     AclManagerTest::TearDown();
   }
 
@@ -551,9 +553,9 @@ TEST_F(AclManagerWithLeConnectionTest, invoke_registered_callback_le_disconnect_
 TEST_F(AclManagerWithLeConnectionTest, invoke_registered_callback_le_queue_disconnect) {
   auto reason = ErrorCode::REMOTE_USER_TERMINATED_CONNECTION;
   test_hci_layer_->Disconnect(handle_, reason);
-  client_handler_->Synchronize(std::chrono::milliseconds(20));
-  client_handler_->Synchronize(std::chrono::milliseconds(20));
-  client_handler_->Synchronize(std::chrono::milliseconds(20));
+  client_handler_->Synchronize(20ms);
+  client_handler_->Synchronize(20ms);
+  client_handler_->Synchronize(20ms);
 
   EXPECT_CALL(mock_le_connection_management_callbacks_, OnDisconnection(reason));
   connection_->RegisterCallbacks(&mock_le_connection_management_callbacks_, client_handler_);
@@ -663,8 +665,8 @@ TEST_F(AclManagerWithResolvableAddressTest, create_connection_cancel_fail) {
   GetConnectionManagementCommand(OpCode::LE_CREATE_CONNECTION);
   test_hci_layer_->IncomingEvent(LeCreateConnectionStatusBuilder::Create(ErrorCode::SUCCESS, 0x01));
 
-  client_handler_->Synchronize(std::chrono::milliseconds(20));
-  client_handler_->Synchronize(std::chrono::milliseconds(20));
+  client_handler_->Synchronize(20ms);
+  client_handler_->Synchronize(20ms);
 
   Address remote2 = Address::FromString("A1:A2:A3:A4:A5:A7").value();
   auto remote_with_type2 = AddressWithType(remote2, AddressType::PUBLIC_DEVICE_ADDRESS);

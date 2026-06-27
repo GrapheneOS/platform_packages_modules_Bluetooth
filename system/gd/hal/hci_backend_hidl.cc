@@ -36,6 +36,8 @@ using IBluetoothHci_1_0 = ::android::hardware::bluetooth::V1_0::IBluetoothHci;
 using IBluetoothHci_1_1 = ::android::hardware::bluetooth::V1_1::IBluetoothHci;
 using IBluetoothHciCallbacks_1_1 = ::android::hardware::bluetooth::V1_1::IBluetoothHciCallbacks;
 
+using namespace std::chrono_literals;
+
 namespace bluetooth::hal {
 
 class HidlHciCallbacks : public IBluetoothHciCallbacks_1_1 {
@@ -99,7 +101,7 @@ class HidlHci : public HciBackend {
       common::StopWatch::DumpStopWatchLog();
       common::Watchdog::Dump();
       // At shutdown, sometimes the HAL service gets killed before Bluetooth.
-      std::this_thread::sleep_for(std::chrono::seconds(1));
+      std::this_thread::sleep_for(1s);
       log::fatal("The Bluetooth HAL died.");
     }
   };
