@@ -204,7 +204,7 @@ void BTA_dm_on_hw_off() {
   bta_dm_search_stop();
 }
 
-void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_promise) {
+void BTA_dm_on_hw_on(std::string local_name, std::promise<void> enable_promise) {
   uint8_t key_mask = 0;
   tBTA_BLE_LOCAL_ID_KEYS id_key;
 
