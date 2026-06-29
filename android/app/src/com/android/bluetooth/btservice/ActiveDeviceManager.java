@@ -1068,7 +1068,6 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 return;
             }
 
-            // Just assign locally the new value
             if (device != null && !Objects.equals(mLeAudioActiveDevice, device)) {
                 if (!Util.isDualModeAudioEnabled()) {
                     setA2dpActiveDevice(null, /* stopAudio= */ false);
@@ -1077,19 +1076,29 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 setHearingAidActiveDevice(null, /* stopAudio= */ false);
             }
 
-            // This covers the call audio routing case across classic BT and BLE.
-            // Because there's only one active device at the same time. So if a device connect with
-            // HFP & LE audio and when LE audio device is disconnected, we should fallback the
-            // active device to the HFP.
-            // LE case has isBroadcastingAudio which would set the active device to null when
-            // broadcasting the audio. So we shouldn't try to change the active device in this case.
-            if (device == null && !Util.isDualModeAudioEnabled() && !isBroadcastingAudio()) {
-                Log.i(TAG, "LE audio active device is null. Try to fallback to the active device.");
-                synchronized (mLock) {
-                    setFallbackDeviceActiveLocked(mLeAudioActiveDevice /* recentlyRemovedDevice */);
+            if (!Flags.admFixLeActiveDeviceFallback()
+                    || !Objects.equals(mLeAudioActiveDevice, device)) {
+                // This covers the call audio routing case across classic BT and BLE.
+                // Because there's only one active device at the same time. So if we are connected
+                // to an HFP device and a separate LE audio device, and that LE audio device is no
+                // longer active, we should attempt an active device fallback (to the HFP device).
+                // Note that setFallbackDeviceActiveLocked does not target a profile or device.
+                // LE case has isBroadcastingAudio which would set the active device to null
+                // when broadcasting the audio. So we shouldn't try to change the active device
+                // in this case.
+                if (device == null && !Util.isDualModeAudioEnabled() && !isBroadcastingAudio()) {
+                    Log.i(
+                            TAG,
+                            "LE audio active device is null. Try to fallback to the active"
+                                    + " device.");
+                    synchronized (mLock) {
+                        setFallbackDeviceActiveLocked(
+                                mLeAudioActiveDevice /* recentlyRemovedDevice */);
+                    }
                 }
             }
 
+            // Just assign locally the new value
             mLeAudioActiveDevice = device;
         }
     }
