@@ -72,6 +72,10 @@
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"Fil: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Lukk"</string>
     <string name="bluetooth_obex_attribution_label" msgid="5994979205221072554">"Bluetooth OBEX-deling"</string>
+    <!-- no translation found for battery_service_attribution_label (3574940996872815275) -->
+    <skip />
+    <!-- no translation found for bass_client_attribution_label (24060015908238118) -->
+    <skip />
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"OK"</string>
     <string name="unknown_file" msgid="3719981572107052685">"Ukjent fil"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"Det finnes ingen app på enheten som kan håndtere denne filtypen. \n"</string>
@@ -146,4 +150,40 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"I nærheten"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Ukjent strøm"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"enheter"</string>
+    <!-- no translation found for auracast_mic_title (2823617044137893015) -->
+    <skip />
+    <!-- no translation found for auracast_mic_add_image_label (1267120889154217844) -->
+    <skip />
+    <!-- no translation found for auracast_mic_private_channel (756152924284344295) -->
+    <skip />
+    <!-- no translation found for auracast_mic_private_channel_summary (4391675890065355617) -->
+    <skip />
+    <!-- no translation found for auracast_mic_broadcast_name_label (3826282061463405861) -->
+    <skip />
+    <!-- no translation found for auracast_mic_default_broadcast_name (4754644228760243762) -->
+    <skip />
+    <!-- no translation found for auracast_mic_password_label (21635366775600490) -->
+    <skip />
+    <!-- no translation found for auracast_mic_default_built_in_mic_name (4168843977668670381) -->
+    <skip />
+    <!-- no translation found for auracast_mic_default_wired_mic_name (9111124715209061689) -->
+    <skip />
+    <!-- no translation found for auracast_mic_umo_artist (1688287796630164529) -->
+    <skip />
+    <!-- no translation found for auracast_mic_password_error (2594444413230231635) -->
+    <skip />
+    <!-- no translation found for auracast_mic_start_btn (6627857853607469306) -->
+    <skip />
+    <!-- no translation found for auracast_mic_end_btn (9092688585922565352) -->
+    <skip />
+    <!-- no translation found for auracast_mic_mute_btn (908822218601935992) -->
+    <skip />
+    <!-- no translation found for auracast_mic_unmute_btn (3732021898100516634) -->
+    <skip />
+    <!-- no translation found for auracast_mic_show_password (6689355081120375535) -->
+    <skip />
+    <!-- no translation found for auracast_mic_bt_off_subtitle (6443114644010410113) -->
+    <skip />
+    <!-- no translation found for auracast_mic_add_image_error (8495715485868368498) -->
+    <skip />
 </resources>
