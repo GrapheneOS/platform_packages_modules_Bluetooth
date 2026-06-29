@@ -323,4 +323,10 @@ void LogRfcommMxEvent(hci::Address address, State state);
  */
 void LogBondRepairComplete(hci::Address address, bt_bond_state_t state, uint8_t fail_reason);
 
+/**
+ * Logs the status of a pairing event from BTM.
+ * @param address address of the remote device
+ * @param status the status of the pairing event
+ */
+void LogPairingBtmStatusEvent(hci::Address address, tBTM_STATUS status);
 }  // namespace bluetooth::metrics
