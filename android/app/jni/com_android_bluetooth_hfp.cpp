@@ -74,6 +74,7 @@ public:
     return instance;
   }
 
+private:
   void ConnectionStateCallback(bluetooth::headset::bthf_connection_state_t state,
                                RawAddress bd_addr, uint8_t reason) override {
     log::info("{} for {}", state, bd_addr);

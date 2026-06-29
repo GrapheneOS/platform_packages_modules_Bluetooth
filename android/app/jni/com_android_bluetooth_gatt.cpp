@@ -749,6 +749,7 @@ public:
     return instance;
   }
 
+private:
   void OnAdvertisingSetStarted(int reg_id, uint8_t advertiser_id, int8_t tx_power, uint8_t status) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
@@ -850,6 +851,7 @@ public:
     return instance;
   }
 
+private:
   void OnDistanceMeasurementStarted(RawAddress address, uint8_t method) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
@@ -1018,9 +1020,6 @@ static void gattClientConnectNative(JNIEnv* env, jobject /* object */, jint app_
                                     jboolean opportunistic, jboolean prefer_relax_mode,
                                     jboolean auto_mtu_enabled, jint path_loss_threshold,
                                     jint rssi_threshold) {
-  constexpr jint JAVA_RSSI_THRESHOLD_NOT_SET = -128;
-  constexpr jint JAVA_PATHLOSS_THRESHOLD_NOT_SET = -1;
-
   if (!sGattIf) {
     return;
   }
@@ -1031,14 +1030,12 @@ static void gattClientConnectNative(JNIEnv* env, jobject /* object */, jint app_
   // We map the Java constants and any out-of-range values to the native "no filtering" constant,
   // and safely cast valid in-range values to int8_t.
   int8_t mapped_path_loss = BTGATT_PATH_LOSS_THRESHOLD_NO_FILTERING;
-  if (path_loss_threshold != JAVA_PATHLOSS_THRESHOLD_NOT_SET && path_loss_threshold >= 0 &&
-      path_loss_threshold <= 100) {
+  if (path_loss_threshold >= 0 && path_loss_threshold <= 100) {
     mapped_path_loss = static_cast<int8_t>(path_loss_threshold);
   }
 
   int8_t mapped_rssi = BTGATT_RSSI_THRESHOLD_NO_FILTERING;
-  if (rssi_threshold != JAVA_RSSI_THRESHOLD_NOT_SET && rssi_threshold >= -127 &&
-      rssi_threshold <= 20) {
+  if (rssi_threshold >= -127 && rssi_threshold <= 20) {
     mapped_rssi = static_cast<int8_t>(rssi_threshold);
   }
 
@@ -1517,11 +1514,8 @@ static AdvertiseParameters parseParams(JNIEnv* env, jobject i) {
 }
 
 static PeriodicAdvertisingParameters parsePeriodicParams(JNIEnv* env, jobject i) {
-  PeriodicAdvertisingParameters p;
-
   if (i == NULL) {
-    p.enable = false;
-    return p;
+    return {.enable = false};
   }
 
   jclass clazz = env->GetObjectClass(i);
@@ -1532,16 +1526,14 @@ static PeriodicAdvertisingParameters parsePeriodicParams(JNIEnv* env, jobject i)
   methodId = env->GetMethodID(clazz, "getInterval", "()I");
   uint16_t interval = env->CallIntMethod(i, methodId);
 
-  p.enable = true;
-  p.include_adi = true;
-  p.min_interval = interval;
-  p.max_interval = interval + 16; /* 20ms difference between min and max */
-  uint16_t props = 0;
-  if (includeTxPower) {
-    props |= 0x40;
-  }
-  p.periodic_advertising_properties = props;
-  return p;
+  return {
+          .enable = true,
+          .include_adi = true,
+          .min_interval = interval,
+          .max_interval =
+                  static_cast<uint16_t>(interval + 16),  // 20ms difference between min and max
+          .periodic_advertising_properties = includeTxPower ? uint16_t{0x40} : uint16_t{0},
+  };
 }
 
 static void ble_advertising_set_started_cb(int /*reg_id*/, int app_id, uint8_t advertiser_id,

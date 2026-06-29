@@ -38,17 +38,18 @@ typedef enum { BTPAN_STATE_ENABLED = 0, BTPAN_STATE_DISABLED = 1 } btpan_control
 /**
  * Callback for pan connection state
  */
-typedef void (*btpan_connection_state_callback)(btpan_connection_state_t state, BtStatus error,
-                                                const RawAddress bd_addr, int local_role,
-                                                int remote_role, const char* ifname);
 typedef void (*btpan_control_state_callback)(btpan_control_state_t state, int local_role,
                                              BtStatus error, const char* ifname);
+typedef void (*btpan_connection_state_callback)(btpan_connection_state_t state, BtStatus error,
+                                                RawAddress bd_addr, int local_role, int remote_role,
+                                                const char* ifname);
 
 typedef struct {
   size_t size;
   btpan_control_state_callback control_state_cb;
   btpan_connection_state_callback connection_state_cb;
 } btpan_callbacks_t;
+
 typedef struct {
   /** set to size of this struct*/
   size_t size;

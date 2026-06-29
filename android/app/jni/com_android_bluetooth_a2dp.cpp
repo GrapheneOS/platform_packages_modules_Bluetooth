@@ -125,8 +125,8 @@ static void bta2dp_audio_state_callback(const RawAddress& bd_addr, btav_audio_st
 
 static void bta2dp_audio_config_callback(
         const RawAddress& bd_addr, btav_a2dp_codec_config_t codec_config,
-        std::vector<btav_a2dp_codec_config_t> codecs_local_capabilities,
-        std::vector<btav_a2dp_codec_config_t> codecs_selectable_capabilities) {
+        const std::vector<btav_a2dp_codec_config_t>& codecs_local_capabilities,
+        const std::vector<btav_a2dp_codec_config_t>& codecs_selectable_capabilities) {
   log::info("{}: codec: {}, local codecs: {}, selectable codecs: {}", bd_addr,
             codec_config.CodecNameStr(),
             btav_a2dp_codec_config_t::PrintCodecs(codecs_local_capabilities),

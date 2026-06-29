@@ -33,7 +33,6 @@
 
 using bluetooth::le_audio::GattConnectionState;
 using bluetooth::le_audio::LeAudioServerCallbacks;
-using bluetooth::le_audio::LeAudioServerCodecConfig;
 using bluetooth::le_audio::LeAudioServerInterface;
 
 namespace android {

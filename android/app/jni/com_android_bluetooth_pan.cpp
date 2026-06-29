@@ -54,7 +54,7 @@ static void control_state_callback(btpan_control_state_t state, int local_role, 
 }
 
 static void connection_state_callback(btpan_connection_state_t state, BtStatus error,
-                                      const RawAddress bd_addr, int local_role, int remote_role,
+                                      RawAddress bd_addr, int local_role, int remote_role,
                                       const char* ifname) {
   log::debug("state:{}, local_role:{}, remote_role:{}, ifname:{}", state, local_role, remote_role,
              ifname ? ifname : "NULL");

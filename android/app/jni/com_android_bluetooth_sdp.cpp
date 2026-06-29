@@ -55,7 +55,8 @@ static const btsdp_interface_t* sBluetoothSdpInterface = NULL;
 static void sdp_search_callback(BtStatus status, const RawAddress& bd_addr, const Uuid& uuid_in,
                                 int record_size, bluetooth_sdp_record* record);
 
-btsdp_callbacks_t sBluetoothSdpCallbacks = {sizeof(sBluetoothSdpCallbacks), sdp_search_callback};
+static btsdp_callbacks_t sBluetoothSdpCallbacks = {sizeof(sBluetoothSdpCallbacks),
+                                                   sdp_search_callback};
 
 static jobject sCallbacksObj = NULL;
 
