@@ -305,7 +305,6 @@ void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 
 void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover);
-void bta_gattc_start_discover_internal(tBTA_GATTC_CLCB* p_clcb);
 void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
@@ -365,7 +364,6 @@ tBTA_GATTC_SERV* bta_gattc_find_srvr_cache(const RawAddress& bda);
 /* discovery functions */
 void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_DISC_RES* p_data);
 void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_STATUS status);
-tGATT_STATUS bta_gattc_discover_pri_service(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type);
 const std::list<gatt::Service>* bta_gattc_get_services(tCONN_ID conn_id);
 const gatt::Service* bta_gattc_get_service_for_handle(tCONN_ID conn_id, uint16_t handle);
 const gatt::Characteristic* bta_gattc_get_characteristic_srcb(tBTA_GATTC_SERV* p_srcb,
@@ -391,9 +389,6 @@ tBTA_GATTC_CONN* bta_gattc_conn_alloc(const RawAddress& remote_bda);
 tBTA_GATTC_CONN* bta_gattc_conn_find(const RawAddress& remote_bda);
 tBTA_GATTC_CONN* bta_gattc_conn_find_alloc(const RawAddress& remote_bda);
 bool bta_gattc_conn_dealloc(const RawAddress& remote_bda);
-
-/* bta_gattc_cache */
-bool bta_gattc_read_db_hash(tBTA_GATTC_CLCB* p_clcb, bool is_svc_chg);
 
 /* bta_gattc_db_storage */
 gatt::Database bta_gattc_hash_load(const Octet16& hash);
