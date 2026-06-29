@@ -24,9 +24,7 @@ import android.bluetooth.BluetoothLeBroadcastMetadata;
 @JavaPassthrough(annotation="@android.annotation.Hide")
 interface IBluetoothLeBroadcastSinkCallback {
     void onSearchStarted();
-    void onSearchStartFailed(int reason);
     void onSearchStopped(int reason);
-    void onSearchStopFailed(int reason);
     void onSourceFound(in BluetoothLeBroadcastMetadata metadata);
     void onSourceLost(int broadcastId);
     void onSourceStreamSynced(int broadcastId, int reason);
