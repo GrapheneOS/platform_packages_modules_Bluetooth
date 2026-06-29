@@ -83,7 +83,7 @@ TEST(GattDatabaseTest, matchExampleInBtSpecV52) {
                         0x8A, 0x88, 0x30, 0xBB, 0xB9, 0xFB, 0xA9, 0x90};
   std::reverse(expected_hash.begin(), expected_hash.end());
 
-  Octet16 result_hash = gatts_calculate_database_hash(srv_list_info);
+  Octet16 result_hash = gatts_calculate_database_hash(*srv_list_info);
 
   ASSERT_EQ(result_hash, expected_hash);
 }
@@ -105,7 +105,7 @@ TEST(GattDatabaseTest, included_service_with_128bit_uuid_hash_test) {
   gatts_init_service_db(local_db[1], Uuid::From16Bit(0x1808), true, 0x0001, 2);
   gatts_add_included_service(local_db[1], 0x0010, 0x0010, uuid_128bit);
 
-  Octet16 result_hash = gatts_calculate_database_hash(srv_list_info);
+  Octet16 result_hash = gatts_calculate_database_hash(*srv_list_info);
   Octet16 expected_hash{0x5B, 0xF0, 0xAB, 0x8F, 0x1B, 0xB4, 0xDA, 0x60,
                         0x6A, 0x00, 0x3E, 0xAF, 0xB4, 0x98, 0xC3, 0xB0};
 

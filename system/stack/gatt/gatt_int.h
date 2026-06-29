@@ -811,7 +811,7 @@ bluetooth::Uuid* gatts_get_service_uuid(tGATT_SVC_DB* p_db);
 void gatts_proc_srv_chg_ind_ack(const RawAddress& bda);
 
 /* gatt_sr_hash.cc */
-Octet16 gatts_calculate_database_hash(std::shared_ptr<std::list<tGATT_SRV_LIST_ELEM>> lst_ptr);
+Octet16 gatts_calculate_database_hash(const std::list<tGATT_SRV_LIST_ELEM>& lst_ptr);
 
 /* gatt_offload.cc */
 bool gatt_offload_init();
