@@ -1860,6 +1860,9 @@ static void handle_set_addressed_player_response(tBTA_AV_META_MSG* pmeta_msg, tA
  **************************************************************************/
 static void handle_get_folder_items_response(tBTA_AV_META_MSG* pmeta_msg,
                                              tAVRC_GET_ITEMS_RSP* p_rsp) {
+  static_assert(static_cast<int>(AVRC_STS_NO_ERROR) == static_cast<int>(BTRC_STS_NO_ERROR));
+  static_assert(static_cast<int>(AVRC_STS_INTERNAL_ERR) == static_cast<int>(BTRC_STS_INTERNAL_ERR));
+
   btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(pmeta_msg->rc_handle);
   if (p_dev == nullptr) {
     log::error("p_dev nullptr");
@@ -1944,7 +1947,7 @@ static void handle_get_folder_items_response(tBTA_AV_META_MSG* pmeta_msg,
   } else {
     log::error("Error {}", p_rsp->status);
     CTRL_HAL_CBACK(bt_rc_ctrl_callbacks->get_folder_items_cb, p_dev->bd_addr,
-                   (btrc_status_t)p_rsp->status, nullptr, 0);
+                   static_cast<btrc_status_t>(p_rsp->status), nullptr, 0);
   }
 }
 /***************************************************************************
