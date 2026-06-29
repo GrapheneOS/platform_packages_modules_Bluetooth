@@ -79,6 +79,7 @@ import com.android.bluetooth.le_audio.LeAudioConstants;
 import com.android.bluetooth.le_audio.LeAudioStackEvent;
 import com.android.bluetooth.le_audio.LeAudioUtils;
 import com.android.bluetooth.le_scan.ScanController;
+import com.android.bluetooth.mcp.McpService;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.GuardedBy;
@@ -2677,8 +2678,7 @@ public class BassClientService extends ConnectableProfile {
                     // this is to make sure the active sources are notified even if already synced
                     clearNotifiedFlags();
 
-                    if (!firstForegroundStart
-                            && isAnySearchInProgress()) {
+                    if (!firstForegroundStart && isAnySearchInProgress()) {
                         Log.e(TAG, "startSearchingForSources: already started");
                         mCallbacks.notifySearchStartFailed(
                                 BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE);
@@ -3608,9 +3608,7 @@ public class BassClientService extends ConnectableProfile {
                 if (activeBroadcastIds.isEmpty()) {
                     if (mIsUnicastAutoResuming) {
                         Log.i(TAG, "handleAnnouncementMonitor: Resume Unicast");
-                        getAdapterService()
-                                .getMcpService()
-                                .ifPresent(mcpService -> mcpService.playRequest());
+                        getAdapterService().getMcpService().ifPresent(McpService::playRequest);
                     }
                 } else if (isAnyReceiverSyncedToBroadcast(broadcastId)
                         && Collections.disjoint(
@@ -4296,7 +4294,7 @@ public class BassClientService extends ConnectableProfile {
                             .build();
         }
 
-        getAdapterService().getMcpService().ifPresent(mcpService -> mcpService.pauseRequest());
+        getAdapterService().getMcpService().ifPresent(McpService::pauseRequest);
 
         BluetoothDevice targetSink = target.devices().get(0);
         addSource(targetSink, sourceMetadata, /* isGroupOp= */ true);
@@ -4555,7 +4553,7 @@ public class BassClientService extends ConnectableProfile {
             return;
         }
 
-        getAdapterService().getMcpService().ifPresent(mcpService -> mcpService.pauseRequest());
+        getAdapterService().getMcpService().ifPresent(McpService::pauseRequest);
 
         BluetoothDevice targetSink = target.devices().get(0);
         addSourceByUriInternal(targetSink, broadcastName, broadcastId, broadcastCode);
@@ -5751,7 +5749,7 @@ public class BassClientService extends ConnectableProfile {
                         .map(Map.Entry::getKey)
                         .findFirst()
                         .ifPresentOrElse(
-                                broadcastId -> resumeReceiversSourceSynchronization(broadcastId),
+                                this::resumeReceiversSourceSynchronization,
                                 () -> {
                                     if (mIsUnicastAutoResuming) {
                                         mIsUnicastAutoResuming = false;

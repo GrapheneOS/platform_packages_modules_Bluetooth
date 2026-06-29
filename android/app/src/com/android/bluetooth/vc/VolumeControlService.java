@@ -826,7 +826,7 @@ public class VolumeControlService extends ConnectableProfile {
                 final var bassClient = getAdapterService().getBassClientService();
                 if (bassClient.isEmpty()
                         || bassClient.get().getSyncedBroadcastSinks().stream()
-                                .map(dev -> getGroupId(dev))
+                                .map(this::getGroupId)
                                 .noneMatch(
                                         id -> id == groupId && leAudio.get().isPrimaryGroup(id))) {
                     Log.i(

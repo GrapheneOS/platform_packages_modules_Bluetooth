@@ -1019,7 +1019,7 @@ public class AdapterService extends Service {
             return;
         }
         // The call to init must be done on the main thread
-        mHandler.post(() -> init());
+        mHandler.post(this::init);
         Log.i(TAG, "offToBleOn()");
 
         mAdapterState.sendMessage(AdapterState.BLE_TURN_ON);

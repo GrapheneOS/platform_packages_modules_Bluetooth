@@ -41,6 +41,7 @@ import android.util.Log;
 import com.android.bluetooth.ActionOnDeathRecipient;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.btservice.AdapterSuspend;
 import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -101,7 +102,7 @@ public class AdvertiseManager {
         mAdvertiseSuspendManager =
                 mAdapterService
                         .getAdapterSuspend()
-                        .filter(adapterSuspend -> adapterSuspend.isPauseAdvertisementEnabled())
+                        .filter(AdapterSuspend::isPauseAdvertisementEnabled)
                         .map(adapterSuspend -> new AdvertiseSuspendManager(this, adapterSuspend));
     }
 
