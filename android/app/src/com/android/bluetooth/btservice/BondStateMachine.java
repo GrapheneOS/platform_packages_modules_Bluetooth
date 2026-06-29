@@ -662,7 +662,6 @@ public final class BondStateMachine extends StateMachine {
             devProp.setLastBondedInitiator(Optional.of(pairingInitiator));
         } else if (newState == BluetoothDevice.BOND_NONE
                 && oldState == BluetoothDevice.BOND_BONDING) {
-
             // Clear only if the device is not bonded on any transport.
             if (!(Flags.manageBondsByTransport() && mRemoteDevices.isBonded(device))) {
                 mAdapterService.updateKeyMissingCount(device, false);

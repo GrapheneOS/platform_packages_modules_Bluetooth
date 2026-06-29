@@ -960,7 +960,6 @@ public abstract class BluetoothMapbMessage {
         msgEnd = sb.toString().getBytes(StandardCharsets.UTF_8);
 
         try {
-
             ByteArrayOutputStream stream =
                     new ByteArrayOutputStream(msgStart.length + msgEnd.length + length);
             stream.write(msgStart);

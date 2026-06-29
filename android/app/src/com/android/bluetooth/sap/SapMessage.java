@@ -647,7 +647,6 @@ public class SapMessage {
      */
     private static void writeParameter(OutputStream os, int id, int value, int length)
             throws IOException {
-
         /* Parameter Header*/
         os.write(id);
         os.write(0);
@@ -680,7 +679,6 @@ public class SapMessage {
      * @throws IOException if the write to os fails
      */
     private static void writeParameter(OutputStream os, int id, byte[] value) throws IOException {
-
         /* Parameter Header*/
         os.write(id);
         os.write(0); // reserved

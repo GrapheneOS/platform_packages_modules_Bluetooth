@@ -1055,7 +1055,6 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
                 tokio::select! {
                     res = bis_connection.setup_iso_data_path(path_params) => {
-
                         if let Err(error) = res {
                             error!(
                                 "{state_name}: Failed to setup data path for handle {handle}: \
@@ -1067,7 +1066,6 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                         established_conn_handles.insert(handle);
                     },
                     lost = &mut big_lost_future => {
-
                         warn!("{state_name}: BIG Lost during setup: {lost:?}");
                         join_error = Some(IsoManagerError::HciError(lost));
                         break;

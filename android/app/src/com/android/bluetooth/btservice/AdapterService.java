@@ -1695,7 +1695,6 @@ public class AdapterService extends Service {
             long socketConnectionTimeMillis,
             long timeoutMillis,
             int appUid) {
-
         int metricId = 0;
         if (device != null) {
             metricId = getMetricId(device);
@@ -1742,7 +1741,6 @@ public class AdapterService extends Service {
             long socketCreationLatencyNanos,
             long socketConnectionTimeNanos,
             int appUid) {
-
         int metricId = getMetricId(device);
         long currentTime = System.nanoTime();
         long endToEndLatencyMillis = (currentTime - socketCreationTimeNanos) / 1000000;
@@ -5335,7 +5333,6 @@ public class AdapterService extends Service {
         if (deviceProp == null
                 || deviceProp.getModelName() == null
                 || !mLeAudioAllowDevices.contains(deviceProp.getModelName())) {
-
             return false;
         }
 

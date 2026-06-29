@@ -82,7 +82,6 @@ class AutoOnTest {
 
     @Before
     fun setUp() {
-
         Log.i("AutoOnTest", "\t--> setUp(${testName.methodName})")
         BluetoothRestrictionTest.setup()
 

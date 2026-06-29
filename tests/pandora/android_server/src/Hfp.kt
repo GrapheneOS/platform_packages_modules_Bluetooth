@@ -71,7 +71,6 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
     private val bluetoothHfp = getProfileProxy<BluetoothHeadset>(context, BluetoothProfile.HEADSET)
 
     init {
-
         val intentFilter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
         flow = intentFlow(context, intentFilter, scope).shareIn(scope, SharingStarted.Eagerly)
 

@@ -735,7 +735,6 @@ public class SapService extends ConnectableProfile
     class SapBroadcastReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
-
             Log.v(TAG, "onReceive");
             String action = intent.getAction();
             if (action.equals(BluetoothDevice.ACTION_CONNECTION_ACCESS_REPLY)) {

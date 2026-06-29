@@ -309,7 +309,6 @@ class BluetoothPbapUtils {
                                 null,
                                 null,
                                 null)) {
-
             if (c == null) {
                 Log.d(TAG, "Failed to fetch data from contact database");
                 return;
@@ -369,7 +368,6 @@ class BluetoothPbapUtils {
                                         whereClause,
                                         selectionArgs,
                                         null)) {
-
                     if (dataCursor == null) {
                         Log.d(TAG, "Failed to fetch data from contact database");
                         return;
@@ -406,7 +404,6 @@ class BluetoothPbapUtils {
                                         whereClause,
                                         selectionArgs,
                                         null)) {
-
                     if (dataCursor == null) {
                         Log.d(TAG, "Failed to fetch data from contact database");
                         return;
@@ -516,7 +513,6 @@ class BluetoothPbapUtils {
                                 whereClause,
                                 selectionArgs,
                                 null)) {
-
             /* send delayed message to loadContact when ContentResolver is unable
              * to fetch data from contact database using the specified URI at that
              * moment (Case: immediate Pbap connect on system boot with BT ON)*/

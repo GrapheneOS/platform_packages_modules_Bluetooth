@@ -59,7 +59,6 @@ class RequestGetMessage extends Request {
 
     @Override
     protected void readResponse(InputStream stream) {
-
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         byte[] buf = new byte[1024];
 

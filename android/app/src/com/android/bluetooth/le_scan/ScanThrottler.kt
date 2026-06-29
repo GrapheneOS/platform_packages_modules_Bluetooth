@@ -66,7 +66,6 @@ class ScanThrottler(
     }
 
     fun throttleScanMode(client: ScanClient, targetMode: Int, isScreenOn: Boolean): Boolean {
-
         var targetScanMode = targetMode
         if (client.isOpportunistic) {
             return false

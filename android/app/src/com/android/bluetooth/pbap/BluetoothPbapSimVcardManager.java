@@ -451,7 +451,6 @@ public class BluetoothPbapSimVcardManager implements AutoCloseable {
             String TYPE_PB,
             String TYPE_LISTING,
             String mCurrentPath) {
-
         return ((name.contains(PB.subSequence(0, PB.length()))
                                 && name.contains(SIM1.subSequence(0, SIM1.length())))
                         && (type.equals(TYPE_PB)))

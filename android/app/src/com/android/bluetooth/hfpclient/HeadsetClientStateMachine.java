@@ -1541,7 +1541,6 @@ public class HeadsetClientStateMachine extends StateMachine {
             if (!cOrig.getUri().equals(cUpdate.getUri())
                     || cOrig.getHfpState() != cUpdate.getHfpState()
                     || cOrig.isMultiparty() != cUpdate.isMultiparty()) {
-
                 // Update the necessary fields.
                 cOrig.setUri(cUpdate.getUri());
                 cOrig.setHfpState(cUpdate.getHfpState());

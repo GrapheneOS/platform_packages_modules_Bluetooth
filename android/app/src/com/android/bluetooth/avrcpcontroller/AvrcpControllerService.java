@@ -600,7 +600,6 @@ public class AvrcpControllerService extends ProfileService {
     void onPlayerAppSettingChanged(BluetoothDevice device, byte[] playerAttribRsp, int rspLen) {
         AvrcpControllerStateMachine stateMachine = getStateMachine(device);
         if (stateMachine != null) {
-
             PlayerApplicationSettings currentSettings =
                     PlayerApplicationSettings.makeSettings(playerAttribRsp);
             stateMachine.sendMessage(

@@ -621,7 +621,6 @@ class PbapClientContactsStorage {
                                         + " = ?",
                                 new String[] {account.type, account.name},
                                 null)) {
-
             if (cursor.moveToFirst()) {
                 int rawContactIdIndex = cursor.getColumnIndex(ContactsContract.Data.RAW_CONTACT_ID);
                 do {

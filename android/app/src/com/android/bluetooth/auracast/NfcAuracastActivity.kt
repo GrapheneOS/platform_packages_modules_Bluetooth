@@ -89,7 +89,6 @@ class NfcAuracastActivity : Activity() {
                         uri.scheme == AuracastUtils.AURACAST_SCHEME &&
                             uri.schemeSpecificPart.startsWith(AuracastUtils.AURACAST_UUID_PREFIX)
                     ) {
-
                         Log.d(TAG, "Valid Auracast URI found. Processing intent.")
                         processUri(uri.toString())
                         return
