@@ -61,8 +61,7 @@ public final class BluetoothCodecType implements Parcelable {
      *
      * @deprecated This codec value is invalid. Please use {@link #CODEC_ID_SONY_LDAC} instead.
      */
-    @Deprecated
-    public static final long CODEC_ID_LDAC = 0x00aa012dff;
+    @Deprecated public static final long CODEC_ID_LDAC = 0x00aa012dff;
 
     /** LDAC codec identifier. See {@link BluetoothCodecType#getCodecId}. */
     public static final long CODEC_ID_SONY_LDAC = 0x00aa_012d_ffL;

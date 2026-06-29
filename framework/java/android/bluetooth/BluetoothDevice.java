@@ -2217,7 +2217,7 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * android.companion.CompanionDeviceManager.Callback, Handler)}).
      *
      * @return {@link BluetoothStatusCodes#SUCCESS} upon successful initiation of the operation,
-     *         otherwise an error code.
+     *     otherwise an error code.
      * @throws IllegalArgumentException if the device address is invalid
      */
     @RequiresBluetoothConnectPermission
@@ -2249,7 +2249,7 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * AssociationRequest, android.companion.CompanionDeviceManager.Callback, Handler)}).
      *
      * @return {@link BluetoothStatusCodes#SUCCESS} upon successful initiation of the operation,
-     *         otherwise an error code.
+     *     otherwise an error code.
      * @throws IllegalArgumentException if the device address is invalid
      */
     @RequiresBluetoothConnectPermission

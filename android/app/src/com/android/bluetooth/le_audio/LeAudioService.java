@@ -906,9 +906,10 @@ public class LeAudioService extends ConnectableProfile {
                 continue;
             }
 
-            Log.d(TAG,
+            Log.d(
+                    TAG,
                     "hasExternalRecording: return true for audio source: "
-                    + config.getClientAudioSource());
+                            + config.getClientAudioSource());
             return true;
         }
         Log.d(TAG, "hasExternalRecording: return false");
@@ -916,9 +917,10 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     void handleRecordingModeChange(List<AudioRecordingConfiguration> configs) {
-        boolean isRecording = Flags.leaudioAuracastLiveMicFeature()
-                ? hasExternalRecording(configs)
-                : !configs.isEmpty();
+        boolean isRecording =
+                Flags.leaudioAuracastLiveMicFeature()
+                        ? hasExternalRecording(configs)
+                        : !configs.isEmpty();
 
         if (isRecording == mCurrentRecordingMode) {
             return;
@@ -4665,8 +4667,7 @@ public class LeAudioService extends ConnectableProfile {
             }
 
             // Notify broadcast assistant
-            bassClient.ifPresent(
-                    bass -> bass.notifyBroadcastStateChanged(state, broadcastId));
+            bassClient.ifPresent(bass -> bass.notifyBroadcastStateChanged(state, broadcastId));
         } else if (stackEvent.type == LeAudioStackEvent.EVENT_TYPE_BROADCAST_METADATA_CHANGED) {
             int broadcastId = stackEvent.valueInt1;
             if (stackEvent.broadcastMetadata == null) {

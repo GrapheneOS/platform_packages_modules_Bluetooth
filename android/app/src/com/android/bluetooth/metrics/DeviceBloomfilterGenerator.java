@@ -17,7 +17,6 @@
 package com.android.bluetooth.metrics;
 
 import android.content.Context;
-import com.android.bluetooth.R;
 
 import java.io.File;
 import java.io.FileOutputStream;

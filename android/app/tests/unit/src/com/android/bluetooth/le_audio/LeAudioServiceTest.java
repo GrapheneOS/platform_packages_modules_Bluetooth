@@ -3921,8 +3921,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         BluetoothLeBroadcastSettings settings = mock(BluetoothLeBroadcastSettings.class);
         BluetoothLeBroadcastSubgroupSettings subgroup =
                 mock(BluetoothLeBroadcastSubgroupSettings.class);
-        BluetoothLeAudioContentMetadata metadata =
-                mock(BluetoothLeAudioContentMetadata.class);
+        BluetoothLeAudioContentMetadata metadata = mock(BluetoothLeAudioContentMetadata.class);
         doReturn(new byte[0]).when(metadata).getRawMetadata();
         doReturn(metadata).when(subgroup).getContentMetadata();
         doReturn(List.of(subgroup)).when(settings).getSubgroupSettings();
@@ -3944,8 +3943,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mService.messageFromNative(stateEvent);
         mLooper.dispatchAll();
 
-        AudioRecordingConfiguration configLiveMic =
-                mock(AudioRecordingConfiguration.class);
+        AudioRecordingConfiguration configLiveMic = mock(AudioRecordingConfiguration.class);
         doReturn(testSessionId).when(configLiveMic).getClientAudioSessionId();
 
         mService.handleRecordingModeChange(List.of(configLiveMic));
@@ -3953,8 +3951,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(anyInt());
 
-        AudioRecordingConfiguration configExternal =
-                mock(AudioRecordingConfiguration.class);
+        AudioRecordingConfiguration configExternal = mock(AudioRecordingConfiguration.class);
         doReturn(100).when(configExternal).getClientAudioSessionId();
 
         mService.handleRecordingModeChange(List.of(configExternal));
@@ -3971,8 +3968,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         BluetoothLeBroadcastSettings settings = mock(BluetoothLeBroadcastSettings.class);
         BluetoothLeBroadcastSubgroupSettings subgroup =
                 mock(BluetoothLeBroadcastSubgroupSettings.class);
-        BluetoothLeAudioContentMetadata metadata =
-                mock(BluetoothLeAudioContentMetadata.class);
+        BluetoothLeAudioContentMetadata metadata = mock(BluetoothLeAudioContentMetadata.class);
         doReturn(new byte[0]).when(metadata).getRawMetadata();
         doReturn(metadata).when(subgroup).getContentMetadata();
         doReturn(List.of(subgroup)).when(settings).getSubgroupSettings();
@@ -3980,8 +3976,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         mService.createBroadcast(settings);
 
-        AudioRecordingConfiguration configLiveMic =
-                mock(AudioRecordingConfiguration.class);
+        AudioRecordingConfiguration configLiveMic = mock(AudioRecordingConfiguration.class);
         doReturn(testSessionId).when(configLiveMic).getClientAudioSessionId();
 
         mService.handleRecordingModeChange(List.of(configLiveMic));

@@ -585,9 +585,7 @@ public final class BluetoothLeScanner {
         return true;
     }
 
-    /**
-     * Start truncated scan.
-     */
+    /** Start truncated scan. */
     @RemovedFromApi
     @Hide
     @Deprecated

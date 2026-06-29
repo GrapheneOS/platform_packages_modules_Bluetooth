@@ -913,6 +913,7 @@ public final class BluetoothGatt implements BluetoothProfile {
                     });
         }
     }
+
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     BluetoothGatt(
@@ -2201,5 +2202,4 @@ public final class BluetoothGatt implements BluetoothProfile {
         throw new UnsupportedOperationException(
                 "Use BluetoothManager#getDevicesMatchingConnectionStates instead.");
     }
-
 }
