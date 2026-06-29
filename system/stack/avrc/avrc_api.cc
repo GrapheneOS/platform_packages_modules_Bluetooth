@@ -187,7 +187,7 @@ static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, AvctResult result
   if ((event == tAVCT_EVENT::DISCONNECT_CFM) || (event == tAVCT_EVENT::DISCONNECT_IND)) {
     avrc_flush_cmd_q(handle);
     alarm_free(avrc_cb.ccb_int[handle].tle);
-    avrc_cb.ccb_int[handle].tle = NULL;
+    avrc_cb.ccb_int[handle].tle = nullptr;
   }
 }
 
@@ -206,7 +206,7 @@ void avrc_flush_cmd_q(uint8_t handle) {
 
   alarm_cancel(avrc_cb.ccb_int[handle].tle);
   fixed_queue_free(avrc_cb.ccb_int[handle].cmd_q, osi_free);
-  avrc_cb.ccb_int[handle].cmd_q = NULL;
+  avrc_cb.ccb_int[handle].cmd_q = nullptr;
 }
 
 /******************************************************************************
@@ -250,7 +250,8 @@ void avrc_send_next_vendor_cmd(uint8_t handle) {
   BT_HDR* p_next_cmd;
   uint8_t next_label;
 
-  while ((p_next_cmd = (BT_HDR*)fixed_queue_try_dequeue(avrc_cb.ccb_int[handle].cmd_q)) != NULL) {
+  while ((p_next_cmd = (BT_HDR*)fixed_queue_try_dequeue(avrc_cb.ccb_int[handle].cmd_q)) !=
+         nullptr) {
     p_next_cmd->event &= 0xFF;                      /* opcode */
     next_label = (p_next_cmd->layer_specific) >> 8; /* extract label */
     p_next_cmd->layer_specific &= 0xFF;             /* AVCT_DATA_CTRL or AVCT_DATA_BROWSE */
@@ -266,7 +267,7 @@ void avrc_send_next_vendor_cmd(uint8_t handle) {
     }
   }
 
-  if (p_next_cmd == NULL) {
+  if (p_next_cmd == nullptr) {
     /* cmd queue empty */
     avrc_cb.ccb_int[handle].flags &= ~AVRC_CB_FLAGS_RSP_PENDING;
   }
@@ -310,6 +311,27 @@ static uint8_t* avrc_get_data_ptr(BT_HDR* p_pkt) { return (uint8_t*)(p_pkt + 1) 
 
 /******************************************************************************
  *
+ * Function         avrc_allocate_packet
+ *
+ * Description      Allocates and initializes a BT_HDR buffer.
+ *
+ * Returns          A pointer to the allocated BT_HDR buffer.
+ *
+ *****************************************************************************/
+static BT_HDR* avrc_allocate_packet(size_t buf_size = BT_DEFAULT_BUFFER_SIZE, uint16_t offset = 0,
+                                    uint16_t len = 0, uint16_t layer_specific = 0,
+                                    uint16_t event = 0) {
+  BT_HDR* p_pkt = static_cast<BT_HDR*>(osi_calloc(buf_size));
+  log::assert_that(p_pkt != nullptr, "Unable to allocate avrc packet memory");
+  p_pkt->offset = offset;
+  p_pkt->len = len;
+  p_pkt->layer_specific = layer_specific;
+  p_pkt->event = event;
+  return p_pkt;
+}
+
+/******************************************************************************
+ *
  * Function         avrc_copy_packet
  *
  * Description      Copies an AVRC packet to a new buffer. In the new buffer,
@@ -321,11 +343,10 @@ static uint8_t* avrc_get_data_ptr(BT_HDR* p_pkt) { return (uint8_t*)(p_pkt + 1) 
 static BT_HDR* avrc_copy_packet(BT_HDR* p_pkt, int rsp_pkt_len) {
   const int offset = MAX(AVCT_MSG_OFFSET, p_pkt->offset);
   const int pkt_len = MAX(rsp_pkt_len, p_pkt->len);
-  BT_HDR* p_pkt_copy = (BT_HDR*)osi_calloc(BT_HDR_SIZE + offset + pkt_len);
+  BT_HDR* p_pkt_copy = avrc_allocate_packet(BT_HDR_SIZE + offset + pkt_len, offset, p_pkt->len,
+                                            p_pkt->layer_specific, p_pkt->event);
 
-  /* Copy the packet header, set the new offset, and copy the payload */
-  memcpy(p_pkt_copy, p_pkt, BT_HDR_SIZE);
-  p_pkt_copy->offset = offset;
+  // Copy the payload
   uint8_t* p_data = avrc_get_data_ptr(p_pkt);
   uint8_t* p_data_copy = avrc_get_data_ptr(p_pkt_copy);
   memcpy(p_data_copy, p_data, p_pkt->len);
@@ -396,11 +417,9 @@ static AvctResult avrc_send_continue_frag(uint8_t handle, uint8_t label) {
   if (p_pkt->len > AVRC_MAX_CTRL_DATA_LEN) {
     int offset_len = MAX(AVCT_MSG_OFFSET, p_pkt->offset);
     p_pkt_old = p_fcb->p_fmsg;
-    p_pkt = (BT_HDR*)osi_calloc(AVRC_PACKET_LEN + offset_len + BT_HDR_SIZE);
-    p_pkt->len = AVRC_MAX_CTRL_DATA_LEN;
-    p_pkt->offset = AVCT_MSG_OFFSET;
-    p_pkt->layer_specific = p_pkt_old->layer_specific;
-    p_pkt->event = p_pkt_old->event;
+    p_pkt = avrc_allocate_packet(AVRC_PACKET_LEN + offset_len + BT_HDR_SIZE, AVCT_MSG_OFFSET,
+                                 AVRC_MAX_CTRL_DATA_LEN, p_pkt_old->layer_specific,
+                                 p_pkt_old->event);
     p_old = avrc_get_data_ptr(p_pkt_old);
     p_data = avrc_get_data_ptr(p_pkt);
     memcpy(p_data, p_old, AVRC_MAX_CTRL_DATA_LEN);
@@ -416,7 +435,7 @@ static AvctResult avrc_send_continue_frag(uint8_t handle, uint8_t label) {
   } else {
     /* end fragment. clean the control block */
     p_fcb->frag_enabled = false;
-    p_fcb->p_fmsg = NULL;
+    p_fcb->p_fmsg = nullptr;
   }
   return AVCT_MsgReq(handle, label, cr, p_pkt);
 }
@@ -427,12 +446,12 @@ static AvctResult avrc_send_continue_frag(uint8_t handle, uint8_t label) {
  *
  * Description      This function processes received vendor command.
  *
- * Returns          if not NULL, the response to send right away.
+ * Returns          if not nullptr, the response to send right away.
  *
  *****************************************************************************/
 static BT_HDR* avrc_proc_vendor_command(uint8_t handle, uint8_t label, BT_HDR* p_pkt,
                                         tAVRC_MSG_VENDOR* p_msg) {
-  BT_HDR* p_rsp = NULL;
+  BT_HDR* p_rsp = nullptr;
   uint8_t* p_data;
   uint8_t* p_begin;
   uint8_t pkt_type;
@@ -501,15 +520,13 @@ static BT_HDR* avrc_proc_vendor_command(uint8_t handle, uint8_t label, BT_HDR* p
   }
 
   if (status != AVRC_STS_NO_ERROR) {
-    p_rsp = (BT_HDR*)osi_calloc(BT_DEFAULT_BUFFER_SIZE);
-    p_rsp->offset = p_pkt->offset;
+    p_rsp = avrc_allocate_packet(BT_DEFAULT_BUFFER_SIZE, p_pkt->offset, AVRC_VENDOR_HDR_SIZE + 5);
     p_data = avrc_get_data_ptr(p_rsp);
     *p_data++ = AVRC_RSP_REJ;
     p_data += AVRC_VENDOR_HDR_SIZE; /* pdu */
     *p_data++ = 0;                  /* pkt_type */
     UINT16_TO_BE_STREAM(p_data, 1); /* len */
     *p_data++ = status;             /* error code */
-    p_rsp->len = AVRC_VENDOR_HDR_SIZE + 5;
   }
 
   return p_rsp;
@@ -531,10 +548,10 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
   uint8_t* p_data;
   tAVRC_DROP_CODE drop_code = tAVRC_DROP_CODE::NONE;
   bool buf_overflow = false;
-  BT_HDR* p_rsp = NULL;
-  BT_HDR* p_cmd = NULL;
+  BT_HDR* p_rsp = nullptr;
+  BT_HDR* p_cmd = nullptr;
   bool req_continue = false;
-  BT_HDR* p_pkt_new = NULL;
+  BT_HDR* p_pkt_new = nullptr;
   uint8_t pkt_type;
   tAVRC_RASM_CB* p_rcb;
   tAVRC_NEXT_CMD avrc_cmd;
@@ -562,11 +579,8 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
     if (pkt_type == AVRC_PKT_START) {
       /* Allocate buffer for re-assembly */
       p_rcb->rasm_pdu = *p_data;
-      p_rcb->p_rmsg = (BT_HDR*)osi_calloc(BT_DEFAULT_BUFFER_SIZE);
-      /* Copy START packet to buffer for re-assembling fragments */
-      memcpy(p_rcb->p_rmsg, p_pkt, sizeof(BT_HDR)); /* Copy bt hdr */
-
-      p_rcb->p_rmsg->offset = 0;
+      p_rcb->p_rmsg = avrc_allocate_packet(BT_DEFAULT_BUFFER_SIZE, 0, p_pkt->len,
+                                           p_pkt->layer_specific, p_pkt->event);
 
       /* Copy metadata message */
       memcpy(avrc_get_data_ptr(p_rcb->p_rmsg), avrc_get_data_ptr(p_pkt), p_pkt->len);
@@ -587,7 +601,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
        */
       p_rcb->p_rmsg->offset += p_rcb->p_rmsg->len;
       req_continue = true;
-    } else if (p_rcb->p_rmsg == NULL) {
+    } else if (p_rcb->p_rmsg == nullptr) {
       /* Received a CONTINUE/END, but no corresponding START
                       (or previous fragmented response was dropped) */
       log::verbose(
@@ -595,7 +609,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
               "fragmented response was dropped)");
       drop_code = tAVRC_DROP_CODE::MISSING_START;
       osi_free(p_pkt);
-      *pp_pkt = NULL;
+      *pp_pkt = nullptr;
     } else {
       /* get size of buffer holding assembled message */
       /*
@@ -622,7 +636,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
         p_rcb->p_rmsg->len += p_pkt->len;
         p_pkt_new = p_rcb->p_rmsg;
         p_rcb->rasm_offset = 0;
-        p_rcb->p_rmsg = NULL;
+        p_rcb->p_rmsg = nullptr;
         p_msg->p_vendor_data = avrc_get_data_ptr(p_pkt_new);
         p_msg->hdr.ctype = p_msg->p_vendor_data[0] & AVRC_CTYPE_MASK;
         /* 6 = ctype, subunit*, opcode & CO_ID */
@@ -636,7 +650,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
       } else {
         p_rcb->p_rmsg->offset += p_pkt->len;
         p_rcb->p_rmsg->len += p_pkt->len;
-        p_pkt_new = NULL;
+        p_pkt_new = nullptr;
         req_continue = true;
       }
       osi_free(p_pkt);
@@ -700,7 +714,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
   uint8_t* p_begin;
   bool drop = false;
   bool do_free = true;
-  BT_HDR* p_rsp = NULL;
+  BT_HDR* p_rsp = nullptr;
   uint8_t* p_rsp_data;
   int xx;
   bool reject = false;
@@ -918,7 +932,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
         if (msg.pass.pass_len) {
           msg.pass.p_pass_data = p_data;
         } else {
-          msg.pass.p_pass_data = NULL;
+          msg.pass.p_pass_data = nullptr;
         }
         break;
 
@@ -969,7 +983,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
               avrc_cb.ccb[handle].is_target, avrc_cb.ccb[handle].is_controller, cr, opcode);
   }
 
-  if (opcode == AVRC_OP_BROWSE && msg.browse.p_browse_pkt == NULL) {
+  if (opcode == AVRC_OP_BROWSE && msg.browse.p_browse_pkt == nullptr) {
     do_free = false;
   }
 
@@ -991,17 +1005,15 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
  *                      None.
  *
  * Returns          pointer to a valid GKI buffer if successful.
- *                  NULL if p_msg is NULL.
+ *                  nullptr if p_msg is nullptr.
  *
  *****************************************************************************/
 static BT_HDR* avrc_pass_msg(tAVRC_MSG_PASS* p_msg) {
-  log::assert_that(p_msg != NULL, "assert failed: p_msg != NULL");
+  log::assert_that(p_msg != nullptr, "assert failed: p_msg != nullptr");
   log::assert_that(AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + p_msg->pass_len),
                    "assert failed: AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + p_msg->pass_len)");
 
-  BT_HDR* p_cmd = (BT_HDR*)osi_calloc(AVRC_CMD_BUF_SIZE);
-  p_cmd->offset = AVCT_MSG_OFFSET;
-  p_cmd->layer_specific = AVCT_DATA_CTRL;
+  BT_HDR* p_cmd = avrc_allocate_packet(AVRC_CMD_BUF_SIZE, AVCT_MSG_OFFSET, 0, AVCT_DATA_CTRL);
 
   uint8_t* p_data = avrc_get_data_ptr(p_cmd);
   *p_data++ = (p_msg->hdr.ctype & AVRC_CTYPE_MASK);
@@ -1114,7 +1126,7 @@ uint16_t AVRC_GetProfileVersion() {
  *
  *                      peer_addr: BD address of peer device.  This value is
  *                      only used for initiator connections; for acceptor
- *                      connections it can be set to NULL.
+ *                      connections it can be set to nullptr.
  *
  *                  Output Parameters:
  *                      p_handle: Pointer to handle.  This parameter is only
@@ -1232,7 +1244,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
   uint8_t* p_data;
   uint8_t cr = AVCT_CMD;
   bool chk_frag = true;
-  uint8_t* p_start = NULL;
+  uint8_t* p_start = nullptr;
   tAVRC_FRAG_CB* p_fcb;
   uint16_t len;
   AvctResult status;
@@ -1302,8 +1314,8 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
   /* abandon previous fragments */
   p_fcb = &avrc_cb.fcb[handle];
 
-  if (p_fcb == NULL) {
-    log::error("p_fcb is NULL");
+  if (p_fcb == nullptr) {
+    log::error("p_fcb is nullptr");
     osi_free(p_pkt);
     return AvctResult::kNotOpen;
   }
@@ -1319,18 +1331,16 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
    * check for fragmentation only on the response */
   if ((cr == AVCT_RSP) && (chk_frag)) {
     if (p_pkt->len > AVRC_MAX_CTRL_DATA_LEN) {
-      int offset_len = MAX(AVCT_MSG_OFFSET, p_pkt->offset);
-      BT_HDR* p_pkt_new = (BT_HDR*)osi_calloc(AVRC_PACKET_LEN + offset_len + BT_HDR_SIZE);
-      if (p_start != NULL) {
+      if (p_start != nullptr) {
         p_fcb->frag_enabled = true;
         p_fcb->p_fmsg = p_pkt;
         p_fcb->frag_pdu = *p_start;
+
+        int offset_len = MAX(AVCT_MSG_OFFSET, p_pkt->offset);
+        BT_HDR* p_pkt_new =
+                avrc_allocate_packet(AVRC_PACKET_LEN + offset_len + BT_HDR_SIZE, p_pkt->offset,
+                                     AVRC_MAX_CTRL_DATA_LEN, p_pkt->layer_specific, p_pkt->event);
         p_pkt = p_pkt_new;
-        p_pkt_new = p_fcb->p_fmsg;
-        p_pkt->len = AVRC_MAX_CTRL_DATA_LEN;
-        p_pkt->offset = p_pkt_new->offset;
-        p_pkt->layer_specific = p_pkt_new->layer_specific;
-        p_pkt->event = p_pkt_new->event;
         p_data = avrc_get_data_ptr(p_pkt);
         p_start -= AVRC_VENDOR_HDR_SIZE;
         memcpy(p_data, p_start, AVRC_MAX_CTRL_DATA_LEN);
