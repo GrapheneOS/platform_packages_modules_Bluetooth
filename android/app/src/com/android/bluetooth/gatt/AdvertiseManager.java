@@ -31,7 +31,6 @@ import android.bluetooth.le.AdvertisingSetParameters;
 import android.bluetooth.le.IAdvertisingSetCallback;
 import android.bluetooth.le.PeriodicAdvertisingParameters;
 import android.content.AttributionSource;
-import android.os.Binder;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -42,7 +41,6 @@ import com.android.bluetooth.ActionOnDeathRecipient;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.AdapterSuspend;
-import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.HashMap;
@@ -118,28 +116,14 @@ public class AdvertiseManager {
 
     void cleanup() {
         Log.d(TAG, "cleanup()");
-        if (Flags.gattThread()) {
-            enforceThread();
-
-            mIsAvailable = false;
-            mHandler.removeCallbacksAndMessages(null);
-            mAdvertiserMap.clear();
-            mAdvertiseBinder.cleanup();
-            mNativeInterface.cleanup();
-            mAdvertisers.clear();
-            mAdvertiseSuspendManager.ifPresent(AdvertiseSuspendManager::cleanup);
-        } else {
-            mIsAvailable = false;
-            mHandler.removeCallbacksAndMessages(null);
-            forceRunSyncOnAdvertiseThread(
-                    () -> {
-                        mAdvertiserMap.clear();
-                        mAdvertiseBinder.cleanup();
-                        mNativeInterface.cleanup();
-                        mAdvertisers.clear();
-                        mAdvertiseSuspendManager.ifPresent(AdvertiseSuspendManager::cleanup);
-                    });
-        }
+        enforceThread();
+        mIsAvailable = false;
+        mHandler.removeCallbacksAndMessages(null);
+        mAdvertiserMap.clear();
+        mAdvertiseBinder.cleanup();
+        mNativeInterface.cleanup();
+        mAdvertisers.clear();
+        mAdvertiseSuspendManager.ifPresent(AdvertiseSuspendManager::cleanup);
     }
 
     void dump(StringBuilder sb) {
@@ -286,7 +270,7 @@ public class AdvertiseManager {
             return;
         }
 
-        int uid = Flags.gattThread() ? source.getUid() : Binder.getCallingUid();
+        int uid = source.getUid();
         var appName = Util.appNameOrUnknown(mAdapterService, uid);
         var message = "Unregistering advertising set (" + appName + ")!";
         Runnable onDeathAction = () -> doOnAdvertiseThread(() -> stopAdvertisingSet(callback));
@@ -433,8 +417,7 @@ public class AdvertiseManager {
 
         mAdvertiseSuspendManager.ifPresent(manager -> manager.onEnableAdvertisingSet(advertiserId));
 
-        int uid = Flags.gattThread() ? source.getUid() : Binder.getCallingUid();
-        fetchAppForegroundState(uid, advertiserId);
+        fetchAppForegroundState(source.getUid(), advertiserId);
         mNativeInterface.enableAdvertisingSet(advertiserId, enable, duration, maxExtAdvEvents);
         mAdvertiserMap.enableAdvertisingSet(advertiserId, enable, duration, maxExtAdvEvents);
     }

@@ -58,7 +58,6 @@ import android.bluetooth.IBluetoothGattServerCallback;
 import android.bluetooth.ILeConnectionCallback;
 import android.companion.CompanionDeviceManager;
 import android.content.AttributionSource;
-import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
@@ -126,12 +125,9 @@ public class GattService extends ProfileService {
     private final GattServerManager mServerManager;
     private final GattNativeInterface mNativeInterface;
     private final LeConnectionManager mLeConnectionManager;
-    // TODO(b/449681465) Remove @Nullable on flag cleanup
-    @Nullable private final HandlerThread mGattThread;
-    @Nullable private final Looper mGattLooper;
-    @Nullable private final Handler mGattHandler;
-    // TODO(b/449681465) Remove on flag cleanup
-    @Nullable private final HandlerThread mHandlerThread;
+    private final HandlerThread mGattThread;
+    private final Looper mGattLooper;
+    private final Handler mGattHandler;
     private final AdvertiseManager mAdvertiseManager;
     private final DistanceMeasurementManager mDistanceMeasurementManager;
     private final GattMetricsReporter mMetricsReporter;
@@ -183,30 +179,18 @@ public class GattService extends ProfileService {
                         nativeInterface, () -> new GattNativeInterface(nativeCallback));
         mNativeInterface.init();
 
-        Looper looper;
-        if (Flags.gattThread()) {
-            mGattThread = new HandlerThread("bluetooth-gatt");
-            mGattThread.start();
-            mGattLooper = requireNonNullElseGet(gattLooper, mGattThread::getLooper);
-            looper = mGattLooper;
-            mGattHandler = new Handler(mGattLooper);
-            mHandlerThread = null;
-        } else {
-            mHandlerThread = new HandlerThread("Bluetooth LE");
-            mHandlerThread.start();
-            looper = mHandlerThread.getLooper();
-            mGattThread = null;
-            mGattLooper = null;
-            mGattHandler = null;
-        }
+        mGattThread = new HandlerThread("bluetooth-gatt");
+        mGattThread.start();
+        mGattLooper = requireNonNullElseGet(gattLooper, mGattThread::getLooper);
+        mGattHandler = new Handler(mGattLooper);
 
         mAdvertiseManager =
                 new AdvertiseManager(
-                        getAdapterService(), this, advertiseManagerNativeInterface, looper);
+                        getAdapterService(), this, advertiseManagerNativeInterface, mGattLooper);
 
         mDistanceMeasurementManager =
                 new DistanceMeasurementManager(
-                        getAdapterService(), this, distanceMeasurementNativeInterface, looper);
+                        getAdapterService(), this, distanceMeasurementNativeInterface, mGattLooper);
     }
 
     public static boolean isEnabled() {
@@ -221,10 +205,7 @@ public class GattService extends ProfileService {
     @Override
     public void cleanup() {
         Log.i(TAG, "cleanup()");
-
-        if (Flags.gattThread()) {
-            mGattHandler.removeCallbacksAndMessages(null);
-        }
+        mGattHandler.removeCallbacksAndMessages(null);
         forceRunSyncOnGattThread(
                 () -> {
                     mClientMap.clear();
@@ -235,11 +216,7 @@ public class GattService extends ProfileService {
                     mNativeInterface.cleanup();
                     mAdvertiseManager.cleanup();
                     mDistanceMeasurementManager.cleanup();
-                    if (Flags.gattThread()) {
-                        mGattThread.quitSafely();
-                    } else {
-                        mHandlerThread.quit();
-                    }
+                    mGattThread.quitSafely();
                 });
     }
 
@@ -746,7 +723,7 @@ public class GattService extends ProfileService {
             int transport,
             AttributionSource source) {
         enforceGattThread();
-        int uid = Flags.gattThread() ? source.getUid() : Binder.getCallingUid();
+        int uid = source.getUid();
         if (mClientMap.countByAppUid(uid) >= GATT_CLIENT_LIMIT_PER_APP) {
             Log.w(TAG, "registerClient(): Failed due to too many clients");
             callbackToApp(() -> callback.onClientRegistered(BluetoothGatt.GATT_FAILURE));
@@ -831,25 +808,10 @@ public class GattService extends ProfileService {
 
         if (transport != TRANSPORT_BREDR && isDirect && !opportunistic) {
             // This logic prevents app-initiated GATT connections from hijacking an active LE
-            // Audio stream, controlled by the DONOT_STEAL_AUDIO_ON_GATT_CONN compatibility
-            // flag.
-            boolean disableLeAudio = false;
-            if (Flags.gattThread()) {
-                disableLeAudio =
-                        CompatChanges.isChangeEnabled(
-                                        DONOT_STEAL_AUDIO_ON_GATT_CONN, source.getUid())
-                                && SdkLevel.isAtLeastC();
-            } else {
-                final long token = Binder.clearCallingIdentity();
-                try {
-                    disableLeAudio =
-                            CompatChanges.isChangeEnabled(
-                                            DONOT_STEAL_AUDIO_ON_GATT_CONN, source.getUid())
-                                    && SdkLevel.isAtLeastC();
-                } finally {
-                    Binder.restoreCallingIdentity(token);
-                }
-            }
+            // Audio stream, controlled by the DONOT_STEAL_AUDIO_ON_GATT_CONN compatibility flag.
+            boolean disableLeAudio =
+                    CompatChanges.isChangeEnabled(DONOT_STEAL_AUDIO_ON_GATT_CONN, source.getUid())
+                            && SdkLevel.isAtLeastC();
             if (disableLeAudio) {
                 // Notify gatt connection trigger from connectGatt to LeAudio so that It will
                 // mark the device as not available for LeAudio
@@ -1165,10 +1127,6 @@ public class GattService extends ProfileService {
     }
 
     void doOnGattThread(Runnable r) {
-        if (!Flags.gattThread()) {
-            r.run();
-            return;
-        }
         enforceGattThreadIsNotUsed();
         if (!isAvailable()) return;
         var posted =
@@ -1184,7 +1142,7 @@ public class GattService extends ProfileService {
     }
 
     private void forceRunSyncOnGattThread(Runnable r) {
-        if (!Flags.gattThread() || Util.isInstrumentationTestMode()) {
+        if (Util.isInstrumentationTestMode()) {
             r.run();
             return;
         }
@@ -1208,9 +1166,6 @@ public class GattService extends ProfileService {
     }
 
     <T> T fetchOnGattThread(Supplier<T> supplier, T defaultValue) {
-        if (!Flags.gattThread()) {
-            return supplier.get();
-        }
         enforceGattThreadIsNotUsed();
         if (!isAvailable()) return defaultValue;
         final var task =
@@ -1239,12 +1194,12 @@ public class GattService extends ProfileService {
 
     // TODO(b/377424060) Remove when "use internal APIs instead of framework APIs" is fixed
     boolean isOnGattThread() {
-        if (!Flags.gattThread() || Util.isInstrumentationTestMode()) return false;
+        if (Util.isInstrumentationTestMode()) return false;
         return mGattHandler.getLooper().isCurrentThread();
     }
 
     void enforceGattThread() {
-        if (!Flags.gattThread() || Util.isInstrumentationTestMode()) return;
+        if (Util.isInstrumentationTestMode()) return;
 
         if (!mGattHandler.getLooper().isCurrentThread()) {
             throw new IllegalStateException("Not on gatt thread");
@@ -1252,7 +1207,7 @@ public class GattService extends ProfileService {
     }
 
     private void enforceGattThreadIsNotUsed() {
-        if (!Flags.gattThread() || Util.isInstrumentationTestMode()) return;
+        if (Util.isInstrumentationTestMode()) return;
 
         if (mGattHandler.getLooper().isCurrentThread()) {
             throw new IllegalStateException("Must NOT be on gatt thread");

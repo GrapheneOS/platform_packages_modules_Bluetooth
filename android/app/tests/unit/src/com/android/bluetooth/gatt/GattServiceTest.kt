@@ -779,8 +779,6 @@ class GattServiceTest(flags: FlagsWrapper) {
         private const val CLIENT_IF2 = 13
         private const val CLIENT_CONN_ID = 42
 
-        @JvmStatic
-        @Parameters(name = "{0}")
-        fun getParams() = FlagsWrapper.progressionOf(Flags.FLAG_GATT_THREAD)
+        @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
     }
 }

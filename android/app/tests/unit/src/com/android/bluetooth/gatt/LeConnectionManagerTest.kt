@@ -314,8 +314,6 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         private const val SERVER_IF = 34
         private const val SERVER_CONN_ID = 84
 
-        @JvmStatic
-        @Parameters(name = "{0}")
-        fun getParams() = FlagsWrapper.progressionOf(Flags.FLAG_GATT_THREAD)
+        @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
     }
 }

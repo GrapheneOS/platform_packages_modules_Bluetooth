@@ -17,16 +17,6 @@ flag {
 }
 
 flag {
-    name: "gatt_thread"
-    namespace: "bluetooth"
-    description: "Run all gatt functions on a single thread"
-    bug: "449681465"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "send_service_changed_indication_upon_reconnection"
     namespace: "bluetooth"
     description: "Send service change indication upon reconnection if required"
