@@ -141,7 +141,10 @@ cc_library_shared {
     sanitize: {
         scs: true,
     },
-    apex_available: ["com.android.bt"],
+    apex_available: [
+        "//apex_available:platform", // Hack for tidy, not really needed otherwise
+        "com.android.bt",
+    ],
     min_sdk_version: "36",
 }
 
