@@ -349,7 +349,7 @@ bool gatt_is_srv_chg_ind_pending(tGATT_TCB* p_tcb) {
  * Description      This function check the specified bda is in the srv chg
  *                  client list or not
  *
- * Returns         pointer to the found elemenet otherwise NULL
+ * Returns         pointer to the found element otherwise NULL
  *
  ******************************************************************************/
 tGATTS_SRV_CHG* gatt_is_bda_in_the_srv_chg_clt_list(const RawAddress& bda) {
@@ -812,13 +812,13 @@ void gatt_indication_confirmation_timeout(void* data) {
      * and not responding to "Service Changed" indication are very low, assume
      * we are dealing with Server only device, and don't trigger disconnection.
      *
-     * TODO: In future, we should properly expose CCC, and send indication only
+     * TODO: In the future, we should properly expose CCC, and send indication only
      * to devices that register for it.
      */
     log::warn(
             "Service Changed notification timed out in 30 seconds, assuming "
             "server-only remote, not disconnecting");
-    gatts_proc_srv_chg_ind_ack(*p_tcb);
+    gatts_proc_srv_chg_ind_ack(p_tcb->peer_bda);
     return;
   }
 
@@ -842,7 +842,7 @@ void gatt_ind_ack_timeout(void* data) {
   log::warn("send ack now");
   p_tcb->ind_count = 0;
   /*TODO: For now ATT used only, but we need to have timeout per CID
-   * and use it here corretly.
+   * and use it here correctly.
    */
   attp_send_cl_confirmation_msg(*p_tcb, L2CAP_ATT_CID);
 }
