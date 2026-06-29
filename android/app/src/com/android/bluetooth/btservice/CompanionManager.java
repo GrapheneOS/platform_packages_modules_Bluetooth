@@ -134,11 +134,9 @@ public class CompanionManager {
         mGattConnHighDefault =
                 new int[] {
                     SystemProperties.getInt(
-                            PROPERTY_HIGH_MIN_INTERVAL,
-                            CONN_HIGH_MODE_INTERVAL_MIN_DEFAULT),
+                            PROPERTY_HIGH_MIN_INTERVAL, CONN_HIGH_MODE_INTERVAL_MIN_DEFAULT),
                     SystemProperties.getInt(
-                            PROPERTY_HIGH_MAX_INTERVAL,
-                            CONN_HIGH_MODE_INTERVAL_MAX_DEFAULT),
+                            PROPERTY_HIGH_MAX_INTERVAL, CONN_HIGH_MODE_INTERVAL_MAX_DEFAULT),
                     SystemProperties.getInt(
                             PROPERTY_HIGH_LATENCY, CONN_HIGH_MODE_MAX_LATENCY_DEFAULT)
                 };
@@ -151,17 +149,14 @@ public class CompanionManager {
                             PROPERTY_BALANCED_MAX_INTERVAL,
                             CONN_BALANCED_MODE_INTERVAL_MAX_DEFAULT),
                     SystemProperties.getInt(
-                            PROPERTY_BALANCED_LATENCY,
-                            CONN_BALANCED_MODE_MAX_LATENCY_DEFAULT)
+                            PROPERTY_BALANCED_LATENCY, CONN_BALANCED_MODE_MAX_LATENCY_DEFAULT)
                 };
         mGattConnLowDefault =
                 new int[] {
                     SystemProperties.getInt(
-                            PROPERTY_LOW_MIN_INTERVAL,
-                            CONN_LOWPOWER_MODE_INTERVAL_MIN_DEFAULT),
+                            PROPERTY_LOW_MIN_INTERVAL, CONN_LOWPOWER_MODE_INTERVAL_MIN_DEFAULT),
                     SystemProperties.getInt(
-                            PROPERTY_LOW_MAX_INTERVAL,
-                            CONN_LOWPOWER_MODE_INTERVAL_MAX_DEFAULT),
+                            PROPERTY_LOW_MAX_INTERVAL, CONN_LOWPOWER_MODE_INTERVAL_MAX_DEFAULT),
                     SystemProperties.getInt(
                             PROPERTY_LOW_LATENCY, CONN_LOWPOWER_MODE_MAX_LATENCY_DEFAULT)
                 };

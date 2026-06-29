@@ -113,7 +113,6 @@ tBTA_AV_RCB* bta_av_get_rcb_by_shdl(uint8_t shdl) {
   }
   return p_rcb;
 }
-#define BTA_AV_STS_NO_RSP 0xFF /* a number not used by tAVRC_STS */
 
 /*******************************************************************************
  *
@@ -828,11 +827,11 @@ void bta_av_rc_free_browse_msg(tBTA_AV_CB* /* p_cb */, tBTA_AV_DATA* p_data) {
  *
  * Description      make sure the requested player id is valid.
  *
- * Returns          BTA_AV_STS_NO_RSP, if no error
+ * Returns          AVRC_STS_NO_RSP, if no error
  *
  ******************************************************************************/
 static tAVRC_STS bta_av_chk_notif_evt_id(tAVRC_MSG_VENDOR* p_vendor) {
-  tAVRC_STS status = BTA_AV_STS_NO_RSP;
+  tAVRC_STS status = AVRC_STS_NO_RSP;
   uint8_t xx;
   uint16_t u16;
   uint8_t* p = p_vendor->p_vendor_data + 2;
@@ -982,7 +981,7 @@ static tBTA_AV_EVT bta_av_proc_meta_cmd(tAVRC_RESPONSE* p_rc_rsp, tBTA_AV_RC_MSG
       case AVRC_PDU_REGISTER_NOTIFICATION:
         /* make sure the event_id is implemented */
         p_rc_rsp->rsp.status = bta_av_chk_notif_evt_id(p_vendor);
-        if (p_rc_rsp->rsp.status != BTA_AV_STS_NO_RSP) {
+        if (p_rc_rsp->rsp.status != AVRC_STS_NO_RSP) {
           evt = BTA_AV_INVALID_EVT;
         }
         break;
@@ -1011,7 +1010,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   uint8_t ctype = 0;
   tAVRC_RESPONSE rc_rsp;
 
-  rc_rsp.rsp.status = BTA_AV_STS_NO_RSP;
+  rc_rsp.rsp.status = AVRC_STS_NO_RSP;
 
   if (NULL == p_data) {
     log::error("Message from peer with no data");
@@ -1098,7 +1097,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
     if ((p_cb->features & BTA_AV_FEAT_VENDOR) && p_data->rc_msg.msg.hdr.ctype <= AVRC_CMD_GEN_INQ) {
       if ((p_cb->features & BTA_AV_FEAT_METADATA) && (p_vendor->company_id == AVRC_CO_METADATA)) {
         av.meta_msg.p_msg = &p_data->rc_msg.msg;
-        rc_rsp.rsp.status = BTA_AV_STS_NO_RSP;
+        rc_rsp.rsp.status = AVRC_STS_NO_RSP;
         evt = bta_av_proc_meta_cmd(&rc_rsp, &p_data->rc_msg, &ctype);
       } else {
         evt = BTA_AV_VENDOR_CMD_EVT;
@@ -1138,7 +1137,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
     evt = BTA_AV_META_MSG_EVT;
   }
 
-  if (evt == BTA_AV_INVALID_EVT && rc_rsp.rsp.status != BTA_AV_STS_NO_RSP) {
+  if (evt == BTA_AV_INVALID_EVT && rc_rsp.rsp.status != AVRC_STS_NO_RSP) {
     if (!p_pkt) {
       rc_rsp.rsp.opcode = p_data->rc_msg.opcode;
       AVRC_BldResponse(0, &rc_rsp, &p_pkt);

@@ -65,6 +65,8 @@ message UserStorage {
   repeated string active_a2dp_devices = 3;
   repeated string active_hfp_devices = 4;
   bool is_tethering_on = 5;
+  map<string /* broadcast name */, int64 /* expiration timestamp */>
+      auracast_blocklisted_broadcast_names = 6;
 }
 
 message Device {

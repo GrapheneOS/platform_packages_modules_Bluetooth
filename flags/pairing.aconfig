@@ -64,13 +64,6 @@ flag {
     is_exported: true
 }
 
-flag {
-    name: "autonomous_repairing_initiation"
-    namespace: "bluetooth"
-    description: "Initiate autonomous re-pairing when bond loss is detected."
-    bug: "459695529"
-    is_exported: true
-}
 
 flag {
     name: "security_mode_3_pairing"

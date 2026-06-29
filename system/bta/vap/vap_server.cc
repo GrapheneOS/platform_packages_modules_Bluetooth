@@ -657,6 +657,9 @@ public:
    }
 
    void NotifyVaSessionStopped(std::vector<RawAddress> devices, bool is_success) {
+     if (!IsVaSessionActive()) {
+       return;
+     }
      log::info("NotifyVaSessionStopped:, is_success:{}", is_success);
      if (devices.empty()) {
        log::error(" No devices to notify");
@@ -1561,6 +1564,14 @@ public:
 
    bool IsAnySessionActive() const {
      return !active_va_device_.IsEmpty();
+   }
+
+   bool IsVaSessionActive() const {
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       return IsAnySessionActive();
+     } else {
+       return GetVaSessionState() == VaSessionState::VA_SESSION_ACTIVE;
+     }
    }
 
    int GetGroupId(const RawAddress& bda) const {

@@ -612,16 +612,14 @@ void BtaAvCo::ProcessClose(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_ad
                peer_address);
     return;
   }
-  // Reset the active peer
 
+  // Reset the active peer
   BtaAvCoState* reference_state = getStateFromPeer(p_peer);
-  if (reference_state == nullptr) {
-    log::warn("Invalid bta av state");
-    return;
-  }
-  BtaAvCoPeer* active_peer = reference_state->getActivePeer();
-  if (active_peer == p_peer) {
-    reference_state->setActivePeer(nullptr);
+  if (reference_state != nullptr) {
+    BtaAvCoPeer* active_peer = reference_state->getActivePeer();
+    if (active_peer == p_peer) {
+      reference_state->setActivePeer(nullptr);
+    }
   }
 
   // Mark the peer closed and clean the peer info

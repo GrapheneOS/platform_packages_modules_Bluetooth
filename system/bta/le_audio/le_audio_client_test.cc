@@ -27,7 +27,9 @@
 #include <span>
 
 #include "bta/csis/csis_types.h"
+#include "bta/include/bta_vap_server_api.h"
 #include "bta/mock/bta_gatt_api_mock.h"
+#include "bta/vap/vap_server_types.h"
 #include "bta_gatt_queue_mock.h"
 #include "bta_groups.h"
 #include "bta_le_audio_api.h"
@@ -1686,6 +1688,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_improve_configuration_caching(true);
     set_com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration(true);
     set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
+    set_com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization(true);
 
     init_message_loop_thread();
     init_delayed_message_loop_thread();
@@ -13123,6 +13126,79 @@ TEST_F(UnicastTest, UpdateMultipleBidirContextTypes_SpeedUpReconfigFlagEnabled) 
   SyncOnMainLoop();
 }
 
+TEST_F(UnicastTest, TestInCallFallbackContextNotOverwritten) {
+  /* Scenario
+   * 1. Start a stream with LIVE context.
+   * 2. Set call active (SetInCall(true)).
+   * 3. Update local source metadata to RINGTONE (call context update).
+   * 4. Verify that the fallback contexts (saved before the call) are still LIVE.
+   * 5. Set call inactive (SetInCall(false)).
+   * 6. Verify that the restored metadata is LIVE, not MEDIA.
+   */
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0024, false /*add_csis*/, true /*add_cas*/,
+                                true /*add_pacs*/, default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/,
+                                0 /*rank*/);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+
+  // Start streaming LIVE
+  types::BidirectionalPair<types::AudioContexts> contexts = {
+          .sink = types::AudioContexts(types::LeAudioContextType::LIVE),
+          .source = types::AudioContexts(types::LeAudioContextType::LIVE)};
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, bluetooth::le_audio::types::LeAudioContextType::LIVE, contexts, _))
+          .Times(1);
+
+  UpdateLocalSinkMetadata(AUDIO_SOURCE_MIC);
+  LocalAudioSinkResume();
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // Set call active. This saves local_metadata_context_types_ (which has LIVE) to
+  // in_call_metadata_context_types_.
+  LeAudioClient::Get()->SetInCall(true);
+  SyncOnMainLoop();
+
+  // Update metadata to RINGTONE (call context update)
+  UpdateLocalSourceMetadata(AUDIO_USAGE_NOTIFICATION_TELEPHONY_RINGTONE,
+                            AUDIO_CONTENT_TYPE_UNKNOWN);
+  SyncOnMainLoop();
+
+  // Set call inactive. It should restore the fallback context (LIVE).
+  // Because it restores LIVE, and the configuration context was CONVERSATIONAL,
+  // it will reconfigure back to LIVE.
+  // We expect StartStream to be called with LIVE.
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, bluetooth::le_audio::types::LeAudioContextType::LIVE, contexts, _))
+          .Times(1);
+
+  LeAudioClient::Get()->SetInCall(false);
+  SyncOnMainLoop();
+
+  // Clean up
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+  StopStreaming(group_id);
+  SyncOnMainLoop();
+  DisconnectLeAudioWithAclClose(test_address0, 1);
+}
+
 TEST_F(UnicastTest, UpdateDisableLocalAudioSinkOnGame) {
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -19825,6 +19901,450 @@ TEST_P(UnicastDsaTest, RequestConfigurationDsaReconfigure) {
   // Make sure both direction PAC records are passed when spatial audio is requested
   ASSERT_TRUE(requirements_capture->sink_pacs.has_value());
   ASSERT_TRUE(requirements_capture->source_pacs.has_value());
+}
+
+TEST_F(UnicastTest, VapSessionStopOnMetadataUpdate) {
+  auto test_address0 = GetTestAddress(0);
+  auto conn_id = 1;
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  auto GetCharacteristicHandle = [](const Uuid& uuid) -> uint16_t {
+    if (uuid == ::vap::uuid::kVaNameCharacteristic) {
+      return 0x0001;
+    }
+    if (uuid == ::vap::uuid::kVaUuidCharacteristic) {
+      return 0x0003;
+    }
+    if (uuid == ::vap::uuid::kVasControlPointCharacteristic) {
+      return 0x0005;
+    }
+    if (uuid == ::vap::uuid::kVaCcidCharacteristic) {
+      return 0x0007;
+    }
+    if (uuid == ::vap::uuid::kVaSessionStateCharacteristic) {
+      return 0x0009;
+    }
+    if (uuid == ::vap::uuid::kVaSupportedFeaturesCharacteristic) {
+      return 0x000B;
+    }
+    return 0xFFFF;
+  };
+
+  auto GetDescriptorHandle = [&](const Uuid& uuid) -> uint16_t {
+    return GetCharacteristicHandle(uuid) + 1;
+  };
+
+  auto UpdateTestServiceHandle = [&](std::vector<btgatt_db_element_t>* service) {
+    bluetooth::Uuid last_char_uuid;
+    for (auto& element : *service) {
+      if (element.type == BTGATT_DB_CHARACTERISTIC) {
+        element.attribute_handle = GetCharacteristicHandle(element.uuid);
+        last_char_uuid = element.uuid;
+      } else if (element.type == BTGATT_DB_DESCRIPTOR) {
+        if (element.uuid == ::vap::uuid::kClientCharacteristicConfiguration) {
+          element.attribute_handle = GetDescriptorHandle(last_char_uuid);
+        }
+      }
+    }
+  };
+
+  // 1. Setup VapServer Mock GATT Server Interface
+  NiceMock<gatt::MockBtaGattServerInterface> mock_gatt_server_interface;
+  gatt::SetMockBtaGattServerInterface(&mock_gatt_server_interface);
+
+  // Set up expectation for AppRegister and AddService
+  const bluetooth::stack::AppCallbacks* captured_vap_gatt_callback = nullptr;
+  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _, _))
+          .WillOnce(DoAll(::testing::SaveArg<2>(&captured_vap_gatt_callback), Return(2)));
+  EXPECT_CALL(mock_gatt_server_interface, AddService(_, _))
+          .WillOnce(
+                  [&](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
+                    UpdateTestServiceHandle(service);
+                    return GATT_SERVICE_STARTED;
+                  });
+
+  class DummyVapServerCallbacks : public bluetooth::vap::VapServerCallbacks {
+  public:
+    void OnInitialized() override {}
+    void OnStartVaSession(const RawAddress& /*addr*/) override {}
+    void OnStopVaSession(const RawAddress& /*addr*/) override {}
+  } dummy_vap_callbacks;
+
+  // Initialize VAP Server
+  bluetooth::vap::GetVapServer()->Initialize(&dummy_vap_callbacks);
+  SyncOnMainLoop();
+  ASSERT_NE(captured_vap_gatt_callback, nullptr);
+
+  // 2. Setup LeAudio Device and Connect
+  SetSampleDatabaseEarbudsValid(
+          conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+          codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt, default_channel_cnt, 0x0004,
+          /* source sample freq 16khz */ false /*add_csis*/, true /*add_cas*/, true /*add_pacs*/,
+          default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/, 0 /*rank*/);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  // Connect the client to VAP server too
+  captured_vap_gatt_callback->p_conn_cb(2, test_address0, conn_id, true, GATT_CONN_OK,
+                                        BT_TRANSPORT_LE);
+  SyncOnMainLoop();
+
+  // Configure VA name on VapServer
+  bluetooth::vap::GetVapServer()->SetVaName("GoogleAssistant");
+  SyncOnMainLoop();
+
+  // Enable Notifications for Session State on VapServer
+  uint16_t ss_ccc_handle = GetDescriptorHandle(::vap::uuid::kVaSessionStateCharacteristic);
+  uint8_t ccc_notification_value[] = {0x01, 0x00};  // Notification enabled
+  EXPECT_CALL(mock_gatt_server_interface, SendRsp(conn_id, _, _, _)).Times(AnyNumber());
+  captured_vap_gatt_callback->p_req_cb->write_descriptor_cb(
+          conn_id, 1, test_address0, ss_ccc_handle, 0, false, false, ccc_notification_value, 2);
+  SyncOnMainLoop();
+
+  // 3. Initialize VA Session via Control Point
+  uint16_t cp_handle = GetCharacteristicHandle(::vap::uuid::kVasControlPointCharacteristic);
+  uint8_t init_req_value[] = {(uint8_t)::vap::CtpOpcode::INITIALIZE_VA_SESSION};
+  captured_vap_gatt_callback->p_req_cb->write_characteristic_cb(
+          conn_id, 2, test_address0, cp_handle, 0, false, false, init_req_value,
+          sizeof(init_req_value));
+  SyncOnMainLoop();
+
+  // 4. Start LeAudio Streaming with VOICEASSISTANTS context
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+
+  // Expect the session state to transition to ACTIVE when streaming starts
+  EXPECT_CALL(mock_gatt_server_interface, HandleValueNotification(conn_id, _, _))
+          .WillOnce([](tCONN_ID, uint16_t, std::vector<uint8_t> value) -> tGATT_STATUS {
+            EXPECT_EQ(value[0], (uint8_t)::vap::VaSessionState::VA_SESSION_ACTIVE);
+            return GATT_SUCCESS;
+          });
+
+  LeAudioClient::Get()->SetInVoiceAssistant(true);
+  StartStreaming(AUDIO_USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, AUDIO_CONTENT_TYPE_SPEECH, group_id,
+                 AUDIO_SOURCE_VOICE_RECOGNITION);
+  SyncOnMainLoop();
+
+  // 5. Update local source metadata to MEDIA (music) - VOICEASSISTANTS context is removed!
+  // Expect the session state to transition to READY (NotifyVaSessionStopped called)
+  EXPECT_CALL(mock_gatt_server_interface, HandleValueNotification(conn_id, _, _))
+          .WillOnce([](tCONN_ID, uint16_t, std::vector<uint8_t> value) -> tGATT_STATUS {
+            EXPECT_EQ(value[0], (uint8_t)::vap::VaSessionState::VA_SESSION_READY);
+            return GATT_SUCCESS;
+          });
+
+  LeAudioClient::Get()->SetInVoiceAssistant(false);
+  UpdateLocalSourceMetadata(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, true);
+  UpdateLocalSinkEmptyMetadata();
+  SyncOnMainLoop();
+
+  // Clean up
+  StopStreaming(group_id);
+  SyncOnMainLoop();
+
+  captured_vap_gatt_callback->p_conn_cb(2, test_address0, conn_id, false, GATT_CONN_OK,
+                                        BT_TRANSPORT_LE);
+  EXPECT_CALL(mock_gatt_server_interface, AppDeregister(2));
+  bluetooth::vap::GetVapServer()->Cleanup();
+  SyncOnMainLoop();
+
+  DisconnectLeAudioWithAclClose(test_address0, conn_id);
+  gatt::SetMockBtaGattServerInterface(nullptr);
+}
+
+TEST_F(UnicastTest, VapSessionStartBeforeGroupActive) {
+  auto test_address0 = GetTestAddress(0);
+  auto conn_id = 1;
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  auto GetCharacteristicHandle = [](const Uuid& uuid) -> uint16_t {
+    if (uuid == ::vap::uuid::kVaNameCharacteristic) {
+      return 0x0001;
+    }
+    if (uuid == ::vap::uuid::kVaUuidCharacteristic) {
+      return 0x0003;
+    }
+    if (uuid == ::vap::uuid::kVasControlPointCharacteristic) {
+      return 0x0005;
+    }
+    if (uuid == ::vap::uuid::kVaCcidCharacteristic) {
+      return 0x0007;
+    }
+    if (uuid == ::vap::uuid::kVaSessionStateCharacteristic) {
+      return 0x0009;
+    }
+    if (uuid == ::vap::uuid::kVaSupportedFeaturesCharacteristic) {
+      return 0x000B;
+    }
+    return 0xFFFF;
+  };
+
+  auto GetDescriptorHandle = [&](const Uuid& uuid) -> uint16_t {
+    return GetCharacteristicHandle(uuid) + 1;
+  };
+
+  auto UpdateTestServiceHandle = [&](std::vector<btgatt_db_element_t>* service) {
+    bluetooth::Uuid last_char_uuid;
+    for (auto& element : *service) {
+      if (element.type == BTGATT_DB_CHARACTERISTIC) {
+        element.attribute_handle = GetCharacteristicHandle(element.uuid);
+        last_char_uuid = element.uuid;
+      } else if (element.type == BTGATT_DB_DESCRIPTOR) {
+        if (element.uuid == ::vap::uuid::kClientCharacteristicConfiguration) {
+          element.attribute_handle = GetDescriptorHandle(last_char_uuid);
+        }
+      }
+    }
+  };
+
+  // 1. Setup VapServer Mock GATT Server Interface
+  NiceMock<gatt::MockBtaGattServerInterface> mock_gatt_server_interface;
+  gatt::SetMockBtaGattServerInterface(&mock_gatt_server_interface);
+
+  const bluetooth::stack::AppCallbacks* captured_vap_gatt_callback = nullptr;
+  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _, _))
+          .WillOnce(DoAll(::testing::SaveArg<2>(&captured_vap_gatt_callback), Return(2)));
+  EXPECT_CALL(mock_gatt_server_interface, AddService(_, _))
+          .WillOnce(
+                  [&](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
+                    UpdateTestServiceHandle(service);
+                    return GATT_SERVICE_STARTED;
+                  });
+
+  class DummyVapServerCallbacks : public bluetooth::vap::VapServerCallbacks {
+  public:
+    void OnInitialized() override {}
+    void OnStartVaSession(const RawAddress& /*addr*/) override {}
+    void OnStopVaSession(const RawAddress& /*addr*/) override {}
+  } dummy_vap_callbacks;
+
+  bluetooth::vap::GetVapServer()->Initialize(&dummy_vap_callbacks);
+  SyncOnMainLoop();
+  ASSERT_NE(captured_vap_gatt_callback, nullptr);
+
+  // 2. Setup LeAudio Device and Connect
+  SetSampleDatabaseEarbudsValid(
+          conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+          codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt, default_channel_cnt, 0x0004,
+          /* source sample freq 16khz */ false /*add_csis*/, true /*add_cas*/, true /*add_pacs*/,
+          default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/, 0 /*rank*/);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  // Connect the client to VAP server too
+  captured_vap_gatt_callback->p_conn_cb(2, test_address0, conn_id, true, GATT_CONN_OK,
+                                        BT_TRANSPORT_LE);
+  SyncOnMainLoop();
+
+  bluetooth::vap::GetVapServer()->SetVaName("GoogleAssistant");
+  SyncOnMainLoop();
+
+  uint16_t ss_ccc_handle = GetDescriptorHandle(::vap::uuid::kVaSessionStateCharacteristic);
+  uint8_t ccc_notification_value[] = {0x01, 0x00};
+  EXPECT_CALL(mock_gatt_server_interface, SendRsp(conn_id, _, _, _)).Times(AnyNumber());
+  captured_vap_gatt_callback->p_req_cb->write_descriptor_cb(
+          conn_id, 1, test_address0, ss_ccc_handle, 0, false, false, ccc_notification_value, 2);
+  SyncOnMainLoop();
+
+  uint16_t cp_handle = GetCharacteristicHandle(::vap::uuid::kVasControlPointCharacteristic);
+  uint8_t init_req_value[] = {(uint8_t)::vap::CtpOpcode::INITIALIZE_VA_SESSION};
+  captured_vap_gatt_callback->p_req_cb->write_characteristic_cb(
+          conn_id, 2, test_address0, cp_handle, 0, false, false, init_req_value,
+          sizeof(init_req_value));
+  SyncOnMainLoop();
+
+  // 3. Set Voice Assistant active BEFORE setting group active
+  EXPECT_CALL(mock_gatt_server_interface, HandleValueNotification(conn_id, _, _)).Times(0);
+  LeAudioClient::Get()->SetInVoiceAssistant(true);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_gatt_server_interface);
+
+  // 4. Set Group Active - expect NotifyVaSessionStarted to be triggered during GroupSetActive
+  EXPECT_CALL(mock_gatt_server_interface, HandleValueNotification(conn_id, _, _))
+          .WillOnce([](tCONN_ID, uint16_t, std::vector<uint8_t> value) -> tGATT_STATUS {
+            EXPECT_EQ(value[0], (uint8_t)::vap::VaSessionState::VA_SESSION_ACTIVE);
+            return GATT_SUCCESS;
+          });
+
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+
+  StartStreaming(AUDIO_USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, AUDIO_CONTENT_TYPE_SPEECH, group_id,
+                 AUDIO_SOURCE_VOICE_RECOGNITION);
+  SyncOnMainLoop();
+
+  // Clean up
+  StopStreaming(group_id);
+  SyncOnMainLoop();
+
+  captured_vap_gatt_callback->p_conn_cb(2, test_address0, conn_id, false, GATT_CONN_OK,
+                                        BT_TRANSPORT_LE);
+  EXPECT_CALL(mock_gatt_server_interface, AppDeregister(2));
+  bluetooth::vap::GetVapServer()->Cleanup();
+  SyncOnMainLoop();
+
+  DisconnectLeAudioWithAclClose(test_address0, conn_id);
+  gatt::SetMockBtaGattServerInterface(nullptr);
+}
+
+TEST_F(UnicastTest, BidirectionalContextMetadataUpdateTracking) {
+  auto test_address0 = GetTestAddress(0);
+  auto conn_id = 1;
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  // 1. Setup LeAudio Device and Connect
+  SetSampleDatabaseEarbudsValid(
+          conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+          codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt, default_channel_cnt, 0x0004,
+          /* source sample freq 16khz */ false /*add_csis*/, true /*add_cas*/, true /*add_pacs*/,
+          default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/, 0 /*rank*/);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+
+  // 2. Start LeAudio Streaming with VOICEASSISTANTS context
+  types::BidirectionalPair<std::vector<uint8_t>> ccids = {.sink = {}, .source = {}};
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, types::LeAudioContextType::VOICEASSISTANTS, _, ccids))
+          .Times(AtLeast(1));
+
+  StartStreaming(AUDIO_USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, AUDIO_CONTENT_TYPE_SPEECH, group_id,
+                 AUDIO_SOURCE_VOICE_RECOGNITION);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // 3. Update local source metadata to MEDIA (music)
+  // Since recording is still active with VOICEASSISTANTS, the calculated source metadata will still
+  // have VOICEASSISTANTS. We expect:
+  // - contexts.sink (remote sink / local source) contains MEDIA and VOICEASSISTANTS
+  // - contexts.source (remote source / local sink) contains VOICEASSISTANTS
+  types::BidirectionalPair<types::AudioContexts> expected_contexts_1 = {
+          .sink = types::AudioContexts(types::LeAudioContextType::MEDIA |
+                                       types::LeAudioContextType::VOICEASSISTANTS),
+          .source = types::AudioContexts(types::LeAudioContextType::VOICEASSISTANTS)};
+  EXPECT_CALL(mock_state_machine_, StartStream(_, types::LeAudioContextType::VOICEASSISTANTS,
+                                               expected_contexts_1, ccids))
+          .Times(1);
+
+  UpdateLocalSourceMetadata(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // 4. Update local sink metadata to empty (recording stops)
+  // Since recording has stopped, VOICEASSISTANTS should be removed from both directions.
+  // We expect:
+  // - contexts.sink contains MEDIA (no VOICEASSISTANTS)
+  // - contexts.source contains 0 (no VOICEASSISTANTS)
+  types::BidirectionalPair<types::AudioContexts> expected_contexts_2 = {
+          .sink = types::AudioContexts(types::LeAudioContextType::MEDIA),
+          .source = types::AudioContexts()};
+
+  Expectation reconfigure =
+          EXPECT_CALL(*mock_le_audio_source_hal_client_, SuspendedForReconfiguration()).Times(1);
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, CancelStreamingRequest()).Times(1);
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, ReconfigurationComplete())
+          .Times(1)
+          .After(reconfigure);
+
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, types::LeAudioContextType::MEDIA, expected_contexts_2, ccids))
+          .Times(1);
+
+  UpdateLocalSinkEmptyMetadata();
+  SyncOnMainLoop();
+
+  LocalAudioSourceResume();
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // Clean up
+  StopStreaming(group_id);
+  SyncOnMainLoop();
+
+  DisconnectLeAudioWithAclClose(test_address0, conn_id);
+}
+
+TEST_F(UnicastTest, VoiceAssistantBypassesTimeouts) {
+  auto test_address0 = GetTestAddress(0);
+  auto conn_id = 1;
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  SetSampleDatabaseEarbudsValid(conn_id, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004, false /*add_csis*/, true /*add_cas*/,
+                                true /*add_pacs*/, default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/,
+                                0 /*rank*/);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, Start(_, _, _)).Times(1);
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+
+  EXPECT_CALL(mock_state_machine_, StartStream(_, _, _, _)).Times(AtLeast(1));
+
+  UpdateLocalSinkMetadata(AUDIO_SOURCE_MIC);
+  LocalAudioSinkResume();
+  SyncOnMainLoop();
+
+  int alarm_count_before_suspend = get_func_call_count("alarm_set_on_mloop");
+
+  // Activate Voice Assistant mode
+  LeAudioClient::Get()->SetInVoiceAssistant(true);
+  SyncOnMainLoop();
+
+  // Suspend local sink - when VA is active, VBC close and Suspend timeouts must NOT be scheduled
+  LocalAudioSinkSuspend();
+  SyncOnMainLoop();
+
+  ASSERT_EQ(alarm_count_before_suspend, get_func_call_count("alarm_set_on_mloop"));
+
+  // Deactivate Voice Assistant mode - expect pending timeouts to now be scheduled upon exit
+  LeAudioClient::Get()->SetInVoiceAssistant(false);
+  SyncOnMainLoop();
+
+  ASSERT_EQ(alarm_count_before_suspend + 2, get_func_call_count("alarm_set_on_mloop"));
+
+  // Clean up
+  StopStreaming(group_id);
+  SyncOnMainLoop();
+
+  DisconnectLeAudioWithAclClose(test_address0, conn_id);
 }
 
 INSTANTIATE_TEST_CASE_P(Test, UnicastDsaTest,

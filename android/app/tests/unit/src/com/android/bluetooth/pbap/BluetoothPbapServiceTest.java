@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.pbap;
 
+import static android.bluetooth.BluetoothDevice.ACCESS_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.content.pm.PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION;
 
@@ -28,18 +29,24 @@ import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import android.app.Activity;
 import android.app.NotificationManager;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Bundle;
 import android.os.Message;
 import android.os.UserManager;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.test.mock.MockContentResolver;
 
 import androidx.test.filters.MediumTest;
@@ -48,6 +55,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -65,6 +73,7 @@ import java.util.List;
 @RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapServiceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private NotificationManager mNotificationManager;
@@ -204,5 +213,30 @@ public class BluetoothPbapServiceTest {
         Intent intent = new Intent("test_random_action");
 
         mService.mPbapReceiver.onReceive(null, intent);
+    }
+
+    @Test
+    public void checkOrGetPhonebookPermission_withDuplicateRequest_broadcastOnce() {
+        mSetFlagsRule.enableFlags(Flags.FLAG_PBAP_OMIT_DUPLICATE_PERMISSION_BROADCAST);
+        doReturn(ACCESS_UNKNOWN).when(mAdapterService).getPhonebookAccessPermission(any());
+
+        PbapStateMachine sm1 = mock(PbapStateMachine.class);
+        doReturn(mRemoteDevice).when(sm1).getRemoteDevice();
+        mService.checkOrGetPhonebookPermission(sm1);
+
+        PbapStateMachine sm2 = mock(PbapStateMachine.class);
+        doReturn(mRemoteDevice).when(sm2).getRemoteDevice();
+        mService.checkOrGetPhonebookPermission(sm2);
+
+        verify(mAdapterService, times(1))
+                .sendOrderedBroadcast(
+                        any(),
+                        anyString(),
+                        any(Bundle.class),
+                        isNull(),
+                        isNull(),
+                        eq(Activity.RESULT_OK),
+                        isNull(),
+                        isNull());
     }
 }

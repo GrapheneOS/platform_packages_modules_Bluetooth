@@ -26,5 +26,5 @@
 
 tAVRC_STS AVRC_BldCommand(tAVRC_COMMAND* /* p_cmd */, BT_HDR** /* pp_pkt */) {
   inc_func_call_count(__func__);
-  return 0;
+  return AVRC_STS_BAD_CMD;
 }

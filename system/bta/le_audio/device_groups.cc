@@ -2531,10 +2531,16 @@ bool LeAudioDeviceGroup::ConfigureAses(
         return false;
       }
 
+      std::optional<types::BidirectionalPair<uint16_t>> active_sdu = std::nullopt;
+      auto current_sdu = GetCurrentActiveSdu();
+      if (current_sdu.sink > 0 || current_sdu.source > 0) {
+        active_sdu = current_sdu;
+      }
+
       return dev->ConfigureAses(audio_set_conf, max_required_device_cnt, direction, context_type,
                                 &active_ase_cnt, group_audio_locations_memo.get(direction),
                                 metadata_context_types.get(direction), ccid_lists.get(direction),
-                                reuse_cis_id);
+                                reuse_cis_id, active_sdu);
     };
 
     auto group_configuration_closure = [&](LeAudioContextType context_type) -> void {

@@ -2810,6 +2810,52 @@ TEST_P(LeAudioAseConfigurationTest, test_config_support) {
   ASSERT_TRUE(right->IsAudioSetConfigurationSupported(test_config));
 }
 
+TEST_P(LeAudioAseConfigurationTest, ConfigureAses_WithActiveSdu) {
+  auto* device = AddTestDevice(1, 0);
+  auto const* configuration = getSpecificConfiguration(
+          "One-TwoChan-SnkAse-Lc3_48_4_High_Reliability", LeAudioContextType::MEDIA);
+  ASSERT_NE(nullptr, configuration);
+
+  BidirectionalPair<AudioLocations> group_audio_locations = {.sink = kChannelAllocationStereo,
+                                                             .source = kChannelAllocationStereo};
+
+  uint8_t number_of_active_ases = 0;
+  BidirectionalPair<std::vector<uint8_t>> ccid_lists = {{}, {}};
+  BidirectionalPair<AudioContexts> audio_contexts = {AudioContexts(), AudioContexts()};
+
+  types::BidirectionalPair<uint16_t> active_sdu = {.sink = 100, .source = 0};
+
+  // Build PACs for device
+  PublishedAudioCapabilitiesBuilder snk_pac_builder;
+  snk_pac_builder.Reset();
+  for (const auto& entry : (*configuration).confs.sink) {
+    snk_pac_builder.Add(entry.codec, 3);
+  }
+  device->snk_pacs_ = snk_pac_builder.Get();
+
+  bool result = device->ConfigureAses(configuration, group_->Size(), kLeAudioDirectionSink,
+                                      LeAudioContextType::MEDIA, &number_of_active_ases,
+                                      group_audio_locations.get(kLeAudioDirectionSink),
+                                      audio_contexts.get(kLeAudioDirectionSink),
+                                      ccid_lists.get(kLeAudioDirectionSink), false, active_sdu);
+
+  ASSERT_TRUE(result);
+  ASSERT_EQ(number_of_active_ases, 1);
+
+  auto* ase = device->GetFirstActiveAseByDirection(kLeAudioDirectionSink);
+  ASSERT_NE(nullptr, ase);
+  EXPECT_EQ(ase->qos_config.max_sdu_size, 100);
+
+  if (utils::IsCodecUsingLtvFormat(ase->codec_config.id)) {
+    auto octets = ase->codec_config.params.Find(
+            bluetooth::le_audio::codec_spec_conf::kLeAudioLtvTypeOctetsPerCodecFrame);
+    ASSERT_TRUE(octets.has_value());
+    ASSERT_EQ(octets.value().size(), 2u);
+    uint16_t octets_val = octets.value()[0] | (octets.value()[1] << 8);
+    EXPECT_EQ(octets_val, 100);
+  }
+}
+
 TEST_P(LeAudioAseConfigurationTest, test_vendor_codec_configure_incomplete_group) {
   // A group of two earbuds
   LeAudioDevice* left = AddTestDevice({{2, codec_spec_conf::kLeAudioLocationFrontLeft}},

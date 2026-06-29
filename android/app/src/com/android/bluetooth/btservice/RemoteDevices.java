@@ -62,6 +62,7 @@ import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetHalConstants;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.modules.utils.build.SdkLevel;
 
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -1135,7 +1136,7 @@ public class RemoteDevices {
                         .append("] ")
                         .append(mName);
 
-                if (Util.isAutonomousRepairingSupported() && mLastBondLossReason.isPresent()) {
+                if (SdkLevel.isAtLeastC() && mLastBondLossReason.isPresent()) {
                     sb.append("[Latest bond-loss reason:")
                             .append(mLastBondLossReason.get())
                             .append("]");
@@ -1790,7 +1791,7 @@ public class RemoteDevices {
         // Send the ACTION_KEY_MISSING Intent here if the link is disconnected in a bond-loss
         // scenario, and none of the transports are connected indicating that we are done.
         // Note: Broadcast the ACTION_KEY_MISSING before the ACTION_ACL_DISCONNECTED.
-        if (Util.isAutonomousRepairingSupported()
+        if (SdkLevel.isAtLeastC()
                 && mAdapterService.isBondLost(device)
                 && newState == AbstractionLayer.BT_ACL_STATE_DISCONNECTED
                 && deviceProperties.getLastBondLossReason().isPresent()
@@ -2040,7 +2041,7 @@ public class RemoteDevices {
         // Bond loss detected, add to the count.
         mAdapterService.updateKeyMissingCount(device, true);
 
-        if (Util.isAutonomousRepairingSupported()) {
+        if (SdkLevel.isAtLeastC()) {
             MetricsLogger.getInstance().count(BluetoothProtoEnums.BOND_LOSS_DETECTED_REPAIRING, 1);
             MetricsLogger.getInstance()
                     .logBluetoothEvent(
@@ -2071,7 +2072,7 @@ public class RemoteDevices {
             return;
         }
 
-        if (!Util.isAutonomousRepairingSupported()) {
+        if (!SdkLevel.isAtLeastC()) {
             sendKeyMissingIntent(device, reason);
             return;
         }

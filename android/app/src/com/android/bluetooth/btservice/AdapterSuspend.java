@@ -61,7 +61,6 @@ import java.util.stream.Collectors;
 public class AdapterSuspend {
     private static final String TAG = Util.BT_PREFIX + AdapterSuspend.class.getSimpleName();
 
-
     private static final int DEVICE_STATE_NONE = 0;
     private static final int DEVICE_STATE_DOCKED = 1;
     private static final int DEVICE_STATE_LID_CLOSED = 2;
@@ -452,7 +451,6 @@ public class AdapterSuspend {
 
     private void disconnectAllAcls() {
 
-
         Set<RemoteDevices.AclLinkSpec> connectedDevices =
                 mAdapterService.getRemoteDevices().getConnectedDevices();
         if (!connectedDevices.isEmpty()) {
@@ -463,7 +461,6 @@ public class AdapterSuspend {
     }
 
     private void manageHidHostConnection(boolean suspending) {
-
 
         if (suspending) {
             Log.i(TAG, "Configure allow wake by HID " + mAllowWakeByHid);

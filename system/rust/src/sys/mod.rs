@@ -17,7 +17,11 @@
 //! FFI definitions and bindings to the native stack.
 
 pub mod bta_gattc;
+#[cfg(test)]
+pub mod bta_gattc_mock;
 pub mod stack_gap;
+#[cfg(test)]
+pub mod stack_gap_mock;
 
 type ForeignClosure = Box<Box<dyn FnOnce()>>;
 

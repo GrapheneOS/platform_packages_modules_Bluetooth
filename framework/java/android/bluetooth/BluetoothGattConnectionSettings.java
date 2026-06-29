@@ -81,9 +81,8 @@ public final class BluetoothGattConnectionSettings {
      * Returns the RSSI threshold (lower bound) in dBm for initiating connection.
      *
      * @see Builder#setRssiThresholdDbm(int)
-     *
-     * <p>Return {@link #RSSI_THRESHOLD_NOT_SET} if rssi threshold is not set or a value in range
-     * -127 to +20.
+     *     <p>Return {@link #RSSI_THRESHOLD_NOT_SET} if rssi threshold is not set or a value in
+     *     range -127 to +20.
      */
     @RequiresNoPermission
     @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
@@ -95,9 +94,8 @@ public final class BluetoothGattConnectionSettings {
      * Returns the Pathloss threshold (upper bound) in dB for initiating connection.
      *
      * @see Builder#setPathlossThresholdDb(int)
-     *
-     * <p>Return {@link #PATHLOSS_THRESHOLD_NOT_SET} if pathloss threshold is not set or a value in
-     * range 0 to +100.
+     *     <p>Return {@link #PATHLOSS_THRESHOLD_NOT_SET} if pathloss threshold is not set or a value
+     *     in range 0 to +100.
      */
     @RequiresNoPermission
     @FlaggedApi(Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)

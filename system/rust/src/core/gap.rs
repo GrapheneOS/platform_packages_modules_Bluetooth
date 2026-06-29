@@ -141,6 +141,7 @@ pub struct LeConnectionParameters {
 /// Defines the mode of operation of an L2CAP channel.
 ///
 /// [Specification](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-60/out/en/host/logical-link-control-and-adaptation-protocol-specification.html#UUID-a7dc7460-0fe6-f926-3208-c1ec298ea98b)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChannelMode {
     /// LE [Credit Based Flow Control](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-60/out/en/host/logical-link-control-and-adaptation-protocol-specification.html#UUID-5ca5ae23-25b9-13ec-8096-2fd97be027be)
     /// and [Enhanced Credit Based Flow Control](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-60/out/en/host/logical-link-control-and-adaptation-protocol-specification.html#UUID-a46fe2ee-e622-c448-1560-46f273fedbeb)

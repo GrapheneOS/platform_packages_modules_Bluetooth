@@ -906,9 +906,10 @@ public class LeAudioService extends ConnectableProfile {
                 continue;
             }
 
-            Log.d(TAG,
+            Log.d(
+                    TAG,
                     "hasExternalRecording: return true for audio source: "
-                    + config.getClientAudioSource());
+                            + config.getClientAudioSource());
             return true;
         }
         Log.d(TAG, "hasExternalRecording: return false");
@@ -916,9 +917,10 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     void handleRecordingModeChange(List<AudioRecordingConfiguration> configs) {
-        boolean isRecording = Flags.leaudioAuracastLiveMicFeature()
-                ? hasExternalRecording(configs)
-                : !configs.isEmpty();
+        boolean isRecording =
+                Flags.leaudioAuracastLiveMicFeature()
+                        ? hasExternalRecording(configs)
+                        : !configs.isEmpty();
 
         if (isRecording == mCurrentRecordingMode) {
             return;
@@ -1780,10 +1782,6 @@ public class LeAudioService extends ConnectableProfile {
      * @param broadcastId The Broadcast ID.
      */
     public void setBigChannelMapClassification(int action, BluetoothDevice sink, int broadcastId) {
-        if (!Flags.leaudioBroadcastSourceChannelMapClassification()) {
-            return;
-        }
-
         if (!getAdapterService().isLeBigSetChannelClassificationSupported()) {
             return;
         }
@@ -4669,8 +4667,7 @@ public class LeAudioService extends ConnectableProfile {
             }
 
             // Notify broadcast assistant
-            bassClient.ifPresent(
-                    bass -> bass.notifyBroadcastStateChanged(state, broadcastId));
+            bassClient.ifPresent(bass -> bass.notifyBroadcastStateChanged(state, broadcastId));
         } else if (stackEvent.type == LeAudioStackEvent.EVENT_TYPE_BROADCAST_METADATA_CHANGED) {
             int broadcastId = stackEvent.valueInt1;
             if (stackEvent.broadcastMetadata == null) {
@@ -5635,10 +5632,23 @@ public class LeAudioService extends ConnectableProfile {
 
         mCurrentAudioMode = mode;
 
+        if (Flags.leaudioVapDirectJniSynchronization()) {
+            if (mode == AudioManager.MODE_ASSISTANT_CONVERSATION) {
+                mNativeInterface.setInVoiceAssistant(true);
+            } else if (previousAudioMode == AudioManager.MODE_ASSISTANT_CONVERSATION) {
+                mNativeInterface.setInVoiceAssistant(false);
+            }
+        }
+
         switch (mode) {
             case AudioManager.MODE_RINGTONE,
                     AudioManager.MODE_IN_CALL,
-                    AudioManager.MODE_IN_COMMUNICATION -> {
+                    AudioManager.MODE_IN_COMMUNICATION,
+                    AudioManager.MODE_ASSISTANT_CONVERSATION -> {
+                if (mode == AudioManager.MODE_ASSISTANT_CONVERSATION
+                        && !Flags.leaudioVapDirectJniSynchronization()) {
+                    break;
+                }
                 if (!areBroadcastsAllStopped()) {
                     /* Request activation of unicast group */
                     pauseBroadcastDueToStartingUnicast();
@@ -6014,6 +6024,9 @@ public class LeAudioService extends ConnectableProfile {
                     AudioManager.MODE_IN_CALL,
                     AudioManager.MODE_IN_COMMUNICATION ->
                     currentMode == AudioManager.MODE_NORMAL;
+            case AudioManager.MODE_ASSISTANT_CONVERSATION ->
+                    Flags.leaudioVapDirectJniSynchronization()
+                            && currentMode == AudioManager.MODE_NORMAL;
             default -> false;
         };
     }

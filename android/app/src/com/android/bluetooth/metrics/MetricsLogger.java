@@ -63,11 +63,11 @@ import android.util.proto.ProtoOutputStream;
 import com.android.bluetooth.BluetoothMetricsProto.BluetoothRemoteDeviceInformation;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.BtRestrictedStatsLog;
+import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.flags.Flags;
-import com.android.bluetooth.R;
 import com.android.bluetooth.le_audio.LeAudioConstants;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -217,7 +217,9 @@ public class MetricsLogger {
                     DeviceBloomfilterGenerator.getBloomfilterInputStream(
                             mAdapterService, R.raw.medical_default_bloomfilter)) {
                 if (inputStream == null) {
-                    Log.w(TAG, "The medical device bloomfilter can't be read: input stream is null.");
+                    Log.w(
+                            TAG,
+                            "The medical device bloomfilter can't be read: input stream is null.");
                     return false;
                 }
                 mMedicalDeviceBloomFilter =

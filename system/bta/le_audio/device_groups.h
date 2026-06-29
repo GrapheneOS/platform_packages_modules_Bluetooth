@@ -142,7 +142,8 @@ public:
         target_state_(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE),
         current_state_(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE),
         in_transition_(false),
-        active_confirmed_(false) {
+        active_confirmed_(false),
+        abr_pending_(false) {
 #ifdef __ANDROID__
     // 22 maps to BluetoothProfile#LE_AUDIO
     is_output_preference_le_audio =
@@ -529,7 +530,9 @@ public:
   void ClearPendingUpdatePacketSequenceNumbers() {
     pending_update_packet_sequence_numbers_.clear();
   }
-  bool IsAbrPending() const { return !pending_update_packet_sequence_numbers_.empty(); }
+  void SetAbrPending() { abr_pending_ = true; }
+  bool IsAbrPending() const { return abr_pending_; }
+  void ClearAbrPending() { abr_pending_ = false; }
   void SetCurrentActiveSdu(const types::BidirectionalPair<uint16_t>& sdu) {
     current_active_sdu_ = sdu;
   }
@@ -595,6 +598,7 @@ private:
   std::shared_ptr<const types::AudioSetConfiguration> last_active_configuration_;
   types::BidirectionalPair<uint16_t> current_active_sdu_ = {0, 0};
   types::BidirectionalPair<uint16_t> last_active_sdu_ = {0, 0};
+  bool abr_pending_;
 };
 
 /* LeAudioDeviceGroup class represents a wraper helper over all device groups in

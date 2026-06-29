@@ -422,6 +422,11 @@ public class LeAudioNativeInterface {
         setInGameNative(inGame, isBackground);
     }
 
+    void setInVoiceAssistant(boolean inVoiceAssistant) {
+        Log.v(TAG, "setInVoiceAssistant inVoiceAssistant=" + inVoiceAssistant);
+        setInVoiceAssistantNative(inVoiceAssistant);
+    }
+
     // Native methods that call into the JNI interface
     private native void initNative(BluetoothLeAudioCodecConfig[] codecConfigOffloading);
 
@@ -464,4 +469,6 @@ public class LeAudioNativeInterface {
     private native void groupConfirmActiveNative(int groupId);
 
     private native void setInGameNative(boolean inGame, boolean isBackground);
+
+    private native void setInVoiceAssistantNative(boolean inVoiceAssistant);
 }

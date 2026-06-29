@@ -79,7 +79,9 @@ import com.android.bluetooth.le_audio.LeAudioConstants;
 import com.android.bluetooth.le_audio.LeAudioStackEvent;
 import com.android.bluetooth.le_audio.LeAudioUtils;
 import com.android.bluetooth.le_scan.ScanController;
+import com.android.bluetooth.mcp.McpService;
 import com.android.bluetooth.profile.ConnectableProfile;
+import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -765,13 +767,20 @@ public class BassClientService extends ConnectableProfile {
         return mEncryptionStates.getOrDefault(device, false);
     }
 
-    public BassClientService(AdapterService adapterService, ScanController scanController) {
-        this(adapterService, scanController, null);
+    public BassClientService(
+            AdapterService adapterService,
+            BluetoothStorageManager storage,
+            ScanController scanController) {
+        this(adapterService, storage, scanController, null);
     }
 
     @VisibleForTesting
-    BassClientService(AdapterService adapterService, ScanController scanController, Looper looper) {
-        super(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, adapterService);
+    BassClientService(
+            AdapterService adapterService,
+            BluetoothStorageManager storage,
+            ScanController scanController,
+            Looper looper) {
+        super(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, adapterService, storage);
         mScanController = requireNonNull(scanController);
 
         if (looper == null) {
@@ -793,7 +802,9 @@ public class BassClientService extends ConnectableProfile {
         setBassClientService(this);
 
         if (Flags.leaudioAuracastEntrypointsFeature()) {
-            mAuracastDiscoveryManager = new AuracastDiscoveryManager(adapterService, this);
+            mAuracastDiscoveryManager =
+                    new AuracastDiscoveryManager(
+                            adapterService, this, getStorage(), null, null);
             mAuracastDiscoveryManager.start();
         }
 
@@ -1742,10 +1753,6 @@ public class BassClientService extends ConnectableProfile {
      */
     private void CheckAndTriggerUpdateChannelMapClassification(
             BluetoothDevice sink, int broadcastId, BluetoothLeBroadcastReceiveState receiveState) {
-        if (!Flags.leaudioBroadcastSourceChannelMapClassification()) {
-            return;
-        }
-
         if (!getAdapterService().isLeBigSetChannelClassificationSupported()) {
             return;
         }
@@ -2671,8 +2678,7 @@ public class BassClientService extends ConnectableProfile {
                     // this is to make sure the active sources are notified even if already synced
                     clearNotifiedFlags();
 
-                    if (!firstForegroundStart
-                            && isAnySearchInProgress()) {
+                    if (!firstForegroundStart && isAnySearchInProgress()) {
                         Log.e(TAG, "startSearchingForSources: already started");
                         mCallbacks.notifySearchStartFailed(
                                 BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE);
@@ -3602,9 +3608,7 @@ public class BassClientService extends ConnectableProfile {
                 if (activeBroadcastIds.isEmpty()) {
                     if (mIsUnicastAutoResuming) {
                         Log.i(TAG, "handleAnnouncementMonitor: Resume Unicast");
-                        getAdapterService()
-                                .getMcpService()
-                                .ifPresent(mcpService -> mcpService.playRequest());
+                        getAdapterService().getMcpService().ifPresent(McpService::playRequest);
                     }
                 } else if (isAnyReceiverSyncedToBroadcast(broadcastId)
                         && Collections.disjoint(
@@ -4290,7 +4294,7 @@ public class BassClientService extends ConnectableProfile {
                             .build();
         }
 
-        getAdapterService().getMcpService().ifPresent(mcpService -> mcpService.pauseRequest());
+        getAdapterService().getMcpService().ifPresent(McpService::pauseRequest);
 
         BluetoothDevice targetSink = target.devices().get(0);
         addSource(targetSink, sourceMetadata, /* isGroupOp= */ true);
@@ -4549,7 +4553,7 @@ public class BassClientService extends ConnectableProfile {
             return;
         }
 
-        getAdapterService().getMcpService().ifPresent(mcpService -> mcpService.pauseRequest());
+        getAdapterService().getMcpService().ifPresent(McpService::pauseRequest);
 
         BluetoothDevice targetSink = target.devices().get(0);
         addSourceByUriInternal(targetSink, broadcastName, broadcastId, broadcastCode);
@@ -5745,7 +5749,7 @@ public class BassClientService extends ConnectableProfile {
                         .map(Map.Entry::getKey)
                         .findFirst()
                         .ifPresentOrElse(
-                                broadcastId -> resumeReceiversSourceSynchronization(broadcastId),
+                                this::resumeReceiversSourceSynchronization,
                                 () -> {
                                     if (mIsUnicastAutoResuming) {
                                         mIsUnicastAutoResuming = false;

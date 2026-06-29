@@ -30,26 +30,20 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import com.android.bluetooth.R
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.storage.BluetoothStorageManager
 import com.android.internal.annotations.VisibleForTesting
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.launch
-
-private val Context.auracastDataStore: DataStore<Preferences> by
-    preferencesDataStore(name = "AuracastDiscoveryManagerPrefs")
 
 /**
  * Manages discovery of Auracast sources based on system events and broadcasts findings.
@@ -63,8 +57,8 @@ class AuracastDiscoveryManager
 constructor(
     private val context: AdapterService,
     private val bassClientService: BassClientService,
+    private val storageManager: BluetoothStorageManager,
     looper: Looper? = null,
-    private val dataStore: DataStore<Preferences> = context.auracastDataStore,
     private val scope: CoroutineScope? = null,
 ) {
     private var isStarted = false
@@ -136,26 +130,28 @@ constructor(
                         val dismissedStreamNames =
                             intent.getStringArrayExtra(EXTRA_DISMISSED_STREAM_NAMES) ?: return
 
+                        val toAdd = HashMap<String, Long>()
+                        val toRemove = HashSet<String>()
                         for (name in dismissedStreamNames) {
                             blocklistedBroadcastNames.remove(name)
                             if (blocklistedBroadcastNames.size >= MAX_BLOCKLIST_SIZE) {
                                 val oldest = blocklistedBroadcastNames.keys.iterator().next()
                                 blocklistedBroadcastNames.remove(oldest)
+                                toRemove.add(oldest)
+                                toAdd.remove(oldest)
                                 Log.d(TAG, "Evicted oldest stream from blocklist: $oldest")
                             }
                             val expirationTime =
                                 System.currentTimeMillis() + BLOCKLIST_DURATION.inWholeMilliseconds
                             blocklistedBroadcastNames[name] = expirationTime
-                            Log.d(TAG, "Blocklisted stream: $name until $expirationTime")
+                            toAdd[name] = expirationTime
+                            toRemove.remove(name)
+                            val formattedTime =
+                                EXPIRED_TIME_FORMATTER.format(Instant.ofEpochMilli(expirationTime))
+                            Log.d(TAG, "Blocklisted stream: $name until $formattedTime")
                         }
 
-                        val blocklistCopy = blocklistedBroadcastNames.toMap()
-                        ioScope.launch {
-                            val blocklistStr = org.json.JSONObject(blocklistCopy).toString()
-                            dataStore.edit { preferences ->
-                                preferences[KEY_BLOCKLIST_PREF] = blocklistStr
-                            }
-                        }
+                        storageManager.updateAuracastBlocklistedBroadcastNames(toAdd, toRemove)
                         // We do not stop scan or clear metadata on dismissal to allow discovering
                         // new sources while the repeat delay is active.
                     }
@@ -302,32 +298,30 @@ constructor(
         if (isStarted) {
             return
         }
-        ioScope.launch {
-            dataStore.data.firstOrNull()?.get(KEY_BLOCKLIST_PREF)?.let { savedBlocklistStr ->
-                if (savedBlocklistStr.isNotEmpty()) {
-                    try {
-                        val jsonObject = org.json.JSONObject(savedBlocklistStr)
-                        val currentTime = System.currentTimeMillis()
-                        val loadedMap = LinkedHashMap<String, Long>()
-                        val keys = jsonObject.keys()
-                        while (keys.hasNext()) {
-                            val name = keys.next()
-                            val expirationTime = jsonObject.getLong(name)
-                            if (currentTime < expirationTime) {
-                                loadedMap[name] = expirationTime
-                            } else {
-                                Log.d(TAG, "Ignored expired blocklist item: $name")
-                            }
-                        }
-                        handler.post {
-                            blocklistedBroadcastNames.clear()
-                            blocklistedBroadcastNames.putAll(loadedMap)
-                        }
-                    } catch (e: org.json.JSONException) {
-                        Log.e(TAG, "Failed to parse blocklist JSON", e)
-                    }
-                }
+        val savedBlocklist = storageManager.getAuracastBlocklistedBroadcastNames()
+        val currentTime = System.currentTimeMillis()
+        // Sort by expiration time (value) to restore insertion order
+        val sortedBlocklist = savedBlocklist.entries.sortedBy { it.value }
+        val loadedMap = LinkedHashMap<String, Long>()
+        val toRemove = HashSet<String>()
+        for ((name, expirationTime) in sortedBlocklist) {
+            if (
+                currentTime < expirationTime &&
+                    expirationTime <= currentTime + BLOCKLIST_DURATION.inWholeMilliseconds
+            ) {
+                loadedMap[name] = expirationTime
+            } else {
+                toRemove.add(name)
+                Log.d(TAG, "Ignored expired or invalid blocklist item: $name")
             }
+        }
+        handler.post {
+            blocklistedBroadcastNames.clear()
+            blocklistedBroadcastNames.putAll(loadedMap)
+        }
+
+        if (toRemove.isNotEmpty()) {
+            storageManager.updateAuracastBlocklistedBroadcastNames(emptyMap(), toRemove)
         }
 
         val filter = IntentFilter()
@@ -404,16 +398,16 @@ constructor(
     private fun isBlocklisted(name: String?): Boolean {
         if (name == null) return false
         val expirationTime = blocklistedBroadcastNames[name] ?: return false
-        if (System.currentTimeMillis() < expirationTime) {
+        val currentTime = System.currentTimeMillis()
+        if (
+            currentTime < expirationTime &&
+                expirationTime <= currentTime + BLOCKLIST_DURATION.inWholeMilliseconds
+        ) {
             return true
         }
-        // Clean it up if expired
+        // Clean it up if expired or invalid
         blocklistedBroadcastNames.remove(name)
-        val blocklistCopy = blocklistedBroadcastNames.toMap()
-        ioScope.launch {
-            val blocklistStr = org.json.JSONObject(blocklistCopy).toString()
-            dataStore.edit { preferences -> preferences[KEY_BLOCKLIST_PREF] = blocklistStr }
-        }
+        storageManager.removeAuracastBlocklistedBroadcastName(name)
         return false
     }
 
@@ -556,7 +550,13 @@ constructor(
             title = context.getString(R.string.auracast_multiple_notification_title)
             message =
                 context.getString(R.string.auracast_multiple_listen_on_device_message, deviceName)
-            Log.i(TAG, "Multiple sources found.")
+            Log.i(
+                TAG,
+                "Multiple sources found: " +
+                    unblocklistedSources.joinToString(", ") {
+                        "${it.broadcastName ?: "null"} (${it.broadcastId})"
+                    },
+            )
         } else {
             val singleSource = unblocklistedSources.first()
             val streamName =
@@ -625,8 +625,8 @@ constructor(
         private val BLOCKLIST_DURATION
             get() = 24.hours
 
-        @VisibleForTesting const val KEY_BLOCKLIST = "blocklisted_broadcast_names"
-        private val KEY_BLOCKLIST_PREF = stringPreferencesKey(KEY_BLOCKLIST)
+        private val EXPIRED_TIME_FORMATTER =
+            DateTimeFormatter.ISO_LOCAL_DATE_TIME.withZone(ZoneId.systemDefault())
 
         private const val RESULT_TYPE_FOUND = 0
         private const val RESULT_TYPE_UPDATED = 1

@@ -16,6 +16,7 @@
 
 #include "le_audio_software.h"
 
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -1040,6 +1041,46 @@ TEST_F(LeAudioSoftwareUnicastTestAidl, SinkStartSessionUpdateConfigFail) {
   sink_->StartSession();
 }
 
+// Test scenario: Verify that SinkStartSession populates LeAudioConfiguration
+// when the flag is enabled.
+TEST_F(LeAudioSoftwareUnicastTestAidl, SinkStartSessionPopulateLeAudioConfig) {
+  ASSERT_NE(nullptr, sink_);
+
+  auto original_property =
+          bluetooth::os::GetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled");
+  bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled", "true");
+  set_com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session(true);
+
+  LeAudioClientInterface::PcmParameters params = {.data_interval_us = 10000,
+                                                  .sample_rate = 16000,
+                                                  .bits_per_sample = 16,
+                                                  .channels_count = 1};
+  sink_->SetPcmParameters(params);
+
+  EXPECT_CALL(audio_client_interface_, UpdateAudioConfig(testing::_))
+          .WillOnce(testing::Invoke([](const bluetooth::audio::aidl::AudioConfiguration&
+                                               audio_config) {
+            EXPECT_EQ(audio_config.getTag(),
+                      bluetooth::audio::aidl::AudioConfiguration::leAudioConfig);
+            auto& le_audio_config =
+                    audio_config.get<bluetooth::audio::aidl::AudioConfiguration::leAudioConfig>();
+
+            EXPECT_EQ(le_audio_config.codecType, bluetooth::audio::aidl::CodecType::LC3);
+            EXPECT_EQ(le_audio_config.streamMap.size(), 1u);
+            EXPECT_EQ(le_audio_config.streamMap[0].audioChannelAllocation, 0);  // Mono
+            return true;
+          }));
+  EXPECT_CALL(audio_client_interface_, StartSession()).WillOnce(Return(0));
+  sink_->StartSession();
+
+  if (original_property.has_value()) {
+    bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled",
+                                     original_property.value());
+  } else {
+    bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled", "");
+  }
+}
+
 TEST_F(LeAudioSoftwareUnicastTestAidl, SinkStopSession) {
   ASSERT_NE(nullptr, sink_);
   EXPECT_CALL(audio_client_interface_, EndSession()).WillOnce(Return(0));
@@ -1094,6 +1135,46 @@ TEST_F(LeAudioSoftwareUnicastTestAidl, SourceStartSessionUpdateConfigFail) {
   ASSERT_NE(nullptr, source_);
   EXPECT_CALL(audio_client_interface_, UpdateAudioConfig(testing::_)).WillOnce(Return(false));
   source_->StartSession();
+}
+
+// Test scenario: Verify that SourceStartSession populates LeAudioConfiguration
+// when the flag is enabled.
+TEST_F(LeAudioSoftwareUnicastTestAidl, SourceStartSessionPopulateLeAudioConfig) {
+  ASSERT_NE(nullptr, source_);
+
+  auto original_property =
+          bluetooth::os::GetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled");
+  bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled", "true");
+  set_com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session(true);
+
+  LeAudioClientInterface::PcmParameters params = {.data_interval_us = 7500,
+                                                  .sample_rate = 48000,
+                                                  .bits_per_sample = 24,
+                                                  .channels_count = 2};
+  source_->SetPcmParameters(params);
+
+  EXPECT_CALL(audio_client_interface_, UpdateAudioConfig(testing::_))
+          .WillOnce(testing::Invoke([](const bluetooth::audio::aidl::AudioConfiguration&
+                                               audio_config) {
+            EXPECT_EQ(audio_config.getTag(),
+                      bluetooth::audio::aidl::AudioConfiguration::leAudioConfig);
+            auto& le_audio_config =
+                    audio_config.get<bluetooth::audio::aidl::AudioConfiguration::leAudioConfig>();
+
+            EXPECT_EQ(le_audio_config.codecType, bluetooth::audio::aidl::CodecType::LC3);
+            EXPECT_EQ(le_audio_config.streamMap.size(), 1u);
+            EXPECT_EQ(le_audio_config.streamMap[0].audioChannelAllocation, 3);  // Stereo
+            return true;
+          }));
+  EXPECT_CALL(audio_client_interface_, StartSession()).WillOnce(Return(0));
+  source_->StartSession();
+
+  if (original_property.has_value()) {
+    bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled",
+                                     original_property.value());
+  } else {
+    bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled", "");
+  }
 }
 
 TEST_F(LeAudioSoftwareUnicastTestAidl, SourceStopSession) {

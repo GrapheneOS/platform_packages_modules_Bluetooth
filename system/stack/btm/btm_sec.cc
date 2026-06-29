@@ -5137,7 +5137,7 @@ static std::list<tBTM_SEC_REQ> btm_sec_pop_pending_enc_reqs(const BtmDevice* p_d
     if ((transport == BT_TRANSPORT_AUTO || it->transport == transport) &&
         ((p_device != nullptr && p_device->MatchesAddress(it->bd_addr)) ||
          it->bd_addr == bd_addr)) {
-      pending_to_process.push_back(std::move(*it));
+      pending_to_process.push_back(*it);
       it = queue.erase(it);
     } else {
       ++it;

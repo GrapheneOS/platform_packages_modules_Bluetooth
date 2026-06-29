@@ -58,7 +58,7 @@ bool AVRC_IsValidPlayerAttr::return_value = false;
 bool avrc_is_valid_opcode::return_value = false;
 bool avrc_is_valid_player_attrib_value::return_value = false;
 uint8_t avrc_opcode_from_pdu::return_value = 0;
-tAVRC_STS avrc_pars_pass_thru::return_value = 0;
+tAVRC_STS avrc_pars_pass_thru::return_value = AVRC_STS_BAD_CMD;
 
 }  // namespace stack_avrc_utils
 }  // namespace mock

@@ -52,8 +52,7 @@ public class AdapterNativeInterface {
                 isCommonCriteriaMode,
                 configCompareResult,
                 isAtvDevice,
-                hciInstanceName,
-                android.bluetooth.platform.flags.Flags.autonomousRepairingInitiation());
+                hciInstanceName);
     }
 
     void cleanup() {
@@ -271,8 +270,7 @@ public class AdapterNativeInterface {
             boolean isCommonCriteriaMode,
             int configCompareResult,
             boolean isAtvDevice,
-            String hciInstanceName,
-            boolean autonomousRepairingInitiation);
+            String hciInstanceName);
 
     private native void cleanupNative();
 

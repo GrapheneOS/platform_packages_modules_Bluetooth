@@ -60,6 +60,9 @@ public:
   virtual bool IsInGame(void) = 0;
   virtual bool IsGameInBackground(void) = 0;
 
+  virtual void SetInVoiceAssistant(bool in_voice_assistant) = 0;
+  virtual bool IsInVoiceAssistant(void) = 0;
+
   /* Get the VOIP call state based on the provided metadata */
   virtual bool IsInVoip(void) = 0;
 

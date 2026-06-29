@@ -342,24 +342,34 @@ public:
     DeviceGroups::Initialize(device_group_callbacks);
   }
 
-  /* Helper function for update source local and in_call context metadata (if in call) */
-  void UpdateSourceLocalMetadataContextTypes(AudioContexts contexts) {
+  /* Helper function for updating local and in_call context metadata (if in call) for a specific
+   * direction */
+  void UpdateLocalMetadataContextTypes(AudioContexts contexts, uint8_t direction) {
     /* Update cached fallback contexts */
     if (IsInCall()) {
-      in_call_metadata_context_types_.source = contexts;
+      if (com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+        auto after_call_fallback_contexts = contexts;
+        after_call_fallback_contexts.unset(LeAudioContextType::CONVERSATIONAL);
+        after_call_fallback_contexts.unset(LeAudioContextType::RINGTONE);
+        if (after_call_fallback_contexts.any()) {
+          in_call_metadata_context_types_.get(direction) = after_call_fallback_contexts;
+        }
+      } else {
+        in_call_metadata_context_types_.get(direction) = contexts;
+      }
     }
 
-    local_metadata_context_types_.source = contexts;
+    local_metadata_context_types_.get(direction) = contexts;
+  }
+
+  /* Helper function for update source local and in_call context metadata (if in call) */
+  inline void UpdateSourceLocalMetadataContextTypes(AudioContexts contexts) {
+    UpdateLocalMetadataContextTypes(contexts, bluetooth::le_audio::types::kLeAudioDirectionSource);
   }
 
   /* Helper function for update sink local and in_call context metadata (if in call) */
-  void UpdateSinkLocalMetadataContextTypes(AudioContexts contexts) {
-    /* Update cached fallback contexts */
-    if (IsInCall()) {
-      in_call_metadata_context_types_.sink = contexts;
-    }
-
-    local_metadata_context_types_.sink = contexts;
+  inline void UpdateSinkLocalMetadataContextTypes(AudioContexts contexts) {
+    UpdateLocalMetadataContextTypes(contexts, bluetooth::le_audio::types::kLeAudioDirectionSink);
   }
 
   void setConfigurationContextType(LeAudioContextType context_type) {
@@ -403,7 +413,8 @@ public:
      */
 
     if (!audio_hal_is_capable_to_send_empty_metadata_ &&
-        audio_receiver_state_ == AudioState::IDLE && !IsInVoipOrRegularCall()) {
+        audio_receiver_state_ == AudioState::IDLE && !IsInVoipOrRegularCall() &&
+        !audioContextTypeManager_->IsInVoiceAssistant()) {
       return remote_direction;
     }
 
@@ -496,6 +507,11 @@ public:
   }
 
   void StartVbcCloseTimeout(bool audio_hal_check_in_progress = false) {
+    if (audioContextTypeManager_->IsInVoiceAssistant()) {
+      log::debug("Voice Assistant is active, skip VBC close timeout scheduling");
+      return;
+    }
+
     if (alarm_is_scheduled(close_vbc_timeout_)) {
       StopVbcCloseTimeout();
     }
@@ -598,6 +614,11 @@ public:
 
   void StartSuspendTimeout(void) {
     StopSuspendTimeout();
+
+    if (audioContextTypeManager_->IsInVoiceAssistant()) {
+      log::debug("Voice Assistant is active, skip suspend timeout scheduling");
+      return;
+    }
 
     /* Group should tie in time to get requested status */
     uint64_t timeoutMs = kAudioSuspentKeepIsoAliveTimeoutMs;
@@ -1255,7 +1276,7 @@ public:
     BidirectionalPair<std::vector<uint8_t>> ccids = {
             .sink = ContentControlIdKeeper::GetInstance()->GetAllCcids(ccid_contexts.sink),
             .source = ContentControlIdKeeper::GetInstance()->GetAllCcids(ccid_contexts.source)};
-    if (group->IsPendingConfiguration()) {
+    if (group->IsPendingConfiguration() || group->IsAbrPending()) {
       return groupStateMachine_->ConfigureStream(group, configuration_context_type_,
                                                  remote_contexts, ccids);
     } else if (!group_is_streaming) {
@@ -1409,9 +1430,14 @@ public:
     ContentControlIdKeeper::GetInstance()->SetCcid(AudioContexts(context_type), ccid);
   }
 
-  void initReconfiguration(LeAudioDeviceGroup* group, LeAudioContextType previous_context_type) {
+  void initReconfiguration(
+          LeAudioDeviceGroup* group, LeAudioContextType previous_context_type,
+          LeAudioContextType target_context_type = LeAudioContextType::UNSPECIFIED) {
+    log::debug(" group_id: {}, previous context_type {}, target context_type {}", group->group_id_,
+               ToString(previous_context_type), ToString(target_context_type));
     pre_configuration_context_type_ = previous_context_type;
     group->SetPendingConfiguration();
+
     bool teardown_required = IsoUpdatePolicy::IsTeardownCisRequired(*group);
     log::debug(" group_id: {}, previous context_type {}, IsTeardownCisRequired={}",
                group->group_id_, ToString(previous_context_type), teardown_required);
@@ -1422,7 +1448,13 @@ public:
     } else {
       groupStateMachine_->StopStream(group);
     }
-    speed_start_setup(group->group_id_, configuration_context_type_, group->NumOfConnected(), true);
+
+    auto speed_context = target_context_type;
+    if (speed_context == LeAudioContextType::UNSPECIFIED) {
+      speed_context = configuration_context_type_;
+    }
+
+    speed_start_setup(group->group_id_, speed_context, group->NumOfConnected(), true);
   }
 
   void SetInCall(bool in_call) override {
@@ -1669,6 +1701,66 @@ public:
   void SetInGame(bool in_game, bool is_background) override {
     log::debug("in_game: {}, is_background: {}", in_game, is_background);
     audioContextTypeManager_->SetInGame(in_game, is_background);
+  }
+
+  void SetInVoiceAssistant(bool in_voice_assistant) override {
+    log::debug("in_voice_assistant: {}", in_voice_assistant);
+    if (!com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+      return;
+    }
+    if (in_voice_assistant == audioContextTypeManager_->IsInVoiceAssistant()) {
+      return;
+    }
+    audioContextTypeManager_->SetInVoiceAssistant(in_voice_assistant);
+
+    LeAudioDeviceGroup* group = nullptr;
+    if (active_group_id_ != bluetooth::groups::kGroupUnknown) {
+      group = aseGroups_.FindById(active_group_id_);
+    }
+
+    if (!group) {
+      log::debug("There is no active group");
+      return;
+    }
+
+    if (in_voice_assistant) {
+      StopVbcCloseTimeout();
+    } else {
+      if (audio_receiver_state_ == AudioState::READY_TO_RELEASE) {
+        StartVbcCloseTimeout();
+      }
+      if (group->IsStreaming() &&
+          (audio_sender_state_ == AudioState::IDLE ||
+           audio_sender_state_ == AudioState::READY_TO_RELEASE) &&
+          (audio_receiver_state_ == AudioState::IDLE ||
+           audio_receiver_state_ == AudioState::READY_TO_RELEASE)) {
+        StartSuspendTimeout();
+      }
+    }
+
+    auto config = audioContextTypeManager_->GetAudioContextsForTheGroup(
+            group, get_remote_directions_for_context_type_manager(
+                           bluetooth::le_audio::types::kLeAudioDirectionSink));
+    UpdateSourceLocalMetadataContextTypes(config.second.sink);
+    UpdateSinkLocalMetadataContextTypes(config.second.source);
+
+    auto* vap_server = bluetooth::vap::GetVapServer();
+    if (vap_server) {
+      if (in_voice_assistant) {
+        log::info("Voice Assistant session started: NotifyVaSessionStarted");
+        vap_server->NotifyVaSessionStarted(GetGroupDevices(group->group_id_), true);
+      } else {
+        log::info("Voice Assistant session stopped: NotifyVaSessionStopped");
+        vap_server->NotifyVaSessionStopped(GetGroupDevices(group->group_id_), true);
+      }
+    }
+
+    if (!group->IsStreaming()) {
+      log::debug("{} is not streaming", active_group_id_);
+      return;
+    }
+
+    ReconfigureOrUpdateRemote(group, bluetooth::le_audio::types::kLeAudioDirectionSink);
   }
 
   void StartAudioSession(LeAudioDeviceGroup* group) {
@@ -2015,6 +2107,16 @@ public:
     SendAudioGroupSelectableCodecConfigChanged(group);
     SendAudioGroupCurrentCodecConfigChanged(group);
     group->StartConnSubrateIfNeeded();
+
+    if (com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization() &&
+        audioContextTypeManager_->IsInVoiceAssistant()) {
+      auto* vap_server = bluetooth::vap::GetVapServer();
+      if (vap_server) {
+        log::info("Group active while in Voice Assistant: NotifyVaSessionStarted");
+        vap_server->NotifyVaSessionStarted(GetGroupDevices(active_group_id_), true);
+      }
+    }
+
     callbacks_->OnGroupStatus(active_group_id_, GroupStatus::ACTIVE);
   }
 
@@ -4351,28 +4453,41 @@ public:
     return stream_conf;
   }
 
+  void ApplyPendingUpdate(LeAudioDeviceGroup* group) {
+    bool target_reached = false;
+
+    if (group->GetCurrentActiveSdu().sink > 0) {
+      target_reached = IsoUpdatePolicy::IsAbrSduUpdateAllowed(*group);
+    } else {
+      target_reached = IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(*group);
+    }
+
+    if (!target_reached || group->GetState() != AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
+      return;
+    }
+
+    if (group->GetCurrentActiveSdu().sink > 0) {
+      log::info("Apply ABR config. Target update packet sequence number: {} reached.",
+                group->GetTargetUpdatePacketSequenceNumber());
+    } else {
+      log::info("Target update packet sequence number: {} reached. Updating config.",
+                group->GetTargetUpdatePacketSequenceNumber());
+    }
+    group->SetTargetUpdatePacketSequenceNumber(kUpdatePacketSequenceNumberUninitialized);
+    groupStateMachine_->UpdateStreamConfiguration(group);
+    startSendingAudioWrapper(group);
+  }
+
   bool ShouldInterceptAudioForIpu(LeAudioDeviceGroup* group) {
     if (audio_sender_state_ != AudioState::ISO_PARAMETER_UPDATE_TRANSITION) {
       return false;
     }
 
-    bool target_reached =
-            IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(*group);
-
-    if (target_reached && group->GetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
-      log::info("Target update packet sequence number reached. Updating config.");
-      group->SetTargetUpdatePacketSequenceNumber(
-              kUpdatePacketSequenceNumberUninitialized);
-      groupStateMachine_->UpdateStreamConfiguration(group);
-      startSendingAudioWrapper(group);
-      return false;
-    } else {
-      log::debug("OnAudioDataReady: IPU transition - sending dummy");
-      for (auto const& info : group->stream_conf.stream_params.sink.stream_config.stream_map) {
-        IsoManager::GetInstance()->SendIsoData(info.stream_handle, nullptr, 0);
-      }
-      return true;
+    log::debug("OnAudioDataReady: IPU transition - sending dummy");
+    for (auto const& info : group->stream_conf.stream_params.sink.stream_config.stream_map) {
+      IsoManager::GetInstance()->SendIsoData(info.stream_handle, nullptr, 0);
     }
+    return true;
   }
 
   void OnAudioDataReady(const std::vector<uint8_t>& data) {
@@ -4388,13 +4503,21 @@ public:
       return;
     }
 
-    if (ShouldInterceptAudioForIpu(group)) return;
+    if (audio_sender_state_ == AudioState::ISO_PARAMETER_UPDATE_TRANSITION &&
+        group->GetTargetUpdatePacketSequenceNumber() != kUpdatePacketSequenceNumberUninitialized) {
+      ApplyPendingUpdate(group);
+    }
+
+    if (ShouldInterceptAudioForIpu(group)) {
+      return;
+    }
 
     auto stream_conf = group->stream_conf;
+
     if ((stream_conf.stream_params.sink.num_of_devices > 2) ||
         (stream_conf.stream_params.sink.num_of_devices == 0) ||
         stream_conf.stream_params.sink.stream_config.stream_map.empty()) {
-      log::error("Stream configufation is not valid.");
+      log::error("Stream configuration is not valid.");
       return;
     }
 
@@ -4864,9 +4987,10 @@ public:
 
     stream << "  Active group (gID): " << +active_group_id_ << "\n";
     stream << "  GATT App ID: " << +app_id_ << "\n";
-    stream << "  TBS state: " << (in_call_ ? " In call" : "No calls") << "\n";
-    stream << "  Game mode: " << (audioContextTypeManager_->IsInGame() ? "Enabled" : "Disabled")
-           << (audioContextTypeManager_->IsGameInBackground() ? " (background)" : "") << "\n";
+    stream << "  Modes: " << (in_call_ ? "In Call" : "No Calls") << ", GAME "
+           << (audioContextTypeManager_->IsInGame() ? "ON" : "OFF")
+           << (audioContextTypeManager_->IsGameInBackground() ? " (background)" : "") << ", VA "
+           << (audioContextTypeManager_->IsInVoiceAssistant() ? "ON" : "OFF") << "\n";
     stream << "  Reconnection mode: Targeted Announcements\n";
     stream << "  Current scenario: " << bluetooth::common::ToString(configuration_context_type_)
            << " (" << loghex(static_cast<uint16_t>(configuration_context_type_)) << ")\n";
@@ -5883,7 +6007,7 @@ public:
 
     /* Need to reconfigure stream. At this point pre_configuration_context_type shall be set */
 
-    initReconfiguration(group, previous_context_type);
+    initReconfiguration(group, previous_context_type, new_context_type);
     return true;
   }
 
@@ -5987,7 +6111,12 @@ public:
             group, get_remote_directions_for_context_type_manager(
                            bluetooth::le_audio::types::kLeAudioDirectionSink));
     // Note in the config we are having remote directions, this is why it is oposite.
+    // Also note: The AudioContextTypeManager can copy bidirectional contexts (like
+    // VOICEASSISTANTS) across directions (e.g. from recording/source to playback/sink).
     UpdateSourceLocalMetadataContextTypes(config.second.sink);
+    if (com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+      UpdateSinkLocalMetadataContextTypes(config.second.source);
+    }
 
     /* Check if stream should be suspended due to reamaining only not allowed contexts in metadata
      * or configured context.
@@ -6048,7 +6177,14 @@ public:
             group, get_remote_directions_for_context_type_manager(
                            bluetooth::le_audio::types::kLeAudioDirectionSource));
     // Note in the config we are having remote directions, this is why it is oposite.
-    local_metadata_context_types_.sink = config.second.source;
+    // Also note: The AudioContextTypeManager can copy bidirectional contexts (like
+    // VOICEASSISTANTS) across directions (e.g. from recording/source to playback/sink).
+    if (com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+      UpdateSinkLocalMetadataContextTypes(config.second.source);
+      UpdateSourceLocalMetadataContextTypes(config.second.sink);
+    } else {
+      local_metadata_context_types_.sink = config.second.source;
+    }
 
     /* Check if stream should be suspended due to only reamaining not allowed contexts in metadata
      * or configured context.
@@ -6151,7 +6287,7 @@ public:
         log::warn(" Stop the stream to group_id: {} and reconfigure from {} ->  {}",
                   group->group_id_, ToString(configuration_context_type_),
                   ToString(new_config_context));
-        initReconfiguration(group, configuration_context_type_);
+        initReconfiguration(group, configuration_context_type_, new_config_context);
         setConfigurationContextType(new_config_context);
       }
       return false;
@@ -6199,7 +6335,12 @@ public:
                       configuration_context_type_,
                       bluetooth::le_audio::types::kLeAudioDirectionSource) &&
               (group->GetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
-      if (has_audio_source_configured) {
+      const auto new_context_requires_source = group->IsDirectionAvailableForConfiguration(
+              new_config_context, bluetooth::le_audio::types::kLeAudioDirectionSource);
+      // Avoid reconfiguring the source direction if both current and new contexts
+      // require it (e.g. Call <-> Voice Assistant). If the new context does not
+      // require it (e.g. Media), we must proceed with reconfiguration to release it.
+      if (has_audio_source_configured && new_context_requires_source) {
         log::info(
                 "Audio source is already available in the current configuration "
                 "context in {}. Not switching to {} right now.",
@@ -6950,7 +7091,8 @@ public:
                   ToString(group->GetConfigurationContextType()),
                   ToString(configuration_context_type_));
           speed_stop_setup(group_id);
-          initReconfiguration(group, group->GetConfigurationContextType());
+          initReconfiguration(group, group->GetConfigurationContextType(),
+                              configuration_context_type_);
           return;
         }
 
@@ -6979,12 +7121,14 @@ public:
 
         if (audio_sender_state_ == AudioState::READY_TO_START) {
           startSendingAudioWrapper(group);
-          auto metadata_contexts = get_bidirectional(local_metadata_context_types_);
-          if (metadata_contexts.test(LeAudioContextType::VOICEASSISTANTS)) {
-            log::info(" audio sender: NotifyVaSessionStarted");
-            if (group) {
-              bluetooth::vap::GetVapServer()->NotifyVaSessionStarted(
-                      GetGroupDevices(group->group_id_), true);
+          if (!com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+            auto metadata_contexts = get_bidirectional(local_metadata_context_types_);
+            if (metadata_contexts.test(LeAudioContextType::VOICEASSISTANTS)) {
+              log::info(" audio sender: NotifyVaSessionStarted");
+              if (group) {
+                bluetooth::vap::GetVapServer()->NotifyVaSessionStarted(
+                        GetGroupDevices(group->group_id_), true);
+              }
             }
           }
         } else if (audio_sender_state_ == AudioState::STARTED) {
@@ -7005,12 +7149,14 @@ public:
 
         if (audio_receiver_state_ == AudioState::READY_TO_START) {
           startReceivingAudioWrapper(group);
-          auto metadata_contexts = get_bidirectional(local_metadata_context_types_);
-          if (metadata_contexts.test(LeAudioContextType::VOICEASSISTANTS)) {
-            log::info(" audio receiver: NotifyVaSessionStarted");
-            if (group) {
-              bluetooth::vap::GetVapServer()->NotifyVaSessionStarted(
-                      GetGroupDevices(group->group_id_), true);
+          if (!com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+            auto metadata_contexts = get_bidirectional(local_metadata_context_types_);
+            if (metadata_contexts.test(LeAudioContextType::VOICEASSISTANTS)) {
+              log::info(" audio receiver: NotifyVaSessionStarted");
+              if (group) {
+                bluetooth::vap::GetVapServer()->NotifyVaSessionStarted(
+                        GetGroupDevices(group->group_id_), true);
+              }
             }
           }
         } else if (audio_receiver_state_ == AudioState::STARTED) {
@@ -7106,10 +7252,11 @@ public:
             notifyAudioLocalSource(UnicastMonitorModeStatus::SUSPENDED);
           }
 
-          if (group->IsPendingConfiguration()) {
+          if (group->IsPendingConfiguration() || group->IsAbrPending()) {
             if (!is_active_group_operation) {
               log::info("Clear pending configuration flag for group {}", group->group_id_);
               group->ClearPendingConfiguration();
+              group->ClearAbrPending();
             } else {
               log::debug(
                       "Pending configuration for group_id: {} pre_configuration_context_type_ : {} "
@@ -7129,7 +7276,8 @@ public:
                       "configuration_context_type_ {}",
                       ToString(pre_configuration_context_type_),
                       ToString(configuration_context_type_));
-              if ((configuration_context_type_ != pre_configuration_context_type_) &&
+              if ((group->IsAbrPending() ||
+                   (configuration_context_type_ != pre_configuration_context_type_)) &&
                   (remote_contexts.sink.any() || remote_contexts.source.any()) &&
                   GroupStream(group, configuration_context_type_, remote_contexts)) {
                 /* If configuration succeed wait for new status. */
@@ -7151,12 +7299,11 @@ public:
           NotifyUpperLayerGroupTurnedIdleDuringCall(group->group_id_);
           HandlePendingDeviceRemove(group);
           HandlePendingDeviceDisconnection(group);
-        }
-
-        log::info(" Status Idle: NotifyVaSessionStopped");
-        if (group) {
-          bluetooth::vap::GetVapServer()->NotifyVaSessionStopped(GetGroupDevices(group->group_id_),
-                                                                 true);
+          if (!com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization()) {
+            log::info(" Status Idle: NotifyVaSessionStopped");
+            bluetooth::vap::GetVapServer()->NotifyVaSessionStopped(
+                    GetGroupDevices(group->group_id_), true);
+          }
         }
 
         break;
@@ -7181,7 +7328,8 @@ public:
             (active_group_id_ == group->group_id_) && !group->IsPendingConfiguration() &&
             (audio_sender_state_ == AudioState::STARTED ||
              audio_receiver_state_ == AudioState::STARTED) &&
-            group->GetTargetState() != AseState::BTA_LE_AUDIO_ASE_STATE_IDLE) {
+            group->GetTargetState() != AseState::BTA_LE_AUDIO_ASE_STATE_IDLE &&
+            !group->IsAbrPending()) {
           /* If releasing state is happening but it was not initiated either by
            * reconfiguration or Audio Framework actions either by the Active group change,
            * it means that it is some internal state machine error. This is very unlikely and
@@ -7212,7 +7360,7 @@ public:
         }
 
         if (is_active_group_operation) {
-          if (group && group->IsPendingConfiguration()) {
+          if (group && (group->IsPendingConfiguration() || group->IsAbrPending())) {
             bool suspension_required = IsoUpdatePolicy::IsSuspensionRequired(*group);
             if (suspension_required || status == GroupStreamStatus::RELEASING) {
               log::info("Releasing for reconfiguration, don't send anything on CISes");
@@ -7277,6 +7425,20 @@ public:
             group->stream_conf.stream_params, update_receiver,
             ::bluetooth::le_audio::types::kLeAudioDirectionSink, true,
             update_packet_sequence_number, updated_sdu);
+  }
+
+  void OnAbrTransitionInitiated(int group_id) {
+    log::debug("group_id: {}", group_id);
+    LeAudioDeviceGroup* group = aseGroups_.FindById(group_id);
+    if (group) {
+      InitAbrTransition(group);
+    }
+  }
+
+  void InitAbrTransition(LeAudioDeviceGroup* group) {
+    log::debug("group_id: {}", group->group_id_);
+    group->SetAbrPending();
+    groupStateMachine_->SuspendStream(group);
   }
 
   void OnIsoConfigurationUpdateCompleted(int group_id) {
@@ -7740,6 +7902,17 @@ public:
               }
             },
             group_id, status));
+  }
+
+  void OnAbrTransitionInitiated(int group_id) override {
+    log::debug("group_id: {}", group_id);
+    do_in_main_thread(base::BindOnce(
+            [](int group_id) {
+              if (instance) {
+                instance->OnAbrTransitionInitiated(group_id);
+              }
+            },
+            group_id));
   }
 
   void OnStateTransitionTimeout(int group_id) override {

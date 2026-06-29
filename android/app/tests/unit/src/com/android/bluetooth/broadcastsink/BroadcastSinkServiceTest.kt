@@ -2344,6 +2344,133 @@ class BroadcastSinkServiceTest {
         verify(nativeInterface).unsyncSourceStream(eq(broadcastId))
     }
 
+    @Test
+    fun notifySourceMetadataChanged_whenNotAvailable_ignored() {
+        service.isAvailable = false
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(VALID_BROADCAST_ID).whenever(mockMetadata).broadcastId
+
+        service.notifySourceMetadataChanged(mockMetadata)
+        testLooper.dispatchAll()
+
+        assertThat(service.getSourceMetadataForTesting(VALID_BROADCAST_ID)).isNull()
+        verify(sinkCallback, never()).onSourceMetadataChanged(anyInt(), any())
+    }
+
+    @Test
+    fun notifySyncStatusChanged_whenNotAvailable_ignored() {
+        service.isAvailable = false
+        val syncStatusSynced =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_SYNCED,
+                0x01L,
+            )
+
+        service.notifySyncStatusChanged(syncStatusSynced, BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        verify(audioManager, never())
+            .handleBluetoothActiveDeviceChanged(anyOrNull(), anyOrNull(), any())
+        assertThat(service.getSourceStateForTesting(VALID_BROADCAST_ID)).isNull()
+    }
+
+    @Test
+    fun onAudioDevicesAdded_whenNotAvailable_ignored() {
+        service.isAvailable = false
+        val mockPlayer = mock<HwAudioSource>()
+        service.playerFactory = { mockPlayer }
+
+        val mockDeviceInfo = mock<AudioDeviceInfo>()
+        doReturn(AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST).whenever(mockDeviceInfo).type
+        doReturn(TEST_BROADCAST_SINK_DEVICE_ADDRESS).whenever(mockDeviceInfo).address
+
+        audioDeviceCallback.onAudioDevicesAdded(arrayOf(mockDeviceInfo))
+        testLooper.dispatchAll()
+
+        verify(mockPlayer, never()).start()
+    }
+
+    @Test
+    fun onAudioDevicesRemoved_whenNotAvailable_ignored() {
+        service.isAvailable = false
+        val broadcastId = 1
+        injectSourceState(broadcastId, SINK_PA_STATE_SYNCED, SINK_BIG_STATE_SYNCED)
+
+        val mockDeviceInfo = mock<AudioDeviceInfo>()
+        doReturn(AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST).whenever(mockDeviceInfo).type
+        doReturn(TEST_BROADCAST_SINK_DEVICE_ADDRESS).whenever(mockDeviceInfo).address
+
+        audioDeviceCallback.onAudioDevicesRemoved(arrayOf(mockDeviceInfo))
+        testLooper.dispatchAll()
+
+        verify(nativeInterface, never()).unsyncSourceStream(eq(broadcastId))
+    }
+
+    @Test
+    fun onScanResult_whenNotAvailable_ignored() {
+        simulateScanStarted()
+        val scanCallback = getCapturedScannerCallback()
+        val scanResult = createScanResult(VALID_BROADCAST_ID)
+
+        service.isAvailable = false
+        scanCallback.onScanResult(scanResult)
+        testLooper.dispatchAll()
+
+        verify(nativeInterface, never())
+            .syncSourceInfo(eq(VALID_BROADCAST_ID), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun onScanCallbackError_whenNotAvailable_ignored() {
+        simulateScanStarted()
+        val scanCallback = getCapturedScannerCallback()
+
+        service.isAvailable = false
+        scanCallback.onError(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+        testLooper.dispatchAll()
+
+        verify(sinkCallback, never()).onSearchStopped(anyInt())
+    }
+
+    @Test
+    fun nativeCallback_onSourceMetadataChanged_whenNotAvailable_ignored() {
+        val nativeCallback = LeAudioBroadcastSinkNativeCallback(service)
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(VALID_BROADCAST_ID).whenever(mockMetadata).broadcastId
+
+        service.isAvailable = false
+        nativeCallback.onSourceMetadataChanged(mockMetadata)
+        testLooper.dispatchAll()
+
+        assertThat(service.getSourceMetadataForTesting(VALID_BROADCAST_ID)).isNull()
+        verify(sinkCallback, never()).onSourceMetadataChanged(anyInt(), any())
+    }
+
+    @Test
+    fun nativeCallback_onSyncStatusChanged_whenNotAvailable_ignored() {
+        val nativeCallback = LeAudioBroadcastSinkNativeCallback(service)
+        val syncStatusSynced =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_SYNCED,
+                0x01L,
+            )
+
+        service.isAvailable = false
+        nativeCallback.onSyncStatusChanged(
+            syncStatusSynced,
+            BroadcastSinkService.NativeReason.PA_SYNC_ESTABLISHED.value,
+        )
+        testLooper.dispatchAll()
+
+        verify(audioManager, never())
+            .handleBluetoothActiveDeviceChanged(anyOrNull(), anyOrNull(), any())
+        assertThat(service.getSourceStateForTesting(VALID_BROADCAST_ID)).isNull()
+    }
+
     // Create a scan result with the given broadcast ID
     private fun createScanResult(broadcastId: Int): ScanResult {
         val scanRecordBytes = getScanRecordBytes(broadcastId)

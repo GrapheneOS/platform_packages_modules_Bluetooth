@@ -847,6 +847,19 @@ static void setInGameNative(JNIEnv* /* env */, jobject /* object */, jboolean in
   sLeAudioClientInterface->SetInGame(in_game, is_background);
 }
 
+static void setInVoiceAssistantNative(JNIEnv* /* env */, jobject /* object */,
+                                      jboolean in_voice_assistant) {
+  log::info("");
+  std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
+
+  if (!sLeAudioClientInterface) {
+    log::error("Failed to get the Bluetooth LeAudio Interface");
+    return;
+  }
+
+  sLeAudioClientInterface->SetInVoiceAssistant(in_voice_assistant);
+}
+
 int register_com_android_bluetooth_le_audio(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initNative", "([Landroid/bluetooth/BluetoothLeAudioCodecConfig;)V", (void*)initNative},
@@ -869,6 +882,7 @@ int register_com_android_bluetooth_le_audio(JNIEnv* env) {
           {"setGroupAllowedContextMaskNative", "(III)V", (void*)setGroupAllowedContextMaskNative},
           {"groupConfirmActiveNative", "(I)V", (void*)groupConfirmActiveNative},
           {"setInGameNative", "(ZZ)V", (void*)setInGameNative},
+          {"setInVoiceAssistantNative", "(Z)V", (void*)setInVoiceAssistantNative},
   };
 
   const int result = REGISTER_NATIVE_METHODS(

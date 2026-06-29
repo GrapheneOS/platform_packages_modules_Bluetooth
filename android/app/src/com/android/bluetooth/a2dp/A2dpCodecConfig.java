@@ -89,7 +89,7 @@ class A2dpCodecConfig {
 
         // Check whether the codecConfig is selectable for this Bluetooth device.
         List<BluetoothCodecConfig> selectableCodecs = codecStatus.getCodecsSelectableCapabilities();
-        if (!selectableCodecs.stream().anyMatch(codec -> codec.isMandatoryCodec())) {
+        if (!selectableCodecs.stream().anyMatch(BluetoothCodecConfig::isMandatoryCodec)) {
             // Do not set codec preference to native if the selectableCodecs not contain mandatory
             // codec. The reason could be remote codec negotiation is not completed yet.
             Log.w(TAG, "setCodecConfigPreference: must have mandatory codec before changing.");

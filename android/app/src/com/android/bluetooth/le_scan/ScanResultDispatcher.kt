@@ -161,18 +161,23 @@ data class RawScanResult(
         get() = (eventType and ScanResultDispatcher.ET_SCAN_RESPONSE_MASK) != 0
 
     // Wrapper class to enable content-based equality for ByteArray in Map keys
-    data class Key(val advData: ByteArray) {
+    data class Key(val advData: ByteArray, val eventType: Int) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Key) return false
+            if (eventType != other.eventType) return false
             return advData.contentEquals(other.advData)
         }
 
-        override fun hashCode(): Int = advData.contentHashCode()
+        override fun hashCode(): Int {
+            var result = advData.contentHashCode()
+            result = 31 * result + eventType
+            return result
+        }
     }
 
     val key: Key
-        get() = Key(advData)
+        get() = Key(advData, eventType)
 
     /**
      * Reconstructs a ScanResult based on the client settings (legacy vs non-legacy). Parsed
@@ -281,6 +286,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         currentTime: Duration,
         isNewDiscovery: Boolean,
         isMsftAdvMonitorEnabled: Boolean,
+        isScreenOn: Boolean,
         validator: ScanResultValidator,
         sendResultsByPendingIntent: (List<ScanResult>) -> Unit,
     ) {
@@ -288,9 +294,9 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         val previousSendTime = client.previousSendTime
         val nextDispatchAllowedAt = previousSendTime + triggerBackOff
 
-        // Only dispatch if it is a new discovery or the back-off period has
+        // Only dispatch if it is a new discovery, the screen is on, or the back-off period has
         // passed
-        if (!isNewDiscovery && currentTime < nextDispatchAllowedAt) {
+        if (!isNewDiscovery && !isScreenOn && currentTime < nextDispatchAllowedAt) {
             return
         }
 
@@ -320,17 +326,19 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         }
 
         if (matchedResults.isNotEmpty()) {
-            Log.d(
-                TAG,
-                "Dispatching PI results for $client uid=${client.appUid} " +
-                    "(isNewDiscovery=$isNewDiscovery, backoff=${client.triggerBackOff}ms)",
-            )
             sendResultsByPendingIntent(matchedResults)
             client.previousSendTime = currentTime
             if (isNewDiscovery) {
                 client.triggerBackOff = TRIGGER_BACKOFF_1ST
             }
-            client.triggerBackOff = calculateNextBackOff(client.triggerBackOff, currentTime)
+            if (!isScreenOn) {
+                client.triggerBackOff = calculateNextBackOff(client.triggerBackOff, currentTime)
+            }
+            Log.d(
+                TAG,
+                "Dispatching ${matchedResults.size} PI results for $client uid=${client.appUid} " +
+                    "(isNewDiscovery=$isNewDiscovery, backoff=${client.triggerBackOff}ms)",
+            )
         }
     }
 

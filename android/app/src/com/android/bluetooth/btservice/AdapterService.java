@@ -188,6 +188,7 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.BackgroundThread;
 import com.android.modules.utils.BytesMatcher;
+import com.android.modules.utils.build.SdkLevel;
 
 import libcore.util.SneakyThrow;
 
@@ -1019,7 +1020,7 @@ public class AdapterService extends Service {
             return;
         }
         // The call to init must be done on the main thread
-        mHandler.post(() -> init());
+        mHandler.post(this::init);
         Log.i(TAG, "offToBleOn()");
 
         mAdapterState.sendMessage(AdapterState.BLE_TURN_ON);
@@ -1394,7 +1395,7 @@ public class AdapterService extends Service {
             case BluetoothProfile.HID_DEVICE -> new HidDeviceService(this);
             case BluetoothProfile.HID_HOST -> new HidHostService(this);
             case BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT ->
-                    new BassClientService(this, mScanController);
+                    new BassClientService(this, mStorage, mScanController);
             case BluetoothProfile.LE_AUDIO_BROADCAST -> new LeAudioBroadcast(this);
             case BluetoothProfile.LE_AUDIO ->
                     new LeAudioService(this, mStorage, mActiveDeviceManager, mScanController);
@@ -4081,7 +4082,7 @@ public class AdapterService extends Service {
                                             .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
                             source.getUid());
 
-            if (Util.isAutonomousRepairingSupported()
+            if (SdkLevel.isAtLeastC()
                     && getBondState(device) == BluetoothDevice.BOND_BONDING
                     && isBondLost(device)
                     && !accepted) {

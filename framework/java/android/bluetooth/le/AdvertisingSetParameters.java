@@ -30,7 +30,6 @@ import android.bluetooth.BluetoothDevice.AddressType;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.List;
@@ -92,8 +91,7 @@ public final class AdvertisingSetParameters implements Parcelable {
      *
      * @deprecated Use {@link #TX_POWER_MAX_AVAILABLE}
      */
-    @Deprecated
-    public static final int TX_POWER_MAX = 1;
+    @Deprecated public static final int TX_POWER_MAX = 1;
 
     /** Use the maximum available power for TX. */
     public static final int TX_POWER_MAX_AVAILABLE = 20;

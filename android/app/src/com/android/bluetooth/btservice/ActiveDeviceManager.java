@@ -40,6 +40,7 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.Util;
+import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.GuardedBy;
@@ -1245,7 +1246,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> {
                         mAdapterService
                                 .getA2dpService()
-                                .ifPresent(s -> s.handleAudioDeviceRemoved());
+                                .ifPresent(A2dpService::handleAudioDeviceRemoved);
                     }
                     case AudioDeviceInfo.TYPE_HEARING_AID -> {
                         mAdapterService
@@ -1904,7 +1905,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             sb.append("  LE HA:\n");
             List<BluetoothDevice> connectedLeAudioHearingAidList =
                     mLeAudioConnectedDevices.stream()
-                            .filter(p -> isLeAudioHearingAidDevice(p))
+                            .filter(this::isLeAudioHearingAidDevice)
                             .collect(Collectors.toList());
             sb.append("    Connected count: ").append(mLeAudioConnectedDevices.size()).append("\n");
             getDevicesInfo(sb, mLeAudioConnectedDevices, null);

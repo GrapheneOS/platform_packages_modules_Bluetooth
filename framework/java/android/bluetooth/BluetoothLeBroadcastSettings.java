@@ -142,11 +142,11 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
     }
 
     /**
-     * Get the audio session ID of the audio recording stream
-     * (e.g., {@link android.media.AudioRecord}) that is feeding this broadcast.
+     * Get the audio session ID of the audio recording stream (e.g., {@link
+     * android.media.AudioRecord}) that is feeding this broadcast.
      *
-     * @return audio session ID of the audio recording stream, or
-     *         {@link AudioManager#AUDIO_SESSION_ID_GENERATE} if not explicitly set
+     * @return audio session ID of the audio recording stream, or {@link
+     *     AudioManager#AUDIO_SESSION_ID_GENERATE} if not explicitly set
      */
     @Hide
     @SystemApi
@@ -371,7 +371,7 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          * @param sessionId audio session ID of the audio recording stream
          * @return this builder
          * @throws IllegalArgumentException if the provided {@code sessionId} is not greater than 0
-         *         or {@link AudioManager#AUDIO_SESSION_ID_GENERATE}
+         *     or {@link AudioManager#AUDIO_SESSION_ID_GENERATE}
          */
         @Hide
         @SystemApi

@@ -91,6 +91,7 @@ public:
             int group_id, uint16_t update_packet_sequence_number,
             std::optional<types::BidirectionalPair<uint16_t>> updated_sdu = std::nullopt) = 0;
     virtual void OnIsoConfigurationUpdateCompleted(int group_id) = 0;
+    virtual void OnAbrTransitionInitiated(int group_id) = 0;
   };
 
   virtual ~LeAudioGroupStateMachine() = default;

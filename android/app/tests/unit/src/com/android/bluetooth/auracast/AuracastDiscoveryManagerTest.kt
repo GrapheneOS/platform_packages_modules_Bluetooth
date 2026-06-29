@@ -27,28 +27,20 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.auracast.AuracastDiscoveryManager.Companion.ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS
-import com.android.bluetooth.auracast.AuracastDiscoveryManager.Companion.KEY_BLOCKLIST
 import com.android.bluetooth.auracast.AuracastDiscoveryManager.Companion.SETTINGS_PACKAGE
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.mockGetSystemService
+import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
-import java.io.File
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
@@ -69,22 +61,68 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class AuracastDiscoveryManagerTest {
+class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var mockBassClientService: BassClientService
-    @Mock private lateinit var mockContext: AdapterService
+    private lateinit var mockContext: AdapterService
     @Mock private lateinit var mockNotificationManager: NotificationManager
 
     private lateinit var looper: TestLooper
     private lateinit var manager: AuracastDiscoveryManager
     private lateinit var testScope: TestScope
-    private lateinit var testFile: File
-    private lateinit var testDataStore: DataStore<Preferences>
+    private val blocklist =
+        object : MutableMap<String, Long> {
+            override val size: Int
+                get() = storage.getAuracastBlocklistedBroadcastNames().size
+
+            override fun containsKey(key: String): Boolean =
+                storage.getAuracastBlocklistedBroadcastNames().containsKey(key)
+
+            override fun containsValue(value: Long): Boolean =
+                storage.getAuracastBlocklistedBroadcastNames().containsValue(value)
+
+            override fun get(key: String): Long? =
+                storage.getAuracastBlocklistedBroadcastNames()[key]
+
+            override fun isEmpty(): Boolean =
+                storage.getAuracastBlocklistedBroadcastNames().isEmpty()
+
+            override val entries: MutableSet<MutableMap.MutableEntry<String, Long>>
+                get() = throw UnsupportedOperationException()
+
+            override val keys: MutableSet<String>
+                get() = storage.getAuracastBlocklistedBroadcastNames().keys.toMutableSet()
+
+            override val values: MutableCollection<Long>
+                get() = storage.getAuracastBlocklistedBroadcastNames().values.toMutableList()
+
+            override fun clear() {
+                val keys = storage.getAuracastBlocklistedBroadcastNames().keys.toList()
+                storage.updateAuracastBlocklistedBroadcastNames(emptyMap(), keys)
+            }
+
+            override fun put(key: String, value: Long): Long? {
+                val prev = get(key)
+                storage.addAuracastBlocklistedBroadcastName(key, value)
+                return prev
+            }
+
+            override fun putAll(from: Map<out String, Long>) {
+                storage.updateAuracastBlocklistedBroadcastNames(from.toMap(), emptyList())
+            }
+
+            override fun remove(key: String): Long? {
+                val prev = get(key)
+                storage.removeAuracastBlocklistedBroadcastName(key)
+                return prev
+            }
+        }
 
     @Before
     fun setUp() {
+        mockContext = adapterService
         mockContext.mockGetSystemService(mockNotificationManager)
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
         doReturn(targetContext.packageName).whenever(mockContext).packageName
@@ -94,18 +132,9 @@ class AuracastDiscoveryManagerTest {
         doReturn("MockMessage").whenever(mockContext).getString(any<Int>(), any())
         doReturn(android.os.UserHandle.SYSTEM).whenever(mockContext).user
         doReturn(mockContext).whenever(mockContext).applicationContext
-        doReturn(targetContext.filesDir).whenever(mockContext).filesDir
 
-        // Set up Memory-backed Test DataStore with UnconfinedTestDispatcher
         testScope = TestScope(UnconfinedTestDispatcher())
-        testFile =
-            File(
-                targetContext.filesDir,
-                "test_datastore_${java.util.UUID.randomUUID()}.preferences_pb",
-            )
-        testFile.delete()
-        testDataStore =
-            PreferenceDataStoreFactory.create(scope = testScope, produceFile = { testFile })
+        blocklist.clear()
 
         // Mock BluetoothManager and BluetoothAdapter defaulting to having an LE Audio device paired
         val mockBtManager = mock<BluetoothManager>()
@@ -122,8 +151,8 @@ class AuracastDiscoveryManagerTest {
             AuracastDiscoveryManager(
                 mockContext,
                 mockBassClientService,
+                storage,
                 looper.looper,
-                testDataStore,
                 testScope,
             )
     }
@@ -131,7 +160,6 @@ class AuracastDiscoveryManagerTest {
     @After
     fun tearDown() {
         manager.stop()
-        testFile.delete()
     }
 
     @Test
@@ -292,6 +320,7 @@ class AuracastDiscoveryManagerTest {
     @Test
     fun actionConnectToStream_addAuracastSource() {
         manager.start()
+        looper.dispatchAll()
 
         val receiverCaptor = argumentCaptor<BroadcastReceiver>()
         verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
@@ -389,6 +418,7 @@ class AuracastDiscoveryManagerTest {
     @Test
     fun actionNotificationDismissed_setsRepeatDelay() {
         manager.start()
+        looper.dispatchAll()
 
         val receiverCaptor = argumentCaptor<BroadcastReceiver>()
         verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
@@ -442,12 +472,8 @@ class AuracastDiscoveryManagerTest {
 
         actionReceiver.onReceive(mockContext, dismissIntent)
 
-        val savedBlocklistStr = runBlocking {
-            testDataStore.data.firstOrNull()?.get(stringPreferencesKey(KEY_BLOCKLIST)) ?: ""
-        }
-        val jsonObject = org.json.JSONObject(savedBlocklistStr)
-        assertThat(jsonObject.has("TestStream")).isTrue()
-        assertThat(jsonObject.getLong("TestStream")).isGreaterThan(System.currentTimeMillis())
+        assertThat(blocklist.containsKey("TestStream")).isTrue()
+        assertThat(blocklist["TestStream"]!!).isGreaterThan(System.currentTimeMillis())
     }
 
     @Test
@@ -467,24 +493,15 @@ class AuracastDiscoveryManagerTest {
 
         actionReceiver.onReceive(mockContext, dismissIntent)
 
-        val savedBlocklistStr = runBlocking {
-            testDataStore.data.firstOrNull()?.get(stringPreferencesKey(KEY_BLOCKLIST)) ?: ""
-        }
-        val jsonObject = org.json.JSONObject(savedBlocklistStr)
-        assertThat(jsonObject.has("Stream1")).isTrue()
-        assertThat(jsonObject.has("Stream2")).isTrue()
-        assertThat(jsonObject.getLong("Stream1")).isGreaterThan(System.currentTimeMillis())
-        assertThat(jsonObject.getLong("Stream2")).isGreaterThan(System.currentTimeMillis())
+        assertThat(blocklist.containsKey("Stream1")).isTrue()
+        assertThat(blocklist.containsKey("Stream2")).isTrue()
+        assertThat(blocklist["Stream1"]!!).isGreaterThan(System.currentTimeMillis())
+        assertThat(blocklist["Stream2"]!!).isGreaterThan(System.currentTimeMillis())
     }
 
     @Test
     fun notifySourceUpdate_suppressesBlocklistedStream() {
-        runBlocking {
-            testDataStore.edit { preferences ->
-                preferences[stringPreferencesKey(KEY_BLOCKLIST)] =
-                    "{\"TestStream\":" + (System.currentTimeMillis() + 86400000L) + "}"
-            }
-        }
+        blocklist["TestStream"] = System.currentTimeMillis() + 86400000L
 
         manager.start()
 
@@ -515,12 +532,7 @@ class AuracastDiscoveryManagerTest {
 
     @Test
     fun notifySourceUpdate_expiredBlocklistStream_showsNotification() {
-        runBlocking {
-            testDataStore.edit { preferences ->
-                preferences[stringPreferencesKey(KEY_BLOCKLIST)] =
-                    "{\"TestStream\":" + (System.currentTimeMillis() - 1000L) + "}"
-            }
-        }
+        blocklist["TestStream"] = System.currentTimeMillis() - 1000L
 
         manager.start()
 
@@ -557,12 +569,7 @@ class AuracastDiscoveryManagerTest {
 
     @Test
     fun notifySourceUpdate_activeBlocklistStream_suppressesNotification() {
-        runBlocking {
-            testDataStore.edit { preferences ->
-                preferences[stringPreferencesKey(KEY_BLOCKLIST)] =
-                    "{\"TestStream\":" + (System.currentTimeMillis() + 86400000L) + "}"
-            }
-        }
+        blocklist["TestStream"] = System.currentTimeMillis() + 86400000L
 
         manager.start()
 
@@ -841,17 +848,8 @@ class AuracastDiscoveryManagerTest {
             actionReceiver.onReceive(mockContext, dismissIntent)
         }
 
-        val savedBlocklistStr = runBlocking {
-            testDataStore.data.firstOrNull()?.get(stringPreferencesKey(KEY_BLOCKLIST)) ?: ""
-        }
-        val jsonObject = org.json.JSONObject(savedBlocklistStr)
-        val list = mutableListOf<String>()
-        val keys = jsonObject.keys()
-        while (keys.hasNext()) {
-            list.add(keys.next())
-        }
-        assertThat(list).doesNotContain("Stream1")
-        assertThat(list).contains("Stream21")
+        assertThat(blocklist.keys).doesNotContain("Stream1")
+        assertThat(blocklist.keys).contains("Stream21")
     }
 
     @Test

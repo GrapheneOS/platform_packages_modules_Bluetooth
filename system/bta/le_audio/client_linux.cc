@@ -38,6 +38,7 @@ public:
           bluetooth::le_audio::btle_audio_codec_config_t output_codec_config) override {}
   void SetCcidInformation(int ccid, int context_type) override {}
   void SetInCall(bool in_call) override {}
+  void SetInVoiceAssistant(bool in_voice_assistant) override {}
   std::vector<RawAddress> GetGroupDevices(const int group_id) override { return {}; }
 };
 

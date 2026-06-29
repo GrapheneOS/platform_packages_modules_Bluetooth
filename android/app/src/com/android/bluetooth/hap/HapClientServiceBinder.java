@@ -101,7 +101,7 @@ class HapClientServiceBinder extends IBluetoothHapClient.Stub implements IProfil
     public List<BluetoothDevice> getConnectedDevices(AttributionSource source) {
         HapClientService service = getService(source);
         if (Flags.hapOnMainLooper()) {
-            return syncPost(service, s -> s.getConnectedDevices(), emptyList());
+            return syncPost(service, HapClientService::getConnectedDevices, emptyList());
         }
         if (service == null) {
             return emptyList();

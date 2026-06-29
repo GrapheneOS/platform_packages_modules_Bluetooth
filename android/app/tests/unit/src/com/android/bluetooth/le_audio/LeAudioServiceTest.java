@@ -83,6 +83,7 @@ import android.media.session.MediaSessionManager;
 import android.os.Binder;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.sysprop.BluetoothProperties;
@@ -3921,8 +3922,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         BluetoothLeBroadcastSettings settings = mock(BluetoothLeBroadcastSettings.class);
         BluetoothLeBroadcastSubgroupSettings subgroup =
                 mock(BluetoothLeBroadcastSubgroupSettings.class);
-        BluetoothLeAudioContentMetadata metadata =
-                mock(BluetoothLeAudioContentMetadata.class);
+        BluetoothLeAudioContentMetadata metadata = mock(BluetoothLeAudioContentMetadata.class);
         doReturn(new byte[0]).when(metadata).getRawMetadata();
         doReturn(metadata).when(subgroup).getContentMetadata();
         doReturn(List.of(subgroup)).when(settings).getSubgroupSettings();
@@ -3944,8 +3944,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mService.messageFromNative(stateEvent);
         mLooper.dispatchAll();
 
-        AudioRecordingConfiguration configLiveMic =
-                mock(AudioRecordingConfiguration.class);
+        AudioRecordingConfiguration configLiveMic = mock(AudioRecordingConfiguration.class);
         doReturn(testSessionId).when(configLiveMic).getClientAudioSessionId();
 
         mService.handleRecordingModeChange(List.of(configLiveMic));
@@ -3953,8 +3952,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(anyInt());
 
-        AudioRecordingConfiguration configExternal =
-                mock(AudioRecordingConfiguration.class);
+        AudioRecordingConfiguration configExternal = mock(AudioRecordingConfiguration.class);
         doReturn(100).when(configExternal).getClientAudioSessionId();
 
         mService.handleRecordingModeChange(List.of(configExternal));
@@ -3971,8 +3969,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         BluetoothLeBroadcastSettings settings = mock(BluetoothLeBroadcastSettings.class);
         BluetoothLeBroadcastSubgroupSettings subgroup =
                 mock(BluetoothLeBroadcastSubgroupSettings.class);
-        BluetoothLeAudioContentMetadata metadata =
-                mock(BluetoothLeAudioContentMetadata.class);
+        BluetoothLeAudioContentMetadata metadata = mock(BluetoothLeAudioContentMetadata.class);
         doReturn(new byte[0]).when(metadata).getRawMetadata();
         doReturn(metadata).when(subgroup).getContentMetadata();
         doReturn(List.of(subgroup)).when(settings).getSubgroupSettings();
@@ -3980,8 +3977,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         mService.createBroadcast(settings);
 
-        AudioRecordingConfiguration configLiveMic =
-                mock(AudioRecordingConfiguration.class);
+        AudioRecordingConfiguration configLiveMic = mock(AudioRecordingConfiguration.class);
         doReturn(testSessionId).when(configLiveMic).getClientAudioSessionId();
 
         mService.handleRecordingModeChange(List.of(configLiveMic));
@@ -4048,6 +4044,48 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         assertThat(mService.mGameTrackingList).isEmpty();
 
         verify(mNativeInterface).setInGame(false, false);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_VAP_DIRECT_JNI_SYNCHRONIZATION)
+    public void testHandleAudioModeChange_AssistantConversation_FlagEnabled() {
+        int broadcastId = 243;
+
+        // Transition into MODE_ASSISTANT_CONVERSATION
+        mService.handleAudioModeChange(AudioManager.MODE_ASSISTANT_CONVERSATION);
+        verify(mNativeInterface).setInVoiceAssistant(true);
+
+        // Simulate broadcast paused for unicast transition during assistant conversation
+        mService.mBroadcastIdDeactivatedForUnicastTransition = Optional.of(broadcastId);
+
+        // Transition back to MODE_NORMAL
+        mService.handleAudioModeChange(AudioManager.MODE_NORMAL);
+        verify(mNativeInterface).setInVoiceAssistant(false);
+
+        // Verify isAudioModeChangedFromCommunicationToNormal() returned true,
+        // clearing the pending transition state
+        assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isFalse();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_LEAUDIO_VAP_DIRECT_JNI_SYNCHRONIZATION)
+    public void testHandleAudioModeChange_AssistantConversation_FlagDisabled() {
+        int broadcastId = 243;
+
+        // Transition into MODE_ASSISTANT_CONVERSATION
+        mService.handleAudioModeChange(AudioManager.MODE_ASSISTANT_CONVERSATION);
+        verify(mNativeInterface, never()).setInVoiceAssistant(anyBoolean());
+
+        // Simulate broadcast paused for unicast transition
+        mService.mBroadcastIdDeactivatedForUnicastTransition = Optional.of(broadcastId);
+
+        // Transition back to MODE_NORMAL
+        mService.handleAudioModeChange(AudioManager.MODE_NORMAL);
+        verify(mNativeInterface, never()).setInVoiceAssistant(anyBoolean());
+
+        // Verify isAudioModeChangedFromCommunicationToNormal() returned false,
+        // leaving the pending transition state intact
+        assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isTrue();
     }
 
     @SafeVarargs

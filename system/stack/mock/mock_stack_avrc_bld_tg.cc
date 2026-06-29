@@ -27,5 +27,5 @@
 tAVRC_STS AVRC_BldResponse(uint8_t /* handle */, tAVRC_RESPONSE* /* p_rsp */,
                            BT_HDR** /* pp_pkt */) {
   inc_func_call_count(__func__);
-  return 0;
+  return AVRC_STS_BAD_CMD;
 }

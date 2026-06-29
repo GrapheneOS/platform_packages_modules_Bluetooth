@@ -59,7 +59,7 @@
 using namespace bluetooth;
 
 static void initialize_device(btif_rc_device_cb_t* p_dev);
-static void send_reject_response(uint8_t rc_handle, uint8_t label, uint8_t pdu, uint8_t status,
+static void send_reject_response(uint8_t rc_handle, uint8_t label, uint8_t pdu, tAVRC_STS status,
                                  uint8_t opcode);
 static void init_all_transactions(btif_rc_device_cb_t* p_dev);
 static BtStatus get_transaction(btif_rc_device_cb_t* p_dev, rc_transaction_context_t& context,
@@ -782,7 +782,7 @@ uint8_t btif_rc_get_connected_peer_handle(const RawAddress& peer_addr) {
 }
 
 /* Generic reject response */
-static void send_reject_response(uint8_t rc_handle, uint8_t label, uint8_t pdu, uint8_t status,
+static void send_reject_response(uint8_t rc_handle, uint8_t label, uint8_t pdu, tAVRC_STS status,
                                  uint8_t opcode) {
   uint8_t ctype = AVRC_RSP_REJ;
   tAVRC_RESPONSE avrc_rsp;
@@ -793,14 +793,14 @@ static void send_reject_response(uint8_t rc_handle, uint8_t label, uint8_t pdu, 
   avrc_rsp.rsp.pdu = pdu;
   avrc_rsp.rsp.status = status;
 
-  status = AVRC_BldResponse(rc_handle, &avrc_rsp, &p_msg);
+  tAVRC_STS bld_status = AVRC_BldResponse(rc_handle, &avrc_rsp, &p_msg);
 
-  if (status != AVRC_STS_NO_ERROR) {
-    log::error("status not AVRC_STS_NO_ERROR");
+  if (bld_status != AVRC_STS_NO_ERROR) {
+    log::error("bld_status not AVRC_STS_NO_ERROR");
     return;
   }
 
-  log::verbose("Sending error notification to handle: {}. pdu: {},status: 0x{:02x}", rc_handle,
+  log::verbose("Sending error notification to handle: {}. pdu: {},status: {}", rc_handle,
                dump_rc_pdu(pdu), status);
   BTA_AvMetaRsp(rc_handle, label, ctype, p_msg);
 }
@@ -1788,7 +1788,7 @@ static void handle_get_metadata_attr_response(tBTA_AV_META_MSG* pmeta_msg,
     CTRL_HAL_CBACK(bt_rc_ctrl_callbacks->track_changed_cb, p_dev->bd_addr, p_rsp->num_attrs,
                    p_attr);
     do_in_jni_thread(base::BindOnce(osi_free, p_attr));
-  } else if (p_rsp->status == BTIF_RC_STS_TIMEOUT) {
+  } else if (p_rsp->status == AVRC_STS_TIMEOUT) {
     /* Retry for timeout case, this covers error handling
      * for continuation failure also.
      */
@@ -2339,10 +2339,9 @@ static void handle_avk_rc_metamsg_rsp(tBTA_AV_META_MSG* pmeta_msg) {
  **************************************************************************/
 static void handle_avk_rc_metamsg_cmd(tBTA_AV_META_MSG* pmeta_msg) {
   tAVRC_COMMAND avrc_cmd = {0};
-  tAVRC_STS status = BT_STATUS_UNSUPPORTED;
 
   log::verbose("opcode: {} rsp_code: {}", pmeta_msg->p_msg->hdr.opcode, pmeta_msg->code);
-  status = AVRC_Ctrl_ParsCommand(pmeta_msg->p_msg, &avrc_cmd);
+  tAVRC_STS status = AVRC_Ctrl_ParsCommand(pmeta_msg->p_msg, &avrc_cmd);
   if ((AVRC_OP_VENDOR == pmeta_msg->p_msg->hdr.opcode) && (pmeta_msg->code <= AVRC_CMD_GEN_INQ)) {
     log::verbose("Received vendor command.code {}, PDU {} label {}", pmeta_msg->code, avrc_cmd.pdu,
                  pmeta_msg->label);
@@ -3474,47 +3473,47 @@ static void vendor_cmd_timeout_handler(btif_rc_device_cb_t* p_dev, uint8_t label
       break;
 
     case AVRC_PDU_GET_CAPABILITIES:
-      avrc_response.get_caps.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.get_caps.status = AVRC_STS_TIMEOUT;
       handle_get_capability_response(&meta_msg, &avrc_response.get_caps);
       break;
 
     case AVRC_PDU_LIST_PLAYER_APP_ATTR:
-      avrc_response.list_app_attr.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.list_app_attr.status = AVRC_STS_TIMEOUT;
       handle_app_attr_response(&meta_msg, &avrc_response.list_app_attr);
       break;
 
     case AVRC_PDU_LIST_PLAYER_APP_VALUES:
-      avrc_response.list_app_values.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.list_app_values.status = AVRC_STS_TIMEOUT;
       handle_app_val_response(&meta_msg, &avrc_response.list_app_values);
       break;
 
     case AVRC_PDU_GET_CUR_PLAYER_APP_VALUE:
-      avrc_response.get_cur_app_val.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.get_cur_app_val.status = AVRC_STS_TIMEOUT;
       handle_app_cur_val_response(&meta_msg, &avrc_response.get_cur_app_val);
       break;
 
     case AVRC_PDU_GET_PLAYER_APP_ATTR_TEXT:
-      avrc_response.get_app_attr_txt.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.get_app_attr_txt.status = AVRC_STS_TIMEOUT;
       handle_app_attr_txt_response(&meta_msg, &avrc_response.get_app_attr_txt);
       break;
 
     case AVRC_PDU_GET_PLAYER_APP_VALUE_TEXT:
-      avrc_response.get_app_val_txt.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.get_app_val_txt.status = AVRC_STS_TIMEOUT;
       handle_app_attr_txt_response(&meta_msg, &avrc_response.get_app_val_txt);
       break;
 
     case AVRC_PDU_GET_ELEMENT_ATTR:
-      avrc_response.get_attrs.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.get_attrs.status = AVRC_STS_TIMEOUT;
       handle_get_metadata_attr_response(&meta_msg, &avrc_response.get_attrs);
       break;
 
     case AVRC_PDU_GET_PLAY_STATUS:
-      avrc_response.get_play_status.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.get_play_status.status = AVRC_STS_TIMEOUT;
       handle_get_playstatus_response(&meta_msg, &avrc_response.get_play_status);
       break;
 
     case AVRC_PDU_SET_PLAYER_APP_VALUE:
-      avrc_response.set_app_val.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.set_app_val.status = AVRC_STS_TIMEOUT;
       handle_set_app_attr_val_response(&meta_msg, &avrc_response.set_app_val);
       break;
 
@@ -3559,19 +3558,19 @@ static void browse_cmd_timeout_handler(btif_rc_device_cb_t* p_dev, uint8_t label
 
   switch (p_context->pdu_id) {
     case AVRC_PDU_GET_FOLDER_ITEMS:
-      avrc_response.get_items.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.get_items.status = AVRC_STS_TIMEOUT;
       handle_get_folder_items_response(&meta_msg, &avrc_response.get_items);
       break;
     case AVRC_PDU_CHANGE_PATH:
-      avrc_response.chg_path.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.chg_path.status = AVRC_STS_TIMEOUT;
       handle_change_path_response(&meta_msg, &avrc_response.chg_path);
       break;
     case AVRC_PDU_SET_BROWSED_PLAYER:
-      avrc_response.br_player.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.br_player.status = AVRC_STS_TIMEOUT;
       handle_set_browsed_player_response(&meta_msg, &avrc_response.br_player);
       break;
     case AVRC_PDU_GET_ITEM_ATTRIBUTES:
-      avrc_response.get_attrs.status = BTIF_RC_STS_TIMEOUT;
+      avrc_response.get_attrs.status = AVRC_STS_TIMEOUT;
       handle_get_metadata_attr_response(&meta_msg, &avrc_response.get_attrs);
       break;
     default:

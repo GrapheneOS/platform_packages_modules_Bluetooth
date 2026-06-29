@@ -1729,6 +1729,9 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
 
     @Test
     public void onAudioStateChanged_scoManagedByAudio_doesNotCleanupVr() {
+        // deactivateVoiceRecognition uses Intent.ACTION_STOP_VOICE_COMMAND, available since 36.1
+        assumeTrue(Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1);
+
         BluetoothDevice device = getTestDevice(0);
         connectAndSetActiveDevice(device);
         doReturn(true).when(mSystemInterface).isScoManagedByAudioEnabled();
@@ -1757,6 +1760,9 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
 
     @Test
     public void cleanUpAfterScoDisconnection_vrStarted() {
+        // deactivateVoiceRecognition uses Intent.ACTION_STOP_VOICE_COMMAND, available since 36.1
+        assumeTrue(Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1);
+
         BluetoothDevice device = getTestDevice(0);
         connectAndSetActiveDevice(device);
         doReturn(true).when(mNativeInterface).isVoiceRecognitionSupported(device);
@@ -1777,6 +1783,9 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
 
     @Test
     public void cleanUpAfterScoDisconnection_vrNotStarted() {
+        // deactivateVoiceRecognition uses Intent.ACTION_STOP_VOICE_COMMAND, available since 36.1
+        assumeTrue(Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1);
+
         BluetoothDevice device = getTestDevice(0);
         connectAndSetActiveDevice(device);
         // Ensure mVoiceRecognitionStarted is false (default)

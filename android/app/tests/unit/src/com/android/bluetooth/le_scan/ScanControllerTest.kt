@@ -34,6 +34,7 @@ import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.BatteryStatsManager
 import android.os.IBinder
@@ -49,6 +50,7 @@ import com.android.bluetooth.R
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.anyScannerId
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.btservice.DisplayListener
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.le_scan.BatchScanUtil.DEFAULT_REPORT_DELAY_FLOOR_MS
@@ -109,6 +111,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
     private val source = AttributionSource.myAttributionSource()
 
     private lateinit var scanController: ScanController
+    private lateinit var testLooper: TestLooper
 
     @Before
     fun setUp() {
@@ -128,6 +131,12 @@ class ScanControllerTest(flags: FlagsWrapper) {
             .getSharedPreferences(any<String>(), any<Int>())
         doCallRealMethod().whenever(adapterService).getBrEdrAddress(any<String>())
 
+        val mockDisplayListener = mock<DisplayListener>()
+        doReturn(true).whenever(mockDisplayListener).isScreenOn()
+        doReturn(mockDisplayListener).whenever(adapterService).displayListener
+
+        testLooper = TestLooper()
+
         scanController =
             ScanController(
                 adapterService,
@@ -138,8 +147,9 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 companionDeviceManager,
                 scanManager,
                 periodicScanManager,
-                TestLooper().looper,
+                testLooper.looper,
                 timeProvider,
+                mock<PermissionListener>(),
             )
     }
 
@@ -990,6 +1000,46 @@ class ScanControllerTest(flags: FlagsWrapper) {
             rssiValue = 10,
             timeStamp = 11,
         )
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_PI_OPTIMIZATION_ENABLED)
+    fun testPendingIntentScanStoppedOnPermissionRevoked() {
+        // Register a pending intent scan in the ScannerMap
+        doReturn(5).whenever(adapterService).scanQuotaCount
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val pendingApp =
+            scanController
+                .getScannerMap()
+                .add(
+                    typePendingIntent = ScannerApp.Type.PendingIntent(intent),
+                    uid = source.uid,
+                    pid = source.pid,
+                    attributionTag = APP_TAG,
+                    settings = createSettings(),
+                    filters = listOf(ScanFilter.Builder().build()),
+                )
+        scanController.onScannerRegistered(NO_ERROR, TEST_SCANNER_ID, pendingApp.uuid)
+        val app = scanController.getScannerMap().findRegisteredApp(TEST_SCANNER_ID)!!
+
+        // Mock scanManager.regularScanQueue so the scanController finds our pending intent
+        val client = ScanClient(app)
+        val mockQueue = setOf(client)
+        doReturn(mockQueue).whenever(scanManager).regularScanQueue
+
+        // Simulate permission revoked for the uid of our pending intent
+        doReturn(PackageManager.PERMISSION_DENIED)
+            .whenever(adapterService)
+            .checkPermission(android.Manifest.permission.BLUETOOTH_SCAN, -1, source.uid)
+
+        // Trigger the permissions changed listener
+        scanController.onPermissionChanged(source.uid)
+
+        // Dispatch messages posted to the handler thread
+        testLooper.dispatchAll()
+
+        // Verify that the pending intent scan was stopped due to the revoked permission
+        verify(scanManager, org.mockito.Mockito.atLeastOnce()).stopScan(TEST_SCANNER_ID)
+    }
 
     companion object {
         private val INVALID_SCANNER_ID = ScannerId(0)

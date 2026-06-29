@@ -40,6 +40,7 @@ static_library("bluetooth_storage") {
   ]
 
   deps = [
+    "//bt/system/metrics",
     "//bt/system/pdl:BluetoothGeneratedPackets_h",
     "//bt/system/pdl:BluetoothHciPacketSources",
   ]

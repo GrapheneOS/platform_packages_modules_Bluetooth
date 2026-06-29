@@ -24,7 +24,6 @@ import android.util.Log;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.call_audio.sink.DirectCall;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -105,7 +104,7 @@ public class HeadsetClientServiceInterface {
     }
 
     public List<BluetoothDevice> getConnectedDevices() {
-        return withHeadsetClient(hC -> hC.getConnectedDevices(), null);
+        return withHeadsetClient(HeadsetClientService::getConnectedDevices, null);
     }
 
     public List<DirectCall> getCurrentCalls(BluetoothDevice device) {

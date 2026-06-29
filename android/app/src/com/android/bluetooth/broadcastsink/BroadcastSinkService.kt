@@ -1061,6 +1061,10 @@ class BroadcastSinkService(
 
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     fun notifySourceMetadataChanged(metadata: BluetoothLeBroadcastMetadata) {
+        if (!isAvailable) {
+            Log.d(TAG, "notifySourceMetadataChanged: Ignored callback because service is stopped.")
+            return
+        }
         val broadcastId = metadata.broadcastId
         var isFirstMetadata = false
         var isSourceTracked = false
@@ -1097,6 +1101,10 @@ class BroadcastSinkService(
 
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     fun notifySyncStatusChanged(state: BluetoothLeBroadcastSinkSyncStatus, reason: Int) {
+        if (!isAvailable) {
+            Log.d(TAG, "notifySyncStatusChanged: Ignored callback because service is stopped.")
+            return
+        }
         val broadcastId = state.broadcastId
         val statusCode = mapNativeReasonToStatusCode(reason)
 
@@ -1341,6 +1349,10 @@ class BroadcastSinkService(
             }
 
         private fun handleSourceLostTimeout(broadcastId: Int) {
+            if (!isAvailable) {
+                Log.d(TAG, "handleSourceLostTimeout: Ignoring timeout because service is stopped.")
+                return
+            }
             synchronized(scanLock) {
                 if (!isRegistered) return
                 if (foundSources.indexOfKey(broadcastId) >= 0) {
@@ -1399,6 +1411,13 @@ class BroadcastSinkService(
          * Stale sources are those that are not performing PA sync or in the pending PA sync lists.
          */
         private fun clearStaleFoundSources() {
+            if (!isAvailable) {
+                Log.d(
+                    TAG,
+                    "clearStaleFoundSources: Ignoring stale cleanup because service is stopped.",
+                )
+                return
+            }
             val foundBroadcastIds = ArrayList<Int>()
             synchronized(scanLock) {
                 if (isRegistered) {
@@ -1499,6 +1518,7 @@ class BroadcastSinkService(
         }
 
         override fun onScanResult(result: ScanResult) {
+            if (!isAvailable) return
             val broadcastId: Int
             val isNewSource: Boolean
             synchronized(scanLock) {
@@ -1552,6 +1572,12 @@ class BroadcastSinkService(
 
         override fun onError(errorCode: Int) {
             Log.d(TAG, "ScanCallback.onError: errorCode = $errorCode")
+
+            if (!isAvailable) {
+                Log.d(TAG, "onError: Ignoring error as service is stopped")
+                return
+            }
+
             synchronized(scanLock) {
                 if (!isRegistered) {
                     return

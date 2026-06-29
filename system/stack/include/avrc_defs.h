@@ -24,6 +24,8 @@
 #ifndef _AVRC_DEFS_H
 #define _AVRC_DEFS_H
 
+#include <bluetooth/log.h>
+
 #include <cstdint>
 #include <string>
 
@@ -257,71 +259,74 @@ typedef enum : uint8_t {
  */
 #define AVRC_PASS_THRU_GROUP_LEN 5
 
-/* 6.15.3 error status code for general reject */
-/* Invalid command, sent if TG received a PDU that it did not understand. */
-#define AVRC_STS_BAD_CMD 0x00
-/* Invalid parameter, sent if the TG received a PDU with a parameter ID that it
- * did not understand. Sent if there is only one parameter ID in the PDU. */
-#define AVRC_STS_BAD_PARAM 0x01
-/* Specified parameter not found., sent if the parameter ID is understood, but
- * content is wrong or corrupted. */
-#define AVRC_STS_NOT_FOUND 0x02
-/* Internal Error, sent if there are error conditions not covered by a more
- * specific error code. */
-#define AVRC_STS_INTERNAL_ERR 0x03
-/* Operation completed without error.  This is the status that should be
- * returned if the operation was successful. */
-#define AVRC_STS_NO_ERROR 0x04
-/* UID Changed - The UIDs on the device have changed */
-#define AVRC_STS_UID_CHANGED 0x05
-/* #define AVRC_STS_GEN_ERROR   0x06    Unknown Error - now "reserved" */
-/* Invalid Direction - The Direction parameter is invalid - Change Path*/
-#define AVRC_STS_BAD_DIR 0x07
-/* Not a Directory - The UID provided does not refer to a folder item -
- *      Change Path */
-#define AVRC_STS_NOT_DIR 0x08
-/* Does Not Exist - The UID provided does not refer to any item - Change Path,
- *      PlayItem, AddToNowPlaying, GetItemAttributes */
-#define AVRC_STS_NOT_EXIST 0x09
-/* Invalid Scope - The scope parameter is invalid - GetFolderItems, PlayItem,
- *      AddToNowPlayer, GetItemAttributes */
-#define AVRC_STS_BAD_SCOPE 0x0a
-/* Range Out of Bounds - The start of range provided is not valid
- *      GetFolderItems*/
-#define AVRC_STS_BAD_RANGE 0x0b
-/* UID is a Directory - The UID provided refers to a directory, which cannot be
- * handled by this media player -  PlayItem, AddToNowPlaying */
-#define AVRC_STS_UID_IS_DIR 0x0c
-/* Media in Use - The media is not able to be used for this operation at this
- * time - PlayItem, AddToNowPlaying */
-#define AVRC_STS_IN_USE 0x0d
-/* Now Playing List Full - No more items can be added to the Now Playing List -
- * AddToNowPlaying*/
-#define AVRC_STS_NOW_LIST_FULL 0x0e
-/* Search Not Supported - The Browsed Media Player does not support search -
- * Search */
-#define AVRC_STS_SEARCH_NOT_SUP 0x0f
-/* Search in Progress - A search operation is already in progress - Search*/
-#define AVRC_STS_SEARCH_BUSY 0x10
-/* Invalid Player Id - The specified Player Id does not refer to a valid player
- * - SetAddressedPlayer, SetBrowsedPlayer*/
-#define AVRC_STS_BAD_PLAYER_ID 0x11
-/* Player Not Browsable - The Player Id supplied refers to a Media Player which
- * does not support browsing - SetBrowsedPlayer */
-#define AVRC_STS_PLAYER_N_BR 0x12
-/* Player Not Addressed.  The Player Id supplied refers to a player which is not
- * currently addressed, and the command is not able to be performed if the
- * player is not set as addressed - Search, SetBrowsedPlayer*/
-#define AVRC_STS_PLAYER_N_ADDR 0x13
-/* No valid Search Results - The Search result list does not contain valid
- * entries, e.g. after being invalidated due to change of browsed player -
- * GetFolderItems */
-#define AVRC_STS_BAD_SEARCH_RES 0x14
-/* No available players ALL */
-#define AVRC_STS_NO_AVAL_PLAYER 0x15
-/* Addressed Player Changed - Register Notification */
-#define AVRC_STS_ADDR_PLAYER_CHG 0x16
-typedef uint8_t tAVRC_STS;
+/// AVRCP error status code (6.15.3 error status code for general reject)
+enum tAVRC_STS : uint8_t {
+  // Invalid command, sent if TG received a PDU that it did not understand.
+  AVRC_STS_BAD_CMD = 0x00,
+  // Invalid parameter, sent if the TG received a PDU with a parameter ID that it
+  // did not understand. Sent if there is only one parameter ID in the PDU.
+  AVRC_STS_BAD_PARAM = 0x01,
+  // Specified parameter not found., sent if the parameter ID is understood, but
+  // content is wrong or corrupted.
+  AVRC_STS_NOT_FOUND = 0x02,
+  // Internal Error, sent if there are error conditions not covered by a more
+  // specific error code.
+  AVRC_STS_INTERNAL_ERR = 0x03,
+  // Operation completed without error.  This is the status that should be
+  // returned if the operation was successful.
+  AVRC_STS_NO_ERROR = 0x04,
+  // UID Changed - The UIDs on the device have changed
+  AVRC_STS_UID_CHANGED = 0x05,
+  // Invalid Direction - The Direction parameter is invalid - Change Path
+  AVRC_STS_BAD_DIR = 0x07,
+  // Not a Directory - The UID provided does not refer to a folder item -
+  //      Change Path
+  AVRC_STS_NOT_DIR = 0x08,
+  // Does Not Exist - The UID provided does not refer to any item - Change Path,
+  //      PlayItem, AddToNowPlaying, GetItemAttributes
+  AVRC_STS_NOT_EXIST = 0x09,
+  // Invalid Scope - The scope parameter is invalid - GetFolderItems, PlayItem,
+  //      AddToNowPlayer, GetItemAttributes
+  AVRC_STS_BAD_SCOPE = 0x0a,
+  // Range Out of Bounds - The start of range provided is not valid
+  //      GetFolderItems
+  AVRC_STS_BAD_RANGE = 0x0b,
+  // UID is a Directory - The UID provided refers to a directory, which cannot be
+  // handled by this media player -  PlayItem, AddToNowPlaying
+  AVRC_STS_UID_IS_DIR = 0x0c,
+  // Media in Use - The media is not able to be used for this operation at this
+  // time - PlayItem, AddToNowPlaying
+  AVRC_STS_IN_USE = 0x0d,
+  // Now Playing List Full - No more items can be added to the Now Playing List -
+  // AddToNowPlaying
+  AVRC_STS_NOW_LIST_FULL = 0x0e,
+  // Search Not Supported - The Browsed Media Player does not support search -
+  // Search
+  AVRC_STS_SEARCH_NOT_SUP = 0x0f,
+  // Search in Progress - A search operation is already in progress - Search
+  AVRC_STS_SEARCH_BUSY = 0x10,
+  // Invalid Player Id - The specified Player Id does not refer to a valid player
+  // - SetAddressedPlayer, SetBrowsedPlayer
+  AVRC_STS_BAD_PLAYER_ID = 0x11,
+  // Player Not Browsable - The Player Id supplied refers to a Media Player which
+  // does not support browsing - SetBrowsedPlayer
+  AVRC_STS_PLAYER_N_BR = 0x12,
+  // Player Not Addressed.  The Player Id supplied refers to a player which is not
+  // currently addressed, and the command is not able to be performed if the
+  // player is not set as addressed - Search, SetBrowsedPlayer
+  AVRC_STS_PLAYER_N_ADDR = 0x13,
+  // No valid Search Results - The Search result list does not contain valid
+  // entries, e.g. after being invalidated due to change of browsed player -
+  // GetFolderItems
+  AVRC_STS_BAD_SEARCH_RES = 0x14,
+  // No available players ALL
+  AVRC_STS_NO_AVAL_PLAYER = 0x15,
+  // Addressed Player Changed - Register Notification
+  AVRC_STS_ADDR_PLAYER_CHG = 0x16,
+
+  AVRC_STS_TIMEOUT = 0xFE,  // Local BTIF/JNI sentinel for Timeout
+  AVRC_STS_NO_RSP = 0xFF,   // Local BTA sentinel for No Response
+};
 
 /* Define the Capability IDs
  */
@@ -1551,5 +1556,10 @@ typedef union {
   tAVRC_RSP play_item;                         /* PlayItem */
   tAVRC_RSP add_to_play;                       /* AddToNowPlaying */
 } tAVRC_RESPONSE;
+
+namespace std {
+template <>
+struct formatter<tAVRC_STS> : enum_formatter<tAVRC_STS> {};
+}  // namespace std
 
 #endif

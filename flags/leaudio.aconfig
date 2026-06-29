@@ -197,13 +197,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_broadcast_source_channel_map_classification"
-    namespace: "bluetooth"
-    description: "Uses channel classification from buds who synced with the phone's broadcast stream to determine the BIG channel map"
-    bug: "417110361"
-}
-
-flag {
     name: "leaudio_peripheral_feature"
     is_exported: true
     namespace: "bluetooth"

@@ -2030,7 +2030,6 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_CHANNEL_MAP_CLASSIFICATION)
     public void testSetBigChannelMapClassification_supported() throws RemoteException {
         final int broadcastId = 1;
         final int action = 3;
@@ -2056,7 +2055,6 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_CHANNEL_MAP_CLASSIFICATION)
     public void testSetBigChannelMapClassification_unsupported() throws RemoteException {
         final int broadcastId = 1;
         final int action = 3;
@@ -2082,7 +2080,6 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_CHANNEL_MAP_CLASSIFICATION)
     public void testSetBigChannelMapClassification_noBroadcast() {
         final int broadcastId = 1;
         final int action = 3;
