@@ -37,7 +37,6 @@ import android.util.Log
 import com.android.bluetooth.PermissionUtil.blockedByLocationOff
 import com.android.bluetooth.Util.millsToUnit
 import com.android.bluetooth.btservice.AdapterService
-import com.android.bluetooth.flags.Flags
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -319,21 +318,9 @@ object ScanUtil {
             else -> WEIGHT_LOW_POWER
         }
 
-    fun requiresScreenOn(client: ScanClient) =
-        !client.isOpportunistic &&
-            if (Flags.anyEmptyFilterMeansUnfiltered()) {
-                !client.isFiltered
-            } else {
-                !client.hasNonEmptyFilters
-            }
+    fun requiresScreenOn(client: ScanClient) = !client.isOpportunistic && !client.isFiltered
 
-    fun requiresLocationOn(client: ScanClient) =
-        !client.hasDisavowedLocation &&
-            if (Flags.anyEmptyFilterMeansUnfiltered()) {
-                !client.isFiltered
-            } else {
-                !client.hasNonEmptyFilters
-            }
+    fun requiresLocationOn(client: ScanClient) = !client.hasDisavowedLocation && !client.isFiltered
 
     fun isExemptFromScanTimeout(client: ScanClient) = client.isOpportunistic || client.isFirstMatch
 

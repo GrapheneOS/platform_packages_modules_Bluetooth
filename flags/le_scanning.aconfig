@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "treat_empty_filters_as_unfiltered"
-    namespace: "bluetooth"
-    description: "Treat scans with all-fields-empty filters as unfiltered"
-    bug: "461650493"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "any_empty_filter_means_unfiltered"
     namespace: "bluetooth"
     description: "A scan is treated as unfiltered if any single filter in the list is empty"
