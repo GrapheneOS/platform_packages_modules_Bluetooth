@@ -2267,7 +2267,6 @@ public final class BluetoothAdapter {
      * @return the support status of the feature.
      */
     @RequiresNoPermission
-    @FlaggedApi(Flags.FLAG_LEAUDIO_OVER_HDT_PHY_API)
     public @LeFeatureReturnValues int isLeHighDataThroughputPhySupported() {
         if (!getLeAccess()) {
             return ERROR_BLUETOOTH_NOT_ENABLED;

@@ -1445,7 +1445,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
     public static final int PHY_LE_CODED = 3;
 
     /** Bluetooth LE HDT PHY. Used to refer to LE High Data Throughput Physical Channel. */
-    @FlaggedApi(Flags.FLAG_LEAUDIO_OVER_HDT_PHY_API)
     public static final int PHY_LE_HDT = 5;
 
     /** Phy mask values. */
@@ -1478,7 +1477,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * Bluetooth LE HDT PHY mask. Used to specify LE High Data Throughput Physical Channel as one of
      * many available options in a bitmask.
      */
-    @FlaggedApi(Flags.FLAG_LEAUDIO_OVER_HDT_PHY_API)
     public static final int PHY_LE_HDT_MASK = 1 << 4;
 
     /** No preferred coding when transmitting on the LE Coded PHY. */
