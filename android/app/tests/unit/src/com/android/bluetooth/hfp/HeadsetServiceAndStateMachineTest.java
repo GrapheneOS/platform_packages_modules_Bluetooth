@@ -62,6 +62,7 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioDeviceVolumeManager;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.ParcelUuid;
 import android.os.PowerManager;
 import android.os.RemoteException;
@@ -826,7 +827,10 @@ public class HeadsetServiceAndStateMachineTest extends BaseRealStorageManagerTes
         mHeadsetService.messageFromNative(stopVrEvent);
         mTestLooper.dispatchAll();
         mTestLooper.dispatchAll();
-        verify(mSystemInterface).deactivateVoiceRecognition(device);
+        // deactivateVoiceRecognition uses Intent.ACTION_STOP_VOICE_COMMAND, available since 36.1
+        if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+            verify(mSystemInterface).deactivateVoiceRecognition(device);
+        }
         verify(mNativeInterface, times(2))
                 .atResponseCode(device, HeadsetHalConstants.AT_RESPONSE_OK, 0);
         if (android.media.audio.Flags.scoManagedByAudio()) {
