@@ -296,6 +296,9 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
 void bta_gattc_process_api_open_cancel(AppId app_id, const RawAddress& remote_bda, bool is_direct);
 void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg);
 
+void bta_gattc_service_discovery_client_init(void);
+void bta_gattc_service_discovery_client_deinit(void);
+
 /* function within state machine */
 void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb);
 

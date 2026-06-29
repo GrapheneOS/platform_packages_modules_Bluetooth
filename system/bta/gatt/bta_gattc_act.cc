@@ -95,6 +95,7 @@ static void bta_gattc_enable() {
     /* initialize control block */
     bta_gattc_cb = tBTA_GATTC_CB();
     bta_gattc_cb.state = BTA_GATTC_STATE_ENABLED;
+    bta_gattc_service_discovery_client_init();
   } else {
     log::verbose("GATTC is already enabled");
   }
@@ -113,6 +114,8 @@ void bta_gattc_disable() {
   if (!bta_gattc_cb.cl_rcb_map.empty()) {
     bta_gattc_cb.state = BTA_GATTC_STATE_DISABLING;
   }
+
+  bta_gattc_service_discovery_client_deinit();
 
   // An entry can be erased during deregister, use a copied collection
   std::vector<AppId> app_ids;

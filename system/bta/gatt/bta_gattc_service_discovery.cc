@@ -38,6 +38,7 @@
 #include "bta/gatt/bta_gattc_int.h"
 #include "bta/include/bta_gatt_database.h"
 #include "device/include/interop.h"
+#include "gd/os/rand.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_sec.h"
@@ -54,6 +55,8 @@ using namespace bluetooth;
 
 using bluetooth::Uuid;
 using gatt::DatabaseBuilder;
+
+static AppId central_client_app_id = bluetooth::stack::APP_ID_INVALID;
 
 static void bta_gattc_explore_srvc_finished(tBTA_GATTC_SERV* p_srvc_cb);
 
@@ -793,4 +796,44 @@ void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
 
   // Used to reset cache in application
   bta_gattc_cache_reset(remote_bda);
+}
+
+static void central_conn_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID /* conn_id */,
+                               bool connected, tGATT_DISCONN_REASON /* reason */,
+                               tBT_TRANSPORT /* transport */) {
+  if (!connected) {
+    log::warn("Central discovery client disconnected from {}", bda);
+  }
+}
+
+void bta_gattc_service_discovery_client_init(void) {
+  if (central_client_app_id != bluetooth::stack::APP_ID_INVALID) {
+    return;
+  }
+
+  bluetooth::stack::AppCallbacks local_gattc_cback = {
+          .p_conn_cb = central_conn_cback,
+          .p_cmpl_cb = nullptr,
+          .p_disc_res_cb = bta_gattc_disc_res_cback,
+          .p_disc_cmpl_cb = bta_gattc_disc_cmpl_cback,
+          .p_req_cb = nullptr,
+          .p_enc_cmpl_cb = nullptr,
+          .p_congestion_cb = nullptr,
+          .p_phy_update_cb = nullptr,
+          .p_conn_update_cb = nullptr,
+          .p_subrate_chg_cb = nullptr,
+          .p_characteristics_unoffloaded_cb = nullptr,
+          .p_offloaded_service_chg_cb = nullptr,
+  };
+
+  Uuid app_uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
+  central_client_app_id = bluetooth::stack::appRegister(app_uuid, "GattServiceDiscovery",
+                                                        &local_gattc_cback, false);
+}
+
+void bta_gattc_service_discovery_client_deinit(void) {
+  if (central_client_app_id != bluetooth::stack::APP_ID_INVALID) {
+    bluetooth::stack::appDeregister(central_client_app_id);
+    central_client_app_id = bluetooth::stack::APP_ID_INVALID;
+  }
 }
