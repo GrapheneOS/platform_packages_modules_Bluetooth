@@ -625,7 +625,7 @@ tGATT_STATUS BTA_GATTS_AddService(AppId app_id, std::vector<btgatt_db_element_t>
  * Returns          returns true on success, false otherwise.
  *
  ******************************************************************************/
-bool BTA_GATTS_DeleteService(AppId app_id, uint16_t service_id, bool is_teardown);
+bool BTA_GATTS_DeleteService(AppId app_id, uint16_t service_id);
 
 /*******************************************************************************
  *

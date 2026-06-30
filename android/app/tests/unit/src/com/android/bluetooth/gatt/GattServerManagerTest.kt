@@ -236,8 +236,7 @@ class GattServerManagerTest {
         register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
 
         serverManager.clearServices(gattServerCallback)
-        verify(nativeInterface, never())
-            .gattServerDeleteService(eq(SERVER_IF), any<Int>(), any<Boolean>())
+        verify(nativeInterface, never()).gattServerDeleteService(eq(SERVER_IF), any<Int>())
     }
 
     @Test

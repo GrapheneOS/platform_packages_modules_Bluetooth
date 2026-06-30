@@ -193,8 +193,7 @@ public:
   virtual void AppDeregister(AppId app_id) = 0;
   virtual tGATT_STATUS AddService(AppId /* app_id */,
                                   std::vector<btgatt_db_element_t>* /* service */) = 0;
-  virtual bool DeleteService(AppId /* app_id */, uint16_t /* service_id */,
-                             bool /* is_teardown */) = 0;
+  virtual bool DeleteService(AppId /* app_id */, uint16_t /* service_id */) = 0;
   virtual tGATT_STATUS HandleValueIndication(uint16_t /* conn_id */, uint16_t /* attr_id */,
                                              std::vector<uint8_t> /* value */) = 0;
   virtual tGATT_STATUS HandleValueNotification(uint16_t /* conn_id */, uint16_t /* attr_id */,
@@ -216,7 +215,7 @@ public:
   MOCK_METHOD((void), AppDeregister, (AppId app_id), (override));
   MOCK_METHOD((tGATT_STATUS), AddService,
               (AppId app_id, std::vector<btgatt_db_element_t>* service), (override));
-  MOCK_METHOD(bool, DeleteService, (AppId app_id, uint16_t service_id, bool is_teardown));
+  MOCK_METHOD(bool, DeleteService, (AppId app_id, uint16_t service_id));
   MOCK_METHOD((tGATT_STATUS), HandleValueIndication,
               (uint16_t conn_id, uint16_t attr_id, std::vector<uint8_t> value));
   MOCK_METHOD((tGATT_STATUS), HandleValueNotification,

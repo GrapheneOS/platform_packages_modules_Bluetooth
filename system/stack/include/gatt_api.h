@@ -778,7 +778,7 @@ typedef struct {
  * Returns          true if operation succeed, else false
  *
  ******************************************************************************/
-[[nodiscard]] bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst, bool is_teardown);
+[[nodiscard]] bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst);
 
 /*******************************************************************************
  *

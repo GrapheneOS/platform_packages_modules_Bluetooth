@@ -147,9 +147,9 @@ tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int co
   inc_func_call_count(__func__);
   return test::mock::stack_gatt_api::GATTS_AddService(app_id, service, count);
 }
-bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst, bool is_teardown) {
+bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst) {
   inc_func_call_count(__func__);
-  return test::mock::stack_gatt_api::GATTS_DeleteService(app_id, svc_inst, is_teardown);
+  return test::mock::stack_gatt_api::GATTS_DeleteService(app_id, svc_inst);
 }
 tGATT_STATUS GATTS_HandleValueIndication(uint16_t conn_id, uint16_t attr_handle, uint16_t val_len,
                                          uint8_t* p_val) {

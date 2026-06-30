@@ -115,11 +115,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
 
     private external fun gattServerAddServiceNative(serverIf: Int, service: List<GattDbElement>)
 
-    private external fun gattServerDeleteServiceNative(
-        serverIf: Int,
-        svcHandle: Int,
-        isTeardown: Boolean,
-    )
+    private external fun gattServerDeleteServiceNative(serverIf: Int, svcHandle: Int)
 
     private external fun gattServerSendIndicationNative(
         serverIf: Int,
@@ -314,8 +310,8 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         gattServerAddServiceNative(serverIf, service)
 
     /** Removes a service from the list of services to be provided */
-    fun gattServerDeleteService(serverIf: Int, svcHandle: Int, isTeardown: Boolean) =
-        gattServerDeleteServiceNative(serverIf, svcHandle, isTeardown)
+    fun gattServerDeleteService(serverIf: Int, svcHandle: Int) =
+        gattServerDeleteServiceNative(serverIf, svcHandle)
 
     /** Send an indication of the characteristic */
     fun gattServerSendIndication(serverIf: Int, attrHandle: Int, connId: Int, valArr: ByteArray) =
