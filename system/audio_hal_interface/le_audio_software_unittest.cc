@@ -16,7 +16,6 @@
 
 #include "le_audio_software.h"
 
-#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -1046,9 +1045,6 @@ TEST_F(LeAudioSoftwareUnicastTestAidl, SinkStartSessionUpdateConfigFail) {
 TEST_F(LeAudioSoftwareUnicastTestAidl, SinkStartSessionPopulateLeAudioConfig) {
   ASSERT_NE(nullptr, sink_);
 
-  auto original_property =
-          bluetooth::os::GetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled");
-  bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled", "true");
   set_com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session(true);
 
   LeAudioClientInterface::PcmParameters params = {.data_interval_us = 10000,
@@ -1072,13 +1068,6 @@ TEST_F(LeAudioSoftwareUnicastTestAidl, SinkStartSessionPopulateLeAudioConfig) {
           }));
   EXPECT_CALL(audio_client_interface_, StartSession()).WillOnce(Return(0));
   sink_->StartSession();
-
-  if (original_property.has_value()) {
-    bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled",
-                                     original_property.value());
-  } else {
-    bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled", "");
-  }
 }
 
 TEST_F(LeAudioSoftwareUnicastTestAidl, SinkStopSession) {
@@ -1142,9 +1131,6 @@ TEST_F(LeAudioSoftwareUnicastTestAidl, SourceStartSessionUpdateConfigFail) {
 TEST_F(LeAudioSoftwareUnicastTestAidl, SourceStartSessionPopulateLeAudioConfig) {
   ASSERT_NE(nullptr, source_);
 
-  auto original_property =
-          bluetooth::os::GetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled");
-  bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled", "true");
   set_com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session(true);
 
   LeAudioClientInterface::PcmParameters params = {.data_interval_us = 7500,
@@ -1168,13 +1154,6 @@ TEST_F(LeAudioSoftwareUnicastTestAidl, SourceStartSessionPopulateLeAudioConfig) 
           }));
   EXPECT_CALL(audio_client_interface_, StartSession()).WillOnce(Return(0));
   source_->StartSession();
-
-  if (original_property.has_value()) {
-    bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled",
-                                     original_property.value());
-  } else {
-    bluetooth::os::SetSystemProperty("persist.bluetooth.leaudio_sw_offload.lc3.enabled", "");
-  }
 }
 
 TEST_F(LeAudioSoftwareUnicastTestAidl, SourceStopSession) {

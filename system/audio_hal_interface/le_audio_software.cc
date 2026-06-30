@@ -20,7 +20,6 @@
 #include "le_audio_software.h"
 
 #include <bluetooth/log.h>
-#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <vector>
@@ -325,9 +324,7 @@ void LeAudioClientInterface::Sink::StartSession() {
             instance->LeAudioGetBroadcastConfig());
       } else {
         aidl::le_audio::LeAudioConfiguration le_audio_config = {};
-        if (com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session() &&
-            bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_sw_offload.lc3.enabled",
-                                                 false)) {
+        if (com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session()) {
           le_audio_config =
                   get_start_session_le_audio_config(instance->LeAudioGetSelectedHalPcmConfig());
         }
@@ -807,9 +804,7 @@ void LeAudioClientInterface::Source::StartSession() {
             instance->LeAudioGetBroadcastConfig());
       } else {
         aidl::le_audio::LeAudioConfiguration le_audio_config = {};
-        if (com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session() &&
-            bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_sw_offload.lc3.enabled",
-                                                 false)) {
+        if (com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session()) {
           le_audio_config =
                   get_start_session_le_audio_config(instance->LeAudioGetSelectedHalPcmConfig());
         }
