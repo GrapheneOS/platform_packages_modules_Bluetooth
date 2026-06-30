@@ -746,6 +746,21 @@ class BroadcastSinkService(
     }
 
     /**
+     * Get all broadcast sources that either their PA state or BIG state is not idle.
+     *
+     * @return list of {@link BluetoothLeBroadcastSinkSyncStatus}
+     */
+    fun getSyncedSources(): List<BluetoothLeBroadcastSinkSyncStatus> {
+        Log.d(TAG, "getSyncedSources()")
+        synchronized(stateLock) {
+            return sourceStates.values.filter { status ->
+                status.paSyncState != SINK_PA_STATE_IDLE ||
+                    status.bigSyncState != SINK_BIG_STATE_IDLE
+            }
+        }
+    }
+
+    /**
      * Starts receiving the broadcast audio from the specified source by synchronizing to the
      * Broadcast Isochronous Group (BIG). This method uses the {@code broadcastId} contained within
      * the {@link BluetoothLeBroadcastSinkSettings} to identify the target source.
