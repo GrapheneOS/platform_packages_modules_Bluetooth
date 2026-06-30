@@ -19,11 +19,9 @@ package android.bluetooth
 import android.bluetooth.BluetoothAdapter.BluetoothHciVendorSpecificCallback
 import android.bluetooth.test_utils.EnableBluetoothRule
 import android.content.Context
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bluetooth.flags.Flags
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import org.junit.After
 import org.junit.Assume
@@ -115,7 +113,6 @@ class BluetoothHciVendorSpecificCallbackTest {
      * BluetoothHciVendorSpecificCallback API.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_REPORT_VENDOR_EVENTS_FROM_ACL)
     fun onAclEvent_registeredAclHandle() {
         val vendorAclHandle =
             0x300 // The range of vendor ACL handles reported by RootCanal is 0x300-0x3ff
@@ -146,7 +143,6 @@ class BluetoothHciVendorSpecificCallbackTest {
      * BluetoothHciVendorSpecificCallback API.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_REPORT_VENDOR_EVENTS_FROM_ACL)
     fun onAclEvent_ignoredAclHandle() {
         val vendorAclHandle =
             0x300 // The range of vendor ACL handles reported by RootCanal is 0x300-0x3ff

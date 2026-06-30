@@ -529,7 +529,7 @@ class Controller106Test : public ControllerTest {
 protected:
   void SetUp() override {
     // Set Flags of v1.06 as true
-    set_com_android_bluetooth_flags_report_vendor_events_from_acl(true);
+
     set_com_android_bluetooth_flags_leaudio_broadcast_source_channel_map_classification_improvement(
             true);
     feature_spec_version_ = 0x100 + 0x06;

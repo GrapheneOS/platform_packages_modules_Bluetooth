@@ -5050,7 +5050,6 @@ public final class BluetoothAdapter {
          * @param handle The vendor-specific ACL connection handle.
          * @param data from 0 to 655256 Bytes.
          */
-        @FlaggedApi(Flags.FLAG_REPORT_VENDOR_EVENTS_FROM_ACL)
         default void onAclEvent(
                 @IntRange(from = 0x001, to = 0xfff) int handle, @NonNull byte[] data) {}
     }
@@ -5163,9 +5162,7 @@ public final class BluetoothAdapter {
                     synchronized (mHciVendorSpecificCallbackRegistration) {
                         mHciVendorSpecificCallbackRegistration.execute(
                                 (cb) -> {
-                                    if (Flags.reportVendorEventsFromAcl()) {
-                                        cb.onAclEvent(handle, data);
-                                    }
+                                    cb.onAclEvent(handle, data);
                                 });
                     }
                 }
@@ -5235,7 +5232,6 @@ public final class BluetoothAdapter {
     @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
-    @FlaggedApi(Flags.FLAG_REPORT_VENDOR_EVENTS_FROM_ACL)
     public void registerBluetoothHciVendorSpecificCallback(
             @NonNull Set<Integer> eventCodeSet,
             @NonNull Set<Integer> aclHandleSet,
