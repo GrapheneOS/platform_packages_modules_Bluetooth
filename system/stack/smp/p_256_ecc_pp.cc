@@ -159,6 +159,7 @@ static void ECC_NAF(uint8_t* naf, uint32_t* NumNAF, uint32_t* k) {
   int i = 0;
   int j;
   uint32_t var;
+  bool overflow = false;
 
   while ((var = multiprecision_most_signbits(k)) >= 1) {
     if (k[0] & 0x01)  // k is odd
@@ -172,10 +173,12 @@ static void ECC_NAF(uint8_t* naf, uint32_t* NumNAF, uint32_t* k) {
         k[0] = k[0] + 1;
         if (k[0] == 0)  // overflow
         {
-          j = 1;
-          do {
-            k[j]++;
-          } while (k[j++] == 0);  // overflow
+          for (j = 1; j < KEY_LENGTH_DWORDS_P256; ++j) {
+            if (++k[j] != 0) break;
+          }
+          if (j == KEY_LENGTH_DWORDS_P256) {
+            overflow = true;
+          }
         }
       }
     } else {
@@ -187,7 +190,12 @@ static void ECC_NAF(uint8_t* naf, uint32_t* NumNAF, uint32_t* k) {
     i++;
   }
 
-  *NumNAF = i;
+  if (overflow) {
+    naf[256 / 4] = 1;
+    *NumNAF = 257;
+  } else {
+    *NumNAF = i;
+  }
 }
 
 // Binary Non-Adjacent Form for point multiplication
