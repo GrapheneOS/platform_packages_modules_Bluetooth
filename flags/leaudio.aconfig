@@ -653,3 +653,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_ccp_integration"
+    namespace: "bluetooth"
+    description: "Integrate LeAudio Call Control Profile with abstraction layer"
+    bug: "529789048"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
