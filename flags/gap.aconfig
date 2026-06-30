@@ -154,3 +154,10 @@ flag {
     bug: "512006277"
 }
 
+flag {
+    name: "report_le_appearance_to_apps"
+    namespace: "bluetooth"
+    description: "Expose LE appearance value to applications to improve audio routing"
+    bug: "529893709"
+}
+
