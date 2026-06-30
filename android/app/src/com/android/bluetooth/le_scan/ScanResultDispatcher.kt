@@ -148,7 +148,7 @@ data class RawScanResult(
     val periodicAdvInt: Int,
     val advData: ByteArray,
     val originalAddress: String,
-    val timestampMs: Long,
+    val timestamp: Duration,
     val isDeferred: Boolean = false,
 ) {
     private val legacyScanRecord: ScanRecord by lazy {
@@ -219,7 +219,7 @@ data class RawScanResult(
             rssi,
             periodicAdvInt,
             if (client.settings.legacy) legacyScanRecord else fullScanRecord,
-            timestampMs.milliseconds.inWholeNanoseconds,
+            timestamp.inWholeNanoseconds,
         )
     }
 }
@@ -239,7 +239,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
      * @return true if this device is considered "newly" discovered (not seen in recent threshold).
      */
     fun recordRawScanResult(result: RawScanResult) {
-        val freshnessLimit = result.timestampMs.milliseconds - SCAN_RESULT_FRESHNESS
+        val freshnessLimit = result.timestamp - SCAN_RESULT_FRESHNESS
         val address = result.address
 
         val activeBuffer = scanResultBufferRegistry.getOrPut(address) { LinkedHashMap() }
@@ -269,8 +269,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         val isAccompanyingAdvInd =
             mostRecentResult != null &&
                 !mostRecentResult.isScanResponse &&
-                (result.timestampMs - mostRecentResult.timestampMs).milliseconds <=
-                    MAX_SCAN_RESPONSE_GAP
+                result.timestamp - mostRecentResult.timestamp <= MAX_SCAN_RESPONSE_GAP
 
         val lastHistoricalResult =
             if (result.isScanResponse && isAccompanyingAdvInd) {
@@ -279,9 +278,8 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
                 mostRecentResult
             }
 
-        val knownDeviceThreshold = result.timestampMs.milliseconds - KNOWN_DEVICE_THRESHOLD
-        return lastHistoricalResult == null ||
-            lastHistoricalResult.timestampMs.milliseconds < knownDeviceThreshold
+        val knownDeviceThreshold = result.timestamp - KNOWN_DEVICE_THRESHOLD
+        return lastHistoricalResult == null || lastHistoricalResult.timestamp < knownDeviceThreshold
     }
 
     private fun pruneStaleResultsForDevice(
@@ -291,7 +289,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         val it = deviceBuffer.entries.iterator()
         while (it.hasNext()) {
             val entry = it.next()
-            if (entry.value.timestampMs.milliseconds < freshnessLimit) {
+            if (entry.value.timestamp < freshnessLimit) {
                 it.remove()
             } else {
                 break
@@ -328,8 +326,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
             val deviceBufferIterator = deviceBuffer.reversed().values.iterator()
             while (deviceBufferIterator.hasNext()) {
                 val rawResult = deviceBufferIterator.next()
-                if (rawResult.timestampMs.milliseconds <= previousSendTime) break
-
+                if (rawResult.timestamp <= previousSendTime) break
                 val processedResult =
                     getProcessedResultForClient(
                         client,

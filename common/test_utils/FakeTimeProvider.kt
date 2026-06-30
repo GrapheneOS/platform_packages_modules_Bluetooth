@@ -23,9 +23,11 @@ import kotlin.time.toKotlinDuration
 
 @kotlin.time.ExperimentalTime
 class FakeTimeProvider : TimeProvider {
-    private var currentTime: Instant = Instant.DISTANT_PAST
+    private var currentTime: Instant = Instant.fromEpochMilliseconds(0)
 
     override fun elapsedRealtime(): Long = currentTime.toEpochMilliseconds()
+
+    override fun elapsedRealtimeNanos(): Long = currentTime.toEpochMilliseconds() * 1_000_000
 
     override fun uptimeMillis(): Long = currentTime.toEpochMilliseconds()
 

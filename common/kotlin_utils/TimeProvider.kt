@@ -19,6 +19,8 @@ package com.android.bluetooth.util
 interface TimeProvider {
     fun elapsedRealtime(): Long
 
+    fun elapsedRealtimeNanos(): Long
+
     fun uptimeMillis(): Long
 
     companion object {
@@ -26,6 +28,9 @@ interface TimeProvider {
         val systemClock =
             object : TimeProvider {
                 override fun elapsedRealtime(): Long = android.os.SystemClock.elapsedRealtime()
+
+                override fun elapsedRealtimeNanos(): Long =
+                    android.os.SystemClock.elapsedRealtimeNanos()
 
                 override fun uptimeMillis(): Long = android.os.SystemClock.uptimeMillis()
             }
