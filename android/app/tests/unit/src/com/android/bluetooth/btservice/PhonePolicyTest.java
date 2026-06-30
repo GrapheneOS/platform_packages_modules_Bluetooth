@@ -452,6 +452,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
      * 2. Second device connects later, and LeAudio shall be enabled automatically
      */
     @Test
+    @EnableFlags(Flags.FLAG_ADM_LE_ACTIVE_DEVICE_CHANGE_FORBID_CONNECTION_POLICIES)
     public void testLateConnectOfLeAudioEnabled_DualModeBud() {
         Util.setDualModeAudioStateForTesting(false);
         mPhonePolicy.mLeAudioEnabledByDefault = true;
@@ -528,8 +529,14 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         mPhonePolicy.profileActiveDeviceChanged(BluetoothProfile.LE_AUDIO, mDevice1);
         mLooper.dispatchAll();
 
-        verify(mA2dpService).setConnectionPolicy(eq(mDevice1), eq(CONNECTION_POLICY_FORBIDDEN));
-        verify(mHeadsetService).setConnectionPolicy(eq(mDevice1), eq(CONNECTION_POLICY_FORBIDDEN));
+        // TODO(FLAG_ADM_LE_ACTIVE_DEVICE_CHANGE_FORBID_CONNECTION_POLICIES): This is here for now
+        //  to verify the flag's behavior change, but it is not a requirement of
+        //  PhonePolicy#profileActiveDeviceChanged. Hence once the flag is removed, remove these
+        //  connection policy verifications.
+        verify(mA2dpService, never())
+                .setConnectionPolicy(eq(mDevice1), eq(CONNECTION_POLICY_FORBIDDEN));
+        verify(mHeadsetService, never())
+                .setConnectionPolicy(eq(mDevice1), eq(CONNECTION_POLICY_FORBIDDEN));
 
         mockSystemPropertyGet(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, false);
 
@@ -554,11 +561,18 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         mPhonePolicy.profileActiveDeviceChanged(BluetoothProfile.LE_AUDIO, mDevice2);
         mLooper.dispatchAll();
 
-        verify(mA2dpService).setConnectionPolicy(eq(mDevice2), eq(CONNECTION_POLICY_FORBIDDEN));
-        verify(mHeadsetService).setConnectionPolicy(eq(mDevice2), eq(CONNECTION_POLICY_FORBIDDEN));
+        // TODO(FLAG_ADM_LE_ACTIVE_DEVICE_CHANGE_FORBID_CONNECTION_POLICIES): This is here for now
+        //  to verify the flag's behavior change, but it is not a requirement of
+        //  PhonePolicy#profileActiveDeviceChanged. Hence once the flag is removed, remove these
+        //  connection policy verifications.
+        verify(mA2dpService, never())
+                .setConnectionPolicy(eq(mDevice2), eq(CONNECTION_POLICY_FORBIDDEN));
+        verify(mHeadsetService, never())
+                .setConnectionPolicy(eq(mDevice2), eq(CONNECTION_POLICY_FORBIDDEN));
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ADM_LE_ACTIVE_DEVICE_CHANGE_FORBID_CONNECTION_POLICIES)
     public void testLateConnectOfLeAudioEnabled_AshaAndLeAudioBud() {
         Util.setDualModeAudioStateForTesting(false);
         mPhonePolicy.mLeAudioEnabledByDefault = true;
@@ -633,7 +647,11 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         mPhonePolicy.profileActiveDeviceChanged(BluetoothProfile.LE_AUDIO, mDevice1);
         mLooper.dispatchAll();
 
-        verify(mHearingAidService)
+        // TODO(FLAG_ADM_LE_ACTIVE_DEVICE_CHANGE_FORBID_CONNECTION_POLICIES): This is here for now
+        //  to verify the flag's behavior change, but it is not a requirement of
+        //  PhonePolicy#profileActiveDeviceChanged. Hence once the flag is removed, remove this
+        //  connection policy verification.
+        verify(mHearingAidService, never())
                 .setConnectionPolicy(eq(mDevice1), eq(CONNECTION_POLICY_FORBIDDEN));
 
         mockSystemPropertyGet(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, false);
@@ -659,7 +677,11 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         mPhonePolicy.profileActiveDeviceChanged(BluetoothProfile.LE_AUDIO, mDevice2);
         mLooper.dispatchAll();
 
-        verify(mHearingAidService)
+        // TODO(FLAG_ADM_LE_ACTIVE_DEVICE_CHANGE_FORBID_CONNECTION_POLICIES): This is here for now
+        //  to verify the flag's behavior change, but it is not a requirement of
+        //  PhonePolicy#profileActiveDeviceChanged. Hence once the flag is removed, remove this
+        //  connection policy verification.
+        verify(mHearingAidService, never())
                 .setConnectionPolicy(eq(mDevice2), eq(CONNECTION_POLICY_FORBIDDEN));
     }
 

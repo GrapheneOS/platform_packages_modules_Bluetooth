@@ -645,10 +645,16 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     }
 
     /**
-     * Updates the last connection date in the connection order database for the newly active device
-     * if connected to the A2DP profile. If this is a dual mode audio device (supports classic and
-     * LE Audio), LE Audio is made active, and {@link Util#isDualModeAudioEnabled()} is false, A2DP
-     * and HFP will be disconnected.
+     * Updates the last connection date in the connection order database for the newly active
+     * device.
+     *
+     * <p>If {@code Flags.admLeActiveDeviceChangeForbidConnectionPolicies()} is false, this is a
+     * dual mode audio device (supports classic and LE Audio), and LE Audio is made active:
+     *
+     * <ul>
+     *   <li>If {@link Util#isDualModeAudioEnabled()} is false, A2DP and HFP will be disconnected
+     *   <li>ASHA will be disconnected
+     * </ul>
      *
      * @param device is the device we just made the active device
      */
@@ -660,6 +666,11 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         mStorage.onDeviceConnected(device, profile);
+
+        if (Flags.admLeActiveDeviceChangeForbidConnectionPolicies()) {
+            Log.d(TAG, log);
+            return;
+        }
 
         boolean isDualMode = isDualModeAudioEnabled();
         Log.d(TAG, log + "isDualMode=" + isDualMode);
