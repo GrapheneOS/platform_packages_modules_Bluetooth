@@ -20,8 +20,6 @@ import android.bluetooth.BluetoothLeAudioContentMetadata;
 import android.bluetooth.BluetoothLeBroadcastMetadata;
 import android.util.Log;
 
-import com.android.bluetooth.flags.Flags;
-
 import java.util.Arrays;
 
 /** Helper class to parse the Public Broadcast Announcement data */
@@ -59,10 +57,8 @@ class PublicBroadcastData {
             if (metaData.length != 0) {
                 log("metaData: " + Arrays.toString(metaData));
             }
-            if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-                if (ltvData != null) {
-                    log(ltvData.toString());
-                }
+            if (ltvData != null) {
+                log(ltvData.toString());
             }
             log("**END: Public Broadcast Information****");
         }
@@ -84,9 +80,7 @@ class PublicBroadcastData {
                 metadata.getPublicBroadcastMetadata();
         if (publicBroadcastMetadata != null) {
             publicBroadcastInfo.metaData = publicBroadcastMetadata.getRawMetadata();
-            if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-                publicBroadcastInfo.ltvData = LtvData.parse(publicBroadcastInfo.metaData);
-            }
+            publicBroadcastInfo.ltvData = LtvData.parse(publicBroadcastInfo.metaData);
         }
 
         publicBroadcastInfo.print();
@@ -127,9 +121,7 @@ class PublicBroadcastData {
         if (metaDataLength != 0) {
             publicBroadcastInfo.metaData = new byte[metaDataLength];
             System.arraycopy(serviceData, offset, publicBroadcastInfo.metaData, 0, metaDataLength);
-            if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-                publicBroadcastInfo.ltvData = LtvData.parse(publicBroadcastInfo.metaData);
-            }
+            publicBroadcastInfo.ltvData = LtvData.parse(publicBroadcastInfo.metaData);
         }
         publicBroadcastInfo.print();
         return new PublicBroadcastData(publicBroadcastInfo);

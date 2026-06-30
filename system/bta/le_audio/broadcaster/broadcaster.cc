@@ -394,21 +394,19 @@ public:
         return false;
       };
 
-      if (com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state()) {
-        auto announcement = broadcast->GetBroadcastAnnouncement();
-        bool broadcast_update = false;
-        for (auto& subgroup : announcement.subgroup_configs) {
-          auto subgroup_ltv = LeAudioLtvMap(subgroup.metadata);
+      auto announcement = broadcast->GetBroadcastAnnouncement();
+      bool broadcast_update = false;
+      for (auto& subgroup : announcement.subgroup_configs) {
+        auto subgroup_ltv = LeAudioLtvMap(subgroup.metadata);
 
-          if (updateLtv(audio_active_state, subgroup_ltv)) {
-            subgroup.metadata = subgroup_ltv.Values();
-            broadcast_update = true;
-          }
+        if (updateLtv(audio_active_state, subgroup_ltv)) {
+          subgroup.metadata = subgroup_ltv.Values();
+          broadcast_update = true;
         }
+      }
 
-        if (broadcast_update) {
-          broadcast->UpdateBroadcastAnnouncement(std::move(announcement));
-        }
+      if (broadcast_update) {
+        broadcast->UpdateBroadcastAnnouncement(std::move(announcement));
       }
 
       auto public_announcement = broadcast->GetPublicBroadcastAnnouncement();
@@ -486,10 +484,7 @@ public:
       }
 
       // Append the Audio Active State
-      if (com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state()) {
-        ltv.Add(bluetooth::le_audio::types::kLeAudioMetadataTypeAudioActiveState,
-                audio_active_state);
-      }
+      ltv.Add(bluetooth::le_audio::types::kLeAudioMetadataTypeAudioActiveState, audio_active_state);
 
       // Push to subgroup ltvs
       subgroup_ltvs.push_back(ltv);
@@ -669,9 +664,7 @@ public:
       }
 
       // Append the Audio Active State
-      if (com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state()) {
-        ltv.Add(bluetooth::le_audio::types::kLeAudioMetadataTypeAudioActiveState, false);
-      }
+      ltv.Add(bluetooth::le_audio::types::kLeAudioMetadataTypeAudioActiveState, false);
 
       // Push to subgroup ltvs
       subgroup_ltvs.push_back(ltv);

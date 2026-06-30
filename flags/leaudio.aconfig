@@ -255,16 +255,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_broadcast_extend_audio_active_state"
-    namespace: "bluetooth"
-    description: "Add Audio Active State to BASE and parser for metadata"
-    bug: "463606623"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_always_use_background_scanner"
     namespace: "bluetooth"
     description: "Always use the scanner when trying to sync to a broadcaster"

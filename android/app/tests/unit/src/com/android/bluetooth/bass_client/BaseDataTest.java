@@ -89,11 +89,9 @@ public class BaseDataTest {
         assertThat(subgroup.mCodecId).isEqualTo(0);
         assertThat(subgroup.mCodecSpecificConfiguration.length).isEqualTo(2);
         assertThat(subgroup.mMetadata.length).isEqualTo(7);
-        if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-            assertThat(subgroup.mLtvData).isNotNull();
-            assertThat(subgroup.mLtvData.getAudioActiveState())
-                    .isEqualTo(LtvData.AudioActiveState.TRUE);
-        }
+        assertThat(subgroup.mLtvData).isNotNull();
+        assertThat(subgroup.mLtvData.getAudioActiveState())
+                .isEqualTo(LtvData.AudioActiveState.TRUE);
         if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
             assertThat(subgroup.mLtvData).isNotNull();
             assertThat(subgroup.mLtvData.getStreamingAudioContexts()).isEqualTo(4);
@@ -261,11 +259,9 @@ public class BaseDataTest {
         BaseData.BaseBis bis = subgroup.mBises.get(0);
         assertThat(bis.mIndex).isEqualTo(4);
         assertThat(bis.mCodecSpecificConfiguration.length).isEqualTo(3);
-        if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-            assertThat(subgroup.mLtvData).isNotNull();
-            assertThat(subgroup.mLtvData.getAudioActiveState())
-                    .isEqualTo(LtvData.AudioActiveState.NONE);
-        }
+        assertThat(subgroup.mLtvData).isNotNull();
+        assertThat(subgroup.mLtvData.getAudioActiveState())
+                .isEqualTo(LtvData.AudioActiveState.NONE);
         if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
             assertThat(subgroup.mLtvData.getStreamingAudioContexts()).isNull();
         }
