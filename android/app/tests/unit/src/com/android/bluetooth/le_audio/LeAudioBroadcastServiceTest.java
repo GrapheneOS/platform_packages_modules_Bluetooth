@@ -1946,6 +1946,136 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testResumeBroadcastDirectlyWithoutUnicastGroup() throws RemoteException {
+        int groupId = 1;
+        int broadcastId = 243;
+        byte[] code = {0x00, 0x01, 0x00, 0x02};
+
+        synchronized (mService.mBroadcastCallbacks) {
+            mService.mBroadcastCallbacks.register(mCallbacks);
+        }
+
+        initializeNative();
+        prepareConnectedUnicastDevice(groupId, mDevice1);
+
+        LeAudioStackEvent create_event =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
+        create_event.valueInt1 = groupId;
+        create_event.valueInt2 = LeAudioStackEvent.GROUP_STATUS_ACTIVE;
+        mService.messageFromNative(create_event);
+        mLooper.dispatchAll();
+
+        verify(mTbsService).setInbandRingtoneSupport(eq(mDevice1));
+
+        /* Verify Unicast input and output devices changed from null to mDevice1 */
+        verify(mAudioManager, times(2))
+                .handleBluetoothActiveDeviceChanged(
+                        eq(mDevice1), eq(null), any(BluetoothProfileConnectionInfo.class));
+        Mockito.clearInvocations(mAudioManager);
+
+        mService.notifyActiveDeviceChanged(mDevice1);
+
+        /* Prepare create broadcast with valid audio recording session ID */
+        BluetoothLeAudioContentMetadata meta =
+                new BluetoothLeAudioContentMetadata.Builder()
+                        .setLanguage("ENG")
+                        .setProgramInfo("Public broadcast info")
+                        .build();
+
+        BluetoothLeBroadcastSettings settings =
+                new BluetoothLeBroadcastSettings.Builder()
+                        .setPublicBroadcast(true)
+                        .setBroadcastName(TEST_BROADCAST_NAME)
+                        .setBroadcastCode(code)
+                        .setPublicBroadcastMetadata(meta)
+                        .setAudioRecordingSessionId(42) // Auracast Mic session ID
+                        .addSubgroupSettings(
+                                new BluetoothLeBroadcastSubgroupSettings.Builder()
+                                        .setContentMetadata(meta)
+                                        .setPreferredQuality(
+                                                BluetoothLeBroadcastSubgroupSettings.QUALITY_HIGH)
+                                        .build())
+                        .build();
+        mService.createBroadcast(settings);
+
+        /* Successfully created audio session notification */
+        create_event =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_AUDIO_SESSION_CREATED);
+        create_event.valueBool1 = true;
+        mService.messageFromNative(create_event);
+        mLooper.dispatchAll();
+
+        verify(mAudioManager)
+                .handleBluetoothActiveDeviceChanged(
+                        eq(mBroadcastDevice), eq(null), any(BluetoothProfileConnectionInfo.class));
+
+        /* Active group should become inactive */
+        int activeGroup = mService.getActiveGroupId();
+        assertThat(activeGroup).isEqualTo(LE_AUDIO_GROUP_ID_INVALID);
+
+        /* Imitate group inactivity to cause create broadcast */
+        create_event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
+        create_event.valueInt1 = groupId;
+        create_event.valueInt2 = LeAudioStackEvent.GROUP_STATUS_INACTIVE;
+        mService.messageFromNative(create_event);
+        mLooper.dispatchAll();
+
+        verify(mAudioManager, times(2))
+                .handleBluetoothActiveDeviceChanged(
+                        eq(null), eq(mDevice1), any(BluetoothProfileConnectionInfo.class));
+
+        Mockito.clearInvocations(mAudioManager);
+
+        /* Check if broadcast is started automatically when created */
+        create_event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_CREATED);
+        create_event.valueInt1 = broadcastId;
+        create_event.valueBool1 = true;
+        mService.messageFromNative(create_event);
+        mLooper.dispatchAll();
+
+        /* Switch to active streaming */
+        create_event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
+        create_event.device = mBroadcastDevice;
+        create_event.valueInt1 = broadcastId;
+        create_event.valueInt2 = LeAudioStackEvent.BROADCAST_STATE_STREAMING;
+        mService.messageFromNative(create_event);
+        mLooper.dispatchAll();
+
+        /* Imitate setting device in call */
+        mService.handleAudioModeChange(AudioManager.MODE_IN_CALL);
+
+        assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isTrue();
+
+        /* Check if broadcast is paused by AudioMode handling */
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(eq(broadcastId));
+
+        LeAudioStackEvent state_event =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
+        state_event.valueInt1 = broadcastId;
+        state_event.valueInt2 = LeAudioStackEvent.BROADCAST_STATE_PAUSED;
+        mService.messageFromNative(state_event);
+        mLooper.dispatchAll();
+
+        /* Imitate group deactivation to make sure no unicast group is active */
+        LeAudioStackEvent inactive_event =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
+        inactive_event.valueInt1 = groupId;
+        inactive_event.valueInt2 = LeAudioStackEvent.GROUP_STATUS_INACTIVE;
+        mService.messageFromNative(inactive_event);
+        mLooper.dispatchAll();
+
+        /* Now areAllGroupsInNotActiveState() is true. Let us change audio mode back to NORMAL */
+        Mockito.clearInvocations(mLeAudioBroadcasterNativeInterface);
+        mService.handleAudioModeChange(AudioManager.MODE_NORMAL);
+        mLooper.dispatchAll();
+
+        /* The broadcast should resume directly since no active group is present. */
+        verify(mLeAudioBroadcasterNativeInterface).startBroadcast(eq(broadcastId));
+        assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isFalse();
+    }
+
+    @Test
     public void testFallbackToUnicastWhenCreateBroadcastFailed() {
         int groupId = 1;
         int broadcastId = 243;
@@ -2157,5 +2287,167 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         // 4. Audio Mode back to normal (First Time)
         mService.handleAudioModeChange(AudioManager.MODE_NORMAL);
         verify(mLeAudioNativeInterface).groupSetActive(eq(LE_AUDIO_GROUP_ID_INVALID));
+    }
+
+    private void setupStreamingBroadcast(int broadcastId, int sessionId) {
+        BluetoothLeAudioContentMetadata metadata =
+                new BluetoothLeAudioContentMetadata.Builder().build();
+        BluetoothLeBroadcastSubgroupSettings subgroup =
+                new BluetoothLeBroadcastSubgroupSettings.Builder()
+                        .setContentMetadata(metadata)
+                        .build();
+        BluetoothLeBroadcastSettings settings =
+                new BluetoothLeBroadcastSettings.Builder()
+                        .addSubgroupSettings(subgroup)
+                        .setAudioRecordingSessionId(sessionId)
+                        .build();
+
+        mService.createBroadcast(settings);
+
+        LeAudioStackEvent createEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_CREATED);
+        createEvent.valueInt1 = broadcastId;
+        createEvent.valueBool1 = true;
+        mService.messageFromNative(createEvent);
+        mLooper.dispatchAll();
+
+        LeAudioStackEvent stateEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
+        stateEvent.valueInt1 = broadcastId;
+        stateEvent.valueInt2 = LeAudioStackEvent.BROADCAST_STATE_STREAMING;
+        mService.messageFromNative(stateEvent);
+        mLooper.dispatchAll();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleAudioModeChange_AuracastLiveMic_ResumesBroadcast() {
+        int testSessionId = 42;
+        int broadcastId = 1;
+
+        setupStreamingBroadcast(broadcastId, testSessionId);
+
+        // Change audio mode to IN_CALL
+        mService.handleAudioModeChange(AudioManager.MODE_IN_CALL);
+        mLooper.dispatchAll();
+
+        // Verify broadcast is paused
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(broadcastId);
+
+        // Change audio mode back to NORMAL
+        mService.handleAudioModeChange(AudioManager.MODE_NORMAL);
+        mLooper.dispatchAll();
+
+        // Verify broadcast is NOT stopped, but started again
+        verify(mLeAudioBroadcasterNativeInterface, never()).stopBroadcast(broadcastId);
+        verify(mLeAudioBroadcasterNativeInterface, times(2)).startBroadcast(broadcastId);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleAudioModeChange_NormalBroadcast_StopsBroadcast() {
+        int broadcastId = 1;
+
+        setupStreamingBroadcast(broadcastId, AudioManager.AUDIO_SESSION_ID_GENERATE);
+
+        // Change audio mode to IN_CALL
+        mService.handleAudioModeChange(AudioManager.MODE_IN_CALL);
+        mLooper.dispatchAll();
+
+        // Verify broadcast is paused
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(broadcastId);
+
+        // Change audio mode back to NORMAL
+        mService.handleAudioModeChange(AudioManager.MODE_NORMAL);
+        mLooper.dispatchAll();
+
+        // Verify broadcast is stopped
+        verify(mLeAudioBroadcasterNativeInterface).stopBroadcast(broadcastId);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleRecordingModeChange_AuracastLiveMic_ResumesBroadcast() {
+        int testSessionId = 42;
+        int broadcastId = 1;
+
+        setupStreamingBroadcast(broadcastId, testSessionId);
+
+        // Start external recording
+        AudioRecordingConfiguration configExternal =
+                mock(AudioRecordingConfiguration.class);
+        doReturn(100).when(configExternal).getClientAudioSessionId();
+
+        mService.handleRecordingModeChange(List.of(configExternal));
+        mLooper.dispatchAll();
+
+        // Verify broadcast is paused
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(broadcastId);
+
+        // Stop external recording
+        mService.handleRecordingModeChange(List.of());
+        mLooper.dispatchAll();
+
+        // Verify broadcast is NOT stopped, but started again
+        verify(mLeAudioBroadcasterNativeInterface, never()).stopBroadcast(broadcastId);
+        verify(mLeAudioBroadcasterNativeInterface, times(2)).startBroadcast(broadcastId);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleRecordingModeChange_NormalBroadcast_StopsBroadcast() {
+        int broadcastId = 1;
+
+        setupStreamingBroadcast(broadcastId, AudioManager.AUDIO_SESSION_ID_GENERATE);
+
+        // Start external recording
+        AudioRecordingConfiguration configExternal =
+                mock(AudioRecordingConfiguration.class);
+        doReturn(100).when(configExternal).getClientAudioSessionId();
+
+        mService.handleRecordingModeChange(List.of(configExternal));
+        mLooper.dispatchAll();
+
+        // Verify broadcast is paused
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(broadcastId);
+
+        // Stop external recording
+        mService.handleRecordingModeChange(List.of());
+        mLooper.dispatchAll();
+
+        // Verify broadcast is stopped
+        verify(mLeAudioBroadcasterNativeInterface).stopBroadcast(broadcastId);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    public void testHandleSinkStreamStatusChange_AuracastLiveMic_ResumesBroadcast() {
+        int testSessionId = 42;
+        int broadcastId = 1;
+
+        setupStreamingBroadcast(broadcastId, testSessionId);
+
+        // Simulate local stream requested
+        LeAudioStackEvent streamRequestEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_UNICAST_MONITOR_MODE_STATUS);
+        streamRequestEvent.valueInt1 = LeAudioStackEvent.DIRECTION_SINK;
+        streamRequestEvent.valueInt2 = LeAudioStackEvent.STATUS_LOCAL_STREAM_REQUESTED;
+        mService.messageFromNative(streamRequestEvent);
+        mLooper.dispatchAll();
+
+        // Verify broadcast is paused
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(broadcastId);
+
+        // Simulate local stream suspended
+        LeAudioStackEvent streamSuspendEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_UNICAST_MONITOR_MODE_STATUS);
+        streamSuspendEvent.valueInt1 = LeAudioStackEvent.DIRECTION_SINK;
+        streamSuspendEvent.valueInt2 = LeAudioStackEvent.STATUS_LOCAL_STREAM_SUSPENDED;
+        mService.messageFromNative(streamSuspendEvent);
+        mLooper.dispatchAll();
+
+        // Verify broadcast is NOT stopped, but started again
+        verify(mLeAudioBroadcasterNativeInterface, never()).stopBroadcast(broadcastId);
+        verify(mLeAudioBroadcasterNativeInterface, times(2)).startBroadcast(broadcastId);
     }
 }

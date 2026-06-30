@@ -868,6 +868,12 @@ public class LeAudioService extends ConnectableProfile {
         return true;
     }
 
+    private boolean isAuracastMicBroadcast(int broadcastId) {
+        LeAudioBroadcastDescriptor descriptor = mBroadcastDescriptors.get(broadcastId);
+        return descriptor != null
+                && descriptor.mAudioRecordingSessionId != AudioManager.AUDIO_SESSION_ID_GENERATE;
+    }
+
     private boolean isAudioSessionIdMatchingAnyBroadcast(int sessionId) {
         /*
          * 1. Check against currently active (non-stopped) broadcast sessions.
@@ -942,7 +948,10 @@ public class LeAudioService extends ConnectableProfile {
              */
             if (isBroadcastReadyToBeReActivated()
                     && previousRecordingMode
-                    && (getActiveGroupId() == LE_AUDIO_GROUP_ID_INVALID)) {
+                    && (getActiveGroupId() == LE_AUDIO_GROUP_ID_INVALID)
+                    && (!Flags.leaudioAuracastLiveMicFeature()
+                            || !isAuracastMicBroadcast(
+                                    mBroadcastIdDeactivatedForUnicastTransition.get()))) {
                 stopBroadcast(mBroadcastIdDeactivatedForUnicastTransition.get());
                 mBroadcastIdDeactivatedForUnicastTransition = Optional.empty();
                 return;
@@ -3417,9 +3426,34 @@ public class LeAudioService extends ConnectableProfile {
 
     private void deactivateUnicastDueToActivatingBroadcast() {
         Log.d(TAG, "deactivateUnicastDueToActivatingBroadcast if needed");
-        if (!areAllGroupsInNotActiveState() && isBroadcastReadyToBeActivated()) {
-            removeActiveDevice(true);
+        if (!isBroadcastReadyToBeActivated()) {
+            return;
         }
+        if (!areAllGroupsInNotActiveState()) {
+            removeActiveDevice(true);
+            return;
+        }
+
+        if (!Flags.leaudioAuracastLiveMicFeature()
+                || mBroadcastIdDeactivatedForUnicastTransition.isEmpty()) {
+            return;
+        }
+        int broadcastId = mBroadcastIdDeactivatedForUnicastTransition.get();
+        if (!isAuracastMicBroadcast(broadcastId)) {
+            return;
+        }
+        BluetoothDevice broadcastDevice = getBroadcastBluetoothDevice();
+        Log.i(
+                TAG,
+                "deactivateUnicastDueToActivatingBroadcast: Direct resume of Auracast Mic"
+                        + " broadcast id: " + broadcastId
+                        + " with active broadcast device: " + mActiveBroadcastAudioDevice
+                        + " and current broadcast device: " + broadcastDevice);
+        if (!broadcastDevice.equals(mActiveBroadcastAudioDevice)) {
+            updateBroadcastActiveDevice(broadcastDevice, mActiveBroadcastAudioDevice, true);
+        }
+        startBroadcast(broadcastId);
+        mBroadcastIdDeactivatedForUnicastTransition = Optional.empty();
     }
 
     private void handleSinkStreamStatusChange(int unicastStatus) {
@@ -5660,7 +5694,10 @@ public class LeAudioService extends ConnectableProfile {
                 if (isBroadcastReadyToBeReActivated()
                         && isAudioModeChangedFromCommunicationToNormal(
                                 previousAudioMode, mCurrentAudioMode)
-                        && (getActiveGroupId() == LE_AUDIO_GROUP_ID_INVALID)) {
+                        && (getActiveGroupId() == LE_AUDIO_GROUP_ID_INVALID)
+                        && (!Flags.leaudioAuracastLiveMicFeature()
+                                || !isAuracastMicBroadcast(
+                                        mBroadcastIdDeactivatedForUnicastTransition.get()))) {
                     stopBroadcast(mBroadcastIdDeactivatedForUnicastTransition.get());
                     mBroadcastIdDeactivatedForUnicastTransition = Optional.empty();
                     break;
