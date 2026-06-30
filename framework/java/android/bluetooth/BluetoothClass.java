@@ -105,7 +105,10 @@ public final class BluetoothClass implements Parcelable {
     }
 
     /**
-     * Defines all service class constants.
+     * Defines standard service class constants based on the Bluetooth specification.
+     *
+     * <p>Note: The set of service classes is not exhaustive and will expand as the Bluetooth
+     * specification evolves.
      *
      * <p>Each {@link BluetoothClass} encodes zero or more service classes.
      */
@@ -142,7 +145,7 @@ public final class BluetoothClass implements Parcelable {
     }
 
     /**
-     * Defines all device class constants.
+     * Defines standard device class constants based on the Bluetooth specification.
      *
      * <p>Each {@link BluetoothClass} encodes exactly one device class, with major and minor
      * components.
@@ -151,13 +154,21 @@ public final class BluetoothClass implements Parcelable {
      * device components (the complete device class). The constants in {@link
      * BluetoothClass.Device.Major} represent only major device classes.
      *
+     * <p>Note: The set of device classes is not exhaustive and will expand as the Bluetooth
+     * specification evolves. Applications should expect and gracefully handle newly introduced or
+     * unmapped device class values.
+     *
      * <p>See {@link BluetoothClass.Service} for service class constants.
      */
     public static class Device {
         private static final int BITMASK = 0x1FFC;
 
         /**
-         * Defines all major device class constants.
+         * Defines standard major device class constants based on the Bluetooth specification.
+         *
+         * <p>Note: The set of major device classes is not exhaustive and will expand as the
+         * Bluetooth specification evolves. Applications should expect and gracefully handle newly
+         * introduced or unmapped major device class values.
          *
          * <p>See {@link BluetoothClass.Device} for minor classes.
          */
