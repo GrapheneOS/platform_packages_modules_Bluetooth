@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "vcp_notify_volume_on_each_device_connection"
-    namespace: "bluetooth"
-    description: "On each device connection, notify its volume to registered clients"
-    bug: "461421538"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "vcp_aics_avoid_redundant_recreation"
     namespace: "bluetooth"
     description: "Avoid redundant recreation of AICS descriptors in Volume Control Service"

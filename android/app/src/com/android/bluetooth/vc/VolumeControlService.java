@@ -962,9 +962,6 @@ public class VolumeControlService extends ConnectableProfile {
                     }
                 }
             }
-            if (!Flags.vcpNotifyVolumeOnEachDeviceConnection()) {
-                return;
-            }
         }
 
         Log.i(
