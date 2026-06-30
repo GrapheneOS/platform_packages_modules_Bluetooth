@@ -658,10 +658,8 @@ public class DistanceMeasurementManager {
                 new DistanceMeasurementResult.Builder(centimeter / 100.0, errorCentimeter / 100.0)
                         .setMeasurementTimestampNanos(elapsedRealtimeNanos);
 
-        if (Flags.includePowerAndRssiInDistanceMeasurementResult()) {
-            builder.setRemoteTxPowerDbm(remoteTxPowerDbm);
-            builder.setRssiDbm(rssiDbm);
-        }
+        builder.setRemoteTxPowerDbm(remoteTxPowerDbm);
+        builder.setRssiDbm(rssiDbm);
 
         switch (method) {
             case DISTANCE_MEASUREMENT_METHOD_RSSI -> handleRssiResult(address, builder.build());
