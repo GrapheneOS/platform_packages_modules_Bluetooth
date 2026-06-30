@@ -195,7 +195,7 @@ class ActivityHistoryTest {
         assertThat(output).contains("BLE_ON")
         assertThat(output)
             .matches(
-                "(?s).*Enable.*SYSTEM_BOOT \\(BluetoothSystemServer\\)\n" +
+                "(?s).*Enable.*SYSTEM_BOOT\n" +
                     "\\s+\\+\\s*\\d+ms\\s+BLE_TURNING_ON\\s*\n" +
                     "\\s+\\+\\s*\\d+ms\\s+BLE_ON\\s*\n.*"
             )
