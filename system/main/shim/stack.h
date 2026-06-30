@@ -50,10 +50,6 @@ public:
 
   virtual ~Stack() = default;
 
-  // Running mode, everything is up
-  virtual void StartEverything() = 0;
-
-  virtual void Stop() = 0;
   virtual bool IsRunning() = 0;
 
   virtual Acl* GetAcl() const = 0;

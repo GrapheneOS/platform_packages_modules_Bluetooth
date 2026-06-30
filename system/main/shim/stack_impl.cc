@@ -25,6 +25,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <chrono>
 #include <future>
 #include <queue>
@@ -70,17 +71,15 @@ StackImpl::Modules::Modules(os::Handler* handler, bluetooth::storage::StorageMod
       lpp_offload_manager_(handler, &socket_hal_, &gatt_hal_) {
 }
 
-StackImpl::StackImpl() {}
+static std::atomic<Stack*> stack_ptr{nullptr};
 
-Stack* Stack::GetInstance() {
-  static StackImpl instance;
-  return &instance;
-}
-
-void StackImpl::StartEverything() {
+StackImpl::StackImpl() {
+  // Set the global instance pointer early to allow recursive GetInstance() calls
+  // during initialization of child modules (e.g. hci_on_reset_complete).
+  // A proper fix would be to inject StackImpl in its dependency
+  stack_ptr.store(this);
   {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
-    log::assert_that(!is_running_, "Gd stack already running");
     log::info("Starting Gd stack");
 
     stack_thread_ = new os::Thread("gd_stack_thread", os::Thread::Priority::REAL_TIME);
@@ -109,7 +108,7 @@ void StackImpl::StartEverything() {
   }
 }
 
-void StackImpl::Stop() {
+StackImpl::~StackImpl() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   bluetooth::shim::hci_on_shutting_down();
 
@@ -117,7 +116,6 @@ void StackImpl::Stop() {
   delete modules_->acl_;
   modules_->acl_ = nullptr;
 
-  log::assert_that(is_running_, "Gd stack not running");
   is_running_ = false;
   log::info("GD stack is not running");
 
@@ -138,6 +136,14 @@ void StackImpl::Stop() {
   log::info("Successfully shut down Gd stack");
 }
 
+Stack* Stack::GetInstance() {
+  Stack* stack_instance = stack_ptr.load();
+  log::assert_that(stack_instance != nullptr, "Stack is not created");
+  return stack_instance;
+}
+
+void set_stack_instance_for_testing(Stack* instance) { stack_ptr.store(instance); }
+
 static void post_to_main(BT_HDR* p_msg) {
   if (!do_in_main_thread(base::Bind(&btu_hci_msg_process, p_msg))) {
     bluetooth::log::error("do_in_main_thread failed");
@@ -149,10 +155,13 @@ void Stack::init() {
   bluetooth::log::assert_that(hci, "could not get hci layer interface.");
 
   hci->set_data_cb(base::Bind(&post_to_main));
-  GetInstance()->StartEverything();
+  stack_ptr.store(new StackImpl());
 }
 
-void Stack::cleanup() { GetInstance()->Stop(); }
+void Stack::cleanup() {
+  delete stack_ptr.load();
+  stack_ptr.store(nullptr);
+}
 
 bool StackImpl::IsRunning() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
