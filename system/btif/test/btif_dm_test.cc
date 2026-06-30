@@ -39,7 +39,6 @@
 #include "btif/include/stack_manager.h"
 #include "hardware/bluetooth.h"
 #include "main/shim/entry.h"
-#include "main/shim/shim.h"
 #include "main/shim/stack.h"
 #include "mock_btif_config.h"
 #include "os/handler.h"

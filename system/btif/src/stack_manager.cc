@@ -44,7 +44,7 @@
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
 #include "internal_include/stack_config.h"
-#include "main/shim/shim.h"
+#include "main/shim/stack.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/ais_api.h"
 #include "stack/include/btm_client_interface.h"
@@ -101,7 +101,6 @@ bluetooth::core::CoreInterface* GetInterfaceToProfiles() { return interfaceToPro
 bool stack_is_running() { return is_running; }
 
 // Internal functions
-extern const module_t gd_shim_module;
 extern const module_t interop_module;
 extern const module_t osi_module;
 extern const module_t stack_config_module;
@@ -113,7 +112,6 @@ struct module_lookup {
 };
 
 const struct module_lookup module_table[] = {
-        {GD_SHIM_MODULE, &gd_shim_module},
         {INTEROP_MODULE, &interop_module},
         {OSI_MODULE, &osi_module},
         {STACK_CONFIG_MODULE, &stack_config_module},
@@ -148,7 +146,7 @@ void stack_init(bluetooth::core::CoreInterface* interface) {
   btif_config_init(get_main_thread()->GetHandler());
   module_init(get_local_module(DEVICE_IOT_CONFIG_MODULE));
   module_init(get_local_module(OSI_MODULE));
-  module_start_up(get_local_module(GD_SHIM_MODULE));
+  shim::Stack::init();
   btif_init_bluetooth();
 
   module_init(get_local_module(INTEROP_MODULE));
@@ -260,7 +258,7 @@ void stack_cleanup() {
   module_clean_up(get_local_module(DEVICE_IOT_CONFIG_MODULE));
 
   log::info("Gd shim module disabled");
-  module_shut_down(get_local_module(GD_SHIM_MODULE));
+  shim::Stack::cleanup();
   btif_config_clean_up();
 
   module_clean_up(get_local_module(OSI_MODULE));

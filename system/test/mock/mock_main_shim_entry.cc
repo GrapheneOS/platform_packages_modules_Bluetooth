@@ -25,7 +25,6 @@
 #include "hci/le_scanning_manager_mock.h"
 #include "lpp/lpp_offload_interface_mock.h"
 #include "main/shim/entry.h"
-#include "main/shim/shim.h"
 #include "os/handler.h"
 
 namespace test {

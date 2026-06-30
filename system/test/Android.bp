@@ -35,6 +35,7 @@ filegroup {
         "mock/mock_main_shim_hci_layer.cc",
         "mock/mock_main_shim_le_advertising_manager.cc",
         "mock/mock_main_shim_le_scanning_manager.cc",
+        "mock/mock_main_shim_stack.cc",
     ],
 }
 
