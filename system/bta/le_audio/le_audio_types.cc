@@ -97,6 +97,7 @@ uint8_t CodecConfigSetting::GetBitsPerSample() const {
 std::ostream& operator<<(std::ostream& os, const QosConfigSetting& config) {
   os << "QosConfigSetting{";
   os << "targetLatency: " << (int)config.target_latency;
+  os << ", phy_bitmask: 0x" << std::hex << (int)config.phy_bitmask << std::dec;
   os << ", retransmissionNum: " << (int)config.retransmission_number;
   os << ", maxTransportLatency: " << (int)config.max_transport_latency;
   os << ", sduIntervalUs: " << (int)config.sduIntervalUs;

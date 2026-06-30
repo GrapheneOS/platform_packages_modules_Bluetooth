@@ -74,6 +74,22 @@ inline uint8_t GetTargetPhyFromPreferredPhy(uint8_t preferred_phy) {
   }
 }
 
+inline uint8_t GetPreferredSinglePhy(uint8_t phy_bitmask) {
+  if (phy_bitmask & bluetooth::hci::kIsoCigPhyHdt) {
+    return bluetooth::hci::kIsoCigPhyHdt;
+  }
+  if (phy_bitmask & bluetooth::hci::kIsoCigPhy2M) {
+    return bluetooth::hci::kIsoCigPhy2M;
+  }
+  if (phy_bitmask & bluetooth::hci::kIsoCigPhy1M) {
+    return bluetooth::hci::kIsoCigPhy1M;
+  }
+  if (phy_bitmask & bluetooth::hci::kIsoCigPhyC) {
+    return bluetooth::hci::kIsoCigPhyC;
+  }
+  return 0;
+}
+
 types::LeAudioContextType AudioContentToLeAudioContext(audio_content_type_t content_type,
                                                        audio_usage_t usage);
 types::AudioContexts GetAudioContextsFromSourceMetadata(

@@ -23,6 +23,7 @@
 #include <sstream>
 
 #include "aidl/android/hardware/bluetooth/audio/ConfigurationFlags.h"
+#include "aidl/android/hardware/bluetooth/audio/Phy.h"
 #include "bta/le_audio/gmap_server.h"
 #include "bta/le_audio/le_audio_types.h"
 #include "hardware/bt_le_audio.h"
@@ -34,6 +35,7 @@ namespace aidl {
 using ::aidl::android::hardware::bluetooth::audio::CodecInfo;
 using ::aidl::android::hardware::bluetooth::audio::ConfigurationFlags;
 using ::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProviderFactory;
+using ::aidl::android::hardware::bluetooth::audio::Phy;
 
 ::aidl::android::hardware::bluetooth::audio::CodecId GetAidlCodecIdFromStackFormat(
         const ::bluetooth::le_audio::types::LeAudioCodecId& codec_id) {
@@ -304,7 +306,7 @@ GetAidlLeAudioAseConfigurationFromStackFormat(
   ase_config.targetLatency =
           ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration::TargetLatency(
                   target_latency);
-  ase_config.targetPhy = static_cast<::aidl::android::hardware::bluetooth::audio::Phy>(target_phy);
+  ase_config.targetPhy = static_cast<Phy>(target_phy);
   ase_config.codecId = GetAidlCodecIdFromStackFormat(codec_config.id);
   ase_config.codecConfiguration = GetAidlCodecSpecificConfigurationFromStack(codec_config.params);
   ase_config.vendorCodecConfiguration = codec_config.vendor_params;
@@ -433,6 +435,34 @@ GetStackBroadcastConfigurationFromAidlFormat(
   return std::move(cfg);
 }
 
+uint8_t GetStackPhyBitmaskFromAidl(const std::vector<Phy>& phy_array) {
+  if (phy_array.empty()) {
+    return 0;
+  }
+
+  uint8_t phy_bitmask = 0;
+  for (const auto& phy_value : phy_array) {
+    switch (phy_value) {
+      case Phy::HDT:
+        phy_bitmask |= bluetooth::hci::kIsoCigPhyHdt;
+        break;
+      case Phy::ONE_M:
+        phy_bitmask |= bluetooth::hci::kIsoCigPhy1M;
+        break;
+      case Phy::TWO_M:
+        phy_bitmask |= bluetooth::hci::kIsoCigPhy2M;
+        break;
+      case Phy::CODED:
+        phy_bitmask |= bluetooth::hci::kIsoCigPhyC;
+        break;
+      default:
+        log::warn("Unknown PHY value from AIDL: {}", static_cast<int>(phy_value));
+        break;
+    }
+  }
+  return phy_bitmask;
+}
+
 static ::bluetooth::le_audio::types::QosConfigSetting GetStackQosConfigSettingFromAidl(
         const std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
                                     LeAudioAseQosConfiguration>& aidl_qos,
@@ -448,6 +478,7 @@ static ::bluetooth::le_audio::types::QosConfigSetting GetStackQosConfigSettingFr
       config.max_sdu_for_abr.assign(aidl_qos->maxSduForAbrCodec->begin(),
                                     aidl_qos->maxSduForAbrCodec->end());
     }
+    config.phy_bitmask = GetStackPhyBitmaskFromAidl(aidl_qos->phy);
   }
   config.target_latency = (uint8_t)target_latency;
 
@@ -840,8 +871,7 @@ std::optional<bluetooth::le_audio::ProviderInfo> GetStackProviderInfoFromAidl(
       aidl_req.aseConfiguration.targetLatency = static_cast<
               ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration::TargetLatency>(
               stack_req.target_latency);
-      aidl_req.aseConfiguration.targetPhy =
-              static_cast<::aidl::android::hardware::bluetooth::audio::Phy>(stack_req.target_Phy);
+      aidl_req.aseConfiguration.targetPhy = static_cast<Phy>(stack_req.target_Phy);
 
       // TODO(b/341936031): Add the codec enforcement mechanism in the stack
       // aidl_req.aseConfiguration.codecId =
@@ -864,8 +894,7 @@ std::optional<bluetooth::le_audio::ProviderInfo> GetStackProviderInfoFromAidl(
       aidl_req.aseConfiguration.targetLatency = static_cast<
               ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration::TargetLatency>(
               stack_req.target_latency);
-      aidl_req.aseConfiguration.targetPhy =
-              static_cast<::aidl::android::hardware::bluetooth::audio::Phy>(stack_req.target_Phy);
+      aidl_req.aseConfiguration.targetPhy = static_cast<Phy>(stack_req.target_Phy);
 
       // TODO(b/341936031): Add the codec enforcement mechanism in the stack
       // aidl_req.aseConfiguration.codecId =

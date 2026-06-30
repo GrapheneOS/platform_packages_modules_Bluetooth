@@ -506,6 +506,12 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
       }
 
       ase->qos_config.sdu_interval = ase_cfg.qos.sduIntervalUs;
+      if (com_android_bluetooth_flags_leaudio_use_aidl_qos_and_phy_parameters()) {
+        ase->qos_config.phy = GetPreferredSinglePhy(ase_cfg.qos.phy_bitmask);
+      } else {
+        // use the initial value of qos_config.phy
+        ase->qos_config.phy = 0;
+      }
       uint16_t sdu_size = ase_cfg.qos.maxSdu;
       if (active_sdu.has_value()) {
         uint16_t active_sdu_size = (ase->direction == types::kLeAudioDirectionSink)
@@ -529,9 +535,9 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
 
     log::debug(
             "device={}, activated ASE id={}, direction={}, max_sdu_size={}, "
-            "cis_id={}, target_latency={}",
+            "cis_id={}, target_latency={}, phy={}",
             address_, ase->id, direction_str, ase->qos_config.max_sdu_size, ase->cis_id,
-            ase_cfg.qos.target_latency);
+            ase_cfg.qos.target_latency, ase->qos_config.phy);
 
     /* Try to use the already active ASE */
     ase = GetNextActiveAseWithSameDirection(ase);
@@ -1217,11 +1223,26 @@ uint8_t LeAudioDevice::GetPreferredPhyBitmask(uint8_t preferred_phy) const {
   if (preferred_phy && (phy_bitmask & preferred_phy)) {
     phy_bitmask &= preferred_phy;
     log::debug("{},  using ASE preferred phy 0x{:02x}", address_, static_cast<int>(phy_bitmask));
-  } else {
-    log::warn(" {}, ASE preferred 0x{:02x} has nothing common with phy_bitfield  0x{:02x}",
-              address_, static_cast<int>(preferred_phy), static_cast<int>(phy_bitmask));
+  } else if (preferred_phy) {
+    log::warn("{}, ASE preferred 0x{:02x} has nothing common with phy_bitfield  0x{:02x}", address_,
+              static_cast<int>(preferred_phy), static_cast<int>(phy_bitmask));
   }
   return phy_bitmask;
+}
+
+uint8_t LeAudioDevice::GetPreferredSinglePhy(uint8_t preferred_phy) const {
+  // Although the PHY parameter in the QoS configuration can technically be defined
+  // as a bitmask, some remote devices have interoperability (IoT) issues when
+  // presented with multiple option bits. To avoid such compatibility issues, we
+  // resolve the bitmask down to a single most preferred PHY rate.
+  // Priority: HDT PHY -> 2M PHY -> 1M PHY -> Coded PHY.
+  uint8_t phy_bitmask = GetPreferredPhyBitmask(preferred_phy);
+  uint8_t resolved_phy = bluetooth::le_audio::utils::GetPreferredSinglePhy(phy_bitmask);
+
+  log::debug("{}, preferred_phy=0x{:02x}, matching_bitmask=0x{:02x}, resolved_phy=0x{:02x}",
+             address_, static_cast<int>(preferred_phy), static_cast<int>(phy_bitmask),
+             static_cast<int>(resolved_phy));
+  return resolved_phy;
 }
 
 void LeAudioDevice::DumpPacsDebugState(std::stringstream& stream,

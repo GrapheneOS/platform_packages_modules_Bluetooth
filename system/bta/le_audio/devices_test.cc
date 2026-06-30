@@ -308,6 +308,60 @@ TEST_F(LeAudioDevicesTest, test_get_phy_bitmask) {
   set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
 }
 
+TEST_F(LeAudioDevicesTest, test_get_preferred_single_phy_for_qos_config) {
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);
+  set_com_android_bluetooth_flags_leaudio_use_aidl_qos_and_phy_parameters(true);
+
+  RawAddress test_address_0 = GetTestAddress(0);
+  devices_->Add(test_address_0, DeviceConnectState::CONNECTING_BY_USER);
+  std::shared_ptr<LeAudioDevice> device = devices_->GetByAddress(test_address_0);
+  ASSERT_NE(nullptr, device);
+
+  bluetooth::hci::testing::mock_controller_ =
+          std::make_unique<NiceMock<bluetooth::hci::testing::MockController>>();
+
+  // Setup: Controller supports all PHYs (HDT, 2M, Coded)
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, IsLeHdtSupported())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle2mPhy())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBleCodedPhy())
+          .WillByDefault(Return(true));
+
+  // Setup: Peer supports HDT, 2M
+  ON_CALL(mock_btm_client_interface, BTM_IsPhyHDTSupported(test_address_0, BT_TRANSPORT_LE))
+          .WillByDefault(Return(true));
+  ON_CALL(mock_btm_client_interface, BTM_IsPhy2mSupported(test_address_0, BT_TRANSPORT_LE))
+          .WillByDefault(Return(true));
+
+  // Case 1: Preferred phy is HDT | 2M | 1M | Coded.
+  // Supported bitmask will include: HDT, 2M, 1M (controller supports Coded, but peer doesn't).
+  // Best choice among (HDT, 2M, 1M) is HDT.
+  uint8_t preferred_all = bluetooth::hci::kIsoCigPhyHdt | bluetooth::hci::kIsoCigPhy2M |
+                          bluetooth::hci::kIsoCigPhy1M | bluetooth::hci::kIsoCigPhyC;
+  EXPECT_EQ(device->GetPreferredSinglePhy(preferred_all), bluetooth::hci::kIsoCigPhyHdt);
+
+  // Case 2: Preferred phy does not include HDT (e.g. 2M | 1M).
+  // Best choice among (2M, 1M) is 2M.
+  uint8_t preferred_2m_1m = bluetooth::hci::kIsoCigPhy2M | bluetooth::hci::kIsoCigPhy1M;
+  EXPECT_EQ(device->GetPreferredSinglePhy(preferred_2m_1m), bluetooth::hci::kIsoCigPhy2M);
+
+  // Case 3: Preferred phy is only 1M.
+  // Best choice is 1M.
+  uint8_t preferred_1m = bluetooth::hci::kIsoCigPhy1M;
+  EXPECT_EQ(device->GetPreferredSinglePhy(preferred_1m), bluetooth::hci::kIsoCigPhy1M);
+
+  // Case 4: Preferred phy is only Coded.
+  // Coded is not supported by peer so GetPreferredPhyBitmask falls back to full supported (HDT | 2M
+  // | 1M). Best choice of full supported is HDT.
+  uint8_t preferred_coded = bluetooth::hci::kIsoCigPhyC;
+  EXPECT_EQ(device->GetPreferredSinglePhy(preferred_coded), bluetooth::hci::kIsoCigPhyHdt);
+
+  bluetooth::hci::testing::mock_controller_.reset();
+  set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
+  set_com_android_bluetooth_flags_leaudio_use_aidl_qos_and_phy_parameters(false);
+}
+
 TEST_F(LeAudioDevicesTest, test_ipu_capability_supported) {
   ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
           .WillByDefault(Return(true));
