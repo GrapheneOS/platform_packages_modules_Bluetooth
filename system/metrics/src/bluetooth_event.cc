@@ -551,6 +551,69 @@ static State MapPairingTypeToState(PairingAlgorithm algorithm, bool is_le) {
   }
 }
 
+static State MapBtmStatusToState(tBTM_STATUS status) {
+  switch (status) {
+    case tBTM_STATUS::BTM_SUCCESS:
+      return State::SUCCESS;
+    case tBTM_STATUS::BTM_CMD_STARTED:
+      return State::START;
+    case tBTM_STATUS::BTM_BUSY:
+      return State::BTM_STATUS_BUSY;
+    case tBTM_STATUS::BTM_NO_RESOURCES:
+      return State::BTM_STATUS_NO_RESOURCES;
+    case tBTM_STATUS::BTM_MODE_UNSUPPORTED:
+      return State::BTM_STATUS_MODE_UNSUPPORTED;
+    case tBTM_STATUS::BTM_ILLEGAL_VALUE:
+      return State::BTM_STATUS_ILLEGAL_VALUE;
+    case tBTM_STATUS::BTM_WRONG_MODE:
+      return State::BTM_STATUS_WRONG_MODE;
+    case tBTM_STATUS::BTM_UNKNOWN_ADDR:
+      return State::BTM_STATUS_UNKNOWN_ADDR;
+    case tBTM_STATUS::BTM_DEVICE_TIMEOUT:
+      return State::BTM_STATUS_DEVICE_TIMEOUT;
+    case tBTM_STATUS::BTM_BAD_VALUE_RET:
+      return State::BTM_STATUS_BAD_VALUE_RET;
+    case tBTM_STATUS::BTM_ERR_PROCESSING:
+      return State::BTM_STATUS_ERR_PROCESSING;
+    case tBTM_STATUS::BTM_NOT_AUTHORIZED:
+      return State::BTM_STATUS_NOT_AUTHORIZED;
+    case tBTM_STATUS::BTM_DEV_RESET:
+      return State::BTM_STATUS_DEV_RESET;
+    case tBTM_STATUS::BTM_CMD_STORED:
+      return State::BTM_STATUS_CMD_STORED;
+    case tBTM_STATUS::BTM_ILLEGAL_ACTION:
+      return State::BTM_STATUS_ILLEGAL_ACTION;
+    case tBTM_STATUS::BTM_DELAY_CHECK:
+      return State::BTM_STATUS_DELAY_CHECK;
+    case tBTM_STATUS::BTM_SCO_BAD_LENGTH:
+      return State::BTM_STATUS_SCO_BAD_LENGTH;
+    case tBTM_STATUS::BTM_SUCCESS_NO_SECURITY:
+      return State::BTM_STATUS_SUCCESS_NO_SECURITY;
+    case tBTM_STATUS::BTM_FAILED_ON_SECURITY:
+      return State::BTM_STATUS_FAILED_ON_SECURITY;
+    case tBTM_STATUS::BTM_REPEATED_ATTEMPTS:
+      return State::BTM_STATUS_REPEATED_ATTEMPTS;
+    case tBTM_STATUS::BTM_MODE4_LEVEL4_NOT_SUPPORTED:
+      return State::BTM_STATUS_MODE4_LEVEL4_NOT_SUPPORTED;
+    case tBTM_STATUS::BTM_DEV_RESTRICT_LISTED:
+      return State::BTM_STATUS_DEV_RESTRICT_LISTED;
+    case tBTM_STATUS::BTM_ERR_KEY_MISSING:
+      return State::BTM_STATUS_ERR_KEY_MISSING;
+    case tBTM_STATUS::BTM_NOT_AUTHENTICATED:
+      return State::BTM_STATUS_NOT_AUTHENTICATED;
+    case tBTM_STATUS::BTM_NOT_ENCRYPTED:
+      return State::BTM_STATUS_NOT_ENCRYPTED;
+    case tBTM_STATUS::BTM_INSUFFICIENT_ENCRYPT_KEY_SIZE:
+      return State::BTM_STATUS_INSUFFICIENT_ENCRYPT_KEY_SIZE;
+    case tBTM_STATUS::BTM_MAX_STATUS_VALUE:
+      return State::BTM_STATUS_MAX_STATUS_VALUE;
+    case tBTM_STATUS::BTM_UNDEFINED:
+      return State::BTM_STATUS_UNDEFINED;
+    default:
+      return State::STATE_UNKNOWN;
+  }
+}
+
 void LogIncomingAclStartEvent(const hci::Address& address) {
   LogBluetoothEvent(address, EventType::ACL_CONNECTION_RESPONDER, State::START);
 }
@@ -803,6 +866,10 @@ void LogBondRepairComplete(hci::Address address, bt_bond_state_t state, uint8_t 
     }
     LogBluetoothEvent(address, EventType::BOND_REPAIR_FAIL, mapped_state);
   }
+}
+
+void LogPairingBtmStatusEvent(hci::Address address, tBTM_STATUS status) {
+  LogBluetoothEvent(address, EventType::BONDING, MapBtmStatusToState(status));
 }
 
 }  // namespace bluetooth::metrics

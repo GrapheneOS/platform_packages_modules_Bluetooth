@@ -182,7 +182,6 @@ public class AvrcpCoverArtService {
     private boolean connect(BluetoothDevice device, BluetoothSocket socket) {
         v("Connect '" + device + "'");
         synchronized (mClientsLock) {
-
             // Only allow one client at all
             if (mClients.size() >= 1) return false;
 

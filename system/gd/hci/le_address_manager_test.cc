@@ -17,6 +17,7 @@
 #include "hci/le_address_manager.h"
 
 #include <bluetooth/types/bt_octets.h>
+#include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -40,6 +41,10 @@ using packet::RawBuilder;
 
 class TestController : public testing::MockController {
 public:
+  TestController() {
+    AddSupported(OpCode::LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST_WITH_PROXIMITY_THRESHOLD);
+  }
+
   bool IsSupported(OpCode op_code) const override { return supported_opcodes_.count(op_code) == 1; }
 
   void AddSupported(OpCode op_code) { supported_opcodes_.insert(op_code); }
@@ -383,6 +388,7 @@ public:
     sync_handler(handler_);
     hci_layer_->GetCommand(OpCode::LE_SET_RANDOM_ADDRESS);
     hci_layer_->IncomingEvent(LeSetRandomAddressCompleteBuilder::Create(0x01, ErrorCode::SUCCESS));
+    sync_handler(handler_);
   }
 
   void enqueue_command(std::unique_ptr<CommandBuilder> command_packet) {
@@ -636,6 +642,39 @@ TEST_F(LeAddressManagerWithSingleClientTest, PrepareToRotateAddress) {
   // After the command is complete, the client should be resumed.
   clients[0]->WaitForResume();
   ASSERT_FALSE(clients[0]->paused);
+}
+
+class LeAddressManagerWithSingleClientAndProximityTest
+    : public LeAddressManagerWithSingleClientTest {
+public:
+  void SetUp() override {
+    set_com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl(true);
+    LeAddressManagerWithSingleClientTest::SetUp();
+  }
+};
+
+TEST_F(LeAddressManagerWithSingleClientAndProximityTest,
+       add_device_to_accept_list_with_proximity_threshold) {
+  Address address = Address::FromString("01:02:03:04:05:06").value();
+  int8_t path_loss_threshold = 50;
+  int8_t rssi_threshold = -70;
+
+  le_address_manager_->AddDeviceToFilterAcceptList(FilterAcceptListAddressType::RANDOM, address,
+                                                   path_loss_threshold, rssi_threshold);
+  auto packet = hci_layer_->GetCommand(
+          OpCode::LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST_WITH_PROXIMITY_THRESHOLD);
+  auto packet_view = LeAddDeviceToFilterAcceptListWithProximityThresholdView::Create(
+          VendorCommandView::Create(packet));
+  ASSERT_TRUE(packet_view.IsValid());
+  ASSERT_EQ(FilterAcceptListAddressType::RANDOM, packet_view.GetAddressType());
+  ASSERT_EQ(address, packet_view.GetAddress());
+  ASSERT_EQ(path_loss_threshold, static_cast<int8_t>(packet_view.GetConnectionPathLossThreshold()));
+  ASSERT_EQ(rssi_threshold, static_cast<int8_t>(packet_view.GetConnectionRssiThreshold()));
+
+  hci_layer_->IncomingEvent(
+          LeAddDeviceToFilterAcceptListWithProximityThresholdCompleteBuilder::Create(
+                  0x01, ErrorCode::SUCCESS));
+  clients[0].get()->WaitForResume();
 }
 
 }  // namespace

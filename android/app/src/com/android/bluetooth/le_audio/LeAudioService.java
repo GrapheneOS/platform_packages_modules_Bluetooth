@@ -4136,7 +4136,6 @@ public class LeAudioService extends ConnectableProfile {
                                             || Objects.equals(device, mActiveAudioInDevice))
                                     && (getConnectedPeerDevices(groupId).size() > 1)
                                     && !disconnectDueToUnbond) {
-
                                 Log.d(TAG, "Adding to lost devices : " + device);
                                 descriptor.mLostLeadDeviceWhileStreaming = device;
                                 return;

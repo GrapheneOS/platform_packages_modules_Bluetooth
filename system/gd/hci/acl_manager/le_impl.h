@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -128,6 +129,11 @@ struct le_acl_connection {
 };
 
 struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
+  struct ProximityThresholds {
+    int8_t path_loss_threshold;
+    int8_t rssi_threshold;
+  };
+
   le_impl(HciInterface& hci_layer, Controller& controller, os::Handler* handler,
           RoundRobinScheduler& round_robin_scheduler, storage::StorageModule& storage_module,
           bool crash_on_unknown_handle,
@@ -162,44 +168,43 @@ struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
     SubeventCode code = event_packet.GetSubeventCode();
     switch (code) {
       case SubeventCode::CONNECTION_COMPLETE:
-      case SubeventCode::ENHANCED_CONNECTION_COMPLETE:
-        if (com_android_bluetooth_flags_resolve_collision_conn_discon()) {
-          uint16_t handle = kIllegalConnectionHandle;
-          if (code == SubeventCode::CONNECTION_COMPLETE) {
-            auto connection_complete = LeConnectionCompleteView::Create(event_packet);
-            log::assert_that(connection_complete.IsValid(),
-                             "assert failed: connection_complete.IsValid()");
-            handle = connection_complete.GetConnectionHandle();
-          } else {  // code == SubeventCode::ENHANCED_CONNECTION_COMPLETE
-            auto enhanced_conn_complete = LeEnhancedConnectionCompleteView::Create(event_packet);
-            log::assert_that(enhanced_conn_complete.IsValid(),
-                             "assert failed: enhanced_conn_complete.IsValid()");
-            handle = enhanced_conn_complete.GetConnectionHandle();
-          }
+      case SubeventCode::ENHANCED_CONNECTION_COMPLETE: {
+        uint16_t handle = kIllegalConnectionHandle;
+        if (code == SubeventCode::CONNECTION_COMPLETE) {
+          auto connection_complete = LeConnectionCompleteView::Create(event_packet);
+          log::assert_that(connection_complete.IsValid(),
+                           "assert failed: connection_complete.IsValid()");
+          handle = connection_complete.GetConnectionHandle();
+        } else {  // code == SubeventCode::ENHANCED_CONNECTION_COMPLETE
+          auto enhanced_conn_complete = LeEnhancedConnectionCompleteView::Create(event_packet);
+          log::assert_that(enhanced_conn_complete.IsValid(),
+                           "assert failed: enhanced_conn_complete.IsValid()");
+          handle = enhanced_conn_complete.GetConnectionHandle();
+        }
 
-          if (round_robin_scheduler_.IsRegistered(handle)) {
-            /**
-             * There is already an ACL connection with the same handle, so this either could be a
-             * dupe, or a disconnection is in progress. So, it is wise to wait for the disconnection
-             * to complete before proceeding.
-             */
-            log::warn(
-                    "Connection already exists with the same handle ({}), waiting for "
-                    "disconnection to complete before proceeding, event: {}",
-                    handle, SubeventCodeText(code));
+        if (round_robin_scheduler_.IsRegistered(handle)) {
+          /**
+           * There is already an ACL connection with the same handle, so this either could be a
+           * dupe, or a disconnection is in progress. So, it is wise to wait for the disconnection
+           * to complete before proceeding.
+           */
+          log::warn(
+                  "Connection already exists with the same handle ({}), waiting for "
+                  "disconnection to complete before proceeding, event: {}",
+                  handle, SubeventCodeText(code));
 
-            // Push to be handled later
-            if (pending_connection_complete_events_.find(handle) !=
-                pending_connection_complete_events_.end()) {
-              log::warn("Event already pending for handle: {}.", handle);
-            }
-            pending_connection_complete_events_.emplace(handle, std::move(event_packet));
-            return;  // our work here is done, the event will be processed later
+          // Push to be handled later
+          if (pending_connection_complete_events_.find(handle) !=
+              pending_connection_complete_events_.end()) {
+            log::warn("Event already pending for handle: {}.", handle);
           }
+          pending_connection_complete_events_.emplace(handle, std::move(event_packet));
+          return;  // our work here is done, the event will be processed later
         }
 
         on_le_connection_complete(event_packet);
         break;
+      }
       case SubeventCode::CONNECTION_UPDATE_COMPLETE:
         on_le_connection_update_complete(event_packet);
         break;
@@ -494,7 +499,8 @@ public:
       if (!accept_list.empty()) {
         AddressWithType empty(Address::kEmpty, AddressType::RANDOM_DEVICE_ADDRESS);
         handler_->Post(common::BindOnce(&le_impl::create_le_connection, common::Unretained(this),
-                                        empty, false, false, false));
+                                        empty, false, false, false, kPathLossThresholdNoFiltering,
+                                        kRssiThresholdNoFiltering));
       }
 
       if (le_client_handler_ == nullptr) {
@@ -624,7 +630,9 @@ public:
     if (background_connections_.count(remote_address) == 1) {
       log::info("re-add device to accept list");
       arm_on_resume_ = true;
-      add_device_to_accept_list(remote_address);
+      auto thresholds = background_connections_[remote_address];
+      add_device_to_accept_list(remote_address, thresholds.path_loss_threshold,
+                                thresholds.rssi_threshold);
     }
 
     bluetooth::metrics::LogMetricLeConnectionStatus(remote_address.GetAddress(),
@@ -641,19 +649,19 @@ public:
       if (background_connections_.contains(identity_addr)) {
         log::info("re-add device to accept list with identity address");
         arm_on_resume_ = true;
-        add_device_to_accept_list(identity_addr);
+        auto thresholds = background_connections_[identity_addr];
+        add_device_to_accept_list(identity_addr, thresholds.path_loss_threshold,
+                                  thresholds.rssi_threshold);
       }
     }
 
     // Check & process if there is any pending connection_complete event for this handle.
-    if (com_android_bluetooth_flags_resolve_collision_conn_discon()) {
-      auto it = pending_connection_complete_events_.find(handle);
-      if (it != pending_connection_complete_events_.end()) {
-        LeMetaEventView event_view = std::move(it->second);
-        pending_connection_complete_events_.erase(it);
-        handler_->Post(common::BindOnce(&le_impl::on_le_connection_complete,
-                                        common::Unretained(this), std::move(event_view)));
-      }
+    auto it = pending_connection_complete_events_.find(handle);
+    if (it != pending_connection_complete_events_.end()) {
+      LeMetaEventView event_view = std::move(it->second);
+      pending_connection_complete_events_.erase(it);
+      handler_->Post(common::BindOnce(&le_impl::on_le_connection_complete, common::Unretained(this),
+                                      std::move(event_view)));
     }
   }
 
@@ -829,7 +837,30 @@ public:
     direct_connect_remove(address_with_type);
 
     if (background_connections_.contains(address_with_type)) {
-      disarm_connectability();
+      if (com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl()) {
+        auto thresholds = background_connections_[address_with_type];
+        auto it = accept_list.find(address_with_type);
+        if (it == accept_list.end() ||
+            it->second.path_loss_threshold != thresholds.path_loss_threshold ||
+            it->second.rssi_threshold != thresholds.rssi_threshold) {
+          log::info(
+                  "Direct connect cancelled, restoring background thresholds for {}: pl={}, "
+                  "rssi={}",
+                  address_with_type, thresholds.path_loss_threshold, thresholds.rssi_threshold);
+          // Note: add_device_to_accept_list will asynchronously trigger disarm/re-arm
+          //       via LeAddressManager to avoid double-cancel races.
+          add_device_to_accept_list(address_with_type, thresholds.path_loss_threshold,
+                                    thresholds.rssi_threshold);
+        } else {
+          log::info(
+                  "Direct connect cancelled, thresholds didn't change for {}. Disarming to update "
+                  "scan parameters.",
+                  address_with_type);
+          disarm_connectability();
+        }
+      } else {
+        disarm_connectability();
+      }
     } else {
       // no more connection attempt
       remove_device_from_accept_list(address_with_type);
@@ -842,7 +873,9 @@ public:
     relaxed_direct_connections_.erase(address_with_type);
   }
 
-  void add_device_to_accept_list(AddressWithType address_with_type) {
+  void add_device_to_accept_list(AddressWithType address_with_type,
+                                 int8_t path_loss_threshold = kPathLossThresholdNoFiltering,
+                                 int8_t rssi_threshold = kRssiThresholdNoFiltering) {
     metrics::LogMetricLeDeviceInAcceptList(address_with_type.GetAddress(), true /* is_add */);
 
     if (address_with_type.GetAddress().IsEmpty()) {
@@ -855,16 +888,49 @@ public:
       return;
     }
 
-    if (accept_list.find(address_with_type) != accept_list.end()) {
-      log::warn("Device already exists in acceptlist and cannot be added: {}", address_with_type);
-      return;
-    }
+    if (!com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl()) {
+      if (accept_list.find(address_with_type) != accept_list.end()) {
+        log::warn("Device already exists in acceptlist and cannot be added: {}", address_with_type);
+        return;
+      }
 
-    log::debug("Adding device to accept list {}", address_with_type);
-    accept_list.insert(address_with_type);
-    register_with_address_manager();
-    le_address_manager_->AddDeviceToFilterAcceptList(
-            address_with_type.ToFilterAcceptListAddressType(), address_with_type.GetAddress());
+      log::debug("Adding device to accept list {}", address_with_type);
+      accept_list[address_with_type] = {path_loss_threshold, rssi_threshold};
+      register_with_address_manager();
+      le_address_manager_->AddDeviceToFilterAcceptList(
+              address_with_type.ToFilterAcceptListAddressType(), address_with_type.GetAddress(),
+              kPathLossThresholdNoFiltering, kRssiThresholdNoFiltering);
+    } else {
+      bool already_in_accept_list = accept_list.find(address_with_type) != accept_list.end();
+
+      if (!already_in_accept_list) {
+        log::debug("Adding device to accept list {}", address_with_type);
+        accept_list[address_with_type] = {path_loss_threshold, rssi_threshold};
+        register_with_address_manager();
+        le_address_manager_->AddDeviceToFilterAcceptList(
+                address_with_type.ToFilterAcceptListAddressType(), address_with_type.GetAddress(),
+                path_loss_threshold, rssi_threshold);
+      } else {
+        ProximityThresholds old_thresholds = accept_list[address_with_type];
+
+        if (old_thresholds.path_loss_threshold != path_loss_threshold ||
+            old_thresholds.rssi_threshold != rssi_threshold) {
+          log::info(
+                  "Thresholds changed for {}, updating accept list: old(pl={}, rssi={}), "
+                  "new(pl={}, "
+                  "rssi={})",
+                  address_with_type, old_thresholds.path_loss_threshold,
+                  old_thresholds.rssi_threshold, path_loss_threshold, rssi_threshold);
+          accept_list[address_with_type] = {path_loss_threshold, rssi_threshold};
+          le_address_manager_->RemoveDeviceFromFilterAcceptList(
+                  address_with_type.ToFilterAcceptListAddressType(),
+                  address_with_type.GetAddress());
+          le_address_manager_->AddDeviceToFilterAcceptList(
+                  address_with_type.ToFilterAcceptListAddressType(), address_with_type.GetAddress(),
+                  path_loss_threshold, rssi_threshold);
+        }
+      }
+    }
   }
 
   bool is_device_in_accept_list(AddressWithType address_with_type) {
@@ -959,7 +1025,10 @@ public:
     }
     AddressWithType empty(Address::kEmpty, AddressType::RANDOM_DEVICE_ADDRESS);
     set_connectability_state(ConnectabilityState::ARMING);
-    connecting_le_ = accept_list;
+    connecting_le_.clear();
+    for (const auto& [address, _] : accept_list) {
+      connecting_le_.insert(address);
+    }
 
     uint16_t le_scan_interval =
             android::sysprop::bluetooth::Core::getLeConnectionScanIntervalSlow().value_or(
@@ -1118,16 +1187,16 @@ public:
     }
 
     // If found ASCS/BASS UUID in database cache, it is a lea device and reconnection scenario
-    for (auto it = accept_list.begin(); it != accept_list.end(); ++it) {
+    for (const auto& [address, _] : accept_list) {
       std::optional<std::vector<Uuid>> uuids =
-              storage_module_.GetDeviceByLegacyKey(it->GetAddress()).GetServiceUuidsLe();
+              storage_module_.GetDeviceByLegacyKey(address.GetAddress()).GetServiceUuidsLe();
       if (!uuids.has_value() || std::find_if(uuids->begin(), uuids->end(), [](const Uuid& uuid) {
                                   return (uuid == UUID_ASCS) || (uuid == UUID_BASS);
                                 }) == uuids->end()) {
-        log::verbose("{} does not support LE audio", it->GetAddress());
+        log::verbose("{} does not support LE audio", address.GetAddress());
         return false;
       } else {
-        log::verbose("{} support LE audio", it->GetAddress());
+        log::verbose("{} support LE audio", address.GetAddress());
       }
     }
     return true;
@@ -1202,7 +1271,9 @@ public:
   }
 
   void create_le_connection(AddressWithType address_with_type, bool add_to_accept_list,
-                            bool is_direct, bool prefer_relax_mode) {
+                            bool is_direct, bool prefer_relax_mode,
+                            int8_t path_loss_threshold = kPathLossThresholdNoFiltering,
+                            int8_t rssi_threshold = kRssiThresholdNoFiltering) {
     if (le_client_callbacks_ == nullptr) {
       log::error("No callbacks to call");
       return;
@@ -1228,12 +1299,21 @@ public:
     bool already_in_accept_list = accept_list.find(address_with_type) != accept_list.end();
     // TODO: Configure default LE connection parameters?
     if (add_to_accept_list) {
-      if (!already_in_accept_list) {
-        add_device_to_accept_list(address_with_type);
-      }
-
       bool in_accept_list_due_to_direct_connect =
               direct_connections_.find(address_with_type) != direct_connections_.end();
+
+      if (!already_in_accept_list ||
+          com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl()) {
+        int8_t target_path_loss = path_loss_threshold;
+        int8_t target_rssi = rssi_threshold;
+        if (com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl() &&
+            in_accept_list_due_to_direct_connect) {
+          target_path_loss = kPathLossThresholdNoFiltering;
+          target_rssi = kRssiThresholdNoFiltering;
+        }
+        add_device_to_accept_list(address_with_type, target_path_loss, target_rssi);
+      }
+
       if (already_in_accept_list && (in_accept_list_due_to_direct_connect || !is_direct) &&
           is_using_system_suspend_scan_params_ == system_suspend_) {
         log::info("Device {} already in accept list. Stop here.", address_with_type);
@@ -1358,8 +1438,11 @@ public:
     return true;
   }
 
-  void add_device_to_background_connection_list(AddressWithType address_with_type) {
-    background_connections_.insert(address_with_type);
+  void add_device_to_background_connection_list(
+          AddressWithType address_with_type,
+          int8_t path_loss_threshold = kPathLossThresholdNoFiltering,
+          int8_t rssi_threshold = kRssiThresholdNoFiltering) {
+    background_connections_[address_with_type] = {path_loss_threshold, rssi_threshold};
   }
 
   void remove_device_from_background_connection_list(AddressWithType address_with_type) {
@@ -1453,12 +1536,6 @@ public:
   }
 
   void set_system_suspend_state(bool suspended, std::promise<void> promise) {
-    if (!com_android_bluetooth_flags_resolve_collision_conn_discon()) {
-      system_suspend_ = suspended;
-      promise.set_value();
-      return;
-    }
-
     if (system_suspend_ != suspended) {
       system_suspend_ = suspended;
       refresh_connection_parameters();
@@ -1481,10 +1558,11 @@ public:
   bool arm_on_disarm_{};
   std::unordered_set<AddressWithType> direct_connections_{};
   std::unordered_set<AddressWithType> relaxed_direct_connections_{};
-  // Set of devices that will not be removed from accept list after direct connect timeout
-  std::unordered_set<AddressWithType> background_connections_;
-  /* This is content of controller "Filter Accept List"*/
-  std::unordered_set<AddressWithType> accept_list;
+  // Map of devices that will not be removed from accept list after direct connect timeout
+  // to their proximity thresholds
+  std::unordered_map<AddressWithType, ProximityThresholds> background_connections_;
+  // Map of devices in accept list and their proximity thresholds
+  std::unordered_map<AddressWithType, ProximityThresholds> accept_list;
   AddressWithType connection_peer_address_with_type_;  // Direct peer address UNSUPPORTED
   bool address_manager_registered = false;
   bool ready_to_unregister = false;

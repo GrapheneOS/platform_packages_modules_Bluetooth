@@ -242,7 +242,6 @@ public class BluetoothMapConvoListingElement
      * amount of data to be transferred over BT. */
     public void encode(XmlSerializer xmlConvoElement)
             throws IllegalArgumentException, IllegalStateException, IOException {
-
         // construct the XML tag for a single conversation in the convolisting
         xmlConvoElement.startTag(null, XML_TAG_CONVERSATION);
         xmlConvoElement.attribute(null, XML_ATT_ID, mId.toHexString());

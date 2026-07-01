@@ -276,7 +276,7 @@ static void notify_start_failed(tBTA_AV_SCB* p_scb) {
   /* if start failed, clear role */
   p_scb->role &= ~BTA_AV_ROLE_START_INT;
 
-  (*bta_av_cb.p_cback)(BTA_AV_START_EVT, &bta_av_data);
+  (*bta_av_cb.p_cback)(tBTA_AV_EVT::START, &bta_av_data);
 }
 
 /*******************************************************************************
@@ -489,9 +489,8 @@ void bta_av_sink_data_cback(uint8_t handle, BT_HDR* p_pkt, uint32_t /*time_stamp
     osi_free(p_pkt);
     return;
   }
-  p_pkt->event = BTA_AV_SINK_MEDIA_DATA_EVT;
   p_scb->seps[p_scb->sep_idx].p_app_sink_data_cback(p_scb->PeerAddress(),
-                                                    BTA_AV_SINK_MEDIA_DATA_EVT,
+                                                    tBTA_AV_EVT::SINK_MEDIA_DATA,
                                                     reinterpret_cast<tBTA_AV_MEDIA*>(p_pkt));
   /* Free the buffer: a copy of the packet has been delivered */
   osi_free(p_pkt);
@@ -666,7 +665,7 @@ void bta_av_role_res(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                                 .suspending = false,
                         },
         };
-        (*bta_av_cb.p_cback)(BTA_AV_START_EVT, &bta_av_data);
+        (*bta_av_cb.p_cback)(tBTA_AV_EVT::START, &bta_av_data);
       } else {
         bta_av_start_ok(p_scb, p_data);
       }
@@ -697,7 +696,7 @@ void bta_av_role_res(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
         } else if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SNK) {
           bta_av_data.open.sep = AVDT_TSEP_SRC;
         }
-        (*bta_av_cb.p_cback)(BTA_AV_OPEN_EVT, &bta_av_data);
+        (*bta_av_cb.p_cback)(tBTA_AV_EVT::OPEN, &bta_av_data);
       } else {
         /* Continue av open process */
         p_scb->q_info.open.switch_res = BTA_AV_RS_DONE;
@@ -1075,7 +1074,7 @@ void bta_av_security_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
  * 1. Matches the provided AVDTP handle to a local Stream Endpoint (SEP) and
  *    synchronizes the internal SCB indices.
  * 2. If the configuration is successful and the local role is a Sink, it notifies
- *    the upper-layer Sink callback (via BTA_AV_SINK_MEDIA_CFG_EVT) with the
+ *    the upper-layer Sink callback (via tBTA_AV_EVT::SINK_MEDIA_CFG) with the
  *    negotiated codec parameters.
  * 3. Dispatches the actual AVDT_ConfigRsp to the stack to inform the peer of
  *    success or failure (with appropriate error codes and categories).
@@ -1089,7 +1088,7 @@ void bta_av_security_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
  *      subsequent stream-open phase.
  *
  * Application Notifications:
- * - Sends BTA_AV_SINK_MEDIA_CFG_EVT to the Sink application if the local device
+ * - Sends tBTA_AV_EVT::SINK_MEDIA_CFG to the Sink application if the local device
  *   successfully accepts a configuration as a Sink.
  *
  * @param p_scb  Pointer to the Stream Control Block.
@@ -1115,7 +1114,7 @@ void bta_av_setconfig_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     av_sink_codec_info.avk_config.bd_addr = p_scb->PeerAddress();
     av_sink_codec_info.avk_config.codec_info = p_scb->cfg.codec_info;
     p_scb->seps[p_scb->sep_idx].p_app_sink_data_cback(
-            p_scb->PeerAddress(), BTA_AV_SINK_MEDIA_CFG_EVT, &av_sink_codec_info);
+            p_scb->PeerAddress(), tBTA_AV_EVT::SINK_MEDIA_CFG, &av_sink_codec_info);
   }
 
   AVDT_ConfigRsp(p_scb->avdt_handle, p_scb->avdt_label, p_data->ci_setconfig.err_code,
@@ -1260,7 +1259,7 @@ void bta_av_str_opened(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
 
     tBTA_AV bta_av_data;
     bta_av_data.open = open;
-    (*bta_av_cb.p_cback)(BTA_AV_OPEN_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::OPEN, &bta_av_data);
     if (open.starting) {
       bta_av_ssm_execute(p_scb, BTA_AV_AP_START_EVT, NULL);
     }
@@ -1295,7 +1294,7 @@ void bta_av_security_ind(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                             .len = p_data->str_msg.msg.security_ind.len,
                     },
     };
-    (*bta_av_cb.p_cback)(BTA_AV_PROTECT_REQ_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::PROTECT_REQ, &bta_av_data);
   } else {
     /* app doesn't support security indication; respond with failure */
     AVDT_SecurityRsp(p_scb->avdt_handle, p_scb->avdt_label, AVDT_ERR_NSC, NULL, 0);
@@ -1323,7 +1322,7 @@ void bta_av_security_cfm(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                             .err_code = p_data->str_msg.msg.hdr.err_code,
                     },
     };
-    (*bta_av_cb.p_cback)(BTA_AV_PROTECT_RSP_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::PROTECT_RSP, &bta_av_data);
   }
 }
 
@@ -1703,7 +1702,7 @@ void bta_av_open_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
             bta_av_data.open.bd_addr, bta_av_data.open.chnl, bta_av_data.open.hndl,
             bta_av_data.open.status, bta_av_data.open.starting, bta_av_data.open.edr);
 
-    (*bta_av_cb.p_cback)(BTA_AV_OPEN_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::OPEN, &bta_av_data);
   } else {
     AVDT_DisconnectReq(p_scb->PeerAddress(), &bta_av_proc_stream_evt);
   }
@@ -1775,7 +1774,7 @@ void bta_av_getcap_results(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                       },
       };
       p_scb->seps[p_scb->sep_idx].p_app_sink_data_cback(
-              p_scb->PeerAddress(), BTA_AV_SINK_MEDIA_CFG_EVT, &av_sink_codec_info);
+              p_scb->PeerAddress(), tBTA_AV_EVT::SINK_MEDIA_CFG, &av_sink_codec_info);
     }
 
     /* ensure stack does not initiate AVDT configuration after timeout */
@@ -1824,7 +1823,7 @@ void bta_av_setconfig_rej(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                   },
   };
 
-  (*bta_av_cb.p_cback)(BTA_AV_REJECT_EVT, &bta_av_data);
+  (*bta_av_cb.p_cback)(tBTA_AV_EVT::REJECT, &bta_av_data);
 }
 
 /*******************************************************************************
@@ -2010,7 +2009,7 @@ void bta_av_str_stopped(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       suspend_rsp.initiator = true;
       tBTA_AV bta_av_data;
       bta_av_data.suspend = suspend_rsp;
-      (*bta_av_cb.p_cback)(BTA_AV_SUSPEND_EVT, &bta_av_data);
+      (*bta_av_cb.p_cback)(tBTA_AV_EVT::SUSPEND, &bta_av_data);
     }
   } else {
     suspend_rsp.status = BTA_AV_SUCCESS;
@@ -2023,7 +2022,7 @@ void bta_av_str_stopped(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     if (p_scb->state != BTA_AV_RCFG_SST || (p_data && p_data->api_stop.reconfig_stop)) {
       tBTA_AV bta_av_data;
       bta_av_data.suspend = suspend_rsp;
-      (*bta_av_cb.p_cback)(BTA_AV_STOP_EVT, &bta_av_data);
+      (*bta_av_cb.p_cback)(tBTA_AV_EVT::STOP, &bta_av_data);
     }
   }
 }
@@ -2317,7 +2316,7 @@ void bta_av_start_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                               .suspending = false,
                       },
       };
-      (*bta_av_cb.p_cback)(BTA_AV_START_EVT, &bta_av_data);
+      (*bta_av_cb.p_cback)(tBTA_AV_EVT::START, &bta_av_data);
       return;
     }
   }
@@ -2420,7 +2419,7 @@ void bta_av_start_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                             .suspending = suspend,
                     },
     };
-    (*bta_av_cb.p_cback)(BTA_AV_START_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::START, &bta_av_data);
 
     if (suspend) {
       p_scb->role |= BTA_AV_ROLE_SUSPEND;
@@ -2501,7 +2500,7 @@ void bta_av_str_closed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       data.open.sep = AVDT_TSEP_SRC;
     }
 
-    event = BTA_AV_OPEN_EVT;
+    event = tBTA_AV_EVT::OPEN;
     p_scb->open_status = BTA_AV_SUCCESS;
 
     bta_sys_conn_close(BTA_ID_AV, p_scb->app_id, p_scb->PeerAddress());
@@ -2517,7 +2516,7 @@ void bta_av_str_closed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       p_scb->p_cos->close(p_scb->hndl, p_scb->PeerAddress());
       data.close.chnl = p_scb->chnl;
       data.close.hndl = p_scb->hndl;
-      event = BTA_AV_CLOSE_EVT;
+      event = tBTA_AV_EVT::CLOSE;
 
       bta_sys_conn_close(BTA_ID_AV, p_scb->app_id, p_scb->PeerAddress());
       bta_av_cleanup(p_scb, p_data);
@@ -2612,7 +2611,7 @@ void bta_av_suspend_cfm(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     suspend_rsp.initiator = p_data->str_msg.initiator;
     tBTA_AV bta_av_data;
     bta_av_data.suspend = suspend_rsp;
-    (*bta_av_cb.p_cback)(BTA_AV_SUSPEND_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::SUSPEND, &bta_av_data);
   }
 }
 
@@ -2672,7 +2671,7 @@ void bta_av_rcfg_str_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                             .restart_output = true,
                     },
     };
-    (*bta_av_cb.p_cback)(BTA_AV_RECONFIG_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::RECONFIG, &bta_av_data);
   }
 }
 
@@ -2701,7 +2700,7 @@ void bta_av_rcfg_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                             .restart_output = true,
                     },
     };
-    (*bta_av_cb.p_cback)(BTA_AV_RECONFIG_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::RECONFIG, &bta_av_data);
     /* go to closing state */
     bta_av_ssm_execute(p_scb, BTA_AV_API_CLOSE_EVT, NULL);
   } else {
@@ -2767,7 +2766,7 @@ void bta_av_rcfg_discntd(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /*p_data*/) {
                             .restart_output = true,
                     },
     };
-    (*bta_av_cb.p_cback)(BTA_AV_RECONFIG_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::RECONFIG, &bta_av_data);
     /* report close event & go to init state */
     bta_av_ssm_execute(p_scb, BTA_AV_STR_DISC_FAIL_EVT, NULL);
   } else {
@@ -2805,7 +2804,7 @@ void bta_av_suspend_cont(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                               .restart_output = true,
                       },
       };
-      (*bta_av_cb.p_cback)(BTA_AV_RECONFIG_EVT, &bta_av_data);
+      (*bta_av_cb.p_cback)(tBTA_AV_EVT::RECONFIG, &bta_av_data);
       log::error("BTA_AV_STR_DISC_FAIL_EVT: peer_addr={}", p_scb->PeerAddress());
       bta_av_ssm_execute(p_scb, BTA_AV_STR_DISC_FAIL_EVT, NULL);
     } else {
@@ -2960,7 +2959,7 @@ void bta_av_open_rc(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       };
       p_scb->wait &= ~BTA_AV_WAIT_ROLE_SW_BITS;
       bta_av_cb.rs_idx = 0;
-      (*bta_av_cb.p_cback)(BTA_AV_START_EVT, &bta_av_data);
+      (*bta_av_cb.p_cback)(tBTA_AV_EVT::START, &bta_av_data);
     } else {
       log::info("Role switch completed about to start streaming");
       bta_av_cb.rs_idx = 0;
@@ -3085,7 +3084,7 @@ static void offload_vendor_callback(tBTM_VSC_CMPL* param) {
         } else {
           log::info("No pending start command due to AVDTP suspend immediately");
         }
-        (*bta_av_cb.p_cback)(BTA_AV_OFFLOAD_START_RSP_EVT, &value);
+        (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &value);
         break;
       default:
         break;
@@ -3094,7 +3093,7 @@ static void offload_vendor_callback(tBTM_VSC_CMPL* param) {
     log::debug("Offload failed for subopcode= {}", sub_opcode);
     if (param->opcode != VS_HCI_A2DP_OFFLOAD_STOP && param->opcode != VS_HCI_A2DP_OFFLOAD_STOP_V2) {
       bta_av_cb.offload_start_pending_hndl = BTA_AV_INVALID_HANDLE;
-      (*bta_av_cb.p_cback)(BTA_AV_OFFLOAD_START_RSP_EVT, &value);
+      (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &value);
     }
   }
 }
@@ -3234,7 +3233,7 @@ void bta_av_offload_req(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /*p_data*/) {
   if (!p_scb->started) {
     log::warn("stream not started, start offload failed.");
     bta_av_data.status = BTA_AV_FAIL_STREAM;
-    (*bta_av_cb.p_cback)(BTA_AV_OFFLOAD_START_RSP_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &bta_av_data);
     return;
   }
 
@@ -3281,7 +3280,7 @@ void bta_av_offload_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   bta_av_cb.offload_start_pending_hndl = BTA_AV_INVALID_HANDLE;
   tBTA_AV bta_av_data;
   bta_av_data.status = status;
-  (*bta_av_cb.p_cback)(BTA_AV_OFFLOAD_START_RSP_EVT, &bta_av_data);
+  (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &bta_av_data);
 }
 
 static void bta_av_offload_codec_builder(tBTA_AV_SCB* p_scb, tBT_A2DP_OFFLOAD* p_a2dp_offload) {

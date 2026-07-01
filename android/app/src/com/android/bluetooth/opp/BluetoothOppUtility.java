@@ -801,7 +801,6 @@ public class BluetoothOppUtility {
                 BluetoothMethodProxy.getInstance()
                         .contentResolverQuery(
                                 resolver, contentUri, FULL_PROJECTION, null, null, null)) {
-
             if (cursor != null && cursor.moveToFirst()) {
                 oldStatus = cursor.getInt(cursor.getColumnIndexOrThrow(BluetoothShare.STATUS));
 

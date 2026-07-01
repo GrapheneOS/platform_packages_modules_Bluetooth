@@ -2707,7 +2707,6 @@ public class BluetoothMapContent {
      * @return the BluetoothMapConvoListing
      */
     BluetoothMapConvoListing convoListing(BluetoothMapAppParams ap, boolean sizeOnly) {
-
         Log.d(TAG, "convoListing: messageType = " + ap.getFilterMessageType());
         BluetoothMapConvoListing convoList = new BluetoothMapConvoListing();
 

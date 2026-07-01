@@ -48,7 +48,6 @@ struct dump_hd_event dump_hd_event;
 struct dump_hf_client_event dump_hf_client_event;
 struct dump_hf_event dump_hf_event;
 struct dump_property_type dump_property_type;
-struct dump_rc_event dump_rc_event;
 struct dump_rc_notification_event_id dump_rc_notification_event_id;
 struct dump_rc_pdu dump_rc_pdu;
 struct dump_thread_evt dump_thread_evt;
@@ -75,7 +74,6 @@ std::string dump_hd_event::return_value = "";
 std::string dump_hf_client_event::return_value = "";
 std::string dump_hf_event::return_value = "";
 std::string dump_property_type::return_value = "";
-std::string dump_rc_event::return_value = "";
 std::string dump_rc_notification_event_id::return_value = "";
 std::string dump_rc_pdu::return_value = "";
 std::string dump_thread_evt::return_value = "";
@@ -132,10 +130,6 @@ std::string dump_hf_event(uint16_t event) {
 std::string dump_property_type(bt_property_type_t type) {
   inc_func_call_count(__func__);
   return test::mock::btif_util::dump_property_type(type);
-}
-std::string dump_rc_event(uint8_t event) {
-  inc_func_call_count(__func__);
-  return test::mock::btif_util::dump_rc_event(event);
 }
 std::string dump_rc_notification_event_id(uint8_t event_id) {
   inc_func_call_count(__func__);

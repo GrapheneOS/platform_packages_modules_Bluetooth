@@ -976,7 +976,6 @@ public final class BluetoothSocket implements Closeable {
     }
 
     /*package*/ int write(byte[] b, int offset, int length) throws IOException {
-
         // TODO: Since bindings can exist between the SDU size and the
         //      protocol, we might need to throw an exception instead of just
         //      splitting the write into multiple smaller writes.

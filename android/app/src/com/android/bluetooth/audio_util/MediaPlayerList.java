@@ -575,7 +575,6 @@ public class MediaPlayerList {
 
         ArrayList<ListItem> playerList = new ArrayList<ListItem>();
         for (MediaBrowserWrapper browser : mMediaBrowserWrappers.values()) {
-
             String displayName = Util.getDisplayName(mContext, browser.getPackageName());
             int id = mMediaPlayerIds.get(browser.getPackageName());
 
@@ -1022,7 +1021,6 @@ public class MediaPlayerList {
                             return;
                         }
                         for (ResolveInfo info : getValidBrowsablePlayersPackages()) {
-
                             // Check if added package is browsable
                             if (!info.serviceInfo.packageName.equals(packageName)) {
                                 continue;

@@ -692,7 +692,6 @@ public class BondStateMachineTest {
             int broadcastOldState,
             int broadcastNewState,
             boolean shouldDelayMessageExist) {
-
         // Setup old state before start test.
         mDeviceProperties.mBondState = oldState;
 

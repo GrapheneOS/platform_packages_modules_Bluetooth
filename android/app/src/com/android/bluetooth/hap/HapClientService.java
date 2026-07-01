@@ -742,7 +742,6 @@ public class HapClientService extends ConnectableProfile {
             case PRESET_INFO_REASON_PRESET_INFO_UPDATE,
                     PRESET_INFO_REASON_PRESET_AVAILABILITY_CHANGED,
                     PRESET_INFO_REASON_PRESET_INFO_REQUEST_RESPONSE -> {
-
                 // Remove updated presets from the list and add the new one while keeping order
                 List<BluetoothHapPresetInfo> unchangedPresets = getFilteredPresets(device, presets);
                 List<BluetoothHapPresetInfo> finalPresets =

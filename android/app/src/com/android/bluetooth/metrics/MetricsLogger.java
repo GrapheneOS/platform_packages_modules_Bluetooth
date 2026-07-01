@@ -602,7 +602,6 @@ public class MetricsLogger {
         // collect the word breakdown in an arraylist
         ArrayList<String> wordBreakdownList = new ArrayList<String>();
         for (int start = 0; start < words.length; start++) {
-
             StringBuilder deviceNameCombination = new StringBuilder();
             for (int end = start; end < words.length; end++) {
                 deviceNameCombination.append(words[end]);

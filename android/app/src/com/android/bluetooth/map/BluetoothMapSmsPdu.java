@@ -196,7 +196,6 @@ public class BluetoothMapSmsPdu {
                             + 2; // Add to offset the BEARER_DATA parameter id and length bytes
             pdu.skip(offset);
             try {
-
                 while (pdu.available() > 0) {
                     int currentId = pdu.read();
                     int currentLen = pdu.read();

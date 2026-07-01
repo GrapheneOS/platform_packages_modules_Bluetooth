@@ -249,7 +249,6 @@ public class BluetoothOppObexServerSession extends ServerRequestHandler
             mPartialWakeLock.acquire();
             mServerBlocking = true;
             try {
-
                 while (mServerBlocking) {
                     wait(1000);
                     if (mCallback != null && !mTimeoutMsgSent) {
@@ -302,7 +301,6 @@ public class BluetoothOppObexServerSession extends ServerRequestHandler
             }
 
             if (mFileInfo.mFileName != null && mFileInfo.mInsertUri != null) {
-
                 ContentValues updateValues = new ContentValues();
                 contentUri = Uri.parse(BluetoothShare.CONTENT_URI + "/" + mInfo.mId);
                 updateValues.put(BluetoothShare._DATA, mFileInfo.mFileName);
@@ -430,7 +428,6 @@ public class BluetoothOppObexServerSession extends ServerRequestHandler
             long currentTime;
             try {
                 while ((!mInterrupted) && (position != fileInfo.mLength)) {
-
                     timestamp = SystemClock.elapsedRealtime();
 
                     readLength = is.read(b);

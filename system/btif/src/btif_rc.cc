@@ -637,33 +637,32 @@ static void handle_rc_vendorunique_rsp(tBTA_AV_REMOTE_RSP* p_remote_rsp) {
  **
  ***************************************************************************/
 void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
-  log::verbose("event: {}", dump_rc_event(event));
+  log::verbose("event: {}", event);
   switch (event) {
-    case BTA_AV_RC_OPEN_EVT: {
+    case tBTA_AV_EVT::RC_OPEN: {
       log::verbose("Peer_features: 0x{:x} Cover Art PSM: 0x{:x}", p_data->rc_open.peer_features,
                    p_data->rc_open.cover_art_psm);
       handle_rc_connect(&(p_data->rc_open));
     } break;
 
-    case BTA_AV_RC_BROWSE_OPEN_EVT: {
+    case tBTA_AV_EVT::RC_BROWSE_OPEN: {
       /* tell the UL that we have connection to browse channel and that
        * browse commands can be directed accordingly. */
       handle_rc_browse_connect(&p_data->rc_browse_open);
     } break;
 
-    case BTA_AV_RC_CLOSE_EVT: {
+    case tBTA_AV_EVT::RC_CLOSE: {
       handle_rc_disconnect(&(p_data->rc_close));
     } break;
 
-    case BTA_AV_RC_BROWSE_CLOSE_EVT: {
-      log::verbose("BTA_AV_RC_BROWSE_CLOSE_EVT");
+    case tBTA_AV_EVT::RC_BROWSE_CLOSE: {
     } break;
 
-    case BTA_AV_REMOTE_CMD_EVT: {
+    case tBTA_AV_EVT::REMOTE_CMD: {
       log::error("AVRCP TG role not up, drop passthrough commands");
     } break;
 
-    case BTA_AV_REMOTE_RSP_EVT: {
+    case tBTA_AV_EVT::REMOTE_RSP: {
       log::verbose("RSP: rc_id: 0x{:x} key_state: {}", p_data->remote_rsp.rc_id,
                    p_data->remote_rsp.key_state);
 
@@ -674,7 +673,7 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
       }
     } break;
 
-    case BTA_AV_RC_FEAT_EVT: {
+    case tBTA_AV_EVT::RC_FEAT: {
       log::verbose("Peer_features: {:x}", p_data->rc_feat.peer_features);
       btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(p_data->rc_feat.rc_handle);
       if (p_dev == nullptr) {
@@ -700,7 +699,7 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
       }
     } break;
 
-    case BTA_AV_RC_PSM_EVT: {
+    case tBTA_AV_EVT::RC_PSM: {
       log::verbose("Peer cover art PSM: {:x}", p_data->rc_cover_art_psm.cover_art_psm);
       btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(p_data->rc_cover_art_psm.rc_handle);
       if (p_dev == nullptr) {
@@ -715,10 +714,10 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
       }
     } break;
 
-    case BTA_AV_META_MSG_EVT: {
+    case tBTA_AV_EVT::META_MSG: {
       if (bt_rc_ctrl_callbacks != nullptr) {
         /* This is case of Sink + CT + TG(for abs vol)) */
-        log::verbose("BTA_AV_META_MSG_EVT code:{} label:{} opcode {} ctype {}",
+        log::verbose("tBTA_AV_EVT::META_MSG code:{} label:{} opcode {} ctype {}",
                      p_data->meta_msg.code, p_data->meta_msg.label,
                      p_data->meta_msg.p_msg->hdr.opcode, p_data->meta_msg.p_msg->hdr.ctype);
         log::verbose("company_id:0x{:x} len:{} handle:{}", p_data->meta_msg.company_id,

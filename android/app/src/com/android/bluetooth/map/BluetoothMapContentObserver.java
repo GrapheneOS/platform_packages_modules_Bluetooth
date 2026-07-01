@@ -1172,7 +1172,6 @@ public class BluetoothMapContentObserver {
 
     @VisibleForTesting
     void sendEvent(Event evt) {
-
         if (!mTransmitEvents) {
             Log.v(TAG, "mTransmitEvents == false - don't send event.");
             return;
@@ -2202,7 +2201,6 @@ public class BluetoothMapContentObserver {
                  *  - only send delete event if message is not sent with transparency
                  */
                 if (!msg.transparent) {
-
                     // "old_folder" used only for MessageShift event
                     Event evt =
                             new Event(

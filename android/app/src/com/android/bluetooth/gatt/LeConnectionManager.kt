@@ -287,19 +287,16 @@ class LeConnectionManager(
             }
         }
         if (Flags.supportMultipleReadRssi()) {
-            // TODO(b/449681465): Remove synchronized when the flag is removed.
-            synchronized(clientsPendingRssi) {
-                if (clientsPendingRssi.isEmpty()) {
-                    pendingRssiDevice = device
-                    nativeInterface.readRemoteRssi(app.appId, device)
-                }
-                // The controller is reading the RSSI of another device.
-                if (pendingRssiDevice != device) {
-                    Log.d(TAG, "Ignore RSSI request because it's busy.")
-                    return false
-                } else {
-                    clientsPendingRssi.add(app.appId)
-                }
+            if (clientsPendingRssi.isEmpty()) {
+                pendingRssiDevice = device
+                nativeInterface.readRemoteRssi(app.appId, device)
+            }
+            // The controller is reading the RSSI of another device.
+            if (pendingRssiDevice != device) {
+                Log.d(TAG, "Ignore RSSI request because it's busy.")
+                return false
+            } else {
+                clientsPendingRssi.add(app.appId)
             }
         } else {
             nativeInterface.readRemoteRssi(app.appId, device)
@@ -314,23 +311,20 @@ class LeConnectionManager(
             "onReadRemoteRssi(): appId=$appId, device=$device, rssi=$rssi, ${Status(status)}",
         )
         if (Flags.supportMultipleReadRssi()) {
-            // TODO(b/449681465): Remove synchronized when the flag is removed.
-            synchronized(clientsPendingRssi) {
-                if (pendingRssiDevice != device) {
-                    Log.w(TAG, "Getting unexpected RSSI callback. requested=$pendingRssiDevice")
-                }
-                pendingRssiDevice = null
-                if (!clientsPendingRssi.contains(appId)) return
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    Log.d(TAG, "onReadRemoteRssi(): Putting timestamp and rssi into cache")
-                    rssiCache[device.address] = RssiCacheEntry(timeProvider.elapsedRealtime(), rssi)
-                }
-                for (client in clientsPendingRssi) {
-                    val callback = getLeConnectionCallbackByAppId(client) ?: continue
-                    callbackToApp { callback.onReadRemoteRssi(device, rssi, status) }
-                }
-                clientsPendingRssi.clear()
+            if (pendingRssiDevice != device) {
+                Log.w(TAG, "Getting unexpected RSSI callback. requested=$pendingRssiDevice")
             }
+            pendingRssiDevice = null
+            if (!clientsPendingRssi.contains(appId)) return
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                Log.d(TAG, "onReadRemoteRssi(): Putting timestamp and rssi into cache")
+                rssiCache[device.address] = RssiCacheEntry(timeProvider.elapsedRealtime(), rssi)
+            }
+            for (client in clientsPendingRssi) {
+                val callback = getLeConnectionCallbackByAppId(client) ?: continue
+                callbackToApp { callback.onReadRemoteRssi(device, rssi, status) }
+            }
+            clientsPendingRssi.clear()
         } else {
             val callback = getLeConnectionCallbackByAppId(appId) ?: return
             if (status == BluetoothGatt.GATT_SUCCESS) {

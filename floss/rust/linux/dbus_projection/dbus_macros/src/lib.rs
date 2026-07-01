@@ -1346,7 +1346,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
                 remote: Option<BusName<'static>>,
                 disconnect_watcher: Option<Arc<Mutex<DisconnectWatcher>>>)
                 -> Result<Option<T>, Box<dyn Error>> {
-
                 // It's Ok if the key doesn't exist. That just means we have an empty option (i.e.
                 // None).
                 let prop_value = match data.get(OPTION_KEY) {

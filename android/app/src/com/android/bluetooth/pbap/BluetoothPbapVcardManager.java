@@ -841,7 +841,6 @@ public class BluetoothPbapVcardManager {
                 VCardComposer.PhotoOptions highResPhotoOptions = null;
                 if (mShouldAttemptHighResPhoto
                         && highResPhotoTrialsCount < HIGH_RES_PHOTO_CONTACTS_TRIAL_LIMIT) {
-
                     int starredColumn = contactIdStarredCursor.getColumnIndex(Phone.STARRED);
                     long starred = contactIdStarredCursor.getLong(starredColumn);
 
@@ -965,7 +964,6 @@ public class BluetoothPbapVcardManager {
                 VCardComposer.PhotoOptions highResPhotoOptions = null;
                 if (mShouldAttemptHighResPhoto
                         && highResPhotoTrialsCount < HIGH_RES_PHOTO_CONTACTS_TRIAL_LIMIT) {
-
                     int starredColumn = contactIdStarredCursor.getColumnIndex(Phone.STARRED);
                     long starred = contactIdStarredCursor.getLong(starredColumn);
 

@@ -450,7 +450,6 @@ public class AdapterSuspend {
     }
 
     private void disconnectAllAcls() {
-
         Set<RemoteDevices.AclLinkSpec> connectedDevices =
                 mAdapterService.getRemoteDevices().getConnectedDevices();
         if (!connectedDevices.isEmpty()) {
@@ -461,7 +460,6 @@ public class AdapterSuspend {
     }
 
     private void manageHidHostConnection(boolean suspending) {
-
         if (suspending) {
             Log.i(TAG, "Configure allow wake by HID " + mAllowWakeByHid);
             int suspendState = mAllowWakeByHid ? SHALLOW_SLEEP : DEEP_SLEEP;

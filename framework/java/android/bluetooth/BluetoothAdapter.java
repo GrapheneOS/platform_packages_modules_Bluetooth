@@ -4003,7 +4003,6 @@ public final class BluetoothAdapter {
             conditional = true)
     public @NonNull BluetoothServerSocket listenUsingSocketSettings(
             @NonNull BluetoothSocketSettings settings) throws IOException {
-
         BluetoothServerSocket socket;
         int type = settings.getSocketType();
         if (type == BluetoothSocket.TYPE_RFCOMM) {

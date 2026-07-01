@@ -19,7 +19,6 @@ package com.android.bluetooth.le_scan
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
 import android.os.UserHandle
-import android.platform.test.annotations.RequiresFlagsDisabled
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.filters.SmallTest
@@ -149,21 +148,12 @@ class ScanClientTest {
     }
 
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_TREAT_EMPTY_FILTERS_AS_UNFILTERED)
-    fun isFiltered_allEmptyFiltersIsFiltered() {
-        val client = createScanClient()
-        assertThat(client.isFiltered).isTrue()
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TREAT_EMPTY_FILTERS_AS_UNFILTERED)
     fun isFiltered_allEmptyFiltersIsUnfiltered() {
         val client = createScanClient()
         assertThat(client.isFiltered).isFalse()
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TREAT_EMPTY_FILTERS_AS_UNFILTERED)
     fun isFiltered_anyFieldSetFiltersIsFiltered() {
         val client =
             createScanClient(

@@ -1402,7 +1402,6 @@ protected:
                     continue;
                   }  // if (ase.direction ==
                      // bluetooth::le_audio::types::kLeAudioDirectionSource) {
-
                   auto iter = std::find_if(
                           stream_conf->stream_params.sink.stream_config.stream_map.begin(),
                           stream_conf->stream_params.sink.stream_config.stream_map.end(),

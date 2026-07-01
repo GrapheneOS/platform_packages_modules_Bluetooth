@@ -28,6 +28,7 @@
 #include <memory>
 
 #include "gd/hci/acl_manager/acl_manager_le_mock.h"
+#include "gd/hci/le_address_manager.h"
 #include "osi/include/alarm.h"
 #include "osi/test/alarm_mock.h"
 #include "test/mock/mock_main_shim_entry.h"
@@ -115,9 +116,11 @@ class BleConnectionManager : public testing::Test {
 /** Verify that app can add a device to acceptlist, it is returned as interested
  * app, and then can remove the device later. */
 TEST_F(BleConnectionManager, test_background_connection_add_remove) {
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
 
@@ -127,7 +130,10 @@ TEST_F(BleConnectionManager, test_background_connection_add_remove) {
   EXPECT_EQ(apps.size(), 1UL);
   EXPECT_EQ(apps.count(CLIENT1), 1UL);
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(_, _, _)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(_, _, _, bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(0);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
 
   EXPECT_TRUE(background_connect_remove(CLIENT1, address1));
@@ -141,7 +147,10 @@ TEST_F(BleConnectionManager, test_background_connection_add_remove) {
  * device being added to whtie list only once, also, that device is removed only
  * after last client removes it. */
 TEST_F(BleConnectionManager, test_background_connection_multiple_clients) {
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
@@ -154,7 +163,10 @@ TEST_F(BleConnectionManager, test_background_connection_multiple_clients) {
 
   Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(_, _, _)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(_, _, _, bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(0);
 
   // removing from nonexisting client, should fail
   EXPECT_FALSE(background_connect_remove(CLIENT10, address1));
@@ -177,7 +189,11 @@ TEST_F(BleConnectionManager, test_direct_connection_client) {
   // Direct connect attempt: use faster scan parameters, add to acceptlist,
   // start 30 timeout
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _)).Times(1);
@@ -205,7 +221,11 @@ TEST_F(BleConnectionManager, test_direct_connection_client) {
 /** Verify direct connection timeout does remove device from acceptlist, and
  * lower the connection scan parameters */
 TEST_F(BleConnectionManager, test_direct_connect_timeout) {
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   alarm_callback_t alarm_callback = nullptr;
   void* alarm_data = nullptr;
@@ -231,7 +251,11 @@ TEST_F(BleConnectionManager, test_direct_connect_timeout) {
 
 /** Verify that we properly handle successfull direct connection */
 TEST_F(BleConnectionManager, test_direct_connection_success) {
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _)).Times(1);
 
@@ -259,17 +283,27 @@ TEST_F(BleConnectionManager, test_app_unregister) {
    * - unregistration of Client1 should trigger address1 removal from acceptlist
    * - unregistration of Client2 should trigger address2 removal
    */
-
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
   Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address2_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address2_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
   EXPECT_TRUE(background_connect_add(CLIENT1, address2));
   Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address2_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address2_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_TRUE(direct_connect_add(CLIENT2, address2, /* prefer_relax_mode */ false));
   Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 
@@ -284,7 +318,11 @@ TEST_F(BleConnectionManager, test_app_unregister) {
 
 /** Verify adding device to both direct connection and background connection. */
 TEST_F(BleConnectionManager, test_direct_and_background_connect) {
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _)).Times(1);
@@ -309,7 +347,11 @@ TEST_F(BleConnectionManager, test_direct_and_background_connect) {
 TEST_F(BleConnectionManager, test_direct_and_background_connect__direct_timeouts) {
   call_connection_complete_in_callback = true;
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   alarm_callback_t alarm_callback = nullptr;
@@ -330,7 +372,10 @@ TEST_F(BleConnectionManager, test_direct_and_background_connect__direct_timeouts
   /* it's a timeout - background connect should stay, we should NOT cancel it or have to
    * send it again to lower layers */
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(0);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelDirectConnect(address1_hci)).Times(1);
 
@@ -352,7 +397,10 @@ TEST_F(BleConnectionManager, test_target_announement_connect) {
 
 TEST_F(BleConnectionManager, test_add_targeted_announement_when_allow_list_used) {
   /* Accept adding to allow list */
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
 
   /* This shall be called when registering announcements */
@@ -365,7 +413,10 @@ TEST_F(BleConnectionManager, test_add_targeted_announement_when_allow_list_used)
 
 TEST_F(BleConnectionManager, test_add_background_connect_when_targeted_announcement_are_enabled) {
   /* Accept adding to allow list */
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(0);
 
   /* This shall be called when registering announcements */
@@ -378,7 +429,10 @@ TEST_F(BleConnectionManager, test_add_background_connect_when_targeted_announcem
 }
 
 TEST_F(BleConnectionManager, test_re_add_background_connect_to_allow_list) {
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(0);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
@@ -392,7 +446,10 @@ TEST_F(BleConnectionManager, test_re_add_background_connect_to_allow_list) {
    */
 
   /* Accept adding to allow list */
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
 
   EXPECT_TRUE(background_connect_remove(CLIENT2, address1));
@@ -408,7 +465,10 @@ TEST_F(BleConnectionManager, test_re_add_to_allow_list_after_timeout_with_multip
   alarm_callback_t alarm_callback = nullptr;
   void* alarm_data = nullptr;
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
@@ -441,7 +501,11 @@ TEST_F(BleConnectionManager, test_direct_connection_add_remove_from_multiple_cli
   alarm_callback_t alarm_callback2 = nullptr;
   void* alarm_data2 = nullptr;
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
@@ -462,7 +526,11 @@ TEST_F(BleConnectionManager, test_direct_connection_add_remove_from_multiple_cli
 
   // Expect NO CreateLeConnection call as one is already pending to same address
   // This is same expectation without the flag as it was merging the 2nd req with first one
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(0);
 
   // Client 2 connects to same address
   // Should NOT call CreateLeConnection again
@@ -505,7 +573,11 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
   alarm_callback_t alarm_callback2 = nullptr;
   void* alarm_data2 = nullptr;
 
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
 
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
@@ -526,7 +598,11 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
 
   // Expect NO CreateLeConnection call as one is already pending to same address
   // This is same expectation without the flag as it was merging the 2nd req with first one
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, true, false)).Times(0);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(0);
 
   // Client 2 connects to same address
   // Should NOT call CreateLeConnection again
@@ -570,7 +646,10 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
 
 TEST_F(BleConnectionManager, test_re_add_bg_connect_after_local_disconnect) {
   // 1. Add background connection
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
   Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
@@ -580,9 +659,13 @@ TEST_F(BleConnectionManager, test_re_add_bg_connect_after_local_disconnect) {
 
   // 3. Re-add background connection (reconnect)
   // It should call CreateLeConnection again because it was removed from accept list
-  EXPECT_CALL(*hci_test::mock_acl_manager_, CreateLeConnection(address1_hci, false, false))
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
   EXPECT_TRUE(background_connect_add(CLIENT1, address1));
   Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
 }
+
 }  // namespace connection_manager

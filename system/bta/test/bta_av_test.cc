@@ -56,7 +56,7 @@ TEST_F(BtaAvTest, bta_av_rc_opened) {
           .p_cback =
                   [](tBTA_AV_EVT event, tBTA_AV* p_data) {
                     const tBTA_AV_RC_OPEN* rc_open = &p_data->rc_open;
-                    ASSERT_EQ(BTA_AV_RC_OPEN_EVT, event);
+                    ASSERT_EQ(tBTA_AV_EVT::RC_OPEN, event);
                     ASSERT_EQ(kRawAddress, rc_open->peer_addr);
                   },
   };

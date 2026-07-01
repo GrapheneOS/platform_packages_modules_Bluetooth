@@ -31,6 +31,8 @@ namespace bluetooth {
 namespace hci {
 
 constexpr std::chrono::milliseconds kUnregisterSyncTimeoutInMs = std::chrono::milliseconds(10);
+constexpr int8_t kPathLossThresholdNoFiltering = 0x7F;
+constexpr int8_t kRssiThresholdNoFiltering = 0x7F;
 
 class LeAddressManagerCallback {
 public:
@@ -87,7 +89,9 @@ public:
   uint8_t GetFilterAcceptListSize();
   uint8_t GetResolvingListSize();
   void AddDeviceToFilterAcceptList(FilterAcceptListAddressType accept_list_address_type,
-                                   Address address);
+                                   Address address,
+                                   int8_t path_loss_threshold = kPathLossThresholdNoFiltering,
+                                   int8_t rssi_threshold = kRssiThresholdNoFiltering);
   void AddDeviceToResolvingList(PeerAddressType peer_identity_address_type,
                                 Address peer_identity_address,
                                 const std::array<uint8_t, 16>& peer_irk,
@@ -184,6 +188,7 @@ private:
   uint8_t resolving_list_size_;
   std::queue<Command> cached_commands_;
   bool supports_ble_privacy_{false};
+  bool proximity_thresholds_supported_{false};
 
   // Only used for logging error in address rotation time.
   std::optional<std::chrono::time_point<std::chrono::system_clock>>

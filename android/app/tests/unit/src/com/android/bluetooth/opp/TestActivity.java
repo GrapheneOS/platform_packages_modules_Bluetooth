@@ -632,7 +632,6 @@ class TestTcpSessionNotifier {
     }
 
     public ServerSession acceptAndOpen(ServerRequestHandler handler) throws IOException {
-
         return acceptAndOpen(handler, null);
     }
 }

@@ -25,9 +25,6 @@
 #include <functional>
 
 // Original included files, if any
-#include <cstdint>
-#include <functional>
-
 #include "include/hardware/bluetooth.h"
 #include "stack/include/bt_dev_class.h"
 
@@ -172,16 +169,6 @@ struct dump_property_type {
   std::string operator()(bt_property_type_t type) { return body(type); }
 };
 extern struct dump_property_type dump_property_type;
-
-// Name: dump_rc_event
-// Params: uint8_t event
-// Return: std::string
-struct dump_rc_event {
-  static std::string return_value;
-  std::function<std::string(uint8_t event)> body{[](uint8_t /* event */) { return return_value; }};
-  std::string operator()(uint8_t event) { return body(event); }
-};
-extern struct dump_rc_event dump_rc_event;
 
 // Name: dump_rc_notification_event_id
 // Params: uint8_t event_id

@@ -2652,7 +2652,6 @@ class HeadsetStateMachine extends StateMachine {
         log("processAtBind: " + atString);
 
         for (String id : atString.split(",")) {
-
             int indId;
 
             try {
@@ -2828,7 +2827,6 @@ class HeadsetStateMachine extends StateMachine {
                 || mCurrentState == mAudioConnecting
                 || mCurrentState == mAudioDisconnecting
                 || mCurrentState == mAudioOn) {
-
             if (mHasSwbLc3Enabled) {
                 return BluetoothHeadset.CODEC_TYPE_LC3_SWB;
             } else if (mHasWbsEnabled) {

@@ -803,8 +803,7 @@ public class BassClientService extends ConnectableProfile {
 
         if (Flags.leaudioAuracastEntrypointsFeature()) {
             mAuracastDiscoveryManager =
-                    new AuracastDiscoveryManager(
-                            adapterService, this, getStorage(), null, null);
+                    new AuracastDiscoveryManager(adapterService, this, getStorage(), null, null);
             mAuracastDiscoveryManager.start();
         }
 
@@ -5561,7 +5560,6 @@ public class BassClientService extends ConnectableProfile {
             int arg,
             BluetoothLeBroadcastMetadata metadata,
             ModifyCallReason modifyCallReason) {
-
         sEventLogger.logi(
                 TAG,
                 "Modify Broadcast Source: "
@@ -5704,7 +5702,6 @@ public class BassClientService extends ConnectableProfile {
             } else if ((!isLocalBroadcast(receiveState)
                     && receiveState.getPaSyncState()
                             != BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_SYNCINFO_REQUEST)) {
-
                 // If sink synchronization not advancing
                 if (!broadcastSyncIsAdvancing) {
                     Log.d(TAG, "handlePausedBroadcasts: unsynced");

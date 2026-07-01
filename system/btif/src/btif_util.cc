@@ -316,23 +316,6 @@ std::string dump_rc_opcode(uint8_t opcode) {
   RETURN_UNKNOWN_TYPE_STRING(rc_opcode, opcode);
 }
 
-std::string dump_rc_event(uint8_t event) {
-  switch (event) {
-    CASE_RETURN_STRING(BTA_AV_RC_OPEN_EVT);
-    CASE_RETURN_STRING(BTA_AV_RC_CLOSE_EVT);
-    CASE_RETURN_STRING(BTA_AV_RC_BROWSE_OPEN_EVT);
-    CASE_RETURN_STRING(BTA_AV_RC_BROWSE_CLOSE_EVT);
-    CASE_RETURN_STRING(BTA_AV_REMOTE_CMD_EVT);
-    CASE_RETURN_STRING(BTA_AV_REMOTE_RSP_EVT);
-    CASE_RETURN_STRING(BTA_AV_VENDOR_CMD_EVT);
-    CASE_RETURN_STRING(BTA_AV_VENDOR_RSP_EVT);
-    CASE_RETURN_STRING(BTA_AV_META_MSG_EVT);
-    CASE_RETURN_STRING(BTA_AV_RC_FEAT_EVT);
-    CASE_RETURN_STRING(BTA_AV_RC_PSM_EVT);
-  }
-  RETURN_UNKNOWN_TYPE_STRING(rc_event, event);
-}
-
 std::string dump_rc_notification_event_id(uint8_t event_id) {
   switch (event_id) {
     CASE_RETURN_STRING(AVRC_EVT_INVALID);

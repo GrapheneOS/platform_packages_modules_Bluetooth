@@ -69,6 +69,10 @@ LeAddressManager::LeAddressManager(
       public_address_(public_address),
       accept_list_size_(accept_list_size),
       resolving_list_size_(resolving_list_size),
+      proximity_thresholds_supported_(
+              com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl() &&
+              controller->IsSupported(
+                      OpCode::LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST_WITH_PROXIMITY_THRESHOLD)),
       controller_(controller) {}
 
 LeAddressManager::~LeAddressManager() {
@@ -620,9 +624,18 @@ void LeAddressManager::handle_next_command() {
 }
 
 void LeAddressManager::AddDeviceToFilterAcceptList(
-        FilterAcceptListAddressType accept_list_address_type, bluetooth::hci::Address address) {
-  auto packet_builder =
-          hci::LeAddDeviceToFilterAcceptListBuilder::Create(accept_list_address_type, address);
+        FilterAcceptListAddressType accept_list_address_type, bluetooth::hci::Address address,
+        int8_t path_loss_threshold, int8_t rssi_threshold) {
+  std::unique_ptr<hci::CommandBuilder> packet_builder;
+  if (proximity_thresholds_supported_ && (path_loss_threshold != kPathLossThresholdNoFiltering ||
+                                          rssi_threshold != kRssiThresholdNoFiltering)) {
+    packet_builder = hci::LeAddDeviceToFilterAcceptListWithProximityThresholdBuilder::Create(
+            accept_list_address_type, address, static_cast<uint8_t>(path_loss_threshold),
+            static_cast<uint8_t>(rssi_threshold));
+  } else {
+    packet_builder =
+            hci::LeAddDeviceToFilterAcceptListBuilder::Create(accept_list_address_type, address);
+  }
   Command command = {CommandType::ADD_DEVICE_TO_ACCEPT_LIST, HCICommand{std::move(packet_builder)}};
   handler_->BindOnceOn(this, &LeAddressManager::push_command, std::move(command))();
 }
@@ -803,6 +816,10 @@ void LeAddressManager::OnCommandComplete(bluetooth::hci::CommandCompleteView vie
 
     case OpCode::LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST:
       on_command_complete<LeAddDeviceToFilterAcceptListCompleteView>(view);
+      break;
+
+    case OpCode::LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST_WITH_PROXIMITY_THRESHOLD:
+      on_command_complete<LeAddDeviceToFilterAcceptListWithProximityThresholdCompleteView>(view);
       break;
 
     case OpCode::LE_REMOVE_DEVICE_FROM_FILTER_ACCEPT_LIST:

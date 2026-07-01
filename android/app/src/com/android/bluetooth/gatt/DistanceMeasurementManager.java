@@ -54,7 +54,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -65,8 +64,6 @@ import java.util.function.Function;
 public class DistanceMeasurementManager {
     private static final String TAG =
             GattUtil.TAG_PREFIX + DistanceMeasurementManager.class.getSimpleName();
-
-    private static final long RUN_SYNC_WAIT_TIME_MS = 2000L;
 
     private static final int RSSI_LOW_FREQUENCY_INTERVAL_MS = 3000;
     private static final int RSSI_MEDIUM_FREQUENCY_INTERVAL_MS = 1000;
@@ -195,47 +192,23 @@ public class DistanceMeasurementManager {
             }
             mHandler.removeCallbacks(mAudioStreamingFalseRunnable);
         }
-        if (Flags.gattThread()) {
-            enforceThread();
-
-            Log.d(TAG, "cleanup()");
-            mIsTurnedOff = true;
-            mHandler.removeCallbacksAndMessages(null);
-            mDistanceMeasurementBinder.cleanup();
-            mNativeInterface.cleanup();
-            for (String addressForCs : mCsTrackers.keySet()) {
-                onDistanceMeasurementStopped(
-                        addressForCs,
-                        BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
-                        DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING);
-            }
-            for (String addressForRssi : mRssiTrackers.keySet()) {
-                onDistanceMeasurementStopped(
-                        addressForRssi,
-                        BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
-                        DISTANCE_MEASUREMENT_METHOD_RSSI);
-            }
-        } else {
-            forceRunSyncOnDistanceMeasurementThread(
-                    () -> {
-                        mIsTurnedOff = true;
-                        mHandler.removeCallbacksAndMessages(null);
-                        mDistanceMeasurementBinder.cleanup();
-                        mNativeInterface.cleanup();
-                        Log.d(TAG, "stop all sessions as BT is off");
-                        for (String addressForCs : mCsTrackers.keySet()) {
-                            onDistanceMeasurementStopped(
-                                    addressForCs,
-                                    BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
-                                    DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING);
-                        }
-                        for (String addressForRssi : mRssiTrackers.keySet()) {
-                            onDistanceMeasurementStopped(
-                                    addressForRssi,
-                                    BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
-                                    DISTANCE_MEASUREMENT_METHOD_RSSI);
-                        }
-                    });
+        enforceThread();
+        Log.d(TAG, "cleanup()");
+        mIsTurnedOff = true;
+        mHandler.removeCallbacksAndMessages(null);
+        mDistanceMeasurementBinder.cleanup();
+        mNativeInterface.cleanup();
+        for (String addressForCs : mCsTrackers.keySet()) {
+            onDistanceMeasurementStopped(
+                    addressForCs,
+                    BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
+                    DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING);
+        }
+        for (String addressForRssi : mRssiTrackers.keySet()) {
+            onDistanceMeasurementStopped(
+                    addressForRssi,
+                    BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
+                    DISTANCE_MEASUREMENT_METHOD_RSSI);
         }
     }
 
@@ -778,25 +751,6 @@ public class DistanceMeasurementManager {
             throw new RuntimeException("Unexpected checked exception", e);
         }
         return defaultValue;
-    }
-
-    private void forceRunSyncOnDistanceMeasurementThread(Runnable r) {
-        if (Util.isInstrumentationTestMode()) {
-            r.run();
-            return;
-        }
-
-        final CompletableFuture<Void> future = new CompletableFuture<>();
-        mHandler.postAtFrontOfQueue(
-                () -> {
-                    r.run();
-                    future.complete(null);
-                });
-        try {
-            future.get(RUN_SYNC_WAIT_TIME_MS, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException | TimeoutException | ExecutionException e) {
-            Log.w(TAG, "Unable to complete sync task: " + e);
-        }
     }
 
     private void enforceThread() {

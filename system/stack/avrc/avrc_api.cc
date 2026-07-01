@@ -355,13 +355,13 @@ static void avrc_prep_end_frag(uint8_t handle) {
    * "End Fragment Response" Errata:
    * https://www.bluetooth.org/errata/errata_view.cfm?errata_id=4383
    */
-  p_orig_data = ((uint8_t*)(p_fcb->p_fmsg + 1) + p_fcb->p_fmsg->offset);
+  p_orig_data = avrc_get_data_ptr(p_fcb->p_fmsg);
   rsp_type = ((*p_orig_data) & AVRC_CTYPE_MASK);
 
   p_pkt_new = p_fcb->p_fmsg;
   p_pkt_new->len -= (AVRC_MAX_CTRL_DATA_LEN - AVRC_VENDOR_HDR_SIZE - AVRC_MIN_META_HDR_SIZE);
   p_pkt_new->offset += (AVRC_MAX_CTRL_DATA_LEN - AVRC_VENDOR_HDR_SIZE - AVRC_MIN_META_HDR_SIZE);
-  p_data = (uint8_t*)(p_pkt_new + 1) + p_pkt_new->offset;
+  p_data = avrc_get_data_ptr(p_pkt_new);
   *p_data++ = rsp_type;
   *p_data++ = (AVRC_SUB_PANEL << AVRC_SUBTYPE_SHIFT);
   *p_data++ = AVRC_OP_VENDOR;
@@ -401,8 +401,8 @@ static AvctResult avrc_send_continue_frag(uint8_t handle, uint8_t label) {
     p_pkt->offset = AVCT_MSG_OFFSET;
     p_pkt->layer_specific = p_pkt_old->layer_specific;
     p_pkt->event = p_pkt_old->event;
-    p_old = (uint8_t*)(p_pkt_old + 1) + p_pkt_old->offset;
-    p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+    p_old = avrc_get_data_ptr(p_pkt_old);
+    p_data = avrc_get_data_ptr(p_pkt);
     memcpy(p_data, p_old, AVRC_MAX_CTRL_DATA_LEN);
     /* use AVRC continue packet type */
     p_data += AVRC_VENDOR_HDR_SIZE;
@@ -440,7 +440,7 @@ static BT_HDR* avrc_proc_vendor_command(uint8_t handle, uint8_t label, BT_HDR* p
   tAVRC_STS status = AVRC_STS_NO_ERROR;
   tAVRC_FRAG_CB* p_fcb;
 
-  p_begin = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+  p_begin = avrc_get_data_ptr(p_pkt);
   p_data = p_begin + AVRC_VENDOR_HDR_SIZE;
   pkt_type = *(p_data + 1) & AVRC_PKT_TYPE_MASK;
 
@@ -457,7 +457,7 @@ static BT_HDR* avrc_proc_vendor_command(uint8_t handle, uint8_t label, BT_HDR* p
         case AVRC_PDU_ABORT_CONTINUATION_RSP:
           /* aborted by CT - send accept response */
           abort_frag = true;
-          p_begin = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+          p_begin = avrc_get_data_ptr(p_pkt);
           *p_begin = (AVRC_RSP_ACCEPT & AVRC_CTYPE_MASK);
           if (*(p_data + 4) != p_fcb->frag_pdu) {
             *p_begin = (AVRC_RSP_REJ & AVRC_CTYPE_MASK);
@@ -503,7 +503,7 @@ static BT_HDR* avrc_proc_vendor_command(uint8_t handle, uint8_t label, BT_HDR* p
   if (status != AVRC_STS_NO_ERROR) {
     p_rsp = (BT_HDR*)osi_calloc(BT_DEFAULT_BUFFER_SIZE);
     p_rsp->offset = p_pkt->offset;
-    p_data = (uint8_t*)(p_rsp + 1) + p_pkt->offset;
+    p_data = avrc_get_data_ptr(p_rsp);
     *p_data++ = AVRC_RSP_REJ;
     p_data += AVRC_VENDOR_HDR_SIZE; /* pdu */
     *p_data++ = 0;                  /* pkt_type */
@@ -540,7 +540,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
   tAVRC_NEXT_CMD avrc_cmd;
   tAVRC_STS status;
 
-  p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+  p_data = avrc_get_data_ptr(p_pkt);
 
   /* Skip over vendor header (ctype, subunit*, opcode, CO_ID) */
   p_data += AVRC_VENDOR_HDR_SIZE;
@@ -566,11 +566,13 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
       /* Copy START packet to buffer for re-assembling fragments */
       memcpy(p_rcb->p_rmsg, p_pkt, sizeof(BT_HDR)); /* Copy bt hdr */
 
+      p_rcb->p_rmsg->offset = 0;
+
       /* Copy metadata message */
-      memcpy((uint8_t*)(p_rcb->p_rmsg + 1), (uint8_t*)(p_pkt + 1) + p_pkt->offset, p_pkt->len);
+      memcpy(avrc_get_data_ptr(p_rcb->p_rmsg), avrc_get_data_ptr(p_pkt), p_pkt->len);
 
       /* offset of start of metadata response in reassembly buffer */
-      p_rcb->p_rmsg->offset = p_rcb->rasm_offset = 0;
+      p_rcb->rasm_offset = 0;
 
       /*
        * Free original START packet, replace with pointer to
@@ -613,8 +615,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
       }
 
       /* copy contents of p_pkt to p_rx_msg */
-      memcpy((uint8_t*)(p_rcb->p_rmsg + 1) + p_rcb->p_rmsg->offset,
-             (uint8_t*)(p_pkt + 1) + p_pkt->offset, p_pkt->len);
+      memcpy(avrc_get_data_ptr(p_rcb->p_rmsg), avrc_get_data_ptr(p_pkt), p_pkt->len);
 
       if (pkt_type == AVRC_PKT_END) {
         p_rcb->p_rmsg->offset = p_rcb->rasm_offset;
@@ -622,7 +623,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
         p_pkt_new = p_rcb->p_rmsg;
         p_rcb->rasm_offset = 0;
         p_rcb->p_rmsg = NULL;
-        p_msg->p_vendor_data = (uint8_t*)(p_pkt_new + 1) + p_pkt_new->offset;
+        p_msg->p_vendor_data = avrc_get_data_ptr(p_pkt_new);
         p_msg->hdr.ctype = p_msg->p_vendor_data[0] & AVRC_CTYPE_MASK;
         /* 6 = ctype, subunit*, opcode & CO_ID */
         p_msg->p_vendor_data += AVRC_VENDOR_HDR_SIZE;
@@ -724,7 +725,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
     alarm_cancel(avrc_cb.ccb_int[handle].tle);
   }
 
-  p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+  p_data = avrc_get_data_ptr(p_pkt);
   memset(&msg, 0, sizeof(tAVRC_MSG));
 
   if (p_pkt->layer_specific == AVCT_DATA_BROWSE) {
@@ -765,7 +766,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
           /* Panel subunit & id=0 */
           *p_rsp_data++ = (AVRC_SUB_PANEL << AVRC_SUBTYPE_SHIFT);
           AVRC_CO_ID_TO_BE_STREAM(p_rsp_data, avrc_cb.ccb[handle].company_id);
-          p_rsp->len = (uint16_t)(p_rsp_data - (uint8_t*)(p_rsp + 1) - p_rsp->offset);
+          p_rsp->len = (uint16_t)(p_rsp_data - avrc_get_data_ptr(p_rsp));
           cr = AVCT_RSP;
           p_drop_msg = "auto respond";
         } else {
@@ -799,7 +800,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
           *p_rsp_data++ = (AVRC_SUB_PANEL << AVRC_SUBTYPE_SHIFT);
           memset(p_rsp_data, AVRC_CMD_OPRND_PAD, AVRC_SUBRSP_OPRND_BYTES);
           p_rsp_data += AVRC_SUBRSP_OPRND_BYTES;
-          p_rsp->len = (uint16_t)(p_rsp_data - (uint8_t*)(p_rsp + 1) - p_rsp->offset);
+          p_rsp->len = (uint16_t)(p_rsp_data - avrc_get_data_ptr(p_rsp));
           cr = AVCT_RSP;
           p_drop_msg = "auto responded";
         } else {
@@ -825,7 +826,7 @@ static void avrc_msg_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_
         break;
 
       case AVRC_OP_VENDOR: {
-        p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+        p_data = avrc_get_data_ptr(p_pkt);
         p_begin = p_data;
         if (p_pkt->len < AVRC_VENDOR_HDR_SIZE) /* 6 = ctype, subunit*, opcode & CO_ID */
         {
@@ -1002,7 +1003,7 @@ static BT_HDR* avrc_pass_msg(tAVRC_MSG_PASS* p_msg) {
   p_cmd->offset = AVCT_MSG_OFFSET;
   p_cmd->layer_specific = AVCT_DATA_CTRL;
 
-  uint8_t* p_data = (uint8_t*)(p_cmd + 1) + p_cmd->offset;
+  uint8_t* p_data = avrc_get_data_ptr(p_cmd);
   *p_data++ = (p_msg->hdr.ctype & AVRC_CTYPE_MASK);
   *p_data++ = (AVRC_SUB_PANEL << AVRC_SUBTYPE_SHIFT); /* Panel subunit & id=0 */
   *p_data++ = AVRC_OP_PASS_THRU;
@@ -1022,7 +1023,7 @@ static BT_HDR* avrc_pass_msg(tAVRC_MSG_PASS* p_msg) {
     /* set msg len to 0 for other op_id */
     *p_data++ = 0;
   }
-  p_cmd->len = (uint16_t)(p_data - (uint8_t*)(p_cmd + 1) - p_cmd->offset);
+  p_cmd->len = (uint16_t)(p_data - avrc_get_data_ptr(p_cmd));
 
   return p_cmd;
 }
@@ -1249,13 +1250,13 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
 
   if (p_pkt->event == AVRC_OP_VENDOR) {
     if (is_new_avrcp) {
-      p_start = (uint8_t*)(p_pkt + 1) + p_pkt->offset + AVRC_VENDOR_HDR_SIZE;
+      p_start = avrc_get_data_ptr(p_pkt) + AVRC_VENDOR_HDR_SIZE;
     } else {
       /* add AVRCP Vendor Dependent headers */
-      p_start = ((uint8_t*)(p_pkt + 1) + p_pkt->offset);
+      p_start = avrc_get_data_ptr(p_pkt);
       p_pkt->offset -= AVRC_VENDOR_HDR_SIZE;
       p_pkt->len += AVRC_VENDOR_HDR_SIZE;
-      p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+      p_data = avrc_get_data_ptr(p_pkt);
       *p_data++ = (ctype & AVRC_CTYPE_MASK);
       *p_data++ = (AVRC_SUB_PANEL << AVRC_SUBTYPE_SHIFT);
       *p_data++ = AVRC_OP_VENDOR;
@@ -1273,10 +1274,10 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
     }
   } else if (p_pkt->event == AVRC_OP_PASS_THRU) {
     /* add AVRCP Pass Through headers */
-    p_start = ((uint8_t*)(p_pkt + 1) + p_pkt->offset);
+    p_start = avrc_get_data_ptr(p_pkt);
     p_pkt->offset -= AVRC_PASS_THRU_SIZE;
     p_pkt->len += AVRC_PASS_THRU_SIZE;
-    p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+    p_data = avrc_get_data_ptr(p_pkt);
     *p_data++ = (ctype & AVRC_CTYPE_MASK);
     *p_data++ = (AVRC_SUB_PANEL << AVRC_SUBTYPE_SHIFT);
     *p_data++ = AVRC_OP_PASS_THRU; /* opcode */
@@ -1330,7 +1331,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
         p_pkt->offset = p_pkt_new->offset;
         p_pkt->layer_specific = p_pkt_new->layer_specific;
         p_pkt->event = p_pkt_new->event;
-        p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+        p_data = avrc_get_data_ptr(p_pkt);
         p_start -= AVRC_VENDOR_HDR_SIZE;
         memcpy(p_data, p_start, AVRC_MAX_CTRL_DATA_LEN);
         /* use AVRC start packet type */
