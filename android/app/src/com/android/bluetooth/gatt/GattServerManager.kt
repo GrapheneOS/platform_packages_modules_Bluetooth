@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.gatt
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
@@ -35,6 +36,7 @@ import com.android.bluetooth.Util.Transport
 import com.android.bluetooth.Util.appNameOrUnknown
 import com.android.bluetooth.Util.callbackToApp
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.gatt.GattUtil.Status
 import com.android.bluetooth.util.getLastAttributionTag
 import java.util.UUID
@@ -449,7 +451,9 @@ class GattServerManager(
         }
         val serverIf = serverApp.id
         Log.d(TAG, "unregisterServer(): serverIf=$serverIf")
-        deleteServices(serverIf)
+
+        val isTeardown = isTeardown()
+        deleteServices(serverIf, isTeardown)
 
         serverMap.remove(serverIf, ContextMap.RemoveReason.REASON_UNREGISTER_SERVER)
         nativeInterface.gattServerUnregisterApp(serverIf)
@@ -557,7 +561,9 @@ class GattServerManager(
         }
         val serverIf = serverApp.id
         Log.d(TAG, "removeService($callback, handle=$handle)")
-        nativeInterface.gattServerDeleteService(serverIf, handle)
+
+        val isTeardown = isTeardown()
+        nativeInterface.gattServerDeleteService(serverIf, handle, isTeardown)
     }
 
     fun clearServices(callback: IBluetoothGattServerCallback) {
@@ -569,7 +575,9 @@ class GattServerManager(
         }
         val serverIf = serverApp.id
         Log.d(TAG, "clearServices($callback)")
-        deleteServices(serverIf)
+
+        val isTeardown = isTeardown()
+        deleteServices(serverIf, isTeardown)
     }
 
     fun sendResponse(
@@ -802,8 +810,18 @@ class GattServerManager(
         }
     }
 
-    private fun deleteServices(serverIf: Int) {
-        Log.d(TAG, "deleteServices(serverIf=$serverIf)")
+    private fun isTeardown(): Boolean {
+        if (!Flags.avoidServiceChangeOnTurnDown()) return false
+        return adapterService.state in
+            listOf(
+                BluetoothAdapter.STATE_TURNING_OFF,
+                BluetoothAdapter.STATE_BLE_TURNING_OFF,
+                BluetoothAdapter.STATE_OFF,
+            )
+    }
+
+    private fun deleteServices(serverIf: Int, isTeardown: Boolean) {
+        Log.d(TAG, "deleteServices(serverIf=$serverIf, isTeardown=$isTeardown)")
 
         /*
          * Figure out which handles to delete.
@@ -819,7 +837,7 @@ class GattServerManager(
 
         /* Now actually delete the services.... */
         for (handle in handleList) {
-            nativeInterface.gattServerDeleteService(serverIf, handle)
+            nativeInterface.gattServerDeleteService(serverIf, handle, isTeardown)
         }
     }
 

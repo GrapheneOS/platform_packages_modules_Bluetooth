@@ -1272,11 +1272,11 @@ static void gattServerAddServiceNative(JNIEnv* env, jobject /* object */, jint a
 }
 
 static void gattServerDeleteServiceNative(JNIEnv* /* env */, jobject /* object */, jint app_id,
-                                          jint svc_handle) {
+                                          jint svc_handle, jboolean is_teardown) {
   if (!sGattIf) {
     return;
   }
-  sGattIf->server->delete_service(app_id, svc_handle);
+  sGattIf->server->delete_service(app_id, svc_handle, is_teardown);
 }
 
 static void gattServerSendIndicationNative(JNIEnv* env, jobject /* object */, jint app_id,
@@ -2001,7 +2001,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"gattServerDisconnectNative", "(ILjava/lang/String;I)V",
            (void*)gattServerDisconnectNative},
           {"gattServerAddServiceNative", "(ILjava/util/List;)V", (void*)gattServerAddServiceNative},
-          {"gattServerDeleteServiceNative", "(II)V", (void*)gattServerDeleteServiceNative},
+          {"gattServerDeleteServiceNative", "(IIZ)V", (void*)gattServerDeleteServiceNative},
           {"gattServerSendIndicationNative", "(III[B)V", (void*)gattServerSendIndicationNative},
           {"gattServerSendNotificationNative", "(III[B)V", (void*)gattServerSendNotificationNative},
           {"gattServerSendResponseNative", "(IIIIII[BI)V", (void*)gattServerSendResponseNative},

@@ -151,9 +151,9 @@ tGATT_STATUS BTA_GATTS_AddService(AppId app_id, std::vector<btgatt_db_element_t>
   return GATTS_AddService(app_id, service->data(), service->size());
 }
 
-bool BTA_GATTS_DeleteService(AppId app_id, uint16_t service_id) {
+bool BTA_GATTS_DeleteService(AppId app_id, uint16_t service_id, bool is_teardown) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
-  return GATTS_DeleteService(app_id, service_id);
+  return GATTS_DeleteService(app_id, service_id, is_teardown);
 }
 
 void BTA_GATTS_SendRsp(uint16_t conn_id, uint32_t trans_id, tGATT_STATUS status,

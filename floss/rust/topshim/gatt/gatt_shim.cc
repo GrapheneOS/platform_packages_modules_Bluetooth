@@ -349,7 +349,7 @@ tBT_STATUS_LEGACY GattServerIntf::add_service(int app_id,
 }
 
 tBT_STATUS_LEGACY GattServerIntf::delete_service(int app_id, int service_handle) const {
-  return toLegacyStatus(server_intf_->delete_service(app_id, service_handle));
+  return toLegacyStatus(server_intf_->delete_service(app_id, service_handle, false));
 }
 
 tBT_STATUS_LEGACY GattServerIntf::send_indication(int app_id, int attribute_handle, int conn_id,

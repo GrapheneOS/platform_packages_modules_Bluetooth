@@ -155,7 +155,7 @@ typedef struct {
   BtStatus (*add_service)(int app_id, const btgatt_db_element_t* service, size_t service_count);
 
   /** Delete a local service */
-  BtStatus (*delete_service)(int app_id, int service_handle);
+  BtStatus (*delete_service)(int app_id, int service_handle, bool is_teardown);
 
   /** Send value indication to a remote device */
   BtStatus (*send_indication)(int app_id, int attribute_handle, int conn_id, int confirm,

@@ -335,7 +335,7 @@ static bool is_active_service(const Uuid& app_uuid128, uint16_t start_handle) {
   return false;
 }
 
-bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst) {
+bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst, bool is_teardown) {
   log::verbose("");
 
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
@@ -355,7 +355,10 @@ bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst) {
   }
 
   gatt_update_for_database_change();
-  gatt_proc_srv_chg(svc_inst);
+
+  if (!is_teardown) {
+    gatt_proc_srv_chg(svc_inst);
+  }
 
   log::verbose("released handles s_hdl=0x{:x}, e_hdl=0x{:x}", it->asgn_range.s_handle,
                it->asgn_range.e_handle);
