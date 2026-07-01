@@ -189,17 +189,14 @@ data class RawScanResult(
         isMsftAdvMonitorEnabled: Boolean,
         validator: ScanResultValidator,
     ): ScanResult? {
-        val isScanResponseOrDeferred = isScanResponse || isDeferred
         val requiresScanResponse =
             ScanResultDispatcher.requiresScanResponse(
                 eventType,
-                isScanResponseOrDeferred,
+                isScanResponse,
                 isMsftAdvMonitorEnabled,
             )
 
-        if (
-            validator.checkScanTypeMismatch(client, isScanResponseOrDeferred, requiresScanResponse)
-        ) {
+        if (validator.checkScanTypeMismatch(client, isScanResponse, requiresScanResponse)) {
             return null
         }
 

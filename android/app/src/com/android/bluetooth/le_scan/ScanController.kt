@@ -356,7 +356,7 @@ constructor(
                 isDeferred = isDeferredResult,
             )
         // When a timeout occurs, treat it as if it were a scan response.
-        val isScanResponse = rawResult.isScanResponse || isDeferredResult
+        val isScanResponse = rawResult.isScanResponse
         val requiresScanResponse =
             ScanResultDispatcher.requiresScanResponse(
                 eventType,
@@ -524,7 +524,7 @@ constructor(
                     scanResult.timestamp.inWholeMilliseconds + SCAN_RESPONSE_STALE_MS > currentTime
                 ) {
                     onScanResultInternal(
-                        scanResult.eventType,
+                        scanResult.eventType or ScanResultDispatcher.ET_SCAN_RESPONSE_MASK,
                         scanResult.addressType,
                         scanResult.address,
                         scanResult.primaryPhy,
