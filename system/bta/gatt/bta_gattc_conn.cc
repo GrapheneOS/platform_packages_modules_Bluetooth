@@ -240,7 +240,7 @@ static void bta_gattc_cancel_bk_conn(AppId app_id, const RawAddress& remote_bda)
 
 /** receive connection callback from stack */
 void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
-  log::verbose("server cache state={}", p_clcb->p_srcb->state);
+  log::verbose("server cache discovery_in_progress={}", p_clcb->p_srcb->discovery_in_progress);
 
   p_clcb->p_srcb->connected = true;
 
@@ -265,9 +265,8 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
   }
 
   /* start database cache if needed */
-  if (p_clcb->p_srcb->gatt_database.IsEmpty() || p_clcb->p_srcb->state != BTA_GATTC_SERV_IDLE) {
-    if (p_clcb->p_srcb->state == BTA_GATTC_SERV_IDLE) {
-      p_clcb->p_srcb->state = BTA_GATTC_SERV_LOAD;
+  if (p_clcb->p_srcb->gatt_database.IsEmpty() || p_clcb->p_srcb->discovery_in_progress) {
+    if (!p_clcb->p_srcb->discovery_in_progress) {
       // Consider the case that if GATT Server is changed, but no service
       // changed indication is received, the database might be out of date. So
       // if robust caching is known to be supported, always check the db hash
@@ -292,7 +291,7 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
           discovery_already_in_progress = true;
           log::info("{} conn_id=0x{:x} Service discovery in progress, will not load database.",
                     p_clcb->bda, p_clcb->bta_conn_id);
-          p_clcb->p_srcb->state = BTA_GATTC_SERV_IDLE;
+          p_clcb->p_srcb->discovery_in_progress = false;
           bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
         }
       }
@@ -303,20 +302,18 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
           // don't know its services yet, then we should do discovery (which may
           // short-circuit through a hash match, but might also do the full
           // discovery).
-          p_clcb->p_srcb->state = BTA_GATTC_SERV_DISC;
-
           /* set true to read database hash before service discovery */
           p_clcb->p_srcb->srvc_hdl_db_hash = true;
 
           /* cache load failure, start discovery */
-          bta_gattc_start_discover(p_clcb, tBTA_GATTC_DATA{});
+          bta_gattc_initiate_discover(p_clcb, true);
         } else {
           if (p_clcb->transport == BT_TRANSPORT_LE) {
             log::info("Using cached database without robust caching.");
             bluetooth::stack::l2cap::get_interface().L2CA_LockBleConnParamsForServiceDiscovery(
                     p_clcb->p_srcb->server_bda, false);
           }
-          p_clcb->p_srcb->state = BTA_GATTC_SERV_IDLE;
+          p_clcb->p_srcb->discovery_in_progress = false;
           bta_gattc_reset_discover_st(p_clcb->p_srcb, GATT_SUCCESS);
         }
       }

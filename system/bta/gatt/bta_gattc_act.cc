@@ -375,16 +375,13 @@ static void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_CLCB* p_c
                                                             RobustCachingSupport cache_support,
                                                             bool is_svc_chg);
 
-/** Start a discovery on server */
-void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  log::verbose("conn_id:0x{:x} p_clcb->p_srcb->state:{}", p_clcb->bta_conn_id,
-               p_clcb->p_srcb->state);
+void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover) {
+  log::verbose("conn_id:0x{:x} p_clcb->p_srcb->discovery_in_progress:{}", p_clcb->bta_conn_id,
+               p_clcb->p_srcb->discovery_in_progress);
 
-  if (((!p_clcb->p_q_cmd.has_value() || p_clcb->auto_update == BTA_GATTC_REQ_WAITING) &&
-       p_clcb->p_srcb->state == BTA_GATTC_SERV_IDLE) ||
-      p_clcb->p_srcb->state == BTA_GATTC_SERV_DISC)
-  /* no pending operation, start discovery right away */
-  {
+  if (force_discover ||
+      ((!p_clcb->p_q_cmd.has_value() || p_clcb->auto_update == BTA_GATTC_REQ_WAITING) &&
+       !p_clcb->p_srcb->discovery_in_progress)) {
     p_clcb->auto_update = BTA_GATTC_NO_SCHEDULE;
 
     if (p_clcb->p_srcb == NULL) {
@@ -403,7 +400,7 @@ void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data *
     /* clear the service change mask */
     p_clcb->p_srcb->srvc_hdl_chg = false;
     p_clcb->p_srcb->update_count = 0;
-    p_clcb->p_srcb->state = BTA_GATTC_SERV_DISC_ACT;
+    p_clcb->p_srcb->discovery_in_progress = true;
     p_clcb->p_srcb->disc_blocked_waiting_on_version = false;
 
     auto cache_support = GetRobustCachingSupport(p_clcb, p_clcb->p_srcb->gatt_database);
@@ -420,10 +417,15 @@ void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data *
     /* pending operation, wait until it finishes */
     p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
 
-    if (p_clcb->p_srcb->state == BTA_GATTC_SERV_IDLE) {
+    if (!p_clcb->p_srcb->discovery_in_progress) {
       bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
     }
   }
+}
+
+/** Start a discovery on server */
+void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
+  bta_gattc_initiate_discover(p_clcb, false);
 }
 
 void bta_gattc_continue_discovery_if_needed(const RawAddress& bd_addr, uint16_t /* acl_handle */) {
@@ -491,7 +493,7 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
     bluetooth::stack::l2cap::get_interface().L2CA_LockBleConnParamsForServiceDiscovery(
             p_clcb->p_srcb->server_bda, false);
   }
-  p_clcb->p_srcb->state = BTA_GATTC_SERV_IDLE;
+  p_clcb->p_srcb->discovery_in_progress = false;
   p_clcb->disc_active = false;
 
   if (p_clcb->status != GATT_SUCCESS) {
@@ -853,8 +855,7 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   }
 
   if (p_clcb->p_srcb && p_clcb->p_srcb->gatt_database.IsEmpty() &&
-      (p_clcb->p_srcb->srvc_hdl_chg == true || p_clcb->p_srcb->state == BTA_GATTC_SERV_DISC ||
-       p_clcb->p_srcb->state == BTA_GATTC_SERV_DISC_ACT)) {
+      (p_clcb->p_srcb->srvc_hdl_chg == true || p_clcb->p_srcb->discovery_in_progress)) {
     /* Service discovery to device is scheduled. Do not return failure. Client will be notified when
      * the service discovery finishes, and should retry service search then */
     log::info(
@@ -891,7 +892,7 @@ void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
   tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_srvr_cache(remote_bda);
   if (p_srvc_cb) {
     // Service discovery is in progress, ignore the request.
-    if (p_srvc_cb->state == BTA_GATTC_SERV_DISC || p_srvc_cb->state == BTA_GATTC_SERV_DISC_ACT) {
+    if (p_srvc_cb->discovery_in_progress) {
       return;
     }
     /* try to find a CLCB */
@@ -927,7 +928,7 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
   Uuid gattp_uuid = Uuid::From16Bit(UUID_SERVCLASS_GATT_SERVER);
   Uuid srvc_chg_uuid = Uuid::From16Bit(GATT_UUID_GATT_SRV_CHGD);
 
-  if (p_srcb->gatt_database.IsEmpty() && p_srcb->state == BTA_GATTC_SERV_IDLE &&
+  if (p_srcb->gatt_database.IsEmpty() && !p_srcb->discovery_in_progress &&
       p_srcb->update_count == 0) {
     gatt::Database db = bta_gattc_cache_load(p_srcb->server_bda);
     if (!db.IsEmpty()) {
