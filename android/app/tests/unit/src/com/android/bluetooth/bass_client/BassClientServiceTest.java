@@ -96,7 +96,6 @@ import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.auracast.AuracastUtils;
-import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
@@ -106,7 +105,6 @@ import com.android.bluetooth.le_audio.LeAudioStackEvent;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.mcp.McpService;
 import com.android.bluetooth.storage.BaseRealStorageManagerTest;
-import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -367,10 +365,8 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
                 .verify(mScanController)
                 .registerSync(eq(device), anyInt(), anyInt(), anyInt(), any());
 
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            // Scanner always should be enabled when sync is registered!
-            assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-        }
+        // Scanner always should be enabled when sync is registered!
+        assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
     }
 
     private void verifyRegisterSyncNeverCalled() {
@@ -388,9 +384,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     private void verifyBackgroundSearchStarted() {
-        if (!Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            return;
-        }
 
         mInOrderScanController
                 .verify(mScanController)
@@ -3202,9 +3195,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
                 .notifySourceAddFailed(
                         mCurrentDevice, mBroadcastMetadata1, BluetoothStatusCodes.ERROR_UNKNOWN);
         mLooper.dispatchAll();
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            verifyUnregisterSyncCalled();
-        }
+        verifyUnregisterSyncCalled();
 
         // Verify resetting allowed context mask is triggered when switching source failed
         verify(mLeAudioService)
@@ -5239,9 +5230,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         verifyRegisterSyncCalled(mSourceDevice);
 
         onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         verifyRegisterSyncCalled(mSourceDevice);
 
         checkAndDispatchTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
@@ -5463,9 +5452,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         // Verify that stop searching remain the pending sync
         mBassClientService.stopSearchingForSources();
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-        }
+        assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
         // Pending remain, another unsynced
         assertThat(mBassClientService.getActiveSyncedSources().size()).isEqualTo(0);
         assertThat(mBassClientService.getDeviceForSyncHandle(TEST_SYNC_HANDLE)).isNull();
@@ -5522,9 +5509,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         // Verify that stop searching remain the pending sync
         mBassClientService.stopSearchingForSources();
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-        }
+        assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
         // Pending remain, another unsynced
         assertThat(mBassClientService.getActiveSyncedSources().size()).isEqualTo(0);
         assertThat(mBassClientService.getDeviceForSyncHandle(TEST_SYNC_HANDLE)).isNull();
@@ -5547,7 +5532,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER)
     public void waitingForMetadataUpdate_remainSync_onStopSearching() {
         prepareConnectedDeviceGroup();
         // This syncs TEST_BROADCAST_ID (handle 0)
@@ -5578,7 +5562,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER)
     public void pendingSourceOperation_remainSync_onStopSearching() {
         prepareConnectedDeviceGroup();
         // This syncs TEST_BROADCAST_ID (handle 0)
@@ -5933,7 +5916,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER)
     public void waitingForMetadataUpdate_syncAndRemainCache_onStartSearching() {
         prepareConnectedDeviceGroup();
         // This syncs TEST_BROADCAST_ID (handle 0)
@@ -5974,7 +5956,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER)
     public void pendingSourceOperation_syncAndRemainCache_onStartSearching() {
         prepareConnectedDeviceGroup();
         // This syncs TEST_BROADCAST_ID (handle 0)
@@ -6206,18 +6187,14 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         }
 
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         if (!Flags.leaudioAuracastSignalResilience()) {
             // the periodic sync handle remains alive on the sinks
             verifyRegisterSyncCalled(mSourceDevice);
         }
 
         onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         verifyRegisterSyncCalled(mSourceDevice);
 
         checkAndDispatchTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
@@ -6246,17 +6223,13 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
             onSyncLost();
         }
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         if (!Flags.leaudioAuracastSignalResilience()) {
             verifyRegisterSyncCalled(mSourceDevice);
         }
 
         onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         verifyRegisterSyncCalled(mSourceDevice);
 
         onSyncEstablished(mSourceDevice, TEST_SYNC_HANDLE);
@@ -6287,9 +6260,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         }
 
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         verifyRegisterSyncCalled(mSourceDevice);
 
         // Starting a search should not clear the cache for BIG_MONITORING, which allows
@@ -6306,20 +6277,9 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
 
         mBassClientService.stopSearchingForSources();
-        if (!Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            // After a search is stopped, start syncing in a loop for monitored broadcasts
-            if (!Flags.leaudioAuracastSignalResilience()) {
-                verifyRegisterSyncCalled(mSourceDevice);
-            }
-
-            // Still OOR
-            onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-        }
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         verifyRegisterSyncCalled(mSourceDevice);
 
         // Check if cache is not cleared after start searching by using addSource
@@ -6353,9 +6313,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
             onSyncLost();
         }
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         verifyRegisterSyncCalled(mSourceDevice);
 
         // Starting a search should not clear the cache for BIG_MONITORING, which allows
@@ -7084,7 +7042,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER)
     public void testStopSearchingForSources_stopsScanner_whenSyncedToAllKeptBroadcasts() {
         prepareConnectedDeviceGroup();
         // Sync to a broadcast
@@ -7122,7 +7079,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER)
     public void testStopSearchingForSources_keepsScanner_whenNotSyncedToKeptBroadcast() {
         prepareConnectedDeviceGroup();
         startSearchingForSources();
@@ -7177,7 +7133,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER)
     public void testOnSearchStoppedCallback_foregroundVsBackground() throws RemoteException {
         prepareConnectedDeviceGroup();
 
@@ -7237,7 +7192,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER)
     public void testStartSearchingForSources_stateTransitions() throws RemoteException {
         prepareConnectedDeviceGroup();
 
@@ -7701,9 +7655,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_BIG_MONITOR_TIMEOUT);
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         verifyRegisterSyncCalled(mSourceDevice);
 
         // Sync
@@ -7750,9 +7702,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_OOR_MONITOR_TIMEOUT);
         injectRemoteSourceStateChanged(
                 mBroadcastMetadata1, /* isPaSynced */ false, /* isBisSynced */ false);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         verifyRegisterSyncCalled(mSourceDevice);
 
         // Sync
@@ -7864,10 +7814,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         // Simulate BIS and PA sync lost, BIG MONITORING is on
         injectRemoteSourceStateChanged(
                 mBroadcastMetadata1, /* isPaSynced */ false, /* isBisSynced */ false);
-        if (!Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            verifyBackgroundSearchStarted();
-            verifyRegisterSyncCalled(mSourceDevice);
-        }
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_BIG_MONITOR_TIMEOUT);
     }
 
@@ -8153,10 +8099,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_UPDATE_METADATA_TIMEOUT);
         verifyBackgroundSearchStarted();
 
-        if (!Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            // Check if scanner started
-            assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-        }
 
         // Check if syncRegistered, sync to it
         verifyRegisterSyncCalled(mSourceDevice);
@@ -8960,16 +8902,10 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         prepareSynchronizedPairAndStopSearching();
 
         mBassClientService.syncRequestForPast(mCurrentDevice, TEST_BROADCAST_ID, TEST_SOURCE_ID);
-        if (!Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            verifyBackgroundSearchStarted();
-            verifyRegisterSyncCalled(mSourceDevice);
-        }
 
         // Try again on scan result after sync failed
         onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         if (!Flags.leaudioAuracastSignalResilience()) {
             verifyRegisterSyncCalled(mSourceDevice);
         }
@@ -8988,18 +8924,13 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         // Stop SYNC monitoring after timeout
         mLooper.moveTimeForward(BassClientService.sPastResponseTimeout.toMillis());
         mLooper.dispatchAll();
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            if (!Flags.leaudioAuracastSignalResilience()) {
-                // Stop background searching and unregiser pending sync
-                assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
-                verifyUnregisterSyncCalled();
-            } else {
-                // Broadcasts active on sinks are kept synced for resilience
-                assertThat(mBassClientService.getActiveSyncedSources()).contains(TEST_SYNC_HANDLE);
-            }
+        if (!Flags.leaudioAuracastSignalResilience()) {
+            // Stop background searching and unregiser pending sync
+            assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
+            verifyUnregisterSyncCalled();
         } else {
-            onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-            verifyRegisterSyncNeverCalled();
+            // Broadcasts active on sinks are kept synced for resilience
+            assertThat(mBassClientService.getActiveSyncedSources()).contains(TEST_SYNC_HANDLE);
         }
     }
 
@@ -9015,17 +8946,12 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         // Stop PAST monitoring after disconnection
         injectDeviceDisconnection(mCurrentDevice);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            // Stop background searching and unregiser pending sync
-            assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
-            if (!Flags.leaudioAuracastSignalResilience()) {
-                verifyUnregisterSyncCalled();
-            } else {
-                verifyUnregisterSyncNeverCalled();
-            }
+        // Stop background searching and unregiser pending sync
+        assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
+        if (!Flags.leaudioAuracastSignalResilience()) {
+            verifyUnregisterSyncCalled();
         } else {
-            onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-            verifyRegisterSyncNeverCalled();
+            verifyUnregisterSyncNeverCalled();
         }
     }
 
@@ -9042,18 +8968,13 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         // Stop PAST monitoring after RS change
         injectRemoteSourceStateChanged(
                 mBroadcastMetadata1, /* isPaSynced */ true, /* isBisSynced */ false);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            // Stop background searching and unregiser pending sync
-            if (!Flags.leaudioAuracastSignalResilience()) {
-                assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
-                verifyUnregisterSyncCalled();
-            } else {
-                // Broadcasts active on sinks are kept synced for resilience
-                assertThat(mBassClientService.getActiveSyncedSources()).contains(TEST_SYNC_HANDLE);
-            }
+        // Stop background searching and unregiser pending sync
+        if (!Flags.leaudioAuracastSignalResilience()) {
+            assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
+            verifyUnregisterSyncCalled();
         } else {
-            onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-            verifyRegisterSyncNeverCalled();
+            // Broadcasts active on sinks are kept synced for resilience
+            assertThat(mBassClientService.getActiveSyncedSources()).contains(TEST_SYNC_HANDLE);
         }
     }
 
@@ -9140,9 +9061,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
             onSyncEstablished(mSourceDevice, TEST_SYNC_HANDLE);
             verifyInitiatePaSyncTransferAndNoOthers(TEST_SYNC_HANDLE, TEST_SOURCE_ID);
-            if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-                assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-            }
+            assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
             verifyRegisterSyncCalled(mSourceDevice2);
             onSyncEstablished(mSourceDevice2, TEST_SYNC_HANDLE_2);
             verifyInitiatePaSyncTransferAndNoOthers(TEST_SYNC_HANDLE_2, TEST_SOURCE_ID + 2);
@@ -9203,10 +9122,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         // PAST request for first broadcaster
         mBassClientService.syncRequestForPast(mCurrentDevice, TEST_BROADCAST_ID, TEST_SOURCE_ID);
-        if (!Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            verifyBackgroundSearchStarted();
-            verifyRegisterSyncCalled(mSourceDevice);
-        }
 
         // Move time forward half of time
         mLooper.moveTimeForward(BassClientService.sPastResponseTimeout.toMillis() / 2);
@@ -9219,16 +9134,10 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         // Try again on scan result after sync failed for both broadcasters
         onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice2, TEST_BROADCAST_ID_2);
-        } else {
-            verifyRegisterSyncCalled(mSourceDevice2);
-        }
+        onScanResult(mSourceDevice2, TEST_BROADCAST_ID_2);
         onSyncEstablishedFailed(mSourceDevice2, TEST_SYNC_HANDLE_2);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-            onScanResult(mSourceDevice2, TEST_BROADCAST_ID_2);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
+        onScanResult(mSourceDevice2, TEST_BROADCAST_ID_2);
         if (!Flags.leaudioAuracastSignalResilience()) {
             verifyRegisterSyncCalled(mSourceDevice);
         }
@@ -9238,34 +9147,22 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         // pending sync of first broadacaster
         mLooper.moveTimeForward(BassClientService.sPastResponseTimeout.toMillis() / 2);
         mLooper.dispatchAll();
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-            verifyUnregisterSyncCalled();
-        } else {
-            onSyncEstablishedFailed(mSourceDevice, TEST_SYNC_HANDLE);
-        }
+        assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
+        verifyUnregisterSyncCalled();
 
         // Not try again on scan result after sync failed for first broadcaster but only for second
         verifyRegisterSyncCalled(mSourceDevice2);
         onSyncEstablishedFailed(mSourceDevice2, TEST_SYNC_HANDLE_2);
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            onScanResult(mSourceDevice, TEST_BROADCAST_ID);
-            onScanResult(mSourceDevice2, TEST_BROADCAST_ID_2);
-        }
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
+        onScanResult(mSourceDevice2, TEST_BROADCAST_ID_2);
         verifyRegisterSyncCalled(mSourceDevice2);
 
         // Move time forward, timeout for second broadcaster
         mLooper.moveTimeForward(BassClientService.sPastResponseTimeout.toMillis());
         mLooper.dispatchAll();
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            // Stop background searching and unregiser pending sync
-            assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
-            verifyUnregisterSyncCalled();
-        } else {
-            // Not try again on sync failed for second broadcaster
-            onSyncEstablishedFailed(mSourceDevice2, TEST_SYNC_HANDLE_2);
-            verifyRegisterSyncNeverCalled();
-        }
+        // Stop background searching and unregiser pending sync
+        assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
+        verifyUnregisterSyncCalled();
     }
 
     private void verifyConnectionStateIntent(BluetoothDevice device, int newState, int prevState) {
@@ -9687,10 +9584,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT,
-        Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER
-    })
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_StartMonitoringOnInstructional_ResumeBroadcast() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9721,10 +9615,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT,
-        Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER
-    })
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_NotStartMonitoringWithoutInstructional() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9755,10 +9646,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT,
-        Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER
-    })
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_Active_UnicastResumeFlagBehavior() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9806,10 +9694,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT,
-        Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER
-    })
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_StopMonitoringOnSourceRemoval() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9855,10 +9740,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT,
-        Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER
-    })
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_StopMonitoringOnDeviceDisconnection() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9904,10 +9786,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT,
-        Flags.FLAG_LEAUDIO_BROADCAST_ALWAYS_USE_BACKGROUND_SCANNER
-    })
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_Inactive_SwitchesToAlternativeInstructional() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -10384,9 +10263,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         mBassClientService.addSourceByUriInternal(
                 mCurrentDevice, broadcastName, LeAudioConstants.INVALID_BROADCAST_ID, null);
 
-        if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
-            assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-        }
+        assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
 
         // Fast-forward time to trigger the timeout
         mLooper.moveTimeForward(BassClientService.sAddSourceByUriTimeout.toMillis());
