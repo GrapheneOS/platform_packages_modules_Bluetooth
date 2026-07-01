@@ -414,7 +414,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         val TRIGGER_BACKOFF_2ND = 15.seconds
         val TRIGGER_BACKOFF_3RD = 30.seconds
         val SCAN_RESULT_FRESHNESS = 2.minutes
-        val KNOWN_DEVICE_THRESHOLD = 30.seconds
+        val KNOWN_DEVICE_THRESHOLD = 10.seconds
         val MAX_SCAN_RESPONSE_GAP = 1.seconds
 
         const val ET_LEGACY_MASK = 0x10

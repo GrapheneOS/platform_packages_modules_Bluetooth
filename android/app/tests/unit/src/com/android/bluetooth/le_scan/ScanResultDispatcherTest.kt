@@ -616,8 +616,8 @@ class ScanResultDispatcherTest {
         )
         verify(sendAction, never()).invoke(any())
 
-        // AdvInd beyond KNOWN_DEVICE_THRESHOLD=30s dispatches as new device
-        time = 40.seconds
+        // AdvInd beyond KNOWN_DEVICE_THRESHOLD=10s dispatches as new device
+        time = 16.seconds
         val rawScanResult2 =
             createRawScanResult(
                 timestamp = time,
@@ -649,7 +649,7 @@ class ScanResultDispatcherTest {
                 eventType = 0x1B, // Legacy, Scan Response
             )
         dispatcher.recordRawScanResult(rawScanResult)
-        time = 35.seconds
+        time = 15.seconds
         rawScanResult =
             createRawScanResult(
                 timestamp = time,
@@ -657,10 +657,10 @@ class ScanResultDispatcherTest {
             )
         dispatcher.recordRawScanResult(rawScanResult)
 
-        // The Scan Response at 35.5s belongs to the same discovery event as the ADV_IND at 35s.
-        // Therefore, we skip the 35s result to evaluate the true historical record at 0s.
-        // Since 0s is beyond the 30s KNOWN_DEVICE_THRESHOLD, it is a new device.
-        time = 35.5.seconds
+        // The Scan Response at 15.5s belongs to the same discovery event as the ADV_IND at 15s.
+        // Therefore, we skip the 15s result to evaluate the true historical record at 0s.
+        // Since 0s is beyond the 10s KNOWN_DEVICE_THRESHOLD, it is a new device.
+        time = 15.5.seconds
         rawScanResult =
             createRawScanResult(
                 timestamp = time,
