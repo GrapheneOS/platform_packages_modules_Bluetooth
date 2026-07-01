@@ -46,6 +46,7 @@ bool is_hal_offloading();
  ***/
 bool init(bluetooth::common::MessageLoopThread* message_loop,
           bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks, bool offload_enabled,
+          bool offload_v2_supported,
           const std::vector<btav_a2dp_codec_config_t>& offloading_preference);
 
 /***

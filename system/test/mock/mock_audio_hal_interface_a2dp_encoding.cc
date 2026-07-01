@@ -106,10 +106,11 @@ std::optional<a2dp_configuration> provider::get_a2dp_configuration(
 }
 bool init(bluetooth::common::MessageLoopThread* message_loop,
           bluetooth::audio::a2dp::StreamCallbacks const* audio_port, bool offload_enabled,
+          bool offload_v2_supported,
           const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   inc_func_call_count(__func__);
   return test::mock::audio_hal_interface_a2dp_encoding::init(
-          message_loop, audio_port, offload_enabled, offloading_preference);
+          message_loop, audio_port, offload_enabled, offload_v2_supported, offloading_preference);
 }
 bool init_decoder(bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks,
                   bool offload_enabled) {

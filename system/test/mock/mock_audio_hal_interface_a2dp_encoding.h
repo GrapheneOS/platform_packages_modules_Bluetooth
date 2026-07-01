@@ -111,18 +111,20 @@ extern struct get_a2dp_configuration get_a2dp_configuration;
 struct init {
   static bool return_value;
   std::function<bool(bluetooth::common::MessageLoopThread* message_loop,
-                     bluetooth::audio::a2dp::StreamCallbacks const*, bool,
+                     bluetooth::audio::a2dp::StreamCallbacks const*, bool, bool,
                      const std::vector<btav_a2dp_codec_config_t>&)>
           body{[](bluetooth::common::MessageLoopThread* /* message_loop */,
                   bluetooth::audio::a2dp::StreamCallbacks const* /* audio_port */,
-                  bool /* offload_enabled */,
+                  bool /* offload_enabled */, bool /* offload_v2_supported */,
                   const std::vector<btav_a2dp_codec_config_t>& /* offloading_preference */) {
             return return_value;
           }};
   bool operator()(bluetooth::common::MessageLoopThread* message_loop,
                   bluetooth::audio::a2dp::StreamCallbacks const* audio_port, bool offload_enabled,
+                  bool offload_v2_supported,
                   const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
-    return body(message_loop, audio_port, offload_enabled, offloading_preference);
+    return body(message_loop, audio_port, offload_enabled, offload_v2_supported,
+                offloading_preference);
   }
 };
 extern struct init init;

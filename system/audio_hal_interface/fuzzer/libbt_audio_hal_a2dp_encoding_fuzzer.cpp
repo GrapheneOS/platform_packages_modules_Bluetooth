@@ -90,7 +90,7 @@ void A2dpEncodingFuzzer::process(const uint8_t* data, size_t size) {
     }
   }
   if (!bluetooth::audio::a2dp::init(&messageLoopThread, &test_audio_port, offload_enabled,
-                                    offloadingPreference)) {
+                                    /* offload_v2_supported= */ false, offloadingPreference)) {
     return;
   }
 

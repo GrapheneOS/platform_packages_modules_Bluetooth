@@ -35,7 +35,7 @@
 // module.
 // |offload_enabled| indicates if offload is enabled
 // |offloading_preference| framework offloading preferences
-bool btif_a2dp_source_init(bool offload_enabled,
+bool btif_a2dp_source_init(bool offload_enabled, bool offload_v2_supported,
                            std::vector<btav_a2dp_codec_config_t> offloading_preference);
 
 // Start the A2DP Source session.

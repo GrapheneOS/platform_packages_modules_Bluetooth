@@ -92,7 +92,7 @@ static void btif_a2dp_data_cb([[maybe_unused]] tUIPC_CH_ID ch_id, tUIPC_EVENT ev
 // A2DP socket.
 static void a2dp_data_path_open() {
   UIPC_Open(*a2dp_uipc, UIPC_CH_ID_AV_AUDIO, btif_a2dp_data_cb, A2DP_HOST_DATA_PATH);
-  struct group* grp = getgrnam(A2DP_HOST_DATA_GROUP);
+  struct group* grp = getgrnam(A2DP_HOST_DATA_GROUP);  // NOLINT(runtime/threadsafe_fn)
   chmod(A2DP_HOST_DATA_PATH, 0770);
   if (grp) {
     int res = chown(A2DP_HOST_DATA_PATH, -1, grp->gr_gid);
@@ -256,7 +256,7 @@ static StreamCallbacks const* stream_callbacks_ = &null_stream_callbacks_;
 // Initialize BluetoothAudio HAL: openProvider
 bool init([[maybe_unused]] bluetooth::common::MessageLoopThread* message_loop,
           [[maybe_unused]] StreamCallbacks const* stream_callbacks,
-          [[maybe_unused]] bool offload_enabled,
+          [[maybe_unused]] bool offload_enabled, [[maybe_unused]] bool offload_v2_supported,
           [[maybe_unused]] const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   if (a2dp_uipc != nullptr) {
     log::warn("Re-init-ing UIPC that is already running");

@@ -1217,6 +1217,10 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
   auto a2dp_offload_enabled = GetInterfaceToProfiles()->config->isA2DPOffloadEnabled();
   log::info("a2dp_offload.enable={}", a2dp_offload_enabled);
 
+  tBTM_BLE_VSC_CB vsc_cb = {};
+  BTM_BleGetVendorCapabilities(&vsc_cb);
+  bool offload_v2_supported = vsc_cb.version_supported >= 0x0104 && vsc_cb.a2dp_offload_v2_support;
+
   btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates =
           com_android_bluetooth_flags_a2dp_get_supported_pcm_sample_rates()
                   ? bluetooth::audio::a2dp::get_supported_pcm_sample_rates()
@@ -1224,9 +1228,9 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
 
   bta_av_co_init(codec_priorities, supported_pcm_sample_rates,
                  std::move(optional_codecs_disabled_devices), a2dp_offload_enabled,
-                 supported_codecs);
+                 offload_v2_supported, supported_codecs);
 
-  if (!btif_a2dp_source_init(a2dp_offload_enabled, offloading_preference)) {
+  if (!btif_a2dp_source_init(a2dp_offload_enabled, offload_v2_supported, offloading_preference)) {
     complete_promise.set_value(BtifStatus(FAIL));
     return;
   }
@@ -1496,8 +1500,13 @@ void BtifAvSink::Init(btav_sink_callbacks_t* callbacks, int max_connected_audio_
     std::vector<btav_a2dp_codec_info_t> supported_codecs;
     // TODO: the supported sampling frequencies should be queried from the AAudio APIs
     // before the track creation.
+    tBTM_BLE_VSC_CB vsc_cb = {};
+    BTM_BleGetVendorCapabilities(&vsc_cb);
+    bool offload_v2_supported =
+            vsc_cb.version_supported >= 0x0104 && vsc_cb.a2dp_offload_v2_support;
     bta_av_co_init(std::vector<btav_a2dp_codec_config_t>(), BTAV_A2DP_CODEC_SAMPLE_RATE_NONE,
-                   std::vector<RawAddress>(), a2dp_offload_enabled, &supported_codecs);
+                   std::vector<RawAddress>(), a2dp_offload_enabled, offload_v2_supported,
+                   &supported_codecs);
   }
 
   if (!btif_a2dp_sink_init(a2dp_offload_enabled)) {
