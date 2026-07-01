@@ -7719,10 +7719,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags({
-        Flags.FLAG_LEAUDIO_BROADCAST_STOP_BIG_MONITORING_BASED_ON_BIS_SYNC,
-        Flags.FLAG_LEAUDIO_BROADCAST_CHECK_SYNC_ADVANCEMENT_ON_REMOTE_RESUME
-    })
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_STOP_BIG_MONITORING_BASED_ON_BIS_SYNC)
     public void broadcastMonitoring_stopOnSuspendedByHost() {
         prepareSynchronizedPairAndStopSearching();
 

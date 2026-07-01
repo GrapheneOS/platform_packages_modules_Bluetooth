@@ -265,16 +265,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_broadcast_check_sync_advancement_on_remote_resume"
-    namespace: "bluetooth"
-    description: "Check broadcast sync advancement when detecting a remote resume"
-    bug: "467968060"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_always_use_peer_metadata_on_reconnect"
     namespace: "bluetooth"
     description: "Always use peer metadata on reconnect"

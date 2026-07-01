@@ -5350,8 +5350,7 @@ public class BassClientService extends ConnectableProfile {
             if (Flags.leaudioBroadcastStopBigMonitoringBasedOnBisSync()
                     && !isAnyChannelSelected(getMetadataFromSinkWithBroadcastId(sink, broadcastId))
                     && isReceiveStateSyncedToBis(receiveState)
-                    && (!Flags.leaudioBroadcastCheckSyncAdvancementOnRemoteResume()
-                            || broadcastSyncIsAdvancing)) {
+                    && broadcastSyncIsAdvancing) {
                 mPausedBroadcastSinks.remove(sink);
                 mSinksToRestoreFromPeer.remove(sink);
                 // If all sinks for this broadcast are actively synced (PA or BIG) and there is no
