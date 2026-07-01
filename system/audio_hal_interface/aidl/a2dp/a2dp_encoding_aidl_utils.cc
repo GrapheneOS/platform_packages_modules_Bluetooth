@@ -155,10 +155,18 @@ bool convertCodecCapabilities(const CodecId& codec_id, const std::vector<uint8_t
   return false;
 }
 
-a2dp_configuration convertA2dpConfiguration(const A2dpConfiguration& config) {
+std::optional<a2dp_configuration> convertA2dpConfiguration(const A2dpConfiguration& config) {
+  auto codec_id_opt = convertCodecId(config.id);
+  if (!codec_id_opt.has_value() ||
+      config.configuration.size() > AVDT_CODEC_SPECIFIC_CAPABILITIES_SIZE) {
+    log::error("Provider selected malformed or unsupported configuration: {}", config.toString());
+    return std::nullopt;
+  }
+
   a2dp_configuration result_config;
   result_config.remote_seid = config.remoteSeid;
   result_config.vendor_specific_parameters = config.parameters.vendorSpecificParameters;
+  result_config.codec_id = codec_id_opt.value();
   convertCodecCapabilities(config.id, config.configuration, result_config.codec_config);
   result_config.codec_parameters.channel_mode = convertChannelMode(config.parameters.channelMode);
   result_config.codec_parameters.sample_rate =

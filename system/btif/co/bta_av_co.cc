@@ -536,7 +536,12 @@ void BtaAvCo::ProcessSetConfig(tBTA_AV_HNDL bta_av_handle, const RawAddress& pee
         auto result = ::bluetooth::audio::a2dp::provider::get_a2dp_configuration(
                 p_peer->addr, a2dp_remote_caps, codec_config,
                 bluetooth::a2dp::ParseCodecId(p_codec_info), false);
-        if (!result.has_value()) {
+        if (result.has_value()) {
+          auto index_opt = HardwareCodecManager::GetInstance()->SinkCodecIndex(result->codec_id);
+          log::assert_that(index_opt.has_value(),
+                           "SinkCodecIndex not found for provider configuration");
+          result->codec_parameters.codec_type = index_opt.value();
+        } else {
           status = A2DP_FAIL;
         }
       } else {
@@ -1115,10 +1120,16 @@ BtaAvCo::GetProviderCodecConfiguration(BtaAvCoPeer* p_peer) {
     user_preferred_codec_id = a2dp_codec_config->codecId();
   }
 
-  // Pass all gathered codec capabilities to the provider
-  return ::bluetooth::audio::a2dp::provider::get_a2dp_configuration(
+  auto result = ::bluetooth::audio::a2dp::provider::get_a2dp_configuration(
           p_peer->addr, a2dp_remote_caps, a2dp_codec_user_config, user_preferred_codec_id,
           /* is_source */ true);
+  if (!result.has_value()) {
+    return result;
+  }
+  auto index_opt = HardwareCodecManager::GetInstance()->SourceCodecIndex(result->codec_id);
+  log::assert_that(index_opt.has_value(), "SourceCodecIndex not found for provider configuration");
+  result->codec_parameters.codec_type = index_opt.value();
+  return result;
 }
 
 BtaAvCoSep* BtaAvCo::SelectProviderCodecConfiguration(

@@ -17,6 +17,7 @@
 #pragma once
 
 #include <iomanip>
+#include <optional>
 #include <sstream>
 #include <vector>
 
@@ -140,11 +141,13 @@ struct a2dp_configuration {
   uint8_t codec_config[AVDT_CODEC_SIZE];
   btav_a2dp_codec_config_t codec_parameters;
   std::vector<uint8_t> vendor_specific_parameters;
+  ::bluetooth::a2dp::CodecId codec_id;
 
   inline std::string toString() const {
     std::ostringstream os;
     os << "A2dpConfiguration{";
     os << "remote_seid: " << remote_seid;
+    os << ", codec_id: " << ::bluetooth::a2dp::CodecIdToString(codec_id);
     os << ", codec_index: " << codec_parameters.codec_type;
     os << ", codec_config: {";
     for (int i = 0; i < AVDT_CODEC_SIZE; i++) {

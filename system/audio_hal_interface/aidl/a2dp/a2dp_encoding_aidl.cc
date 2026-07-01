@@ -26,14 +26,10 @@
 #include "audio_aidl_interfaces.h"
 #include "client_interface_aidl.h"
 #include "codec_status_aidl.h"
-#include "stack/include/a2dp_hardware_codec_manager.h"
-
 namespace bluetooth {
 namespace audio {
 namespace aidl {
 namespace a2dp {
-
-using ::bluetooth::a2dp::HardwareCodecManager;
 using ::bluetooth::audio::a2dp::ahal_codec_configuration;
 
 using ::bluetooth::audio::a2dp::Status;
@@ -592,19 +588,14 @@ provider::get_a2dp_configuration(
 
   log::info("provider selected {}", result->toString());
   auto a2dp_configuration = convertA2dpConfiguration(result.value());
-  auto stack_codec_id_opt = convertCodecId(result->id);
-  log::assert_that(stack_codec_id_opt.has_value(), "convertCodecId failed for result->id");
-  a2dp_configuration.codec_parameters.codec_type =
-          is_source ? HardwareCodecManager::GetInstance()
-                              ->SourceCodecIndex(stack_codec_id_opt.value())
-                              .value()
-                    : HardwareCodecManager::GetInstance()
-                              ->SinkCodecIndex(stack_codec_id_opt.value())
-                              .value();
-  if (hint.codecId.has_value() && hint.codecId.value() == result->id) {
-    a2dp_configuration.codec_parameters.codec_specific_1 = user_preferences.codec_specific_1;
+  if (!a2dp_configuration.has_value()) {
+    return std::nullopt;
   }
-  return std::make_optional(a2dp_configuration);
+
+  if (hint.codecId.has_value() && hint.codecId.value() == result->id) {
+    a2dp_configuration->codec_parameters.codec_specific_1 = user_preferences.codec_specific_1;
+  }
+  return a2dp_configuration;
 }
 
 /***
