@@ -177,10 +177,10 @@ class PeripheralPolicyManager(
     fun onStreamEnableRequest(device: BluetoothDevice, requests: List<StreamStartRequestInfo>) {
         Log.d(TAG, "onStreamEnableRequest for device $device, num_requests=${requests.size}")
 
-        val requestPriority =
-            requests.map { getContextPriority(it.audioContextType) }.maxOrNull() ?: 0
+        val combinedContextType = requests.fold(0) { acc, req -> acc or req.audioContextType }
         val highestPriorityContext =
-            requests.map { getHighestPriorityContext(it.audioContextType) }.maxOrNull() ?: 0
+            if (requests.isEmpty()) 0 else getHighestPriorityContext(combinedContextType)
+        val requestPriority = getContextPriority(highestPriorityContext)
 
         if (!isStreamTypeAllowed(device, highestPriorityContext)) {
             Log.e(
