@@ -823,7 +823,6 @@ void bta_gatt_client_dump(int fd) {
            << "  disc_blocked_waiting_on_version: "
            << p_known_server->disc_blocked_waiting_on_version
            << "  srvc_hdl_chg: " << +p_known_server->srvc_hdl_chg
-           << "  srvc_hdl_db_hash: " << p_known_server->srvc_hdl_db_hash
            << "  update_count: " << +p_known_server->update_count;
 
     stream << "\n";

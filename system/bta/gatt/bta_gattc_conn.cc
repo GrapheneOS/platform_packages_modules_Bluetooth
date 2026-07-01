@@ -302,8 +302,6 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
           // don't know its services yet, then we should do discovery (which may
           // short-circuit through a hash match, but might also do the full
           // discovery).
-          /* set true to read database hash before service discovery */
-          p_clcb->p_srcb->srvc_hdl_db_hash = true;
 
           /* cache load failure, start discovery */
           bta_gattc_initiate_discover(p_clcb, true);
@@ -324,9 +322,6 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
     /* a pending service handle change indication */
     if (p_clcb->p_srcb->srvc_hdl_chg) {
       p_clcb->p_srcb->srvc_hdl_chg = false;
-
-      /* set true to read database hash before service discovery */
-      p_clcb->p_srcb->srvc_hdl_db_hash = true;
 
       /* start discovery */
       bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});

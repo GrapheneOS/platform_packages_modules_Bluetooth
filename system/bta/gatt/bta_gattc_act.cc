@@ -457,22 +457,28 @@ void bta_gattc_continue_discovery_if_needed(const RawAddress& bd_addr, uint16_t 
 void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_CLCB* p_clcb,
                                                      RobustCachingSupport cache_support,
                                                      bool is_svc_chg) {
+  /* Skip initial DB hash read if:
+   * * no DB hash is known
+   * * we have strong reason to believe that it is unsupported (interop, or a prior discovery)
+   * * full service discovery is forced
+   */
   if (cache_support == RobustCachingSupport::UNSUPPORTED ||
       (com_android_bluetooth_flags_skip_unknown_robust_caching() &&
-       cache_support == RobustCachingSupport::UNKNOWN)) {
-    // Skip initial DB hash read if no DB hash is known, or if
-    // we have strong reason (due to interop,
-    // or a prior discovery) to believe that it is unsupported.
-    p_clcb->p_srcb->srvc_hdl_db_hash = false;
-  }
-
-  /* read db hash if db hash characteristic exists */
-  if (p_clcb->p_srcb->srvc_hdl_db_hash && bta_gattc_read_db_hash(p_clcb, is_svc_chg)) {
-    log::info("pending service discovery, read db hash first conn_id:0x{:x}", p_clcb->bta_conn_id);
-    p_clcb->p_srcb->srvc_hdl_db_hash = false;
+       cache_support == RobustCachingSupport::UNKNOWN) ||
+      p_clcb->p_srcb->force_full_discovery) {
+    p_clcb->p_srcb->force_full_discovery = false;
+    bta_gattc_start_discover_internal(p_clcb);
     return;
   }
-  bta_gattc_start_discover_internal(p_clcb);
+
+  if (!bta_gattc_read_db_hash(p_clcb, is_svc_chg)) {
+    // Do full discovery if db hash read fails to start
+    p_clcb->p_srcb->force_full_discovery = false;
+    bta_gattc_start_discover_internal(p_clcb);
+    return;
+  }
+
+  log::info("pending service discovery, read db hash first conn_id:0x{:x}", p_clcb->bta_conn_id);
 }
 
 static void bta_gatt_notify_clients_discovery_done(const RawAddress& bd_addr) {
@@ -827,17 +833,12 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   if (op_cmpl.status == GATT_DATABASE_OUT_OF_SYNC) {
     log::info("DATABASE_OUT_OF_SYNC, re-discover service");
     p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
-    /* request read db hash first */
-    p_clcb->p_srcb->srvc_hdl_db_hash = true;
     bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     return;
   }
 
   if (p_clcb->auto_update == BTA_GATTC_DISC_WAITING) {
     p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
-
-    /* request read db hash first */
-    p_clcb->p_srcb->srvc_hdl_db_hash = true;
 
     bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     return;
@@ -908,6 +909,7 @@ void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
         }
       }
       if (found) {
+        p_srvc_cb->force_full_discovery = true;
         bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
         return;
       }
@@ -1016,8 +1018,6 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
 
     /* if connection available, refresh cache by doing discovery now */
     if (p_clcb) {
-      /* request read db hash first */
-      p_srcb->srvc_hdl_db_hash = true;
       bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     } else {
       log::warn("No clcb is available to handle service change indication");
@@ -1181,7 +1181,6 @@ static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {
     log::error("conn_id:{} not found", conn_id);
     return;
   }
-  p_clcb->p_srcb->srvc_hdl_db_hash = true;
   bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
 
   /* notify application for service change */
