@@ -7719,7 +7719,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_STOP_BIG_MONITORING_BASED_ON_BIS_SYNC)
     public void broadcastMonitoring_stopOnSuspendedByHost() {
         prepareSynchronizedPairAndStopSearching();
 
@@ -7762,7 +7761,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_STOP_BIG_MONITORING_BASED_ON_BIS_SYNC)
     public void broadcastMonitoring_stopOnSuspendedByHost_handoverToUnicast() {
         prepareSynchronizedPairAndStopSearching();
 
@@ -7815,7 +7813,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_STOP_BIG_MONITORING_BASED_ON_BIS_SYNC)
     public void broadcastMonitoring_stopOnSuspendedByHost_resumeFromRemote() {
         prepareSynchronizedPairAndStopSearching();
 
@@ -7850,7 +7847,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_STOP_BIG_MONITORING_BASED_ON_BIS_SYNC)
     public void broadcastMonitoring_noPreference_resumeOnHandover() {
         prepareSynchronizedPairNoPreferenceAndStopSearching();
 

@@ -4451,14 +4451,11 @@ public class BassClientService extends ConnectableProfile {
             /* Update metadata for sink device */
             storeSinkMetadata(device, updatedMetadata.getBroadcastId(), updatedMetadata);
 
-            if (Flags.leaudioBroadcastStopBigMonitoringBasedOnBisSync()) {
-                if (!isAnyChannelSelected(updatedMetadata)) {
-                    stopBroadcastMonitoring(
-                            updatedMetadata.getBroadcastId(), /* hostInitiated */ true);
-                } else {
-                    stopBroadcastMonitoring(
-                            updatedMetadata.getBroadcastId(), /* hostInitiated */ false);
-                }
+            if (!isAnyChannelSelected(updatedMetadata)) {
+                stopBroadcastMonitoring(updatedMetadata.getBroadcastId(), /* hostInitiated */ true);
+            } else {
+                stopBroadcastMonitoring(
+                        updatedMetadata.getBroadcastId(), /* hostInitiated */ false);
             }
 
             sendModifySource(
@@ -4876,9 +4873,7 @@ public class BassClientService extends ConnectableProfile {
         if (broadcastIdForAction.isPresent()) {
             int broadcastId = broadcastIdForAction.get();
             mPausedBroadcastSinks.add(sink);
-            if (Flags.leaudioBroadcastStopBigMonitoringBasedOnBisSync()) {
-                mSinksToRestoreFromPeer.add(sink);
-            }
+            mSinksToRestoreFromPeer.add(sink);
             logPausedBroadcastsAndSinks();
 
             // Not call resume if paused by host or monitored as it will be called later
@@ -5144,9 +5139,7 @@ public class BassClientService extends ConnectableProfile {
                     continue;
                 }
 
-                if (Flags.leaudioBroadcastStopBigMonitoringBasedOnBisSync()
-                        && !isAnyChannelSelected(metadata)
-                        && !mSinksToRestoreFromPeer.contains(sink)) {
+                if (!isAnyChannelSelected(metadata) && !mSinksToRestoreFromPeer.contains(sink)) {
                     Log.d(TAG, "resumeReceiversSourceSynchronization: paused by user");
                     continue;
                 }
@@ -5297,8 +5290,7 @@ public class BassClientService extends ConnectableProfile {
             BluetoothDevice sink, int broadcastId, BluetoothLeBroadcastReceiveState receiveState) {
         // If the stream is suspended by host, that means we already have set selected channels
         // to be resumed. Do not overwrite metadata - initial update was enough.
-        if (!Flags.leaudioBroadcastStopBigMonitoringBasedOnBisSync()
-                || mPausedBroadcastSinks.contains(sink)) {
+        if (mPausedBroadcastSinks.contains(sink)) {
             return;
         }
 
@@ -5347,8 +5339,7 @@ public class BassClientService extends ConnectableProfile {
             Log.d(TAG, "handlePausedBroadcasts: suspended by host");
             stopBackgroundSearching();
             // Clear paused broadcast sink if autonomously resumed by remote
-            if (Flags.leaudioBroadcastStopBigMonitoringBasedOnBisSync()
-                    && !isAnyChannelSelected(getMetadataFromSinkWithBroadcastId(sink, broadcastId))
+            if (!isAnyChannelSelected(getMetadataFromSinkWithBroadcastId(sink, broadcastId))
                     && isReceiveStateSyncedToBis(receiveState)
                     && broadcastSyncIsAdvancing) {
                 mPausedBroadcastSinks.remove(sink);
