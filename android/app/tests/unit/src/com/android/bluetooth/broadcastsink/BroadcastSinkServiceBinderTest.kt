@@ -18,6 +18,7 @@ package com.android.bluetooth.broadcastsink
 
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.IBluetoothLeBroadcastSinkCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
@@ -85,14 +86,22 @@ class BroadcastSinkServiceBinderTest {
     fun startSearchingForSources() {
         val filters: List<ScanFilter> = emptyList()
         val scanSettings = mock<ScanSettings>()
-        binder.startSearchingForSources(filters, scanSettings, source)
+        doReturn(BluetoothStatusCodes.SUCCESS)
+            .whenever(service)
+            .startSearchingForSources(filters, scanSettings)
+
+        val result = binder.startSearchingForSources(filters, scanSettings, source)
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)
         verify(service).startSearchingForSources(filters, scanSettings)
         verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 
     @Test
     fun stopSearchingForSources() {
-        binder.stopSearchingForSources(source)
+        doReturn(BluetoothStatusCodes.SUCCESS).whenever(service).stopSearchingForSources()
+
+        val result = binder.stopSearchingForSources(source)
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)
         verify(service).stopSearchingForSources()
         verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
@@ -112,7 +121,10 @@ class BroadcastSinkServiceBinderTest {
     @Test
     fun syncSourceStream_withValidSettings_enforcesPrivilegedPermission() {
         val settings = mock<BluetoothLeBroadcastSinkSettings.InnerParcel>()
-        binder.syncSourceStream(settings, source)
+        doReturn(BluetoothStatusCodes.SUCCESS).whenever(service).syncSourceStream(settings)
+
+        val result = binder.syncSourceStream(settings, source)
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)
         verify(service).syncSourceStream(settings)
         verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
@@ -120,8 +132,32 @@ class BroadcastSinkServiceBinderTest {
     @Test
     fun unsyncSourceStream_withValidBroadcastId_enforcesPrivilegedPermission() {
         val broadcastId = 42
-        binder.unsyncSourceStream(broadcastId, source)
+        doReturn(BluetoothStatusCodes.SUCCESS).whenever(service).unsyncSourceStream(broadcastId)
+
+        val result = binder.unsyncSourceStream(broadcastId, source)
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)
         verify(service).unsyncSourceStream(broadcastId)
         verify(service).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
+    }
+
+    @Test
+    fun binderMethods_afterCleanup_returnServiceNotBound() {
+        binder.cleanup()
+
+        val filters: List<ScanFilter> = emptyList()
+        val scanSettings = mock<ScanSettings>()
+        assertThat(binder.startSearchingForSources(filters, scanSettings, source))
+            .isEqualTo(BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND)
+
+        assertThat(binder.stopSearchingForSources(source))
+            .isEqualTo(BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND)
+
+        val settings = mock<BluetoothLeBroadcastSinkSettings.InnerParcel>()
+        assertThat(binder.syncSourceStream(settings, source))
+            .isEqualTo(BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND)
+
+        val broadcastId = 42
+        assertThat(binder.unsyncSourceStream(broadcastId, source))
+            .isEqualTo(BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND)
     }
 }

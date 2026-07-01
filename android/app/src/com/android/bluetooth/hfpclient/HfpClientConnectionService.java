@@ -27,7 +27,6 @@ import android.content.ComponentName;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.ParcelUuid;
-import android.telecom.Conference;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
 import android.telecom.ConnectionService;
@@ -453,15 +452,19 @@ public class HfpClientConnectionService extends ConnectionService {
 
     @Override
     public void onConference(Connection conn1, Connection conn2) {
-        BluetoothDevice bd1 = ((BluetoothConnection) conn1).getDevice();
-        BluetoothDevice bd2 = ((BluetoothConnection) conn2).getDevice();
+        BluetoothConnection btConn1 = (BluetoothConnection) conn1;
+        BluetoothConnection btConn2 = (BluetoothConnection) conn2;
+        BluetoothDevice bd1 = btConn1.getDevice();
+        BluetoothDevice bd2 = btConn2.getDevice();
 
         // We can only conference two connections on same device
         if (!Objects.equals(bd1, bd2)) {
             Log.w(
                     TAG,
-                    ("onConference(connection1=" + conn1 + ", connection2=" + conn2 + "): ")
-                            + "Cannot conference calls from two different devices"
+                    "onConference("
+                            + ("connection1=" + btConn1)
+                            + (", connection2=" + btConn2)
+                            + "): Cannot conference calls from two different devices"
                             + (", device1=" + bd1)
                             + (", device2=" + bd2));
             return;
@@ -471,15 +474,16 @@ public class HfpClientConnectionService extends ConnectionService {
         if (callingDevice == null) {
             Log.w(
                     TAG,
-                    ("onConference(connection1=" + conn1 + ", connection2=" + conn2 + "):")
-                            + "Conference changed but device doesn't exist, device="
-                            + bd1);
+                    "onConference("
+                            + ("connection1=" + btConn1)
+                            + (", connection2=" + btConn2)
+                            + ("): Conference changed but device doesn't exist, device=" + bd1));
             return;
         }
 
-        Log.d(TAG, "onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
+        Log.d(TAG, "onConference(connection1=" + btConn1 + ", connection2=" + btConn2 + ")");
 
-        callingDevice.onConference(conn1, conn2);
+        callingDevice.onConference(btConn1, btConn2);
     }
 
     /** Called when a connection is added. */
@@ -517,27 +521,6 @@ public class HfpClientConnectionService extends ConnectionService {
                     callingDevice.onConnectionAssociated(btConnection);
                 },
                 TELECOM_CONNECTION_ASSOCIATION_SETTLE_TIME_MS);
-    }
-
-    /** Called when a Conference is is created and fully associated with TelecomService. */
-    // NOTE: There is an onConferenceAdded(), like the above function for Connections. But, it has
-    // the same woes as onConnectionAdded() as far as being an indicator of safety goes. Conferences
-    // don't have types like calls, so we actually _can_ use the preferred Telecom function here.
-    public void onCreateConferenceComplete(@NonNull Conference conference) {
-        BluetoothConference btConference = (BluetoothConference) conference;
-        BluetoothDevice device = btConference.getDevice();
-        BluetoothCallingDevice callingDevice = getCallingDevice(device);
-        if (callingDevice == null) {
-            Log.w(
-                    TAG,
-                    ("onCreateConferenceComplete(conference= " + btConference + "): ")
-                            + "Device doesn't exist");
-            return;
-        }
-
-        Log.i(TAG, "onCreateConferenceComplete(conference= " + btConference + ")");
-
-        callingDevice.onConferenceAssociated(btConference);
     }
 
     // -------------------------------------------------------------------------------------------//

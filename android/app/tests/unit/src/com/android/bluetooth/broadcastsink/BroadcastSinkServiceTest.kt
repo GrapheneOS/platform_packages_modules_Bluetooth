@@ -302,16 +302,18 @@ class BroadcastSinkServiceTest {
     }
 
     @Test
-    fun startSearchingForSources_alreadySearching_notifiesFail() {
+    fun startSearchingForSources_alreadySearching_fails() {
         // First call to start
-        service.startSearchingForSources(preferredScanSettings = null)
+        val startResult = service.startSearchingForSources(preferredScanSettings = null)
+        assertThat(startResult).isEqualTo(BluetoothStatusCodes.SUCCESS)
 
         testLooper.dispatchAll()
         verify(sinkCallback).onSearchStarted()
         clearInvocations(sinkCallback)
 
         // Try starting again
-        service.startSearchingForSources(preferredScanSettings = null)
+        val secondResult = service.startSearchingForSources(preferredScanSettings = null)
+        assertThat(secondResult).isEqualTo(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
         testLooper.dispatchAll()
 
         // Verify scan controller was only called ONCE for registration
@@ -325,8 +327,6 @@ class BroadcastSinkServiceTest {
                 any<List<ScanFilter>>(),
             )
 
-        // Verify failure sinkCallback for the second attempt
-        verify(sinkCallback).onSearchStartFailed(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
         verify(sinkCallback, never()).onSearchStarted()
     }
 
@@ -506,11 +506,10 @@ class BroadcastSinkServiceTest {
         assertThat(service.isSearchInProgress()).isFalse()
 
         // Stop the search
-        service.stopSearchingForSources()
+        val result = service.stopSearchingForSources()
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
         testLooper.dispatchAll()
 
-        // Verify that the sinkCallback is called with the correct failure reason
-        verify(sinkCallback).onSearchStopFailed(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
         assertThat(service.isSearchInProgress()).isFalse()
     }
 
@@ -1400,15 +1399,12 @@ class BroadcastSinkServiceTest {
                 .build()
 
         // When
-        service.syncSourceStream(settings.parcel)
+        val result = service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
         // Then
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
-            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1427,15 +1423,13 @@ class BroadcastSinkServiceTest {
                 .build()
 
         // When
-        service.syncSourceStream(settings.parcel)
+        val result = service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
         // Then
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
-            )
+        assertThat(result)
+            .isEqualTo(BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST)
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1460,15 +1454,12 @@ class BroadcastSinkServiceTest {
                 .build()
 
         // When
-        service.syncSourceStream(settings.parcel)
+        val result = service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
         // Then fails with ERROR_ANOTHER_ACTIVE_REQUEST
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
-            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST)
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1493,15 +1484,12 @@ class BroadcastSinkServiceTest {
                 .build()
 
         // When
-        service.syncSourceStream(settings.parcel)
+        val result = service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
         // Then fails with ERROR_ANOTHER_ACTIVE_REQUEST
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
-            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST)
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1520,15 +1508,12 @@ class BroadcastSinkServiceTest {
                 .build()
 
         // When
-        service.syncSourceStream(settings.parcel)
+        val result = service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
         // Then
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_BROADCAST_ID,
-            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_BROADCAST_ID)
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1618,15 +1603,12 @@ class BroadcastSinkServiceTest {
                 .build()
 
         // When
-        service.syncSourceStream(settings2.parcel)
+        val result = service.syncSourceStream(settings2.parcel)
         testLooper.dispatchAll()
 
         // Then fails with ERROR_ANOTHER_ACTIVE_REQUEST
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID_2,
-                BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
-            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST)
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1647,15 +1629,13 @@ class BroadcastSinkServiceTest {
         testLooper.dispatchAll()
 
         // When duplicating the exact request
-        service.syncSourceStream(settings.parcel)
+        val result = service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
         // Then fails with ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
-            )
+        assertThat(result)
+            .isEqualTo(BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST)
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
         verify(nativeInterface, never()).syncSourceStream(any())
     }
 
@@ -1876,15 +1856,13 @@ class BroadcastSinkServiceTest {
                 .build()
 
         // When
-        service.syncSourceStream(settings.parcel)
+        val result = service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
         // Then fails with code required
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED,
-            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED)
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
+        verify(nativeInterface, never()).syncSourceStream(any())
     }
 
     @Test
@@ -1902,18 +1880,18 @@ class BroadcastSinkServiceTest {
                 .build()
 
         // When: call syncSourceStream first time. JNI call is posted but not executed yet.
-        service.syncSourceStream(settings.parcel)
+        val firstCallResult = service.syncSourceStream(settings.parcel)
 
         // Then: call syncSourceStream second time immediately (before looper runs)
-        service.syncSourceStream(settings.parcel)
+        val secondCallResult = service.syncSourceStream(settings.parcel)
         testLooper.dispatchAll()
 
         // Verify that the second call failed.
-        verify(sinkCallback)
-            .onSourceStreamSyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
-            )
+        assertThat(firstCallResult).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        assertThat(secondCallResult)
+            .isEqualTo(BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST)
+        // Verify that the second call did NOT trigger an asynchronous failure callback
+        verify(sinkCallback, never()).onSourceStreamSyncFailed(anyInt(), anyInt())
         // Verify that native JNI sync was only called once
         verify(nativeInterface, times(1)).syncSourceStream(settings)
     }
@@ -2041,15 +2019,12 @@ class BroadcastSinkServiceTest {
         )
 
         // When
-        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        val result = service.unsyncSourceStream(VALID_BROADCAST_ID)
         testLooper.dispatchAll()
 
         // Then
-        verify(sinkCallback)
-            .onSourceStreamUnsyncFailed(
-                VALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
-            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
+        verify(sinkCallback, never()).onSourceStreamUnsyncFailed(anyInt(), anyInt())
         verify(nativeInterface, never()).unsyncSourceStream(anyInt())
     }
 

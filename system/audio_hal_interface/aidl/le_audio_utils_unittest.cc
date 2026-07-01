@@ -31,6 +31,7 @@
 namespace bluetooth {
 namespace {
 
+using ::aidl::android::hardware::bluetooth::audio::Phy;
 using ::bluetooth::audio::aidl::GetAidlCodecIdFromStackFormat;
 using ::bluetooth::audio::aidl::GetAidlLeAudioBroadcastConfigurationRequirementFromStackFormat;
 using ::bluetooth::audio::aidl::GetAidlLeAudioDeviceCapabilitiesFromStackFormat;
@@ -40,6 +41,7 @@ using ::bluetooth::audio::aidl::GetStackBisConfigFromAidlFormat;
 using ::bluetooth::audio::aidl::GetStackBroadcastConfigurationFromAidlFormat;
 using ::bluetooth::audio::aidl::GetStackCodecIdFromAidlFormat;
 using ::bluetooth::audio::aidl::GetStackLeAudioLtvMapFromAidlFormat;
+using ::bluetooth::audio::aidl::GetStackPhyBitmaskFromAidl;
 using ::bluetooth::audio::aidl::GetStackProviderInfoFromAidl;
 using ::bluetooth::audio::aidl::GetStackSubgroupsFromAidlFormat;
 using ::bluetooth::audio::aidl::GetStackUnicastConfigurationFromAidlFormat;
@@ -241,6 +243,7 @@ PrepareReferenceQosConfiguration(bool is_low_latency) {
                   is_low_latency
                           ? bluetooth::le_audio::types::kTargetLatencyLower
                           : bluetooth::le_audio::types::kTargetLatencyBalancedLatencyReliability,
+          .phy_bitmask = bluetooth::hci::kIsoCigPhy2M,
           .retransmission_number = 2,
           .max_transport_latency = 10,
           .sduIntervalUs = 10000,
@@ -1603,6 +1606,45 @@ TEST(BluetoothAudioClientInterfaceAidlTest, GetStackProviderInfoFromAidlEncoding
 
   ASSERT_EQ(stack_provider_info->encoding_codec_configs.size(), 2u);
   ASSERT_EQ(stack_provider_info->decoding_codec_configs.size(), 0u);
+}
+
+TEST(BluetoothAudioClientInterfaceAidlTest, GetStackPhyBitmaskFromAidlPhy) {
+  // Empty vector
+  std::vector<Phy> empty_phy_array;
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(empty_phy_array), 0);
+
+  // Single elements
+  std::vector<Phy> phy_1m = {Phy::ONE_M};
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(phy_1m), bluetooth::hci::kIsoCigPhy1M);
+
+  std::vector<Phy> phy_2m = {Phy::TWO_M};
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(phy_2m), bluetooth::hci::kIsoCigPhy2M);
+
+  std::vector<Phy> phy_coded = {Phy::CODED};
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(phy_coded), bluetooth::hci::kIsoCigPhyC);
+
+  // Combinations
+  std::vector<Phy> phy_1m_2m = {Phy::ONE_M, Phy::TWO_M};
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(phy_1m_2m),
+            bluetooth::hci::kIsoCigPhy1M | bluetooth::hci::kIsoCigPhy2M);
+
+  std::vector<Phy> phy_1m_coded = {Phy::ONE_M, Phy::CODED};
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(phy_1m_coded),
+            bluetooth::hci::kIsoCigPhy1M | bluetooth::hci::kIsoCigPhyC);
+
+  std::vector<Phy> phy_2m_coded = {Phy::TWO_M, Phy::CODED};
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(phy_2m_coded),
+            bluetooth::hci::kIsoCigPhy2M | bluetooth::hci::kIsoCigPhyC);
+
+  std::vector<Phy> phy_all = {Phy::ONE_M, Phy::TWO_M, Phy::CODED};
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(phy_all), bluetooth::hci::kIsoCigPhy1M |
+                                                         bluetooth::hci::kIsoCigPhy2M |
+                                                         bluetooth::hci::kIsoCigPhyC);
+
+  // Duplicates
+  std::vector<Phy> phy_duplicates = {Phy::ONE_M, Phy::TWO_M, Phy::ONE_M};
+  ASSERT_EQ(GetStackPhyBitmaskFromAidl(phy_duplicates),
+            bluetooth::hci::kIsoCigPhy1M | bluetooth::hci::kIsoCigPhy2M);
 }
 
 }  // namespace

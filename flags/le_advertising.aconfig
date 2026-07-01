@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "multi_adv_index"
-    namespace: "bluetooth"
-    description: "start multi-advertising index from 0"
-    bug: "465985107"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "encrypted_advertising_data_fr"
     namespace: "bluetooth"
     description: "Encrypted Advertising Data Process"

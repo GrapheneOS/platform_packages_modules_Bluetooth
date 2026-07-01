@@ -129,6 +129,11 @@ object HeadsetClientHalConstants {
     const val IN_BAND_RING_NOT_PROVIDED = 0
     const val IN_BAND_RING_PROVIDED = 1
 
+    // Accept call policies
+    const val CALL_ACCEPT_NONE = 0
+    const val CALL_ACCEPT_HOLD = 1
+    const val CALL_ACCEPT_TERMINATE = 2
+
     // AG features masks
     // match up with masks in bt_hf_client.h
     // Three-way calling

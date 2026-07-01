@@ -22,6 +22,8 @@ import android.os.Bundle;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.ConferenceCall;
 import com.android.bluetooth.call_audio.sink.DirectCall;
 
 import java.util.Collections;
@@ -37,11 +39,6 @@ import java.util.function.Function;
  */
 public class HeadsetClientServiceInterface {
     private static final String TAG = HeadsetClientServiceInterface.class.getSimpleName();
-
-    /* Action policy for other calls when accepting call */
-    public static final int CALL_ACCEPT_NONE = 0;
-    public static final int CALL_ACCEPT_HOLD = 1;
-    public static final int CALL_ACCEPT_TERMINATE = 2;
 
     HeadsetClientServiceInterface() {}
 
@@ -62,37 +59,10 @@ public class HeadsetClientServiceInterface {
         return withHeadsetClient(hC -> hC.dial(device, number), null);
     }
 
-    public boolean enterPrivateMode(BluetoothDevice device, int index) {
-        return withHeadsetClient(hC -> hC.enterPrivateMode(device, index), false);
-    }
-
-    public boolean sendDTMF(BluetoothDevice device, byte code) {
-        return withHeadsetClient(hC -> hC.sendDTMF(device, code), false);
-    }
-
-    public boolean terminateCall(BluetoothDevice device, DirectCall call) {
-        var uuid = call != null ? call.getUuid() : null;
-        return withHeadsetClient(hC -> hC.terminateCall(device, uuid), false);
-    }
-
-    public boolean holdCall(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.holdCall(device), false);
-    }
-
-    public boolean acceptCall(BluetoothDevice device, int flag) {
-        return withHeadsetClient(hC -> hC.acceptCall(device, flag), false);
-    }
-
-    public boolean rejectCall(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.rejectCall(device), false);
-    }
-
-    public boolean connectAudio(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.connectAudio(device), false);
-    }
-
-    public boolean disconnectAudio(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.disconnectAudio(device), false);
+    public boolean conference(BluetoothDevice device, Call call1, Call call2) {
+        var uuid1 = call1 != null ? call1.getUuid() : null;
+        var uuid2 = call2 != null ? call2.getUuid() : null;
+        return withHeadsetClient(hC -> hC.conference(device, uuid1, uuid2), false);
     }
 
     public @Nullable Set<Integer> getCurrentAgFeatures(BluetoothDevice device) {
@@ -113,9 +83,10 @@ public class HeadsetClientServiceInterface {
                 Collections.emptyList());
     }
 
-    public boolean hasHfpClientEcc(BluetoothDevice device) {
-        Set<Integer> features = getCurrentAgFeatures(device);
-        return features != null && features.contains(HeadsetClientHalConstants.PEER_FEAT_ECC);
+    public List<ConferenceCall> getCurrentConferenceCalls(BluetoothDevice device) {
+        return withHeadsetClient(
+                hC -> Collections.unmodifiableList(hC.getCurrentConferenceCalls(device)),
+                Collections.emptyList());
     }
 
     public int getAudioState(BluetoothDevice device) {

@@ -689,8 +689,11 @@ std::optional<types::CigQosConfig> LeAudioDeviceGroup::GetActiveCigQosConfig(voi
     return std::nullopt;
   }
 
-  config.phy_c_to_p = GetPhyBitmask(bluetooth::le_audio::types::kLeAudioDirectionSink);
-  config.phy_p_to_c = GetPhyBitmask(bluetooth::le_audio::types::kLeAudioDirectionSource);
+  uint8_t sink_phy_bitmask = GetPhyBitmask(bluetooth::le_audio::types::kLeAudioDirectionSink);
+  uint8_t source_phy_bitmask = GetPhyBitmask(bluetooth::le_audio::types::kLeAudioDirectionSource);
+
+  config.phy_c_to_p = utils::GetPreferredSinglePhy(sink_phy_bitmask);
+  config.phy_p_to_c = utils::GetPreferredSinglePhy(source_phy_bitmask);
 
   // Use 1M Phy for the ACK packet from remote device to phone for better
   // sensitivity

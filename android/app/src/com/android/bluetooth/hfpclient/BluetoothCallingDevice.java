@@ -20,6 +20,7 @@ import android.bluetooth.BluetoothDevice;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.ParcelUuid;
+import android.telecom.Conferenceable;
 import android.telecom.Connection;
 import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccount;
@@ -31,6 +32,7 @@ import com.android.bluetooth.call_audio.sink.Call;
 import com.android.bluetooth.call_audio.sink.ConferenceCall;
 import com.android.bluetooth.call_audio.sink.DirectCall;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,9 +90,17 @@ class BluetoothCallingDevice {
         debug("SCO state = " + audioState);
 
         List<DirectCall> calls = mServiceInterface.getCurrentCalls(mDevice);
+        List<ConferenceCall> conferences = mServiceInterface.getCurrentConferenceCalls(mDevice);
         debug("Got calls " + calls);
+        debug("Got conferences " + conferences);
+
         for (DirectCall call : calls) {
             onCallAdded(call);
+        }
+
+        // We only support one conference for now, so only add the first one
+        if (conferences.size() > 0) {
+            onConferenceCallAdded(conferences.get(0));
         }
     }
 
@@ -176,23 +186,11 @@ class BluetoothCallingDevice {
     /**
      * Notify this device registry of a request from Telecom to conference two existing connections
      */
-    synchronized void onConference(Connection connection1, Connection connection2) {
-        debug("onConference(connection1=" + connection2 + ", connection2=" + connection2 + ")");
-
-        if (mConference == null) {
-            mConference = new BluetoothConference(mDevice, mPhoneAccountHandle, mServiceInterface);
-            mConference.setExtras(mScoState);
-        }
-
-        // Telecom should not request to merge conferences that have not been previously associated
-        // with Telecom. No need to have an isAssociated() check here.
-        if (connection1.getConference() == null) {
-            mConference.addConnection(connection1);
-        }
-
-        if (connection2.getConference() == null) {
-            mConference.addConnection(connection2);
-        }
+    synchronized void onConference(BluetoothConnection conn1, BluetoothConnection conn2) {
+        debug("onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
+        Call call1 = conn1.getCall();
+        Call call2 = conn2.getCall();
+        mServiceInterface.conference(mDevice, call1, call2);
     }
 
     /*
@@ -202,19 +200,14 @@ class BluetoothCallingDevice {
      * including setting call state, features, conferenceables, and parent conference ID
      */
     synchronized void onConnectionAssociated(BluetoothConnection connection) {
-        connection.onAssociated();
-        updateConferenceableConnections();
-    }
-
-    /*
-     * Notify that a conference this device registry owns has been associated with Telecom
-     *
-     * <p>Conferences that have been associated with Telecom are free to have their state updated,
-     * including setting call state, features, conferenceables, and child connection IDs
-     */
-    synchronized void onConferenceAssociated(BluetoothConference conference) {
-        conference.onAssociated();
-        updateConferenceableConnections();
+        UUID uuid = connection.getUUID();
+        if (mConnections.containsKey(uuid)) {
+            connection.onAssociated();
+            if (mConference != null) {
+                updateConferenceMembers(mConference);
+            }
+            updateAllConferenceables();
+        }
     }
 
     /** Notify this device registry of a change in audio state */
@@ -264,10 +257,8 @@ class BluetoothCallingDevice {
         handleConferenceCall(conference);
     }
 
-    /** Notify this calling device of an update to a given call. */
+    /* Handle an update to a direct call */
     private synchronized void handleDirectCall(DirectCall call) {
-        debug("handleCall(call=" + call + ")");
-
         BluetoothConnection connection = mConnections.get(call.getUuid());
 
         // We need to have special handling for calls that mysteriously convert from
@@ -295,17 +286,36 @@ class BluetoothCallingDevice {
 
             // TERMINATED calls will always end up DISCONNECTED after a handleCallChanged call
             if (connection.getState() == Connection.STATE_DISCONNECTED) {
-                debug("Removing connection=" + connection);
+                info("Removing connection=" + connection);
                 mConnections.remove(call.getUuid());
             }
         }
 
-        updateConferenceableConnections();
+        if (!connection.isAssociated()) {
+            debug("Connection is not associated with Telecom yet. Don't add to a conference yet.");
+            return;
+        }
+
+        // Add/Remove call from conference if this connection is associated and we have a conference
+        // Note that call providers should *try* to ensure they notify of (1) child call existence,
+        // (2) conference existence, then (3) conference attach events, such that if we get a call
+        // changed event with a parent call, that we already know about the parent.
+        if (mConference != null) {
+            updateConferenceMembers(mConference);
+        }
+
+        // Set the conferenceable calls based on what's reported in the update, including an
+        // existing conference. Call sources are expected to manage this list properly. We just need
+        // to make sure the UUIDs given in the update match our working set. Note that this
+        // connection will be added to the conference when the update on the conference occurs. You
+        // can't set the parent of a call. You add the call to a conference and the framework
+        // handles the rest.
+        updateConnectionConferenceables(connection);
     }
 
     /** Create a new Telecom Connection based on a given non-null call */
     private synchronized BluetoothConnection createConnection(DirectCall call) {
-        debug("createConnection(call=" + call + ")");
+        info("createConnection(call=" + call + ")");
         BluetoothConnection connection = new BluetoothConnection(mDevice, call, mConnServ);
         connection.setExtras(mScoState);
         return connection;
@@ -356,77 +366,135 @@ class BluetoothCallingDevice {
         }
     }
 
-    /* Notify this calling device of an update to a given conference call. */
-    private synchronized void handleConferenceCall(ConferenceCall conferenceCall) {
-        verbose("handleConferenceCall(conferenceCall=" + conferenceCall + ")");
-    }
-
-    /**
-     * Updates any conferenceable connections
-     *
-     * <p>This will inspect the current list of calls for the device and build a Telecom Conference
-     * if one exists. If one already exists, the state can be updated. It will ensure that the
-     * conference has the right child Connections and the child Connections has the right parent set
-     *
-     * <p>Calls associated with this device that are _not_ currently in the Conference should be
-     * marked as conferenceable with the Conference.
-     */
-    private synchronized void updateConferenceableConnections() {
-        boolean addConf = false;
-        debug("Existing connections: " + mConnections + " existing conference " + mConference);
-
-        // If we have an existing conference call then loop through all connections and update any
-        // connections that may have switched from conference -> non-conference.
-        if (mConference != null) {
-            for (Connection confConn : mConference.getConnections()) {
-                BluetoothConnection connection = (BluetoothConnection) confConn;
-                if (!connection.isAssociated() || !connection.inConference()) {
-                    debug("Removing connection " + confConn + " from conference.");
-                    mConference.removeConnection(confConn);
-                }
-            }
+    private void updateConnectionConferenceables(BluetoothConnection connection) {
+        DirectCall call = connection.getCall();
+        if (call == null) {
+            return;
         }
 
-        // If we have connections that are not already part of the conference then add them.
-        // NOTE: addConnection takes care of duplicates (by mem addr) and the lifecycle of a
-        // connection is maintained by the UUID.
-        for (Connection otherConn : mConnections.values()) {
-            BluetoothConnection connection = (BluetoothConnection) otherConn;
+        List<Conferenceable> conferenceables = new ArrayList<>();
+        for (Call conferenceable : call.getConferenceableCalls()) {
+            UUID uuid = conferenceable.getUuid();
+            if (mConference != null && uuid.equals(mConference.getUUID())) {
+                if (!mConference.isAssociated()) {
+                    continue;
+                }
+                conferenceables.add(mConference);
+            } else if (mConnections.containsKey(uuid)) {
+                BluetoothConnection conn = mConnections.get(uuid);
+                if (!conn.isAssociated()) {
+                    continue;
+                }
+                conferenceables.add(conn);
+            }
+        }
+        connection.setConferenceables(conferenceables);
+    }
 
-            // Explicitly skip Connections that have not been associated with Telecom
-            if (!connection.isAssociated()) {
+    /* Notify this calling device of an update to a given conference call. */
+    synchronized void handleConferenceCall(ConferenceCall conferenceCall) {
+        if (conferenceCall == null) {
+            error("handleConferenceCall(conference=null): Conference update cannot be null");
+            return;
+        }
+
+        // If this is the first time we've seen this conference, create it internally. Wait for at
+        // least one member to be associated with Telecom before adding the conference though.
+        if (mConference == null) {
+            info("handleConferenceCall(conference=" + conferenceCall + "): Conference started");
+            mConference = new BluetoothConference(mDevice, mPhoneAccountHandle, conferenceCall);
+            mConference.setExtras(mScoState);
+        } else {
+            // Otherwise, just update our conference state
+            debug("handleConferenceCall(conference=" + conferenceCall + "): Conference updated");
+            mConference.onConferenceUpdated(conferenceCall);
+        }
+
+        // If the new state is terminated then clean up the call
+        if (conferenceCall.getState() == Call.State.TERMINATED) {
+            info("handleConferenceCall(conference=" + conferenceCall + "): Conference terminated");
+            mConference = null;
+            return;
+        }
+
+        // Set our conference's set of conferenced calls to match the update
+        updateConferenceMembers(mConference);
+
+        // Update our conference's list of conferenceable calls to match the update
+        updateConferenceConferenceables(mConference);
+    }
+
+    private synchronized void notifyTelecomOfConference(BluetoothConference conference) {
+        if (conference.isAssociated()) {
+            debug("notifyTelecomOfConference(): Conference is already associated with Telecom");
+            return;
+        }
+
+        info("notifyTelecomOfConference(): Conference added");
+        mConnServ.addConference(conference);
+        conference.onAssociated();
+    }
+
+    private synchronized void updateConferenceMembers(BluetoothConference conference) {
+        if (conference == null) {
+            return;
+        }
+
+        ConferenceCall conferenceCall = conference.getConferenceCall();
+        if (conferenceCall == null) {
+            return;
+        }
+
+        List<BluetoothConnection> connections = new ArrayList<>();
+        for (Call child : conferenceCall.getConferencedCalls()) {
+            BluetoothConnection connection = mConnections.get(child.getUuid());
+            if (connection == null || !connection.isAssociated()) {
+                debug("Connection is not associated with Telecom yet. Skip.");
+                continue;
+            }
+            connections.add(connection);
+        }
+
+        // If we have associated members, we can start the conference in Telecom
+        if (connections.size() > 0 && !conference.isAssociated()) {
+            notifyTelecomOfConference(conference);
+        }
+
+        conference.setConferencedCalls(connections);
+    }
+
+    private void updateConferenceConferenceables(BluetoothConference conference) {
+        if (conference == null) {
+            return;
+        }
+
+        ConferenceCall conferenceCall = conference.getConferenceCall();
+        if (conferenceCall == null) {
+            return;
+        }
+
+        List<Connection> conferenceables = new ArrayList<>();
+        for (Call conferenceable : conferenceCall.getConferenceableCalls()) {
+            BluetoothConnection connection = mConnections.get(conferenceable.getUuid());
+            if (connection == null || !connection.isAssociated()) {
+                debug("Connection is not associated with Telecom yet. Not conferenceable");
                 continue;
             }
 
-            if (connection.inConference()) {
-                // If this is the first connection with conference, create the conference first.
-                if (mConference == null) {
-                    info("Creating a conference call");
-                    mConference =
-                            new BluetoothConference(
-                                    mDevice, mPhoneAccountHandle, mServiceInterface);
-                    mConference.setExtras(mScoState);
-                }
-                if (mConference.addConnection(otherConn)) {
-                    debug("Adding connection " + otherConn + " to conference.");
-                    addConf = true;
-                }
-            }
+            conferenceables.add(connection);
         }
+        // Note: Conference#setConferenceables would be preferred, as it can support indicating that
+        // one conference is conferenceable with another. However this API is new and flag guarded
+        // so use setConferenceableConnections for backwards compatibility until we know we need the
+        // new API
+        conference.setConferenceableConnections(conferenceables);
+    }
 
-        // If we have no connections in the conference we should simply end it.
-        if (mConference != null && mConference.getConnections().size() == 0) {
-            debug("Conference has no connection, destroying");
-            mConference.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
-            mConference.destroy();
-            mConference = null;
+    private synchronized void updateAllConferenceables() {
+        for (BluetoothConnection connection : mConnections.values()) {
+            updateConnectionConferenceables(connection);
         }
-
-        // If we have a valid conference and not previously added then add it.
-        if (mConference != null && addConf) {
-            debug("Adding conference to stack.");
-            mConnServ.addConference(mConference);
-        }
+        updateConferenceConferenceables(mConference);
     }
 
     /* Disconnect all calls and conferences */
@@ -469,10 +537,6 @@ class BluetoothCallingDevice {
     }
 
     // Per-Device logging
-
-    private void verbose(String message) {
-        Log.v(TAG, "[" + mDevice + "] " + message);
-    }
 
     private void debug(String message) {
         Log.d(TAG, "[" + mDevice + "] " + message);

@@ -51,6 +51,7 @@ abstract class BaseRoleFragment : Fragment() {
 
         setupRecyclerViewAdapter(view)
         setupViewModelObservers()
+        setupGlobalMediaPlayer(view)
 
         val propertyCard = view.findViewById<View>(R.id.property_flipper_card)
         if (getRole() == LeAudioRecycleViewAdapter.Role.PERIPHERAL) {
@@ -65,6 +66,59 @@ abstract class BaseRoleFragment : Fragment() {
             leAudioViewModel.queryDevices()
             ObjectAnimator.ofFloat(fab, "rotation", 0f, 360f).setDuration(500).start()
         }
+    }
+
+    private fun setupGlobalMediaPlayer(view: View) {
+        if (getRole() != LeAudioRecycleViewAdapter.Role.PERIPHERAL) {
+            return
+        }
+
+        val mediaPlayerLayout = view.findViewById<View>(R.id.global_media_player) ?: return
+        mediaPlayerLayout.visibility = View.VISIBLE
+
+        val mediaTrackTitle =
+            mediaPlayerLayout.findViewById<android.widget.TextView>(R.id.media_track_title)
+        val mediaTrackArtist =
+            mediaPlayerLayout.findViewById<android.widget.TextView>(R.id.media_track_artist)
+        val mediaPlaybackStatus =
+            mediaPlayerLayout.findViewById<android.widget.TextView>(R.id.media_playback_status)
+        val btnMediaPrev =
+            mediaPlayerLayout.findViewById<android.widget.Button>(R.id.btn_media_prev)
+        val btnMediaPlayPause =
+            mediaPlayerLayout.findViewById<android.widget.Button>(R.id.btn_media_play_pause)
+        val btnMediaStop =
+            mediaPlayerLayout.findViewById<android.widget.Button>(R.id.btn_media_stop)
+        val btnMediaNext =
+            mediaPlayerLayout.findViewById<android.widget.Button>(R.id.btn_media_next)
+
+        leAudioViewModel.mediaTrackTitle.observe(viewLifecycleOwner) { title ->
+            mediaTrackTitle?.text = title
+        }
+        leAudioViewModel.mediaTrackArtist.observe(viewLifecycleOwner) { artist ->
+            mediaTrackArtist?.text = artist
+        }
+        leAudioViewModel.mediaPlaybackStatus.observe(viewLifecycleOwner) { status ->
+            mediaPlaybackStatus?.text = status
+            if (btnMediaPlayPause != null) {
+                if (status == "Playing") {
+                    btnMediaPlayPause.text = "⏸"
+                } else {
+                    btnMediaPlayPause.text = "▶"
+                }
+            }
+        }
+
+        btnMediaPlayPause?.setOnClickListener {
+            val isPlaying = leAudioViewModel.mediaPlaybackStatus.value == "Playing"
+            if (isPlaying) {
+                leAudioViewModel.mediaPause()
+            } else {
+                leAudioViewModel.mediaPlay()
+            }
+        }
+        btnMediaStop?.setOnClickListener { leAudioViewModel.mediaStop() }
+        btnMediaPrev?.setOnClickListener { leAudioViewModel.mediaPrev() }
+        btnMediaNext?.setOnClickListener { leAudioViewModel.mediaNext() }
     }
 
     internal fun setupRecyclerViewAdapter(view: View) {

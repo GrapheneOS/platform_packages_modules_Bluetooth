@@ -1258,18 +1258,18 @@ static void gatts_process_attribute_req(tGATT_TCB& tcb, uint16_t cid, uint8_t op
  *
  * Function         gatts_proc_srv_chg_ind_ack
  *
- * Description      This function process the service changed indicaiton ACK
+ * Description      This function process the service changed indication ACK
  *
  * Returns          void
  *
  ******************************************************************************/
-void gatts_proc_srv_chg_ind_ack(tGATT_TCB tcb) {
+void gatts_proc_srv_chg_ind_ack(const RawAddress& bda) {
   tGATTS_SRV_CHG_REQ req;
   tGATTS_SRV_CHG* p_buf = NULL;
 
   log::verbose("");
 
-  p_buf = gatt_is_bda_in_the_srv_chg_clt_list(tcb.peer_bda);
+  p_buf = gatt_is_bda_in_the_srv_chg_clt_list(bda);
   if (p_buf != NULL) {
     log::verbose("NV update set srv chg = false");
     p_buf->srv_changed = false;
@@ -1320,7 +1320,7 @@ static bool gatts_proc_ind_ack(tGATT_TCB& tcb, uint16_t ack_handle) {
   log::verbose("ack handle={}", ack_handle);
 
   if (ack_handle == gatt_cb.handle_of_h_r) {
-    gatts_proc_srv_chg_ind_ack(tcb);
+    gatts_proc_srv_chg_ind_ack(tcb.peer_bda);
     /* there is no need to inform the application since srv chg is handled
      * internally by GATT */
     continue_processing = false;

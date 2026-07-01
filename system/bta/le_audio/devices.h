@@ -212,6 +212,7 @@ public:
   uint8_t GetSupportedAudioChannelCounts(uint8_t direction) const;
   uint8_t GetPhyBitmask(void) const;
   uint8_t GetPreferredPhyBitmask(uint8_t preferred_phy) const;
+  uint8_t GetPreferredSinglePhy(uint8_t preferred_phy) const;
   bool IsAudioSetConfigurationSupported(const types::AudioSetConfiguration* audio_set_conf) const;
   bool ConfigureAses(const types::AudioSetConfiguration* audio_set_conf, uint8_t group_size,
                      uint8_t direction, types::LeAudioContextType context_type,

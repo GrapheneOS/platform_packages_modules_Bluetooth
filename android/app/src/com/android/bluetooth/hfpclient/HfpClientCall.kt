@@ -28,7 +28,6 @@ class HfpClientCall(
     protocolIdIn: Int,
     hfpStateIn: Int,
     number: String,
-    isMultipartyIn: Boolean,
     val isOutgoing: Boolean,
     isInBandRing: Boolean,
     private val stateMachine: HeadsetClientStateMachine,
@@ -41,25 +40,9 @@ class HfpClientCall(
     var heldByResponseAndHold: Boolean = false
     val creationElapsedMilli: Long = SystemClock.elapsedRealtime()
 
-    var isMultiparty: Boolean
+    val isMultiparty: Boolean
         get() {
             return parent != null
-        }
-        set(value) {
-            if (value) {
-                // Use a dummy conference object to match the abstraction, until conferencing is
-                // brought into the HFP HF stack
-                parent =
-                    HfpClientConferenceCall(
-                        device,
-                        -2,
-                        HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                        false,
-                        stateMachine,
-                    )
-            } else {
-                parent = null
-            }
         }
 
     var hfpState: Int
@@ -103,7 +86,6 @@ class HfpClientCall(
         hfpState = hfpStateIn
         uri = number
         setFeature(Call.Feature.IN_BAND_RING, isInBandRing)
-        isMultiparty = isMultipartyIn
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -115,7 +97,7 @@ class HfpClientCall(
     }
 
     override fun accept() {
-        stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
+        stateMachine.acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_NONE)
     }
 
     override fun reject() {
@@ -127,7 +109,7 @@ class HfpClientCall(
     }
 
     override fun unhold() {
-        stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_HOLD)
+        stateMachine.acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD)
     }
 
     override fun terminate() {
@@ -164,6 +146,12 @@ class HfpClientCall(
     }
 
     override fun toString(): String {
-        return "HfpClientCall(device=$device, id=$protocolId, uuid=$uuid, state=$state, number=$uri, multiparty=$isMultiparty, isOutgoing=$isOutgoing, isInBandRing=${supportsFeature(Call.Feature.IN_BAND_RING)})"
+        var conference = parent?.protocolId?.toString() ?: ""
+        val conferenceablesString =
+            getConferenceableCalls().joinToString(separator = ",", prefix = "[", postfix = "]") {
+                conferenceable ->
+                "${conferenceable.protocolId}"
+            }
+        return "HfpClientCall(device=$device, id=$protocolId, uuid=$uuid, state=$state, number=$uri, multiparty=$isMultiparty, isOutgoing=$isOutgoing, isInBandRing=${supportsFeature(Call.Feature.IN_BAND_RING)}, parent=$conference, conferenceables=$conferenceablesString)"
     }
 }

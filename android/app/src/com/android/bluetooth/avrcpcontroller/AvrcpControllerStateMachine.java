@@ -1769,15 +1769,13 @@ class AvrcpControllerStateMachine extends StateMachine {
                 return null;
             }
 
+            String title = "";
+            if (track.getDescription().getTitle() != null) {
+                title = track.getDescription().getTitle().toString();
+            }
+
             return new MediaSource.Metadata(
-                    track.getDescription().getTitle().toString(),
-                    "",
-                    "",
-                    0,
-                    0,
-                    "",
-                    0,
-                    track.getDescription().getIconUri());
+                    title, "", "", 0, 0, "", 0, track.getDescription().getIconUri());
         }
 
         private static MediaSource.PlaybackStatus toPlaybackStatus(

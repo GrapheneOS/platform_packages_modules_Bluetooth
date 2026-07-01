@@ -307,18 +307,21 @@ class BroadcastSinkService(
      * @param filters A list of filters to apply to the scan results.
      * @param preferredScanSettings The desired scan setting. The actual scanSetting will be
      *   determined by the scanManager.
+     * @return The error code in BluetoothStatusCodes for immediate failures. Otherwise, {@link
+     *   BluetoothStatusCodes#SUCCESS} when the start search request is successfully executed.
      */
     fun startSearchingForSources(
         filters: List<ScanFilter> = emptyList(),
         preferredScanSettings: ScanSettings?,
-    ) {
-        startSearchingForSourcesInternal(filters, preferredScanSettings, foreground = true)
-    }
+    ) = startSearchingForSourcesInternal(filters, preferredScanSettings, foreground = true)
 
-    /** Stops an ongoing search for nearby Broadcast Sources */
-    fun stopSearchingForSources() {
-        stopSearchingForSourcesInternal(foreground = true)
-    }
+    /**
+     * Stops an ongoing search for nearby Broadcast Sources
+     *
+     * @return The error code in BluetoothStatusCodes for immediate failures. Otherwise, {@link
+     *   BluetoothStatusCodes#SUCCESS} when the stop search request is successfully executed.
+     */
+    fun stopSearchingForSources() = stopSearchingForSourcesInternal(foreground = true)
 
     /**
      * Internal helper to start searching for nearby LE Audio Broadcast Sources.
@@ -341,13 +344,15 @@ class BroadcastSinkService(
      * @param preferredScanSettings The desired scan settings.
      * @param foreground True if the search request is user-driven (foreground), false if internally
      *   triggered.
+     * @return The error code in BluetoothStatusCodes for immediate failures. Otherwise, {@link
+     *   BluetoothStatusCodes#SUCCESS} when the start search request is successfully executed.
      */
     @VisibleForTesting
     fun startSearchingForSourcesInternal(
         filters: List<ScanFilter> = emptyList(),
         preferredScanSettings: ScanSettings?,
         foreground: Boolean,
-    ) {
+    ): Int {
         Log.d(
             TAG,
             "startSearchingForSourcesInternal() filters: $filters, " +
@@ -366,15 +371,12 @@ class BroadcastSinkService(
         synchronized(scanLock) {
             // 1. Guard clauses (validation and fast returns)
             if (foreground && isForegroundScan) {
-                callbacks.notifySearchStartFailed(
-                    BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE
-                )
-                return
+                return BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE
             }
 
             if (!foreground && isBackgroundScan) {
                 Log.d(TAG, "startSearchingForSourcesInternal: background scan already active")
-                return
+                return BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE
             }
 
             if (!foreground && isForegroundScan) {
@@ -386,7 +388,7 @@ class BroadcastSinkService(
                     "startSearchingForSourcesInternal: scanner already running " +
                         "in better foreground mode.",
                 )
-                return
+                return BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE
             }
 
             // 2. State mutation for cases that actually start/upgrade scanner
@@ -418,6 +420,7 @@ class BroadcastSinkService(
                         .build()
             sinkScanCallback.start(filters, settings)
         }
+        return BluetoothStatusCodes.SUCCESS
     }
 
     /**
@@ -439,17 +442,18 @@ class BroadcastSinkService(
      *
      * @param foreground True if the stop request is user-driven (foreground), false if internally
      *   triggered.
+     * @return The error code in BluetoothStatusCodes for immediate failures. Otherwise, {@link
+     *   BluetoothStatusCodes#SUCCESS} when the stop search request is successfully executed.
      */
-    internal fun stopSearchingForSourcesInternal(foreground: Boolean) {
+    internal fun stopSearchingForSourcesInternal(foreground: Boolean): Int {
         Log.d(TAG, "stopSearchingForSourcesInternal() foreground: $foreground")
         synchronized(scanLock) {
             // 1. Guard clauses
             if (foreground && !isForegroundScan) {
-                callbacks.notifySearchStopFailed(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
-                return
+                return BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE
             }
             if (!foreground && !isBackgroundScan) {
-                return
+                return BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE
             }
 
             // 2. State mutation
@@ -515,6 +519,7 @@ class BroadcastSinkService(
             }
             callbacks.notifySearchStopped(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST)
         }
+        return BluetoothStatusCodes.SUCCESS
     }
 
     /** Returns true if a search is currently in progress. */
@@ -747,32 +752,32 @@ class BroadcastSinkService(
      *
      * The behavior depends on the current state of the sink:
      * <ol>
-     * <li>If the {@code broadcastId} is invalid, the call will fail with the reason {@link
+     * <li>If the {@code broadcastId} is invalid, the call will return {@link
      *   BluetoothStatusCodes#ERROR_BAD_PARAMETERS}.</li>
      * <li>If the sink is already synchronized with the BIG of the **same** source, the call will
-     *   fail with the reason {@link BluetoothStatusCodes#ERROR_ALREADY_IN_TARGET_STATE}.</li>
+     *   return {@link BluetoothStatusCodes#ERROR_ALREADY_IN_TARGET_STATE}.</li>
      * <li>If the sink is already in the process of syncing with the BIG of the **same** source, or
-     *   if a duplicate sync request for the same source is already pending, the call will fail with
-     *   the reason {@link
-     *   BluetoothStatusCodes#ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST}.</li>
+     *   if a duplicate sync request for the same source is already pending, the call will return
+     *   {@link BluetoothStatusCodes#ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST}.</li>
      * <li>If the sink already has an active BIG operation (synchronized, syncing, leaving, or
-     *   updating) or a pending sync request for a **different** source, the call will fail with the
-     *   reason {@link BluetoothStatusCodes#ERROR_ANOTHER_ACTIVE_REQUEST}.</li>
+     *   updating) or a pending sync request for a **different** source, the call will return {@link
+     *   BluetoothStatusCodes#ERROR_ANOTHER_ACTIVE_REQUEST}.</li>
      * <li>If the target source is encrypted but the provided settings do not contain a valid
-     *   Broadcast Code, the call will fail with the reason {@link
+     *   Broadcast Code, the call will return {@link
      *   BluetoothStatusCodes#ERROR_LE_BROADCAST_CODE_REQUIRED}.</li>
      * <li>If the target source's Periodic Advertising (PA) is queued for synchronization or
      *   currently syncing, the call will queue the BIG sync settings as a pending request and
-     *   execute it once the PA synchronization is successfully established.</li>
+     *   execute it once the PA synchronization is successfully established, returning {@link
+     *   BluetoothStatusCodes#SUCCESS}.</li>
      * <li>If the target source is already PA synced and the BIG is currently idle (i.e., in state
      *   {@link BluetoothLeBroadcastSinkSyncStatus#SINK_PA_STATE_SYNCED} and {@link
      *   BluetoothLeBroadcastSinkSyncStatus#SINK_BIG_STATE_IDLE}), the device will proceed to
-     *   synchronize with the BIG directly.</li>
+     *   synchronize with the BIG directly and return {@link BluetoothStatusCodes#SUCCESS}.</li>
      * <li>If the target source's PA is idle but a cached scan result is available, the call will
      *   automatically trigger PA synchronization and queue the BIG sync request to execute once PA
-     *   sync completes.</li>
+     *   sync completes, returning {@link BluetoothStatusCodes#SUCCESS}.</li>
      * <li>If the target source is not tracked or is in the PA idle state with no cached scan
-     *   result, the call will fail with the reason {@link
+     *   result, the call will return {@link
      *   BluetoothStatusCodes#ERROR_LE_BROADCAST_INVALID_BROADCAST_ID}.</li>
      * </ol>
      *
@@ -781,28 +786,23 @@ class BroadcastSinkService(
      * the {@link Callback#onSourceMetadataChanged} will be invoked with the updated metadata.
      *
      * @param settings The settings for the broadcast to sync.
+     * @return The error code of BluetoothStatusCodes for immediate failure. Otherwise, {@link
+     *   BluetoothStatusCodes#SUCCESS} when the sync stream request is accepted (either immediately
+     *   or queued).
      */
-    fun syncSourceStream(settings: BluetoothLeBroadcastSinkSettings.InnerParcel) {
+    fun syncSourceStream(settings: BluetoothLeBroadcastSinkSettings.InnerParcel): Int {
         Log.d(TAG, "syncSourceStream() settings: $settings")
         val sinkSettingsFromParcel = BluetoothLeBroadcastSinkSettings.fromParcel(settings)
         if (sinkSettingsFromParcel == null) {
             Log.w(TAG, "syncSourceStream: Invalid settings")
-            callbacks.notifySourceStreamSyncFailed(
-                LeAudioConstants.INVALID_BROADCAST_ID,
-                BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
-            )
-            return
+            return BluetoothStatusCodes.ERROR_BAD_PARAMETERS
         }
         val broadcastId = sinkSettingsFromParcel.broadcastId
         synchronized(stateLock) {
             // Check if the broadcast ID is valid.
             if (broadcastId == LeAudioConstants.INVALID_BROADCAST_ID) {
                 Log.w(TAG, "syncSourceStream: Invalid broadcastId: $broadcastId")
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_BAD_PARAMETERS
             }
 
             var activeBigId: Int? = getActiveBigSourceId()
@@ -815,11 +815,7 @@ class BroadcastSinkService(
 
             if (activeBigId == broadcastId && activeBigState == SINK_BIG_STATE_SYNCED) {
                 Log.w(TAG, "syncSourceStream: Already synced to the same source: $broadcastId")
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE
             }
 
             if (activeBigId == broadcastId && activeBigState == SINK_BIG_STATE_SYNCING) {
@@ -827,11 +823,7 @@ class BroadcastSinkService(
                     TAG,
                     "syncSourceStream: Duplicate stream sync request in progress for: $broadcastId",
                 )
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST
             }
 
             if (
@@ -845,22 +837,14 @@ class BroadcastSinkService(
                     TAG,
                     "syncSourceStream: Current source $broadcastId is in active state: $stateStr",
                 )
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST
             }
 
             if (activeBigId != null && activeBigId != broadcastId) {
                 val stateStr =
                     BluetoothLeBroadcastSinkSyncStatus.bigStateToString(activeBigState ?: -1)
                 Log.w(TAG, "syncSourceStream: Source $activeBigId is in active state: $stateStr")
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST
             }
 
             // Check if there is already a pending BIG sync request
@@ -870,22 +854,14 @@ class BroadcastSinkService(
                     "syncSourceStream: Duplicate stream sync request already " +
                         "pending for broadcastId: $broadcastId",
                 )
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST
             } else if (pendingBigSyncRequest != null) {
                 Log.w(
                     TAG,
                     "syncSourceStream: Another stream sync request pending " +
                         "for broadcastId: ${pendingBigSyncRequest?.broadcastId}",
                 )
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST
             }
 
             val cachedSyncStatus = sourceStates[broadcastId]
@@ -902,11 +878,7 @@ class BroadcastSinkService(
                     TAG,
                     "syncSourceStream: Broadcast is encrypted but no Broadcast Code is provided",
                 )
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED
             }
 
             // Check if the PA is queued or currently syncing.
@@ -922,7 +894,7 @@ class BroadcastSinkService(
                         "$broadcastId. Queueing pending stream sync request.",
                 )
                 pendingBigSyncRequest = sinkSettingsFromParcel
-                return
+                return BluetoothStatusCodes.SUCCESS
             }
 
             // Check if the PA is synced.
@@ -936,21 +908,18 @@ class BroadcastSinkService(
                     )
                     pendingBigSyncRequest = sinkSettingsFromParcel
                     syncSourceInfo(broadcastId)
-                    return
+                    return BluetoothStatusCodes.SUCCESS
                 }
                 Log.d(
                     TAG,
                     "syncSourceStream: PA is idle and no scanResult for broadcastId: $broadcastId.",
                 )
                 // TODO: b/517362698 - replace with a background scan and handle timeouts/queuing.
-                callbacks.notifySourceStreamSyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_BROADCAST_ID,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_BROADCAST_ID
             }
 
             executeSyncSourceStream(sinkSettingsFromParcel)
+            return BluetoothStatusCodes.SUCCESS
         }
     }
 
@@ -958,19 +927,34 @@ class BroadcastSinkService(
      * Stops receiving broadcast audio from the given broadcastId. This will unsync both the PA and
      * BIG sync from the source.
      *
+     * The behavior depends on the current state of the sink:
+     * <ol>
+     * <li>If the {@code broadcastId} is invalid, the call will return {@link
+     *   BluetoothStatusCodes#ERROR_BAD_PARAMETERS}.</li>
+     * <li>If a pending BIG sync request exists for the same {@code broadcastId}, it is canceled
+     *   along with any pending PA sync requests, and the call will return {@link
+     *   BluetoothStatusCodes#SUCCESS}.</li>
+     * <li>If the BIG stream is already idle (i.e. not syncing or synced) and PA sync is active, the
+     *   PA sync is unsynced and the call will return {@link BluetoothStatusCodes#SUCCESS}.</li>
+     * <li>If the BIG stream is already idle and PA sync is not active, the call will return {@link
+     *   BluetoothStatusCodes#ERROR_ALREADY_IN_TARGET_STATE}.</li>
+     * <li>If the BIG stream is currently leaving or updating, the call will return {@link
+     *   BluetoothStatusCodes#ERROR_ANOTHER_ACTIVE_REQUEST}.</li>
+     * <li>Otherwise, it initiates the BIG sync teardown and returns {@link
+     *   BluetoothStatusCodes#SUCCESS}.</li>
+     * </ol>
+     *
      * @param broadcastId The id of the broadcast sources to stop stream syncing.
+     * @return The error code of BluetoothStatusCodes for immediate failure. Otherwise, {@link
+     *   BluetoothStatusCodes#SUCCESS} when the unsync stream request is accepted.
      */
-    fun unsyncSourceStream(broadcastId: Int) {
+    fun unsyncSourceStream(broadcastId: Int): Int {
         Log.d(TAG, "unsyncSourceStream() broadcastId: $broadcastId")
         synchronized(stateLock) {
             // Check if the broadcast ID is valid.
             if (broadcastId == LeAudioConstants.INVALID_BROADCAST_ID) {
                 Log.w(TAG, "unsyncSourceStream: Invalid broadcastId: $broadcastId")
-                callbacks.notifySourceStreamUnsyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_BAD_PARAMETERS
             }
 
             // Cancel any prior pending BIG sync request
@@ -988,7 +972,7 @@ class BroadcastSinkService(
                     broadcastId,
                     BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
                 )
-                return
+                return BluetoothStatusCodes.SUCCESS
             }
 
             val cachedSyncStatus = sourceStates[broadcastId]
@@ -1023,14 +1007,10 @@ class BroadcastSinkService(
                         broadcastId,
                         BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
                     )
-                    return
+                    return BluetoothStatusCodes.SUCCESS
                 }
 
-                callbacks.notifySourceStreamUnsyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE
             } else if (
                 bigSyncState == SINK_BIG_STATE_LEAVING || bigSyncState == SINK_BIG_STATE_UPDATING
             ) {
@@ -1039,11 +1019,7 @@ class BroadcastSinkService(
                     TAG,
                     "unsyncSourceStream: BIG is leaving/updating for broadcastId: $broadcastId.",
                 )
-                callbacks.notifySourceStreamUnsyncFailed(
-                    broadcastId,
-                    BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
-                )
-                return
+                return BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST
             }
 
             handler.post {
@@ -1056,6 +1032,7 @@ class BroadcastSinkService(
                     )
                 }
             }
+            return BluetoothStatusCodes.SUCCESS
         }
     }
 
@@ -1629,9 +1606,7 @@ class BroadcastSinkService(
             val reason = msg.arg2
             when (msg.what) {
                 MSG_SEARCH_STARTED -> callback.onSearchStarted()
-                MSG_SEARCH_START_FAILED -> callback.onSearchStartFailed(reason)
                 MSG_SEARCH_STOPPED -> callback.onSearchStopped(reason)
-                MSG_SEARCH_STOP_FAILED -> callback.onSearchStopFailed(reason)
                 MSG_SOURCE_FOUND -> {
                     val metadata = msg.obj as BluetoothLeBroadcastMetadata
                     callback.onSourceFound(metadata)
@@ -1655,16 +1630,8 @@ class BroadcastSinkService(
             obtainMessage(MSG_SEARCH_STARTED).sendToTarget()
         }
 
-        fun notifySearchStartFailed(reason: Int) {
-            obtainMessage(MSG_SEARCH_START_FAILED, 0, reason).sendToTarget()
-        }
-
         fun notifySearchStopped(reason: Int) {
             obtainMessage(MSG_SEARCH_STOPPED, 0, reason).sendToTarget()
-        }
-
-        fun notifySearchStopFailed(reason: Int) {
-            obtainMessage(MSG_SEARCH_STOP_FAILED, 0, reason).sendToTarget()
         }
 
         fun notifySourceLost(broadcastId: Int) {
@@ -1890,16 +1857,14 @@ class BroadcastSinkService(
         private val MATCH_ANY_SERVICE_DATA_MASK = byteArrayOf(0x00, 0x00, 0x00)
 
         private const val MSG_SEARCH_STARTED = 1
-        private const val MSG_SEARCH_START_FAILED = 2
-        private const val MSG_SEARCH_STOPPED = 3
-        private const val MSG_SEARCH_STOP_FAILED = 4
-        private const val MSG_SOURCE_FOUND = 5
-        private const val MSG_SOURCE_LOST = 6
-        private const val MSG_SOURCE_STREAM_SYNCED = 7
-        private const val MSG_SOURCE_STREAM_SYNC_FAILED = 8
-        private const val MSG_SOURCE_STREAM_UNSYNCED = 9
-        private const val MSG_SOURCE_STREAM_UNSYNC_FAILED = 10
-        private const val MSG_SOURCE_METADATA_CHANGED = 11
+        private const val MSG_SEARCH_STOPPED = 2
+        private const val MSG_SOURCE_FOUND = 3
+        private const val MSG_SOURCE_LOST = 4
+        private const val MSG_SOURCE_STREAM_SYNCED = 5
+        private const val MSG_SOURCE_STREAM_SYNC_FAILED = 6
+        private const val MSG_SOURCE_STREAM_UNSYNCED = 7
+        private const val MSG_SOURCE_STREAM_UNSYNC_FAILED = 8
+        private const val MSG_SOURCE_METADATA_CHANGED = 9
 
         private fun mapNativeReasonToStatusCode(reason: Int): Int {
             return when (NativeReason.fromInt(reason)) {

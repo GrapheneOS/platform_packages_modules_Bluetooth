@@ -20,11 +20,20 @@ package com.android.bluetooth.leaudio;
 import android.app.Application;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeBroadcastMetadata;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.media.MediaMetadata;
+import android.media.browse.MediaBrowser;
+import android.media.session.MediaController;
+import android.media.session.PlaybackState;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 
 import java.util.List;
 
@@ -32,15 +41,196 @@ public class LeAudioViewModel extends AndroidViewModel {
     private final BluetoothProxy bluetoothProxy;
     private BluetoothDevice directedAdvTarget = null;
 
+    private MediaBrowser mediaBrowser;
+    private MediaController mediaController;
+
+    public final MutableLiveData<String> mediaTrackTitle =
+            new MutableLiveData<>("No media metadata");
+    public final MutableLiveData<String> mediaTrackArtist = new MutableLiveData<>("Unknown artist");
+    public final MutableLiveData<String> mediaPlaybackStatus = new MutableLiveData<>("Stopped");
+
     public LeAudioViewModel(@NonNull Application application) {
         super(application);
         bluetoothProxy = BluetoothProxy.getBluetoothProxy(application);
         bluetoothProxy.initProfiles();
+        initMediaBrowser();
+    }
+
+    private ComponentName discoverBluetoothMediaBrowserService() {
+        PackageManager pm = getApplication().getPackageManager();
+        Intent intent = new Intent("android.media.browse.MediaBrowserService");
+        List<ResolveInfo> resolveInfos = pm.queryIntentServices(intent, 0);
+        if (resolveInfos != null) {
+            for (ResolveInfo info : resolveInfos) {
+                if (info.serviceInfo != null
+                        && "com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService"
+                                .equals(info.serviceInfo.name)) {
+                    String packageName = info.serviceInfo.packageName;
+                    if ("com.android.bluetooth".equals(packageName)
+                            || "com.google.android.bluetooth".equals(packageName)) {
+                        android.util.Log.d(
+                                "LeAudioViewModel",
+                                "Discovered BluetoothMediaBrowserService in package: "
+                                        + packageName);
+                        return new ComponentName(packageName, info.serviceInfo.name);
+                    }
+                }
+            }
+        }
+        android.util.Log.w(
+                "LeAudioViewModel",
+                "Could not discover BluetoothMediaBrowserService. Falling back to default"
+                        + " com.android.bluetooth.");
+        return new ComponentName(
+                "com.android.bluetooth",
+                "com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService");
+    }
+
+    private void initMediaBrowser() {
+        ComponentName componentName = discoverBluetoothMediaBrowserService();
+        mediaBrowser =
+                new MediaBrowser(
+                        getApplication(),
+                        componentName,
+                        new MediaBrowser.ConnectionCallback() {
+                            @Override
+                            public void onConnected() {
+                                try {
+                                    mediaController =
+                                            new MediaController(
+                                                    getApplication(),
+                                                    mediaBrowser.getSessionToken());
+                                    mediaController.registerCallback(mediaControllerCallback);
+                                    updateMediaState(mediaController.getPlaybackState());
+                                    updateMediaMetadata(mediaController.getMetadata());
+                                } catch (Exception e) {
+                                    android.util.Log.e(
+                                            "LeAudioViewModel",
+                                            "Failed to create MediaController",
+                                            e);
+                                }
+                            }
+
+                            @Override
+                            public void onConnectionSuspended() {
+                                if (mediaController != null) {
+                                    mediaController.unregisterCallback(mediaControllerCallback);
+                                    mediaController = null;
+                                }
+                            }
+
+                            @Override
+                            public void onConnectionFailed() {
+                                android.util.Log.e(
+                                        "LeAudioViewModel", "MediaBrowser onConnectionFailed");
+                            }
+                        },
+                        null);
+        mediaBrowser.connect();
+    }
+
+    private final MediaController.Callback mediaControllerCallback =
+            new MediaController.Callback() {
+                @Override
+                public void onPlaybackStateChanged(PlaybackState state) {
+                    updateMediaState(state);
+                }
+
+                @Override
+                public void onMetadataChanged(MediaMetadata metadata) {
+                    updateMediaMetadata(metadata);
+                }
+            };
+
+    private void updateMediaState(PlaybackState state) {
+        if (state == null) {
+            mediaPlaybackStatus.postValue("Stopped");
+            return;
+        }
+        String status;
+        switch (state.getState()) {
+            case PlaybackState.STATE_PLAYING:
+                status = "Playing";
+                break;
+            case PlaybackState.STATE_PAUSED:
+                status = "Paused";
+                break;
+            case PlaybackState.STATE_SKIPPING_TO_NEXT:
+            case PlaybackState.STATE_FAST_FORWARDING:
+                status = "Fast Forwarding";
+                break;
+            case PlaybackState.STATE_SKIPPING_TO_PREVIOUS:
+            case PlaybackState.STATE_REWINDING:
+                status = "Rewinding";
+                break;
+            case PlaybackState.STATE_STOPPED:
+                status = "Stopped";
+                break;
+            case PlaybackState.STATE_BUFFERING:
+                status = "Buffering";
+                break;
+            default:
+                status = "Unknown State";
+                break;
+        }
+        mediaPlaybackStatus.postValue(status);
+    }
+
+    private void updateMediaMetadata(MediaMetadata metadata) {
+        if (metadata == null) {
+            mediaTrackTitle.postValue("No media metadata");
+            mediaTrackArtist.postValue("Unknown artist");
+            return;
+        }
+        CharSequence title = metadata.getText(MediaMetadata.METADATA_KEY_TITLE);
+        CharSequence artist = metadata.getText(MediaMetadata.METADATA_KEY_ARTIST);
+        mediaTrackTitle.postValue(title != null ? title.toString() : "No Title");
+        mediaTrackArtist.postValue(artist != null ? artist.toString() : "Unknown Artist");
+    }
+
+    public void mediaPlay() {
+        if (mediaController != null) {
+            mediaController.getTransportControls().play();
+        }
+    }
+
+    public void mediaPause() {
+        if (mediaController != null) {
+            mediaController.getTransportControls().pause();
+        }
+    }
+
+    public void mediaStop() {
+        if (mediaController != null) {
+            mediaController.getTransportControls().stop();
+        }
+    }
+
+    public void mediaNext() {
+        if (mediaController != null) {
+            mediaController.getTransportControls().skipToNext();
+        }
+    }
+
+    public void mediaPrev() {
+        if (mediaController != null) {
+            mediaController.getTransportControls().skipToPrevious();
+        }
     }
 
     @Override
     public void onCleared() {
         bluetoothProxy.cleanupProfiles();
+        if (mediaController != null) {
+            mediaController.unregisterCallback(mediaControllerCallback);
+            mediaController = null;
+        }
+        if (mediaBrowser != null) {
+            if (mediaBrowser.isConnected()) {
+                mediaBrowser.disconnect();
+            }
+            mediaBrowser = null;
+        }
     }
 
     public void queryDevices() {

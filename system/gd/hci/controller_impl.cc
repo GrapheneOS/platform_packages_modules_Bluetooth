@@ -833,10 +833,8 @@ struct ControllerImpl::impl {
         vendor_capabilities_.big_set_channel_map_classification_support_ =
                 v106.GetBigSetChannelMapClassificationSupport();
       }
-      if (com_android_bluetooth_flags_report_vendor_events_from_acl()) {
-        vendor_capabilities_.vendor_connection_handle_min_ = v106.GetVendorConnectionHandleMin();
-        vendor_capabilities_.vendor_connection_handle_max_ = v106.GetVendorConnectionHandleMax();
-      }
+      vendor_capabilities_.vendor_connection_handle_min_ = v106.GetVendorConnectionHandleMin();
+      vendor_capabilities_.vendor_connection_handle_max_ = v106.GetVendorConnectionHandleMax();
       vendor_capabilities_.connection_proximity_threshold_support_ =
               v106.GetConnectionProximityThresholdSupport();
     }

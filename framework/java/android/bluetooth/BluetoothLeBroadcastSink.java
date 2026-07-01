@@ -76,6 +76,61 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
 
     private static final boolean DBG = Log.isLoggable("bluetooth", Log.DEBUG);
 
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            value = {
+                BluetoothStatusCodes.SUCCESS,
+                BluetoothStatusCodes.ERROR_UNKNOWN,
+                BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND,
+                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
+                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
+            })
+    public @interface SearchStartReturnValues {}
+
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            value = {
+                BluetoothStatusCodes.SUCCESS,
+                BluetoothStatusCodes.ERROR_UNKNOWN,
+                BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND,
+                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
+                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
+            })
+    public @interface SearchStopReturnValues {}
+
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            value = {
+                BluetoothStatusCodes.SUCCESS,
+                BluetoothStatusCodes.ERROR_UNKNOWN,
+                BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND,
+                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
+                BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
+                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
+                BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED,
+                BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_BROADCAST_ID,
+            })
+    public @interface SyncSourceStreamReturnValues {}
+
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            value = {
+                BluetoothStatusCodes.SUCCESS,
+                BluetoothStatusCodes.ERROR_UNKNOWN,
+                BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND,
+                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
+                BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
+                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
+                BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
+            })
+    public @interface UnsyncSourceStreamReturnValues {}
+
     private final Context mContext;
     private final BluetoothAdapter mAdapter;
     private final AttributionSource mAttributionSource;
@@ -93,18 +148,8 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         }
 
         @Override
-        public void onSearchStartFailed(int reason) {
-            mCallbackWrapper.forEach((cb) -> cb.onSearchStartFailed(reason));
-        }
-
-        @Override
         public void onSearchStopped(int reason) {
             mCallbackWrapper.forEach((cb) -> cb.onSearchStopped(reason));
-        }
-
-        @Override
-        public void onSearchStopFailed(int reason) {
-            mCallbackWrapper.forEach((cb) -> cb.onSearchStopFailed(reason));
         }
 
         @Override
@@ -215,16 +260,24 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
      * latency scan settings. This performs an Extended Advertising (EA) LE scan and will also
      * synchronize with the Periodic Advertisements.
      *
+     * <p>Success will be reported through {@link Callback#onSearchStarted}. Failure detected
+     * synchronously will be reported through the return value. Other errors that occur during the
+     * search will be reported through {@link Callback#onSearchStopped(int)} with the corresponding
+     * reason code.
+     *
      * <p>Upon discovering matching sources, the detailed {@link BluetoothLeBroadcastMetadata} will
      * be reported back asynchronously through {@link
      * Callback#onSourceFound(BluetoothLeBroadcastMetadata)}.
      *
      * @param filters A list of filters to apply to the scan results.
      * @throws IllegalStateException if no callback was registered
+     * @return The error code in BluetoothStatusCodes for immediate failures. Otherwise, {@link
+     *     BluetoothStatusCodes#SUCCESS} when the start search request is successfully executed.
      */
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
-    public void startSearchingForSources(@NonNull List<ScanFilter> filters) {
+    public @SearchStartReturnValues int startSearchingForSources(
+            @NonNull List<ScanFilter> filters) {
         requireNonNull(filters);
         if (mCallbackWrapper.isEmpty()) {
             throw new IllegalStateException("No callback was registered");
@@ -236,12 +289,16 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         if (service == null) {
             Log.w(TAG, "Proxy not attached to service");
             if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
-        } else if (isEnabled()) {
-            try {
-                service.startSearchingForSources(filters, null, mAttributionSource);
-            } catch (RemoteException e) {
-                Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
-            }
+            return BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND;
+        }
+        if (!isEnabled()) {
+            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
+        }
+        try {
+            return service.startSearchingForSources(filters, null, mAttributionSource);
+        } catch (RemoteException e) {
+            Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            return BluetoothStatusCodes.ERROR_UNKNOWN;
         }
     }
 
@@ -250,6 +307,11 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
      * scan settings. This performs an Extended Advertising (EA) LE scan and will also synchronize
      * with the Periodic Advertisements.
      *
+     * <p>Success will be reported through {@link Callback#onSearchStarted}. Failure detected
+     * synchronously will be reported through the return value. Other errors that occur during the
+     * search will be reported through {@link Callback#onSearchStopped(int)} with the corresponding
+     * reason code.
+     *
      * <p>Upon discovering matching sources, the detailed {@link BluetoothLeBroadcastMetadata} will
      * be reported back asynchronously through {@link
      * Callback#onSourceFound(BluetoothLeBroadcastMetadata)}.
@@ -257,10 +319,12 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
      * @param filters A list of filters to apply to the scan results.
      * @param preferredScanSettings The desired scan settings (from {@link ScanSettings}).
      * @throws IllegalStateException if no callback was registered
+     * @return The error code in BluetoothStatusCodes for immediate failures. Otherwise, {@link
+     *     BluetoothStatusCodes#SUCCESS} when the start search request is successfully executed.
      */
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
-    public void startSearchingForSources(
+    public @SearchStartReturnValues int startSearchingForSources(
             @NonNull List<ScanFilter> filters, @NonNull ScanSettings preferredScanSettings) {
         requireNonNull(filters);
         requireNonNull(preferredScanSettings);
@@ -274,13 +338,17 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         if (service == null) {
             Log.w(TAG, "Proxy not attached to service");
             if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
-        } else if (isEnabled()) {
-            try {
-                service.startSearchingForSources(
-                        filters, preferredScanSettings, mAttributionSource);
-            } catch (RemoteException e) {
-                Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
-            }
+            return BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND;
+        }
+        if (!isEnabled()) {
+            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
+        }
+        try {
+            return service.startSearchingForSources(
+                    filters, preferredScanSettings, mAttributionSource);
+        } catch (RemoteException e) {
+            Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            return BluetoothStatusCodes.ERROR_UNKNOWN;
         }
     }
 
@@ -288,10 +356,18 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
      * Stops an ongoing active search for nearby Broadcast Sources. This effectively ceases the scan
      * started via {@link #startSearchingForSources(List)} or {@link #startSearchingForSources(List,
      * ScanSettings)}.
+     *
+     * <p>Success will be reported through {@link Callback#onSearchStopped(int)} with the reason
+     * code {@link BluetoothStatusCodes#REASON_LOCAL_APP_REQUEST}. Failure will be detected
+     * synchronously and reported through the return value.
+     *
+     * @throws IllegalStateException if no callback was registered
+     * @return The error code in BluetoothStatusCodes for immediate failures. Otherwise, {@link
+     *     BluetoothStatusCodes#SUCCESS} when the stop search request is successfully executed.
      */
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
-    public void stopSearchingForSources() {
+    public @SearchStopReturnValues int stopSearchingForSources() {
         if (mCallbackWrapper.isEmpty()) {
             throw new IllegalStateException("No callback was registered");
         }
@@ -301,12 +377,16 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         if (service == null) {
             Log.w(TAG, "Proxy not attached to service");
             if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
-        } else if (isEnabled()) {
-            try {
-                service.stopSearchingForSources(mAttributionSource);
-            } catch (RemoteException e) {
-                Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
-            }
+            return BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND;
+        }
+        if (!isEnabled()) {
+            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
+        }
+        try {
+            return service.stopSearchingForSources(mAttributionSource);
+        } catch (RemoteException e) {
+            Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            return BluetoothStatusCodes.ERROR_UNKNOWN;
         }
     }
 
@@ -342,32 +422,32 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
      * <p>The behavior depends on the current state of the sink:
      *
      * <ol>
-     *   <li>If the {@code broadcastId} is invalid, the call will fail with the reason {@link
+     *   <li>If the {@code broadcastId} is invalid, the call will return {@link
      *       BluetoothStatusCodes#ERROR_BAD_PARAMETERS}.
      *   <li>If the sink is already synchronized with the BIG of the **same** source, the call will
-     *       fail with the reason {@link BluetoothStatusCodes#ERROR_ALREADY_IN_TARGET_STATE}.
+     *       return {@link BluetoothStatusCodes#ERROR_ALREADY_IN_TARGET_STATE}.
      *   <li>If the sink is already in the process of syncing with the BIG of the **same** source,
      *       or if a duplicate sync request for the same source is already pending, the call will
-     *       fail with the reason {@link
-     *       BluetoothStatusCodes#ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST}.
+     *       return {@link BluetoothStatusCodes#ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST}.
      *   <li>If the sink already has an active BIG operation (synchronized, syncing, leaving, or
-     *       updating) or a pending sync request for a **different** source, the call will fail with
-     *       the reason {@link BluetoothStatusCodes#ERROR_ANOTHER_ACTIVE_REQUEST}.
+     *       updating) or a pending sync request for a **different** source, the call will return
+     *       {@link BluetoothStatusCodes#ERROR_ANOTHER_ACTIVE_REQUEST}.
      *   <li>If the target source is encrypted but the provided settings do not contain a valid
-     *       Broadcast Code, the call will fail with the reason {@link
+     *       Broadcast Code, the call will return {@link
      *       BluetoothStatusCodes#ERROR_LE_BROADCAST_CODE_REQUIRED}.
      *   <li>If the target source's Periodic Advertising (PA) is queued for synchronization or
      *       currently syncing, the call will queue the BIG sync settings as a pending request and
-     *       execute it once the PA synchronization is successfully established.
+     *       execute it once the PA synchronization is successfully established, returning {@link
+     *       BluetoothStatusCodes#SUCCESS}.
      *   <li>If the target source is already PA synced and the BIG is currently idle (i.e., in state
      *       {@link BluetoothLeBroadcastSinkSyncStatus#SINK_PA_STATE_SYNCED} and {@link
      *       BluetoothLeBroadcastSinkSyncStatus#SINK_BIG_STATE_IDLE}), the device will proceed to
-     *       synchronize with the BIG directly.
+     *       synchronize with the BIG directly and return {@link BluetoothStatusCodes#SUCCESS}.
      *   <li>If the target source's PA is idle but a cached scan result is available, the call will
      *       automatically trigger PA synchronization and queue the BIG sync request to execute once
-     *       PA sync completes.
+     *       PA sync completes, returning {@link BluetoothStatusCodes#SUCCESS}.
      *   <li>If the target source is not tracked or is in the PA idle state with no cached scan
-     *       result, the call will fail with the reason {@link
+     *       result, the call will return {@link
      *       BluetoothStatusCodes#ERROR_LE_BROADCAST_INVALID_BROADCAST_ID}.
      * </ol>
      *
@@ -377,10 +457,15 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
      * {@link Callback#onSourceStreamSynced} is called.
      *
      * @param settings The settings for the broadcast to sync.
+     * @throws IllegalStateException if no callback was registered.
+     * @return The error code of BluetoothStatusCodes for immediate failure. Otherwise, {@link
+     *     BluetoothStatusCodes#SUCCESS} when the sync stream request is accepted (either
+     *     immediately or queued).
      */
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
-    public void syncSourceStream(@NonNull BluetoothLeBroadcastSinkSettings settings) {
+    public @SyncSourceStreamReturnValues int syncSourceStream(
+            @NonNull BluetoothLeBroadcastSinkSettings settings) {
         requireNonNull(settings);
         if (mCallbackWrapper.isEmpty()) {
             throw new IllegalStateException("No callback was registered");
@@ -391,12 +476,16 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         if (service == null) {
             Log.w(TAG, "Proxy not attached to service");
             if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
-        } else if (isEnabled()) {
-            try {
-                service.syncSourceStream(settings.getParcel(), mAttributionSource);
-            } catch (RemoteException e) {
-                Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
-            }
+            return BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND;
+        }
+        if (!isEnabled()) {
+            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
+        }
+        try {
+            return service.syncSourceStream(settings.getParcel(), mAttributionSource);
+        } catch (RemoteException e) {
+            Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            return BluetoothStatusCodes.ERROR_UNKNOWN;
         }
     }
 
@@ -404,14 +493,39 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
      * Stops receiving broadcast audio from the given broadcastId. This will stop both the PA and
      * their BIG sync.
      *
+     * <p>The behavior depends on the current state of the sink:
+     *
+     * <ol>
+     *   <li>If the {@code broadcastId} is invalid, the call will return {@link
+     *       BluetoothStatusCodes#ERROR_BAD_PARAMETERS}.
+     *   <li>If a pending BIG sync request exists for the same {@code broadcastId}, it is canceled
+     *       along with any pending PA sync requests, and the call will return {@link
+     *       BluetoothStatusCodes#SUCCESS}.
+     *   <li>If the BIG stream is already idle (i.e. not syncing or synced) and PA sync is active,
+     *       the PA sync is unsynced and the call will return {@link BluetoothStatusCodes#SUCCESS}.
+     *   <li>If the BIG stream is already idle and PA sync is not active, the call will return
+     *       {@link BluetoothStatusCodes#ERROR_ALREADY_IN_TARGET_STATE}.
+     *   <li>If the BIG stream is currently leaving or updating, the call will return {@link
+     *       BluetoothStatusCodes#ERROR_ANOTHER_ACTIVE_REQUEST}.
+     *   <li>Otherwise, it initiates the BIG sync teardown and returns {@link
+     *       BluetoothStatusCodes#SUCCESS}.
+     * </ol>
+     *
+     * <p>Success or failure of the unsync stream request will be reported through {@link
+     * Callback#onSourceStreamUnsynced} or {@link Callback#onSourceStreamUnsyncFailed}. Upon
+     * success, the {@link Callback#onSourceMetadataChanged} will be invoked with the updated
+     * metadata after {@link Callback#onSourceStreamUnsynced} is called.
+     *
      * @param broadcastId The id of the broadcast source to stop stream syncing.
-     * @throws IllegalArgumentException if the broadcast ID is not a 3-byte value.
+     * @throws IllegalStateException if no callback was registered.
+     * @return The error code of BluetoothStatusCodes for immediate failure. Otherwise, {@link
+     *     BluetoothStatusCodes#SUCCESS} when the unsync stream request is accepted.
      */
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
-    public void unsyncSourceStream(int broadcastId) {
+    public @UnsyncSourceStreamReturnValues int unsyncSourceStream(int broadcastId) {
         if (broadcastId < 0 || broadcastId > 0xFFFFFF) {
-            throw new IllegalArgumentException("broadcastId is not a 3-byte value");
+            return BluetoothStatusCodes.ERROR_BAD_PARAMETERS;
         }
         if (mCallbackWrapper.isEmpty()) {
             throw new IllegalStateException("No callback was registered");
@@ -422,12 +536,16 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         if (service == null) {
             Log.w(TAG, "Proxy not attached to service");
             if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
-        } else if (isEnabled()) {
-            try {
-                service.unsyncSourceStream(broadcastId, mAttributionSource);
-            } catch (RemoteException e) {
-                Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
-            }
+            return BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND;
+        }
+        if (!isEnabled()) {
+            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
+        }
+        try {
+            return service.unsyncSourceStream(broadcastId, mAttributionSource);
+        } catch (RemoteException e) {
+            Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            return BluetoothStatusCodes.ERROR_UNKNOWN;
         }
     }
 
@@ -517,34 +635,9 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         @IntDef(
                 value = {
                     BluetoothStatusCodes.ERROR_UNKNOWN,
-                    BluetoothStatusCodes.REASON_LOCAL_STACK_REQUEST,
-                    BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
-                    BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
-                    BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
-                    BluetoothStatusCodes.NOT_ALLOWED,
-                })
-        @interface SearchStartFailureReason {}
-
-        @Hide
-        @Retention(RetentionPolicy.SOURCE)
-        @IntDef(
-                value = {
                     BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
-                    BluetoothStatusCodes.REASON_LOCAL_STACK_REQUEST,
-                    BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
                 })
         @interface SearchStopReason {}
-
-        @Hide
-        @Retention(RetentionPolicy.SOURCE)
-        @IntDef(
-                value = {
-                    BluetoothStatusCodes.ERROR_UNKNOWN,
-                    BluetoothStatusCodes.REASON_LOCAL_STACK_REQUEST,
-                    BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
-                    BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
-                })
-        @interface SearchStopFailureReason {}
 
         /**
          * Callback invoked when the implementation started searching for nearby Broadcast Sources.
@@ -554,29 +647,12 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         default void onSearchStarted() {}
 
         /**
-         * Callback invoked when the implementation failed to start searching for nearby broadcast
-         * sources. Corresponds to a failed call to {@link #startSearchingForSources(List,
-         * ScanSettings)}.
-         *
-         * @param reason The error reason indicating why the search has failed to start.
-         */
-        default void onSearchStartFailed(@SearchStartFailureReason int reason) {}
-
-        /**
          * Callback invoked when the implementation stopped searching for nearby Broadcast Sources.
          * Corresponds to {@link #stopSearchingForSources()}.
          *
          * @param reason The stop reason code indicating why the search has terminated.
          */
         default void onSearchStopped(@SearchStopReason int reason) {}
-
-        /**
-         * Callback invoked when the active search failed to stop. Corresponds to an unsuccessful
-         * attempt to {@link #stopSearchingForSources()}.
-         *
-         * @param reason The error reason indicating why stopping the search failed.
-         */
-        default void onSearchStopFailed(@SearchStopFailureReason int reason) {}
 
         /**
          * Callback invoked when a new Broadcast Source is discovered during scanning and
@@ -601,7 +677,6 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         @IntDef(
                 value = {
                     BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
-                    BluetoothStatusCodes.REASON_LOCAL_STACK_REQUEST,
                 })
         @interface SourceStreamSyncReason {}
 
@@ -620,15 +695,9 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         @IntDef(
                 value = {
                     BluetoothStatusCodes.ERROR_UNKNOWN,
-                    BluetoothStatusCodes.ERROR_BAD_PARAMETERS,
-                    BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST,
-                    BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_CODE,
+                    BluetoothStatusCodes.ERROR_TIMEOUT,
                     BluetoothStatusCodes.ERROR_LE_BROADCAST_CODE_REQUIRED,
                     BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
-                    BluetoothStatusCodes.ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST,
-                    BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
-                    BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_BROADCAST_ID,
-                    BluetoothStatusCodes.NOT_ALLOWED,
                 })
         @interface SourceStreamSyncFailureReason {}
 
@@ -647,6 +716,7 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(
                 value = {
+                    BluetoothStatusCodes.ERROR_UNKNOWN,
                     BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
                     BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
                 })
@@ -668,10 +738,8 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
         @IntDef(
                 value = {
                     BluetoothStatusCodes.ERROR_UNKNOWN,
-                    BluetoothStatusCodes.REASON_LOCAL_STACK_REQUEST,
+                    BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
                     BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
-                    BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE,
-                    BluetoothStatusCodes.NOT_ALLOWED,
                 })
         @interface SourceStreamUnsyncFailureReason {}
 

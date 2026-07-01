@@ -23,6 +23,47 @@ import os
 from typing import List
 import subprocess
 
+RED = "\033[91m"
+RESET = "\033[0m"
+
+DEFAULT_MODULES = [
+    "audio.bluetooth.default",
+    "audio_bluetooth_hw_test",
+    "avrcp-target-service",
+    "bluetooth_audio_hal_version_test",
+    "bluetooth_gtest_logger",
+    "lib-bt-packets-avrcp",
+    "lib-bt-packets-base",
+    "libasrc_resampler_test",
+    "libbluetooth_types",
+    "libbluetooth_crypto_toolbox",
+    "libbluetooth_gd",
+    "libbluetooth_le_audio_rs_bridge",
+    "libbluetooth_log",
+    "libbluetooth_log_test",
+    "libbluetooth_metrics",
+    "libbluetooth_metrics_mock",
+    "libbluetooth_metrics_test",
+    "libbluetooth_private_gatt_rs_bridge",
+    "libbluetooth_sysprop",
+    "libbluetooth_sysprop_mock",
+    "libbt-audio-hal-interface",
+    "libbt-bta",
+    "libbt-btu-main-thread",
+    "libbt-common",
+    "libbt-hci",
+    "libbt-jni-thread",
+    "libbt-stack",
+    "libbtcore",
+    "libbtdevice",
+    "libbte",
+    "libbte-mock",
+    "libbtif",
+    "liblhdcv5_encoder",
+    "libosi",
+    "sniff_offload_config_reader_test",
+]
+
 
 def unique_tidy_errors(stdout):
     unique_errors = set()
@@ -56,6 +97,18 @@ def run(fix: bool, modules: List[str]):
     environ = os.environ
     args = ["-k"]
 
+    if os.environ.get("TARGET_2ND_ARCH"):
+        print(
+            f"\n{RED}ERROR: Lunch target is not a *_only target (TARGET_2ND_ARCH is set to '{os.environ.get('TARGET_2ND_ARCH')}').{RESET}",
+            file=sys.stderr)
+        print(
+            f"{RED}This will build both 32-bit and 64-bit variants, which is extremely slow and unnecessary.{RESET}",
+            file=sys.stderr)
+        print(
+            f"{RED}Please lunch to a *_only target (e.g. aosp_cf_x86_64_only_phone-trunk_staging-userdebug).{RESET}\n",
+            file=sys.stderr)
+        sys.exit(-1)
+
     if not environ.get("ANDROID_BUILD_TOP"):
         print(
             "tidy.py must be run within an android build environment." +
@@ -70,44 +123,7 @@ def run(fix: bool, modules: List[str]):
         args.append("-j1")
 
     if not modules:
-        modules = [
-            # "libbt-audio-asrc",
-            "audio.bluetooth.default",
-            "audio_bluetooth_hw_test",
-            "avrcp-target-service",
-            "bluetooth_audio_hal_version_test",
-            "bluetooth_gtest_logger",
-            "lib-bt-packets-avrcp",
-            "lib-bt-packets-base",
-            "libasrc_resampler_test",
-            "libbluetooth_types",
-            "libbluetooth_crypto_toolbox",
-            "libbluetooth_gd",
-            "libbluetooth_le_audio_rs_bridge",
-            "libbluetooth_log",
-            "libbluetooth_log_test",
-            "libbluetooth_metrics",
-            "libbluetooth_metrics_mock",
-            "libbluetooth_metrics_test",
-            "libbluetooth_private_gatt_rs_bridge",
-            "libbluetooth_sysprop",
-            "libbluetooth_sysprop_mock",
-            "libbt-audio-hal-interface",
-            "libbt-bta",
-            "libbt-btu-main-thread",
-            "libbt-common",
-            "libbt-hci",
-            "libbt-jni-thread",
-            "libbt-stack",
-            "libbtcore",
-            "libbtdevice",
-            "libbte",
-            "libbte-mock",
-            "libbtif",
-            "liblhdcv5_encoder",
-            "libosi",
-            "sniff_offload_config_reader_test",
-        ]
+        modules = DEFAULT_MODULES
 
     p = subprocess.Popen(
         ["m"] + args + [module + "-tidy" for module in modules],

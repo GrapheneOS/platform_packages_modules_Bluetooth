@@ -2827,6 +2827,36 @@ public class AvrcpControllerStateMachineTest {
 
     @Test
     @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    public void testNowPlayingQueueChanged_containsNullTitle_mediaSourceUpdatedCallbackInvoked() {
+        setUpConnectedState(true, true);
+        assertThat(mMediaSource).isNotNull();
+
+        List<MediaSource.Metadata> queue = mMediaSource.getNowPlayingList();
+        assertThat(queue).isNotNull();
+        assertThat(queue).isEmpty();
+        clearInvocations(mMediaSourceCallbacks);
+
+        List<AvrcpItem> nowPlayingList = new ArrayList<AvrcpItem>();
+        AvrcpItem queueItem1 = makeNowPlayingItem(0, "title");
+        AvrcpItem queueItem2 = makeNowPlayingItem(1, null);
+        AvrcpItem queueItem3 = makeNowPlayingItem(1, "title 3");
+        nowPlayingList.add(queueItem1);
+        nowPlayingList.add(queueItem2);
+        nowPlayingList.add(queueItem3);
+        setNowPlayingList(nowPlayingList);
+
+        queue = mMediaSource.getNowPlayingList();
+        assertThat(queue).isNotNull();
+        assertThat(queue).hasSize(3);
+        assertThat(queue.get(0).getTitle()).isEqualTo("title");
+        assertThat(queue.get(1).getTitle()).isEqualTo("");
+        assertThat(queue.get(2).getTitle()).isEqualTo("title 3");
+
+        verify(mMediaSourceCallbacks, atLeast(1)).onNowPlayingListChanged(queue);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testShuffleModeChanged_mediaSourceUpdatedCallbackInvoked() {
         setUpConnectedState(true, true);
         assertThat(mMediaSource).isNotNull();

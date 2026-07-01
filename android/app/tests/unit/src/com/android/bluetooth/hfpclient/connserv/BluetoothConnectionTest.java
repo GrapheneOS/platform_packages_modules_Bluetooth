@@ -189,7 +189,7 @@ public class BluetoothConnectionTest {
     }
 
     @Test
-    public void handleCallChanged_activeConference() {
+    public void handleCallChanged_activeWhileInConference_conferenceNotUpdated() {
         mBluetoothConnection =
                 spy(new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService));
         BluetoothConference mockConference = mock(BluetoothConference.class);
@@ -198,7 +198,7 @@ public class BluetoothConnectionTest {
         mBluetoothConnection.updateCall(mCall);
         mBluetoothConnection.handleCallChanged();
 
-        verify(mockConference).setActive();
+        verify(mockConference, never()).setActive();
     }
 
     @Test
@@ -212,7 +212,7 @@ public class BluetoothConnectionTest {
     }
 
     @Test
-    public void handleCallChanged_heldConference() {
+    public void handleCallChanged_heldWhileInConference_conferenceNotUpdated() {
         mBluetoothConnection =
                 spy(new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService));
         BluetoothConference mockConference = mock(BluetoothConference.class);
@@ -222,7 +222,7 @@ public class BluetoothConnectionTest {
         mBluetoothConnection.updateCall(mCall);
         mBluetoothConnection.handleCallChanged();
 
-        verify(mockConference).setOnHold();
+        verify(mockConference, never()).setOnHold();
     }
 
     @Test

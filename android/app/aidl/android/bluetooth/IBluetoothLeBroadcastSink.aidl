@@ -29,9 +29,9 @@ import java.util.List;
 @JavaPassthrough(annotation="@android.annotation.Hide")
 interface IBluetoothLeBroadcastSink {
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.BLUETOOTH_SCAN})")
-    void startSearchingForSources(in List<ScanFilter> filters, in @nullable ScanSettings preferredScanSettings, in AttributionSource source);
+    int startSearchingForSources(in List<ScanFilter> filters, in @nullable ScanSettings preferredScanSettings, in AttributionSource source);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.BLUETOOTH_SCAN})")
-    void stopSearchingForSources(in AttributionSource source);
+    int stopSearchingForSources(in AttributionSource source);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
     void registerCallback(in IBluetoothLeBroadcastSinkCallback callback, in AttributionSource source);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
@@ -39,7 +39,7 @@ interface IBluetoothLeBroadcastSink {
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_PRIVILEGED, android.Manifest.permission.BLUETOOTH_SCAN})")
     boolean isSearchInProgress(in AttributionSource source);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
-    void syncSourceStream(in BluetoothLeBroadcastSinkSettings.InnerParcel settings, in AttributionSource source);
+    int syncSourceStream(in BluetoothLeBroadcastSinkSettings.InnerParcel settings, in AttributionSource source);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf = {android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
-    void unsyncSourceStream(int broadcastId, in AttributionSource source);
+    int unsyncSourceStream(int broadcastId, in AttributionSource source);
 }

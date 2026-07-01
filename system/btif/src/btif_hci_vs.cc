@@ -84,16 +84,14 @@ public:
     shim::GetHciLayer()->RegisterDefaultVendorSpecificEventHandler(
             get_main()->Bind(EventCallback, callbacks_));
 
-    if (com_android_bluetooth_flags_report_vendor_events_from_acl()) {
-      auto* controller = shim::GetController();
-      auto vendor_capabilities = controller->GetVendorCapabilities();
-      if (vendor_capabilities.vendor_connection_handle_min_ > 0) {
-        shim::GetHciLayer()->SetVendorAclHandleRange(
-                vendor_capabilities.vendor_connection_handle_min_,
-                vendor_capabilities.vendor_connection_handle_max_);
-        shim::GetHciLayer()->RegisterVendorSpecificAclHandler(get_jni()->Bind(
-                &BluetoothHciVendorSpecificCallbacks::onAclEvent, base::Unretained(callbacks_)));
-      }
+    auto* controller = shim::GetController();
+    auto vendor_capabilities = controller->GetVendorCapabilities();
+    if (vendor_capabilities.vendor_connection_handle_min_ > 0) {
+      shim::GetHciLayer()->SetVendorAclHandleRange(
+              vendor_capabilities.vendor_connection_handle_min_,
+              vendor_capabilities.vendor_connection_handle_max_);
+      shim::GetHciLayer()->RegisterVendorSpecificAclHandler(get_jni()->Bind(
+              &BluetoothHciVendorSpecificCallbacks::onAclEvent, base::Unretained(callbacks_)));
     }
   }
 

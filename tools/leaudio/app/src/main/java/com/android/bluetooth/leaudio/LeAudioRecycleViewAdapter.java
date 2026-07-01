@@ -350,7 +350,7 @@ public class LeAudioRecycleViewAdapter
             @NonNull ViewHolder holder, LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
         LeAudioDeviceStateWrapper.LeAudioPeripheralData svc_data =
                 leAudioDeviceStateWrapper.leAudioPeripheralData;
-        if (svc_data != null) {
+        if (svc_data != null && role == Role.PERIPHERAL) {
             if (svc_data.isConnectedMutable.hasObservers())
                 svc_data.isConnectedMutable.removeObservers(this.parent);
             svc_data.isConnectedMutable.observe(

@@ -196,6 +196,16 @@ flag {
 }
 
 flag {
+    name: "silence_ringer_during_incoming_call"
+    namespace: "bluetooth"
+    description: "Silence the ringer during incoming call when receiving InCallService#onSilenceRinger"
+    bug: "529201565"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "donot_drop_sco_on_suspend_req_on_active_vr"
     namespace: "bluetooth"
     description: "Do not drop SCO when a suspend request is received while Voice Recognition (VR) is active."

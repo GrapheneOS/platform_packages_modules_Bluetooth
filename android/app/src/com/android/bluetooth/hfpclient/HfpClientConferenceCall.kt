@@ -95,16 +95,11 @@ class HfpClientConferenceCall(
     }
 
     override fun unhold() {
-        stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_HOLD)
+        stateMachine.acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD)
     }
 
     override fun merge(call: Call) {
-        if (
-            (call.state == Call.State.ACTIVE && state == Call.State.HELD) ||
-                (call.state == Call.State.HELD && state == Call.State.ACTIVE)
-        ) {
-            stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
-        }
+        stateMachine.merge(call.uuid)
     }
 
     override fun separate(call: Call) {
@@ -128,6 +123,12 @@ class HfpClientConferenceCall(
     // ---------------------------------------------------------------------------------------------
 
     override fun toString(): String {
-        return "HfpClientConferenceCall(device=$device, id=$protocolId, uuid=$uuid, state=$state, isInBandRing=${supportsFeature(Call.Feature.IN_BAND_RING)})"
+        var conferenceParent = parent?.protocolId?.toString() ?: ""
+        val conferenceablesString =
+            getConferenceableCalls().joinToString(separator = ",", prefix = "[", postfix = "]") {
+                conferenceable ->
+                "${conferenceable.protocolId}"
+            }
+        return "HfpClientConferenceCall(device=$device, id=$protocolId, uuid=$uuid, state=$state, isInBandRing=${supportsFeature(Call.Feature.IN_BAND_RING)}, parent=$conferenceParent, conferenceables=$conferenceablesString)"
     }
 }

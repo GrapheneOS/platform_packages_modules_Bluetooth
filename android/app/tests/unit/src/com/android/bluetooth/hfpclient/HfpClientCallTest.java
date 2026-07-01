@@ -17,6 +17,14 @@
 package com.android.bluetooth.hfpclient;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_ACTIVE;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_ALERTING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_DIALING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_INCOMING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_TERMINATED;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_WAITING;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -85,14 +93,14 @@ public class HfpClientCallTest {
 
     private static Call.State hfpStateToCallState(int state) {
         return switch (state) {
-            case HeadsetClientHalConstants.CALL_STATE_ACTIVE -> Call.State.ACTIVE;
-            case HeadsetClientHalConstants.CALL_STATE_HELD -> Call.State.HELD;
-            case HeadsetClientHalConstants.CALL_STATE_DIALING -> Call.State.DIALING;
-            case HeadsetClientHalConstants.CALL_STATE_ALERTING -> Call.State.ALERTING;
-            case HeadsetClientHalConstants.CALL_STATE_INCOMING -> Call.State.INCOMING;
-            case HeadsetClientHalConstants.CALL_STATE_WAITING -> Call.State.WAITING;
-            case HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD -> Call.State.HELD;
-            case HeadsetClientHalConstants.CALL_STATE_TERMINATED -> Call.State.TERMINATED;
+            case CALL_STATE_ACTIVE -> Call.State.ACTIVE;
+            case CALL_STATE_HELD -> Call.State.HELD;
+            case CALL_STATE_DIALING -> Call.State.DIALING;
+            case CALL_STATE_ALERTING -> Call.State.ALERTING;
+            case CALL_STATE_INCOMING -> Call.State.INCOMING;
+            case CALL_STATE_WAITING -> Call.State.WAITING;
+            case CALL_STATE_HELD_BY_RESP_HOLD -> Call.State.HELD;
+            case CALL_STATE_TERMINATED -> Call.State.TERMINATED;
             default -> Call.State.UNKNOWN;
         };
     }
@@ -103,21 +111,12 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_ACTIVE, TEST_NUMBER, false, true, false, call);
     }
 
     @Test
@@ -126,21 +125,12 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_HELD,
+                        /* call state= */ CALL_STATE_HELD,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_HELD,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_HELD, TEST_NUMBER, false, true, false, call);
     }
 
     @Test
@@ -149,21 +139,12 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_DIALING,
+                        /* call state= */ CALL_STATE_DIALING,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_DIALING,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_DIALING, TEST_NUMBER, false, true, false, call);
     }
 
     @Test
@@ -172,21 +153,12 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ALERTING,
+                        /* call state= */ CALL_STATE_ALERTING,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_ALERTING,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_ALERTING, TEST_NUMBER, false, true, false, call);
     }
 
     @Test
@@ -195,21 +167,12 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_INCOMING,
+                        /* call state= */ CALL_STATE_INCOMING,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_INCOMING,
-                TEST_NUMBER,
-                false,
-                false,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_INCOMING, TEST_NUMBER, false, false, false, call);
     }
 
     @Test
@@ -218,21 +181,12 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_WAITING,
+                        /* call state= */ CALL_STATE_WAITING,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_WAITING,
-                TEST_NUMBER,
-                false,
-                false,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_WAITING, TEST_NUMBER, false, false, false, call);
     }
 
     @Test
@@ -241,16 +195,15 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD,
+                        /* call state= */ CALL_STATE_HELD_BY_RESP_HOLD,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
         assertCall(
                 mDevice,
                 TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD,
+                CALL_STATE_HELD_BY_RESP_HOLD,
                 TEST_NUMBER,
                 false,
                 false,
@@ -264,21 +217,12 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_TERMINATED,
+                        /* call state= */ CALL_STATE_TERMINATED,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_TERMINATED,
-                TEST_NUMBER,
-                false,
-                false,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_TERMINATED, TEST_NUMBER, false, false, false, call);
     }
 
     @Test
@@ -287,34 +231,17 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
 
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_ACTIVE, TEST_NUMBER, false, true, false, call);
 
-        call.setHfpState(HeadsetClientHalConstants.CALL_STATE_HELD);
+        call.setHfpState(CALL_STATE_HELD);
 
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_HELD,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_HELD, TEST_NUMBER, false, true, false, call);
     }
 
     @Test
@@ -323,70 +250,40 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
 
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_ACTIVE, TEST_NUMBER, false, true, false, call);
 
         call.setUri(TEST_NUMBER_2);
 
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                TEST_NUMBER_2,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_ACTIVE, TEST_NUMBER_2, false, true, false, call);
     }
 
     @Test
-    public void testSetMultiParty() {
+    public void testSetParent() {
         HfpClientCall call =
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
 
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+        assertCall(mDevice, TEST_ID, CALL_STATE_ACTIVE, TEST_NUMBER, false, true, false, call);
 
-        call.setMultiparty(true);
+        HfpClientConferenceCall conferenceCall =
+                new HfpClientConferenceCall(mDevice, -2, CALL_STATE_ACTIVE, false, mStateMachine);
 
-        assertCall(
-                mDevice,
-                TEST_ID,
-                HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                TEST_NUMBER,
-                true,
-                true,
-                false,
-                call);
+        call.setParent(conferenceCall);
+        assertThat(call.getParent()).isEqualTo(conferenceCall);
+
+        assertCall(mDevice, TEST_ID, CALL_STATE_ACTIVE, TEST_NUMBER, true, true, false, call);
     }
 
     @Test
@@ -395,9 +292,8 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
@@ -412,16 +308,15 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
 
         call.accept();
 
-        verify(mStateMachine).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE);
+        verify(mStateMachine).acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_NONE);
     }
 
     @Test
@@ -430,9 +325,8 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
@@ -448,9 +342,8 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
@@ -466,9 +359,8 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
@@ -484,16 +376,15 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
 
         call.unhold();
 
-        verify(mStateMachine).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_HOLD);
+        verify(mStateMachine).acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD);
     }
 
     @Test
@@ -502,9 +393,8 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
@@ -520,9 +410,8 @@ public class HfpClientCallTest {
                 new HfpClientCall(
                         /* device= */ mDevice,
                         /* call id= */ TEST_ID,
-                        /* call state= */ HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        /* call state= */ CALL_STATE_ACTIVE,
                         /* phone number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);

@@ -141,7 +141,6 @@
                 android:layout_height="wrap_content"
                 android:text="Voice Asst"
             />
-                </LinearLayout>
-                </LinearLayout>
-
-                </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

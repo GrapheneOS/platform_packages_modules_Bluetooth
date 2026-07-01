@@ -143,7 +143,7 @@ static void gatt_update_for_database_change() {
     return;
   }
 
-  gatt_cb.database_hash = gatts_calculate_database_hash(srv_list_info);
+  gatt_cb.database_hash = gatts_calculate_database_hash(*srv_list_info);
 
   uint8_t i = 0;
   for (i = 0; i < GATT_MAX_PHY_CHANNEL; i++) {
