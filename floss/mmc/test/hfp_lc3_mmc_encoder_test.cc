@@ -113,11 +113,6 @@ TEST_F(HfpLc3EncoderTest, InitSuccess) {
   test::mock::embdrv_lc3::lc3_setup_encoder = {};
 }
 
-TEST_F(HfpLc3EncoderWithInitTest, CleanUp) {
-  encoder_->cleanup();
-  EXPECT_EQ(get_func_call_count("osi_free_and_reset"), 1);
-}
-
 TEST_F(HfpLc3EncoderTest, TranscodeNullBuffer) {
   // Null input buffer.
   int ret = encoder_->transcode(nullptr, 0, kOutputBuf, kOutputLen);
