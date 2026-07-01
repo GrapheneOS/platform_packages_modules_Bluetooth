@@ -285,16 +285,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_broadcast_auto_switch_announcement"
-    namespace: "bluetooth"
-    description: "Automatic switching to broadcast audio upon announcement detection"
-    bug: "486932415"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_always_update_channel_selection"
     namespace: "bluetooth"
     description: "Always update channel selection from RS no matter its state"

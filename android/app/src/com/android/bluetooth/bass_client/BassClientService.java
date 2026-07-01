@@ -3788,24 +3788,22 @@ public class BassClientService extends ConnectableProfile {
                         + (", broadcastId: " + broadcastId)
                         + (", metadata: " + metadata + ")"));
 
-        if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
-            for (BluetoothLeBroadcastSubgroup subgroup : metadata.getSubgroups()) {
-                LtvData ltvData = LtvData.parse(subgroup.getContentMetadata().getRawMetadata());
-                Log.d(TAG, "LtvData in metadata: " + ltvData.toString());
-                LtvData.AudioActiveState audioActiveState = ltvData.getAudioActiveState();
-                Integer contexts = ltvData.getStreamingAudioContexts();
-                if (audioActiveState != LtvData.AudioActiveState.NONE
-                        && contexts != null
-                        && (contexts & BluetoothLeAudio.CONTEXT_TYPE_INSTRUCTIONAL) != 0) {
-                    Log.d(
-                            TAG,
-                            "Start Announcement Monitoring: broadcastId: "
-                                    + broadcastId
-                                    + ", audioActiveState: "
-                                    + audioActiveState);
-                    mAudioActiveStates.put(broadcastId, audioActiveState);
-                    break;
-                }
+        for (BluetoothLeBroadcastSubgroup subgroup : metadata.getSubgroups()) {
+            LtvData ltvData = LtvData.parse(subgroup.getContentMetadata().getRawMetadata());
+            Log.d(TAG, "LtvData in metadata: " + ltvData.toString());
+            LtvData.AudioActiveState audioActiveState = ltvData.getAudioActiveState();
+            Integer contexts = ltvData.getStreamingAudioContexts();
+            if (audioActiveState != LtvData.AudioActiveState.NONE
+                    && contexts != null
+                    && (contexts & BluetoothLeAudio.CONTEXT_TYPE_INSTRUCTIONAL) != 0) {
+                Log.d(
+                        TAG,
+                        "Start Announcement Monitoring: broadcastId: "
+                                + broadcastId
+                                + ", audioActiveState: "
+                                + audioActiveState);
+                mAudioActiveStates.put(broadcastId, audioActiveState);
+                break;
             }
         }
     }
@@ -4995,15 +4993,6 @@ public class BassClientService extends ConnectableProfile {
                                 && mPausedBroadcastSinks.isEmpty())) {
                     iterator.remove();
                 }
-                if (!Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
-                    // No need to cancelActiveSync as stopBackgroundSearching is called after that
-                    synchronized (mSearchScanCallbackLock) {
-                        // when searching is stopped then stop active sync
-                        if (!isAnySearchInProgress()) {
-                            cancelActiveSync(getSyncHandleForBroadcastId(pausedBroadcastId));
-                        }
-                    }
-                }
                 logPausedBroadcastsAndSinks();
             }
         }
@@ -5027,24 +5016,8 @@ public class BassClientService extends ConnectableProfile {
         }
         logPausedBroadcastsAndSinks();
         stopBackgroundSearching();
-        stopActiveSync(broadcastId);
     }
 
-    private void stopActiveSync(int broadcastId) {
-        if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
-            // No need to use stopActiveSync as stopBackgroundSearching is always called before that
-            return;
-        }
-
-        synchronized (mSearchScanCallbackLock) {
-            // when searching is stopped then stop active sync
-            if (!isAnySearchInProgress()
-                    && !isWaitingForPast(broadcastId)
-                    && !isWaitingForMetadata(broadcastId)) {
-                cancelActiveSync(getSyncHandleForBroadcastId(broadcastId));
-            }
-        }
-    }
 
     /** Cache suspending sources when broadcast paused */
     public void cacheSuspendingSources(int broadcastId) {
@@ -5131,12 +5104,7 @@ public class BassClientService extends ConnectableProfile {
         resumeReceiversSourceSynchronization(LeAudioConstants.INVALID_BROADCAST_ID);
     }
 
-    private void resumeReceiversSourceSynchronization(int broadcastIdToResumeFlagged) {
-        final int broadcastIdToResume =
-                (!Flags.leaudioBroadcastAutoSwitchAnnouncement())
-                        ? LeAudioConstants.INVALID_BROADCAST_ID
-                        : broadcastIdToResumeFlagged;
-
+    private void resumeReceiversSourceSynchronization(int broadcastIdToResume) {
         sEventLogger.logd(
                 TAG,
                 "Resume receivers source synchronization: broadcastIdToResume: "
@@ -5378,7 +5346,6 @@ public class BassClientService extends ConnectableProfile {
         } else if (isSuspendedByHostPauseReason(broadcastId)) {
             Log.d(TAG, "handlePausedBroadcasts: suspended by host");
             stopBackgroundSearching();
-            stopActiveSync(broadcastId);
             // Clear paused broadcast sink if autonomously resumed by remote
             if (Flags.leaudioBroadcastStopBigMonitoringBasedOnBisSync()
                     && !isAnyChannelSelected(getMetadataFromSinkWithBroadcastId(sink, broadcastId))

@@ -17,7 +17,6 @@
 package com.android.bluetooth.bass_client
 
 import android.util.Log
-import com.android.bluetooth.flags.Flags
 
 /**
  * Represents and parses Length-Type-Value (LTV) structured data from broadcast metadata.
@@ -27,11 +26,7 @@ import com.android.bluetooth.flags.Flags
 class LtvData
 private constructor(val audioActiveState: AudioActiveState, val streamingAudioContexts: Int?) {
     override fun toString(): String =
-        if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
-            "LtvData: audioActiveState: $audioActiveState, streamingAudioContexts: $streamingAudioContexts"
-        } else {
-            "LtvData: audioActiveState: $audioActiveState"
-        }
+        "LtvData: audioActiveState: $audioActiveState, streamingAudioContexts: $streamingAudioContexts"
 
     /** Represents the audio active state in the LTV data. */
     enum class AudioActiveState {
@@ -72,8 +67,7 @@ private constructor(val audioActiveState: AudioActiveState, val streamingAudioCo
                         if (value == AUDIO_ACTIVE_STATE_TRUE) AudioActiveState.TRUE
                         else AudioActiveState.FALSE
                 } else if (
-                    Flags.leaudioBroadcastAutoSwitchAnnouncement() &&
-                        type == STREAMING_AUDIO_CONTEXTS_TYPE &&
+                    type == STREAMING_AUDIO_CONTEXTS_TYPE &&
                         length == STREAMING_AUDIO_CONTEXTS_LENGTH
                 ) {
                     streamingAudioContexts =

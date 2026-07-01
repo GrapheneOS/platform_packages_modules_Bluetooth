@@ -9392,7 +9392,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void testResumeSynchronization_SpecificBroadcast_BigInfoReport() {
         prepareConnectedDeviceGroup();
 
@@ -9584,7 +9583,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_StartMonitoringOnInstructional_ResumeBroadcast() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9615,7 +9613,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_NotStartMonitoringWithoutInstructional() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9646,7 +9643,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_Active_UnicastResumeFlagBehavior() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9694,7 +9690,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_StopMonitoringOnSourceRemoval() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9740,7 +9735,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_StopMonitoringOnDeviceDisconnection() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -9786,7 +9780,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_AUTO_SWITCH_ANNOUNCEMENT)
     public void announcementMonitoring_Inactive_SwitchesToAlternativeInstructional() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();

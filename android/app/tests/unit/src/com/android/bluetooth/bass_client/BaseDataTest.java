@@ -22,7 +22,6 @@ import static org.junit.Assert.assertThrows;
 
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.primitives.Bytes;
@@ -92,10 +91,8 @@ public class BaseDataTest {
         assertThat(subgroup.mLtvData).isNotNull();
         assertThat(subgroup.mLtvData.getAudioActiveState())
                 .isEqualTo(LtvData.AudioActiveState.TRUE);
-        if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
-            assertThat(subgroup.mLtvData).isNotNull();
-            assertThat(subgroup.mLtvData.getStreamingAudioContexts()).isEqualTo(4);
-        }
+        assertThat(subgroup.mLtvData).isNotNull();
+        assertThat(subgroup.mLtvData.getStreamingAudioContexts()).isEqualTo(4);
 
         BaseData.BaseBis bis = subgroup.mBises.get(0);
         assertThat(bis.mIndex).isEqualTo(4);
@@ -262,9 +259,7 @@ public class BaseDataTest {
         assertThat(subgroup.mLtvData).isNotNull();
         assertThat(subgroup.mLtvData.getAudioActiveState())
                 .isEqualTo(LtvData.AudioActiveState.NONE);
-        if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
-            assertThat(subgroup.mLtvData.getStreamingAudioContexts()).isNull();
-        }
+        assertThat(subgroup.mLtvData.getStreamingAudioContexts()).isNull();
     }
 
     @Test
