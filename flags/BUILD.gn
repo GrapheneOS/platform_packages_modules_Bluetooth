@@ -41,6 +41,7 @@ aconfig("bluetooth_flags_c_lib") {
     "ranging.aconfig",
     "rfcomm.aconfig",
     "rnr.aconfig",
+    "sap.aconfig",
     "sco.aconfig",
     "sdp.aconfig",
     "security.aconfig",
