@@ -258,10 +258,14 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * device is bonded (paired).
      *
      * <p>Always contains the extra fields {@link #EXTRA_DEVICE}, {@link #EXTRA_BOND_STATE}, and
-     * {@link #EXTRA_PREVIOUS_BOND_STATE}. Also, from {@link
-     * android.os.Build.VERSION_CODES#CINNAMON_BUN}, {@link #EXTRA_PAIRING_CONTEXT} will be
-     * available. An extra field {@link #EXTRA_UNBOND_REASON} will be present, if the {@link
-     * #EXTRA_BOND_STATE} is {@link #BOND_NONE}.
+     * {@link #EXTRA_PREVIOUS_BOND_STATE}. From {@link android.os.Build.VERSION_CODES#CINNAMON_BUN},
+     * {@link #EXTRA_PAIRING_CONTEXT} will be available. An extra field {@link #EXTRA_UNBOND_REASON}
+     * will be present, if the {@link #EXTRA_BOND_STATE} is {@link #BOND_NONE}. From the next SDK
+     * release post {@link android.os.Build.VERSION_CODES#CINNAMON_BUN}, {@link #EXTRA_TRANSPORT}
+     * will be available which indicates the transport(s) for which the new bond state applies.
+     * {@link #TRANSPORT_AUTO} will be used if the bond update is applicable for both BREDR and LE
+     * transport, while the specific transport will be used if the bond update is applicable for
+     * only one of the transports.
      */
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
