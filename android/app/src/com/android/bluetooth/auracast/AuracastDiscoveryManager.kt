@@ -303,7 +303,6 @@ constructor(
         // Sort by expiration time (value) to restore insertion order
         val sortedBlocklist = savedBlocklist.entries.sortedBy { it.value }
         val loadedMap = LinkedHashMap<String, Long>()
-        val toRemove = HashSet<String>()
         for ((name, expirationTime) in sortedBlocklist) {
             if (
                 currentTime < expirationTime &&
@@ -311,17 +310,12 @@ constructor(
             ) {
                 loadedMap[name] = expirationTime
             } else {
-                toRemove.add(name)
                 Log.d(TAG, "Ignored expired or invalid blocklist item: $name")
             }
         }
         handler.post {
             blocklistedBroadcastNames.clear()
             blocklistedBroadcastNames.putAll(loadedMap)
-        }
-
-        if (toRemove.isNotEmpty()) {
-            storageManager.updateAuracastBlocklistedBroadcastNames(emptyMap(), toRemove)
         }
 
         val filter = IntentFilter()
