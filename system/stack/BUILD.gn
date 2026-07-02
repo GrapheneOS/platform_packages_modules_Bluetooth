@@ -207,6 +207,7 @@ source_set("stack") {
     "smp",
     "srvc",
     "//bt/floss",
+    "//bt/floss/android-base/include",
     "//bt/system/",
     "//bt/system/btif/include",
     "//bt/system/ctrlr/include",
