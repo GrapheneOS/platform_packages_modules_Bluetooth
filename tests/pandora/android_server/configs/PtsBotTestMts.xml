@@ -38,7 +38,6 @@
         <!-- The major version of the protobuf package must match the version
              currently mirrored in the AOSP tree. -->
         <option name="dep-module" value="protobuf~=6.33" />
-        <option name="dep-module" value="scipy" />
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.pandora.PtsBotTest" >
