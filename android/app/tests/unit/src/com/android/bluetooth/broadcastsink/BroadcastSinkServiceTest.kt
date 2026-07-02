@@ -223,6 +223,12 @@ class BroadcastSinkServiceTest {
 
         // Cleanup to stop the created thread and prevent thread leaks
         serviceWithDefaultLooper.cleanup()
+
+        // Wait for the background HandlerThread to finish processing cleanup and terminate
+        // to avoid race conditions with Mockito's clearInlineMocks()
+        val thread =
+            Thread.getAllStackTraces().keys.firstOrNull { it.name == "BroadcastSinkService.Looper" }
+        thread?.join(THREAD_JOIN_TIMEOUT_MS)
     }
 
     @Test
@@ -781,6 +787,37 @@ class BroadcastSinkServiceTest {
         // Then the duplicate sync is ignored and not sent to the native JNI layer again
         verify(nativeInterface, never())
             .syncSourceInfo(eq(VALID_BROADCAST_ID), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun syncSourceInfo_jniPaUnsyncingSourcesGuardActive_preventsSyncCalls() {
+        // Given we have a cached scan result
+        simulateScanStarted()
+        val scanCallback = getCapturedScannerCallback()
+        val scanResult = createScanResult(VALID_BROADCAST_ID)
+        scanCallback.onScanResult(scanResult)
+        testLooper.dispatchAll()
+
+        // PA is synced, BIG is idle
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+
+        // Start unsyncing (triggers JNI unsyncSourceInfo and sets jniPaUnsyncingSources)
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+        clearInvocations(nativeInterface)
+
+        // When syncSourceInfo is called directly while unsync is in-progress
+        service.syncSourceInfo(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then: JNI syncSourceInfo is NOT called because jniPaUnsyncingSources contains
+        // VALID_BROADCAST_ID
+        verify(nativeInterface, never())
+            .syncSourceInfo(eq(VALID_BROADCAST_ID), anyInt(), any(), anyInt(), anyInt(), anyInt())
     }
 
     @Test
@@ -1613,6 +1650,40 @@ class BroadcastSinkServiceTest {
     }
 
     @Test
+    fun syncSourceStream_bigUnsyncingActive_preventsSyncCalls() {
+        // Given source 1 is SYNCED
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // When unsync is called on source 1 (sets jniBigUnsyncingSource = VALID_BROADCAST_ID)
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Attempting to sync context for another different source VALID_BROADCAST_ID_2
+        injectSourceState(
+            VALID_BROADCAST_ID_2,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(VALID_BROADCAST_ID_2)
+                .setSelectedChannels(1L)
+                .build()
+
+        val result = service.syncSourceStream(settings.parcel)
+        testLooper.dispatchAll()
+
+        // Then fails with ERROR_ANOTHER_ACTIVE_REQUEST because VALID_BROADCAST_ID is in-flight
+        // unsyncing
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST)
+        verify(nativeInterface, never()).syncSourceStream(any())
+    }
+
+    @Test
     fun syncSourceStream_duplicateRequestPending_fails() {
         // Queue pending request for VALID_BROADCAST_ID first
         injectSourceState(
@@ -2095,6 +2166,192 @@ class BroadcastSinkServiceTest {
     }
 
     @Test
+    fun unsyncSourceStream_duplicateCall_rejected() {
+        // Given BIG is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // When: call unsyncSourceStream the first time
+        val firstResult = service.unsyncSourceStream(VALID_BROADCAST_ID)
+        assertThat(firstResult).isEqualTo(BluetoothStatusCodes.SUCCESS)
+
+        // Then: calling unsyncSourceStream again immediately (before JNI completes) is rejected
+        val secondResult = service.unsyncSourceStream(VALID_BROADCAST_ID)
+        assertThat(secondResult).isEqualTo(BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST)
+
+        testLooper.dispatchAll()
+
+        // Verify native JNI unsync was only called once
+        verify(nativeInterface, times(1)).unsyncSourceStream(VALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun unsyncSourceStream_jniCallFails_clearsInFlightState() {
+        // Given BIG is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // Mock JNI unsyncSourceStream call to fail
+        doReturn(false).whenever(nativeInterface).unsyncSourceStream(anyInt())
+
+        // When: call unsyncSourceStream
+        val firstResult = service.unsyncSourceStream(VALID_BROADCAST_ID)
+        assertThat(firstResult).isEqualTo(BluetoothStatusCodes.SUCCESS)
+
+        // Run the looper so the failure callback completes and clears the flag
+        testLooper.dispatchAll()
+
+        // Reset native interface mocks to allow subsequent calls to succeed
+        doReturn(true).whenever(nativeInterface).unsyncSourceStream(anyInt())
+
+        // Then: calling unsyncSourceStream again should be allowed (returns SUCCESS instead of
+        // duplicate error)
+        val secondResult = service.unsyncSourceStream(VALID_BROADCAST_ID)
+        assertThat(secondResult).isEqualTo(BluetoothStatusCodes.SUCCESS)
+    }
+
+    @Test
+    fun unsyncSourceStream_transitionCompleted_clearsInFlightState() {
+        // Given BIG is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // When: call unsyncSourceStream
+        val firstResult = service.unsyncSourceStream(VALID_BROADCAST_ID)
+        assertThat(firstResult).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        // Simulate BIG transition to IDLE (successful unsync)
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_IDLE,
+                0L,
+            )
+        service.notifySyncStatusChanged(
+            syncStatus,
+            BroadcastSinkService.NativeReason.LEAVE_SOURCE_COMPLETE.value,
+        )
+        testLooper.dispatchAll()
+
+        // Re-inject state as SYNCED to allow calling unsyncSourceStream again
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // Then: calling unsyncSourceStream again should succeed and not be blocked by the previous
+        // request
+        val secondResult = service.unsyncSourceStream(VALID_BROADCAST_ID)
+        assertThat(secondResult).isEqualTo(BluetoothStatusCodes.SUCCESS)
+    }
+
+    @Test
+    fun unsyncSourceInfo_duplicateCall_ignored() {
+        // Given BIG is IDLE, but PA is SYNCED
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+
+        // When: Call unsyncSourceStream (triggers unsyncSourceInfo) twice immediately
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then: JNI unsyncSourceInfo was only called once
+        verify(nativeInterface, times(1)).unsyncSourceInfo(VALID_BROADCAST_ID)
+        verify(sinkCallback, times(1))
+            .onSourceStreamUnsynced(
+                VALID_BROADCAST_ID,
+                BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
+            )
+    }
+
+    @Test
+    fun unsyncSourceInfo_jniCallFails_clearsInFlightState() {
+        // Given BIG is IDLE, but PA is SYNCED
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_IDLE,
+        )
+
+        // Mock JNI unsyncSourceInfo call to fail
+        doReturn(false).whenever(nativeInterface).unsyncSourceInfo(anyInt())
+
+        // When: Call unsyncSourceStream (triggers unsyncSourceInfo)
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Reset JNI mock to succeed for the next call
+        doReturn(true).whenever(nativeInterface).unsyncSourceInfo(anyInt())
+
+        // Call again. Since the flag was cleared on JNI failure, it should call JNI again.
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Then JNI was called twice (once failed, once succeeded)
+        verify(nativeInterface, times(2)).unsyncSourceInfo(VALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun unsyncSourceStream_transitionFailed_clearsInFlightState() {
+        // Given BIG is synced
+        injectSourceState(
+            VALID_BROADCAST_ID,
+            paSyncState = SINK_PA_STATE_SYNCED,
+            bigSyncState = SINK_BIG_STATE_SYNCED,
+        )
+
+        // When: call unsyncSourceStream to start unsyncing
+        service.unsyncSourceStream(VALID_BROADCAST_ID)
+        testLooper.dispatchAll()
+
+        // Transition from SYNCED to LEAVING (accepted by native layer)
+        val leavingSyncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_LEAVING,
+                0L,
+            )
+        service.notifySyncStatusChanged(leavingSyncStatus, BluetoothStatusCodes.SUCCESS)
+        testLooper.dispatchAll()
+
+        // Simulate BIG transition from LEAVING to SYNCED (unsync failed in native layer)
+        val syncStatus =
+            BluetoothLeBroadcastSinkSyncStatus(
+                VALID_BROADCAST_ID,
+                SINK_PA_STATE_SYNCED,
+                SINK_BIG_STATE_SYNCED,
+                0L,
+            )
+        service.notifySyncStatusChanged(syncStatus, BluetoothStatusCodes.ERROR_UNKNOWN)
+        testLooper.dispatchAll()
+
+        // Verify that callback notifySourceStreamUnsyncFailed was called
+        verify(sinkCallback)
+            .onSourceStreamUnsyncFailed(VALID_BROADCAST_ID, BluetoothStatusCodes.ERROR_UNKNOWN)
+
+        // Then: calling unsyncSourceStream again should succeed (not blocked by previous request)
+        val secondResult = service.unsyncSourceStream(VALID_BROADCAST_ID)
+        assertThat(secondResult).isEqualTo(BluetoothStatusCodes.SUCCESS)
+    }
+
+    @Test
     fun unsyncSourceInfo_notTriggeredOnBigLoss() {
         // Given PA synced, BIG synced
         injectSourceState(
@@ -2511,6 +2768,7 @@ class BroadcastSinkServiceTest {
         const val VALID_BROADCAST_ID_2 = 0x654321
         const val INVALID_BROADCAST_ID = LeAudioConstants.INVALID_BROADCAST_ID
         const val BROADCAST_SOURCE_LOST_TIMEOUT_MS: Long = 10000
+        const val THREAD_JOIN_TIMEOUT_MS: Long = 5000
         const val TEST_RSSI = -60
         const val TEST_TIMESTAMP_NANOS = 1234567890L
         val BAAS_UUID_BYTES = byteArrayOf(0x52.toByte(), 0x18.toByte())
