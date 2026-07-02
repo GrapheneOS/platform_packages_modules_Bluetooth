@@ -1953,7 +1953,7 @@
     "TSPC_MAP_3_5": true,
     "TSPC_MAP_3_5a": true,
     "TSPC_MAP_3_6b": true,
-    "TSPC_MAP_3_6c": true,
+    "TSPC_MAP_3_6c": false,
     "TSPC_MAP_3_6d": true,
     "TSPC_MAP_3_7": true,
     "TSPC_MAP_3_7a": true,
