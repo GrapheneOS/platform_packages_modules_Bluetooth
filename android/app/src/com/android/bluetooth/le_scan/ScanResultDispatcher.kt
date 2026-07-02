@@ -181,7 +181,7 @@ data class RawScanResult(
 
     /**
      * Reconstructs a ScanResult based on the client settings (legacy vs non-legacy). Parsed
-     * ScanRecord is cached to avoid expensive re-parsing.
+     * ScanRecord is cached to avoid expensive reparsing.
      */
     fun toScanResult(
         adapterService: AdapterService,
@@ -319,7 +319,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
                         validator,
                     ) ?: continue
 
-                // Insert at index 0 and push newest elements back since we reverse traverse
+                // Insert at index 0 and push the newest elements back since we reverse traverse
                 // the device buffer
                 matchedResults.add(0, processedResult)
             }
@@ -357,7 +357,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         }
 
         val permittedResult =
-            ScanResultDispatcher.checkPermissionAndSanitize(adapterService, client, scanResult)
+            checkPermissionAndSanitize(adapterService, client, scanResult)
                 ?: run {
                     validator.noPermission.add(client)
                     return null
@@ -406,10 +406,6 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         const val ET_LEGACY_MASK = 0x10
         const val ET_SCANNABLE_MASK = 0x02
         const val ET_SCAN_RESPONSE_MASK = 0x08
-
-        fun isAssociatedDevice(client: ScanClient, device: BluetoothDevice): Boolean {
-            return client.associatedDevices.any { it.equals(device.address, ignoreCase = true) }
-        }
 
         fun checkPermissionAndSanitize(
             adapterService: AdapterService,
@@ -476,5 +472,8 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
             }
             return false
         }
+
+        private fun isAssociatedDevice(client: ScanClient, device: BluetoothDevice) =
+            client.associatedDevices.any { it.equals(device.address, ignoreCase = true) }
     }
 }

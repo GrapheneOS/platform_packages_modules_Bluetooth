@@ -746,6 +746,33 @@ class BroadcastSinkService(
     }
 
     /**
+     * Get all broadcast sources that either their PA state or BIG state is not idle.
+     *
+     * @return list of {@link BluetoothLeBroadcastSinkSyncStatus}
+     */
+    fun getSyncedSources(): List<BluetoothLeBroadcastSinkSyncStatus> {
+        Log.d(TAG, "getSyncedSources()")
+        synchronized(stateLock) {
+            return sourceStates.values.filter { status ->
+                status.paSyncState != SINK_PA_STATE_IDLE ||
+                    status.bigSyncState != SINK_BIG_STATE_IDLE
+            }
+        }
+    }
+
+    /**
+     * Get the metadata of the given broadcastId.
+     *
+     * @return the broadcast metadata for the given broadcastId.
+     */
+    fun getSourceMetadata(broadcastId: Int): BluetoothLeBroadcastMetadata? {
+        Log.d(TAG, "getSourceMetadata($broadcastId)")
+        synchronized(stateLock) {
+            return sourceMetadata[broadcastId]
+        }
+    }
+
+    /**
      * Starts receiving the broadcast audio from the specified source by synchronizing to the
      * Broadcast Isochronous Group (BIG). This method uses the {@code broadcastId} contained within
      * the {@link BluetoothLeBroadcastSinkSettings} to identify the target source.
@@ -1868,10 +1895,10 @@ class BroadcastSinkService(
 
         private fun mapNativeReasonToStatusCode(reason: Int): Int {
             return when (NativeReason.fromInt(reason)) {
-                NativeReason.LOCAL_APP_REQUEST -> BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST
+                NativeReason.LOCAL_APP_REQUEST,
                 NativeReason.LEAVE_SOURCE_COMPLETE,
                 NativeReason.PA_SYNC_ESTABLISHED,
-                NativeReason.JOIN_SOURCE_COMPLETE -> BluetoothStatusCodes.SUCCESS
+                NativeReason.JOIN_SOURCE_COMPLETE -> BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST
                 NativeReason.PA_SYNC_FAILED,
                 NativeReason.JOIN_SOURCE_FAILED,
                 NativeReason.PA_SYNC_LOST,

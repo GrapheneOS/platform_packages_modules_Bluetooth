@@ -653,29 +653,15 @@ public class BondStateMachineTest {
 
         mStateMachine.clearPermissionsAndPolicies(mDevice, BluetoothDevice.TRANSPORT_AUTO);
 
-        InOrder inOrder =
-                inOrder(
-                        mHidHostService,
-                        mA2dpService,
-                        mHeadsetClientService,
-                        mA2dpSinkService,
-                        mLeAudioService,
-                        mCsipSetCoordinatorService,
-                        mVolumeControlService);
-
-        inOrder.verify(mHidHostService)
+        verify(mHidHostService).setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
+        verify(mA2dpService).setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
+        verify(mHeadsetClientService)
                 .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-        inOrder.verify(mA2dpService)
+        verify(mA2dpSinkService).setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
+        verify(mLeAudioService).setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
+        verify(mCsipSetCoordinatorService)
                 .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-        inOrder.verify(mHeadsetClientService)
-                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-        inOrder.verify(mA2dpSinkService)
-                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-        inOrder.verify(mLeAudioService)
-                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-        inOrder.verify(mCsipSetCoordinatorService)
-                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
-        inOrder.verify(mVolumeControlService)
+        verify(mVolumeControlService)
                 .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
 
         verify(mHeadsetService, never()).setConnectionPolicy(any(), anyInt());

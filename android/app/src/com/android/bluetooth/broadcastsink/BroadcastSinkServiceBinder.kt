@@ -20,7 +20,9 @@ import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.Manifest.permission.BLUETOOTH_SCAN
 import android.annotation.RequiresPermission
+import android.bluetooth.BluetoothLeBroadcastMetadata
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.IBluetoothLeBroadcastSink
 import android.bluetooth.IBluetoothLeBroadcastSinkCallback
@@ -146,6 +148,26 @@ class BroadcastSinkServiceBinder(svc: BroadcastSinkService) :
                 ?: return BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND
         Log.d(TAG, "unsyncSourceStream($broadcastId)")
         return service.unsyncSourceStream(broadcastId)
+    }
+
+    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
+    override fun getSyncedSources(
+        source: AttributionSource
+    ): Array<BluetoothLeBroadcastSinkSyncStatus.InnerParcel> {
+        val service =
+            getServiceAndEnforceConnectWithPrivilegePermission(source) ?: return emptyArray()
+        Log.d(TAG, "getSyncedSources()")
+        return service.getSyncedSources().map { status -> status.parcel }.toTypedArray()
+    }
+
+    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
+    override fun getSourceMetadata(
+        broadcastId: Int,
+        source: AttributionSource,
+    ): BluetoothLeBroadcastMetadata? {
+        val service = getServiceAndEnforceConnectWithPrivilegePermission(source) ?: return null
+        Log.d(TAG, "getSourceMetadata($broadcastId)")
+        return service.getSourceMetadata(broadcastId)
     }
 
     private companion object {

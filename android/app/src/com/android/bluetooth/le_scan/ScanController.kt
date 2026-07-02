@@ -490,7 +490,7 @@ constructor(
                         sendResultsByPendingIntent(
                             (app.type as ScannerApp.Type.PendingIntent).intent,
                             results,
-                            android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES,
+                            CALLBACK_TYPE_ALL_MATCHES,
                         )
                     }
                 } catch (e: Exception) {

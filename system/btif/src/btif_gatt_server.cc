@@ -423,15 +423,15 @@ static BtStatus btif_gatts_add_service(int app_id, const btgatt_db_element_t* se
           BindOnce(&add_service_impl, app_id, std::vector(service, service + service_count)));
 }
 
-static BtStatus btif_gatts_delete_service(int app_id, int service_handle) {
+static BtStatus btif_gatts_delete_service(int app_id, int service_handle, bool is_teardown) {
   CHECK_BTGATT_INIT();
   return do_in_main_thread(BindOnce(
-          [](int app_id, int service_handle) {
-            bool result = BTA_GATTS_DeleteService(app_id, service_handle);
+          [](int app_id, int service_handle, bool is_teardown) {
+            bool result = BTA_GATTS_DeleteService(app_id, service_handle, is_teardown);
             do_in_jni_thread(BindOnce(&btapp_gatts_delete_service_cback,
                                       result ? GATT_SUCCESS : GATT_ERROR, app_id, service_handle));
           },
-          app_id, service_handle));
+          app_id, service_handle, is_teardown));
 }
 
 static BtStatus btif_gatts_send_indication(int /* app_id */, int attribute_handle, int conn_id,
@@ -443,13 +443,15 @@ static BtStatus btif_gatts_send_indication(int /* app_id */, int attribute_handl
             tGATT_STATUS status;
             if (need_confirm) {
               status = BTA_GATTS_HandleValueIndication(conn_id, attribute_handle, std::move(value));
-              if (status != GATT_SUCCESS) {
+              if (status != GATT_SUCCESS && status != GATT_PENDING) {
                 btapp_gatts_conf_send_cback(conn_id, status);
               }
             } else {
               status = BTA_GATTS_HandleValueNotification(conn_id, attribute_handle,
                                                          std::move(value));
-              btapp_gatts_conf_send_cback(conn_id, status);
+              if (status != GATT_PENDING) {
+                btapp_gatts_conf_send_cback(conn_id, status);
+              }
             }
           },
           static_cast<tCONN_ID>(conn_id), attribute_handle, std::vector(value, value + length),

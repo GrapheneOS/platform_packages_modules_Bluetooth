@@ -96,7 +96,7 @@ TEST_F(GattTest, GattServerBuild) {
   int service_handle_added = service_handle();
 
   // Deletes service.
-  gatt_server_interface()->delete_service(app_id, service_handle());
+  gatt_server_interface()->delete_service(app_id, service_handle(), false);
   semaphore_wait(service_deleted_callback_sem_);
   EXPECT_TRUE(status() == BT_STATUS_SUCCESS) << "Error deleting service.";
   EXPECT_TRUE(service_handle() == service_handle_added) << "Wrong service handle deleted.";

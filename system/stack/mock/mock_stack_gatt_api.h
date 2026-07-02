@@ -184,13 +184,17 @@ struct GATTS_AddService {
 extern struct GATTS_AddService GATTS_AddService;
 
 // Name: GATTS_DeleteService
-// Params: AppId app_id, uint16_t svc_inst
+// Params: AppId app_id, uint16_t svc_inst, bool is_teardown
 // Return: bool
 struct GATTS_DeleteService {
   static bool return_value;
-  std::function<bool(AppId app_id, uint16_t svc_inst)> body{
-          [](AppId /* app_id */, uint16_t /* svc_inst */) { return return_value; }};
-  bool operator()(AppId app_id, uint16_t svc_inst) { return body(app_id, svc_inst); }
+  std::function<bool(AppId app_id, uint16_t svc_inst, bool is_teardown)> body{
+          [](AppId /* app_id */, uint16_t /* svc_inst */, bool /* is_teardown */) {
+            return return_value;
+          }};
+  bool operator()(AppId app_id, uint16_t svc_inst, bool is_teardown) {
+    return body(app_id, svc_inst, is_teardown);
+  }
 };
 extern struct GATTS_DeleteService GATTS_DeleteService;
 
@@ -225,6 +229,19 @@ struct GATTS_HandleValueNotification {
   }
 };
 extern struct GATTS_HandleValueNotification GATTS_HandleValueNotification;
+
+// Name: GATTS_HandleMultipleValueNotification
+struct GATTS_HandleMultipleValueNotification {
+  static tGATT_STATUS return_value;
+  std::function<tGATT_STATUS(uint16_t conn_id, std::vector<tGATT_VALUE> notif_vector)> body{
+          [](uint16_t /* conn_id */, std::vector<tGATT_VALUE> /* notif_vector */) {
+            return return_value;
+          }};
+  tGATT_STATUS operator()(uint16_t conn_id, std::vector<tGATT_VALUE> notif_vector) {
+    return body(conn_id, notif_vector);
+  }
+};
+extern struct GATTS_HandleMultipleValueNotification GATTS_HandleMultipleValueNotification;
 
 // Name: GATTS_NVRegister
 // Params: tGATT_APPL_INFO* p_cb_info

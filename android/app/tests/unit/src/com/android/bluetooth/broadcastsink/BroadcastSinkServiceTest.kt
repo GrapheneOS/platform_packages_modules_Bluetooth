@@ -2464,6 +2464,47 @@ class BroadcastSinkServiceTest {
         )
     }
 
+    @Test
+    fun getSyncedSources_withEmptyStates_returnsEmptyList() {
+        val result = service.getSyncedSources()
+        assertThat(result).isEmpty()
+    }
+
+    @Test
+    fun getSyncedSources_withIdleStates_returnsEmptyList() {
+        injectSourceState(VALID_BROADCAST_ID, SINK_PA_STATE_IDLE, SINK_BIG_STATE_IDLE)
+        val result = service.getSyncedSources()
+        assertThat(result).isEmpty()
+    }
+
+    @Test
+    fun getSyncedSources_withNonIdleStates_returnsNonEmptyList() {
+        injectSourceState(VALID_BROADCAST_ID, SINK_PA_STATE_SYNCED, SINK_BIG_STATE_IDLE)
+        injectSourceState(VALID_BROADCAST_ID_2, SINK_PA_STATE_IDLE, SINK_BIG_STATE_SYNCING)
+        injectSourceState(0x999999, SINK_PA_STATE_IDLE, SINK_BIG_STATE_IDLE)
+
+        val result = service.getSyncedSources()
+        assertThat(result).hasSize(2)
+
+        val ids = result.map { status -> status.broadcastId }
+        assertThat(ids).containsExactly(VALID_BROADCAST_ID, VALID_BROADCAST_ID_2)
+    }
+
+    @Test
+    fun getSourceMetadata_withEmptyMetadata_returnsNull() {
+        val result = service.getSourceMetadata(VALID_BROADCAST_ID)
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun getSourceMetadata_withInjectedMetadata_returnsMetadata() {
+        val metadata = mock<BluetoothLeBroadcastMetadata>()
+        service.injectSourceMetadataForTesting(VALID_BROADCAST_ID, metadata)
+
+        val result = service.getSourceMetadata(VALID_BROADCAST_ID)
+        assertThat(result).isEqualTo(metadata)
+    }
+
     private companion object {
         const val TEST_BROADCAST_SINK_DEVICE_ADDRESS = "11:11:11:11:11:11"
         const val VALID_BROADCAST_ID = 0x123456

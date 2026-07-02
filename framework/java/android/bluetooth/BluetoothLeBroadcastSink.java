@@ -28,6 +28,7 @@ import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
 import android.annotation.RequiresPermission;
 import android.annotation.SuppressLint;
@@ -46,7 +47,10 @@ import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -547,6 +551,60 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
             Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             return BluetoothStatusCodes.ERROR_UNKNOWN;
         }
+    }
+
+    /**
+     * Get all broadcast sources whose PA state or BIG state is not idle.
+     *
+     * @return list of {@link BluetoothLeBroadcastSinkSyncStatus}
+     */
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    public @NonNull List<BluetoothLeBroadcastSinkSyncStatus> getSyncedSources() {
+        if (DBG) Log.d(TAG, "getSyncedSources()");
+        final IBluetoothLeBroadcastSink service = getService();
+        if (service == null) {
+            Log.w(TAG, "Proxy not attached to service");
+            if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
+        } else if (isEnabled()) {
+            try {
+                return Arrays.stream(service.getSyncedSources(mAttributionSource))
+                        .map(BluetoothLeBroadcastSinkSyncStatus::fromParcel)
+                        .filter(Objects::nonNull)
+                        .toList();
+            } catch (RemoteException exception) {
+                Log.e(TAG, exception.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            }
+        }
+        return Collections.emptyList();
+    }
+
+    /**
+     * Get the metadata of the given broadcastId.
+     *
+     * @param broadcastId the 3-byte broadcast ID
+     * @return the broadcast metadata, or {@code null} if not found
+     * @throws IllegalArgumentException if the broadcastId is not a 3-byte value
+     */
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    public @Nullable BluetoothLeBroadcastMetadata getSourceMetadata(int broadcastId) {
+        if (broadcastId < 0 || broadcastId > 0xFFFFFF) {
+            throw new IllegalArgumentException("broadcastId is not a 3-byte value");
+        }
+        if (DBG) Log.d(TAG, "getSourceMetadata(" + broadcastId + ")");
+        final IBluetoothLeBroadcastSink service = getService();
+        if (service == null) {
+            Log.w(TAG, "Proxy not attached to service");
+            if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
+        } else if (isEnabled()) {
+            try {
+                return service.getSourceMetadata(broadcastId, mAttributionSource);
+            } catch (RemoteException exception) {
+                Log.e(TAG, exception.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            }
+        }
+        return null;
     }
 
     /** {@inheritDoc} */

@@ -778,7 +778,7 @@ typedef struct {
  * Returns          true if operation succeed, else false
  *
  ******************************************************************************/
-[[nodiscard]] bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst);
+[[nodiscard]] bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst, bool is_teardown);
 
 /*******************************************************************************
  *
@@ -829,6 +829,9 @@ void GATTS_StopService(uint16_t service_handle);
  ******************************************************************************/
 [[nodiscard]] tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handle,
                                                          uint16_t val_len, uint8_t* p_val);
+
+[[nodiscard]] tGATT_STATUS GATTS_HandleMultipleValueNotification(
+        tCONN_ID conn_id, std::vector<tGATT_VALUE> gatt_notif_vector);
 
 /*******************************************************************************
  *
