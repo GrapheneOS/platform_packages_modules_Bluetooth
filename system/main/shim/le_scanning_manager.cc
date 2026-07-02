@@ -782,7 +782,7 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
       btif_update_remote_properties(bd_addr, bdname.name, kDevClassEmpty, device_type);
     }
 
-    if (com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
+    if (com_android_bluetooth_flags_report_le_appearance_to_apps()) {
       auto appearance_field = AdvertiseDataParser::GetField(ad, HCI_EIR_APPEARANCE_TYPE);
       if (appearance_field.has_value() && appearance_field->size() >= 2) {
         LeAppearance appearance = appearance_field->data()[0] | (appearance_field->data()[1] << 8);
@@ -824,7 +824,7 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
       btif_update_remote_properties(bd_addr, bdname.name, kDevClassEmpty, device_type);
     }
 
-    if (com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
+    if (com_android_bluetooth_flags_report_le_appearance_to_apps()) {
       const uint8_t* p_eir_appearance = nullptr;
       uint8_t appearance_len = 0;
       p_eir_appearance =

@@ -1054,7 +1054,7 @@ class MainShimAppearanceTest : public MainShimTest, public testing::WithParamInt
 
 TEST_P(MainShimAppearanceTest, BleScannerInterfaceImpl_handle_remote_properties_appearance) {
   com_android_bluetooth_flags_reset_flags();
-  set_com_android_bluetooth_flags_report_le_appearance_value_to_apps(true);
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
   set_com_android_bluetooth_flags_improve_advertise_data_parser_api(GetParam());
   test::mock::bluetooth_shim_is_gd_stack_started_up = true;
 

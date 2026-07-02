@@ -220,7 +220,7 @@ static bt_status_t btif_in_get_remote_device_properties(RawAddress bd_addr) {
   btif_storage_get_remote_device_property(bd_addr, &remote_properties[num_props]);
   num_props++;
 
-  if (com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
+  if (com_android_bluetooth_flags_report_le_appearance_to_apps()) {
     BTIF_STORAGE_FILL_PROPERTY(&remote_properties[num_props], BT_PROPERTY_APPEARANCE,
                                sizeof(appearance), &appearance);
     if (btif_storage_get_remote_device_property(bd_addr, &remote_properties[num_props]) ==

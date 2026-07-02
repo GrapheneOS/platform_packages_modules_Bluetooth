@@ -314,7 +314,7 @@ TEST_F(BtifCoreTest, test_post_on_bt_jni_simple3) {
 }
 
 TEST_F(BtifCoreTest, get_remote_device_properties_test) {
-  set_com_android_bluetooth_flags_report_le_appearance_value_to_apps(true);
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
 
   // Note: btif_storage_get_remote_device_property will currently fail because
   // the mock BtifConfigInterface::GetInt returns false by default, preventing
