@@ -1895,10 +1895,10 @@ class BroadcastSinkService(
 
         private fun mapNativeReasonToStatusCode(reason: Int): Int {
             return when (NativeReason.fromInt(reason)) {
-                NativeReason.LOCAL_APP_REQUEST -> BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST
+                NativeReason.LOCAL_APP_REQUEST,
                 NativeReason.LEAVE_SOURCE_COMPLETE,
                 NativeReason.PA_SYNC_ESTABLISHED,
-                NativeReason.JOIN_SOURCE_COMPLETE -> BluetoothStatusCodes.SUCCESS
+                NativeReason.JOIN_SOURCE_COMPLETE -> BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST
                 NativeReason.PA_SYNC_FAILED,
                 NativeReason.JOIN_SOURCE_FAILED,
                 NativeReason.PA_SYNC_LOST,
