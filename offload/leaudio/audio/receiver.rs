@@ -508,9 +508,6 @@ impl<Cb: Callbacks> Receiver<Cb> {
                 });
 
                 if !all_ready {
-                    if total_read > 0 {
-                        break;
-                    }
                     let (_new_state, timeout_res) =
                         self.output_cvar.wait_timeout(state, AUDIO_READ_TIMEOUT).unwrap();
                     if timeout_res.timed_out() {
