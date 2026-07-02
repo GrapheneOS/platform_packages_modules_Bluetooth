@@ -63,6 +63,7 @@ import com.android.bluetooth.hearingaid.HearingAidService;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.mcp.McpClientService;
+import com.android.bluetooth.sap.SapService;
 import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.tests.bluetooth.BluetoothTestRunner;
@@ -102,6 +103,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
     @Mock private HearingAidService mHearingAidService;
     @Mock private HapClientService mHapClientService;
     @Mock private McpClientService mMcpClientService;
+    @Mock private SapService mSapService;
 
     private static final int MAX_CONNECTED_AUDIO_DEVICES = 5;
 
@@ -137,6 +139,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
         doReturn(Optional.of(mMcpClientService)).when(mAdapterService).getMcpClientService();
+        doReturn(Optional.of(mSapService)).when(mAdapterService).getSapService();
 
         // Most common default
         doReturn(CONNECTION_POLICY_UNKNOWN).when(mHeadsetService).getConnectionPolicy(any());
@@ -1384,5 +1387,65 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         verify(mA2dpService, never()).setConnectionPolicy(eq(mDevice2), anyInt());
         verify(mHeadsetService, never()).setConnectionPolicy(eq(mDevice2), anyInt());
         verify(mLeAudioService, never()).setConnectionPolicy(eq(mDevice2), anyInt());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_DISCONNECT_SAP_ON_OTHER_DEVICE_CONNECTION)
+    public void testDisconnectSapOnOtherDeviceConnection_differentDevice_hfp() {
+        // Device 1 is connected via SAP
+        doReturn(List.of(mDevice1)).when(mSapService).getConnectedDevices();
+
+        // Device 2 connects HFP
+        mPhonePolicy.profileConnectionStateChanged(
+                BluetoothProfile.HEADSET, mDevice2, STATE_DISCONNECTED, STATE_CONNECTED);
+        mLooper.dispatchAll();
+
+        // Verify SAP is disconnected on Device 1
+        verify(mSapService).disconnect(mDevice1);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_DISCONNECT_SAP_ON_OTHER_DEVICE_CONNECTION)
+    public void testDisconnectSapOnOtherDeviceConnection_sameDeviceNotDisconnected_hfp() {
+        // Device 1 is connected via SAP
+        doReturn(List.of(mDevice1)).when(mSapService).getConnectedDevices();
+
+        // Device 1 connects HFP
+        mPhonePolicy.profileConnectionStateChanged(
+                BluetoothProfile.HEADSET, mDevice1, STATE_DISCONNECTED, STATE_CONNECTED);
+        mLooper.dispatchAll();
+
+        // Verify SAP is NOT disconnected on Device 1
+        verify(mSapService, never()).disconnect(any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_DISCONNECT_SAP_ON_OTHER_DEVICE_CONNECTION)
+    public void testDisconnectSapOnOtherDeviceConnection_differentDevice_leaudio() {
+        // Device 1 is connected via SAP
+        doReturn(List.of(mDevice1)).when(mSapService).getConnectedDevices();
+
+        // Device 2 connects LE_AUDIO
+        mPhonePolicy.profileConnectionStateChanged(
+                BluetoothProfile.LE_AUDIO, mDevice2, STATE_DISCONNECTED, STATE_CONNECTED);
+        mLooper.dispatchAll();
+
+        // Verify SAP is disconnected on Device 1
+        verify(mSapService).disconnect(mDevice1);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_DISCONNECT_SAP_ON_OTHER_DEVICE_CONNECTION)
+    public void testDisconnectSapOnOtherDeviceConnection_sameDeviceNotDisconnected_leaudio() {
+        // Device 1 is connected via SAP
+        doReturn(List.of(mDevice1)).when(mSapService).getConnectedDevices();
+
+        // Device 1 connects LE_AUDIO
+        mPhonePolicy.profileConnectionStateChanged(
+                BluetoothProfile.LE_AUDIO, mDevice1, STATE_DISCONNECTED, STATE_CONNECTED);
+        mLooper.dispatchAll();
+
+        // Verify SAP is NOT disconnected on Device 1
+        verify(mSapService, never()).disconnect(any());
     }
 }
