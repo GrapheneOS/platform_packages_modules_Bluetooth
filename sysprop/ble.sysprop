@@ -394,3 +394,12 @@ prop {
     access: Readonly
     prop_name: "persist.bluetooth.core.le.max_local_mps"
 }
+
+prop {
+    api_name: "gap_appearance"
+    type: UInt
+    default_value: "0"
+    scope: Internal
+    access: ReadWrite
+    prop_name: "bluetooth.ble.gap.appearance"
+}

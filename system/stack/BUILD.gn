@@ -309,6 +309,7 @@ if (use.test) {
 if (defined(use.android) && use.android) {
   executable("stack_unittests") {
     sources = [
+      "test/gap/gap_ble_test.cc",
       "test/stack_a2dp_test.cc",
       "test/stack_avrcp_test.cc",
     ]

@@ -711,6 +711,7 @@ cc_test {
     ],
     srcs: [
         "test/a2dp_hardware_codec_manager_unittest.cc",
+        "test/gap/gap_ble_test.cc",
         "test/gatt/gatt_api_test.cc",
         "test/stack_a2dp_test.cc",
         "test/stack_avrcp_test.cc",

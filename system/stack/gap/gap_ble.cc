@@ -17,13 +17,17 @@
  ******************************************************************************/
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
+#include <com_android_bluetooth_flags.h>
 #include <string.h>
 
 #include <array>
+#include <optional>
 #include <queue>
+#include <vector>
 
 #include "gap_api.h"
 #include "gap_int.h"
@@ -188,8 +192,8 @@ static tGATT_STATUS read_attr_value(uint16_t handle, tGATT_VALUE* p_value, bool 
           }
           break;
 
-        case GATT_UUID_GAP_ICON:
-          UINT16_TO_STREAM(p, attr_value.icon);
+        case GATT_UUID_GAP_APPEARANCE:
+          UINT16_TO_STREAM(p, attr_value.appearance);
           p_value->len = 2;
           break;
 
@@ -389,7 +393,7 @@ static void client_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS s
       cl_op_cmpl(*p_clcb, true, 1, pp);
       break;
 
-    case GATT_UUID_GAP_ICON:
+    case GATT_UUID_GAP_APPEARANCE:
       cl_op_cmpl(*p_clcb, true, p_data->att_value.len, pp);
       break;
 
@@ -431,6 +435,20 @@ static bool accept_client_operation(const RawAddress& peer_bda, uint16_t uuid,
 
 }  // namespace
 
+LeAppearance gap_get_local_appearance(void) {
+  // Returns 0 (LE_APPEARANCE_UNKNOWN) by default if unset or malformed.
+  uint32_t appearance_val = android::sysprop::bluetooth::Ble::gap_appearance();
+
+  if (appearance_val <= 0xFFFF) {
+    LeAppearance appearance = static_cast<LeAppearance>(appearance_val);
+    log::info("Local LE appearance is 0x{:04x}", appearance);
+    return appearance;
+  }
+
+  log::warn("LE appearance sysprop has invalid format");
+  return LE_APPEARANCE_UNKNOWN;
+}
+
 /*******************************************************************************
  *
  * Function         gap_attr_db_init
@@ -451,7 +469,7 @@ void gap_attr_db_init(void) {
 
   Uuid svc_uuid = Uuid::From16Bit(UUID_SERVCLASS_GAP_SERVER);
   Uuid name_uuid = Uuid::From16Bit(GATT_UUID_GAP_DEVICE_NAME);
-  Uuid icon_uuid = Uuid::From16Bit(GATT_UUID_GAP_ICON);
+  Uuid appearance_uuid = Uuid::From16Bit(GATT_UUID_GAP_APPEARANCE);
   Uuid addr_res_uuid = Uuid::From16Bit(GATT_UUID_GAP_CENTRAL_ADDR_RESOL);
 
   btgatt_db_element_t service[] = {{
@@ -462,7 +480,7 @@ void gap_attr_db_init(void) {
                                     .type = BTGATT_DB_CHARACTERISTIC,
                                     .properties = GATT_CHAR_PROP_BIT_READ,
                                     .permissions = GATT_PERM_READ_IF_ENCRYPTED_OR_DISCOVERABLE},
-                                   {.uuid = icon_uuid,
+                                   {.uuid = appearance_uuid,
                                     .type = BTGATT_DB_CHARACTERISTIC,
                                     .properties = GATT_CHAR_PROP_BIT_READ,
                                     .permissions = GATT_PERM_READ},
@@ -488,8 +506,11 @@ void gap_attr_db_init(void) {
   gatt_attr[0].uuid = GATT_UUID_GAP_DEVICE_NAME;
   gatt_attr[0].handle = service[1].attribute_handle;
 
-  gatt_attr[1].uuid = GATT_UUID_GAP_ICON;
+  gatt_attr[1].uuid = GATT_UUID_GAP_APPEARANCE;
   gatt_attr[1].handle = service[2].attribute_handle;
+  if (com_android_bluetooth_flags_le_appearance_sysprop()) {
+    gatt_attr[1].attr_value.appearance = gap_get_local_appearance();
+  }
 
   gatt_attr[2].uuid = GATT_UUID_GAP_CENTRAL_ADDR_RESOL;
   gatt_attr[2].handle = service[3].attribute_handle;
@@ -517,8 +538,8 @@ void GAP_BleAttrDBUpdate(uint16_t attr_uuid, tGAP_BLE_ATTR_VALUE* p_value) {
   for (tGAP_ATTR& db_attr : gatt_attr) {
     if (db_attr.uuid == attr_uuid) {
       switch (attr_uuid) {
-        case GATT_UUID_GAP_ICON:
-          db_attr.attr_value.icon = p_value->icon;
+        case GATT_UUID_GAP_APPEARANCE:
+          db_attr.attr_value.appearance = p_value->appearance;
           break;
 
         case GATT_UUID_GAP_PREF_CONN_PARAM:
@@ -582,7 +603,7 @@ bool GAP_BleReadPeerDevName(const RawAddress& peer_bda, tGAP_BLE_CMPL_CBACK* p_c
  *
  ******************************************************************************/
 bool GAP_BleReadPeerAppearance(const RawAddress& peer_bda, tGAP_BLE_CMPL_CBACK* p_cback) {
-  return accept_client_operation(peer_bda, GATT_UUID_GAP_ICON, p_cback);
+  return accept_client_operation(peer_bda, GATT_UUID_GAP_APPEARANCE, p_cback);
 }
 
 /*******************************************************************************
