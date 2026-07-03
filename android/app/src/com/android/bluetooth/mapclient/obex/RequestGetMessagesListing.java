@@ -22,8 +22,8 @@ import com.android.obex.HeaderSet;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 
 /* Get a listing of messages in directory. */
@@ -35,7 +35,7 @@ class RequestGetMessagesListing extends Request {
 
     private boolean mNewMessage = false;
 
-    private Date mServerTime = null;
+    private Instant mServerTime = null;
 
     RequestGetMessagesListing(
             String folderName,
@@ -131,7 +131,7 @@ class RequestGetMessagesListing extends Request {
         if (oap.exists(OAP_TAGID_MSE_TIME)) {
             String mseTime = oap.getString(OAP_TAGID_MSE_TIME);
             if (mseTime != null) {
-                mServerTime = (new ObexTime(mseTime)).getTime();
+                mServerTime = (new ObexTime(mseTime)).getInstant();
             }
         }
     }
@@ -148,7 +148,7 @@ class RequestGetMessagesListing extends Request {
         return mNewMessage;
     }
 
-    public Date getMseTime() {
+    public Instant getMseTime() {
         return mServerTime;
     }
 

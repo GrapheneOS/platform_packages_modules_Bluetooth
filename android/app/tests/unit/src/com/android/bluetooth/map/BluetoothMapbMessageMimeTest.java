@@ -28,10 +28,11 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.Locale;
 
 /** Test cases for {@link BluetoothMapbMessageMime}. */
@@ -51,11 +52,10 @@ public class BluetoothMapbMessageMimeTest {
     private static final ArrayList<Rfc822Token> TEST_CC =
             new ArrayList<>(Arrays.asList(new Rfc822Token("cc_name", "cc_address", null)));
 
-    private final SimpleDateFormat format =
-            new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US);
-
-    @SuppressWarnings("JavaUtilDate")
-    private final Date date = new Date(TEST_DATE);
+    private final DateTimeFormatter format =
+            DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US)
+                    .withZone(ZoneId.systemDefault());
+    private Instant date = Instant.ofEpochMilli(TEST_DATE);
 
     private final ArrayList<Rfc822Token> TEST_FROM =
             new ArrayList<>(Arrays.asList(new Rfc822Token("from_name", "from_address", null)));

@@ -65,9 +65,10 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.obex.ObexTransport;
 
 import java.io.IOException;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
@@ -258,7 +259,6 @@ public class BluetoothOppService extends ProfileService
     }
 
     @Override
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void dump(StringBuilder sb) {
         super.dump(sb);
         if (mShares.size() <= 0) {
@@ -267,11 +267,17 @@ public class BluetoothOppService extends ProfileService
         println(sb, "Shares:");
         for (BluetoothOppShareInfo info : mShares) {
             String dir = info.mDirection == BluetoothShare.DIRECTION_OUTBOUND ? " -> " : " <- ";
-            SimpleDateFormat format = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US);
-            Date date = new Date(info.mTimestamp);
+            DateTimeFormatter format =
+                    DateTimeFormatter.ofPattern("MM-dd HH:mm:ss", Locale.US)
+                            .withZone(ZoneId.systemDefault());
             println(
                     sb,
-                    "  " + format.format(date) + dir + info.mCurrentBytes + "/" + info.mTotalBytes);
+                    "  "
+                            + format.format(Instant.ofEpochMilli(info.mTimestamp))
+                            + dir
+                            + info.mCurrentBytes
+                            + "/"
+                            + info.mTotalBytes);
         }
     }
 

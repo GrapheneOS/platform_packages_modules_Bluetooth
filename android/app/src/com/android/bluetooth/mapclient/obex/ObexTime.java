@@ -24,7 +24,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.TimeZone;
 import java.util.regex.Matcher;
@@ -101,24 +100,13 @@ public final class ObexTime {
         }
     }
 
-    public ObexTime(Date date) {
-        mInstant = date.toInstant();
-    }
+
 
     public ObexTime(Instant instant) {
         mInstant = instant;
     }
 
-    /**
-     * @deprecated Use #{@link #getInstant()} instead.
-     */
-    @Deprecated
-    public Date getTime() {
-        if (mInstant == null) {
-            return null;
-        }
-        return Date.from(mInstant);
-    }
+
 
     public Instant getInstant() {
         return mInstant;

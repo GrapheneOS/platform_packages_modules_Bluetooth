@@ -26,7 +26,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.time.Instant;
-import java.util.Date;
 import java.util.TimeZone;
 
 /** Test cases for {@link ObexTime}. */
@@ -57,17 +56,6 @@ public class ObexTimeTest {
     private static final long VALID_TS_OFFSET_POS = VALID_TS - TS_OFFSET;
     private static final long VALID_TS_OFFSET_NEG = VALID_TS + TS_OFFSET;
 
-    @SuppressWarnings("JavaUtilDate")
-    private static final Date VALID_DATE = new Date(VALID_TS);
-
-    @SuppressWarnings("JavaUtilDate")
-    private static final Date VALID_DATE_LOCAL_TZ = new Date(VALID_TS_LOCAL_TZ);
-
-    @SuppressWarnings("JavaUtilDate")
-    private static final Date VALID_DATE_WITH_OFFSET_POS = new Date(VALID_TS_OFFSET_POS);
-
-    @SuppressWarnings("JavaUtilDate")
-    private static final Date VALID_DATE_WITH_OFFSET_NEG = new Date(VALID_TS_OFFSET_NEG);
 
     private static final Instant VALID_INSTANT = Instant.ofEpochMilli(VALID_TS);
     private static final Instant VALID_INSTANT_LOCAL_TZ = Instant.ofEpochMilli(VALID_TS_LOCAL_TZ);
@@ -80,36 +68,25 @@ public class ObexTimeTest {
     public void createWithValidDateTimeString_TimestampCorrect() {
         ObexTime timestamp = new ObexTime(VALID_TIME_STRING);
         assertThat(timestamp.getInstant()).isEqualTo(VALID_INSTANT_LOCAL_TZ);
-        assertThat(timestamp.getTime()).isEqualTo(VALID_DATE_LOCAL_TZ);
     }
 
     @Test
     public void createWithValidDateTimeStringWithPosOffset_TimestampCorrect() {
         ObexTime timestamp = new ObexTime(VALID_TIME_STRING_WITH_OFFSET_POS);
         assertThat(timestamp.getInstant()).isEqualTo(VALID_INSTANT_WITH_OFFSET_POS);
-        assertThat(timestamp.getTime()).isEqualTo(VALID_DATE_WITH_OFFSET_POS);
     }
 
     @Test
     public void createWithValidDateTimeStringWithNegOffset_TimestampCorrect() {
         ObexTime timestamp = new ObexTime(VALID_TIME_STRING_WITH_OFFSET_NEG);
         assertThat(timestamp.getInstant()).isEqualTo(VALID_INSTANT_WITH_OFFSET_NEG);
-        assertThat(timestamp.getTime()).isEqualTo(VALID_DATE_WITH_OFFSET_NEG);
     }
 
-    @Test
-    public void createWithValidDate_TimestampCorrect() {
-        ObexTime timestamp = new ObexTime(VALID_DATE_LOCAL_TZ);
-        assertThat(timestamp.getInstant()).isEqualTo(VALID_INSTANT_LOCAL_TZ);
-        assertThat(timestamp.getTime()).isEqualTo(VALID_DATE_LOCAL_TZ);
-    }
 
-    @SuppressWarnings("JavaUtilDate")
     @Test
     public void createWithValidInstant_TimestampCorrect() {
         ObexTime timestamp = new ObexTime(VALID_INSTANT);
         assertThat(timestamp.getInstant()).isEqualTo(VALID_INSTANT);
-        assertThat(timestamp.getTime()).isEqualTo(VALID_DATE);
     }
 
     @Test
@@ -121,13 +98,13 @@ public class ObexTimeTest {
     @Test
     public void createWithInvalidDelimiterString_TimestampIsNull() {
         ObexTime timestamp = new ObexTime(INVALID_TIME_STRING_BAD_DELIMITER);
-        assertThat(timestamp.getTime()).isNull();
+        assertThat(timestamp.getInstant()).isNull();
     }
 
     @Test
     public void createWithInvalidOffsetString_TimestampIsNull() {
         ObexTime timestamp = new ObexTime(INVALID_TIME_STRING_OFFSET_EXTRA_DIGITS);
-        assertThat(timestamp.getTime()).isNull();
+        assertThat(timestamp.getInstant()).isNull();
     }
 
     @Test

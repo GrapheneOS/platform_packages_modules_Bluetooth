@@ -1,6 +1,22 @@
+/*
+ * Copyright (C) 2017 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package com.android.bluetooth.mapclient;
 
-import java.util.Date;
+import java.time.Instant;
 
 /**
  * Object representation of filters to be applied on message listing
@@ -55,7 +71,13 @@ public final class MessagesFilter {
         excludedMessageTypes = filter;
     }
 
-    public void setPeriod(Date filterBegin, Date filterEnd) {
+    /**
+     * Sets the filter period.
+     *
+     * @param filterBegin the beginning of the period
+     * @param filterEnd the end of the period
+     */
+    public void setPeriod(Instant filterBegin, Instant filterEnd) {
         // Handle possible NPE for obexTime constructor utility
         if (filterBegin != null) {
             periodBegin = (new ObexTime(filterBegin)).toString();
@@ -69,6 +91,11 @@ public final class MessagesFilter {
         readStatus = readfilter;
     }
 
+    /**
+     * Sets the recipient filter.
+     *
+     * @param filter the recipient filter string
+     */
     public void setRecipient(String filter) {
         if (filter != null && filter.isEmpty()) {
             recipient = null;
@@ -77,6 +104,11 @@ public final class MessagesFilter {
         }
     }
 
+    /**
+     * Sets the originator filter.
+     *
+     * @param filter the originator filter string
+     */
     public void setOriginator(String filter) {
         if (filter != null && filter.isEmpty()) {
             originator = null;
@@ -124,7 +156,7 @@ public final class MessagesFilter {
          *     null}, in which case no limit on how new a message can be.
          * @return This {@link Builder} object.
          */
-        public Builder setPeriod(Date filterBegin, Date filterEnd) {
+        public Builder setPeriod(Instant filterBegin, Instant filterEnd) {
             mMessagesFilter.setPeriod(filterBegin, filterEnd);
             return this;
         }

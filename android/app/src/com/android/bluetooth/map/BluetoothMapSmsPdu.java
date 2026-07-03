@@ -31,10 +31,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -358,11 +359,12 @@ public class BluetoothMapSmsPdu {
             Log.v(TAG, "userDataMsgOffset:" + mUserDataMsgOffset);
         }
 
-        @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
         private static void gsmWriteDate(ByteArrayOutputStream header, long time) {
-            SimpleDateFormat format = new SimpleDateFormat("yyMMddHHmmss", Locale.ROOT);
-            Date date = new Date(time);
-            String timeStr = format.format(date); // Format to YYMMDDTHHMMSS UTC time
+            DateTimeFormatter format =
+                    DateTimeFormatter.ofPattern("yyMMddHHmmss", Locale.ROOT)
+                            .withZone(ZoneId.systemDefault());
+            String timeStr =
+                    format.format(Instant.ofEpochMilli(time)); // Format to YYMMDDTHHMMSS UTC time
             Log.v(TAG, "Generated time string: " + timeStr);
             byte[] timeChars = timeStr.getBytes(StandardCharsets.US_ASCII);
 

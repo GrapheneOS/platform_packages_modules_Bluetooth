@@ -38,7 +38,6 @@ import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.res.Resources;
 import android.database.Cursor;
-import android.text.format.DateFormat;
 import android.text.format.DateUtils;
 import android.text.format.Formatter;
 import android.view.View;
@@ -47,8 +46,6 @@ import android.widget.ResourceCursorAdapter;
 import android.widget.TextView;
 
 import com.android.bluetooth.R;
-
-import java.util.Date;
 
 /**
  * This class is used to represent the data for the transfer history list box. The only real work
@@ -63,7 +60,6 @@ public class BluetoothOppTransferAdapter extends ResourceCursorAdapter {
     }
 
     @Override
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void bindView(View view, Context context, Cursor cursor) {
         Resources r = context.getResources();
 
@@ -123,11 +119,10 @@ public class BluetoothOppTransferAdapter extends ResourceCursorAdapter {
 
             int dateColumnId = cursor.getColumnIndexOrThrow(BluetoothShare.TIMESTAMP);
             long time = cursor.getLong(dateColumnId);
-            Date d = new Date(time);
             CharSequence str =
                     DateUtils.isToday(time)
-                            ? DateFormat.getTimeFormat(mContext).format(d)
-                            : DateFormat.getDateFormat(mContext).format(d);
+                            ? DateUtils.formatDateTime(mContext, time, DateUtils.FORMAT_SHOW_TIME)
+                            : DateUtils.formatDateTime(mContext, time, DateUtils.FORMAT_SHOW_DATE);
             tv = (TextView) view.findViewById(R.id.complete_date);
             tv.setVisibility(View.VISIBLE);
             tv.setText(str);
