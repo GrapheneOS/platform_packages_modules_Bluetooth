@@ -703,7 +703,7 @@ bool A2dpCodecs::init(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) 
 
     indexed_codecs_.insert(std::make_pair(codec_index, codec_config));
 
-    if (codec_index < BTAV_A2DP_CODEC_INDEX_SOURCE_MAX) {
+    if (codec_index < BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MAX) {
       ordered_source_codecs_.push_back(codec_config);
       ordered_source_codecs_.sort(compare_codec_priority);
     } else {
