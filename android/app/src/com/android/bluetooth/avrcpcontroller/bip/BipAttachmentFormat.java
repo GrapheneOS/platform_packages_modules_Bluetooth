@@ -20,7 +20,7 @@ import static java.util.Objects.requireNonNull;
 
 import android.util.Log;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.Objects;
 
 /**
@@ -56,10 +56,10 @@ public class BipAttachmentFormat {
     /** Size of the image attachment in bytes */
     private final int mSize;
 
-    /** Date the image attachment was created */
+    /** Instant the image attachment was created */
     private final BipDateTime mCreated;
 
-    /** Date the image attachment was last modified */
+    /** Instant the image attachment was last modified */
     private final BipDateTime mModified;
 
     public BipAttachmentFormat(
@@ -103,8 +103,8 @@ public class BipAttachmentFormat {
             String charset,
             String name,
             int size,
-            Date created,
-            Date modified) {
+            Instant created,
+            Instant modified) {
         mContentType = requireNonNull(contentType);
         mName = requireNonNull(name);
         mCharset = charset;

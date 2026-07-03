@@ -22,8 +22,8 @@ import android.annotation.SuppressLint;
 
 import com.android.bluetooth.Util;
 
+import java.time.Instant;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.Objects;
 import java.util.TimeZone;
 import java.util.regex.Matcher;
@@ -54,7 +54,7 @@ public class BipDateTime {
     private static final Pattern TIMESTAMP_PATTERN =
             Pattern.compile("(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})([Z])?");
 
-    private Date mDate = null;
+    private Instant mDate = null;
     private boolean mIsUtc = false;
 
     public BipDateTime(String time) {
@@ -91,7 +91,7 @@ public class BipDateTime {
                 }
 
                 /* Note: Java dates are UTC and any date generated will be offset by the timezone */
-                mDate = builder.build().getTime();
+                mDate = builder.build().toInstant();
                 return;
             }
         } catch (IllegalArgumentException e) {
@@ -104,21 +104,20 @@ public class BipDateTime {
         throw new ParseException("Failed to parse time '" + time + "'");
     }
 
-    public BipDateTime(Date date) {
+    public BipDateTime(Instant date) {
         mDate = requireNonNull(date);
-        mIsUtc = true; // All Java Date objects store timestamps as UTC
+        mIsUtc = true; // All Java Instant objects store timestamps as UTC
     }
 
     public boolean isUtc() {
         return mIsUtc;
     }
 
-    public Date getTime() {
+    public Instant getTime() {
         return mDate;
     }
 
     @Override
-    @SuppressWarnings("UndefinedEquals") // Related to java Date API that should be clean repo wide
     public boolean equals(Object o) {
         if (o == this) {
             return true;
@@ -138,13 +137,13 @@ public class BipDateTime {
     @Override
     @SuppressLint("ToStringReturnsNull")
     public String toString() {
-        Date d = getTime();
+        Instant d = getTime();
         if (d == null) {
             return null;
         }
 
         Calendar cal = Calendar.getInstance();
-        cal.setTime(d);
+        cal.setTimeInMillis(d.toEpochMilli());
 
         /* Note that months are numbered stating from 0 */
         if (isUtc()) {

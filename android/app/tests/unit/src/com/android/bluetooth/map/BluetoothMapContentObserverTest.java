@@ -72,11 +72,13 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 
-import java.text.SimpleDateFormat;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -1167,7 +1169,9 @@ public class BluetoothMapContentObserverTest {
         mObserver.initContactsList();
         BluetoothMapConvoContactElement contactElement = mObserver.getContactList().get(TEST_UCI);
 
-        final SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss");
+        final DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
         assertThat(contactElement.getContactId()).isEqualTo(TEST_UCI);
         assertThat(contactElement.getName()).isEqualTo(TEST_NAME);
         assertThat(contactElement.getDisplayName()).isEqualTo(TEST_DISPLAY_NAME);
@@ -1176,7 +1180,7 @@ public class BluetoothMapContentObserverTest {
         assertThat(contactElement.getPresenceStatus()).isEqualTo(TEST_STATUS_TEXT);
         assertThat(contactElement.getPresenceAvailability()).isEqualTo(TEST_PRESENCE_STATE);
         assertThat(contactElement.getLastActivityString())
-                .isEqualTo(format.format(TEST_LAST_ACTIVITY));
+                .isEqualTo(format.format(Instant.ofEpochMilli(TEST_LAST_ACTIVITY)));
         assertThat(contactElement.getPriority()).isEqualTo(TEST_PRIORITY);
     }
 
@@ -2415,7 +2419,9 @@ public class BluetoothMapContentObserverTest {
         mObserver.handleContactListChanges(uri);
 
         BluetoothMapConvoContactElement contactElement = mObserver.getContactList().get(TEST_UCI);
-        final SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss");
+        final DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
         assertThat(contactElement.getContactId()).isEqualTo(TEST_UCI);
         assertThat(contactElement.getName()).isEqualTo(TEST_NAME);
         assertThat(contactElement.getDisplayName()).isEqualTo(TEST_DISPLAY_NAME);
@@ -2424,7 +2430,7 @@ public class BluetoothMapContentObserverTest {
         assertThat(contactElement.getPresenceStatus()).isEqualTo(TEST_STATUS_TEXT);
         assertThat(contactElement.getPresenceAvailability()).isEqualTo(TEST_PRESENCE_STATE);
         assertThat(contactElement.getLastActivityString())
-                .isEqualTo(format.format(TEST_LAST_ACTIVITY));
+                .isEqualTo(format.format(Instant.ofEpochMilli(TEST_LAST_ACTIVITY)));
         assertThat(contactElement.getPriority()).isEqualTo(TEST_PRIORITY);
     }
 
@@ -2486,7 +2492,9 @@ public class BluetoothMapContentObserverTest {
         mObserver.handleContactListChanges(uri);
 
         BluetoothMapConvoContactElement contactElement = mObserver.getContactList().get(TEST_UCI);
-        final SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss");
+        final DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
         assertThat(contactElement.getContactId()).isEqualTo(TEST_UCI);
         assertThat(contactElement.getName()).isEqualTo(TEST_NAME);
         assertThat(contactElement.getDisplayName()).isEqualTo(TEST_DISPLAY_NAME);
@@ -2495,7 +2503,7 @@ public class BluetoothMapContentObserverTest {
         assertThat(contactElement.getPresenceStatus()).isEqualTo(TEST_STATUS_TEXT);
         assertThat(contactElement.getPresenceAvailability()).isEqualTo(TEST_PRESENCE_STATE);
         assertThat(contactElement.getLastActivityString())
-                .isEqualTo(format.format(TEST_LAST_ACTIVITY));
+                .isEqualTo(format.format(Instant.ofEpochMilli(TEST_LAST_ACTIVITY)));
         assertThat(contactElement.getPriority()).isEqualTo(TEST_PRIORITY);
     }
 

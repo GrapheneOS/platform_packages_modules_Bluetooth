@@ -44,9 +44,9 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothMethodProxy;
 
 import java.nio.charset.StandardCharsets;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
@@ -159,8 +159,10 @@ public class BluetoothOppReceiveFileInfo {
             Log.d(Constants.TAG, "File name is too long. Name is truncated as: " + filename);
         }
 
-        DateFormat dateFormat = new SimpleDateFormat("_hhmmss", Locale.ROOT);
-        String currentTime = dateFormat.format(Calendar.getInstance().getTime());
+        DateTimeFormatter dateFormat =
+                DateTimeFormatter.ofPattern("_hhmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        String currentTime = dateFormat.format(Instant.now());
         String fullFilename = filename + currentTime + extension;
 
         Log.v(Constants.TAG, "Generated received filename " + fullFilename);

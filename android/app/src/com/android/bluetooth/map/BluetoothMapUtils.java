@@ -29,12 +29,12 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.Calendar;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,6 +42,14 @@ import java.util.regex.Pattern;
 /** Various utility methods and generic defines that can be used throughout MAPS */
 public class BluetoothMapUtils {
     private static final String TAG = BluetoothMapUtils.class.getSimpleName();
+
+    private static final DateTimeFormatter DATE_TIME_FORMATTER_WITH_OFFSET =
+            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssZ", Locale.ROOT)
+                    .withZone(ZoneId.systemDefault());
+
+    private static final DateTimeFormatter DATE_TIME_FORMATTER_LOCAL =
+            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                    .withZone(ZoneId.systemDefault());
 
     /* We use the upper 4 bits for the type mask.
      * TODO: When more types are needed, consider just using a number
@@ -631,19 +639,14 @@ public class BluetoothMapUtils {
     }
 
     static String getDateTimeString(long timestamp) {
-        SimpleDateFormat format =
-                (mPeerSupportUtcTimeStamp)
-                        ? new SimpleDateFormat("yyyyMMdd'T'HHmmssZ", Locale.ROOT)
-                        : new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Calendar cal = Calendar.getInstance();
-        cal.setTimeInMillis(timestamp);
-        Log.v(
-                TAG,
-                "getDateTimeString  timestamp :"
-                        + timestamp
-                        + " time:"
-                        + format.format(cal.getTime()));
-        return format.format(cal.getTime());
+        DateTimeFormatter format =
+                mPeerSupportUtcTimeStamp
+                        ? DATE_TIME_FORMATTER_WITH_OFFSET
+                        : DATE_TIME_FORMATTER_LOCAL;
+        Instant instant = Instant.ofEpochMilli(timestamp);
+        String formatted = format.format(instant);
+        Log.v(TAG, "getDateTimeString  timestamp :" + timestamp + " time:" + formatted);
+        return formatted;
     }
 
     static boolean isDateTimeOlderThanDuration(long timestamp, Duration duration) {

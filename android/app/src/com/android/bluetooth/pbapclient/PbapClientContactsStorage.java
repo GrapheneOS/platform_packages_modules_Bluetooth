@@ -37,8 +37,9 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.vcard.VCardEntry;
 import com.android.vcard.VCardEntry.PhoneData;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -63,7 +64,9 @@ class PbapClientContactsStorage {
     private static final int CONTACTS_INSERT_BATCH_SIZE = 250;
 
     private static final String CALL_LOG_TIMESTAMP_PROPERTY = "X-IRMC-CALL-DATETIME";
-    private static final String TIMESTAMP_FORMAT = "yyyyMMdd'T'HHmmss";
+    private static final DateTimeFormatter DATE_TIME_FORMATTER_TIMESTAMP =
+            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                    .withZone(ZoneId.systemDefault());
 
     private final Context mContext;
     private final PbapClientAccountManager mAccountManager;
@@ -479,9 +482,8 @@ class PbapClientContactsStorage {
         return true;
     }
 
-    // TODO: b/365629730 -- JavaUtilDate: prefer Instant or LocalDate
     // NonApiType: For convenience, as the applyBatch API actually takes an ArrayList above
-    @SuppressWarnings({"JavaUtilDate", "NonApiType"})
+    @SuppressWarnings("NonApiType")
     private static ArrayList<ContentProviderOperation> constructInsertOperationsForCallLog(
             Account account,
             int type,
@@ -506,13 +508,15 @@ class PbapClientContactsStorage {
         }
 
         List<Pair<String, String>> irmc = call.getUnknownXData();
-        SimpleDateFormat parser = new SimpleDateFormat(TIMESTAMP_FORMAT, Locale.ROOT);
+        DateTimeFormatter parser = DATE_TIME_FORMATTER_TIMESTAMP;
         if (irmc != null) {
             for (Pair<String, String> pair : irmc) {
                 if (pair.first.startsWith(CALL_LOG_TIMESTAMP_PROPERTY)) {
                     try {
-                        values.put(CallLog.Calls.DATE, parser.parse(pair.second).getTime());
-                    } catch (ParseException e) {
+                        values.put(
+                                CallLog.Calls.DATE,
+                                Instant.from(parser.parse(pair.second)).toEpochMilli());
+                    } catch (java.time.DateTimeException e) {
                         Log.d(TAG, "Failed to parse date, value=" + pair.second);
                     }
                 }

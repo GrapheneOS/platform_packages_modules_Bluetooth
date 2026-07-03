@@ -18,8 +18,6 @@ package com.android.bluetooth.avrcpcontroller;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import android.annotation.SuppressLint;
-
 import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.testing.EqualsTester;
@@ -27,8 +25,8 @@ import com.google.common.testing.EqualsTester;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.time.Instant;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -36,7 +34,7 @@ import java.util.TimeZone;
 @RunWith(BluetoothTestRunner.class)
 public class BipDatetimeTest {
 
-    private static Date makeDate(
+    private static Instant makeDate(
             int month, int day, int year, int hours, int min, int sec, TimeZone tz) {
         Calendar.Builder builder = new Calendar.Builder();
 
@@ -44,17 +42,17 @@ public class BipDatetimeTest {
         builder.setDate(year, month - 1, day);
         builder.setTimeOfDay(hours, min, sec, 0);
         if (tz != null) builder.setTimeZone(tz);
-        return builder.build().getTime();
+        return builder.build().toInstant();
     }
 
-    private static Date makeDate(int month, int day, int year, int hours, int min, int sec) {
+    private static Instant makeDate(int month, int day, int year, int hours, int min, int sec) {
         return makeDate(month, day, year, hours, min, sec, null);
     }
 
     private static String makeTzAdjustedString(
             int month, int day, int year, int hours, int min, int sec) {
         Calendar cal = Calendar.getInstance();
-        cal.setTime(makeDate(month, day, year, hours, min, sec));
+        cal.setTimeInMillis(makeDate(month, day, year, hours, min, sec).toEpochMilli());
         cal.setTimeZone(TimeZone.getDefault());
         return String.format(
                 Locale.US,
@@ -67,17 +65,15 @@ public class BipDatetimeTest {
                 cal.get(Calendar.SECOND));
     }
 
-    @SuppressLint("UndefinedEquals")
     private static void testParse(
-            String date, Date expectedDate, boolean isUtc, String expectedStr) {
+            String date, Instant expectedDate, boolean isUtc, String expectedStr) {
         BipDateTime bipDateTime = new BipDateTime(date);
         assertThat(bipDateTime.getTime()).isEqualTo(expectedDate);
         assertThat(bipDateTime.isUtc()).isEqualTo(isUtc);
         assertThat(bipDateTime.toString()).isEqualTo(expectedStr);
     }
 
-    @SuppressLint("UndefinedEquals")
-    private static void testCreate(Date date, String dateStr) {
+    private static void testCreate(Instant date, String dateStr) {
         BipDateTime bipDate = new BipDateTime(date);
         assertThat(bipDate.getTime()).isEqualTo(date);
         assertThat(bipDate.isUtc()).isTrue();
@@ -204,8 +200,7 @@ public class BipDatetimeTest {
     @Test
     public void testCreateFromDateTime() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        // Note: All Java Date objects are stored as UTC timestamps so we expect all of these to be
-        // UTC strings when formatted for BIP objects
+        // Instants are stored in UTC, so we expect UTC strings when formatted for BIP objects.
         testCreate(makeDate(1, 1, 2000, 6, 1, 15, utc), "20000101T060115Z");
         testCreate(makeDate(1, 1, 2000, 6, 0, 0, utc), "20000101T060000Z");
         testCreate(makeDate(1, 1, 2000, 23, 59, 59, utc), "20000101T235959Z");
@@ -215,7 +210,7 @@ public class BipDatetimeTest {
     @Test
     public void testEquals() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        Date date = makeDate(1, 1, 2000, 6, 1, 15, utc);
+        Instant date = makeDate(1, 1, 2000, 6, 1, 15, utc);
 
         BipDateTime bipDate = new BipDateTime(date);
         BipDateTime bipDateEqual = new BipDateTime(date);

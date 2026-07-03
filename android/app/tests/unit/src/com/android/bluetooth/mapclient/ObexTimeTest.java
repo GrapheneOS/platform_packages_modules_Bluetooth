@@ -30,7 +30,6 @@ import java.util.TimeZone;
 
 /** Test cases for {@link ObexTime}. */
 @RunWith(BluetoothTestRunner.class)
-@SuppressLint("UndefinedEquals")
 public class ObexTimeTest {
     private static final String TAG = ObexTimeTest.class.getSimpleName();
 
