@@ -17,3 +17,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "map_email_and_folder_interop"
+    namespace: "bluetooth"
+    description: "Guard behavioral changes for MAP Email bMessage parsing, OBEX negotiation, and Content Provider Extras."
+    bug: "530757850"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+

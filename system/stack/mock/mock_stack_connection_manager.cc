@@ -35,7 +35,9 @@ bool connection_manager::background_connect_targeted_announcement_add(
 }
 
 bool connection_manager::background_connect_add(uint8_t /* app_id */,
-                                                const RawAddress& /* address */) {
+                                                const RawAddress& /* address */,
+                                                int8_t /* path_loss_threshold */,
+                                                int8_t /* rssi_threshold */) {
   inc_func_call_count(__func__);
   return false;
 }

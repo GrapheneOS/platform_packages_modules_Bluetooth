@@ -23,6 +23,9 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtraWithKey;
+
+import static org.hamcrest.core.IsNot.not;
 
 import static com.android.bluetooth.TestUtils.getRealDevice;
 import static com.android.bluetooth.TestUtils.mockGetBluetoothManager;
@@ -39,6 +42,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static android.platform.test.flag.junit.DeviceFlagsValueProvider.createCheckFlagsRule;
 
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
@@ -51,6 +55,9 @@ import android.os.UserHandle;
 import android.os.UserManager;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.MediumTest;
@@ -96,6 +103,7 @@ import java.util.Optional;
 public class BondStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final CheckFlagsRule mCheckFlagsRule = createCheckFlagsRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private AdapterNativeInterface mNativeInterface;
@@ -1148,5 +1156,101 @@ public class BondStateMachineTest {
                         BondStateMachine.getPairingAlgorithm(
                                 999, AbstractionLayer.BT_PAIRING_ALGORITHM_SC))
                 .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT,
+        "android.bluetooth.platform.flags.manage_bonds_by_transport"
+    })
+    public void testBroadcastIntentWithTransport_Bredr() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_NONE;
+
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDING,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_BREDR));
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT,
+        "android.bluetooth.platform.flags.manage_bonds_by_transport"
+    })
+    public void testBroadcastIntentWithTransport_Le() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_NONE;
+
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_LE,
+                BOND_BONDING,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_LE));
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT,
+        "android.bluetooth.platform.flags.manage_bonds_by_transport"
+    })
+    public void testBroadcastIntentWithTransport_Auto() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_NONE;
+
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_AUTO,
+                BOND_BONDING,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO));
+    }
+
+    @Test
+    @RequiresFlagsDisabled({
+        Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT,
+        "android.bluetooth.platform.flags.manage_bonds_by_transport"
+    })
+    public void testBroadcastIntentWithTransport_FlagsDisabled() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_NONE;
+
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDING,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                not(hasExtraWithKey(BluetoothDevice.EXTRA_TRANSPORT)));
     }
 }

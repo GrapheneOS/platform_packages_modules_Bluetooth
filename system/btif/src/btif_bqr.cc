@@ -446,6 +446,20 @@ static void EnableDisableBtQualityReport(bool enable) {
 
   BqrConfiguration bqr_config = {};
 
+  tBTM_BLE_VSC_CB cmn_vsc_cb;
+  BTM_BleGetVendorCapabilities(&cmn_vsc_cb);
+  vendor_cap_supported_version = cmn_vsc_cb.version_supported;
+
+  if (!enable && com_android_bluetooth_flags_bqr_query_energy_monitor_on_disable() &&
+      vendor_cap_supported_version >= kBqrVersion6_0) {
+    BqrConfiguration query_config = {};
+    query_config.report_action = REPORT_ACTION_QUERY;
+    query_config.quality_event_mask = kQualityEventMaskEnergyMonitoring;
+    query_config.minimum_report_interval_ms = kMinReportIntervalNoLimit;
+    log::info("Sending BQR One-time query for Energy Monitor event before turning off Bluetooth");
+    ConfigureBqr(query_config);
+  }
+
   if (enable) {
     bqr_config.report_action = REPORT_ACTION_ADD;
     bqr_config.quality_event_mask =
@@ -468,10 +482,6 @@ static void EnableDisableBtQualityReport(bool enable) {
     bqr_config.report_interval_multiple = 0;
     unregister_vse();
   }
-
-  tBTM_BLE_VSC_CB cmn_vsc_cb;
-  BTM_BleGetVendorCapabilities(&cmn_vsc_cb);
-  vendor_cap_supported_version = cmn_vsc_cb.version_supported;
 
   log::info("Event Mask: 0x{:x}, Interval: {}, Multiple: {}, vendor_cap_supported_version: {}",
             bqr_config.quality_event_mask, bqr_config.minimum_report_interval_ms,
@@ -510,15 +520,15 @@ void ConfigureBqr(const BqrConfiguration& bqr_config) {
                  bqr_config.report_action, bqr_config.quality_event_mask,
                  bqr_config.minimum_report_interval_ms, bqr_config.report_interval_multiple);
       return;
-    } else {
-      if (bqr_config.report_action > REPORT_ACTION_CLEAR ||
-          bqr_config.quality_event_mask > kQualityEventMaskAll ||
-          bqr_config.minimum_report_interval_ms > kMinReportIntervalMaxMs) {
-        log::fatal("Invalid Parameter, Action: {}, Mask: 0x{:x}, Interval: {}",
-                   bqr_config.report_action, bqr_config.quality_event_mask,
-                   bqr_config.minimum_report_interval_ms);
-        return;
-      }
+    }
+  } else {
+    if (bqr_config.report_action > REPORT_ACTION_CLEAR ||
+        bqr_config.quality_event_mask > kQualityEventMaskAll ||
+        bqr_config.minimum_report_interval_ms > kMinReportIntervalMaxMs) {
+      log::fatal("Invalid Parameter, Action: {}, Mask: 0x{:x}, Interval: {}",
+                 bqr_config.report_action, bqr_config.quality_event_mask,
+                 bqr_config.minimum_report_interval_ms);
+      return;
     }
   }
 

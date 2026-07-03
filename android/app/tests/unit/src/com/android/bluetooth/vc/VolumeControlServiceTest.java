@@ -1806,7 +1806,6 @@ public class VolumeControlServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_VCP_NOTIFY_VOLUME_ON_EACH_DEVICE_CONNECTION)
     public void initialAutonomousVolume_notifiesRegisteredCallbacks() throws Exception {
         int initialVolume = 128;
         int flags = VolumeControlService.VOLUME_FLAGS_PERSISTED_USER_SET_VOLUME_MASK;

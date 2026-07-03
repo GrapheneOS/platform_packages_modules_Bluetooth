@@ -18,6 +18,7 @@ package android.bluetooth;
 
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
+import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
 
@@ -193,14 +194,18 @@ public abstract class BluetoothGattServerCallback {
      *     6 (7.5ms) to 3200 (4000ms).
      * @param latency Worker latency for the connection in number of connection events. Valid range
      *     is from 0 to 499
-     * @param timeout Supervision timeout for this connection, in 10ms unit. Valid range is from 10
-     *     (0.1s) to 3200 (32s)
+     * @param supervisionTimeout Supervision timeout for this connection, in 10ms unit. Valid range
+     *     is from 10 (0.1s) to 3200 (32s)
      * @param status {@link BluetoothGatt#GATT_SUCCESS} if the connection has been updated
      *     successfully
      */
-    @Hide
+    @FlaggedApi(Flags.FLAG_GATT_CONNECTION_UPDATE)
     public void onConnectionUpdated(
-            BluetoothDevice device, int interval, int latency, int timeout, int status) {}
+            @NonNull BluetoothDevice device,
+            @IntRange(from = 6, to = 3200) int interval,
+            @IntRange(from = 0, to = 499) int latency,
+            @IntRange(from = 10, to = 3200) int supervisionTimeout,
+            @BluetoothGatt.GattStatus int status) {}
 
     /**
      * Callback indicating LE connection's subrate parameters have changed.

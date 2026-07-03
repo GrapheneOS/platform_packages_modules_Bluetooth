@@ -77,12 +77,14 @@ static void alarm_set_closure(alarm_t* alarm, uint64_t interval_ms, base::OnceCl
 using unique_alarm_ptr = std::unique_ptr<alarm_t, decltype(&alarm_free)>;
 
 namespace {
-static void ACL_AcceptLeConnectionFrom(const tBLE_BD_ADDR& legacy_address_with_type, bool is_direct,
-                                       bool prefer_relax_mode) {
+static void ACL_AcceptLeConnectionFrom(
+        const tBLE_BD_ADDR& legacy_address_with_type, bool is_direct, bool prefer_relax_mode,
+        int8_t path_loss_threshold = BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING,
+        int8_t rssi_threshold = BTM_BLE_RSSI_THRESHOLD_NO_FILTERING) {
   BTM_LogHistory(kBtmLogTagACL, legacy_address_with_type, "Allow connection from", "Le");
   bluetooth::shim::GetAclManagerLe()->CreateLeConnection(
           bluetooth::ToAddressWithTypeFromLegacy(legacy_address_with_type), is_direct,
-          prefer_relax_mode);
+          prefer_relax_mode, path_loss_threshold, rssi_threshold);
 }
 
 static void ACL_IgnoreLeConnectionFrom(const tBLE_BD_ADDR& legacy_address_with_type) {
@@ -101,19 +103,74 @@ static void ACL_CancelDirectConnect(const tBLE_BD_ADDR& legacy_address_with_type
 namespace connection_manager {
 
 struct tAPPS_CONNECTING {
-  // ids of clients doing background connection to given device
-  std::set<tAPP_ID> doing_bg_conn;
+  // ids of clients doing background connection to given device with their thresholds
+  std::map<tAPP_ID, ProximityThresholds> doing_bg_conn;
   std::set<tAPP_ID> doing_targeted_announcements_conn;
   bool is_in_accept_list;
+  ProximityThresholds active_proximity_thresholds = ProximityThresholds::NoFiltering();
 
   // Apps trying to do direct connection.
   std::map<tAPP_ID, unique_alarm_ptr> doing_direct_conn;
 };
 
+static ProximityThresholds resolve_proximity_thresholds(const tAPPS_CONNECTING& entry) {
+  if (entry.doing_bg_conn.empty()) {
+    return ProximityThresholds::NoFiltering();
+  }
+
+  auto it = entry.doing_bg_conn.begin();
+  int8_t resolved_pathloss = it->second.pathloss;
+  int8_t resolved_rssi = it->second.rssi;
+
+  for (++it; it != entry.doing_bg_conn.end(); ++it) {
+    const auto& thresholds = it->second;
+
+    // Resolve pathloss: we want the MAXIMUM (least restrictive) threshold.
+    // Since NO_FILTERING is 127 (max int8_t value), std::max automatically yields 127 if any client
+    // has NO_FILTERING.
+    resolved_pathloss = std::max(resolved_pathloss, thresholds.pathloss);
+
+    // Resolve rssi: we want the MINIMUM (most permissive/least restrictive) threshold.
+    // If any client has "no filtering" (127), then resolved must be "no filtering" (127).
+    if (thresholds.rssi == BTM_BLE_RSSI_THRESHOLD_NO_FILTERING ||
+        resolved_rssi == BTM_BLE_RSSI_THRESHOLD_NO_FILTERING) {
+      resolved_rssi = BTM_BLE_RSSI_THRESHOLD_NO_FILTERING;
+    } else {
+      resolved_rssi = std::min(resolved_rssi, thresholds.rssi);
+    }
+  }
+
+  return {resolved_pathloss, resolved_rssi};
+}
+
 namespace {
 // Maps address to apps trying to connect to it
 std::map<RawAddress, tAPPS_CONNECTING> bgconn_dev;  // Guarded by bgconn_dev_mutex
 std::recursive_mutex bgconn_dev_mutex;
+
+static void sync_proximity_thresholds_locked(const RawAddress& address, tAPPS_CONNECTING& entry) {
+  if (!com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl()) {
+    return;
+  }
+
+  ProximityThresholds target_thresholds = entry.doing_bg_conn.empty()
+                                                  ? ProximityThresholds::NoFiltering()
+                                                  : resolve_proximity_thresholds(entry);
+
+  if (entry.active_proximity_thresholds != target_thresholds) {
+    if (!entry.doing_direct_conn.empty()) {
+      log::debug("deferring proximity threshold update for {} due to ongoing direct connect",
+                 address);
+    } else {
+      log::debug("updating proximity thresholds for {}: pathloss={}, rssi={}", address,
+                 static_cast<int>(target_thresholds.pathloss),
+                 static_cast<int>(target_thresholds.rssi));
+      ACL_AcceptLeConnectionFrom(BTM_Sec_GetAddressWithType(address), false, false,
+                                 target_thresholds.pathloss, target_thresholds.rssi);
+      entry.active_proximity_thresholds = target_thresholds;
+    }
+  }
+}
 
 int num_of_targeted_announcements_users(void) {
   std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
@@ -166,7 +223,9 @@ std::set<tAPP_ID> get_apps_connecting_to(const RawAddress& address) {
   }
 
   std::set<tAPP_ID> result;
-  result.insert(it->second.doing_bg_conn.begin(), it->second.doing_bg_conn.end());
+  for (const auto& entry : it->second.doing_bg_conn) {
+    result.insert(entry.first);
+  }
   result.insert(it->second.doing_targeted_announcements_conn.begin(),
                 it->second.doing_targeted_announcements_conn.end());
 
@@ -338,7 +397,8 @@ bool background_connect_targeted_announcement_add(tAPP_ID app_id, const RawAddre
 
 /** Add a device from the background connection list.  Returns true if device
  * added to the list, or already in list, false otherwise */
-bool background_connect_add(uint8_t app_id, const RawAddress& address) {
+// TODO(b/519732669): Delete this legacy function when the flag is removed.
+static bool background_connect_add_legacy(uint8_t app_id, const RawAddress& address) {
   log::debug("app_id={}, address={}", static_cast<int>(app_id), address);
   std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
   auto it = bgconn_dev.find(address);
@@ -388,7 +448,79 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address) {
 
   // create entry for address, and insert app_id.
   // new tAPPS_CONNECTING will be default constructed if not exist
-  bgconn_dev[address].doing_bg_conn.insert(app_id);
+  bgconn_dev[address].doing_bg_conn[app_id] = ProximityThresholds::NoFiltering();
+  return true;
+}
+
+// TODO(b/519732669): Remove the flag check and legacy forwarding when the flag is removed.
+bool background_connect_add(uint8_t app_id, const RawAddress& address, int8_t path_loss_threshold,
+                            int8_t rssi_threshold) {
+  if (!com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl()) {
+    return background_connect_add_legacy(app_id, address);
+  }
+  log::debug("app_id={}, address={}, pathloss={}, rssi={} (with thresholds)",
+             static_cast<int>(app_id), address, static_cast<int>(path_loss_threshold),
+             static_cast<int>(rssi_threshold));
+  std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
+  auto it = bgconn_dev.find(address);
+  bool in_acceptlist = false;
+  bool is_targeted_announcement_enabled = false;
+  if (it != bgconn_dev.end()) {
+    if (it->second.doing_bg_conn.contains(app_id)) {
+      auto old_proximity_thresholds = it->second.doing_bg_conn[app_id];
+      ProximityThresholds new_proximity_thresholds{path_loss_threshold, rssi_threshold};
+      if (old_proximity_thresholds == new_proximity_thresholds && it->second.is_in_accept_list) {
+        log::info(
+                "app_id={}, address={}, app already doing background connection with same "
+                "thresholds",
+                static_cast<int>(app_id), address);
+        return true;
+      }
+    }
+
+    if (it->second.is_in_accept_list) {
+      in_acceptlist = true;
+    } else {
+      is_targeted_announcement_enabled = !it->second.doing_targeted_announcements_conn.empty();
+    }
+  } else {
+    it = bgconn_dev.insert({address, tAPPS_CONNECTING()}).first;
+  }
+
+  it->second.doing_bg_conn[app_id] = {path_loss_threshold, rssi_threshold};
+  auto resolved_proximity_thresholds = resolve_proximity_thresholds(it->second);
+
+  if (!in_acceptlist) {
+    if (is_targeted_announcement_enabled) {
+      log::info("app_id={}, address={}, targeted announcement enabled, do not add to accept list",
+                static_cast<int>(app_id), address);
+    } else {
+      if (accept_list_is_full()) {
+        log::warn("accept list is full ({}), can't add {}",
+                  shim::GetController()->GetLeFilterAcceptListSize(), address);
+        it->second.doing_bg_conn.erase(app_id);
+        if (it->second.doing_bg_conn.empty() &&
+            it->second.doing_targeted_announcements_conn.empty() &&
+            it->second.doing_direct_conn.empty()) {
+          bgconn_dev.erase(it);
+        }
+        return false;
+      }
+
+      log::info("app_id={}, address={}, adding to accept list with pathloss={}, rssi={}",
+                static_cast<int>(app_id), address,
+                static_cast<int>(resolved_proximity_thresholds.pathloss),
+                static_cast<int>(resolved_proximity_thresholds.rssi));
+      ACL_AcceptLeConnectionFrom(BTM_Sec_GetAddressWithType(address), false, false,
+                                 resolved_proximity_thresholds.pathloss,
+                                 resolved_proximity_thresholds.rssi);
+
+      it->second.is_in_accept_list = true;
+      it->second.active_proximity_thresholds = resolved_proximity_thresholds;
+    }
+  } else {
+    sync_proximity_thresholds_locked(address, it->second);
+  }
   return true;
 }
 
@@ -419,7 +551,8 @@ void on_removed_from_accept_list(const RawAddress& address) {
 /** Remove device from the background connection device list or listening to
  * advertising list.  Returns true if device was on the list and was
  * successfully removed */
-bool background_connect_remove(uint8_t app_id, const RawAddress& address) {
+/// TODO(b/519732669): Delete this legacy function when the flag is removed.
+static bool background_connect_remove_legacy(uint8_t app_id, const RawAddress& address) {
   log::debug("app_id={}, address={}", static_cast<int>(app_id), address);
   std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
   auto it = bgconn_dev.find(address);
@@ -481,6 +614,75 @@ bool background_connect_remove(uint8_t app_id, const RawAddress& address) {
   return true;
 }
 
+// TODO(b/519732669): Remove the flag check and legacy forwarding when the flag is removed.
+bool background_connect_remove(uint8_t app_id, const RawAddress& address) {
+  if (!com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl()) {
+    return background_connect_remove_legacy(app_id, address);
+  }
+  log::debug("app_id={}, address={} (with thresholds)", static_cast<int>(app_id), address);
+  std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
+  auto it = bgconn_dev.find(address);
+  if (it == bgconn_dev.end()) {
+    log::warn("address {} is not found", address);
+    return false;
+  }
+
+  bool accept_list_enabled = it->second.is_in_accept_list;
+  auto num_of_targeted_announcements_before_remove =
+          it->second.doing_targeted_announcements_conn.size();
+
+  bool removed_from_bg_conn = (it->second.doing_bg_conn.erase(app_id) > 0);
+  bool removed_from_ta = (it->second.doing_targeted_announcements_conn.erase(app_id) > 0);
+  if (!removed_from_bg_conn && !removed_from_ta) {
+    log::warn("Failed to remove background connection app {} for address {}",
+              static_cast<int>(app_id), address);
+    return false;
+  }
+
+  if (removed_from_ta && it->second.doing_targeted_announcements_conn.size() == 0) {
+    BTM_LogHistory(kBtmLogTagTA, address, "Ignore connection from");
+  }
+
+  log::debug(
+          "num_of_targeted_announcements_before_remove : {}, num_of_targeted_announcements_users : "
+          "{}",
+          num_of_targeted_announcements_before_remove, num_of_targeted_announcements_users());
+  if ((num_of_targeted_announcements_before_remove > 0) &&
+      num_of_targeted_announcements_users() == 0) {
+    target_announcements_filtering_set(false);
+  }
+
+  if (is_anyone_connecting(it)) {
+    log::debug("some app is still connecting, app_id={}, address={}", static_cast<int>(app_id),
+               address);
+    if (!accept_list_enabled) {
+      if (!it->second.doing_targeted_announcements_conn.empty()) {
+        log::debug("Keep using target announcement filtering");
+      } else if (!it->second.doing_bg_conn.empty()) {
+        auto resolved_proximity_thresholds = resolve_proximity_thresholds(it->second);
+        ACL_AcceptLeConnectionFrom(BTM_Sec_GetAddressWithType(address), false, false,
+                                   resolved_proximity_thresholds.pathloss,
+                                   resolved_proximity_thresholds.rssi);
+        it->second.is_in_accept_list = true;
+        it->second.active_proximity_thresholds = resolved_proximity_thresholds;
+      }
+    } else {
+      sync_proximity_thresholds_locked(address, it->second);
+    }
+    return true;
+  }
+
+  bgconn_dev.erase(it);
+
+  // no more apps interested - remove from accept list and delete record
+  if (accept_list_enabled) {
+    ACL_IgnoreLeConnectionFrom(BTM_Sec_GetAddressWithType(address));
+    return true;
+  }
+
+  return true;
+}
+
 bool is_background_connection(const RawAddress& address) {
   std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
   auto it = bgconn_dev.find(address);
@@ -507,11 +709,15 @@ void on_app_deregistered(uint8_t app_id) {
   auto end = bgconn_dev.end();
   /* update the BG conn device list */
   while (it != end) {
-    it->second.doing_bg_conn.erase(app_id);
+    bool removed_bg = (it->second.doing_bg_conn.erase(app_id) > 0);
+    bool removed_direct = (it->second.doing_direct_conn.erase(app_id) > 0);
 
     it->second.doing_direct_conn.erase(app_id);
 
     if (is_anyone_connecting(it)) {
+      if (removed_bg || removed_direct) {
+        sync_proximity_thresholds_locked(it->first, it->second);
+      }
       it++;
       continue;
     }
@@ -725,6 +931,8 @@ bool direct_connect_remove(uint8_t app_id, const RawAddress& address, bool conne
       /* Cancel direct connect. Any pending background connect will be preserved. */
       ACL_CancelDirectConnect(BTM_Sec_GetAddressWithType(address));
     }
+
+    sync_proximity_thresholds_locked(address, it->second);
     return true;
   }
 
@@ -768,8 +976,12 @@ void dump(int fd) {
     if (!entry.second.doing_bg_conn.empty()) {
       dprintf(fd, "\n\t\tapps doing background connect: ");
       for (const auto& id : entry.second.doing_bg_conn) {
-        dprintf(fd, "%s (%d), ", get_client_name(id).c_str(), id);
+        dprintf(fd, "%s (%d): pathloss=%d, rssi=%d, ", get_client_name(id.first).c_str(), id.first,
+                static_cast<int>(id.second.pathloss), static_cast<int>(id.second.rssi));
       }
+      dprintf(fd, "\n\t\tactive thresholds: pathloss=%d, rssi=%d",
+              static_cast<int>(entry.second.active_proximity_thresholds.pathloss),
+              static_cast<int>(entry.second.active_proximity_thresholds.rssi));
     }
   }
   dprintf(fd, "\n");

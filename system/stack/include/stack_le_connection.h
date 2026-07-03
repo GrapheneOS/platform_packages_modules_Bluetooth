@@ -43,9 +43,11 @@ namespace bluetooth::stack {
  * Returns          true if connection started; else false
  *
  ******************************************************************************/
-[[nodiscard]] bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
-                                       tBLE_ADDR_TYPE addr_type, tBTM_BLE_CONN_TYPE connection_type,
-                                       bool prefer_relax_mode, bool auto_mtu_enabled);
+[[nodiscard]] bool leConnectionConnect(
+        AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
+        tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode, bool auto_mtu_enabled,
+        int8_t path_loss_threshold = BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING,
+        int8_t rssi_threshold = BTM_BLE_RSSI_THRESHOLD_NO_FILTERING);
 
 [[nodiscard]] bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                                        tBTM_BLE_CONN_TYPE connection_type);

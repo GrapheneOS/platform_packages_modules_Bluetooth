@@ -18,8 +18,6 @@ package com.android.bluetooth.bass_client;
 
 import android.util.Log;
 
-import com.android.bluetooth.flags.Flags;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -71,13 +69,8 @@ record BaseData(Base base) {
                     .append(Arrays.toString(mMetadata))
                     .append("\n");
 
-            if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-                if (mLtvData != null) {
-                    sb.append(prefix)
-                            .append("  LtvData: ")
-                            .append(mLtvData.toString())
-                            .append("\n");
-                }
+            if (mLtvData != null) {
+                sb.append(prefix).append("  LtvData: ").append(mLtvData.toString()).append("\n");
             }
 
             sb.append(prefix).append("  bises: [\n");
@@ -192,9 +185,7 @@ record BaseData(Base base) {
             }
             subgroup.mMetadata = new byte[metadataLength];
             System.arraycopy(serviceData, offset, subgroup.mMetadata, 0, metadataLength);
-            if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-                subgroup.mLtvData = LtvData.parse(subgroup.mMetadata);
-            }
+            subgroup.mLtvData = LtvData.parse(subgroup.mMetadata);
             offset += metadataLength;
 
             // Parse level 3 BASE (bises)

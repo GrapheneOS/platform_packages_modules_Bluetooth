@@ -17,7 +17,6 @@
 package com.android.bluetooth.bass_client
 
 import com.android.bluetooth.bass_client.LtvData.AudioActiveState
-import com.android.bluetooth.flags.Flags
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -106,11 +105,7 @@ class LtvDataTest {
                 0x04.toByte(), // MSB
             )
         val data = LtvData.parse(metadata)
-        if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
-            assertThat(data.streamingAudioContexts).isEqualTo(contexts)
-        } else {
-            assertThat(data.streamingAudioContexts).isNull()
-        }
+        assertThat(data.streamingAudioContexts).isEqualTo(contexts)
         assertThat(data.audioActiveState).isEqualTo(AudioActiveState.NONE)
     }
 
@@ -129,10 +124,6 @@ class LtvDataTest {
             )
         val data = LtvData.parse(metadata)
         assertThat(data.audioActiveState).isEqualTo(AudioActiveState.TRUE)
-        if (Flags.leaudioBroadcastAutoSwitchAnnouncement()) {
-            assertThat(data.streamingAudioContexts).isEqualTo(contexts)
-        } else {
-            assertThat(data.streamingAudioContexts).isNull()
-        }
+        assertThat(data.streamingAudioContexts).isEqualTo(contexts)
     }
 }

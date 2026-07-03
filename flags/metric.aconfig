@@ -38,3 +38,13 @@ flag {
     description: "Read metrics bloomfilter from raw resource instead of /data/misc"
     bug: "521206792"
 }
+
+flag {
+    name: "bqr_query_energy_monitor_on_disable"
+    namespace: "bluetooth"
+    description: "Send BQR one-time query for energy monitoring before disabling BQR when turning off Bluetooth."
+    bug: "529284694"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

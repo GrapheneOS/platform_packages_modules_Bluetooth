@@ -255,60 +255,10 @@ flag {
 }
 
 flag {
-    name: "leaudio_broadcast_extend_audio_active_state"
-    namespace: "bluetooth"
-    description: "Add Audio Active State to BASE and parser for metadata"
-    bug: "463606623"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_broadcast_always_use_background_scanner"
-    namespace: "bluetooth"
-    description: "Always use the scanner when trying to sync to a broadcaster"
-    bug: "467625545"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_broadcast_stop_big_monitoring_based_on_bis_sync"
-    namespace: "bluetooth"
-    description: "Disable BIG monitoring when no BIS are selected to be synced to."
-    bug: "441243548"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_broadcast_check_sync_advancement_on_remote_resume"
-    namespace: "bluetooth"
-    description: "Check broadcast sync advancement when detecting a remote resume"
-    bug: "467968060"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_always_use_peer_metadata_on_reconnect"
     namespace: "bluetooth"
     description: "Always use peer metadata on reconnect"
     bug: "500622265"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_broadcast_auto_switch_announcement"
-    namespace: "bluetooth"
-    description: "Automatic switching to broadcast audio upon announcement detection"
-    bug: "486932415"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

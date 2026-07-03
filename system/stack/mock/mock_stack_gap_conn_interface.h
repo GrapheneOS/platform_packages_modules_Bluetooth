@@ -38,18 +38,34 @@ public:
                                 tBT_TRANSPORT transport) = 0;
 
   virtual const RawAddress* GAP_ConnGetRemoteAddr(uint16_t gap_handle) = 0;
+
+  virtual int GAP_GetRxQueueCnt(uint16_t handle, uint32_t* p_rx_queue_count) = 0;
+
+  virtual uint16_t GAP_ConnReadData(uint16_t gap_handle, uint8_t* p_data, uint16_t max_len,
+                                    uint16_t* p_len) = 0;
+
+  virtual uint16_t GAP_ConnClose(uint16_t gap_handle) = 0;
 };
 
 class Mock : public Interface {
 public:
   ~Mock() = default;
 
+  // clang-format off
   MOCK_METHOD(uint16_t, GAP_ConnOpen,
               (const char* p_serv_name, bool is_server, const RawAddress* p_rem_bda, uint16_t psm,
                uint16_t le_mps, const tL2CAP_CFG_INFO& p_cfg, tL2CAP_ERTM_INFO* ertm_info,
                uint16_t security, tGAP_CONN_CALLBACK* p_cb, tBT_TRANSPORT transport));
 
   MOCK_METHOD(const RawAddress*, GAP_ConnGetRemoteAddr, (uint16_t gap_handle));
+
+  MOCK_METHOD(int, GAP_GetRxQueueCnt, (uint16_t handle, uint32_t* p_rx_queue_count));
+
+  MOCK_METHOD(uint16_t, GAP_ConnReadData,
+              (uint16_t gap_handle, uint8_t* p_data, uint16_t max_len, uint16_t* p_len));
+
+  MOCK_METHOD(uint16_t, GAP_ConnClose, (uint16_t gap_handle));
+  // clang-format on
 };
 
 void reset_interface();

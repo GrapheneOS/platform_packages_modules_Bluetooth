@@ -753,7 +753,8 @@ public final class BondStateMachine extends StateMachine {
 
         // Skip broadcasting the bond state changed if the device is in bond-loss state.
         if (!(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device))) {
-            broadcastBondStateChangeIntent(device, oldState, newState, reason, pairingInitiator);
+            broadcastBondStateChangeIntent(
+                    device, oldState, newState, reason, pairingInitiator, transport);
         }
     }
 
@@ -845,7 +846,8 @@ public final class BondStateMachine extends StateMachine {
 
         // Skip broadcasting the bond state changed if the device is in bond-loss state.
         if (!(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device))) {
-            broadcastBondStateChangeIntent(device, oldState, newState, reason, pairingInitiator);
+            broadcastBondStateChangeIntent(
+                    device, oldState, newState, reason, pairingInitiator, transport);
         }
     }
 
@@ -880,20 +882,40 @@ public final class BondStateMachine extends StateMachine {
         if (devProp != null && devProp.getLastBondedInitiator().isPresent()) {
             pairingInitiator = devProp.getLastBondedInitiator().get();
         }
+        boolean isBondedOnBdr =
+                mAdapterService.getBondStatus(device, BluetoothDevice.TRANSPORT_BREDR) != null;
+        boolean isBondedOnLe =
+                mAdapterService.getBondStatus(device, BluetoothDevice.TRANSPORT_LE) != null;
+
+        // If the device is bonded on both transports or none (indicating that the updates haven't
+        // reached Java yet), return TRANSPORT_AUTO, or else, return the transport that is bonded.
+        int transport =
+                isBondedOnBdr == isBondedOnLe
+                        ? BluetoothDevice.TRANSPORT_AUTO
+                        : isBondedOnBdr
+                                ? BluetoothDevice.TRANSPORT_BREDR
+                                : BluetoothDevice.TRANSPORT_LE;
         broadcastBondStateChangeIntent(
-                device, BluetoothDevice.BOND_BONDING, oldState, 0, pairingInitiator);
+                device, BluetoothDevice.BOND_BONDING, oldState, 0, pairingInitiator, transport);
     }
 
     /** Broadcasts the bond state change Intent */
     private void broadcastBondStateChangeIntent(
-            BluetoothDevice device, int oldState, int newState, int reason, int pairingInitiator) {
+            BluetoothDevice device,
+            int oldState,
+            int newState,
+            int reason,
+            int pairingInitiator,
+            int transport) {
         logD(
                 "broadcastBondStateChangeIntent: "
                         + device
                         + " "
                         + bondStateToString(oldState)
                         + " => "
-                        + bondStateToString(newState));
+                        + bondStateToString(newState)
+                        + " transport: "
+                        + Util.transportToString(transport));
 
         Intent intent = new Intent(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
@@ -914,6 +936,12 @@ public final class BondStateMachine extends StateMachine {
             intent.putExtra(
                     BluetoothDevice.EXTRA_PAIRING_CONTEXT,
                     BluetoothDevice.PAIRING_CONTEXT_REPAIRING);
+        }
+
+        // TODO (b/528316899): Replace the platform flag with the SDK>=38 check.
+        if (Flags.manageBondsByTransport()
+                && android.bluetooth.platform.flags.Flags.manageBondsByTransport()) {
+            intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
         }
 
         for (var userProfile :

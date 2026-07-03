@@ -235,7 +235,6 @@ class BroadcasterTest : public Test {
 protected:
   void SetUp() override {
     com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state(true);
 
     test::mock::osi_alarm::alarm_free.body = [](alarm_t* alarm) {
       if (alarm) {
@@ -463,10 +462,8 @@ TEST_F(BroadcasterTest, CreateAudioBroadcast) {
   auto& instance_config = MockBroadcastStateMachine::GetLastInstance()->cfg;
   ASSERT_EQ(instance_config.broadcast_code, default_code);
   std::vector<uint8_t> expected_metadata(default_metadata);
-  if (com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state()) {
-    expected_metadata.insert(expected_metadata.end(), audio_active_state_false.begin(),
-                             audio_active_state_false.end());
-  }
+  expected_metadata.insert(expected_metadata.end(), audio_active_state_false.begin(),
+                           audio_active_state_false.end());
   for (auto& subgroup : instance_config.announcement.subgroup_configs) {
     ASSERT_EQ(types::LeAudioLtvMap(subgroup.metadata).RawPacket(), expected_metadata);
   }
@@ -522,10 +519,8 @@ TEST_F(BroadcasterTest, CreateAudioBroadcastMultiGroups) {
   ASSERT_EQ(instance_config.broadcast_code, default_code);
   ASSERT_EQ(instance_config.announcement.subgroup_configs.size(), (uint8_t)2);
   std::vector<uint8_t> expected_metadata(default_metadata);
-  if (com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state()) {
-    expected_metadata.insert(expected_metadata.end(), audio_active_state_false.begin(),
-                             audio_active_state_false.end());
-  }
+  expected_metadata.insert(expected_metadata.end(), audio_active_state_false.begin(),
+                           audio_active_state_false.end());
   for (auto& subgroup : instance_config.announcement.subgroup_configs) {
     ASSERT_EQ(types::LeAudioLtvMap(subgroup.metadata).RawPacket(), expected_metadata);
   }
@@ -1025,10 +1020,8 @@ TEST_F(BroadcasterTest, QueuedBroadcast) {
   auto& instance_config = MockBroadcastStateMachine::GetLastInstance()->cfg;
   ASSERT_EQ(instance_config.broadcast_code, default_code);
   std::vector<uint8_t> expected_metadata(default_metadata);
-  if (com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state()) {
-    expected_metadata.insert(expected_metadata.end(), audio_active_state_false.begin(),
-                             audio_active_state_false.end());
-  }
+  expected_metadata.insert(expected_metadata.end(), audio_active_state_false.begin(),
+                           audio_active_state_false.end());
   for (auto& subgroup : instance_config.announcement.subgroup_configs) {
     ASSERT_EQ(types::LeAudioLtvMap(subgroup.metadata).RawPacket(), expected_metadata);
   }

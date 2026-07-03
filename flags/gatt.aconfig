@@ -182,5 +182,15 @@ flag {
     namespace: "bluetooth"
     description: "Expose GATT connection update API"
     bug: "527159501"
+    is_exported: true
 }
 
+flag {
+    name: "gatt_concurrent_no_response_writes"
+    namespace: "bluetooth"
+    description: "Allow concurrent WRITE_TYPE_NO_RESPONSE operations while throttling based on pending count"
+    bug: "530430736"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

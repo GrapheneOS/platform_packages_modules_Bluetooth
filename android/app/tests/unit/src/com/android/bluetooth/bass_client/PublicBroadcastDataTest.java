@@ -29,7 +29,6 @@ import android.bluetooth.BluetoothLeBroadcastMetadata;
 import android.bluetooth.BluetoothLeBroadcastSubgroup;
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.primitives.Bytes;
@@ -113,11 +112,9 @@ public class PublicBroadcastDataTest {
                 .isEqualTo(publicBroadcastData.getAudioConfigQuality());
         assertThat(pbData.getMetadata()).isEqualTo(publicBroadcastData.getMetadata());
         assertThat(pbData.getMetadataLength()).isEqualTo(publicBroadcastData.getMetadataLength());
-        if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-            assertThat(pbData.getLtvData()).isNotNull();
-            assertThat(pbData.getLtvData().getAudioActiveState())
-                    .isEqualTo(LtvData.AudioActiveState.TRUE);
-        }
+        assertThat(pbData.getLtvData()).isNotNull();
+        assertThat(pbData.getLtvData().getAudioActiveState())
+                .isEqualTo(LtvData.AudioActiveState.TRUE);
     }
 
     @Test
@@ -141,11 +138,9 @@ public class PublicBroadcastDataTest {
         assertThat(pbData.getAudioConfigQuality())
                 .isEqualTo(BluetoothLeBroadcastMetadata.AUDIO_CONFIG_QUALITY_STANDARD);
         assertThat(pbData.getMetadata()).isEqualTo(new byte[0]);
-        if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-            assertThat(pbData.getLtvData()).isNotNull();
-            assertThat(pbData.getLtvData().getAudioActiveState())
-                    .isEqualTo(LtvData.AudioActiveState.NONE);
-        }
+        assertThat(pbData.getLtvData()).isNotNull();
+        assertThat(pbData.getLtvData().getAudioActiveState())
+                .isEqualTo(LtvData.AudioActiveState.NONE);
     }
 
     @Test
@@ -180,11 +175,9 @@ public class PublicBroadcastDataTest {
         assertThat(data.getAudioConfigQuality()).isEqualTo(3);
         assertThat(data.getMetadataLength()).isEqualTo(3);
         assertThat(data.getMetadata()).isEqualTo(new byte[] {0x02, 0x08, 0x01});
-        if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-            assertThat(data.getLtvData()).isNotNull();
-            assertThat(data.getLtvData().getAudioActiveState())
-                    .isEqualTo(LtvData.AudioActiveState.TRUE);
-        }
+        assertThat(data.getLtvData()).isNotNull();
+        assertThat(data.getLtvData().getAudioActiveState())
+                .isEqualTo(LtvData.AudioActiveState.TRUE);
 
         byte[] serviceDataNoMetaData =
                 new byte[] {
@@ -197,11 +190,9 @@ public class PublicBroadcastDataTest {
         assertThat(dataNoMetaData.getAudioConfigQuality()).isEqualTo(1);
         assertThat(dataNoMetaData.getMetadataLength()).isEqualTo(0);
         assertThat(dataNoMetaData.getMetadata()).isEqualTo(new byte[] {});
-        if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-            assertThat(dataNoMetaData.getLtvData()).isNotNull();
-            assertThat(dataNoMetaData.getLtvData().getAudioActiveState())
-                    .isEqualTo(LtvData.AudioActiveState.NONE);
-        }
+        assertThat(dataNoMetaData.getLtvData()).isNotNull();
+        assertThat(dataNoMetaData.getLtvData().getAudioActiveState())
+                .isEqualTo(LtvData.AudioActiveState.NONE);
     }
 
     @Test
@@ -246,11 +237,9 @@ public class PublicBroadcastDataTest {
         assertThat(data.getAudioConfigQuality()).isEqualTo(3);
         assertThat(data.getMetadataLength()).isEqualTo(metaDataLength);
         assertThat(data.getMetadata()).isEqualTo(Bytes.concat(metadataHeader, metadataPayload));
-        if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-            assertThat(data.getLtvData()).isNotNull();
-            assertThat(data.getLtvData().getAudioActiveState())
-                    .isEqualTo(LtvData.AudioActiveState.NONE);
-        }
+        assertThat(data.getLtvData()).isNotNull();
+        assertThat(data.getLtvData().getAudioActiveState())
+                .isEqualTo(LtvData.AudioActiveState.NONE);
 
         byte[] serviceDataNoMetaData =
                 new byte[] {
@@ -263,10 +252,8 @@ public class PublicBroadcastDataTest {
         assertThat(dataNoMetaData.getAudioConfigQuality()).isEqualTo(1);
         assertThat(dataNoMetaData.getMetadataLength()).isEqualTo(0);
         assertThat(dataNoMetaData.getMetadata()).isEqualTo(new byte[] {});
-        if (Flags.leaudioBroadcastExtendAudioActiveState()) {
-            assertThat(dataNoMetaData.getLtvData()).isNotNull();
-            assertThat(dataNoMetaData.getLtvData().getAudioActiveState())
-                    .isEqualTo(LtvData.AudioActiveState.NONE);
-        }
+        assertThat(dataNoMetaData.getLtvData()).isNotNull();
+        assertThat(dataNoMetaData.getLtvData().getAudioActiveState())
+                .isEqualTo(LtvData.AudioActiveState.NONE);
     }
 }

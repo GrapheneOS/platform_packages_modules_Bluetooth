@@ -61,7 +61,7 @@ namespace bluetooth::stack {
  ******************************************************************************/
 bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                          tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode,
-                         bool auto_mtu_enabled) {
+                         bool auto_mtu_enabled, int8_t path_loss_threshold, int8_t rssi_threshold) {
   /* Make sure app is registered */
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (!p_reg) {
@@ -128,7 +128,8 @@ bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE
     } else {
       if (connection_type == BTM_BLE_BKG_CONNECT_ALLOW_LIST) {
         log::debug("Adding device to background connect: {}", bd_addr);
-        ret = connection_manager::background_connect_add(app_id, bd_addr);
+        ret = connection_manager::background_connect_add(app_id, bd_addr, path_loss_threshold,
+                                                         rssi_threshold);
       } else {
         log::info("Adding device to targeted announcements: {}", bd_addr);
         ret = connection_manager::background_connect_targeted_announcement_add(app_id, bd_addr);

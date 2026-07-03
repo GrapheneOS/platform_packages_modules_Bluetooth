@@ -33,6 +33,7 @@
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
 
+#include "stack/include/btm_ble_api_types.h"
 #include "stack/include/stack_le_connection.h"
 
 // Original usings
@@ -100,15 +101,18 @@ struct leConnectionConnect {
   static bool return_value;
   std::function<bool(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                      tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode,
-                     bool auto_mtu_enabled)>
+                     bool auto_mtu_enabled, int8_t path_loss_threshold, int8_t rssi_threshold)>
           body{[](AppId /* app_id */, const RawAddress& /* bd_addr */,
                   tBLE_ADDR_TYPE /* addr_type */, tBTM_BLE_CONN_TYPE /* connection_type */,
-                  bool /* prefer_relax_mode */,
-                  bool /* auto_mtu_enabled */) { return return_value; }};
+                  bool /* prefer_relax_mode */, bool /* auto_mtu_enabled */,
+                  int8_t /* path_loss_threshold */,
+                  int8_t /* rssi_threshold */) { return return_value; }};
   bool operator()(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
-                  tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode,
-                  bool auto_mtu_enabled) {
-    return body(app_id, bd_addr, addr_type, connection_type, prefer_relax_mode, auto_mtu_enabled);
+                  tBTM_BLE_CONN_TYPE connection_type, bool prefer_relax_mode, bool auto_mtu_enabled,
+                  int8_t path_loss_threshold = BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING,
+                  int8_t rssi_threshold = BTM_BLE_RSSI_THRESHOLD_NO_FILTERING) {
+    return body(app_id, bd_addr, addr_type, connection_type, prefer_relax_mode, auto_mtu_enabled,
+                path_loss_threshold, rssi_threshold);
   }
 };
 extern struct leConnectionConnect leConnectionConnect;

@@ -29,19 +29,21 @@
 #include "bta/include/bta_mcp_client_api.h"
 #include "bta_gatt_queue.h"
 #include "mcp/mcp_types.h"
+#include "otp/otp_types.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/main_thread.h"
 
 using namespace bluetooth;
 using namespace bluetooth::mcp;
 
 namespace {
 class McpClientImpl;
-extern std::unique_ptr<McpClientImpl> instance;
+extern std::shared_ptr<McpClientImpl> instance;
 constexpr int kGmcsServiceId = 0;
 std::mutex instance_mutex;
 
@@ -58,7 +60,9 @@ extern const tBTA_GATTC_CBACK mcp_callbacks;
  * appropriate CcpDevice instance.
  */
 
-class McpClientImpl : public McpClient {
+class McpClientImpl : public McpClient,
+                      public bluetooth::otp::OtpClientCallbacks,
+                      public std::enable_shared_from_this<McpClientImpl> {
 public:
   McpClientImpl(McpClientCallbacks* callbacks) : callbacks_(callbacks) {
     app_id_ = BTA_GATTC_AppRegister("mcp_client", &mcp_callbacks, true);
@@ -277,6 +281,89 @@ public:
                  handle, gatt_status_text(status));
     }
   }
+
+  // OtpClientCallbacks implementations
+  void DeregisterAndResetOtpClient(const RawAddress& address, uint16_t service_handle) {
+    auto device = FindDevice(address);
+    if (!device) {
+      return;
+    }
+    for (auto& service : device->services) {
+      if (service.otp_client && service.otp_client->GetStartHandle() == service_handle) {
+        service.otp_client->DeregisterNotifications(app_id_);
+        service.otp_client.reset();
+        break;
+      }
+    }
+  }
+
+  void OnFeaturesRead(const RawAddress& address, uint16_t service_handle, tGATT_STATUS status,
+                      uint32_t oacp_features, uint32_t olcp_features) override {
+    log::debug(
+            "{}, OTS Features (Service Handle 0x{:04x}): status={}, OACP=0x{:08x}, OLCP=0x{:08x}",
+            address, service_handle, status, oacp_features, olcp_features);
+
+    auto device = FindDevice(address);
+    if (!device) {
+      return;
+    }
+
+    for (auto& service : device->services) {
+      if (service.otp_client && service.otp_client->GetStartHandle() == service_handle) {
+        bool should_disable = false;
+
+        if (status != GATT_SUCCESS) {
+          log::error("{}, Initial OTS Features read failed with status {}! Disabling OTS client.",
+                     address, gatt_status_text(status));
+          should_disable = true;
+        } else {
+          bool oacp_read_supported = (oacp_features & otp::kOacpFeatureReadSupport) != 0;
+          bool olcp_goto_supported = (olcp_features & otp::kOlcpFeatureGotoSupport) != 0;
+          bool handles_valid = service.otp_client->HasMandatoryMcpCharacteristics();
+
+          if (!oacp_read_supported || !olcp_goto_supported || !handles_valid) {
+            log::error(
+                    "{}, Remote OTS server is not compliant with Media Control Profile (MCP) "
+                    "mandatory procedures! Required support missing (OACP Read={}, OLCP GoTo={}, "
+                    "Handles Valid={}). Disabling OTS client.",
+                    address, oacp_read_supported, olcp_goto_supported, handles_valid);
+            should_disable = true;
+          }
+        }
+
+        if (should_disable) {
+          std::weak_ptr<McpClientImpl> weak_self = shared_from_this();
+          do_in_main_thread(base::BindOnce(
+                  [](std::weak_ptr<McpClientImpl> weak_self, RawAddress address,
+                     uint16_t service_handle) {
+                    if (auto self = weak_self.lock()) {
+                      self->DeregisterAndResetOtpClient(address, service_handle);
+                    }
+                  },
+                  weak_self, address, service_handle));
+        }
+        break;
+      }
+    }
+  }
+
+  void OnObjectSelected(const RawAddress& address, otp::OtsStatus status,
+                        const otp::ObjectMetadata& metadata) override {
+    log::debug("{}, OTS Object Selected: status={:02x}, ID=0x{:012x}, name='{}', size={}", address,
+               static_cast<uint8_t>(status), metadata.object_id, metadata.name,
+               metadata.current_size);
+  }
+
+  void OnObjectRead(const RawAddress& address, otp::OtsStatus status,
+                    const std::vector<uint8_t>& data) override {
+    log::debug("{}, OTS Object Read: status={:02x}, bytes={}", address,
+               static_cast<uint8_t>(status), data.size());
+  }
+
+  void OnObjectAborted(const RawAddress& address, otp::OtsStatus status) override {
+    log::debug("{}, OTS Object Aborted: status={:02x}", address, static_cast<uint8_t>(status));
+  }
+
   void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] AppId app_id,
                        const RawAddress& remote_bda, [[maybe_unused]] tBT_TRANSPORT transport) {
     log::info("Connected to {}, conn_id {}", remote_bda, conn_id);
@@ -403,21 +490,29 @@ public:
     int mcs_index = 1;
     bool gmcs_found = false;
     for (const auto& service : *services) {
-      if (service.uuid == kGenericMediaControlServiceUuid) {
+      if (service.uuid == kGenericMediaControlServiceUuid ||
+          service.uuid == kMediaControlServiceUuid) {
         Mcs mcs;
-        mcs.id = kGmcsServiceId;
-        mcs.is_gmcs = true;
+        mcs.is_gmcs = (service.uuid == kGenericMediaControlServiceUuid);
+        mcs.id = mcs.is_gmcs ? kGmcsServiceId : mcs_index++;
         mcs.start_handle = service.handle;
         mcs.end_handle = service.end_handle;
+        if (com_android_bluetooth_flags_leaudio_peripheral_otp_features()) {
+          for (const auto& incl : service.included_services) {
+            if (incl.uuid == otp::kObjectTransferServiceUuid) {
+              const gatt::Service* ots_service =
+                      BTA_GATTC_GetOwningService(device->conn_id, incl.start_handle);
+              if (ots_service != nullptr) {
+                mcs.otp_client = std::make_shared<otp::OtpClient>(device->addr, device->conn_id,
+                                                                  *ots_service, shared_from_this());
+              }
+            }
+          }
+        }
         device->services.push_back(mcs);
-        gmcs_found = true;
-      } else if (service.uuid == kMediaControlServiceUuid) {
-        Mcs mcs;
-        mcs.id = mcs_index++;
-        mcs.is_gmcs = false;
-        mcs.start_handle = service.handle;
-        mcs.end_handle = service.end_handle;
-        device->services.push_back(mcs);
+        if (mcs.is_gmcs) {
+          gmcs_found = true;
+        }
       }
     }
 
@@ -689,6 +784,14 @@ public:
       return;
     }
 
+    if (service->otp_client && service->otp_client->ContainsHandle(handle)) {
+      if (!is_notify) {  // Indication fallback
+        BTA_GATTC_SendIndConfirm(conn_id, cid);
+      }
+      service->otp_client->OnNotification(handle, len, value, is_notify);
+      return;
+    }
+
     if (!com_android_bluetooth_flags_leaudio_peripheral_mcp_ccd_configuration()) {
       if (!is_notify) {  // Indication
         BTA_GATTC_SendIndConfirm(conn_id, cid);
@@ -781,6 +884,9 @@ public:
         BtaGattQueue::ReadCharacteristic(device->conn_id, service.seeking_speed_handle,
                                          OnGattReadStatic, nullptr);
       }
+      if (service.otp_client) {
+        service.otp_client->InitializeState();
+      }
     }
   }
 
@@ -808,6 +914,9 @@ public:
                              service.media_control_point_ccc_handle, 0, false);
       ConfigureNotifications(device, service.opcodes_supported_handle,
                              service.opcodes_supported_ccc_handle, 0, false);
+      if (service.otp_client) {
+        service.otp_client->DeregisterNotifications(app_id_);
+      }
     }
   }
 
@@ -852,6 +961,9 @@ public:
       ConfigureNotifications(device, service.opcodes_supported_handle,
                              service.opcodes_supported_ccc_handle,
                              GATT_CHAR_CLIENT_CONFIG_NOTIFICATION, true);
+      if (service.otp_client) {
+        service.otp_client->RegisterNotifications(app_id_);
+      }
     }
   }
 
@@ -946,7 +1058,7 @@ const tBTA_GATTC_CBACK mcp_callbacks = {
                 },
 };
 
-std::unique_ptr<McpClientImpl> instance = nullptr;
+std::shared_ptr<McpClientImpl> instance = nullptr;
 
 }  // namespace
 
@@ -957,7 +1069,7 @@ void McpClient::Initialize(McpClientCallbacks* callbacks) {
     log::error("Already initialized");
     return;
   }
-  instance = std::make_unique<McpClientImpl>(callbacks);
+  instance = std::make_shared<McpClientImpl>(callbacks);
 }
 
 void McpClient::Cleanup() {

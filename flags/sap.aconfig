@@ -1,0 +1,12 @@
+package: "com.android.bluetooth.flags"
+container: "com.android.bt"
+
+flag {
+    name: "disconnect_sap_on_other_device_connection"
+    namespace: "bluetooth"
+    description: "Disconnect active SAP connection when another device connects HFP or LE Audio profile"
+    bug: "530441889"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
