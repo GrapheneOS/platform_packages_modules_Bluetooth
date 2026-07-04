@@ -1219,9 +1219,6 @@ class BroadcastSinkService(
         newPaState: Int,
         statusCode: Int,
     ) {
-        // If the feature is not enabled, do not handle the PA sync transitions.
-        if (!Flags.leaudioBroadcastSinkFeature()) return
-
         jniPaSyncingSources.remove(broadcastId)
         jniPaUnsyncingSources.remove(broadcastId)
 
