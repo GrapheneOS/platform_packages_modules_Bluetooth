@@ -592,8 +592,7 @@ tBTM_STATUS btm_sec_bond_by_transport(const RawAddress& bd_addr, tBLE_ADDR_TYPE 
       BTM_SEC_IS_SM4_UNKNOWN(p_device->sm4)) {
     /* local is 2.1 and peer is unknown */
     if ((p_device->sm4 & BTM_SM4_CONN_PEND) == 0) {
-      if (com_android_bluetooth_flags_skip_excess_name_discovery() &&
-          btif_storage_get_stored_remote_name(bd_addr,
+      if (btif_storage_get_stored_remote_name(bd_addr,
                                               reinterpret_cast<char*>(&p_device->sec_bd_name))) {
         /* Skip name discovery if the name is already known */
         p_device->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
