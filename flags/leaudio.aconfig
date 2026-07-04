@@ -348,16 +348,6 @@ flag {
 }
 
 flag {
-    name: "le_audio_use_highest_sample_rate_for_mic"
-    namespace: "bluetooth"
-    description: "Use highest sample rate available for mic in LE audio"
-    bug: "464457342"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_hdt_control_path_improvements"
     namespace: "bluetooth"
     description: "Improve HDT control path for LE audio"
