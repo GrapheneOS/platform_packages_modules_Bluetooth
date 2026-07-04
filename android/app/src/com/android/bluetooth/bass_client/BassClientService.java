@@ -789,9 +789,8 @@ public class BassClientService extends ConnectableProfile {
         }
 
         IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_ENCRYPTION_CHANGE);
-        if (Flags.leaudioBassReadCharacteristicsAfterEncryption())
-            adapterService.registerReceiver(
-                    mEncryptionStateReceiver, filter, BLUETOOTH_CONNECT, null);
+        adapterService.registerReceiver(
+                mEncryptionStateReceiver, filter, BLUETOOTH_CONNECT, null);
 
         IntentFilter nfcFilter = new IntentFilter(AuracastUtils.ACTION_CONNECT_STREAM);
         if (Flags.leaudioAuracastCredentialExtension()) {
@@ -1040,9 +1039,7 @@ public class BassClientService extends ConnectableProfile {
             mDialingOutTimeoutEvent = null;
         }
 
-        if (Flags.leaudioBassReadCharacteristicsAfterEncryption()) {
-            getAdapterService().unregisterReceiver(mEncryptionStateReceiver);
-        }
+        getAdapterService().unregisterReceiver(mEncryptionStateReceiver);
 
         if (Flags.leaudioAuracastCredentialExtension()) {
             try {
