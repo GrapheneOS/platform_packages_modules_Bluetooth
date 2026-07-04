@@ -3902,7 +3902,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_ALLOWLIST_REFACTOR)
     public void testDeviceConnected_callsSetAllowlistFlag() {
         BluetoothDevice device = getTestDevice(11);
         mService.createDeviceDescriptor(device, true);

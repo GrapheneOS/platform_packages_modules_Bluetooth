@@ -1141,9 +1141,7 @@ public class AdapterService extends Service {
         }
 
         invalidateBluetoothCaches();
-        if (Flags.leaudioAllowlistRefactor()) {
-            cacheLeAudioAllowlistDevicesFromProp();
-        }
+        cacheLeAudioAllowlistDevicesFromProp();
 
         // First call to getSharedPreferences will result in a file read into
         // memory cache. Call it here asynchronously to avoid potential ANR
@@ -5115,15 +5113,7 @@ public class AdapterService extends Service {
                     BluetoothProperties.le_audio_allow_list(leAudioAllowlistFromDeviceConfig);
                 }
 
-                if (Flags.leaudioAllowlistRefactor()) {
-                    cacheLeAudioAllowlistDevicesFromProp();
-                } else {
-                    List<String> leAudioAllowlistProp = BluetoothProperties.le_audio_allow_list();
-                    if (leAudioAllowlistProp != null && !leAudioAllowlistProp.isEmpty()) {
-                        mLeAudioAllowDevices.clear();
-                        mLeAudioAllowDevices.addAll(leAudioAllowlistProp);
-                    }
-                }
+                cacheLeAudioAllowlistDevicesFromProp();
             }
         }
     }

@@ -239,31 +239,6 @@ TEST_F(LeAudioDevicesTest, test_find_by_conn_id_failed) {
   ASSERT_EQ(nullptr, devices_->FindByConnId(0x0006));
 }
 
-// TODO: will remove when Flags.leaudioAllowlistRefactor() publish
-TEST_F(LeAudioDevicesTest, test_get_device_model_name_success) {
-  RawAddress test_address_0 = GetTestAddress(0);
-  devices_->Add(test_address_0, DeviceConnectState::CONNECTING_BY_USER);
-  std::shared_ptr<LeAudioDevice> device = devices_->GetByAddress(test_address_0);
-  ASSERT_NE(nullptr, device);
-  device->model_name_ = "Test";
-  ON_CALL(mock_btif_storage_, GetRemoteDeviceProperty(_, _))
-          .WillByDefault(Return(BT_STATUS_SUCCESS));
-  device->GetDeviceModelName();
-  ASSERT_EQ("", device->model_name_);
-}
-
-// TODO: will remove when Flags.leaudioAllowlistRefactor() publish
-TEST_F(LeAudioDevicesTest, test_get_device_model_name_failed) {
-  RawAddress test_address_0 = GetTestAddress(0);
-  devices_->Add(test_address_0, DeviceConnectState::CONNECTING_BY_USER);
-  std::shared_ptr<LeAudioDevice> device = devices_->GetByAddress(test_address_0);
-  ASSERT_NE(nullptr, device);
-  device->model_name_ = "Test";
-  ON_CALL(mock_btif_storage_, GetRemoteDeviceProperty(_, _)).WillByDefault(Return(BT_STATUS_FAIL));
-  device->GetDeviceModelName();
-  ASSERT_EQ("Test", device->model_name_);
-}
-
 TEST_F(LeAudioDevicesTest, test_get_phy_bitmask) {
   // Enable the flag
   set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(true);

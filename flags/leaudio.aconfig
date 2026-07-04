@@ -375,16 +375,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_allowlist_refactor"
-    namespace: "bluetooth"
-    description: "Refactor LE Audio allowlist to increase device capacity"
-    bug: "477447231"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_source_channel_map_classification_improvement"
     namespace: "bluetooth"
     description: "Improve broadcast channel classification"

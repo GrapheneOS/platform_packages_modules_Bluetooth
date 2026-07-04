@@ -1470,39 +1470,6 @@ bool LeAudioDevice::IsMetadataChanged(const BidirectionalPair<AudioContexts>& co
   return false;
 }
 
-// TODO: will remove when Flags.leaudioAllowlistRefactor() publish
-void LeAudioDevice::GetDeviceModelName(void) {
-  bt_property_t prop_name;
-  bt_bdname_t prop_value = {0};
-  // Retrieve model name from storage
-  BTIF_STORAGE_FILL_PROPERTY(&prop_name, BT_PROPERTY_REMOTE_MODEL_NUM, sizeof(bt_bdname_t),
-                             &prop_value);
-  if (btif_storage_get_remote_device_property(address_, &prop_name) == BT_STATUS_SUCCESS) {
-    model_name_.assign((char*)prop_value.name);
-  }
-}
-
-// TODO: will remove when Flags.leaudioAllowlistRefactor() publish
-void LeAudioDevice::UpdateDeviceAllowlistFlag(void) {
-  GetDeviceModelName();
-  std::string allow_list =
-          bluetooth::os::GetSystemProperty(kLeAudioDeviceAllowListProp).value_or("");
-  if (allow_list.empty() || model_name_ == "") {
-    // if device allow list is empty or no remote model name available
-    // return allowlist_flag_ as default false
-    return;
-  }
-
-  std::istringstream stream(allow_list);
-  std::string token;
-  while (std::getline(stream, token, ',')) {
-    if (token.compare(model_name_) == 0) {
-      allowlist_flag_ = true;
-      return;
-    }
-  }
-}
-
 DsaModes LeAudioDevice::GetDsaModes(void) { return dsa_.modes; }
 
 bool LeAudioDevice::DsaReducedSduSizeSupported() { return dsa_.reduced_sdu; }
