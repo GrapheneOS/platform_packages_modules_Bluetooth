@@ -156,31 +156,31 @@ public:
 
 TEST_F(HandlerTest, call_synchronously_void) {
   int x = 0;
-  bool success = handler_->CallSynchronously([&x]() { x = 42; });
-  EXPECT_TRUE(success);
+  auto success = handler_->CallSynchronously([](int* x_ptr) { *x_ptr = 42; }, &x);
+  EXPECT_FALSE(success.has_value());
   EXPECT_EQ(x, 42);
 }
 
 TEST_F(HandlerTest, call_synchronously_non_void) {
   int result = 0;
-  bool success = handler_->CallSynchronously(&result, []() { return 100; });
-  EXPECT_TRUE(success);
+  auto success = handler_->CallSynchronously(&result, []() { return 100; });
+  EXPECT_FALSE(success.has_value());
   EXPECT_EQ(result, 100);
 }
 
 TEST_F(HandlerTest, call_on_synchronously_void) {
   DummyClass dummy;
   int x = 0;
-  bool success = handler_->CallOnSynchronously(&dummy, &DummyClass::VoidMethod, &x);
-  EXPECT_TRUE(success);
+  auto success = handler_->CallOnSynchronously(&dummy, &DummyClass::VoidMethod, &x);
+  EXPECT_FALSE(success.has_value());
   EXPECT_EQ(x, 10);
 }
 
 TEST_F(HandlerTest, call_on_synchronously_non_void) {
   DummyClass dummy;
   int result = 0;
-  bool success = handler_->CallOnSynchronously(&result, &dummy, &DummyClass::IntMethod, 10);
-  EXPECT_TRUE(success);
+  auto success = handler_->CallOnSynchronously(&result, &dummy, &DummyClass::IntMethod, 10);
+  EXPECT_FALSE(success.has_value());
   EXPECT_EQ(result, 15);
 }
 
@@ -198,13 +198,15 @@ TEST_F(HandlerTest, circular_blocking_deadlock_detection) {
           [](Handler* h1, Handler* h2, std::promise<void>* t1_started,
              std::promise<bool>* t2_call_status) {
             t1_started->set_value();
-            bool success = h2->CallSynchronously([h1, t2_call_status]() {
-              bool val = h1->CallSynchronously([]() {
-                // This should not run
-              });
-              t2_call_status->set_value(val);
-            });
-            EXPECT_TRUE(success);
+            auto success = h2->CallSynchronously(
+                    [](Handler* h1_ptr, std::promise<bool>* t2_call_status_ptr) {
+                      auto val = h1_ptr->CallSynchronously([]() {
+                        // This should not run
+                      });
+                      t2_call_status_ptr->set_value(!val.has_value());
+                    },
+                    h1, t2_call_status);
+            EXPECT_FALSE(success.has_value());
           },
           common::Unretained(handler_), common::Unretained(handler2),
           common::Unretained(&t1_started), common::Unretained(&t2_call_status)));
@@ -212,6 +214,56 @@ TEST_F(HandlerTest, circular_blocking_deadlock_detection) {
   t1_future.wait();
   t2_future.wait();
   EXPECT_FALSE(t2_future.get());
+
+  handler2->ClearAndWaitUntilStopped();
+  delete handler2;
+  delete thread2;
+}
+
+TEST_F(HandlerTest, call_synchronously_fallback_execution) {
+  Thread* thread2 = new Thread("test_thread_2", Thread::Priority::NORMAL);
+  Handler* handler2 = new Handler(thread2);
+
+  std::promise<void> t1_started;
+  auto t1_future = t1_started.get_future();
+
+  std::promise<void> t2_executed;
+  auto t2_future = t2_executed.get_future();
+
+  int target_value = 0;
+
+  handler_->Post(common::BindOnce(
+          [](Handler* h1, Handler* h2, std::promise<void>* t1_started,
+             std::promise<void>* t2_executed, int* val) {
+            t1_started->set_value();
+
+            // This will fail because h1 is blocked (waiting for h2)
+            auto val_closure = h2->CallSynchronously(
+                    [](Handler* h1_ptr, std::promise<void>* t2_executed_ptr, int* val_ptr) {
+                      auto failed_closure = h1_ptr->CallSynchronously(
+                              [](int* v_ptr) {
+                                *v_ptr = 42;  // This won't run on h1
+                              },
+                              val_ptr);
+                      EXPECT_TRUE(failed_closure.has_value());
+
+                      // Execute the returned closure synchronously on this thread (h2)
+                      std::move(failed_closure.value()).Run();
+                      EXPECT_EQ(*val_ptr, 42);
+                      t2_executed_ptr->set_value();
+                    },
+                    h1, t2_executed, val);
+            EXPECT_FALSE(val_closure.has_value());
+          },
+          common::Unretained(handler_), common::Unretained(handler2),
+          common::Unretained(&t1_started), common::Unretained(&t2_executed),
+          common::Unretained(&target_value)));
+
+  t1_future.wait();
+  t2_future.wait();
+
+  // Validate that the closure was successfully executed on the fallback thread (h2)
+  EXPECT_EQ(target_value, 42);
 
   handler2->ClearAndWaitUntilStopped();
   delete handler2;
@@ -242,9 +294,10 @@ TEST_F(HandlerDeathTest, call_synchronously_timeout_crash) {
 
             blocked_future.wait();
 
-            handler->CallSynchronously([]() {
+            auto status = handler->CallSynchronously([]() {
               // This will not run due to target thread being blocked
             });
+            EXPECT_TRUE(status.has_value());
           },
           "assert failed: Thread: test_thread, is not idle after waiting for: 2000 ms");
 }
