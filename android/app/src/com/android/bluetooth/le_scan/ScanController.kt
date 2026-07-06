@@ -79,7 +79,7 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.function.Supplier
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanController"
 
@@ -352,11 +352,11 @@ constructor(
                 periodicAdvInt,
                 advData,
                 mutableOriginalAddress,
-                timeProvider.elapsedRealtime(),
+                timeProvider.elapsedRealtimeNanos().nanoseconds,
                 isDeferred = isDeferredResult,
             )
         // When a timeout occurs, treat it as if it were a scan response.
-        val isScanResponse = rawResult.isScanResponse || isDeferredResult
+        val isScanResponse = rawResult.isScanResponse
         val requiresScanResponse =
             ScanResultDispatcher.requiresScanResponse(
                 eventType,
@@ -463,7 +463,8 @@ constructor(
 
         // Dispatch scan results with backoff for pending intent scan
         if (Flags.scanPiOptimizationEnabled() && hasPendingIntentClients) {
-            val isNewDiscovery = scanResultDispatcher.recordRawScanResult(rawResult)
+            val isNewDiscovery = scanResultDispatcher.getIsNewDevice(rawResult)
+            scanResultDispatcher.recordRawScanResult(rawResult)
             for (client in scanManager.regularScanQueue) {
                 if (!client.isPendingIntentScan) {
                     continue
@@ -475,7 +476,7 @@ constructor(
                     val app = client.app
                     scanResultDispatcher.dispatchPendingIntentsWithBackOff(
                         client,
-                        timeProvider.elapsedRealtime().milliseconds,
+                        timeProvider.elapsedRealtimeNanos().nanoseconds,
                         isNewDiscovery,
                         isMsftAdvMonitorEnabled,
                         isScreenOn,
@@ -518,10 +519,12 @@ constructor(
         val it = deferredScanResults.entries.iterator()
         while (it.hasNext()) {
             val scanResult = it.next().value
-            if (scanResult.timestampMs + SCAN_RESPONSE_TIMEOUT_MS < currentTime) {
-                if (scanResult.timestampMs + SCAN_RESPONSE_STALE_MS > currentTime) {
+            if (scanResult.timestamp.inWholeMilliseconds + SCAN_RESPONSE_TIMEOUT_MS < currentTime) {
+                if (
+                    scanResult.timestamp.inWholeMilliseconds + SCAN_RESPONSE_STALE_MS > currentTime
+                ) {
                     onScanResultInternal(
-                        scanResult.eventType,
+                        scanResult.eventType or ScanResultDispatcher.ET_SCAN_RESPONSE_MASK,
                         scanResult.addressType,
                         scanResult.address,
                         scanResult.primaryPhy,

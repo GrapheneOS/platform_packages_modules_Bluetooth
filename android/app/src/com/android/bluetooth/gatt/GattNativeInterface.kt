@@ -47,6 +47,8 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         opportunistic: Boolean,
         preferRelaxMode: Boolean,
         autoMtuEnabled: Boolean,
+        pathLossThreshold: Int,
+        rssiThreshold: Int,
     )
 
     private external fun gattClientDisconnectNative(clientIf: Int, address: String, connId: Int)
@@ -216,6 +218,8 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         opportunistic: Boolean,
         preferRelaxMode: Boolean,
         autoMtuEnabled: Boolean,
+        pathLossThreshold: Int,
+        rssiThreshold: Int,
     ) =
         gattClientConnectNative(
             clientIf,
@@ -226,6 +230,8 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
             opportunistic,
             preferRelaxMode,
             autoMtuEnabled,
+            pathLossThreshold,
+            rssiThreshold,
         )
 
     /** Disconnect from the remote Gatt server */

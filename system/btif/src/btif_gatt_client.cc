@@ -356,7 +356,8 @@ static BtStatus btif_gattc_unregister_app(int app_id) {
 
 void btif_gattc_open_impl(int app_id, RawAddress address, tBLE_ADDR_TYPE addr_type, bool is_direct,
                           tBT_TRANSPORT transport, bool opportunistic, bool prefer_relax_mode,
-                          bool auto_mtu_enabled) {
+                          bool auto_mtu_enabled, int8_t path_loss_threshold,
+                          int8_t rssi_threshold) {
   int device_type = BT_DEVICE_TYPE_UNKNOWN;
 
   if (addr_type == BLE_ADDR_RANDOM) {
@@ -392,17 +393,18 @@ void btif_gattc_open_impl(int app_id, RawAddress address, tBLE_ADDR_TYPE addr_ty
           AddressTypeText(addr_type), conn_type, auto_mtu_enabled);
 
   BTA_GATTC_Open(app_id, address, addr_type, conn_type, transport, prefer_relax_mode,
-                 auto_mtu_enabled);
+                 auto_mtu_enabled, path_loss_threshold, rssi_threshold);
 }
 
 static BtStatus btif_gattc_open(int app_id, const RawAddress& bd_addr, uint8_t addr_type,
                                 bool is_direct, int transport, bool opportunistic,
-                                bool prefer_relax_mode, bool auto_mtu_enabled) {
+                                bool prefer_relax_mode, bool auto_mtu_enabled,
+                                int8_t path_loss_threshold, int8_t rssi_threshold) {
   CHECK_BTGATT_INIT();
   // Closure will own this value and free it.
   return do_in_main_thread(BindOnce(&btif_gattc_open_impl, app_id, bd_addr, addr_type, is_direct,
                                     to_bt_transport(transport), opportunistic, prefer_relax_mode,
-                                    auto_mtu_enabled));
+                                    auto_mtu_enabled, path_loss_threshold, rssi_threshold));
 }
 
 void btif_gattc_close_impl(int app_id, RawAddress address, int conn_id) {
@@ -586,7 +588,6 @@ static void btif_gattc_reg_for_notification_impl(AppId app_id, const RawAddress&
                       /* conn_id */ 0, 1, status, handle);
           },
           status, handle));
-
 }
 
 BtStatus btif_gattc_reg_for_notification(int app_id, const RawAddress& bd_addr, uint16_t handle) {
@@ -608,7 +609,6 @@ static void btif_gattc_dereg_for_notification_impl(AppId app_id, const RawAddres
                       /* conn_id */ 0, 0, status, handle);
           },
           status, handle));
-
 }
 
 BtStatus btif_gattc_dereg_for_notification(int app_id, const RawAddress& bd_addr, uint16_t handle) {

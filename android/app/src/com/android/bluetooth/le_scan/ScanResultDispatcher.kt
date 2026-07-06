@@ -148,7 +148,7 @@ data class RawScanResult(
     val periodicAdvInt: Int,
     val advData: ByteArray,
     val originalAddress: String,
-    val timestampMs: Long,
+    val timestamp: Duration,
     val isDeferred: Boolean = false,
 ) {
     private val legacyScanRecord: ScanRecord by lazy {
@@ -189,17 +189,14 @@ data class RawScanResult(
         isMsftAdvMonitorEnabled: Boolean,
         validator: ScanResultValidator,
     ): ScanResult? {
-        val isScanResponseOrDeferred = isScanResponse || isDeferred
         val requiresScanResponse =
             ScanResultDispatcher.requiresScanResponse(
                 eventType,
-                isScanResponseOrDeferred,
+                isScanResponse,
                 isMsftAdvMonitorEnabled,
             )
 
-        if (
-            validator.checkScanTypeMismatch(client, isScanResponseOrDeferred, requiresScanResponse)
-        ) {
+        if (validator.checkScanTypeMismatch(client, isScanResponse, requiresScanResponse)) {
             return null
         }
 
@@ -219,7 +216,7 @@ data class RawScanResult(
             rssi,
             periodicAdvInt,
             if (client.settings.legacy) legacyScanRecord else fullScanRecord,
-            timestampMs.milliseconds.inWholeNanoseconds,
+            timestamp.inWholeNanoseconds,
         )
     }
 }
@@ -238,20 +235,14 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
      *
      * @return true if this device is considered "newly" discovered (not seen in recent threshold).
      */
-    fun recordRawScanResult(result: RawScanResult): Boolean {
-        val freshnessLimit = result.timestampMs.milliseconds - SCAN_RESULT_FRESHNESS
+    fun recordRawScanResult(result: RawScanResult) {
+        val freshnessLimit = result.timestamp - SCAN_RESULT_FRESHNESS
         val address = result.address
 
         val activeBuffer = scanResultBufferRegistry.getOrPut(address) { LinkedHashMap() }
 
         // Prune stale results for this specific device before adding the new one
         pruneStaleResultsForDevice(activeBuffer, freshnessLimit)
-
-        val knownDeviceThreshold = result.timestampMs.milliseconds - KNOWN_DEVICE_THRESHOLD
-        // check if knownDeviceThreshold is passed since last seen result for this device
-        val lastResult = activeBuffer.values.lastOrNull()
-        val isNewDevice =
-            lastResult == null || lastResult.timestampMs.milliseconds < knownDeviceThreshold
 
         // Deduplication: remove existing item with same key (advData)
         activeBuffer.remove(result.key)
@@ -261,8 +252,31 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
             activeBuffer.remove(firstKey)
         }
         activeBuffer[result.key] = result
+    }
 
-        return isNewDevice
+    fun getIsNewDevice(result: RawScanResult): Boolean {
+        val activeBuffer = scanResultBufferRegistry[result.address] ?: return true
+        val activeBufferIterator = activeBuffer.reversed().values.iterator()
+        val mostRecentResult =
+            if (activeBufferIterator.hasNext()) activeBufferIterator.next() else null
+
+        // A SCAN_RSP is part of the same discovery event as its preceding ADV_IND.
+        // If the immediate previous result is the accompanying ADV_IND, we want to
+        // skip it to evaluate the true historical record prior to this discovery.
+        val isAccompanyingAdvInd =
+            mostRecentResult != null &&
+                !mostRecentResult.isScanResponse &&
+                result.timestamp - mostRecentResult.timestamp <= MAX_SCAN_RESPONSE_GAP
+
+        val lastHistoricalResult =
+            if (result.isScanResponse && isAccompanyingAdvInd) {
+                if (activeBufferIterator.hasNext()) activeBufferIterator.next() else null
+            } else {
+                mostRecentResult
+            }
+
+        val knownDeviceThreshold = result.timestamp - KNOWN_DEVICE_THRESHOLD
+        return lastHistoricalResult == null || lastHistoricalResult.timestamp < knownDeviceThreshold
     }
 
     private fun pruneStaleResultsForDevice(
@@ -272,7 +286,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         val it = deviceBuffer.entries.iterator()
         while (it.hasNext()) {
             val entry = it.next()
-            if (entry.value.timestampMs.milliseconds < freshnessLimit) {
+            if (entry.value.timestamp < freshnessLimit) {
                 it.remove()
             } else {
                 break
@@ -309,8 +323,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
             val deviceBufferIterator = deviceBuffer.reversed().values.iterator()
             while (deviceBufferIterator.hasNext()) {
                 val rawResult = deviceBufferIterator.next()
-                if (rawResult.timestampMs.milliseconds <= previousSendTime) break
-
+                if (rawResult.timestamp <= previousSendTime) break
                 val processedResult =
                     getProcessedResultForClient(
                         client,
@@ -325,9 +338,9 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
             }
         }
 
+        client.previousSendTime = currentTime
         if (matchedResults.isNotEmpty()) {
             sendResultsByPendingIntent(matchedResults)
-            client.previousSendTime = currentTime
             if (isNewDiscovery) {
                 client.triggerBackOff = TRIGGER_BACKOFF_1ST
             }
@@ -337,7 +350,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
             Log.d(
                 TAG,
                 "Dispatching ${matchedResults.size} PI results for $client uid=${client.appUid} " +
-                    "(isNewDiscovery=$isNewDiscovery, backoff=${client.triggerBackOff}ms)",
+                    "(isNewDiscovery=$isNewDiscovery, backoff=${client.triggerBackOff})",
             )
         }
     }
@@ -401,7 +414,8 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         val TRIGGER_BACKOFF_2ND = 15.seconds
         val TRIGGER_BACKOFF_3RD = 30.seconds
         val SCAN_RESULT_FRESHNESS = 2.minutes
-        val KNOWN_DEVICE_THRESHOLD = 30.seconds
+        val KNOWN_DEVICE_THRESHOLD = 10.seconds
+        val MAX_SCAN_RESPONSE_GAP = 1.seconds
 
         const val ET_LEGACY_MASK = 0x10
         const val ET_SCANNABLE_MASK = 0x02

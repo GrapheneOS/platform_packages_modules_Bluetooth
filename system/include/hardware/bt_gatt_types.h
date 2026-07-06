@@ -62,4 +62,7 @@ typedef struct {
 
 __END_DECLS
 
+constexpr int8_t BTGATT_PATH_LOSS_THRESHOLD_NO_FILTERING = 127;
+constexpr int8_t BTGATT_RSSI_THRESHOLD_NO_FILTERING = 127;
+
 #endif /* ANDROID_INCLUDE_BT_GATT_TYPES_H */

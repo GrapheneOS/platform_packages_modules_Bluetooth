@@ -125,6 +125,13 @@ class BroadcastSinkService(
     // This is used to avoid duplicate BIG sync requests to the JNI layer.
     private var jniBigSyncingSource: Int? = null
 
+    // Broadcast ID currently sent to JNI for BIG unsync, but haven't received a callback yet.
+    private var jniBigUnsyncingSource: Int? = null
+
+    // Set of broadcast IDs currently sent to JNI for PA unsync, but haven't received a callback
+    // yet.
+    private val jniPaUnsyncingSources = HashSet<Int>()
+
     // Map of broadcast ID to PA sync failure count
     private val paSyncFailureCounters = HashMap<Int, Int>()
 
@@ -203,6 +210,8 @@ class BroadcastSinkService(
             activePaSyncSources.clear()
             jniPaSyncingSources.clear()
             jniBigSyncingSource = null
+            jniBigUnsyncingSource = null
+            jniPaUnsyncingSources.clear()
             paSyncFailureCounters.clear()
             sourceMetadata.clear()
             sourceStates.clear()
@@ -561,12 +570,13 @@ class BroadcastSinkService(
 
             if (
                 activePaSyncSources.contains(broadcastId) ||
-                    jniPaSyncingSources.contains(broadcastId)
+                    jniPaSyncingSources.contains(broadcastId) ||
+                    jniPaUnsyncingSources.contains(broadcastId)
             ) {
                 Log.d(
                     TAG,
-                    "syncSourceInfo: broadcastId $broadcastId is already active " +
-                        "or awaiting sync callback",
+                    "syncSourceInfo: broadcastId $broadcastId is already active, " +
+                        "awaiting sync callback, or in-flight unsyncing",
                 )
                 return
             }
@@ -630,11 +640,17 @@ class BroadcastSinkService(
                 Log.d(TAG, "unsyncSourceInfo: broadcastId $broadcastId is not synced to PA")
                 return
             }
+            if (jniPaUnsyncingSources.contains(broadcastId)) {
+                Log.d(TAG, "unsyncSourceInfo: PA unsync is already in progress for: $broadcastId")
+                return
+            }
             Log.i(TAG, "unsyncSourceInfo() broadcastId: $broadcastId")
+            jniPaUnsyncingSources.add(broadcastId)
             handler.post {
                 val success = nativeInterface.unsyncSourceInfo(broadcastId)
                 if (!success) {
                     Log.e(TAG, "unsyncSourceInfo JNI call failed for broadcastId: $broadcastId")
+                    synchronized(stateLock) { jniPaUnsyncingSources.remove(broadcastId) }
                 }
             }
         }
@@ -666,6 +682,9 @@ class BroadcastSinkService(
     private fun getActiveBigSourceId(): Int? {
         synchronized(stateLock) {
             jniBigSyncingSource?.let {
+                return it
+            }
+            jniBigUnsyncingSource?.let {
                 return it
             }
             for ((id, syncStatus) in sourceStates) {
@@ -734,6 +753,14 @@ class BroadcastSinkService(
                 Log.e(TAG, "syncSourceStream JNI call failed for broadcastId: $broadcastId")
                 synchronized(stateLock) {
                     if (jniBigSyncingSource == broadcastId) {
+                        jniBigSyncingSource = null
+                    } else if (jniBigSyncingSource != null) {
+                        Log.e(
+                            TAG,
+                            "syncSourceStream: JNI failure state mismatch! jniBigSyncingSource" +
+                                " ($jniBigSyncingSource) != broadcastId ($broadcastId)." +
+                                " Clearing to prevent getting stuck.",
+                        )
                         jniBigSyncingSource = null
                     }
                 }
@@ -984,6 +1011,15 @@ class BroadcastSinkService(
                 return BluetoothStatusCodes.ERROR_BAD_PARAMETERS
             }
 
+            if (jniBigUnsyncingSource == broadcastId) {
+                Log.w(
+                    TAG,
+                    "unsyncSourceStream: Duplicate stream unsync request in progress for: " +
+                        "$broadcastId",
+                )
+                return BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST
+            }
+
             // Cancel any prior pending BIG sync request
             if (pendingBigSyncRequest?.broadcastId == broadcastId) {
                 pendingBigSyncRequest = null
@@ -1024,6 +1060,13 @@ class BroadcastSinkService(
                 // unsync both BIG and PA. If the PA is currently synced/syncing, we must unsync it
                 // here to prevent leaking the PA sync session.
                 if (isPaActive) {
+                    if (jniPaUnsyncingSources.contains(broadcastId)) {
+                        Log.d(
+                            TAG,
+                            "unsyncSourceStream: PA unsync is already in progress for: $broadcastId",
+                        )
+                        return BluetoothStatusCodes.SUCCESS
+                    }
                     Log.i(
                         TAG,
                         "unsyncSourceStream: BIG is idle but PA is active. " +
@@ -1049,10 +1092,24 @@ class BroadcastSinkService(
                 return BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST
             }
 
+            jniBigUnsyncingSource = broadcastId
             handler.post {
                 val success = nativeInterface.unsyncSourceStream(broadcastId)
                 if (!success) {
                     Log.e(TAG, "unsyncSourceStream JNI call failed for broadcastId: $broadcastId")
+                    synchronized(stateLock) {
+                        if (jniBigUnsyncingSource == broadcastId) {
+                            jniBigUnsyncingSource = null
+                        } else if (jniBigUnsyncingSource != null) {
+                            Log.e(
+                                TAG,
+                                "unsyncSourceStream: JNI failure state mismatch! jniBigUnsyncingSource " +
+                                    "($jniBigUnsyncingSource) != broadcastId ($broadcastId). " +
+                                    "Clearing to prevent getting stuck.",
+                            )
+                            jniBigUnsyncingSource = null
+                        }
+                    }
                     callbacks.notifySourceStreamUnsyncFailed(
                         broadcastId,
                         BluetoothStatusCodes.ERROR_HARDWARE_GENERIC,
@@ -1162,10 +1219,8 @@ class BroadcastSinkService(
         newPaState: Int,
         statusCode: Int,
     ) {
-        // If the feature is not enabled, do not handle the PA sync transitions.
-        if (!Flags.leaudioBroadcastSinkFeature()) return
-
         jniPaSyncingSources.remove(broadcastId)
+        jniPaUnsyncingSources.remove(broadcastId)
 
         Log.d(
             TAG,
@@ -1258,6 +1313,10 @@ class BroadcastSinkService(
         if (jniBigSyncingSource == broadcastId) {
             jniBigSyncingSource = null
         }
+        if (jniBigUnsyncingSource == broadcastId) {
+            jniBigUnsyncingSource = null
+        }
+
         Log.d(
             TAG,
             "handleBigSyncTransitions() broadcastId: $broadcastId, " +

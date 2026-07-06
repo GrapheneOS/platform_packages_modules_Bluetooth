@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.le_scan
 
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.location.LocationManager
@@ -28,6 +29,7 @@ import com.android.bluetooth.mockGetSystemService
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
@@ -75,10 +77,9 @@ class ScanResultDispatcherTest {
     fun testExponentialBackoffPolicy_FirstTriggerImmediate() {
         val client = createMockClient()
         val time = 1.milliseconds
-        val isNewDiscovery =
-            dispatcher.recordRawScanResult(
-                createRawScanResult(timestampMs = time.inWholeMilliseconds)
-            )
+        val rawResult = createRawScanResult(timestamp = time)
+        val isNewDiscovery = dispatcher.getIsNewDevice(rawResult)
+        dispatcher.recordRawScanResult(rawResult)
         assertThat(isNewDiscovery).isTrue()
 
         dispatcher.dispatchPendingIntentsWithBackOff(
@@ -99,7 +100,7 @@ class ScanResultDispatcherTest {
 
         // 1st trigger (Immediate)
         val t1 = 1.milliseconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t1))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t1,
@@ -114,7 +115,7 @@ class ScanResultDispatcherTest {
 
         // 2nd trigger at 10s (Blocked by 15s backoff)
         val t2 = t1 + 10.seconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t2))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t2,
@@ -146,7 +147,7 @@ class ScanResultDispatcherTest {
 
         // 1st trigger
         val t1 = 1.milliseconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t1))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t1,
@@ -159,7 +160,7 @@ class ScanResultDispatcherTest {
 
         // 2nd trigger at 15s
         val t2 = t1 + ScanResultDispatcher.TRIGGER_BACKOFF_2ND
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t2))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t2,
@@ -174,7 +175,7 @@ class ScanResultDispatcherTest {
 
         // 3rd trigger at 40s (Blocked: needs 30s delay from last dispatch at 15s)
         val t3 = t2 + 25.seconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t3.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t3))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t3,
@@ -206,7 +207,7 @@ class ScanResultDispatcherTest {
 
         // Establish the first three triggers (0s, 15s, 45s)
         val t1 = 1.milliseconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t1))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t1,
@@ -218,7 +219,7 @@ class ScanResultDispatcherTest {
         )
 
         val t2 = t1 + ScanResultDispatcher.TRIGGER_BACKOFF_2ND
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t2))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t2,
@@ -230,7 +231,7 @@ class ScanResultDispatcherTest {
         )
 
         val t3 = t2 + ScanResultDispatcher.TRIGGER_BACKOFF_3RD
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t3.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t3))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t3,
@@ -245,7 +246,7 @@ class ScanResultDispatcherTest {
 
         // 4th trigger at 55s (Blocked: should align forward to 60s)
         val t4 = t1 + 55.seconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t4.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t4))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t4,
@@ -280,9 +281,7 @@ class ScanResultDispatcherTest {
 
         // Device A sighting puts client into backoff
         val t1 = 1.milliseconds
-        dispatcher.recordRawScanResult(
-            createRawScanResult(address = addressA, timestampMs = t1.inWholeMilliseconds)
-        )
+        dispatcher.recordRawScanResult(createRawScanResult(address = addressA, timestamp = t1))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t1,
@@ -297,10 +296,9 @@ class ScanResultDispatcherTest {
 
         // sighting new Device B at 5s should bypass backoff
         val t2 = t1 + 5.seconds
-        val isNewDiscovery =
-            dispatcher.recordRawScanResult(
-                createRawScanResult(address = addressB, timestampMs = t2.inWholeMilliseconds)
-            )
+        val rawResultB = createRawScanResult(address = addressB, timestamp = t2)
+        val isNewDiscovery = dispatcher.getIsNewDevice(rawResultB)
+        dispatcher.recordRawScanResult(rawResultB)
         assertThat(isNewDiscovery).isTrue()
 
         dispatcher.dispatchPendingIntentsWithBackOff(
@@ -322,7 +320,7 @@ class ScanResultDispatcherTest {
 
         // establish backoff for client A
         val t1 = 1.milliseconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t1))
         dispatcher.dispatchPendingIntentsWithBackOff(
             clientA,
             t1,
@@ -337,15 +335,14 @@ class ScanResultDispatcherTest {
 
         // new sighting at 10s should trigger Scan B immediately but keep Scan A throttled
         val t2 = t1 + 10.seconds
-        val isNew =
-            dispatcher.recordRawScanResult(
-                createRawScanResult(timestampMs = t2.inWholeMilliseconds)
-            )
+        val rawResult_t2 = createRawScanResult(timestamp = t2)
+        val isNew = dispatcher.getIsNewDevice(rawResult_t2)
+        dispatcher.recordRawScanResult(rawResult_t2)
 
         dispatcher.dispatchPendingIntentsWithBackOff(
             clientB,
             t2,
-            isNewDiscovery = isNew,
+            isNew,
             false,
             false,
             validator,
@@ -357,7 +354,7 @@ class ScanResultDispatcherTest {
         dispatcher.dispatchPendingIntentsWithBackOff(
             clientA,
             t2,
-            isNewDiscovery = isNew,
+            isNew,
             false,
             false,
             validator,
@@ -372,9 +369,12 @@ class ScanResultDispatcherTest {
         val data = ByteArray(62) { 1 }
 
         // sighting 2 identical packets rapidly
-        dispatcher.recordRawScanResult(createRawScanResult(advData = data, timestampMs = 1))
-        dispatcher.recordRawScanResult(createRawScanResult(advData = data, timestampMs = 100))
-
+        dispatcher.recordRawScanResult(
+            createRawScanResult(advData = data, timestamp = 1.milliseconds)
+        )
+        dispatcher.recordRawScanResult(
+            createRawScanResult(advData = data, timestamp = 100.milliseconds)
+        )
         // verify only one result is dispatched
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
@@ -394,7 +394,7 @@ class ScanResultDispatcherTest {
     @Test
     fun testFreshness() {
         val client = createMockClient()
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = 1))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = 1.milliseconds))
         // Advance past freshness threshold
         val time = 1.milliseconds + ScanResultDispatcher.SCAN_RESULT_FRESHNESS + 1.milliseconds
         dispatcher.dispatchPendingIntentsWithBackOff(
@@ -415,7 +415,7 @@ class ScanResultDispatcherTest {
         val client = createMockClient()
         // 1st trigger puts client into backoff
         val t1 = 1.milliseconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t1.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t1))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t1,
@@ -428,7 +428,7 @@ class ScanResultDispatcherTest {
         clearInvocations(sendAction)
         // 2nd trigger during backoff, but screen is on
         val t2 = t1 + 5.seconds
-        dispatcher.recordRawScanResult(createRawScanResult(timestampMs = t2.inWholeMilliseconds))
+        dispatcher.recordRawScanResult(createRawScanResult(timestamp = t2))
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             t2,
@@ -542,15 +542,14 @@ class ScanResultDispatcherTest {
         val t3 = 300L
 
         dispatcher.recordRawScanResult(
-            createRawScanResult(timestampMs = t1, advData = byteArrayOf(1))
+            createRawScanResult(timestamp = t1.milliseconds, advData = byteArrayOf(1))
         )
         dispatcher.recordRawScanResult(
-            createRawScanResult(timestampMs = t2, advData = byteArrayOf(2))
+            createRawScanResult(timestamp = t2.milliseconds, advData = byteArrayOf(2))
         )
-        dispatcher.recordRawScanResult(
-            createRawScanResult(timestampMs = t3, advData = byteArrayOf(3))
-        )
-
+        val rawResult_t3 =
+            createRawScanResult(timestamp = t3.milliseconds, advData = byteArrayOf(3))
+        dispatcher.recordRawScanResult(rawResult_t3)
         dispatcher.dispatchPendingIntentsWithBackOff(
             client,
             400.milliseconds,
@@ -574,10 +573,118 @@ class ScanResultDispatcherTest {
         assertThat(results[2].timestampNanos).isEqualTo(t3.milliseconds.inWholeNanoseconds)
     }
 
+    @Test
+    fun testDispatchWithNewDevice_passiveScan_dispatchesAdvInd() {
+        // Given existing results in device buffer
+        val client = createMockClient(scanType = ScanSettings.SCAN_TYPE_PASSIVE)
+        var time = 1.seconds
+        val existingScanResult =
+            createRawScanResult(
+                timestamp = time,
+                eventType = 0x13, // Legacy, Connectable and Scannable
+            )
+        dispatcher.recordRawScanResult(existingScanResult)
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            time,
+            true,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        clearInvocations(sendAction)
+
+        // AdvInd dispatches as known device with backoff
+        time = 5.seconds
+        val rawScanResult =
+            createRawScanResult(
+                timestamp = time,
+                eventType = 0x13, // Legacy, Connectable and Scannable
+            )
+        val isNewDiscovery = dispatcher.getIsNewDevice(rawScanResult)
+        dispatcher.recordRawScanResult(rawScanResult)
+        assertThat(isNewDiscovery).isFalse()
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            time,
+            isNewDiscovery,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction, never()).invoke(any())
+
+        // AdvInd beyond KNOWN_DEVICE_THRESHOLD=10s dispatches as new device
+        time = 16.seconds
+        val rawScanResult2 =
+            createRawScanResult(
+                timestamp = time,
+                eventType = 0x13, // Legacy, Connectable and Scannable
+            )
+        val isNewDiscovery2 = dispatcher.getIsNewDevice(rawScanResult2)
+        dispatcher.recordRawScanResult(rawScanResult2)
+        assertThat(isNewDiscovery2).isTrue()
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            time,
+            isNewDiscovery2,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction).invoke(any())
+    }
+
+    @Test
+    fun testDispatchWithNewDevice_activeScan_dispatchesScanResponse() {
+        // Given existing results in device buffer
+        val client = createMockClient(scanType = ScanSettings.SCAN_TYPE_ACTIVE)
+        var time = 0.seconds
+        var rawScanResult =
+            createRawScanResult(
+                timestamp = time,
+                eventType = 0x1B, // Legacy, Scan Response
+            )
+        dispatcher.recordRawScanResult(rawScanResult)
+        time = 15.seconds
+        rawScanResult =
+            createRawScanResult(
+                timestamp = time,
+                eventType = 0x13, // Legacy, Connectable and Scannable
+            )
+        dispatcher.recordRawScanResult(rawScanResult)
+
+        // The Scan Response at 15.5s belongs to the same discovery event as the ADV_IND at 15s.
+        // Therefore, we skip the 15s result to evaluate the true historical record at 0s.
+        // Since 0s is beyond the 10s KNOWN_DEVICE_THRESHOLD, it is a new device.
+        time = 15.5.seconds
+        rawScanResult =
+            createRawScanResult(
+                timestamp = time,
+                eventType = 0x1B, // Legacy, Scan Response
+            )
+        val isNewDiscovery = dispatcher.getIsNewDevice(rawScanResult)
+        assertThat(isNewDiscovery).isTrue()
+        dispatcher.recordRawScanResult(rawScanResult)
+        dispatcher.dispatchPendingIntentsWithBackOff(
+            client,
+            time,
+            isNewDiscovery,
+            false,
+            false,
+            validator,
+            sendAction,
+        )
+        verify(sendAction).invoke(any())
+    }
+
     private fun createRawScanResult(
         address: String = TEST_DEVICE_ADDRESS,
         advData: ByteArray = ByteArray(62),
-        timestampMs: Long = 1L,
+        timestamp: Duration = 1.milliseconds,
         eventType: Int = TEST_EVENT_TYPE,
         isDeferred: Boolean = false,
     ) =
@@ -593,7 +700,7 @@ class ScanResultDispatcherTest {
             periodicAdvInt = 0,
             advData = advData,
             originalAddress = address,
-            timestampMs = timestampMs,
+            timestamp = timestamp,
             isDeferred = isDeferred,
         )
 
@@ -604,6 +711,7 @@ class ScanResultDispatcherTest {
         scanMode: Int = ScanSettings.SCAN_MODE_LOW_POWER,
         legacy: Boolean = true,
         scanType: Int = ScanSettings.SCAN_TYPE_ACTIVE,
+        filters: List<ScanFilter> = emptyList(),
     ): ScanClient {
         val appScanStats = mock<AppScanStats>()
         doReturn(TEST_APP_NAME).whenever(appScanStats).name
@@ -625,6 +733,7 @@ class ScanResultDispatcherTest {
                 doReturn(mock<UserHandle>()).whenever(it).userHandle
                 doReturn(appScanStats).whenever(it).appScanStats
                 doReturn(emptyList<String>()).whenever(it).associatedDevices
+                doReturn(filters).whenever(it).filters
                 doReturn(true).whenever(it).hasLocationPermission
             }
         )

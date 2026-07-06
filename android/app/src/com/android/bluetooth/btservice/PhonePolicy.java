@@ -49,6 +49,7 @@ import com.android.bluetooth.Util;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hid.HidHostService;
 import com.android.bluetooth.metrics.MetricsLogger;
+import com.android.bluetooth.sap.SapService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -56,6 +57,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 // Describes the phone policy
@@ -573,6 +575,31 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
     }
 
+    private void disconnectSapOnOtherDevice(BluetoothDevice connectingDevice) {
+        if (!Flags.disconnectSapOnOtherDeviceConnection()) {
+            return;
+        }
+        Optional<SapService> sapServiceOpt = mAdapterService.getSapService();
+        if (!sapServiceOpt.isPresent()) {
+            return;
+        }
+
+        SapService sapService = sapServiceOpt.get();
+        for (BluetoothDevice sapDevice : sapService.getConnectedDevices()) {
+            if (sapDevice.equals(connectingDevice)) {
+                continue;
+            }
+
+            Log.i(
+                    TAG,
+                    "Disconnecting SAP from "
+                            + sapDevice
+                            + " due to connection on "
+                            + connectingDevice);
+            sapService.disconnect(sapDevice);
+        }
+    }
+
     private void processProfileStateChanged(
             int profile, BluetoothDevice device, int prevState, int nextState) {
         Log.d(
@@ -584,7 +611,11 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         if (nextState == STATE_CONNECTED) {
             switch (profile) {
                 case BluetoothProfile.A2DP -> mA2dpRetrySet.remove(device);
-                case BluetoothProfile.HEADSET -> mHeadsetRetrySet.remove(device);
+                case BluetoothProfile.HEADSET -> {
+                    mHeadsetRetrySet.remove(device);
+                    disconnectSapOnOtherDevice(device);
+                }
+                case BluetoothProfile.LE_AUDIO -> disconnectSapOnOtherDevice(device);
                 case BluetoothProfile.CSIP_SET_COORDINATOR ->
                         handleConnectionPolicyAfterCsipConnect(device);
                 default -> {} // Nothing to do

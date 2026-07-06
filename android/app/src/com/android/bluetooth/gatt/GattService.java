@@ -820,6 +820,15 @@ public class GattService extends ProfileService {
             }
         }
 
+        int pathlossThreshold =
+                Flags.rssiThresholdForLeConnImpl()
+                        ? innerParcel.getPathlossThresholdDb()
+                        : BluetoothGattConnectionSettings.PATHLOSS_THRESHOLD_NOT_SET;
+        int rssiThreshold =
+                Flags.rssiThresholdForLeConnImpl()
+                        ? innerParcel.getRssiThresholdDbm()
+                        : BluetoothGattConnectionSettings.RSSI_THRESHOLD_NOT_SET;
+
         mNativeInterface.gattClientConnect(
                 clientIf,
                 device,
@@ -828,7 +837,9 @@ public class GattService extends ProfileService {
                 transport,
                 opportunistic,
                 preferRelaxMode,
-                innerParcel.isAutoMtuEnabled());
+                innerParcel.isAutoMtuEnabled(),
+                pathlossThreshold,
+                rssiThreshold);
     }
 
     void clientDisconnect(
