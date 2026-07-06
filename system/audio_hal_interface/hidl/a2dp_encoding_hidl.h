@@ -27,9 +27,6 @@ namespace audio {
 namespace hidl {
 namespace a2dp {
 
-// Check if new bluetooth_audio is enabled
-bool is_hal_2_0_enabled();
-
 // Check if new bluetooth_audio is running with offloading encoders
 bool is_hal_2_0_offloading();
 

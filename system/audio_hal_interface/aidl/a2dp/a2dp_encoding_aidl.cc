@@ -80,10 +80,9 @@ bool is_codec_offloaded(::bluetooth::a2dp::CodecId codec_id) {
   return false;
 }
 
-}  // namespace
-
-// Checking if new bluetooth_audio is enabled
 bool is_hal_enabled() { return active_hal_interface != nullptr; }
+
+}  // namespace
 
 // Check if new bluetooth_audio is running with offloading encoders
 bool is_hal_offloading() {

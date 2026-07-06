@@ -209,10 +209,9 @@ uint16_t remote_delay = 0;
 
 bool capabilities_updated = false;
 
-}  // namespace
-
-// Checking if new bluetooth_audio is enabled
 bool is_hal_2_0_enabled() { return active_hal_interface != nullptr; }
+
+}  // namespace
 
 // Check if new bluetooth_audio is running with offloading encoders
 bool is_hal_2_0_offloading() {

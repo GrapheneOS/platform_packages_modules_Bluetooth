@@ -46,7 +46,7 @@ struct end_session end_session;
 struct get_a2dp_configuration get_a2dp_configuration;
 struct init init;
 struct init_decoder init_decoder;
-struct is_hal_enabled is_hal_enabled;
+
 struct is_hal_offloading is_hal_offloading;
 struct parse_a2dp_configuration parse_a2dp_configuration;
 struct read read;
@@ -67,7 +67,7 @@ namespace audio_hal_interface_a2dp_encoding {
 std::optional<a2dp_configuration> get_a2dp_configuration::return_value = std::nullopt;
 bool init::return_value = false;
 bool init_decoder::return_value = false;
-bool is_hal_enabled::return_value = false;
+
 bool is_hal_offloading::return_value = false;
 tA2DP_STATUS parse_a2dp_configuration::return_value = A2DP_SUCCESS;
 size_t read::return_value = 0;
@@ -118,10 +118,7 @@ bool init_decoder(bluetooth::audio::a2dp::StreamCallbacks const* stream_callback
   return test::mock::audio_hal_interface_a2dp_encoding::init_decoder(stream_callbacks,
                                                                      offload_enabled);
 }
-bool is_hal_enabled() {
-  inc_func_call_count(__func__);
-  return test::mock::audio_hal_interface_a2dp_encoding::is_hal_enabled();
-}
+
 bool is_hal_offloading() {
   inc_func_call_count(__func__);
   return test::mock::audio_hal_interface_a2dp_encoding::is_hal_offloading();

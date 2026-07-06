@@ -92,9 +92,6 @@ struct ahal_codec_configuration {
   std::string ToString() const;
 };
 
-// Check if new bluetooth_audio is enabled
-bool is_hal_enabled();
-
 // Check if new bluetooth_audio is running with offloading encoders
 bool is_hal_offloading();
 

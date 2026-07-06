@@ -60,14 +60,6 @@ std::string ahal_codec_configuration::ToString() const {
   return result_string;
 }
 
-// Check if new bluetooth_audio is enabled
-bool is_hal_enabled() {
-  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
-    return hidl::a2dp::is_hal_2_0_enabled();
-  }
-  return aidl::a2dp::is_hal_enabled();
-}
-
 // Check if new bluetooth_audio is running with offloading encoders
 bool is_hal_offloading() {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
@@ -126,7 +118,8 @@ void start_session() {
 
 void end_session() {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
-    return aidl::a2dp::end_session();
+    aidl::a2dp::end_session();
+    return;
   }
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
     hidl::a2dp::end_session();
@@ -139,7 +132,7 @@ void ack_stream_started(Status status) {
     hidl::a2dp::ack_stream_started(status);
     return;
   }
-  return aidl::a2dp::ack_stream_started(status);
+  aidl::a2dp::ack_stream_started(status);
 }
 
 void ack_stream_suspended(Status status) {
@@ -161,9 +154,10 @@ size_t read(uint8_t* p_buf, uint32_t len) {
 // Clear the audio FMQ.
 void flush_source() {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
-    return hidl::a2dp::flush_source();
+    hidl::a2dp::flush_source();
+    return;
   }
-  return aidl::a2dp::flush_source();
+  aidl::a2dp::flush_source();
 }
 
 // Update A2DP delay report to BluetoothAudio HAL

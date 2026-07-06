@@ -552,7 +552,7 @@ static void btif_a2dp_source_start_session_delayed(
   btif_a2dp_source_cb.encoder_interval_ms =
           btif_a2dp_source_cb.encoder_interface->get_encoder_interval_ms();
 
-  if (bluetooth::audio::a2dp::is_hal_enabled()) {
+  {
     bluetooth::audio::a2dp::ahal_codec_configuration config = {
             .peer_mtu = btif_a2dp_get_peer_mtu(a2dp_codec_config),
             .preferred_encoding_interval_us = bta_av_co_get_encoder_preferred_interval_us(),
@@ -573,10 +573,8 @@ static void btif_a2dp_source_start_session_delayed(
     return;
   }
 
-  if (bluetooth::audio::a2dp::is_hal_enabled()) {
-    bluetooth::audio::a2dp::start_session();
-    bluetooth::audio::a2dp::set_remote_delay(btif_av_get_audio_delay(A2dpType::kSource));
-  }
+  bluetooth::audio::a2dp::start_session();
+  bluetooth::audio::a2dp::set_remote_delay(btif_av_get_audio_delay(A2dpType::kSource));
 
   bta_av_co_report_codec_config_changed(peer_address);
   peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
@@ -623,9 +621,7 @@ bool btif_a2dp_source_end_session(const RawAddress& peer_address) {
     log::error("A2DP Source media task is not running");
   }
 
-  if (bluetooth::audio::a2dp::is_hal_enabled()) {
-    bluetooth::audio::a2dp::end_session();
-  }
+  bluetooth::audio::a2dp::end_session();
 
   return true;
 }
