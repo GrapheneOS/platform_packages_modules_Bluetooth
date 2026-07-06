@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "gatt_enforce_notification_permissions"
-    namespace: "bluetooth"
-    description: "Enforce security checks and attribute permissions for GATT notifications and indications"
-    bug: "529584894"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "tbs_gatt_no_longer_calls_framework"
     namespace: "bluetooth"
     description: "TbsGatt will avoid BluetoothGattServerProxy and use GattServer directly"
