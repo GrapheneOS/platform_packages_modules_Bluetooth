@@ -41,6 +41,7 @@ import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
@@ -100,22 +101,24 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
             override fun clear() {
                 val keys = storage.getAuracastBlocklistedBroadcastNames().keys.toList()
-                storage.updateAuracastBlocklistedBroadcastNames(emptyMap(), keys)
+                runBlocking { storage.updateAuracastBlocklistedBroadcastNames(emptyMap(), keys) }
             }
 
             override fun put(key: String, value: Long): Long? {
                 val prev = get(key)
-                storage.addAuracastBlocklistedBroadcastName(key, value)
+                runBlocking { storage.addAuracastBlocklistedBroadcastName(key, value) }
                 return prev
             }
 
             override fun putAll(from: Map<out String, Long>) {
-                storage.updateAuracastBlocklistedBroadcastNames(from.toMap(), emptyList())
+                runBlocking {
+                    storage.updateAuracastBlocklistedBroadcastNames(from.toMap(), emptyList())
+                }
             }
 
             override fun remove(key: String): Long? {
                 val prev = get(key)
-                storage.removeAuracastBlocklistedBroadcastName(key)
+                runBlocking { storage.removeAuracastBlocklistedBroadcastName(key) }
                 return prev
             }
         }
