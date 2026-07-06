@@ -4058,6 +4058,15 @@ bool btif_av_stream_ready(const A2dpType local_a2dp_type) {
   return state == BtifAvStateMachine::kStateOpened;
 }
 
+bool btif_av_stream_is_starting(const A2dpType local_a2dp_type) {
+  BtifAvPeer* peer = btif_av_find_active_peer(local_a2dp_type);
+  if (peer == nullptr) {
+    log::warn("No active peer found");
+    return false;
+  }
+  return peer->CheckFlags(BtifAvPeer::kFlagStarting | BtifAvPeer::kFlagPendingStart);
+}
+
 bool btif_av_stream_started_ready(const A2dpType local_a2dp_type) {
   BtifAvPeer* peer = btif_av_find_active_peer(local_a2dp_type);
   if (peer == nullptr) {

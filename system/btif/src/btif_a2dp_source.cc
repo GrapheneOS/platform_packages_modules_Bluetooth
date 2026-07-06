@@ -378,6 +378,14 @@ public:
   }
 
   Status SuspendStream() const override {
+    // Check if the stream is starting.
+    if (com_android_bluetooth_flags_a2dp_allow_latency_sync_on_started() &&
+        btif_av_stream_is_starting(A2dpType::kSource)) {
+      btif_av_clear_remote_suspend_flag(A2dpType::kSource);
+      log::warn("stream is starting, suspend should be handled by stream started");
+      return Status::FAILURE;
+    }
+
     // Check if the stream is already suspended.
     if (!btif_av_stream_started_ready(A2dpType::kSource)) {
       btif_av_clear_remote_suspend_flag(A2dpType::kSource);

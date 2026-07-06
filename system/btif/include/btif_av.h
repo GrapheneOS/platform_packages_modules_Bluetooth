@@ -207,6 +207,12 @@ bool btif_av_stream_ready(const A2dpType local_a2dp_type);
 bool btif_av_stream_started_ready(const A2dpType local_a2dp_type);
 
 /**
+ * Check whether the A2DP stream for a specific peer is currently starting.
+ * @param peer_address the peer address to check.
+ */
+bool btif_av_stream_is_starting(const A2dpType local_a2dp_type);
+
+/**
  * Check whether there is a connected peer (either Source or Sink)
  * @param local_a2dp_type type of local a2dp profile.
  */
