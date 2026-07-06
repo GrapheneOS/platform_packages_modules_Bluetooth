@@ -938,9 +938,7 @@ public final class BondStateMachine extends StateMachine {
                     BluetoothDevice.PAIRING_CONTEXT_REPAIRING);
         }
 
-        // TODO (b/528316899): Replace the platform flag with the SDK>=38 check.
-        if (Flags.manageBondsByTransport()
-                && android.bluetooth.platform.flags.Flags.manageBondsByTransport()) {
+    if (Flags.manageBondsByTransport()) {
             intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
         }
 

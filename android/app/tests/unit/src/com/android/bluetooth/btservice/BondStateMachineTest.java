@@ -1159,10 +1159,7 @@ public class BondStateMachineTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT,
-        "android.bluetooth.platform.flags.manage_bonds_by_transport"
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
     public void testBroadcastIntentWithTransport_Bredr() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
         mDeviceProperties.mBondState = BOND_NONE;
@@ -1183,10 +1180,7 @@ public class BondStateMachineTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT,
-        "android.bluetooth.platform.flags.manage_bonds_by_transport"
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
     public void testBroadcastIntentWithTransport_Le() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
         mDeviceProperties.mBondState = BOND_NONE;
@@ -1207,10 +1201,7 @@ public class BondStateMachineTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT,
-        "android.bluetooth.platform.flags.manage_bonds_by_transport"
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
     public void testBroadcastIntentWithTransport_Auto() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
         mDeviceProperties.mBondState = BOND_NONE;
@@ -1231,10 +1222,7 @@ public class BondStateMachineTest {
     }
 
     @Test
-    @RequiresFlagsDisabled({
-        Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT,
-        "android.bluetooth.platform.flags.manage_bonds_by_transport"
-    })
+    @RequiresFlagsDisabled(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
     public void testBroadcastIntentWithTransport_FlagsDisabled() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
         mDeviceProperties.mBondState = BOND_NONE;
