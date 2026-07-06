@@ -60,14 +60,6 @@ std::string ahal_codec_configuration::ToString() const {
   return result_string;
 }
 
-// Check if new bluetooth_audio is running with offloading encoders
-bool is_hal_offloading() {
-  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
-    return hidl::a2dp::is_hal_2_0_offloading();
-  }
-  return aidl::a2dp::is_hal_offloading();
-}
-
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
           bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks, bool offload_enabled,
@@ -98,8 +90,7 @@ void cleanup() {
   aidl::a2dp::cleanup();
 }
 
-// Set up the codec into BluetoothAudio HAL
-bool setup_codec(const ahal_codec_configuration& config) {
+SetupCodecStatus setup_codec(const ahal_codec_configuration& config) {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
     return hidl::a2dp::setup_codec(config);
   }

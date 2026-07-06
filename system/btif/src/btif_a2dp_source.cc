@@ -67,6 +67,7 @@
 #include <cutils/trace.h>
 #endif
 
+using bluetooth::audio::a2dp::SetupCodecStatus;
 using bluetooth::audio::a2dp::Status;
 using bluetooth::common::RepeatingTimer;
 using namespace bluetooth;
@@ -194,6 +195,7 @@ public:
         encoder_interval_ms(0),
         offload_enabled(false),
         offload_v2_supported(false),
+        is_hal_offloading(false),
         state_(kStateOff) {}
 
   void Reset() {
@@ -209,6 +211,7 @@ public:
     stats.Reset();
     accumulated_stats.Reset();
     // Do not reset offload_enabled - it is set once at Bluetooth startup
+    is_hal_offloading = false;
     state_ = kStateOff;
   }
 
@@ -247,6 +250,7 @@ public:
   BtifMediaStats accumulated_stats;
   bool offload_enabled;
   bool offload_v2_supported;
+  bool is_hal_offloading;
 
 private:
   BtifA2dpSource::RunState state_;
@@ -574,7 +578,12 @@ static void btif_a2dp_source_start_session_delayed(
 
     log::debug("{}", config.ToString());
 
-    bluetooth::audio::a2dp::setup_codec(config);
+    auto status = bluetooth::audio::a2dp::setup_codec(config);
+    if (status == SetupCodecStatus::FAILURE) {
+      log::error("Failed to set up codec in HAL");
+    }
+    btif_a2dp_source_cb.is_hal_offloading = (status == SetupCodecStatus::OFFLOAD_ENCODING_V1 ||
+                                             status == SetupCodecStatus::OFFLOAD_ENCODING_V2);
   }
 
   if (btif_a2dp_source_cb.State() != BtifA2dpSource::kStateRunning) {
@@ -684,12 +693,15 @@ void btif_a2dp_source_cleanup(void) {
 // This runs on worker thread
 bool btif_a2dp_source_is_streaming(void) { return btif_a2dp_source_cb.media_alarm.IsScheduled(); }
 
+bool btif_a2dp_source_is_hal_offloading(void) { return btif_a2dp_source_cb.is_hal_offloading; }
+
 static void btif_a2dp_source_cleanup_codec_delayed() {
   log::info("state={}", btif_a2dp_source_cb.StateStr());
   if (btif_a2dp_source_cb.encoder_interface != nullptr) {
     btif_a2dp_source_cb.encoder_interface->encoder_cleanup();
     btif_a2dp_source_cb.encoder_interface = nullptr;
   }
+  btif_a2dp_source_cb.is_hal_offloading = false;
 }
 
 void btif_a2dp_source_start_audio_req(void) {
@@ -841,7 +853,7 @@ void btif_a2dp_source_on_suspended(tBTA_AV_SUSPEND* p_av_suspend) {
     if (p_av_suspend->initiator) {
       bluetooth::audio::a2dp::ack_stream_suspended(Status::FAILURE);
     }
-  } else if (bluetooth::audio::a2dp::is_hal_offloading()) {
+  } else if (btif_a2dp_source_cb.is_hal_offloading) {
     bluetooth::audio::a2dp::ack_stream_suspended(Status::SUCCESS);
   }
 
@@ -873,7 +885,7 @@ static void btif_a2dp_source_audio_tx_start_event(void) {
     btif_a2dp_source_cb.stats.codec_index = codec_config->codecIndex();
   }
 
-  if (bluetooth::audio::a2dp::is_hal_offloading()) {
+  if (btif_a2dp_source_cb.is_hal_offloading) {
     return;
   }
 
@@ -903,7 +915,7 @@ static void btif_a2dp_source_audio_tx_stop_event(void) {
   btif_a2dp_source_accumulate_stats(&btif_a2dp_source_cb.stats,
                                     &btif_a2dp_source_cb.accumulated_stats);
 
-  if (bluetooth::audio::a2dp::is_hal_offloading()) {
+  if (btif_a2dp_source_cb.is_hal_offloading) {
     return;
   }
 
@@ -1051,7 +1063,7 @@ static void btif_a2dp_source_audio_tx_flush_event(void) {
   /* Flush all enqueued audio buffers (encoded) */
   log::info("state={}", btif_a2dp_source_cb.StateStr());
 
-  if (bluetooth::audio::a2dp::is_hal_offloading()) {
+  if (btif_a2dp_source_cb.is_hal_offloading) {
     return;
   }
 
@@ -1253,7 +1265,7 @@ static void btif_a2dp_source_update_metrics(void) {
 
   bluetooth::metrics::A2dpSession metrics;
   metrics.codec_index = stats.codec_index;
-  metrics.is_a2dp_offload = bluetooth::audio::a2dp::is_hal_offloading();
+  metrics.is_a2dp_offload = btif_a2dp_source_cb.is_hal_offloading;
 
   // session_start_us is 0 when btif_a2dp_source_start_audio_req() is not called
   // mark the metric duration as invalid (-1) in this case

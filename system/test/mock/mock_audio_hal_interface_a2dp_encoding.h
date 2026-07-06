@@ -34,6 +34,7 @@
 #include "audio_hal_interface/a2dp_encoding.h"
 
 // Original usings
+using bluetooth::audio::a2dp::SetupCodecStatus;
 using bluetooth::audio::a2dp::Status;
 using bluetooth::audio::a2dp::provider::a2dp_configuration;
 using bluetooth::audio::a2dp::provider::a2dp_remote_capabilities;
@@ -144,16 +145,6 @@ struct init_decoder {
 };
 extern struct init_decoder init_decoder;
 
-// Name: is_hal_offloading
-// Params:
-// Return: bool
-struct is_hal_offloading {
-  static bool return_value;
-  std::function<bool()> body{[]() { return return_value; }};
-  bool operator()() { return body(); }
-};
-extern struct is_hal_offloading is_hal_offloading;
-
 // Name: parse_a2dp_configuration
 // Params: ::bluetooth::a2dp::CodecId codec_id, const uint8_t* codec_info,
 // btav_a2dp_codec_config_t* codec_parameters, std::vector<uint8_t>*
@@ -203,16 +194,13 @@ struct set_remote_delay {
 };
 extern struct set_remote_delay set_remote_delay;
 
-// Name: setup_codec
-// Params:
-// Return: bool
 struct setup_codec {
-  static bool return_value;
-  std::function<bool(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config)> body{
-          [](const ::bluetooth::audio::a2dp::ahal_codec_configuration& /* config */) {
+  static SetupCodecStatus return_value;
+  std::function<SetupCodecStatus(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config)>
+          body{[](const ::bluetooth::audio::a2dp::ahal_codec_configuration& /* config */) {
             return return_value;
           }};
-  bool operator()(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config) {
+  SetupCodecStatus operator()(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config) {
     return body(config);
   }
 };

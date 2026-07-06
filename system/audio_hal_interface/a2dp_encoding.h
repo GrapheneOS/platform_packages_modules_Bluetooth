@@ -92,9 +92,6 @@ struct ahal_codec_configuration {
   std::string ToString() const;
 };
 
-// Check if new bluetooth_audio is running with offloading encoders
-bool is_hal_offloading();
-
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
           StreamCallbacks const* stream_callbacks, bool offload_enabled, bool offload_v2_supported,
@@ -106,8 +103,17 @@ bool init_decoder(StreamCallbacks const* stream_callbacks, bool offload_enabled)
 // Clean up BluetoothAudio HAL
 void cleanup();
 
-// Set up the codec into BluetoothAudio HAL
-bool setup_codec(const ahal_codec_configuration& config);
+enum class SetupCodecStatus {
+  FAILURE = 0,
+  SOFTWARE_ENCODING,
+  OFFLOAD_ENCODING_V1,
+  OFFLOAD_ENCODING_V2,
+};
+
+// Set up the codec into BluetoothAudio HAL.
+// Returns the status indicating whether setup failed or the encoding mode configured:
+// software encoding, hardware offload v1, or hardware offload v2.
+SetupCodecStatus setup_codec(const ahal_codec_configuration& config);
 
 // Set low latency buffer mode allowed or disallowed
 void set_audio_low_latency_mode_allowed(bool allowed);
@@ -214,4 +220,7 @@ namespace std {
 template <>
 struct formatter<::bluetooth::audio::a2dp::Status>
     : enum_formatter<::bluetooth::audio::a2dp::Status> {};
+template <>
+struct formatter<::bluetooth::audio::a2dp::SetupCodecStatus>
+    : enum_formatter<::bluetooth::audio::a2dp::SetupCodecStatus> {};
 }  // namespace std

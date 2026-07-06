@@ -69,6 +69,7 @@ using ::bluetooth::audio::hidl::codec::UpdateOffloadingCapabilities;
 using ::android::hardware::bluetooth::audio::V2_0::AudioCapabilities;
 using ::android::hardware::bluetooth::audio::V2_0::SampleRate;
 
+using ::bluetooth::audio::a2dp::SetupCodecStatus;
 using ::bluetooth::audio::a2dp::Status;
 
 static BluetoothAudioCtrlAck a2dp_ack_to_bt_audio_ctrl_ack(Status ack) {
@@ -211,8 +212,6 @@ bool capabilities_updated = false;
 
 bool is_hal_2_0_enabled() { return active_hal_interface != nullptr; }
 
-}  // namespace
-
 // Check if new bluetooth_audio is running with offloading encoders
 bool is_hal_2_0_offloading() {
   if (!is_hal_2_0_enabled()) {
@@ -221,6 +220,8 @@ bool is_hal_2_0_offloading() {
   return active_hal_interface->GetTransportInstance()->GetSessionType() ==
          SessionType::A2DP_HARDWARE_OFFLOAD_DATAPATH;
 }
+
+}  // namespace
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
@@ -303,10 +304,10 @@ void cleanup() {
 }
 
 // Set up the codec into BluetoothAudio HAL
-bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config) {
+SetupCodecStatus setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config) {
   if (!is_hal_2_0_enabled()) {
     log::error("BluetoothAudio HAL is not enabled");
-    return false;
+    return SetupCodecStatus::FAILURE;
   }
 
   AudioConfiguration audio_config{};
@@ -323,7 +324,9 @@ bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& confi
     }
 
     audio_config.codecConfig(codec_config);
-    return active_hal_interface->UpdateAudioConfig(audio_config);
+    return active_hal_interface->UpdateAudioConfig(audio_config)
+                   ? SetupCodecStatus::OFFLOAD_ENCODING_V1
+                   : SetupCodecStatus::FAILURE;
   }
 
   // Compute the PCM configuration for the software encoding session and
@@ -335,12 +338,14 @@ bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& confi
       active_hal_interface = software_hal_interface;
     }
     audio_config.pcmConfig(pcm_config);
-    return active_hal_interface->UpdateAudioConfig(audio_config);
+    return active_hal_interface->UpdateAudioConfig(audio_config)
+                   ? SetupCodecStatus::SOFTWARE_ENCODING
+                   : SetupCodecStatus::FAILURE;
   }
 
   log::error("The codec configuration cannot be set for either software or hardware sessions:\n{}",
              config.ToString());
-  return false;
+  return SetupCodecStatus::FAILURE;
 }
 
 void start_session() {

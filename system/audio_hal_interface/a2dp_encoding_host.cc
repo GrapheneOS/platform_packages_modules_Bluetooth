@@ -67,8 +67,6 @@ std::string ahal_codec_configuration::ToString() const {
 
 void set_remote_delay(uint16_t /*delay_report*/) {}
 
-bool is_hal_offloading() { return false; }
-
 bool init([[maybe_unused]] bluetooth::common::MessageLoopThread* message_loop,
           [[maybe_unused]] StreamCallbacks const* stream_callbacks,
           [[maybe_unused]] bool offload_enabled, [[maybe_unused]] bool offload_v2_supported,
@@ -83,8 +81,9 @@ bool init_decoder([[maybe_unused]] bluetooth::audio::a2dp::StreamCallbacks const
 
 void cleanup() {}
 
-// Set up the codec into BluetoothAudio HAL
-bool setup_codec(const ahal_codec_configuration& /* config */) { return true; }
+SetupCodecStatus setup_codec(const ahal_codec_configuration& /* config */) {
+  return SetupCodecStatus::SOFTWARE_ENCODING;
+}
 
 void start_session() {}
 void end_session() {}

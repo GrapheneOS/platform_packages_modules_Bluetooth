@@ -2414,7 +2414,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateStarted);
 
       if (peer_.IsSink() && !should_suspend) {
-        if (bluetooth::audio::a2dp::is_hal_offloading()) {
+        if (btif_a2dp_source_is_hal_offloading()) {
           btif_av_stream_start_offload();
         } else {
           if (btif_av_get_peer_sep(A2dpType::kSource) == AVDT_TSEP_SNK) {
@@ -2866,8 +2866,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
       } else {
         status = bluetooth::audio::a2dp::Status::FAILURE;
       }
-      if (bluetooth::audio::a2dp::is_hal_offloading() &&
-          status != bluetooth::audio::a2dp::Status::SUCCESS &&
+      if (status != bluetooth::audio::a2dp::Status::SUCCESS &&
           btif_av_stream_started_ready(A2dpType::kSource)) {
         log::error("peer {} offload start failed", peer_.PeerAddress());
         btif_av_stream_stop(peer_.PeerAddress());
@@ -3155,7 +3154,7 @@ static void btif_report_audio_state(const RawAddress& peer_address, btav_audio_s
     default:
       break;
   }
-  AudioCodingModeEnum audio_coding_mode = bluetooth::audio::a2dp::is_hal_offloading()
+  AudioCodingModeEnum audio_coding_mode = btif_a2dp_source_is_hal_offloading()
                                                   ? AudioCodingModeEnum::AUDIO_CODING_MODE_HARDWARE
                                                   : AudioCodingModeEnum::AUDIO_CODING_MODE_SOFTWARE;
 

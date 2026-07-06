@@ -108,7 +108,8 @@ void A2dpEncodingFuzzer::process(const uint8_t* data, size_t size) {
 
   a2dp_codec_config->copyOutOtaCodecConfig(config.codec_specific_information_elements);
 
-  if (!bluetooth::audio::a2dp::setup_codec(config)) {
+  if (bluetooth::audio::a2dp::setup_codec(config) ==
+      bluetooth::audio::a2dp::SetupCodecStatus::FAILURE) {
     return;
   }
 

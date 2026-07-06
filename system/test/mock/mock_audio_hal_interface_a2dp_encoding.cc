@@ -31,6 +31,7 @@
 #pragma GCC diagnostic error "-Wmissing-prototypes"
 
 // Original usings
+using bluetooth::audio::a2dp::SetupCodecStatus;
 
 // Mocked internal structures, if any
 
@@ -47,7 +48,6 @@ struct get_a2dp_configuration get_a2dp_configuration;
 struct init init;
 struct init_decoder init_decoder;
 
-struct is_hal_offloading is_hal_offloading;
 struct parse_a2dp_configuration parse_a2dp_configuration;
 struct read read;
 struct set_audio_low_latency_mode_allowed set_audio_low_latency_mode_allowed;
@@ -68,10 +68,9 @@ std::optional<a2dp_configuration> get_a2dp_configuration::return_value = std::nu
 bool init::return_value = false;
 bool init_decoder::return_value = false;
 
-bool is_hal_offloading::return_value = false;
 tA2DP_STATUS parse_a2dp_configuration::return_value = A2DP_SUCCESS;
 size_t read::return_value = 0;
-bool setup_codec::return_value = false;
+SetupCodecStatus setup_codec::return_value = SetupCodecStatus::FAILURE;
 
 }  // namespace audio_hal_interface_a2dp_encoding
 }  // namespace mock
@@ -119,10 +118,6 @@ bool init_decoder(bluetooth::audio::a2dp::StreamCallbacks const* stream_callback
                                                                      offload_enabled);
 }
 
-bool is_hal_offloading() {
-  inc_func_call_count(__func__);
-  return test::mock::audio_hal_interface_a2dp_encoding::is_hal_offloading();
-}
 tA2DP_STATUS provider::parse_a2dp_configuration(::bluetooth::a2dp::CodecId codec_id,
                                                 const uint8_t* codec_info,
                                                 btav_a2dp_codec_config_t* codec_parameters,
@@ -143,7 +138,7 @@ void set_remote_delay(uint16_t delay_report) {
   inc_func_call_count(__func__);
   test::mock::audio_hal_interface_a2dp_encoding::set_remote_delay(delay_report);
 }
-bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config) {
+SetupCodecStatus setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config) {
   inc_func_call_count(__func__);
   return test::mock::audio_hal_interface_a2dp_encoding::setup_codec(config);
 }
