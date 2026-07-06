@@ -108,16 +108,21 @@ public class GattService extends ProfileService {
     /** Reliable write queue */
     private final Set<BluetoothDevice> mReliableQueue;
 
+    static final int MAX_PENDING_NO_RESPONSE_WRITES = 10;
+    @VisibleForTesting static final int PENDING_WRITE_CONN_ID_NONE = -1;
+
     /**
      * Set of restricted (which require a BLUETOOTH_PRIVILEGED permission) handles per connectionId.
      */
     private final Map<Integer, Set<Integer>> mRestrictedHandles = new HashMap<>();
 
     /**
-     * HashMap used to synchronize writeCharacteristic calls mapping remote device to available
-     * permit (connectId or -1).
+     * HashMap used to synchronize writeCharacteristic calls mapping remote device to active
+     * connection ID (connectId or PENDING_WRITE_CONN_ID_NONE).
      */
-    private final HashMap<BluetoothDevice, Integer> mPermits = new HashMap<>();
+    private final HashMap<BluetoothDevice, Integer> mPendingWriteConnId = new HashMap<>();
+
+    private final HashMap<BluetoothDevice, Integer> mPendingNoResponseWriteCounts = new HashMap<>();
 
     private final Map<BluetoothDevice, Integer> mCachedPeripheralLatency = new HashMap<>();
 
@@ -317,9 +322,8 @@ public class GattService extends ProfileService {
             mClientMap.addConnection(appId, connId, transport, device);
 
             // Allow one writeCharacteristic operation at a time for each connected remote device.
-            synchronized (mPermits) {
-                Log.d(TAG, "onConnected(): Adding permit for device=" + device);
-                mPermits.putIfAbsent(device, -1);
+            synchronized (mPendingWriteConnId) {
+                mPendingWriteConnId.putIfAbsent(device, PENDING_WRITE_CONN_ID_NONE);
             }
             connectionState = BluetoothProtoEnums.CONNECTION_STATE_CONNECTED;
         }
@@ -347,18 +351,20 @@ public class GattService extends ProfileService {
         var app = mClientMap.getById(appId);
         mRestrictedHandles.remove(connId);
 
-        // Remove AtomicBoolean representing permit if no other connections rely on this remote
-        // device.
+        // Remove the pending write connection ID and no-response write counts if no other
+        // connections rely on this remote device.
         if (!mClientMap.getConnectedDevices().contains(device)) {
-            synchronized (mPermits) {
-                Log.d(TAG, "onDisconnected(): Removing permit for device=" + device);
-                mPermits.remove(device);
+            synchronized (mPendingWriteConnId) {
+                mPendingWriteConnId.remove(device);
+                if (Flags.gattConcurrentNoResponseWrites()) {
+                    mPendingNoResponseWriteCounts.remove(device);
+                }
             }
         } else {
-            synchronized (mPermits) {
-                if (mPermits.get(device) == connId) {
-                    Log.d(TAG, "onDisconnected(): Set permit -1 for device=" + device);
-                    mPermits.put(device, -1);
+            synchronized (mPendingWriteConnId) {
+                if (mPendingWriteConnId.get(device) == connId) {
+                    Log.d(TAG, "onDisconnected(): Reset pendingWriteConnId for device=" + device);
+                    mPendingWriteConnId.put(device, PENDING_WRITE_CONN_ID_NONE);
                 }
             }
         }
@@ -534,9 +540,24 @@ public class GattService extends ProfileService {
     void onWriteCharacteristicFromNative(int connId, int status, int handle, byte[] data) {
         enforceGattThread();
         final var device = mClientMap.deviceByConnId(connId);
-        synchronized (mPermits) {
-            Log.d(TAG, "onWriteCharacteristic(): Increasing permit for device=" + device);
-            mPermits.put(device, -1);
+        synchronized (mPendingWriteConnId) {
+            if (Flags.gattConcurrentNoResponseWrites()) {
+                int noRespCount = mPendingNoResponseWriteCounts.getOrDefault(device, 0);
+                if (noRespCount > 0) {
+                    mPendingNoResponseWriteCounts.put(device, noRespCount - 1);
+                } else {
+                    Log.d(
+                            TAG,
+                            "onWriteCharacteristic(): Reset pendingWriteConnId for device="
+                                    + device);
+                    mPendingWriteConnId.put(device, PENDING_WRITE_CONN_ID_NONE);
+                }
+            } else {
+                Log.d(
+                        TAG,
+                        "onWriteCharacteristic(): Reset pendingWriteConnId for device=" + device);
+                mPendingWriteConnId.put(device, PENDING_WRITE_CONN_ID_NONE);
+            }
         }
 
         Log.v(
@@ -987,21 +1008,43 @@ public class GattService extends ProfileService {
             return BluetoothStatusCodes.ERROR_DEVICE_NOT_CONNECTED;
         }
 
-        Log.d(TAG, "writeCharacteristic(): Trying to acquire permit");
+        if (!Flags.gattConcurrentNoResponseWrites()) {
+            Log.d(TAG, "writeCharacteristic(): Trying to acquire permit");
+        }
         // Lock the thread until onCharacteristicWrite callback comes back.
-        synchronized (mPermits) {
-            final var permit = mPermits.get(device);
-            if (permit == null) {
-                Log.d(TAG, "writeCharacteristic(): atomicBoolean uninitialized!");
+        synchronized (mPendingWriteConnId) {
+            final var pendingWriteConnId = mPendingWriteConnId.get(device);
+            if (pendingWriteConnId == null) {
+                Log.e(TAG, "writeCharacteristic(): Client pendingWriteConnId missed!");
                 return BluetoothStatusCodes.ERROR_DEVICE_NOT_CONNECTED;
             }
 
-            final var success = (permit == -1);
-            if (!success) {
-                Log.d(TAG, "writeCharacteristic(): No permit available");
-                return BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY;
+            if (Flags.gattConcurrentNoResponseWrites()) {
+                Log.d(TAG, "writeCharacteristic(): Checking pendingWriteConnId");
+                int noRespCount = mPendingNoResponseWriteCounts.getOrDefault(device, 0);
+                boolean isDeviceBusy = (pendingWriteConnId != PENDING_WRITE_CONN_ID_NONE);
+
+                if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
+                    if (isDeviceBusy || noRespCount >= MAX_PENDING_NO_RESPONSE_WRITES) {
+                        Log.d(TAG, "writeCharacteristic(): No response write blocked");
+                        return BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY;
+                    }
+                    mPendingNoResponseWriteCounts.put(device, noRespCount + 1);
+                } else {
+                    if (isDeviceBusy || noRespCount > 0) {
+                        Log.d(TAG, "writeCharacteristic(): No pendingWriteConnId available");
+                        return BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY;
+                    }
+                    mPendingWriteConnId.put(device, connId);
+                }
+            } else {
+                final var success = (pendingWriteConnId == PENDING_WRITE_CONN_ID_NONE);
+                if (!success) {
+                    Log.d(TAG, "writeCharacteristic(): No pendingWriteConnId available");
+                    return BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY;
+                }
+                mPendingWriteConnId.put(device, connId);
             }
-            mPermits.put(device, connId);
         }
 
         mNativeInterface.gattClientWriteCharacteristic(connId, handle, writeType, authReq, value);
