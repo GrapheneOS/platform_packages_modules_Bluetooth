@@ -238,6 +238,70 @@ static void bta_gattc_cancel_bk_conn(AppId app_id, const RawAddress& remote_bda)
   }
 }
 
+/* start database cache if needed */
+static void bta_gattc_conn_db_cache_init(tBTA_GATTC_CLCB* p_clcb) {
+  if (p_clcb->p_srcb->discovery_in_progress) {
+    /* some other client is doing service discovery right now - join waiting for results */
+    bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
+    return;
+  }
+  /* discovery not in progress */
+
+  if (!p_clcb->p_srcb->gatt_database.IsEmpty()) {
+    if (!p_clcb->p_srcb->srvc_hdl_chg) {
+      /* other clients operate on properly discovered database - join them */
+      return;
+    }
+    /* a pending service handle change indication */
+
+    /* we can end up here if "service changed" notification is received when there is no client, or
+     * when all clients were busy. Immediately after connection, we must start service discovery */
+    p_clcb->p_srcb->srvc_hdl_chg = false;
+    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+    return;
+  }
+  /* Database empty, and no service discovery in progress. Try loading cache. */
+
+  // Only load the cache for bonded devices, as per spec
+  gatt::Database db = get_security_client_interface().BTM_IsBonded(p_clcb->bda, BT_TRANSPORT_AUTO)
+                              ? bta_gattc_cache_load(p_clcb->p_srcb->server_bda)
+                              : gatt::Database();
+  if (db.IsEmpty()) {
+    /* start discovery. May short-circuit through a hash match, might also do the full discovery. */
+    bta_gattc_initiate_discover(p_clcb, true);
+    return;
+  }
+  /* we have some cache */
+
+  if (p_clcb->p_srcb->srvc_hdl_chg) {
+    /* we are 1st client connected to device that have cache, and received "services changed" */
+    log::info("{} conn_id=0x{:x} 'service change' in progress, will not load database.",
+              p_clcb->bda, p_clcb->bta_conn_id);
+    bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
+    return;
+  }
+
+  log::info("{} conn_id=0x{:x} Will load gatt_database", p_clcb->bda, p_clcb->bta_conn_id);
+  p_clcb->p_srcb->gatt_database = db;
+
+  auto robust_caching_support = GetRobustCachingSupport(p_clcb, db);
+  log::info("Connected to {}, robust caching support is {}", p_clcb->bda, robust_caching_support);
+  if (robust_caching_support != RobustCachingSupport::UNSUPPORTED) {
+    // Consider the case that if GATT Server is changed, but no service changed indication is
+    // received, the database might be out of date. So if robust caching is known to be supported,
+    // always check the db hash first, before relying on the stored database.
+    bta_gattc_initiate_discover(p_clcb, true);
+    return;
+  }
+
+  if (p_clcb->transport == BT_TRANSPORT_LE) {
+    log::info("Using cached database without robust caching.");
+    bluetooth::stack::l2cap::get_interface().L2CA_LockBleConnParamsForServiceDiscovery(
+            p_clcb->p_srcb->server_bda, false);
+  }
+  bta_gattc_reset_discover_st(p_clcb->p_srcb, GATT_SUCCESS);
+}
+
 /** receive connection callback from stack */
 void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
   log::verbose("server cache discovery_in_progress={}", p_clcb->p_srcb->discovery_in_progress);
@@ -264,69 +328,7 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
     }
   }
 
-  /* start database cache if needed */
-  if (p_clcb->p_srcb->gatt_database.IsEmpty() || p_clcb->p_srcb->discovery_in_progress) {
-    if (!p_clcb->p_srcb->discovery_in_progress) {
-      // Consider the case that if GATT Server is changed, but no service
-      // changed indication is received, the database might be out of date. So
-      // if robust caching is known to be supported, always check the db hash
-      // first, before loading the stored database.
-
-      // Only load the database if we are bonded, since the device cache is
-      // meaningless otherwise (as we need to do rediscovery regardless)
-      gatt::Database db =
-              get_security_client_interface().BTM_IsBonded(p_clcb->bda, BT_TRANSPORT_AUTO)
-                      ? bta_gattc_cache_load(p_clcb->p_srcb->server_bda)
-                      : gatt::Database();
-      auto robust_caching_support = GetRobustCachingSupport(p_clcb, db);
-      log::info("Connected to {}, robust caching support is {}", p_clcb->bda,
-                robust_caching_support);
-
-      bool discovery_already_in_progress = false;
-      if (!db.IsEmpty()) {
-        if (p_clcb->p_srcb->srvc_hdl_chg == false) {
-          log::info("{} conn_id=0x{:x} Will load gatt_database", p_clcb->bda, p_clcb->bta_conn_id);
-          p_clcb->p_srcb->gatt_database = db;
-        } else {
-          discovery_already_in_progress = true;
-          log::info("{} conn_id=0x{:x} Service discovery in progress, will not load database.",
-                    p_clcb->bda, p_clcb->bta_conn_id);
-          p_clcb->p_srcb->discovery_in_progress = false;
-          bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
-        }
-      }
-
-      if (!discovery_already_in_progress) {
-        if (db.IsEmpty() || robust_caching_support != RobustCachingSupport::UNSUPPORTED) {
-          // If the peer device is expected to support robust caching, or if we
-          // don't know its services yet, then we should do discovery (which may
-          // short-circuit through a hash match, but might also do the full
-          // discovery).
-
-          /* cache load failure, start discovery */
-          bta_gattc_initiate_discover(p_clcb, true);
-        } else {
-          if (p_clcb->transport == BT_TRANSPORT_LE) {
-            log::info("Using cached database without robust caching.");
-            bluetooth::stack::l2cap::get_interface().L2CA_LockBleConnParamsForServiceDiscovery(
-                    p_clcb->p_srcb->server_bda, false);
-          }
-          p_clcb->p_srcb->discovery_in_progress = false;
-          bta_gattc_reset_discover_st(p_clcb->p_srcb, GATT_SUCCESS);
-        }
-      }
-    } else { /* cache is building */
-      bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
-    }
-  } else {
-    /* a pending service handle change indication */
-    if (p_clcb->p_srcb->srvc_hdl_chg) {
-      p_clcb->p_srcb->srvc_hdl_chg = false;
-
-      /* start discovery */
-      bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
-    }
-  }
+  bta_gattc_conn_db_cache_init(p_clcb);
 
   if (p_clcb->p_rcb) {
     bta_gattc_send_open_cback(p_clcb->p_rcb, GATT_SUCCESS, p_clcb->bda, p_clcb->bta_conn_id,
