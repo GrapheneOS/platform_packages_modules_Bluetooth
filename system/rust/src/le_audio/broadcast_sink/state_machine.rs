@@ -1029,7 +1029,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let params = BigCreateSyncParameters {
             sync_handle: pa_sync_data.pa_sync.handle(),
             encryption: broadcast_code.is_some(),
-            broadcast_code: broadcast_code.unwrap_or_default().into(),
+            broadcast_code: broadcast_code.unwrap_or_default(),
             mse: 0,
             big_sync_timeout: BIG_SYNC_TIMEOUT,
             bis_indices: bis_indices.indices().collect(),

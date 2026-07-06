@@ -1792,6 +1792,12 @@ impl From<BroadcastCode> for [u8; BROADCAST_CODE_LENGTH] {
     }
 }
 
+impl AsRef<[u8; BROADCAST_CODE_LENGTH]> for BroadcastCode {
+    fn as_ref(&self) -> &[u8; BROADCAST_CODE_LENGTH] {
+        &self.0
+    }
+}
+
 impl BroadcastCode {
     /// Creates a BroadcastCode from a slice, padding with zeros if shorter than 16 bytes.
     /// Returns None if length is less than MIN_BROADCAST_CODE_LENGTH or greater than
