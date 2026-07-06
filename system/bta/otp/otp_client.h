@@ -112,6 +112,12 @@ public:
   bluetooth::Uuid GetObjectType() const { return metadata_.type; }
   const ObjectMetadata& GetObjectMetadata() const { return metadata_; }
 
+  // OtpL2capClientInterface overrides
+  void OnL2capConnected() override;
+  void OnL2capDisconnected() override;
+  void OnL2capConnectFailed() override;
+  void OnL2capDataAvailable(uint16_t gap_handle) override;
+
 private:
   enum class ActiveProcedure {
     NONE,
@@ -191,12 +197,6 @@ private:
 
   void CloseL2cap();
   void ScheduleL2capInactivityClose();
-
-  // OtpL2capClientInterface overrides
-  void OnL2capConnected() override;
-  void OnL2capDisconnected() override;
-  void OnL2capConnectFailed() override;
-  void OnL2capDataAvailable(uint16_t gap_handle) override;
 
   std::weak_ptr<OtpClientCallbacks> callbacks_;
 };
