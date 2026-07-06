@@ -26,15 +26,21 @@
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_security.h"
-#include "stack/include/security_client_callbacks.h"
+#include "stack/btm/btm_service_access.h"
 
 using namespace bluetooth;
 
 class SecurityClientInterfaceImpl : public SecurityClientInterface {
 public:
-  void BTM_Sec_Init() const override { BtmSecurity::Get().Init(); }
+  void BTM_Sec_Init() const override {
+    BtmSecurity::Get().Init();
+    BtmServiceAccess::Get().Init();
+  }
 
-  void BTM_Sec_Free() const override { BtmSecurity::Get().Free(); }
+  void BTM_Sec_Free() const override {
+    BtmSecurity::Get().Free();
+    BtmServiceAccess::Get().Free();
+  }
 
   void BTM_SetPinType(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len) const override {
     btm_set_pin_type(pin_type, pin_code, pin_code_len);

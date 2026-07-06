@@ -69,16 +69,6 @@ enum tBTM_PAIRING_STATE : uint8_t {
 #define BTM_PAIR_FLAGS_WE_CANCEL_DD 0x40     /* set this bit when cancelling a bonding procedure */
 #define BTM_PAIR_FLAGS_LE_ACTIVE 0x80        /* use this bit when SMP pairing is active */
 
-// Pending service access request
-typedef struct {
-  RawAddress bd_addr;
-  uint16_t psm;
-  bool is_orig;
-  uint16_t rfcomm_security_requirement;
-  tBTM_SEC_CALLBACK* callback;
-  void* ref;
-} tBTM_SERVICE_ACCESS_REQ;
-
 // Pending security request
 typedef struct {
   RawAddress bd_addr;

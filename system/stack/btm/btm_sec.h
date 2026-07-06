@@ -48,6 +48,10 @@ constexpr int MIN_KEY_SIZE = 7;
 constexpr int MIN_KEY_SIZE_DEFAULT = MIN_KEY_SIZE;
 constexpr int MAX_KEY_SIZE = 16;
 
+#define BTM_SEC_IS_SM4(sm) ((bool)(BTM_SM4_TRUE == ((sm) & BTM_SM4_TRUE)))
+#define BTM_SEC_IS_SM4_LEGACY(sm) ((bool)(BTM_SM4_KNOWN == ((sm) & BTM_SM4_TRUE)))
+#define BTM_SEC_IS_SM4_UNKNOWN(sm) ((bool)(BTM_SM4_UNKNOWN == ((sm) & BTM_SM4_TRUE)))
+
 /*******************************************************************************
  *
  * Function         btm_sec_register
@@ -251,6 +255,10 @@ tBTM_STATUS btm_set_encryption(const RawAddress& bd_addr, tBT_TRANSPORT transpor
 
 bool btm_sec_is_le_security_pending(const RawAddress& bd_addr);
 
+tBTM_STATUS btm_sec_execute_procedure(BtmDevice* p_device);
+bool btm_sec_upgrade_possible(const BtmDevice* p_device, bool outgoing);
+void btm_sec_check_upgrade(BtmDevice* p_device, bool outgoing);
+
 /*******************************************************************************
  *
  * Function         btm_confirm_req_reply
@@ -360,12 +368,6 @@ tBTM_STATUS btm_sec_report_bond_loss(const RawAddress& bd_addr, tBT_TRANSPORT tr
  ******************************************************************************/
 tBTM_STATUS btm_sec_l2cap_access_req(const RawAddress& bd_addr, uint16_t psm, bool is_originator,
                                      tBTM_SEC_CALLBACK* p_callback, void* p_ref_data);
-
-// Allow enforcing security by specific requirement (from shim layer).
-tBTM_STATUS btm_sec_l2cap_access_req_by_requirement(const RawAddress& bd_addr,
-                                                    uint16_t security_required, bool is_originator,
-                                                    tBTM_SEC_CALLBACK* p_callback,
-                                                    void* p_ref_data);
 
 /*******************************************************************************
  *

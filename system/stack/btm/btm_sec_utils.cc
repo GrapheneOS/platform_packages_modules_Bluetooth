@@ -25,6 +25,7 @@
 #include "btif/include/btif_storage.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_device_record.h"
+#include "stack/btm/btm_service_access.h"
 #include "stack/include/bt_dev_class.h"
 
 using namespace bluetooth;
@@ -205,10 +206,9 @@ bool btm_dev_16_digit_authenticated(const BtmDevice* p_device) {
  *                  false otherwise
  *
  ******************************************************************************/
-bool access_secure_service_from_temp_bond(const BtmDevice* p_device, bool locally_initiated,
+bool access_secure_service_from_temp_bond(const BtmDevice* p_device, bool outgoing,
                                           uint16_t security_req) {
-  return !locally_initiated && (security_req & BTM_SEC_IN_AUTHENTICATE) &&
-         p_device->sec_rec.is_bond_type_temporary();
+  return BtmServiceAccess::AccessSecureServiceFromTempBond(p_device, outgoing, security_req);
 }
 
 bool BTM_CanReadDiscoverableCharacteristics(const RawAddress& bd_addr) {

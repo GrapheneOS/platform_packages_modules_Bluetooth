@@ -112,6 +112,7 @@ source_set("stack") {
     "btm/btm_sec_api.cc",
     "btm/btm_sec_utils.cc",
     "btm/btm_security.cc",
+    "btm/btm_service_access.cc",
     "btm/hfp_lc3_decoder_linux.cc",
     "btm/hfp_lc3_encoder_linux.cc",
     "btm/hfp_msbc_decoder.cc",

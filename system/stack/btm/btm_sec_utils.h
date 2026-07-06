@@ -34,7 +34,7 @@ bool btm_dev_authenticated(const BtmDevice* p_device);
 bool btm_dev_encrypted(const BtmDevice* p_device);
 bool btm_dev_16_digit_authenticated(const BtmDevice* p_device);
 
-bool access_secure_service_from_temp_bond(const BtmDevice* p_device, bool locally_initiated,
+bool access_secure_service_from_temp_bond(const BtmDevice* p_device, bool outgoing,
                                           uint16_t security_req);
 
 bool BTM_CanReadDiscoverableCharacteristics(const RawAddress& bd_addr);

@@ -63,6 +63,7 @@
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_sec_int_types.h"
 #include "stack/btm/btm_security.h"
+#include "stack/btm/btm_service_access.h"
 #include "stack/btm/internal/btm_api.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/bt_dev_class.h"
@@ -94,15 +95,10 @@ using namespace bluetooth;
 #define BTM_SEC_START_AUTH_DELAY (200)
 #define BTM_SEC_LK_REQ_TIMEOUT_MS 1000 /* 1 second */
 
-#define BTM_SEC_IS_SM4(sm) ((bool)(BTM_SM4_TRUE == ((sm) & BTM_SM4_TRUE)))
-#define BTM_SEC_IS_SM4_LEGACY(sm) ((bool)(BTM_SM4_KNOWN == ((sm) & BTM_SM4_TRUE)))
-#define BTM_SEC_IS_SM4_UNKNOWN(sm) ((bool)(BTM_SM4_UNKNOWN == ((sm) & BTM_SM4_TRUE)))
-
 #define BTM_SEC_LE_MASK                                                          \
   (BTM_SEC_LE_AUTHENTICATED | BTM_SEC_LE_ENCRYPTED | BTM_SEC_LE_LINK_KEY_KNOWN | \
    BTM_SEC_LE_LINK_KEY_AUTHED)
 
-static tBTM_STATUS btm_sec_execute_procedure(BtmDevice* p_device);
 static bool btm_sec_start_get_name(BtmDevice* p_device);
 static void btm_sec_wait_and_start_authentication(BtmDevice* p_device);
 static void btm_sec_auth_timer_timeout(RawAddress bd_addr);
@@ -112,18 +108,12 @@ static void btm_sec_pairing_timeout(void* data);
 static tBTM_STATUS btm_sec_dd_create_conn(BtmDevice* p_device);
 static void btm_sec_link_key_request_reply(const RawAddress& bda, const LinkKey& link_key);
 
-static void btm_sec_check_pending_reqs(void);
-static bool btm_sec_queue_service_access_request(const RawAddress& bd_addr, uint16_t psm,
-                                                 bool is_orig, uint16_t security_required,
-                                                 tBTM_SEC_CALLBACK* p_callback, void* p_ref_data);
 static void btm_sec_bond_cancel_complete(void);
 static void btm_send_link_key_notif(BtmDevice* p_device);
 static bool btm_sec_check_prefetch_pin(BtmDevice* p_device);
 
 static tBTM_STATUS btm_sec_send_hci_disconnect(BtmDevice* p_device, tHCI_STATUS reason,
                                                uint16_t conn_handle, std::string comment);
-
-static uint16_t btm_sec_set_serv_level4_flags(uint16_t cur_security, bool outgoing);
 
 static void btm_sec_queue_encrypt_request(const RawAddress& bd_addr, tBT_TRANSPORT transport,
                                           tBTM_BLE_SEC_ACT sec_act, tBTM_SEC_CALLBACK* callback,
@@ -315,75 +305,6 @@ void btm_set_pin_type(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len) 
   BtmSecurity::Get().cfg_.pin_type = pin_type;
   BtmSecurity::Get().cfg_.pin_code_len = pin_code_len;
   BtmSecurity::Get().cfg_.pin_code = pin_code;
-}
-
-/*******************************************************************************
- *
- * Function         btm_set_security_level
- *
- * Description      Register service security level with Security Manager
- *
- * Parameters:      outgoing    - true if originating the connection
- *                  p_name      - Name of the service relevant only if
- *                                authorization will show this name to user.
- *                                Ignored if BT_MAX_SERVICE_NAME_LEN is 0.
- *                  service_id  - service ID for the service passed to
- *                                authorization callback
- *                  sec_level   - bit mask of the security features
- *                  psm         - L2CAP PSM
- *                  mx_proto_id - protocol ID of multiplexing proto below
- *                  mx_chan_id  - channel ID of multiplexing proto below
- *
- * Returns          true if registered OK, else false
- *
- ******************************************************************************/
-bool btm_set_security_level(bool outgoing, const char* p_name, uint8_t service_id,
-                            uint16_t sec_level, uint16_t psm, uint32_t mx_proto_id,
-                            uint32_t mx_chan_id) {
-  return BtmSecurity::Get().AddService(outgoing, p_name, service_id, sec_level, psm, mx_proto_id,
-                                       mx_chan_id);
-}
-
-/*******************************************************************************
- *
- * Function         btm_sec_clr_service
- *
- * Description      Removes specified service record(s) from the security
- *                  database. All service records with the specified name are
- *                  removed. Typically used only by devices with limited RAM so
- *                  that it can reuse an old security service record.
- *
- *                  Note: Unpredictable results may occur if a service is
- *                      cleared that is still in use by an application/profile.
- *
- * Parameters       Service ID - Id of the service to remove. '0' removes all
- *                          service records (except SDP).
- *
- * Returns          Number of records that were freed.
- *
- ******************************************************************************/
-uint8_t btm_sec_clr_service(uint8_t service_id) {
-  return BtmSecurity::Get().RemoveServiceById(service_id);
-}
-
-/*******************************************************************************
- *
- * Function         btm_sec_clr_service_by_psm
- *
- * Description      Removes specified service record from the security database.
- *                  All service records with the specified psm are removed.
- *                  Typically used by L2CAP to free up the service record used
- *                  by dynamic PSM clients when the channel is closed.
- *                  The given psm must be a virtual psm.
- *
- * Parameters       Service ID - Id of the service to remove. '0' removes all
- *                          service records (except SDP).
- *
- * Returns          Number of records that were freed.
- *
- ******************************************************************************/
-uint8_t btm_sec_clr_service_by_psm(uint16_t psm) {
-  return BtmSecurity::Get().RemoveServiceByPsm(psm);
 }
 
 // TODO (b/460502961): Remove once the flag security_mode_3_pairing is shipped.
@@ -1304,14 +1225,14 @@ uint8_t btm_get_security_mode() { return BtmSecurity::Get().security_mode_; }
  ************************************************************************/
 /*******************************************************************************
  *
- * Function         security_upgrade_possible
+ * Function         btm_sec_upgrade_possible
  *
  * Description      This function returns true if the link security can be upgraded.
  *
  * Returns          bool
  *
  ******************************************************************************/
-static bool security_upgrade_possible(const BtmDevice* p_device, bool outgoing) {
+bool btm_sec_upgrade_possible(const BtmDevice* p_device, bool outgoing) {
   const BtmSecurityRecord& sec_rec = p_device->sec_rec;
 
   if ((sec_rec.sec_flags & BTM_SEC_LINK_KEY_KNOWN) != BTM_SEC_LINK_KEY_KNOWN) {
@@ -1356,13 +1277,13 @@ static bool security_upgrade_possible(const BtmDevice* p_device, bool outgoing) 
  * Returns          void
  *
  ******************************************************************************/
-static void btm_sec_check_upgrade(BtmDevice* p_device, bool outgoing) {
+void btm_sec_check_upgrade(BtmDevice* p_device, bool outgoing) {
   if ((p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_KNOWN) != BTM_SEC_LINK_KEY_KNOWN) {
     log::verbose("{} not paired at all", p_device->bd_addr);
     return;
   }
 
-  if (!security_upgrade_possible(p_device, outgoing)) {
+  if (!btm_sec_upgrade_possible(p_device, outgoing)) {
     log::verbose("Upgrade not possible for {}", p_device->bd_addr);
     return;
   }
@@ -1375,428 +1296,6 @@ static void btm_sec_check_upgrade(BtmDevice* p_device, bool outgoing) {
   p_device->sec_rec.sec_flags &= ~BTM_SEC_AUTHENTICATED;
   log::verbose("{} need upgrade! sec_flags:0x{:x} -> 0x{:x}", p_device->bd_addr, sec_flags,
                p_device->sec_rec.sec_flags);
-}
-
-tBTM_STATUS btm_sec_l2cap_access_req_by_requirement(const RawAddress& bd_addr,
-                                                    uint16_t security_required, bool outgoing,
-                                                    tBTM_SEC_CALLBACK* p_callback,
-                                                    void* p_ref_data) {
-  log::debug("Checking l2cap access requirements peer:{} security:0x{:x} is_initiator:{}", bd_addr,
-             security_required, outgoing);
-
-  tBTM_STATUS rc = tBTM_STATUS::BTM_SUCCESS;
-  bool chk_acp_auth_done = false;
-  /* should check PSM range in LE connection oriented L2CAP connection */
-  constexpr tBT_TRANSPORT transport = BT_TRANSPORT_BR_EDR;
-
-  /* Find or get oldest record */
-  BtmDevice* p_device = btm_find_or_alloc_dev(bd_addr);
-
-  if (p_device == nullptr) {
-    log::error("No memory to allocate new p_device");
-    return tBTM_STATUS::BTM_NO_RESOURCES;
-  }
-
-  p_device->hci_handle =
-          get_btm_client_interface().peer.BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_BR_EDR);
-
-  if ((!outgoing) && (security_required & BTM_SEC_MODE4_LEVEL4)) {
-    bool local_supports_sc = bluetooth::shim::GetController()->SupportsSecureConnections();
-    /* acceptor receives L2CAP Channel Connect Request for Secure Connections
-     * Only service */
-    if (!local_supports_sc || !p_device->SupportsSecureConnections()) {
-      log::warn(
-              "Policy requires mode 4 level 4, but local_support_for_sc={}, "
-              "rmt_support_for_sc={}, failing connection",
-              local_supports_sc, p_device->SupportsSecureConnections());
-      if (p_callback) {
-        (*p_callback)(bd_addr, transport, (void*)p_ref_data,
-                      tBTM_STATUS::BTM_MODE4_LEVEL4_NOT_SUPPORTED);
-      }
-      return tBTM_STATUS::BTM_MODE4_LEVEL4_NOT_SUPPORTED;
-    }
-  }
-
-  /* there are some devices (moto KRZR) which connects to several services at
-   * the same time */
-  /* we will process one after another */
-  if ((p_device->sec_rec.p_callback) ||
-      (BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE)) {
-    log::debug("security_flags:x{:x}, sec_flags:x{:x}", security_required,
-               p_device->sec_rec.sec_flags);
-    rc = tBTM_STATUS::BTM_CMD_STARTED;
-    if ((BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SERVICE) ||
-        (BTM_SM4_KNOWN == p_device->sm4) ||
-        (BTM_SEC_IS_SM4(p_device->sm4) && (!security_upgrade_possible(p_device, outgoing)))) {
-      /* legacy mode - local is legacy or local is lisbon/peer is legacy
-       * or SM4 with no possibility of link key upgrade */
-      if (outgoing) {
-        if (((security_required & BTM_SEC_OUT_FLAGS) == 0) ||
-            (((security_required & BTM_SEC_OUT_FLAGS) == BTM_SEC_OUT_AUTHENTICATE) &&
-             btm_dev_authenticated(p_device)) ||
-            (((security_required & BTM_SEC_OUT_FLAGS) ==
-              (BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_ENCRYPT)) &&
-             btm_dev_encrypted(p_device))) {
-          rc = tBTM_STATUS::BTM_SUCCESS;
-        }
-      } else {
-        if (((security_required & BTM_SEC_IN_FLAGS) == 0) ||
-            (((security_required & BTM_SEC_IN_FLAGS) == BTM_SEC_IN_AUTHENTICATE) &&
-             btm_dev_authenticated(p_device)) ||
-            (((security_required & BTM_SEC_IN_FLAGS) ==
-              (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_ENCRYPT)) &&
-             btm_dev_encrypted(p_device))) {
-          // Check for 16 digits (or MITM)
-          if (((security_required & BTM_SEC_IN_MIN_16_DIGIT_PIN) == 0) ||
-              (((security_required & BTM_SEC_IN_MIN_16_DIGIT_PIN) == BTM_SEC_IN_MIN_16_DIGIT_PIN) &&
-               btm_dev_16_digit_authenticated(p_device))) {
-            rc = tBTM_STATUS::BTM_SUCCESS;
-          }
-        }
-      }
-
-      if ((rc == tBTM_STATUS::BTM_SUCCESS) && (security_required & BTM_SEC_MODE4_LEVEL4) &&
-          (p_device->sec_rec.link_key_type != BTM_LKEY_TYPE_AUTH_COMB_P_256)) {
-        rc = tBTM_STATUS::BTM_CMD_STARTED;
-      }
-
-      if (rc == tBTM_STATUS::BTM_SUCCESS) {
-        if (access_secure_service_from_temp_bond(p_device, outgoing, security_required)) {
-          log::error("Trying to access a secure service from a temp bonding, rejecting");
-          rc = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
-        }
-
-        if (p_callback) {
-          (*p_callback)(bd_addr, transport, (void*)p_ref_data, rc);
-        }
-        return rc;
-      }
-    }
-
-    BtmSecurity::Get().l2c_service_access_pending_ = true;
-    return tBTM_STATUS::BTM_CMD_STARTED;
-  }
-
-  /* Save the security requirements in case a pairing is needed */
-  p_device->sec_rec.required_security_flags_for_pairing = security_required;
-
-  /* Modify security_required in btm_sec_l2cap_access_req for Lisbon */
-  if (BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SP ||
-      BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SC) {
-    if (BTM_SEC_IS_SM4(p_device->sm4)) {
-      if (outgoing) {
-        /* SM4 to SM4 -> always encrypt */
-        security_required |= BTM_SEC_OUT_ENCRYPT;
-      } else /* acceptor */
-      {
-        /* SM4 to SM4: the acceptor needs to make sure the authentication is
-         * already done */
-        chk_acp_auth_done = true;
-        /* SM4 to SM4 -> always encrypt */
-        security_required |= BTM_SEC_IN_ENCRYPT;
-      }
-    } else if (!(BTM_SM4_KNOWN & p_device->sm4)) {
-      /* the remote features are not known yet */
-      log::info("Remote features have not yet been received sec_flags:0x{:02x} {}",
-                p_device->sec_rec.sec_flags, (outgoing) ? "initiator" : "acceptor");
-
-      p_device->sm4 |= BTM_SM4_REQ_PEND;
-      return tBTM_STATUS::BTM_CMD_STARTED;
-    }
-  }
-
-  log::verbose("sm4:0x{:x}, sec_flags:0x{:x}, security_required:0x{:x} chk:{}", p_device->sm4,
-               p_device->sec_rec.sec_flags, security_required, chk_acp_auth_done);
-
-  p_device->sec_rec.security_required = security_required;
-  p_device->sec_rec.p_ref_data = p_ref_data;
-  p_device->outgoing = outgoing;
-
-  if (chk_acp_auth_done) {
-    log::verbose("(SM4 to SM4) btm_sec_l2cap_access_req rspd. authenticated: x{:x}, enc: x{:x}",
-                 p_device->sec_rec.sec_flags & BTM_SEC_AUTHENTICATED,
-                 p_device->sec_rec.sec_flags & BTM_SEC_ENCRYPTED);
-
-    if (!com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req()) {
-      /* SM4, but we do not know for sure which level of security we need.
-       * as long as we have a link key, it's OK */
-      if ((0 == (p_device->sec_rec.sec_flags & BTM_SEC_AUTHENTICATED)) ||
-          (0 == (p_device->sec_rec.sec_flags & BTM_SEC_ENCRYPTED))) {
-        rc = tBTM_STATUS::BTM_DELAY_CHECK;
-        /*
-        2046 may report HCI_Encryption_Change and L2C Connection Request out of
-        sequence
-        because of data path issues. Delay this disconnect a little bit
-        */
-        log::info("peer should have initiated security process by now (SM4 to SM4)");
-        p_device->sec_rec.p_callback = p_callback;
-        p_device->sec_rec.classic_link = tSECURITY_STATE::DELAY_FOR_ENC;
-        (*p_callback)(bd_addr, transport, p_ref_data, rc);
-
-        return tBTM_STATUS::BTM_SUCCESS;
-      }
-    } else {
-      log::debug("force fallthrough to trigger sec proceudure");
-    }
-  }
-
-  p_device->sec_rec.p_callback = p_callback;
-
-  if (BTM_SEC_IS_SM4(p_device->sm4)) {
-    if ((p_device->sec_rec.security_required & BTM_SEC_MODE4_LEVEL4) &&
-        (p_device->sec_rec.link_key_type != BTM_LKEY_TYPE_AUTH_COMB_P_256)) {
-      /* BTM_LKEY_TYPE_AUTH_COMB_P_256 is the only acceptable key in this case
-       */
-      if ((p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_KNOWN) != 0) {
-        p_device->sm4 |= BTM_SM4_UPGRADE;
-      }
-      p_device->sec_rec.sec_flags &=
-              ~(BTM_SEC_LINK_KEY_KNOWN | BTM_SEC_LINK_KEY_AUTHED | BTM_SEC_AUTHENTICATED);
-      log::verbose("sec_flags:0x{:x}", p_device->sec_rec.sec_flags);
-    } else {
-      /* If we already have a link key to the connected peer, is it secure
-       * enough? */
-      btm_sec_check_upgrade(p_device, outgoing);
-    }
-  }
-
-  rc = btm_sec_execute_procedure(p_device);
-  if (rc != tBTM_STATUS::BTM_CMD_STARTED) {
-    log::verbose("p_device={}, clearing callback. old p_callback={}", std::format_ptr(p_device),
-                 std::format_ptr(p_device->sec_rec.p_callback));
-    p_device->sec_rec.p_callback = NULL;
-    (*p_callback)(bd_addr, transport, p_device->sec_rec.p_ref_data, rc);
-  }
-
-  return rc;
-}
-
-/*******************************************************************************
- *
- * Function         btm_sec_l2cap_access_req
- *
- * Description      This function is called by the L2CAP to grant permission to
- *                  establish L2CAP connection to or from the peer device.
- *
- * Parameters:      bd_addr       - Address of the peer device
- *                  psm           - L2CAP PSM
- *                  outgoing - true if protocol above L2CAP originates
- *                                  connection
- *                  p_callback    - Pointer to callback function called if
- *                                  this function returns PENDING after required
- *                                  procedures are complete. MUST NOT BE NULL.
- *
- * Returns          tBTM_STATUS
- *
- ******************************************************************************/
-tBTM_STATUS btm_sec_l2cap_access_req(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
-                                     tBTM_SEC_CALLBACK* p_callback, void* p_ref_data) {
-  // should check PSM range in LE connection oriented L2CAP connection
-  constexpr tBT_TRANSPORT transport = BT_TRANSPORT_BR_EDR;
-
-  log::debug("outgoing:{}, psm=0x{:04x}", outgoing, psm);
-
-  // Find the service record for the PSM
-  tBTM_SEC_SERV_REC* p_serv_rec = BtmSecurity::Get().find_first_serv_rec(outgoing, psm);
-
-  // If there is no application registered with this PSM do not allow connection
-  if (!p_serv_rec) {
-    log::warn("PSM: 0x{:04x} no application registered", psm);
-    (*p_callback)(bd_addr, transport, p_ref_data, tBTM_STATUS::BTM_MODE_UNSUPPORTED);
-    return tBTM_STATUS::BTM_MODE_UNSUPPORTED;
-  }
-
-  /* Services level0 by default have no security */
-  if (psm == BT_PSM_SDP) {
-    log::info("No security required for SDP");
-    (*p_callback)(bd_addr, transport, p_ref_data, tBTM_STATUS::BTM_SUCCESS_NO_SECURITY);
-    return tBTM_STATUS::BTM_SUCCESS;
-  }
-
-  uint16_t security_required;
-  if (BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SC) {
-    security_required = btm_sec_set_serv_level4_flags(p_serv_rec->security_flags, outgoing);
-  } else {
-    security_required = p_serv_rec->security_flags;
-  }
-
-  return btm_sec_l2cap_access_req_by_requirement(bd_addr, security_required, outgoing, p_callback,
-                                                 p_ref_data);
-}
-
-/*******************************************************************************
- *
- * Function         btm_sec_service_access_request
- *
- * Description      This function is called by all Multiplexing Protocols during
- *                  establishing connection to or from peer device to grant
- *                  permission to establish application connection.
- *
- * Parameters:      bd_addr       - Address of the peer device
- *                  outgoing - true if protocol above L2CAP originates
- *                                  connection
- *                  p_callback    - Pointer to callback function called if
- *                                  this function returns PENDING after required
- *                                  procedures are completed
- *                  p_ref_data    - Pointer to any reference data needed by the
- *                                  the callback function.
- *
- * Returns          tBTM_STATUS::BTM_CMD_STARTED when the security procedure is
- *                  started.
- *                  tBTM_STATUS::BTM_CMD_STORED when the security procedure is
- *                  stored in the queue.
- *                  tBTM_STATUS::BTM_SUCCESS when the security procedure is
- *                  completed.
- *
- ******************************************************************************/
-tBTM_STATUS btm_sec_service_access_request(const RawAddress& bd_addr, bool outgoing,
-                                           uint16_t security_required,
-                                           tBTM_SEC_CALLBACK* p_callback, void* p_ref_data) {
-  BtmDevice* p_device;
-  tBTM_STATUS rc;
-  tBT_TRANSPORT transport = BT_TRANSPORT_AUTO; /* should check PSM range in LE connection oriented
-                                                  L2CAP connection */
-  log::debug("Multiplex access request device:{}", bd_addr);
-
-  /* Find or get oldest record */
-  p_device = btm_find_or_alloc_dev(bd_addr);
-
-  if (p_device == nullptr) {
-    log::error("No memory to allocate new p_device");
-    return tBTM_STATUS::BTM_NO_RESOURCES;
-  }
-
-  /* there are some devices (moto phone) which connects to several services at
-   * the same time */
-  /* we will process one after another */
-  if ((p_device->sec_rec.p_callback) ||
-      (BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE)) {
-    log::info("Pairing in progress pairing_state:{}",
-              btm_pair_state_descr(BtmSecurity::Get().pairing_state_));
-
-    rc = tBTM_STATUS::BTM_CMD_STARTED;
-
-    if ((BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SERVICE) ||
-        (BTM_SM4_KNOWN == p_device->sm4) ||
-        (BTM_SEC_IS_SM4(p_device->sm4) && (!security_upgrade_possible(p_device, outgoing)))) {
-      /* legacy mode - local is legacy or local is lisbon/peer is legacy
-       * or SM4 with no possibility of link key upgrade */
-      if (outgoing) {
-        if (((security_required & BTM_SEC_OUT_FLAGS) == 0) ||
-            (((security_required & BTM_SEC_OUT_FLAGS) == BTM_SEC_OUT_AUTHENTICATE) &&
-             btm_dev_authenticated(p_device)) ||
-            (((security_required & BTM_SEC_OUT_FLAGS) ==
-              (BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_ENCRYPT)) &&
-             btm_dev_encrypted(p_device))) {
-          rc = tBTM_STATUS::BTM_SUCCESS;
-        }
-      } else {
-        if (((security_required & BTM_SEC_IN_FLAGS) == 0) ||
-            (((security_required & BTM_SEC_IN_FLAGS) == BTM_SEC_IN_AUTHENTICATE) &&
-             btm_dev_authenticated(p_device)) ||
-            (((security_required & BTM_SEC_IN_FLAGS) ==
-              (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_ENCRYPT)) &&
-             btm_dev_encrypted(p_device))) {
-          // Check for 16 digits (or MITM)
-          if (((security_required & BTM_SEC_IN_MIN_16_DIGIT_PIN) == 0) ||
-              (((security_required & BTM_SEC_IN_MIN_16_DIGIT_PIN) == BTM_SEC_IN_MIN_16_DIGIT_PIN) &&
-               btm_dev_16_digit_authenticated(p_device))) {
-            rc = tBTM_STATUS::BTM_SUCCESS;
-          }
-        }
-      }
-      if ((rc == tBTM_STATUS::BTM_SUCCESS) && (security_required & BTM_SEC_MODE4_LEVEL4) &&
-          (p_device->sec_rec.link_key_type != BTM_LKEY_TYPE_AUTH_COMB_P_256)) {
-        rc = tBTM_STATUS::BTM_CMD_STARTED;
-      }
-    }
-
-    /* the new security request */
-    if (p_device->sec_rec.classic_link != tSECURITY_STATE::IDLE) {
-      log::info("A pending security procedure in progress");
-      rc = tBTM_STATUS::BTM_CMD_STARTED;
-    }
-    if (rc == tBTM_STATUS::BTM_CMD_STARTED) {
-      btm_sec_queue_service_access_request(bd_addr, BT_PSM_RFCOMM, outgoing, security_required,
-                                           p_callback, p_ref_data);
-      return tBTM_STATUS::BTM_CMD_STORED;
-    } else /* rc == tBTM_STATUS::BTM_SUCCESS */
-    {
-      if (access_secure_service_from_temp_bond(p_device, outgoing, security_required)) {
-        log::error("Trying to access a secure rfcomm service from a temp bonding, rejecting");
-        rc = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
-      }
-      if (p_callback) {
-        log::debug("Notifying client that security access has been granted");
-        (*p_callback)(bd_addr, transport, p_ref_data, rc);
-      }
-    }
-    return rc;
-  }
-
-  if ((!outgoing) && ((security_required & BTM_SEC_MODE4_LEVEL4) ||
-                      (BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SC))) {
-    bool local_supports_sc = bluetooth::shim::GetController()->SupportsSecureConnections();
-    /* acceptor receives service connection establishment Request for */
-    /* Secure Connections Only service */
-    if (!(local_supports_sc) || !(p_device->SupportsSecureConnections())) {
-      log::debug("Secure Connection only mode unsupported local_SC_support:{} remote_SC_support:{}",
-                 local_supports_sc, p_device->SupportsSecureConnections());
-      if (p_callback) {
-        (*p_callback)(bd_addr, transport, (void*)p_ref_data,
-                      tBTM_STATUS::BTM_MODE4_LEVEL4_NOT_SUPPORTED);
-      }
-
-      return tBTM_STATUS::BTM_MODE4_LEVEL4_NOT_SUPPORTED;
-    }
-  }
-
-  if (security_required & BTM_SEC_OUT_AUTHENTICATE) {
-    security_required |= BTM_SEC_OUT_MITM;
-  }
-  if (security_required & BTM_SEC_IN_AUTHENTICATE) {
-    security_required |= BTM_SEC_IN_MITM;
-  }
-
-  p_device->sec_rec.required_security_flags_for_pairing = security_required;
-  p_device->sec_rec.security_required = security_required;
-
-  if (BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SP ||
-      BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SC) {
-    if (BTM_SEC_IS_SM4(p_device->sm4)) {
-      if ((p_device->sec_rec.security_required & BTM_SEC_MODE4_LEVEL4) &&
-          (p_device->sec_rec.link_key_type != BTM_LKEY_TYPE_AUTH_COMB_P_256)) {
-        /* BTM_LKEY_TYPE_AUTH_COMB_P_256 is the only acceptable key in this case
-         */
-        if ((p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_KNOWN) != 0) {
-          p_device->sm4 |= BTM_SM4_UPGRADE;
-        }
-
-        p_device->sec_rec.sec_flags &=
-                ~(BTM_SEC_LINK_KEY_KNOWN | BTM_SEC_LINK_KEY_AUTHED | BTM_SEC_AUTHENTICATED);
-        log::verbose("sec_flags:0x{:x}", p_device->sec_rec.sec_flags);
-      } else {
-        log::info("Already have link key; checking if link key is sufficient");
-        btm_sec_check_upgrade(p_device, outgoing);
-      }
-    }
-  }
-
-  p_device->outgoing = outgoing;
-  p_device->sec_rec.p_callback = p_callback;
-  p_device->sec_rec.p_ref_data = p_ref_data;
-
-  rc = btm_sec_execute_procedure(p_device);
-  log::debug("Started security procedure peer:{} btm_status:{}", p_device->RemoteAddress(),
-             btm_status_text(rc));
-  if (rc != tBTM_STATUS::BTM_CMD_STARTED) {
-    if (p_callback) {
-      p_device->sec_rec.p_callback = NULL;
-      (*p_callback)(bd_addr, transport, p_ref_data, rc);
-    }
-  }
-
-  return rc;
 }
 
 /*******************************************************************************
@@ -1926,51 +1425,6 @@ void btm_create_conn_cancel_complete(uint8_t status, const RawAddress& bd_addr) 
 
 /*******************************************************************************
  *
- * Function         btm_sec_check_pending_reqs
- *
- * Description      This function is called at the end of the security procedure
- *                  to let L2CAP and RFCOMM know to re-submit any pending
- *                  requests
- *
- * Returns          void
- *
- ******************************************************************************/
-static void btm_sec_check_pending_reqs(void) {
-  if (BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE) {
-    log::warn("Busy state {} device {}", btm_pair_state_descr(BtmSecurity::Get().pairing_state_),
-              BtmSecurity::Get().link_spec_);
-    return;
-  }
-
-  /* Resubmit L2CAP requests, if any */
-  if (BtmSecurity::Get().l2c_service_access_pending_) {
-    BtmSecurity::Get().l2c_service_access_pending_ = false;
-    l2cu_resubmit_pending_sec_req(nullptr);
-  }
-
-  // Remove any service access requests which are concluded or belong to disconnected devices
-  auto predicate = [](const tBTM_SERVICE_ACCESS_REQ& req) {
-    if (!get_btm_client_interface().peer.BTM_IsAclConnectionUp(req.bd_addr, BT_TRANSPORT_BR_EDR)) {
-      log::debug(
-              "Ignoring service access request for disconnected device {} psm:0x{:04x} is_orig:{}",
-              req.bd_addr, req.psm, req.is_orig);
-      return true;
-    }
-
-    if (btm_sec_service_access_request(req.bd_addr, req.is_orig, req.rfcomm_security_requirement,
-                                       req.callback, req.ref) != tBTM_STATUS::BTM_CMD_STORED) {
-      log::debug("Service access request concluded or started for {} psm:0x{:04x} is_orig:{}",
-                 req.bd_addr, req.psm, req.is_orig);
-      return true;
-    }
-
-    return false;
-  };
-  std::erase_if(BtmSecurity::Get().service_access_q_, predicate);
-}
-
-/*******************************************************************************
- *
  * Function         btm_sec_dev_reset
  *
  * Description      This function should be called after device reset
@@ -1988,37 +1442,6 @@ void btm_sec_dev_reset(void) {
   btm_set_security_level(true, "RFC_MUX", BTM_SEC_SERVICE_RFC_MUX, BTM_SEC_NONE, BT_PSM_RFCOMM,
                          BTM_SEC_PROTO_RFCOMM, 0);
   log::verbose("btm_sec_dev_reset sec mode: {}", BtmSecurity::Get().security_mode_);
-}
-
-/*******************************************************************************
- *
- * Function         btm_sec_abort_access_req
- *
- * Description      This function is called by the L2CAP or RFCOMM to abort
- *                  the pending operation.
- *
- * Parameters:      bd_addr       - Address of the peer device
- *
- * Returns          void
- *
- ******************************************************************************/
-void btm_sec_abort_access_req(const RawAddress& bd_addr) {
-  BtmDevice* p_device = btm_get_dev(bd_addr);
-
-  if (!p_device) {
-    return;
-  }
-
-  if ((p_device->sec_rec.classic_link != tSECURITY_STATE::AUTHORIZING) &&
-      (p_device->sec_rec.classic_link != tSECURITY_STATE::AUTHENTICATING)) {
-    return;
-  }
-
-  p_device->sec_rec.classic_link = tSECURITY_STATE::IDLE;
-
-  log::verbose("clearing callback. p_device={}, p_callback={}", std::format_ptr(p_device),
-               std::format_ptr(p_device->sec_rec.p_callback));
-  p_device->sec_rec.p_callback = NULL;
 }
 
 /*******************************************************************************
@@ -4940,7 +4363,7 @@ void BtmSecurity::change_pairing_state(tBTM_PAIRING_STATE new_state) {
     l2cu_update_lcb_4_bonding(link_spec_.addrt.bda, false);
 
     btm_restore_mode();
-    btm_sec_check_pending_reqs();
+    BtmServiceAccess::Get().CheckPendingReqs();
     BtmSecurity::Get().ResetLinkKeyRequestTimer();
 
     link_spec_ = {};
@@ -4984,7 +4407,7 @@ void btm_sec_dev_rec_cback_event(BtmDevice* p_device, tBTM_STATUS btm_status,
     btm_sec_check_pending_enc_req(p_device, transport, btm_is_encrypted(address, transport));
   }
 
-  btm_sec_check_pending_reqs();
+  BtmServiceAccess::Get().CheckPendingReqs();
 }
 
 void btm_sec_cr_loc_oob_data_cback_event(const RawAddress& address,
@@ -4993,46 +4416,6 @@ void btm_sec_cr_loc_oob_data_cback_event(const RawAddress& address,
           .local_oob_data = loc_oob_data,
   };
   BTM_BLE_SEC_CALLBACK(BTM_LE_SC_LOC_OOB_EVT, address, &evt_data);
-}
-
-/*******************************************************************************
- *
- * Function         btm_sec_queue_service_access_request
- *
- * Description      Return state description for tracing
- *
- ******************************************************************************/
-static bool btm_sec_queue_service_access_request(const RawAddress& bd_addr, uint16_t psm,
-                                                 bool is_orig, uint16_t security_required,
-                                                 tBTM_SEC_CALLBACK* callback, void* ref) {
-  if (callback == nullptr) {
-    log::warn("Callback is null, device: {}, psm: 0x{:04x}", bd_addr, psm);
-    return false;
-  }
-  tBTM_SERVICE_ACCESS_REQ req = {
-          .bd_addr = bd_addr,
-          .psm = psm,
-          .is_orig = is_orig,
-          .rfcomm_security_requirement = security_required,
-          .callback = callback,
-          .ref = ref,
-  };
-
-  // Insert the request only if it's not already present
-  auto comparator = [req](const tBTM_SERVICE_ACCESS_REQ& other) {
-    return req.bd_addr == other.bd_addr && req.psm == other.psm && req.is_orig == other.is_orig &&
-           req.rfcomm_security_requirement == other.rfcomm_security_requirement &&
-           req.callback == other.callback && req.ref == other.ref;
-  };
-  if (std::find_if(BtmSecurity::Get().service_access_q_.begin(),
-                   BtmSecurity::Get().service_access_q_.end(),
-                   comparator) != BtmSecurity::Get().service_access_q_.end()) {
-    log::verbose("Service access request already present, device: {}, psm: 0x{:04x}", bd_addr, psm);
-    return false;
-  }
-
-  BtmSecurity::Get().service_access_q_.push_back(req);
-  return true;
 }
 
 // TODO (b/460502961): Remove this function when the flag security_mode_3_pairing is shipped
@@ -5206,23 +4589,6 @@ static void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT tra
       req.callback(req.bd_addr, req.transport, req.ref, res);
     }
   }
-}
-
-/*******************************************************************************
- *
- * Function         btm_sec_set_serv_level4_flags
- *
- * Description      This function is called to set security mode 4 level 4
- *                  flags.
- *
- * Returns          service security requirements updated to include secure
- *                  connections only mode.
- *
- ******************************************************************************/
-static uint16_t btm_sec_set_serv_level4_flags(uint16_t cur_security, bool outgoing) {
-  uint16_t sec_level4_flags = outgoing ? BTM_SEC_OUT_LEVEL4_FLAGS : BTM_SEC_IN_LEVEL4_FLAGS;
-
-  return cur_security | sec_level4_flags;
 }
 
 /*******************************************************************************

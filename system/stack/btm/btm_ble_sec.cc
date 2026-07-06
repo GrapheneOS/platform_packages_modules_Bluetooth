@@ -44,8 +44,8 @@
 #include "stack/btm/btm_device_record.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sec.h"
-#include "stack/btm/btm_sec_int_types.h"
 #include "stack/btm/btm_security.h"
+#include "stack/btm/btm_service_access.h"
 #include "stack/btm/internal/btm_api.h"
 #include "stack/eatt/eatt.h"
 #include "stack/include/ble_hci_link_interface.h"
@@ -502,7 +502,7 @@ static tBTM_SEC_ACTION btm_ble_determine_security_act(bool outgoing, const RawAd
 tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
                                     tBTM_SEC_CALLBACK* p_callback, void* p_ref_data) {
   /* Find the service record for the PSM */
-  tBTM_SEC_SERV_REC* p_serv_rec = BtmSecurity::Get().find_first_serv_rec(outgoing, psm);
+  SecurityServiceRecord* p_serv_rec = BtmServiceAccess::Get().FindFirstServRec(outgoing, psm);
 
   /* If there is no application registered with this PSM do not allow connection
    */
