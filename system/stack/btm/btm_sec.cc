@@ -2407,7 +2407,24 @@ void btm_sec_auth_complete(uint16_t handle, tHCI_STATUS status) {
             p_device->sec_rec.classic_link, p_device->bd_addr,
             reinterpret_cast<char const*>(p_device->sec_bd_name));
 
+    bool auth_retry_allowed = p_device->sec_rec.auth_retry_allowed;
+    p_device->sec_rec.auth_retry_allowed = false;
+
     if (status == HCI_ERR_KEY_MISSING) {
+      if (com_android_bluetooth_flags_retry_first_br_edr_pairing_in_ctkd()) {
+        tHCI_ROLE role = HCI_ROLE_UNKNOWN;
+        if (get_btm_client_interface().link_policy.BTM_GetRole(
+                    p_device->bd_addr, BT_TRANSPORT_BR_EDR, &role) == tBTM_STATUS::BTM_SUCCESS &&
+            role == HCI_ROLE_CENTRAL && auth_retry_allowed &&
+            (p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_KNOWN) &&
+            p_device->sec_rec.is_link_key_ctkd_derived) {
+          log::info("Retry BR/EDR authentication for missing key {}", p_device->bd_addr);
+          p_device->sec_rec.classic_link = tSECURITY_STATE::AUTHENTICATING;
+          btsnd_hcic_auth_request(p_device->hci_handle);
+          return;
+        }
+      }
+
       if (is_autonomous_repairing_supported()) {
         // Reset the security state to IDLE to allow for a new pairing attempt.
         p_device->sec_rec.classic_link = tSECURITY_STATE::IDLE;
@@ -3584,6 +3601,8 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
 
   /* Always save derived LTK */
   if (ctkd) {
+    p_device->sec_rec.is_link_key_ctkd_derived = true;
+    p_device->sec_rec.auth_retry_allowed = true;
     p_device->sec_rec.pairing_algorithm = PairingAlgorithm::SC;  // for CTKD
     log::verbose("Save LTK derived LK (key_type = {})", p_device->sec_rec.link_key_type);
     (BtmSecurity::Get().app_->link_key_callback)(bda, p_device->sec_bd_name, link_key,
@@ -3591,6 +3610,8 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
                                                  ctkd_pairing_variant);
 
   } else {
+    p_device->sec_rec.is_link_key_ctkd_derived = false;
+    p_device->sec_rec.auth_retry_allowed = false;
     if ((p_device->sec_rec.link_key_type == BTM_LKEY_TYPE_UNAUTH_COMB_P_256) ||
         (p_device->sec_rec.link_key_type == BTM_LKEY_TYPE_AUTH_COMB_P_256)) {
       p_device->sec_rec.bredr_sc_enc_reason =

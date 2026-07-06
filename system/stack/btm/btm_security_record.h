@@ -170,6 +170,9 @@ struct BtmSecurityRecord {
   // LE Link Key Info
   tBTM_SEC_BLE_KEYS ble_keys;
   PairingAlgorithm ble_pairing_algorithm; /* The pairing algorithm used for LE pairing */
+  bool auth_retry_allowed = false;        /* Whether authentication retry is allowed after CTKD */
+  bool is_link_key_ctkd_derived = false;  /* Whether current Classic Link Key was derived via
+                                             CTKD */
   // LE Hdt Info
   uint8_t mic_length;           /* The length of the MIC being used when encryption is enabled */
   uint8_t key_sched_enabled;    /* Whether Encryption Key Schedule based encryption is used */
