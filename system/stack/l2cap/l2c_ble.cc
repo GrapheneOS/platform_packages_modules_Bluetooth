@@ -309,10 +309,12 @@ static void l2cble_handle_connect_rsp_neg(tL2C_LCB* p_lcb, tL2C_CONN_INFO* con_i
  * Returns          true if valid, false otherwise
  *
  ******************************************************************************/
-static bool validate_l2cap_params(int mtu, int mps) {
+static bool validate_l2cap_params(int mtu, int mps, bool is_ecfc = false) {
   /* validate the parameters */
-  if (mtu < L2CAP_LE_MIN_MTU || mps < L2CAP_LE_MIN_MPS || mps > L2CAP_LE_MAX_MPS) {
-    log::error("L2CAP invalid params, mtu: {}, mps: {}", mtu, mps);
+  int min_mtu = is_ecfc ? L2CAP_ECFC_MIN_MTU : L2CAP_LE_MIN_MTU;
+  int min_mps = is_ecfc ? L2CAP_ECFC_MIN_MPS : L2CAP_LE_MIN_MPS;
+  if (mtu < min_mtu || mps < min_mps || mps > L2CAP_LE_MAX_MPS) {
+    log::error("L2CAP invalid params, mtu: {}, mps: {}, is_ecfc: {}", mtu, mps, is_ecfc);
     return false;
   }
   return true;
@@ -492,8 +494,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       }
 
       /* validate the parameters */
-      if (!validate_l2cap_params(mtu, mps)) {
-        log::error("reject conn request");
+      if (!validate_l2cap_params(mtu, mps, true)) {
+        log::error("reject conn request due to invalid ECOC parameters");
         p_lcb->pending_ecoc_conn_cnt = 0;
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
                                           tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
@@ -609,7 +611,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       }
 
       /* validate the parameters */
-      if (!validate_l2cap_params(mtu, mps)) {
+      if (!validate_l2cap_params(mtu, mps, true)) {
         con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
         l2cble_handle_connect_rsp_neg(p_lcb, &con_info);
         return;
@@ -705,7 +707,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       STREAM_TO_UINT16(mps, p);
 
       /* validate the parameters */
-      if (!validate_l2cap_params(mtu, mps)) {
+      if (!validate_l2cap_params(mtu, mps, true)) {
         l2cu_send_ble_reconfig_rsp(p_lcb, id,
                                    tL2CAP_RECONFIG_RESULT::L2CAP_RECONFIG_UNACCEPTED_PARAM);
         return;

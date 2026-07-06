@@ -3294,9 +3294,10 @@ void l2cu_reject_credit_based_conn_req(tL2C_LCB* p_lcb, uint8_t rem_id, uint8_t 
       L2CAP_CMD_OVERHEAD;
 
   memset(p, 0, rsp_len);
-  UINT16_TO_STREAM(p, L2CAP_CREDIT_BASED_MIN_MTU); /* dummy MTU to satisy PTS */
-  UINT16_TO_STREAM(p, L2CAP_CREDIT_BASED_MIN_MPS); /* dummy MPS to satisy PTS*/
-  UINT16_TO_STREAM(p, 1);                          /* dummy initial credit to satisy PTS */
+  // Provide placeholder values for mandatory parameters to satisfy PTS requirements.
+  UINT16_TO_STREAM(p, L2CAP_ECFC_MIN_MTU);
+  UINT16_TO_STREAM(p, L2CAP_ECFC_MIN_MPS);
+  UINT16_TO_STREAM(p, 1);
   uint16_t result_u16 = static_cast<uint16_t>(result);
   UINT16_TO_STREAM(p, result_u16);
 
