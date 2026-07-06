@@ -44,6 +44,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.AdditionalMatchers
 import org.mockito.InOrder
+import org.mockito.kotlin.after
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
@@ -1405,6 +1406,278 @@ class GattClientTest {
                 .build()
         val resp = bumble.gattBlocking().notifyOnCharacteristic(req)
         assertThat(resp.status).isEqualTo(GattProto.AttStatusCode.SUCCESS)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withPathlossThreshold_filteredWhenThresholdNotMet() {
+        val gattCallback = mock<BluetoothGattCallback>()
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setPathlossThresholdDb(0)
+                .build()
+
+        // Advertise with explicit TxPower = 10 dBm in Data Payload
+        val advData = HostProto.DataTypes.newBuilder().setTxPowerLevel(10).build()
+        val advRequest =
+            HostProto.AdvertiseRequest.newBuilder()
+                .setData(advData)
+                .setLegacy(true)
+                .setConnectable(true)
+                .setOwnAddressType(HostProto.OwnAddressType.RANDOM)
+                .build()
+        bumble.hostBlocking().advertise(advRequest)
+
+        val gatt = remoteLeDevice.connectGatt(gattSettings, context.mainExecutor, gattCallback)
+        assertThat(gatt).isNotNull()
+
+        // Pathloss (10 dB) exceeds Pathloss threshold (0 dB) -> Connection filtered out!
+        // Wait 3 seconds to ensure connection is not established asynchronously
+        verify(gattCallback, after(3000).never())
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        gatt?.close()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withPathlossThreshold_connectedWhenThresholdMet() {
+        createLeBondAndWaitBonding(remoteLeDevice)
+        val gattCallback = mock<BluetoothGattCallback>()
+        // Set extreme Pathloss threshold (100 dB).
+        // Calculated Pathloss = TxPower(0 dBm) - RSSI(0 dBm) = 0 dB <= 100 dB threshold -> Connect!
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setPathlossThresholdDb(100)
+                .build()
+
+        val advData = HostProto.DataTypes.newBuilder().setTxPowerLevel(0).build()
+        val advRequest =
+            HostProto.AdvertiseRequest.newBuilder()
+                .setData(advData)
+                .setLegacy(true)
+                .setConnectable(true)
+                .setOwnAddressType(HostProto.OwnAddressType.RANDOM)
+                .build()
+        bumble.hostBlocking().advertise(advRequest)
+
+        val gatt = remoteLeDevice.connectGatt(gattSettings, context.mainExecutor, gattCallback)
+        assertThat(gatt).isNotNull()
+
+        verify(gattCallback, timeout(1000))
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        disconnectAndWaitDisconnection(gatt!!, gattCallback)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withPathlossThreshold_fallbackToRssiWhenNoTxPower() {
+        createLeBondAndWaitBonding(remoteLeDevice)
+        val gattCallback = mock<BluetoothGattCallback>()
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setPathlossThresholdDb(0)
+                .build()
+
+        val gatt = connectGattAndWaitConnectionWithGattSettings(gattCallback, gattSettings)
+        assertThat(gatt).isNotNull()
+
+        disconnectAndWaitDisconnection(gatt, gattCallback)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withRssiThreshold_filteredWhenThresholdNotMet() {
+        val gattCallback = mock<BluetoothGattCallback>()
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setRssiThresholdDbm(20)
+                .build()
+
+        advertiseWithBumble()
+
+        val gatt = remoteLeDevice.connectGatt(gattSettings, context.mainExecutor, gattCallback)
+        assertThat(gatt).isNotNull()
+
+        // Connection should be filtered out because RSSI threshold (+20 dBm) is not met.
+        // Wait 3 seconds to ensure connection is not established asynchronously
+        verify(gattCallback, after(3000).never())
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        gatt?.close()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withRssiThreshold_connectedWhenThresholdMet() {
+        createLeBondAndWaitBonding(remoteLeDevice)
+        val gattCallback = mock<BluetoothGattCallback>()
+        // Set extreme RSSI threshold (-127 dBm). Received RSSI (0 dBm) >= -127 dBm -> Connect!
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setRssiThresholdDbm(-127)
+                .build()
+
+        val gatt = connectGattAndWaitConnectionWithGattSettings(gattCallback, gattSettings)
+        assertThat(gatt).isNotNull()
+
+        disconnectAndWaitDisconnection(gatt, gattCallback)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withBothThresholds_connectedWhenPathlossMet() {
+        createLeBondAndWaitBonding(remoteLeDevice)
+        val gattCallback = mock<BluetoothGattCallback>()
+        // Both thresholds set: Pathloss met (<= 100 dB), but RSSI unmet (< 20 dBm).
+        // Since TxPower is present, Path Loss is evaluated and should trigger connection!
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setPathlossThresholdDb(100)
+                .setRssiThresholdDbm(20)
+                .build()
+
+        val advData = HostProto.DataTypes.newBuilder().setTxPowerLevel(0).build()
+        val advRequest =
+            HostProto.AdvertiseRequest.newBuilder()
+                .setData(advData)
+                .setLegacy(true)
+                .setConnectable(true)
+                .setOwnAddressType(HostProto.OwnAddressType.RANDOM)
+                .build()
+        bumble.hostBlocking().advertise(advRequest)
+
+        val gatt = remoteLeDevice.connectGatt(gattSettings, context.mainExecutor, gattCallback)
+        assertThat(gatt).isNotNull()
+
+        verify(gattCallback, timeout(1000))
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        disconnectAndWaitDisconnection(gatt!!, gattCallback)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withBothThresholds_filteredWhenPathlossNotMet() {
+        val gattCallback = mock<BluetoothGattCallback>()
+        // Both thresholds set: Pathloss unmet (> 0 dB), but RSSI met (>= -127 dBm).
+        // Since TxPower is present, Path Loss is evaluated and connection should be filtered!
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setPathlossThresholdDb(0)
+                .setRssiThresholdDbm(-127)
+                .build()
+
+        val advData = HostProto.DataTypes.newBuilder().setTxPowerLevel(10).build()
+        val advRequest =
+            HostProto.AdvertiseRequest.newBuilder()
+                .setData(advData)
+                .setLegacy(true)
+                .setConnectable(true)
+                .setOwnAddressType(HostProto.OwnAddressType.RANDOM)
+                .build()
+        bumble.hostBlocking().advertise(advRequest)
+
+        val gatt = remoteLeDevice.connectGatt(gattSettings, context.mainExecutor, gattCallback)
+        assertThat(gatt).isNotNull()
+
+        verify(gattCallback, after(3000).never())
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        gatt?.close()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withBothThresholds_connectedWhenFallbackToRssiMet() {
+        createLeBondAndWaitBonding(remoteLeDevice)
+        val gattCallback = mock<BluetoothGattCallback>()
+        // Both thresholds set: Pathloss unmet (0 dB), but RSSI met (>= -127 dBm).
+        // Since TxPower is missing, fallback to RSSI and connection should succeed!
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setPathlossThresholdDb(0)
+                .setRssiThresholdDbm(-127)
+                .build()
+
+        advertiseWithBumble()
+
+        val gatt = remoteLeDevice.connectGatt(gattSettings, context.mainExecutor, gattCallback)
+        assertThat(gatt).isNotNull()
+
+        verify(gattCallback, timeout(1000))
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        disconnectAndWaitDisconnection(gatt!!, gattCallback)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn",
+        "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
+    )
+    fun testConnectGatt_withBothThresholds_filteredWhenFallbackToRssiNotMet() {
+        val gattCallback = mock<BluetoothGattCallback>()
+        // Both thresholds set: Pathloss met (100 dB), but RSSI unmet (< 20 dBm).
+        // Since TxPower is missing, fallback to RSSI and connection should be filtered!
+        val gattSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(BluetoothDevice.TRANSPORT_LE)
+                .setAutoConnectEnabled(true)
+                .setPathlossThresholdDb(100)
+                .setRssiThresholdDbm(20)
+                .build()
+
+        advertiseWithBumble()
+
+        val gatt = remoteLeDevice.connectGatt(gattSettings, context.mainExecutor, gattCallback)
+        assertThat(gatt).isNotNull()
+
+        verify(gattCallback, after(3000).never())
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        gatt?.close()
     }
 
     companion object {
