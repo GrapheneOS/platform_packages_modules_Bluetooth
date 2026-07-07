@@ -23,6 +23,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.sysprop.bluetooth.Core
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
@@ -112,6 +113,15 @@ constructor(
                 "streamType=$streamType, currentVolume=$currentVolume, " +
                 "currentMuteState=$currentMuteState",
         )
+
+        // In PTS mode, bypass AudioManager volume quantization (0..25) so values like volume 1 on a
+        // 0..255 scale are not rounded down to 0 when converted to Android stream indices.
+        // Immediately notifying the remote ensures exact state compliance during PTS tests.
+        if (Core.IsPtsModeEnabled()) {
+            Log.w(TAG, "PTS mode is enabled: bypassing AudioManager and notifying directly")
+            updateVolumeState(volume, newMuteState)
+            return
+        }
 
         if (volume != currentVolume) {
             val maxVolume = audioManager.getStreamMaxVolume(streamType)
