@@ -1523,8 +1523,10 @@ TEST_F(HasClientTest, test_load_from_storage_and_connect_fail_write_ccc_device_d
 
   EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address));
 
-  /* Fail WriteDescriptor operations */
-  ON_CALL(gatt_queue, WriteDescriptor(_, _, _, _, _, _))
+  /* Fail WriteDescriptor for Active Preset Index characteristic */
+  ON_CALL(gatt_queue,
+          WriteDescriptor(_, HasClientTestBase::HasDbBuilder::kActivePresetIndexValHdl + 1, _, _, _,
+                          _))
           .WillByDefault(Invoke([](uint16_t conn_id, uint16_t handle, std::vector<uint8_t> value,
                                    tGATT_WRITE_TYPE /*write_type*/, GATT_WRITE_OP_CB cb,
                                    void* cb_data) -> void {
