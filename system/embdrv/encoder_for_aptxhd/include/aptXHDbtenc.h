@@ -36,25 +36,22 @@ extern "C" {
 #define APTXHDBTENCEXPORT
 #endif
 
-/* SizeofAptxhdbtenc returns the size (in byte) of the memory
- * allocation required to store the state of the encoder */
+/* SizeofAptxhdbtenc returns the size (in byte) of the memory allocation required to store the state
+ * of the encoder */
 APTXHDBTENCEXPORT int SizeofAptxhdbtenc(void);
 
-/* aptxhdbtenc_version can be used to extract the version number
- * of the aptX HD encoder */
+/* aptxhdbtenc_version can be used to extract the version number of the aptX HD encoder */
 APTXHDBTENCEXPORT const char* aptxhdbtenc_version(void);
 
-/* aptxhdbtenc_init is used to initialise the encoder structure.
+/* aptxhdbtenc_init is used to initialize the encoder structure.
  * _state should be a pointer to the encoder structure (stereo).
- * endian represent the endianness of the output data
- * (0=little endian. Big endian otherwise)
- * The function returns 1 if an error occurred during the initialisation.
- * The function returns 0 if no error occurred during the initialisation. */
+ * endian represent the endianness of the output data (0=little endian. Big endian otherwise)
+ * The function returns 1 if an error occurred during the initialization.
+ * The function returns 0 if no error occurred during the initialization. */
 APTXHDBTENCEXPORT int aptxhdbtenc_init(void* _state, int16_t endian);
 
-/* StereoEncode will take 8 audio samples (24-bit per sample)
- * and generate two 24-bit codeword with autosync inserted.
- * The bitstream is compatible with be BC05 implementation. */
+/* StereoEncode will take 8 audio samples (24-bit per sample) and generate two 24-bit codeword with
+ * autosync inserted. The bitstream is compatible with be BC05 implementation. */
 APTXHDBTENCEXPORT int aptxhdbtenc_encodestereo(void* _state, void* _pcmL, void* _pcmR,
                                                void* _buffer);
 

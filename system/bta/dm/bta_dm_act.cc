@@ -137,7 +137,7 @@ const WaitForAllAclConnectionsToDrain* WaitForAllAclConnectionsToDrain::FromAlar
 static void bta_dm_delay_role_switch_cback(void* data);
 static void bta_dm_wait_for_acl_to_drain_cback(void* data);
 
-/** Initialises the BT device manager */
+/** Initializes the BT device manager */
 void bta_dm_enable(const tBTA_DM_SEC_CBACK& sec_cback, tBTA_DM_ACL_CBACK* p_acl_cback) {
   if (p_acl_cback != NULL) {
     bta_dm_acl_cb.p_acl_cback = p_acl_cback;
