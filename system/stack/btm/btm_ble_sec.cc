@@ -1408,7 +1408,7 @@ void btm_ble_connection_established(const RawAddress& bda) {
         log::warn("Manufacturer {} matches IOP database, not reading appearance for {}",
                   p_device->remote_version_info.manufacturer, bda);
       } else {
-        btm_ble_read_remote_cod(bda);
+        btm_ble_read_appearance(bda);
       }
     }
   }

@@ -938,7 +938,7 @@ static void btm_ble_read_remote_appearance_cmpl(bool status, const RawAddress& b
 
 /*******************************************************************************
  *
- * Function         btm_ble_read_remote_cod
+ * Function         btm_ble_read_appearance
  *
  * Description      Finds Class of Device by reading GATT appearance characteristic
  *
@@ -947,7 +947,7 @@ static void btm_ble_read_remote_appearance_cmpl(bool status, const RawAddress& b
  * Returns          void
  *
  ******************************************************************************/
-tBTM_STATUS btm_ble_read_remote_cod(const RawAddress& remote_bda) {
+tBTM_STATUS btm_ble_read_appearance(const RawAddress& remote_bda) {
   if (!bluetooth::shim::GetController()->SupportsBle()) {
     return tBTM_STATUS::BTM_ERR_PROCESSING;
   }

@@ -461,7 +461,7 @@ TEST_F(StackBtmBleTest, BtmBleReadRemoteAppearance_Success) {
   p_dev->dev_class = kDevClassEmpty;
 
   // Initiate the GAP read, which should set the callback
-  EXPECT_EQ(btm_ble_read_remote_cod(kTestAddress), tBTM_STATUS::BTM_CMD_STARTED);
+  EXPECT_EQ(btm_ble_read_appearance(kTestAddress), tBTM_STATUS::BTM_CMD_STARTED);
   ASSERT_NE(gap_ble_read_peer_appearance_cb, nullptr);
 
   // Invoke the callback with successful response
