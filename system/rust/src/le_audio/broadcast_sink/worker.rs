@@ -307,6 +307,9 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                         codec_id,
                         locations: iso_conn_handle_to_location.clone(),
                         source_id: lea_types::AudioSourceId::Broadcast(broadcast_id),
+                        codec_config: codec_config.clone(),
+                        pcm_config: pcm_config.clone(),
+                        octets_per_frame,
                     };
                     match new_streams_sender.send(data).await {
                         Ok(_) => return,

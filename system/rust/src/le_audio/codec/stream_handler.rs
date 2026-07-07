@@ -788,8 +788,6 @@ impl Drop for SenderTaskGuard {
 }
 
 /// Payload for dynamically adding new streams to the data path task.
-// TODO(b/483518040): Add codec_config, pcm_config, and octets_per_frame to support
-// proper validation and decoder initialization.
 #[derive(Debug)]
 pub struct DynamicStreamPayload<T> {
     /// The map of ISO connection handles to their corresponding data streams.
@@ -800,6 +798,12 @@ pub struct DynamicStreamPayload<T> {
     pub locations: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
     /// The audio source identifier associated with this stream payload.
     pub source_id: lea_types::AudioSourceId,
+    /// The codec configuration used by these streams.
+    pub codec_config: lea_types::LeAudioCodecConfiguration,
+    /// The pcm configuration used by these streams.
+    pub pcm_config: lea_types::LeAudioCodecConfiguration,
+    /// The number of octets per compressed frame for these streams.
+    pub octets_per_frame: usize,
 }
 
 /// Runs a dedicated async task for the audio data path.
@@ -987,10 +991,33 @@ pub async fn run_data_path_task<T>(
                     payload.streams.len(),
                     payload.source_id
                 );
+                let Some(params) = &handler.params else {
+                    error!("New streams added but handler parameters are not configured.");
+                    continue;
+                };
+                if payload.codec_config != params.codec_config
+                    || payload.pcm_config != params.pcm_config
+                    || payload.octets_per_frame != params.octets_per_frame
+                {
+                    error!(
+                        "New streams config mismatch: expected \
+                         codec={:?}, pcm={:?}, octets={}; \
+                         got codec={:?}, pcm={:?}, octets={}",
+                        params.codec_config,
+                        params.pcm_config,
+                        params.octets_per_frame,
+                        payload.codec_config,
+                        payload.pcm_config,
+                        payload.octets_per_frame
+                    );
+                    continue;
+                }
                 for (handle, receiver) in payload.streams {
                     let mut decoder_instance = None;
+                    // TODO: b/483518040 - Support dynamic additions for Source mode
+                    // (initializing encoders).
                     if let StreamMode::Sink { .. } = &handler.mode {
-                        if let Some(params) = &handler.params {
+                        if handler.params.is_some() {
                             let mut decoder = match Decoder::new(payload.codec_id) {
                                 Ok(d) => d,
                                 Err(error) => {
@@ -999,8 +1026,8 @@ pub async fn run_data_path_task<T>(
                                 }
                             };
                             if let Err(error) = decoder.init(
-                                &params.codec_config,
-                                &params.pcm_config,
+                                &payload.codec_config,
+                                &payload.pcm_config,
                             ) {
                                 error!("Failed to init decoder: {:?}", error);
                                 continue;
@@ -1815,6 +1842,9 @@ mod test {
             codec_id: lea_types::LE_AUDIO_CODEC_ID_LC3,
             locations: HashMap::new(),
             source_id: lea_types::AudioSourceId::default(),
+            codec_config: config.clone(),
+            pcm_config: config.clone(),
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
         };
 
         new_streams_sender.send(payload).await.unwrap();
@@ -1828,7 +1858,92 @@ mod test {
         control_sender.send(DataPathControl::RemoveStreams(vec![handle])).await.unwrap();
 
         let result = time::timeout(Duration::from_secs(1), task_handle).await;
-        expect_that!(result, ok(anything()));
+        expect_that!(result, ok(ok(anything())));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn run_data_path_task_dynamic_stream_addition_config_mismatch() {
+        // Verify that dynamic stream addition fails (is ignored) if the configuration
+        // in the payload does not match the handler parameters.
+        let (tick_sender, mut tick_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        mock_hal_client.expect_stop().times(1).returning(|| ());
+        mock_hal_client.expect_start().times(1).returning(|_, _, _| Ok(()));
+        mock_hal_client.expect_send_data_to_hal().returning(move |data: &[u8]| {
+            let expected_silence = vec![0u8; data.len()];
+            expect_that!(data, eq(&expected_silence[..]));
+            let _ = tick_sender.try_send(());
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Arc::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+            HashMap::new(),
+            lea_types::AudioSourceId::default(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config.clone(),
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_hal_started = true;
+        handler.is_streaming = true;
+
+        let (control_sender, control_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        let (new_streams_sender, new_streams_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+
+        let task_handle = tokio::spawn(async move {
+            run_data_path_task(handler, control_receiver, new_streams_receiver).await;
+        });
+
+        let mut mock_cis = MockCis::new();
+        let handle = TEST_ISO_CONN_HANDLE_10;
+        mock_cis.expect_conn_handle().return_const(handle);
+        // The stream configuration mismatches, so it should be ignored and never read.
+        mock_cis.expect_read().never();
+
+        let mut streams = BTreeMap::new();
+        streams.insert(handle, mock_cis);
+
+        // Mismatched configuration: num_channels is 1 instead of 2.
+        let mismatched_config =
+            lea_types::LeAudioCodecConfiguration { num_channels: 1, ..config.clone() };
+
+        let payload = DynamicStreamPayload {
+            streams,
+            codec_id: lea_types::LE_AUDIO_CODEC_ID_LC3,
+            locations: HashMap::new(),
+            source_id: lea_types::AudioSourceId::default(),
+            codec_config: mismatched_config.clone(),
+            pcm_config: config.clone(),
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        };
+
+        new_streams_sender.send(payload).await.unwrap();
+
+        // Wait deterministically for at least 3 ticks of silence to ensure the payload is processed
+        // and the mismatch is handled.
+        for _ in 0..3 {
+            tick_receiver.recv().await.unwrap();
+        }
+
+        control_sender.send(DataPathControl::Stop).await.unwrap();
+
+        let result = time::timeout(Duration::from_secs(1), task_handle).await;
+        expect_that!(result, ok(ok(anything())));
     }
 
     #[googletest::test]
@@ -1904,6 +2019,6 @@ mod test {
         // Cleanup
         control_sender.send(DataPathControl::Stop).await.unwrap();
         let result = time::timeout(test_timeout, task_handle).await;
-        expect_that!(result, ok(anything()));
+        expect_that!(result, ok(ok(anything())));
     }
 }
