@@ -2139,6 +2139,11 @@ void bta_av_data_path(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
     return;
   }
 
+  // A2DP Sink streams should not process source data path.
+  if (p_scb->LocalTsep() != AVDT_TSEP_SRC) {
+    return;
+  }
+
   if (p_scb->cong) {
     return;
   }
