@@ -381,7 +381,7 @@ void bta_gattc_init_cache(tBTA_GATTC_SERV* p_srvc_cb);
 void bta_gattc_link_cache_for_bonded_device(const RawAddress& bd_addr);
 
 enum class RobustCachingSupport { UNSUPPORTED, SUPPORTED, UNKNOWN, W4_REMOTE_VERSION };
-RobustCachingSupport GetRobustCachingSupport(const tBTA_GATTC_CLCB* p_clcb,
+RobustCachingSupport GetRobustCachingSupport(const RawAddress& bda, tBT_TRANSPORT transport,
                                              const gatt::Database& db);
 
 void bta_gattc_continue_discovery_if_needed(const RawAddress& bd_addr, uint16_t acl_handle);

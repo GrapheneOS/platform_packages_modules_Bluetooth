@@ -284,7 +284,7 @@ static void bta_gattc_conn_db_cache_init(tBTA_GATTC_CLCB* p_clcb) {
   log::info("{} conn_id=0x{:x} Will load gatt_database", p_clcb->bda, p_clcb->bta_conn_id);
   p_clcb->p_srcb->gatt_database = db;
 
-  auto robust_caching_support = GetRobustCachingSupport(p_clcb, db);
+  auto robust_caching_support = GetRobustCachingSupport(p_clcb->bda, p_clcb->transport, db);
   log::info("Connected to {}, robust caching support is {}", p_clcb->bda, robust_caching_support);
   if (robust_caching_support != RobustCachingSupport::UNSUPPORTED) {
     // Consider the case that if GATT Server is changed, but no service changed indication is

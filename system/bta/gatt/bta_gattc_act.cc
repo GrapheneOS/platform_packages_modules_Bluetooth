@@ -403,7 +403,8 @@ void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover) {
     p_clcb->p_srcb->discovery_in_progress = true;
     p_clcb->p_srcb->disc_blocked_waiting_on_version = false;
 
-    auto cache_support = GetRobustCachingSupport(p_clcb, p_clcb->p_srcb->gatt_database);
+    auto cache_support =
+            GetRobustCachingSupport(p_clcb->bda, p_clcb->transport, p_clcb->p_srcb->gatt_database);
     if (cache_support == RobustCachingSupport::W4_REMOTE_VERSION) {
       log::info("Pausing service discovery till remote version is read conn_id:{}",
                 p_clcb->bta_conn_id);
@@ -450,7 +451,8 @@ void bta_gattc_continue_discovery_if_needed(const RawAddress& bd_addr, uint16_t 
 
   bool is_svc_chg = p_clcb->p_srcb->srvc_hdl_chg;
 
-  auto cache_support = GetRobustCachingSupport(p_clcb, p_clcb->p_srcb->gatt_database);
+  auto cache_support =
+          GetRobustCachingSupport(p_clcb->bda, p_clcb->transport, p_clcb->p_srcb->gatt_database);
   bta_gattc_continue_with_version_and_cache_known(p_clcb, cache_support, is_svc_chg);
 }
 

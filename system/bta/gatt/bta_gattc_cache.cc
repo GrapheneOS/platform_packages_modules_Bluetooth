@@ -124,9 +124,9 @@ static const Service* bta_gattc_find_matching_service(const std::list<Service>& 
 }
 
 /// Whether the peer device uses robust caching
-RobustCachingSupport GetRobustCachingSupport(const tBTA_GATTC_CLCB* p_clcb,
+RobustCachingSupport GetRobustCachingSupport(const RawAddress& bda, tBT_TRANSPORT transport,
                                              const gatt::Database& db) {
-  log::debug("GetRobustCachingSupport {}", p_clcb->bda.ToRedactedStringForLogging());
+  log::debug("GetRobustCachingSupport {}", bda);
 
   // An empty database means that discovery hasn't taken place yet, so
   // we can't infer anything from that
@@ -153,8 +153,8 @@ RobustCachingSupport GetRobustCachingSupport(const tBTA_GATTC_CLCB* p_clcb,
     return RobustCachingSupport::UNSUPPORTED;
   }
 
-  if (p_clcb->transport == BT_TRANSPORT_LE &&
-      !get_btm_client_interface().ble.BTM_IsRemoteVersionReceived(p_clcb->bda)) {
+  if (transport == BT_TRANSPORT_LE &&
+      !get_btm_client_interface().ble.BTM_IsRemoteVersionReceived(bda)) {
     log::info("version info is not ready yet");
     return RobustCachingSupport::W4_REMOTE_VERSION;
   }
@@ -165,9 +165,8 @@ RobustCachingSupport GetRobustCachingSupport(const tBTA_GATTC_CLCB* p_clcb,
   // embedded device having LMP version lower than 5.1 (0x0a), it does not
   // support GATT Caching.
   uint8_t lmp_version = 0;
-  if (!get_btm_client_interface().peer.BTM_ReadRemoteVersion(p_clcb->bda, &lmp_version, nullptr,
-                                                             nullptr)) {
-    log::warn("Could not read remote version for {}", p_clcb->bda);
+  if (!get_btm_client_interface().peer.BTM_ReadRemoteVersion(bda, &lmp_version, nullptr, nullptr)) {
+    log::warn("Could not read remote version for {}", bda);
   }
 
   if (lmp_version < 0x0a) {
@@ -179,7 +178,7 @@ RobustCachingSupport GetRobustCachingSupport(const tBTA_GATTC_CLCB* p_clcb,
   // Some LMP 5.2 devices also don't support robust caching. This workaround
   // conditionally disables the feature based on a combination of LMP
   // version and OUI prefix.
-  if (lmp_version < 0x0c && interop_match_addr(INTEROP_DISABLE_ROBUST_CACHING, p_clcb->bda)) {
+  if (lmp_version < 0x0c && interop_match_addr(INTEROP_DISABLE_ROBUST_CACHING, bda)) {
     log::warn(
             "Device LMP version 0x{:02x} <= Bluetooth 5.2 and MAC addr on interop "
             "list, skipping robust caching",
