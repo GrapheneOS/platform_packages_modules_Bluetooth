@@ -234,3 +234,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hfp_clcc_rfcomm_completed_fix"
+    namespace: "bluetooth"
+    description: "Ensure mHasRfcommConnectionCompleted is set during remote-initiated HFP connections and SLC establishment."
+    bug: "532002603"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
