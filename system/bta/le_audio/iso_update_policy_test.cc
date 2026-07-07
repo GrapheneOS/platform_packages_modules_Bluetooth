@@ -647,6 +647,48 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_NotSinkOnly) {
   EXPECT_FALSE(IsoUpdatePolicy::IsAbrSduUpdateAllowed(group));
 }
 
+TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_Downscaling_AbrPending) {
+  LeAudioDeviceGroup group(1);
+  group.SetTargetUpdatePacketSequenceNumber(100);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+
+  // Downscaling: current SDU <= last SDU
+  group.SetCurrentActiveSdu({.sink = 40, .source = 40});
+  group.SetLastActiveSdu({.sink = 120, .source = 120});
+
+  group.SetAbrPending();
+
+  EXPECT_FALSE(IsoUpdatePolicy::IsAbrSduUpdateAllowed(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_Upscaling_TargetReached_AbrPending) {
+  bluetooth::hci::IsoManager::GetInstance()->Start();
+  MockIsoManager* mock_iso_manager = MockIsoManager::GetInstance();
+
+  LeAudioDeviceGroup group(1);
+  uint16_t target_upsn = 100;
+  group.SetTargetUpdatePacketSequenceNumber(target_upsn);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+
+  // Upscaling: current SDU > last SDU
+  group.SetCurrentActiveSdu({.sink = 120, .source = 120});
+  group.SetLastActiveSdu({.sink = 40, .source = 40});
+
+  // Setup stream map so we have a handle
+  uint16_t stream_handle = 0x0011;
+  group.stream_conf.stream_params.sink.stream_config.stream_map.push_back(
+          {stream_handle, codec_spec_conf::kLeAudioLocationFrontLeft, true});
+
+  // Since AbrPending is true, it should return early and NOT call GetTxNextSeqNb
+  EXPECT_CALL(*mock_iso_manager, GetTxNextSeqNb(stream_handle)).Times(0);
+
+  group.SetAbrPending();
+
+  EXPECT_FALSE(IsoUpdatePolicy::IsAbrSduUpdateAllowed(group));
+
+  bluetooth::hci::IsoManager::GetInstance()->Stop();
+}
+
 TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_AbrPending) {
   LeAudioDeviceGroup group(1);
   auto device = AddDummyDevice(&group, GetTestAddress(0),

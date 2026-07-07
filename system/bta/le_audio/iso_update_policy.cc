@@ -303,6 +303,10 @@ bool IsoUpdatePolicy::IsAbrSduUpdateAllowed(const LeAudioDeviceGroup& group) {
     return false;
   }
 
+  if (group.IsAbrPending()) {
+    return false;
+  }
+
   if (group.GetTargetUpdatePacketSequenceNumber() == kUpdatePacketSequenceNumberUninitialized) {
     return false;
   }
@@ -312,9 +316,18 @@ bool IsoUpdatePolicy::IsAbrSduUpdateAllowed(const LeAudioDeviceGroup& group) {
 
   bool is_smaller = (current_sdu.sink <= last_sdu.sink) && (current_sdu.source <= last_sdu.source);
   if (is_smaller) {
+    log::info(
+            "ABR SDU update allowed: SDU size decreased or stayed same (sink: {} -> {}, source: "
+            "{} -> {}).",
+            last_sdu.sink, current_sdu.sink, last_sdu.source, current_sdu.source);
     return true;
   }
 
-  return IsTargetUpdatePacketSequenceNumberReached(group);
+  bool target_reached = IsTargetUpdatePacketSequenceNumberReached(group);
+  if (target_reached) {
+    log::info("ABR SDU update allowed: target sequence number reached.");
+    return true;
+  }
+  return false;
 }
 }  // namespace bluetooth::le_audio

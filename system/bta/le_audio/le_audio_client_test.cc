@@ -13414,6 +13414,256 @@ TEST_F(UnicastTestIpu, MetadataUpdateDuringReconfiguration_IpuEnabled) {
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
 }
 
+TEST_F(UnicastTestIpu, AbrSduDownscalingPacingClient) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  const RawAddress test_address1 = GetTestAddress(1);
+  int group_id = group_id_1_;
+
+  // 1. Setup device and group, start streaming
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontLeft,
+                    codec_spec_conf::kLeAudioLocationFrontLeft, group_id_1_size_, group_id_1_,
+                    1 /* rank*/);
+
+  ConnectCsisDevice(test_address1, 2 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontRight,
+                    codec_spec_conf::kLeAudioLocationFrontRight, group_id_1_size_, group_id_1_,
+                    2 /* rank*/);
+
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, Start(_, _, _)).Times(1);
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, bluetooth::le_audio::types::LeAudioContextType::MEDIA, _, _))
+          .Times(1);
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  auto group = streaming_groups.at(group_id);
+  ASSERT_NE(group, nullptr);
+
+  // Set initial SDU sizes
+  group->SetCurrentActiveSdu({.sink = 120, .source = 0});
+  group->SetLastActiveSdu({.sink = 120, .source = 0});
+
+  // 2. Simulate ABR SDU decrease (downscaling)
+  uint16_t target_upsn = 100;
+  types::BidirectionalPair<uint16_t> updated_sdu = {.sink = 40, .source = 0};
+
+  // Expect SuspendStream to be called.
+  // We mock it to:
+  // - Fake ASE state to QOS_CONFIGURED (disabled direction)
+  // - Report SUSPENDING, which transitions client to ISO_PARAMETER_UPDATE_TRANSITION.
+  // - We do NOT report SUSPENDED to keep HAL active (simulating seamless ABR where audio is not
+  // suspended).
+  EXPECT_CALL(mock_state_machine_, SuspendStream(group))
+          .WillOnce([this, group_id, group](LeAudioDeviceGroup* /*group*/) {
+            for (LeAudioDevice* device = group->GetFirstDevice(); device != nullptr;
+                 device = group->GetNextDevice(device)) {
+              for (auto& ase : device->ases_) {
+                ase.cis_state = types::CisState::CONNECTED;
+                ase.state = types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED;
+              }
+            }
+            group->SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+            group->SetState(group->GetTargetState());
+
+            state_machine_callbacks_->StatusReportCb(group_id, GroupStreamStatus::SUSPENDING);
+          });
+
+  // Inject active config updated with target UPSN (downscaling SDU)
+  state_machine_callbacks_->OnActiveConfigUpdatedWithUpdatePacketSeqNum(
+          group_id, target_upsn, std::make_optional(updated_sdu));
+  // Inject ABR transition initiated
+  state_machine_callbacks_->OnAbrTransitionInitiated(group_id);
+  SyncOnMainLoop();
+
+  ASSERT_TRUE(group->IsAbrPending());
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // 3. Simulate audio data ready while ABR is pending.
+  // Expect UpdateStreamConfiguration NOT to be called.
+  EXPECT_CALL(mock_state_machine_, UpdateStreamConfiguration(group)).Times(0);
+  std::vector<uint8_t> data(100);
+  unicast_source_hal_cb_->OnAudioDataReady(data);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // 4. Simulate ABR complete (CIS update complete)
+  // Clear abr_pending.
+  group->ClearAbrPending();
+  // Simulate state machine transitioned ASEs back to STREAMING (ABR complete)
+  for (LeAudioDevice* device = group->GetFirstDevice(); device != nullptr;
+       device = group->GetNextDevice(device)) {
+    for (auto& ase : device->ases_) {
+      ase.state = types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING;
+    }
+  }
+  group->SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  group->SetState(group->GetTargetState());
+
+  // Simulate state machine notifying client that group is STREAMING
+  state_machine_callbacks_->StatusReportCb(group_id, GroupStreamStatus::STREAMING);
+  SyncOnMainLoop();
+
+  // Next audio data should trigger the update application.
+  // Expect UpdateStreamConfiguration to be called.
+  EXPECT_CALL(mock_state_machine_, UpdateStreamConfiguration(group)).Times(1);
+  // Since ASEs are back to STREAMING, startSendingAudioWrapper will call StartSendingAudio,
+  // but we expect NO ConfirmStreamingRequest because HAL was not suspended.
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, ConfirmStreamingRequest()).Times(0);
+
+  unicast_source_hal_cb_->OnAudioDataReady(data);
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+  Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
+}
+
+TEST_F(UnicastTestIpu, ContextSwitchMediaToGameNoSuspension) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  const RawAddress test_address1 = GetTestAddress(1);
+  int group_id = group_id_1_;
+
+  // Configure available contexts to support MEDIA and GAME
+  available_snk_context_types_ =
+          (types::LeAudioContextType::GAME | types::LeAudioContextType::MEDIA |
+           types::LeAudioContextType::UNSPECIFIED)
+                  .value();
+  supported_snk_context_types_ = available_snk_context_types_;
+  available_src_context_types_ = available_snk_context_types_;
+  supported_src_context_types_ = available_src_context_types_;
+
+  // Connect 2 earbuds
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontLeft,
+                    codec_spec_conf::kLeAudioLocationFrontLeft, group_id_1_size_, group_id_1_,
+                    1 /* rank*/);
+
+  ConnectCsisDevice(test_address1, 2 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontRight,
+                    codec_spec_conf::kLeAudioLocationFrontRight, group_id_1_size_, group_id_1_,
+                    2 /* rank*/);
+
+  // Audio sessions are started only when device gets active
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, Start(_, _, _)).Times(1);
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+
+  // 1. Start streaming MEDIA
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, bluetooth::le_audio::types::LeAudioContextType::MEDIA, _, _))
+          .Times(1);
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  auto group = streaming_groups.at(group_id);
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+
+  // 2. Reconfigure to GAME (No suspension expected)
+  // Expect SuspendStream instead of StopStream because IPU is enabled.
+  // Override default SuspendStream mock to report SUSPENDING (transition starts)
+  // and set ASE states to QOS_CONFIGURED (suspended at ASCS level).
+  EXPECT_CALL(mock_state_machine_, SuspendStream(group))
+          .WillOnce([this, group_id, group](LeAudioDeviceGroup* /*group*/) {
+            for (LeAudioDevice* device = group->GetFirstDevice(); device != nullptr;
+                 device = group->GetNextDevice(device)) {
+              for (auto& ase : device->ases_) {
+                ase.cis_state = types::CisState::CONNECTED;
+                ase.state = types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED;
+              }
+            }
+            group->SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+            group->SetState(group->GetTargetState());
+
+            state_machine_callbacks_->StatusReportCb(group_id, GroupStreamStatus::SUSPENDING);
+          });
+  EXPECT_CALL(mock_state_machine_, StopStream(_)).Times(0);
+
+  // Trigger context switch via metadata update
+  UpdateLocalSourceMetadata(AUDIO_USAGE_GAME, AUDIO_CONTENT_TYPE_UNKNOWN);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // Now group is in ISO_PARAMETER_UPDATE_TRANSITION and ASEs are QOS_CONFIGURED.
+  // Simulate the CIS update event which sets target UPSN.
+  uint16_t target_upsn = 100;
+  state_machine_callbacks_->OnActiveConfigUpdatedWithUpdatePacketSeqNum(group_id, target_upsn,
+                                                                        std::nullopt);
+  SyncOnMainLoop();
+
+  // 3. Audio data flows -> intercepted (dummy sent). No update applied because
+  // group is still QOS_CONFIGURED (not STREAMING).
+  EXPECT_CALL(mock_state_machine_, UpdateStreamConfiguration(group)).Times(0);
+
+  std::vector<uint8_t> data(100);
+  unicast_source_hal_cb_->OnAudioDataReady(data);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // 4. Simulate state machine notifying client that group is CONFIGURED_AUTONOMOUS
+  // (which automatically triggers GroupStream -> ConfigureStream).
+  // We mock ConfigureStream to transition ASEs to STREAMING.
+  EXPECT_CALL(mock_state_machine_, ConfigureStream(group, _, _, _, _))
+          .WillOnce([this, group_id](LeAudioDeviceGroup* group,
+                                     types::LeAudioContextType context_type,
+                                     const types::BidirectionalPair<types::AudioContexts>&,
+                                     types::BidirectionalPair<std::vector<uint8_t>>, bool) {
+            group->SetConfigurationContextType(context_type);
+            for (LeAudioDevice* device = group->GetFirstDevice(); device != nullptr;
+                 device = group->GetNextDevice(device)) {
+              for (auto& ase : device->ases_) {
+                ase.state = types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING;
+              }
+            }
+            group->SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+            group->SetState(group->GetTargetState());
+
+            state_machine_callbacks_->StatusReportCb(group_id, GroupStreamStatus::STREAMING);
+            return true;
+          });
+
+  state_machine_callbacks_->StatusReportCb(group_id, GroupStreamStatus::CONFIGURED_AUTONOMOUS);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // Now group is STREAMING, and target_upsn is set.
+  // Mock next sequence number to be equal to target so that pacing is satisfied.
+  auto active_device = group->GetFirstDevice();
+  ASSERT_NE(active_device, nullptr);
+  auto active_ase = active_device->GetFirstActiveAse();
+  ASSERT_NE(active_ase, nullptr);
+  uint16_t stream_handle = active_ase->cis_conn_hdl;
+  EXPECT_CALL(*mock_iso_manager_, GetTxNextSeqNb(stream_handle)).WillOnce(Return(target_upsn));
+
+  // Next audio data should trigger ApplyPendingUpdate -> UpdateStreamConfiguration (ONCE).
+  EXPECT_CALL(mock_state_machine_, UpdateStreamConfiguration(group)).Times(1);
+
+  unicast_source_hal_cb_->OnAudioDataReady(data);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  // Simulate state machine notifying client that configuration update is completed.
+  state_machine_callbacks_->OnIsoConfigurationUpdateCompleted(group_id);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // Since OnIsoConfigurationUpdateCompleted called ApplyPendingUpdate,
+  // it called startSendingAudioWrapper, which called StartSendingAudio (since Sink is enabled).
+  // StartSendingAudio sets state to STARTED and skips ConfirmStreamingRequest.
+
+  // 5. Next audio data should just stream, no more reconfig, no ConfirmStreamingRequest.
+  EXPECT_CALL(mock_state_machine_, UpdateStreamConfiguration(group)).Times(0);
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, ConfirmStreamingRequest()).Times(0);
+
+  unicast_source_hal_cb_->OnAudioDataReady(data);
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+  Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
+}
+
 TEST_F(UnicastTest, MusicDuringCallContextTypes_SpeedUpReconfigFlagEnabled) {
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
