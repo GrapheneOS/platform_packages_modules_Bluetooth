@@ -136,9 +136,11 @@ private:
 }  // namespace
 
 static constexpr uint16_t kSniffOffloadUpdateDelayValueMs = 200;
-static constexpr uint16_t kDefaultSubratingMaxLatency = 0;
-static constexpr uint16_t kDefaultSubratingMinLocalTimeout = 0;
-static constexpr uint16_t kDefaultSubratingMinRemoteTimeout = 0;
+
+// Have the defaults from the BTA_DM_PM_SSR2 of bta_dm_pm_ssr_spec
+static constexpr uint16_t kDefaultSubratingMaxLatency = 1200;
+static constexpr uint16_t kDefaultSubratingMinLocalTimeout = 2;
+static constexpr uint16_t kDefaultSubratingMinRemoteTimeout = 2;
 
 static const char kPropertySniffSubratingMaxLatency[] =
         "bluetooth.core.classic.sniff_subrating_max_latency_default";

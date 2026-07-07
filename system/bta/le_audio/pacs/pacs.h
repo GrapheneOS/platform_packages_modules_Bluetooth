@@ -50,6 +50,11 @@ public:
   static constexpr char const* kSinkAudioLocationCccd = "SinkAudioLocationCccd";
   static constexpr char const* kSourceAudioLocationCccd = "SourceAudioLocationCccd";
 
+  static constexpr char const* kLastNotifiedAvailableContexts = "LastNotified_AvailableContexts";
+  static constexpr char const* kLastNotifiedSinkAudioLocations = "LastNotified_SinkAudioLocations";
+  static constexpr char const* kLastNotifiedSourceAudioLocations =
+          "LastNotified_SourceAudioLocations";
+
   /**
    * @brief Represents a single Published Audio Capability (PAC) record.
    */

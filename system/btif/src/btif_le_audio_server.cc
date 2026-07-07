@@ -46,61 +46,60 @@ public:
   ~LeAudioServerInterfaceImpl() = default;
 
   void OnInitialized(void) override {
-    do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnInitialized,
-                                    weak_factory_.GetWeakPtr()));
+    do_in_jni_thread(
+            base::BindOnce(&LeAudioServerInterfaceImpl::PostOnInitialized, base::Unretained(this)));
   }
 
   void OnConnectionStateChanged(const RawAddress& addr, GattConnectionState state) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnConnectionStateChanged,
-                                    weak_factory_.GetWeakPtr(), addr, state));
+                                    base::Unretained(this), addr, state));
   }
 
   void OnDeviceRemoved(const RawAddress& address) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnDeviceRemoved,
-                                    weak_factory_.GetWeakPtr(), address));
+                                    base::Unretained(this), address));
   }
 
   void OnStreamStartRequest(const RawAddress& address,
                             const std::vector<le_audio::AseEnableRequest>& requests) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnStreamStartRequest,
-                                    weak_factory_.GetWeakPtr(), address, requests));
+                                    base::Unretained(this), address, requests));
   }
 
   void OnStreamStarted(const RawAddress& address, uint8_t stream_id,
                        uint32_t audio_context_type) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnStreamStarted,
-                                    weak_factory_.GetWeakPtr(), address, stream_id,
+                                    base::Unretained(this), address, stream_id,
                                     audio_context_type));
   }
 
   void OnStreamMetadataUpdated(const RawAddress& address, uint8_t stream_id,
                                uint32_t audio_context_type) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnStreamMetadataUpdated,
-                                    weak_factory_.GetWeakPtr(), address, stream_id,
+                                    base::Unretained(this), address, stream_id,
                                     audio_context_type));
   }
 
   void OnRestoreAvailableAudioContexts(const RawAddress& address, uint32_t sink_audio_context_type,
                                        uint32_t source_audio_context_type) override {
-    do_in_jni_thread(
-            base::BindOnce(&LeAudioServerInterfaceImpl::PostOnRestoreAvailableAudioContexts,
-                           weak_factory_.GetWeakPtr(), address, sink_audio_context_type,
-                           source_audio_context_type));
+    do_in_jni_thread(base::BindOnce(
+            &LeAudioServerInterfaceImpl::PostOnRestoreAvailableAudioContexts,
+            base::Unretained(this), address, sink_audio_context_type, source_audio_context_type));
   }
 
   void OnSinkStreamReady(const RawAddress& address) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnSinkStreamReady,
-                                    weak_factory_.GetWeakPtr(), address));
+                                    base::Unretained(this), address));
   }
 
   void OnSourceStreamReady(const RawAddress& address) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnSourceStreamReady,
-                                    weak_factory_.GetWeakPtr(), address));
+                                    base::Unretained(this), address));
   }
 
   void OnStreamStopped(const RawAddress& address, uint8_t stream_id) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnStreamStopped,
-                                    weak_factory_.GetWeakPtr(), address, stream_id));
+                                    base::Unretained(this), address, stream_id));
   }
 
   void Initialize(LeAudioServerCallbacks* callbacks) override {
@@ -140,31 +139,53 @@ public:
   }
 
   void Cleanup(void) override {
-    do_in_main_thread(base::Bind(&bluetooth::le_audio::LeAudioServer::Cleanup));
-    do_in_main_thread(base::Bind(&bluetooth::le_audio::ReleasePacs, std::move(pacs_)));
-    do_in_main_thread(base::Bind(&bluetooth::le_audio::ReleaseAscs, std::move(ascs_)));
+    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::LeAudioServer::Cleanup));
+    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::ReleasePacs, std::move(pacs_)));
+    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::ReleaseAscs, std::move(ascs_)));
     do_in_main_thread(
-            base::Bind(&LeAudioServerInterfaceImpl::InternalCleanup, weak_factory_.GetWeakPtr()));
+            base::BindOnce(&LeAudioServerInterfaceImpl::InternalCleanup, base::Unretained(this)));
   }
 
   void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed) override {
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::LeAudioServer::ConfirmStreamStartRequest,
-                                     peer_address, allowed));
+    do_in_main_thread(base::BindOnce(
+            [](const RawAddress& peer_address, bool allowed) {
+              if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
+                bluetooth::le_audio::LeAudioServer::Get()->ConfirmStreamStartRequest(peer_address,
+                                                                                     allowed);
+              }
+            },
+            peer_address, allowed));
   }
 
   void StopStream(const RawAddress& peer_address, uint8_t stream_id) override {
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::LeAudioServer::StopStream, peer_address,
-                                     stream_id));
+    do_in_main_thread(base::BindOnce(
+            [](const RawAddress& peer_address, uint8_t stream_id) {
+              if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
+                bluetooth::le_audio::LeAudioServer::Get()->StopStream(peer_address, stream_id);
+              }
+            },
+            peer_address, stream_id));
   }
 
   void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) override {
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::LeAudioServer::SetAvailableAudioContexts,
-                                     peer_address, context_type));
+    do_in_main_thread(base::BindOnce(
+            [](const RawAddress& peer_address, uint16_t context_type) {
+              if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
+                bluetooth::le_audio::LeAudioServer::Get()->SetAvailableAudioContexts(peer_address,
+                                                                                     context_type);
+              }
+            },
+            peer_address, context_type));
   }
 
   void RemoveDevice(const RawAddress& peer_address) override {
-    do_in_main_thread(
-            base::BindOnce(&bluetooth::le_audio::LeAudioServer::RemoveDevice, peer_address));
+    do_in_main_thread(base::BindOnce(
+            [](const RawAddress& peer_address) {
+              if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
+                bluetooth::le_audio::LeAudioServer::Get()->RemoveDevice(peer_address);
+              }
+            },
+            peer_address));
   }
 
   void DebugDump(int fd) { bluetooth::le_audio::LeAudioServer::DebugDump(fd); }
@@ -215,8 +236,6 @@ private:
   std::shared_ptr<bluetooth::le_audio::Pacs> pacs_;
   std::shared_ptr<bluetooth::le_audio::Ascs> ascs_;
   std::shared_ptr<bluetooth::le_audio::AseManager> ase_manager_;
-
-  base::WeakPtrFactory<LeAudioServerInterfaceImpl> weak_factory_{this};
 };
 
 } /* namespace */

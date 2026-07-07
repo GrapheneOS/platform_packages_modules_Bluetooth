@@ -23,9 +23,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.Locale;
 
 /** This class encapsulates the appParams needed for MAP. */
@@ -982,44 +983,54 @@ public class BluetoothMapAppParams {
         return mFilterPeriodBegin;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public String getFilterPeriodBeginString() {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = new Date(mFilterPeriodBegin);
-        return format.format(date); // Format to YYYYMMDDTHHMMSS local time
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        return format.format(
+                Instant.ofEpochMilli(mFilterPeriodBegin)); // Format to YYYYMMDDTHHMMSS local time
     }
 
     public void setFilterPeriodBegin(long filterPeriodBegin) {
         this.mFilterPeriodBegin = filterPeriodBegin;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void setFilterPeriodBegin(String filterPeriodBegin) throws ParseException {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = format.parse(filterPeriodBegin);
-        this.mFilterPeriodBegin = date.getTime();
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        try {
+            this.mFilterPeriodBegin = Instant.from(format.parse(filterPeriodBegin)).toEpochMilli();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ParseException(e.getMessage(), e.getErrorIndex());
+        }
     }
 
     public long getFilterLastActivityBegin() {
         return mFilterPeriodBegin;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public String getFilterLastActivityBeginString() {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = new Date(mFilterPeriodBegin);
-        return format.format(date); // Format to YYYYMMDDTHHMMSS local time
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        return format.format(
+                Instant.ofEpochMilli(mFilterPeriodBegin)); // Format to YYYYMMDDTHHMMSS local time
     }
 
     public void setFilterLastActivityBegin(long filterPeriodBegin) {
         this.mFilterPeriodBegin = filterPeriodBegin;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void setFilterLastActivityBegin(String filterPeriodBegin) throws ParseException {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = format.parse(filterPeriodBegin);
-        this.mFilterPeriodBegin = date.getTime();
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        try {
+            this.mFilterPeriodBegin = Instant.from(format.parse(filterPeriodBegin)).toEpochMilli();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ParseException(e.getMessage(), e.getErrorIndex());
+        }
     }
 
     public long getFilterPeriodEnd() {
@@ -1030,40 +1041,50 @@ public class BluetoothMapAppParams {
         return mFilterPeriodEnd;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public String getFilterLastActivityEndString() {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = new Date(mFilterPeriodEnd);
-        return format.format(date); // Format to YYYYMMDDTHHMMSS local time
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        return format.format(
+                Instant.ofEpochMilli(mFilterPeriodEnd)); // Format to YYYYMMDDTHHMMSS local time
     }
 
     public void setFilterLastActivityEnd(long filterPeriodEnd) {
         this.mFilterPeriodEnd = filterPeriodEnd; // er reuse the same
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void setFilterPeriodEnd(String filterPeriodEnd) throws ParseException {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = format.parse(filterPeriodEnd);
-        this.mFilterPeriodEnd = date.getTime();
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        try {
+            this.mFilterPeriodEnd = Instant.from(format.parse(filterPeriodEnd)).toEpochMilli();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ParseException(e.getMessage(), e.getErrorIndex());
+        }
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public String getFilterPeriodEndString() {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = new Date(mFilterPeriodEnd);
-        return format.format(date); // Format to YYYYMMDDTHHMMSS local time
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        return format.format(
+                Instant.ofEpochMilli(mFilterPeriodEnd)); // Format to YYYYMMDDTHHMMSS local time
     }
 
     public void setFilterPeriodEnd(long filterPeriodEnd) {
         this.mFilterPeriodEnd = filterPeriodEnd;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void setFilterLastActivityEnd(String filterPeriodEnd) throws ParseException {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = format.parse(filterPeriodEnd);
-        this.mFilterPeriodEnd = date.getTime();
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        try {
+            this.mFilterPeriodEnd = Instant.from(format.parse(filterPeriodEnd)).toEpochMilli();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ParseException(e.getMessage(), e.getErrorIndex());
+        }
     }
 
     public int getFilterReadStatus() {
@@ -1254,22 +1275,27 @@ public class BluetoothMapAppParams {
         return this.mLastActivity;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public String getLastActivityString() {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmssZ", Locale.ROOT);
-        Date date = new Date(mLastActivity);
-        return format.format(date); // Format to YYYYMMDDTHHMMSS local time
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssZ", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        return format.format(
+                Instant.ofEpochMilli(mLastActivity)); // Format to YYYYMMDDTHHMMSS local time
     }
 
     public void setLastActivity(long last) {
         this.mLastActivity = last;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void setLastActivity(String lastActivity) throws ParseException {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmssZ", Locale.ROOT);
-        Date date = format.parse(lastActivity);
-        this.mLastActivity = date.getTime();
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssZ", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        try {
+            this.mLastActivity = Instant.from(format.parse(lastActivity)).toEpochMilli();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ParseException(e.getMessage(), e.getErrorIndex());
+        }
     }
 
     public void setPresenceStatus(String status) {
@@ -1502,21 +1528,27 @@ public class BluetoothMapAppParams {
         return mMseTime;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public String getMseTimeString() {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmssZ", Locale.ROOT);
-        Date date = new Date(getMseTime());
-        return format.format(date); // Format to YYYYMMDDTHHMMSS±hhmm UTC time ± offset
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssZ", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        return format.format(
+                Instant.ofEpochMilli(
+                        getMseTime())); // Format to YYYYMMDDTHHMMSS±hhmm UTC time ± offset
     }
 
     public void setMseTime(long mseTime) {
         this.mMseTime = mseTime;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void setMseTime(String mseTime) throws ParseException {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmssZ", Locale.ROOT);
-        Date date = format.parse(mseTime);
-        this.mMseTime = date.getTime();
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssZ", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        try {
+            this.mMseTime = Instant.from(format.parse(mseTime)).toEpochMilli();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ParseException(e.getMessage(), e.getErrorIndex());
+        }
     }
 }

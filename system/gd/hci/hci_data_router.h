@@ -69,7 +69,7 @@ private:
     WaitingPacket(AclView packet, std::chrono::steady_clock::time_point enqueued_timestamp)
         : packet(std::move(packet)), enqueued_timestamp(enqueued_timestamp) {}
     WaitingPacket(const WaitingPacket&) = default;
-    WaitingPacket& operator=(const WaitingPacket&) = default;
+    WaitingPacket& operator=(const WaitingPacket&) = delete;
     WaitingPacket(WaitingPacket&&) = default;
     WaitingPacket& operator=(WaitingPacket&&) = default;
   };

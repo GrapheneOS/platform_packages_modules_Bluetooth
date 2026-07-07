@@ -192,6 +192,7 @@ public:
         encoder_interface(nullptr),
         encoder_interval_ms(0),
         offload_enabled(false),
+        offload_v2_supported(false),
         state_(kStateOff) {}
 
   void Reset() {
@@ -235,6 +236,7 @@ public:
   BtifMediaStats stats;
   BtifMediaStats accumulated_stats;
   bool offload_enabled;
+  bool offload_v2_supported;
 
 private:
   BtifA2dpSource::RunState state_;
@@ -252,7 +254,8 @@ static BtifA2dpSource btif_a2dp_source_cb;
 static uint8_t btif_a2dp_source_dynamic_audio_buffer_size = MAX_OUTPUT_A2DP_FRAME_QUEUE_SZ;
 
 static void btif_a2dp_source_init_delayed(
-        bool offload_enabled, std::vector<btav_a2dp_codec_config_t> offloading_preference);
+        bool offload_enabled, bool offload_v2_supported,
+        std::vector<btav_a2dp_codec_config_t> offloading_preference);
 static bool btif_a2dp_source_startup(void);
 static void btif_a2dp_source_start_session_delayed(const RawAddress& peer_address,
                                                    std::promise<void> start_session_promise);
@@ -321,7 +324,7 @@ static void btif_a2dp_source_accumulate_stats(BtifMediaStats* src, BtifMediaStat
   src->Reset();
 }
 
-bool btif_a2dp_source_init(bool offload_enabled,
+bool btif_a2dp_source_init(bool offload_enabled, bool offload_v2_supported,
                            std::vector<btav_a2dp_codec_config_t> offloading_preference) {
   log::info("");
 
@@ -335,7 +338,7 @@ bool btif_a2dp_source_init(bool offload_enabled,
   }
 
   do_in_main_thread(base::BindOnce(&btif_a2dp_source_init_delayed, offload_enabled,
-                                   std::move(offloading_preference)));
+                                   offload_v2_supported, std::move(offloading_preference)));
   return true;
 }
 
@@ -416,15 +419,17 @@ public:
 static const A2dpStreamCallbacks a2dp_stream_callbacks;
 
 static void btif_a2dp_source_init_delayed(
-        bool offload_enabled, std::vector<btav_a2dp_codec_config_t> offloading_preference) {
+        bool offload_enabled, bool offload_v2_supported,
+        std::vector<btav_a2dp_codec_config_t> offloading_preference) {
   log::info("");
   btif_a2dp_source_cb.offload_enabled = offload_enabled;
+  btif_a2dp_source_cb.offload_v2_supported = offload_v2_supported;
   // When codec extensibility is enabled in the audio HAL interface,
   // the provider needs to be initialized earlier in order to ensure
   // get_a2dp_configuration and parse_a2dp_configuration can be
   // invoked before the stream is started.
   bluetooth::audio::a2dp::init(get_main_thread(), &a2dp_stream_callbacks, offload_enabled,
-                               offloading_preference);
+                               offload_v2_supported, offloading_preference);
 }
 
 static bool btif_a2dp_source_startup() {
@@ -441,9 +446,9 @@ static bool btif_a2dp_source_startup() {
 
   // offloading_preference was already set at stack initialization, pass
   // an empty vector to the A2DP HAL interface.
-  if (!bluetooth::audio::a2dp::init(get_main_thread(), &a2dp_stream_callbacks,
-                                    btif_a2dp_source_cb.offload_enabled,
-                                    std::vector<btav_a2dp_codec_config_t>())) {
+  if (!bluetooth::audio::a2dp::init(
+              get_main_thread(), &a2dp_stream_callbacks, btif_a2dp_source_cb.offload_enabled,
+              btif_a2dp_source_cb.offload_v2_supported, std::vector<btav_a2dp_codec_config_t>())) {
     log::warn("Failed to setup the bluetooth audio HAL");
   }
 

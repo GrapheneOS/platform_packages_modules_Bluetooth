@@ -22,10 +22,11 @@ import android.util.Log;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -191,11 +192,11 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
         return newPart;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public String getDateString() {
-        SimpleDateFormat format = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US);
-        Date dateObj = new Date(mDate);
-        return format.format(dateObj); // Format according to RFC 2822 page 14
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US)
+                        .withZone(ZoneId.systemDefault());
+        return format.format(Instant.ofEpochMilli(mDate)); // Format according to RFC 2822 page 14
     }
 
     public long getDate() {

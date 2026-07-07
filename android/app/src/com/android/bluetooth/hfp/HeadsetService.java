@@ -1016,6 +1016,16 @@ public class HeadsetService extends ConnectableProfile {
         return true;
     }
 
+    public void silenceRinger() {
+        synchronized (mStateMachines) {
+            for (HeadsetStateMachine stateMachine : mStateMachines.values()) {
+                if (stateMachine.hasIncomingCall()) {
+                    stateMachine.silenceRinger();
+                }
+            }
+        }
+    }
+
     boolean isAudioOn() {
         return getNonIdleAudioDevices().size() > 0;
     }

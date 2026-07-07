@@ -234,6 +234,14 @@ public:
   virtual BtStatus EnableSwb(bthf_swb_codec_t swbCodec, bool enable, RawAddress bd_addr) = 0;
 
   /**
+   * Silence the ringing of an incoming call for the specified device.
+   *
+   * @param bd_addr remote device address
+   * @return success status
+   */
+  virtual BtStatus SilenceRinger(const RawAddress bd_addr) = 0;
+
+  /**
    * Closes the interface.
    */
   virtual void Cleanup() = 0;

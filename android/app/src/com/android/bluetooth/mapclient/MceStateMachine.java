@@ -701,7 +701,7 @@ class MceStateMachine extends StateMachine {
                                     (String) message.obj,
                                     0,
                                     new MessagesFilter.Builder()
-                                            .setPeriod(calendar.getTime(), null)
+                                            .setPeriod(calendar.toInstant(), null)
                                             .setExcludedMessageTypes(excludedMessageTypes)
                                             .build(),
                                     0,
@@ -869,7 +869,6 @@ class MceStateMachine extends StateMachine {
          *
          * @param request - A request object that has been resolved and returned with a message list
          */
-        @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
         private void processMessageListing(RequestGetMessagesListing request) {
             Log.i(
                     TAG,
@@ -896,7 +895,7 @@ class MceStateMachine extends StateMachine {
                         msg.getHandle(),
                         new MessageMetadata(
                                 msg.getHandle(),
-                                msg.getDateTime().getTime(),
+                                msg.getDateTime().toEpochMilli(),
                                 msg.isRead(),
                                 MESSAGE_SEEN));
                 getMessage(msg.getHandle());

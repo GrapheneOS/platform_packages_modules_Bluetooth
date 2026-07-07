@@ -730,6 +730,15 @@ public class BluetoothInCallService extends InCallService {
     }
 
     @Override
+    public void onSilenceRinger() {
+        super.onSilenceRinger();
+        Log.i(TAG, "onSilenceRinger called");
+        if (Flags.silenceRingerDuringIncomingCall()) {
+            getHeadsetService().ifPresent(HeadsetService::silenceRinger);
+        }
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
         synchronized (LOCK) {

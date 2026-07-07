@@ -612,6 +612,20 @@ static jboolean copsResponseNative(JNIEnv* env, jobject /* object */, jstring op
   return status ? JNI_TRUE : JNI_FALSE;
 }
 
+static jboolean silenceRingerNative(JNIEnv* env, jobject /* object */, jbyteArray address) {
+  std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
+  if (!sBluetoothHfpInterface) {
+    log::warn("sBluetoothHfpInterface is null");
+    return JNI_FALSE;
+  }
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+  BtStatus status = sBluetoothHfpInterface->SilenceRinger(bd_addr);
+  if (!status) {
+    log::error("Failed to silence ringer, status: {}", status);
+  }
+  return status ? JNI_TRUE : JNI_FALSE;
+}
+
 static jboolean cindResponseNative(JNIEnv* env, jobject /* object */, jint service, jint num_active,
                                    jint num_held, jint call_state, jint signal, jint roam,
                                    jint battery_charge, jbyteArray address) {
@@ -810,6 +824,7 @@ int register_com_android_bluetooth_hfp(JNIEnv* env) {
           {"cleanupNative", "()V", (void*)cleanupNative},
           {"connectHfpNative", "([B)Z", (void*)connectHfpNative},
           {"disconnectHfpNative", "([B)Z", (void*)disconnectHfpNative},
+          {"silenceRingerNative", "([B)Z", (void*)silenceRingerNative},
           {"connectAudioNative", "([B)Z", (void*)connectAudioNative},
           {"disconnectAudioNative", "([B)Z", (void*)disconnectAudioNative},
           {"isNoiseReductionSupportedNative", "([B)Z", (void*)isNoiseReductionSupportedNative},

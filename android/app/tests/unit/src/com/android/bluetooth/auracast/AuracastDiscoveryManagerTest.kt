@@ -41,6 +41,7 @@ import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
@@ -72,53 +73,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     private lateinit var looper: TestLooper
     private lateinit var manager: AuracastDiscoveryManager
     private lateinit var testScope: TestScope
-    private val blocklist =
-        object : MutableMap<String, Long> {
-            override val size: Int
-                get() = storage.getAuracastBlocklistedBroadcastNames().size
-
-            override fun containsKey(key: String): Boolean =
-                storage.getAuracastBlocklistedBroadcastNames().containsKey(key)
-
-            override fun containsValue(value: Long): Boolean =
-                storage.getAuracastBlocklistedBroadcastNames().containsValue(value)
-
-            override fun get(key: String): Long? =
-                storage.getAuracastBlocklistedBroadcastNames()[key]
-
-            override fun isEmpty(): Boolean =
-                storage.getAuracastBlocklistedBroadcastNames().isEmpty()
-
-            override val entries: MutableSet<MutableMap.MutableEntry<String, Long>>
-                get() = throw UnsupportedOperationException()
-
-            override val keys: MutableSet<String>
-                get() = storage.getAuracastBlocklistedBroadcastNames().keys.toMutableSet()
-
-            override val values: MutableCollection<Long>
-                get() = storage.getAuracastBlocklistedBroadcastNames().values.toMutableList()
-
-            override fun clear() {
-                val keys = storage.getAuracastBlocklistedBroadcastNames().keys.toList()
-                storage.updateAuracastBlocklistedBroadcastNames(emptyMap(), keys)
-            }
-
-            override fun put(key: String, value: Long): Long? {
-                val prev = get(key)
-                storage.addAuracastBlocklistedBroadcastName(key, value)
-                return prev
-            }
-
-            override fun putAll(from: Map<out String, Long>) {
-                storage.updateAuracastBlocklistedBroadcastNames(from.toMap(), emptyList())
-            }
-
-            override fun remove(key: String): Long? {
-                val prev = get(key)
-                storage.removeAuracastBlocklistedBroadcastName(key)
-                return prev
-            }
-        }
 
     @Before
     fun setUp() {
@@ -134,7 +88,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         doReturn(mockContext).whenever(mockContext).applicationContext
 
         testScope = TestScope(UnconfinedTestDispatcher())
-        blocklist.clear()
 
         // Mock BluetoothManager and BluetoothAdapter defaulting to having an LE Audio device paired
         val mockBtManager = mock<BluetoothManager>()
@@ -472,7 +425,8 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         actionReceiver.onReceive(mockContext, dismissIntent)
 
-        assertThat(blocklist.containsKey("TestStream")).isTrue()
+        val blocklist = storage.getAuracastBlocklistedBroadcastNames()
+        assertThat(blocklist).containsKey("TestStream")
         assertThat(blocklist["TestStream"]!!).isGreaterThan(System.currentTimeMillis())
     }
 
@@ -493,15 +447,21 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         actionReceiver.onReceive(mockContext, dismissIntent)
 
-        assertThat(blocklist.containsKey("Stream1")).isTrue()
-        assertThat(blocklist.containsKey("Stream2")).isTrue()
+        val blocklist = storage.getAuracastBlocklistedBroadcastNames()
+        assertThat(blocklist).containsKey("Stream1")
+        assertThat(blocklist).containsKey("Stream2")
         assertThat(blocklist["Stream1"]!!).isGreaterThan(System.currentTimeMillis())
         assertThat(blocklist["Stream2"]!!).isGreaterThan(System.currentTimeMillis())
     }
 
     @Test
     fun notifySourceUpdate_suppressesBlocklistedStream() {
-        blocklist["TestStream"] = System.currentTimeMillis() + 86400000L
+        runBlocking {
+            storage.addAuracastBlocklistedBroadcastName(
+                "TestStream",
+                System.currentTimeMillis() + 86400000L,
+            )
+        }
 
         manager.start()
 
@@ -532,7 +492,12 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
     @Test
     fun notifySourceUpdate_expiredBlocklistStream_showsNotification() {
-        blocklist["TestStream"] = System.currentTimeMillis() - 1000L
+        runBlocking {
+            storage.addAuracastBlocklistedBroadcastName(
+                "TestStream",
+                System.currentTimeMillis() - 1000L,
+            )
+        }
 
         manager.start()
 
@@ -569,7 +534,12 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
     @Test
     fun notifySourceUpdate_activeBlocklistStream_suppressesNotification() {
-        blocklist["TestStream"] = System.currentTimeMillis() + 86400000L
+        runBlocking {
+            storage.addAuracastBlocklistedBroadcastName(
+                "TestStream",
+                System.currentTimeMillis() + 86400000L,
+            )
+        }
 
         manager.start()
 
@@ -848,8 +818,9 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
             actionReceiver.onReceive(mockContext, dismissIntent)
         }
 
-        assertThat(blocklist.keys).doesNotContain("Stream1")
-        assertThat(blocklist.keys).contains("Stream21")
+        val blocklist = storage.getAuracastBlocklistedBroadcastNames()
+        assertThat(blocklist).doesNotContainKey("Stream1")
+        assertThat(blocklist).containsKey("Stream21")
     }
 
     @Test

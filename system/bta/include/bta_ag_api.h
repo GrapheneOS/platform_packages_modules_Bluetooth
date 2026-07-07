@@ -650,6 +650,8 @@ void BTA_AgSetActiveDevice(const RawAddress& active_device_addr);
 
 void BTA_AgSetIsScoManagedByAudio(bool value);
 
+void BTA_AgSilenceRinger(uint16_t handle);
+
 namespace std {
 template <>
 struct formatter<tBTA_AG_RES> : enum_formatter<tBTA_AG_RES> {};

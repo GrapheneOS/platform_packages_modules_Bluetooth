@@ -37,11 +37,6 @@
         <!-- The major version of the protobuf package must match the version
              currently mirrored in the AOSP tree. -->
         <option name="dep-module" value="protobuf~=6.33" />
-        <option name="dep-module" value="numpy" />
-
-        <!-- Re-enable when A2DP audio streaming tests are active, disabling to speed up atest runtime
-        (installation takes roughly 30s each time, never cached) -->
-        <!-- <option name="dep-module" value="scipy" /> -->
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">

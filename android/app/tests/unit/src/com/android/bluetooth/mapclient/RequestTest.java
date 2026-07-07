@@ -37,9 +37,9 @@ import org.junit.runner.RunWith;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.text.ParseException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
@@ -65,9 +65,7 @@ public class RequestTest {
     private static final ArrayList<String> TEST_FOLDER_LIST =
             new ArrayList<String>(Arrays.asList("folder1"));
     private static final ArrayList<Message> TEST_MESSAGE_LIST = new ArrayList<Message>();
-
-    @SuppressWarnings("JavaUtilDate")
-    private static final Date TEST_TIME = new Date();
+    private static final Instant TEST_TIME = Instant.ofEpochMilli(1600000000000L);
 
     private static final byte TEST_STATUS_INDICATOR = Request.STATUS_INDICATOR_READ;
     private static final byte TEST_STATUS_VALUE = Request.STATUS_YES;
@@ -83,7 +81,6 @@ public class RequestTest {
     }
 
     @Test
-    @SuppressWarnings("JavaUtilDate")
     public void testRequestGetMessagesListing() throws IOException {
         RequestGetMessagesListing newRequest =
                 new RequestGetMessagesListing(
@@ -182,7 +179,6 @@ public class RequestTest {
         }
 
         @Override
-        @SuppressWarnings("JavaUtilDate")
         public int onGet(final Operation op) {
             OutputStream outputStream;
             HeaderSet replyHeaders = new HeaderSet();
@@ -212,7 +208,7 @@ public class RequestTest {
 
                     case TYPE_GET_MESSAGE_LISTING -> {
                         outAppParams.setNewMessage(1);
-                        outAppParams.setMseTime(TEST_TIME.getTime());
+                        outAppParams.setMseTime(TEST_TIME.toEpochMilli());
                         replyHeaders.setHeader(
                                 HeaderSet.APPLICATION_PARAMETER, outAppParams.encodeParams());
                         op.sendHeaders(replyHeaders);

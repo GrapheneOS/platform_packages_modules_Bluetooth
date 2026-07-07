@@ -452,7 +452,7 @@ TEST_F(StackBtmBleTest, btm_ble_appearance_to_cod_hearing_aid_flagged) {
 }
 
 TEST_F(StackBtmBleTest, BtmBleReadRemoteAppearance_Success) {
-  set_com_android_bluetooth_flags_report_le_appearance_value_to_apps(true);
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
 
   // Allocate a device in BTM SEC database
   BtmDevice* p_dev = btm_sec_allocate_dev_rec(kTestAddress);

@@ -2200,7 +2200,7 @@ TEST_F(BtifRcHandlerTest, handle_get_folder_items_response_error_status_test) {
   auto res = future.get();
   // Expect the callback with the error status and zero count
   ASSERT_EQ(res.raw_address, kDeviceAddress);
-  ASSERT_EQ(res.status, (btrc_status_t)AVRC_STS_INTERNAL_ERR);
+  ASSERT_EQ(res.status, BTRC_STS_INTERNAL_ERR);
   ASSERT_EQ(res.count, 0u);
 }
 
@@ -2222,7 +2222,7 @@ TEST_F(BtifRcHandlerTest, handle_get_folder_items_response_success_zero_items_te
   ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));
   auto res = future.get();
   // Expect the callback with success status and zero count
-  ASSERT_EQ(res.status, AVRC_STS_NO_ERROR);
+  ASSERT_EQ(res.status, BTRC_STS_NO_ERROR);
   ASSERT_EQ(res.count, 0u);
 }
 

@@ -183,18 +183,21 @@ void l2c_rcv_acl_data(BT_HDR* p_msg) {
   }
 
   if (p_lcb->transport == BT_TRANSPORT_LE) {
+    uint16_t local_cid = p_ccb->local_cid;
     l2c_lcc_proc_pdu(p_ccb, p_msg);
 
-    /* The remote device has one less credit left */
-    --p_ccb->remote_credit_count;
+    if (l2cu_find_ccb_by_cid(p_lcb, local_cid) == p_ccb) {
+      /* The remote device has one less credit left */
+      --p_ccb->remote_credit_count;
 
-    /* If the credits left on the remote device are getting low, send some */
-    if (p_ccb->remote_credit_count <= ::L2CA_LeCreditThreshold()) {
-      uint16_t credits = L2CA_LeCreditDefault() - p_ccb->remote_credit_count;
-      p_ccb->remote_credit_count = L2CA_LeCreditDefault();
+      /* If the credits left on the remote device are getting low, send some */
+      if (p_ccb->remote_credit_count <= ::L2CA_LeCreditThreshold()) {
+        uint16_t credits = L2CA_LeCreditDefault() - p_ccb->remote_credit_count;
+        p_ccb->remote_credit_count = L2CA_LeCreditDefault();
 
-      /* Return back credits */
-      l2c_csm_execute(p_ccb, L2CEVT_L2CA_SEND_FLOW_CONTROL_CREDIT, &credits);
+        /* Return back credits */
+        l2c_csm_execute(p_ccb, L2CEVT_L2CA_SEND_FLOW_CONTROL_CREDIT, &credits);
+      }
     }
   } else {
     /* Basic mode packets go straight to the state machine */

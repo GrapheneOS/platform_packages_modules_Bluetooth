@@ -1797,4 +1797,15 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
         verify(mSystemInterface, never()).deactivateVoiceRecognition(device);
         verify(mNativeInterface, never()).atResponseCode(any(), anyInt(), anyInt());
     }
+
+    @Test
+    public void testSilenceRinger() {
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+        doReturn(true).when(mStateMachines.get(device)).hasIncomingCall();
+
+        mHeadsetService.silenceRinger();
+
+        verify(mStateMachines.get(device)).silenceRinger();
+    }
 }

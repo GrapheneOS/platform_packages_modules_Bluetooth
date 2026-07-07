@@ -183,7 +183,7 @@ tBTA_GATTC_CLCB* bta_gattc_find_alloc_clcb(AppId app_id, const RawAddress& remot
 void bta_gattc_server_disconnected(tBTA_GATTC_SERV* p_srcb) {
   if (p_srcb && p_srcb->connected) {
     p_srcb->connected = false;
-    p_srcb->state = BTA_GATTC_SERV_IDLE;
+    p_srcb->discovery_in_progress = false;
     p_srcb->mtu = 0;
 
     // clear reallocating
@@ -218,7 +218,7 @@ void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb) {
   /* if the srcb is no longer needed, reset the state */
   if (p_srcb->num_clcb == 0) {
     p_srcb->connected = false;
-    p_srcb->state = BTA_GATTC_SERV_IDLE;
+    p_srcb->discovery_in_progress = false;
     p_srcb->mtu = 0;
     p_srcb->in_use = false;
 
@@ -817,13 +817,12 @@ void bta_gatt_client_dump(int fd) {
            << "  mtu: " << p_known_server->mtu
            << "  blocked_conn_id: " << loghex(p_known_server->blocked_conn_id)
            << "  num_clcb: " << +p_known_server->num_clcb
-           << "  state: " << bta_server_state_text(p_known_server->state)
+           << "  discovery_in_progress: " << p_known_server->discovery_in_progress
            << "  connected: " << p_known_server->connected
            << "  srvc_disc_count: " << static_cast<int>(p_known_server->srvc_disc_count)
            << "  disc_blocked_waiting_on_version: "
            << p_known_server->disc_blocked_waiting_on_version
            << "  srvc_hdl_chg: " << +p_known_server->srvc_hdl_chg
-           << "  srvc_hdl_db_hash: " << p_known_server->srvc_hdl_db_hash
            << "  update_count: " << +p_known_server->update_count;
 
     stream << "\n";

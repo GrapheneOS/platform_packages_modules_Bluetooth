@@ -17,6 +17,7 @@
 package com.android.bluetooth.hfpclient;
 
 import android.bluetooth.BluetoothDevice;
+import android.os.Bundle;
 import android.telecom.Conference;
 import android.telecom.Connection;
 import android.telecom.DisconnectCause;
@@ -33,6 +34,7 @@ class BluetoothConference extends Conference {
     private static final String TAG = BluetoothConference.class.getSimpleName();
 
     private final BluetoothDevice mDevice;
+    private final Bundle mAudioState = new Bundle();
     private boolean mAssociated = false;
     private boolean mClosed = false;
     private boolean mLocalDisconnect = false;
@@ -49,6 +51,8 @@ class BluetoothConference extends Conference {
         mConferenceCall = conferenceCall;
         Call.State state =
                 mConferenceCall != null ? mConferenceCall.getState() : Call.State.TERMINATED;
+        Call.AudioRoute route =
+                mConferenceCall != null ? mConferenceCall.getAudioRoute() : Call.AudioRoute.NONE;
         switch (state) {
             case Call.State.ACTIVE -> setActive();
             case Call.State.HELD -> setOnHold();
@@ -63,11 +67,32 @@ class BluetoothConference extends Conference {
             default -> error("onConferenceUpdated(): Unexpected state, state=" + state);
         }
 
-        boolean manage = mConferenceCall.supportsFeature(Call.Feature.MANAGE_CONFERENCE);
-        setConnectionCapabilities(
-                Connection.CAPABILITY_SUPPORT_HOLD
-                        | Connection.CAPABILITY_HOLD
-                        | (manage ? Connection.CAPABILITY_MANAGE_CONFERENCE : 0));
+        updateConnectionCapabilities();
+
+        setAudioState(route);
+    }
+
+    private synchronized void updateConnectionCapabilities() {
+        int capabilities = 0;
+        if (mConferenceCall == null) {
+            setConnectionCapabilities(capabilities);
+            return;
+        }
+
+        if (mConferenceCall.supportsFeature(Call.Feature.MANAGE_CONFERENCE)) {
+            capabilities |= Connection.CAPABILITY_MANAGE_CONFERENCE;
+        }
+        if (mConferenceCall.supportsFeature(Call.Feature.MUTE)) {
+            capabilities |= Connection.CAPABILITY_MUTE;
+        }
+        if (mConferenceCall.supportsFeature(Call.Feature.SUPPORTS_HOLD)) {
+            capabilities |= Connection.CAPABILITY_SUPPORT_HOLD;
+        }
+        if (mConferenceCall.supportsFeature(Call.Feature.HOLD)) {
+            capabilities |= Connection.CAPABILITY_HOLD;
+        }
+
+        setConnectionCapabilities(capabilities);
     }
 
     public BluetoothDevice getDevice() {
@@ -88,6 +113,16 @@ class BluetoothConference extends Conference {
 
     synchronized boolean isAssociated() {
         return mAssociated;
+    }
+
+    synchronized void setAudioState(Call.AudioRoute route) {
+        int audioState =
+                (route == Call.AudioRoute.LOCAL)
+                        ? BluetoothConnection.AUDIO_STATE_LOCAL
+                        : BluetoothConnection.AUDIO_STATE_REMOTE;
+        debug("setAudioState(audioState=" + audioState + ")");
+        mAudioState.putInt(BluetoothConnection.KEY_AUDIO_STATE, audioState);
+        setExtras(mAudioState);
     }
 
     @Override

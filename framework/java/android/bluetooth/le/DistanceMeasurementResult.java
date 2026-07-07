@@ -16,7 +16,6 @@
 
 package android.bluetooth.le;
 
-import android.annotation.FlaggedApi;
 import android.annotation.FloatRange;
 import android.annotation.Hide;
 import android.annotation.IntDef;
@@ -26,8 +25,6 @@ import android.annotation.RequiresNoPermission;
 import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
-
-import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -84,14 +81,12 @@ public final class DistanceMeasurementResult implements Parcelable {
 
     /** Value for invalid TX Power */
     @Hide
-    @FlaggedApi(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
     @SystemApi
     // sync with system/gd/hci/DistanceMeasurementManager
     public static final int INVALID_TX_POWER_DBM = 127;
 
     /** Value for invalid RSSI */
     @Hide
-    @FlaggedApi(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
     @SystemApi
     // sync with system/gd/hci/DistanceMeasurementManager
     public static final int INVALID_RSSI_DBM = 127;
@@ -307,7 +302,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      * @return remote TX power in dBm
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
     @SystemApi
     @RequiresNoPermission
     public int getRemoteTxPowerDbm() {
@@ -320,7 +314,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      * @return RSSI in dBm
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
     @SystemApi
     @RequiresNoPermission
     public int getRssiDbm() {
@@ -345,10 +338,8 @@ public final class DistanceMeasurementResult implements Parcelable {
         out.writeInt(mDetectedAttackLevel);
         out.writeDouble(mVelocityMetersPerSecond);
         out.writeLong(mMeasurementTimestampNanos);
-        if (Flags.includePowerAndRssiInDistanceMeasurementResult()) {
-            out.writeInt(mRemoteTxPowerDbm);
-            out.writeInt(mRssiDbm);
-        }
+        out.writeInt(mRemoteTxPowerDbm);
+        out.writeInt(mRssiDbm);
     }
 
     @Override
@@ -385,10 +376,7 @@ public final class DistanceMeasurementResult implements Parcelable {
                                     .setVelocityMetersPerSecond(in.readDouble())
                                     .setMeasurementTimestampNanos(in.readLong());
 
-                    if (Flags.includePowerAndRssiInDistanceMeasurementResult()) {
-                        builder =
-                                builder.setRemoteTxPowerDbm(in.readInt()).setRssiDbm(in.readInt());
-                    }
+                    builder = builder.setRemoteTxPowerDbm(in.readInt()).setRssiDbm(in.readInt());
                     return builder.build();
                 }
 
@@ -414,10 +402,8 @@ public final class DistanceMeasurementResult implements Parcelable {
         private double mVelocityMetersPerSecond = Double.NaN;
         private long mMeasurementTimestampNanos = -1L;
 
-        private int mRemoteTxPowerDbm =
-                Flags.includePowerAndRssiInDistanceMeasurementResult() ? INVALID_TX_POWER_DBM : 127;
-        private int mRssiDbm =
-                Flags.includePowerAndRssiInDistanceMeasurementResult() ? INVALID_RSSI_DBM : 127;
+        private int mRemoteTxPowerDbm = INVALID_TX_POWER_DBM;
+        private int mRssiDbm = INVALID_RSSI_DBM;
 
         /**
          * Constructor of the Builder.
@@ -613,7 +599,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          * @param remoteTxPowerDbm remote TX power
          */
         @Hide
-        @FlaggedApi(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setRemoteTxPowerDbm(
@@ -628,7 +613,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          * @param rssiDbm RSSI in dBm
          */
         @Hide
-        @FlaggedApi(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setRssiDbm(@IntRange(from = -127, to = 127) int rssiDbm) {

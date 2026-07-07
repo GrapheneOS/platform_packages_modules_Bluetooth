@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.le_audio
 
+import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -23,16 +24,18 @@ import android.media.AudioManager
 import android.media.BluetoothProfileConnectionInfo
 import android.media.HwAudioSource
 import android.os.Handler
+import android.os.SystemProperties
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
+import com.android.bluetooth.TestUtils.mockSystemPropertyGet
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.tests.bluetooth.BluetoothTestRunner
-import com.android.tests.bluetooth.MockitoRule
+import com.android.tests.bluetooth.staticMockitoRule
 import org.junit.After
 import org.junit.Assert
 import org.junit.Before
@@ -54,7 +57,7 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class AudioProxyTest {
-    @get:Rule val mockitoRule = MockitoRule()
+    @get:Rule val mockitoRule = staticMockitoRule<SystemProperties>()
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var context: Context
@@ -65,6 +68,7 @@ class AudioProxyTest {
     @Mock private lateinit var mockRecordingDeviceInfo: AudioDeviceInfo
     @Mock private lateinit var mockHwAudioSource: HwAudioSource
     @Mock private lateinit var mockBuiltInMicDeviceInfo: AudioDeviceInfo
+    @Mock private lateinit var mockCentralDeviceInfo: AudioDeviceInfo
 
     @Captor private lateinit var deviceCallbackCaptor: ArgumentCaptor<AudioDeviceCallback>
 
@@ -80,10 +84,13 @@ class AudioProxyTest {
         adapterService: AdapterService,
         policyManager: PeripheralPolicyManager,
     ) : AudioProxy(context, handler, adapterService, policyManager) {
+        var createHwAudioSourceCalled = false
+
         override fun createHwAudioSource(
             deviceInfo: AudioDeviceInfo,
             isPlayback: Boolean,
         ): HwAudioSource {
+            createHwAudioSourceCalled = true
             return mockHwAudioSource
         }
     }
@@ -94,6 +101,10 @@ class AudioProxyTest {
         testLooper = TestLooper()
         audioProxy =
             AudioProxyTestable(context, Handler(testLooper.looper), adapterService, policyManager)
+        mockSystemPropertyGet(
+            "bluetooth.profile.leaudio_peripheral.dedicated_audio_device.enabled",
+            false,
+        )
         audioProxy.init()
 
         // Capture the callback to simulate device additions
@@ -117,7 +128,15 @@ class AudioProxyTest {
         doReturn(arrayOf(mockBuiltInMicDeviceInfo))
             .whenever(audioManager)
             .getDevices(AudioManager.GET_DEVICES_INPUTS)
+        doReturn(arrayOf(mockPlaybackDeviceInfo, mockRecordingDeviceInfo, mockCentralDeviceInfo))
+            .whenever(audioManager)
+            .getDevices(AudioManager.GET_DEVICES_ALL)
         doReturn(AudioDeviceInfo.TYPE_BUILTIN_MIC).whenever(mockBuiltInMicDeviceInfo).type
+
+        doReturn(AudioDeviceInfo.TYPE_BLE_CENTRAL).whenever(mockCentralDeviceInfo).type
+        doReturn(device.address).whenever(mockCentralDeviceInfo).address
+        doReturn(true).whenever(mockCentralDeviceInfo).isSource
+        doReturn(false).whenever(mockCentralDeviceInfo).isSink
     }
 
     @After
@@ -246,5 +265,74 @@ class AudioProxyTest {
 
         // Verification: The device is not deactivated
         verify(audioManager, never()).handleBluetoothActiveDeviceChanged(any(), any(), any())
+    }
+
+    @Test
+    fun updateActiveAudioDevice_withPropertyEnabled_usesDedicatedDeviceType() {
+        org.junit.Assume.assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC())
+        mockSystemPropertyGet(
+            "bluetooth.profile.leaudio_peripheral.dedicated_audio_device.enabled",
+            true,
+        )
+        audioProxy.updateActiveAudioDevice(device, null, StreamDirection.SOURCE)
+
+        verify(audioManager)
+            .handleBluetoothActiveDeviceChanged(
+                eq(device),
+                eq(null),
+                connectionInfoCaptor.capture(),
+            )
+
+        val info = connectionInfoCaptor.value
+        Assert.assertEquals(BluetoothProfile.LE_AUDIO_PERIPHERAL, info.profile)
+        Assert.assertEquals(true, info.isLeOutput)
+    }
+
+    @Test
+    fun updateActiveAudioDevice_withPropertyDisabled_usesRegularLeAudio() {
+        mockSystemPropertyGet(
+            "bluetooth.profile.leaudio_peripheral.dedicated_audio_device.enabled",
+            false,
+        )
+        audioProxy.updateActiveAudioDevice(device, null, StreamDirection.SOURCE)
+
+        verify(audioManager)
+            .handleBluetoothActiveDeviceChanged(
+                eq(device),
+                eq(null),
+                connectionInfoCaptor.capture(),
+            )
+
+        val info = connectionInfoCaptor.value
+        Assert.assertNotEquals(BluetoothProfile.LE_AUDIO_PERIPHERAL, info.profile)
+        Assert.assertEquals(true, info.isLeOutput)
+    }
+
+    @Test
+    fun testOnDeviceAdded_withDedicatedDeviceTypeProperty_acceptsCentralDeviceType() {
+        org.junit.Assume.assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC())
+        mockSystemPropertyGet(
+            "bluetooth.profile.leaudio_peripheral.dedicated_audio_device.enabled",
+            true,
+        )
+        doReturn(device).whenever(policyManager).activeSinkDevice
+        deviceCallbackCaptor.value.onAudioDevicesAdded(arrayOf(mockCentralDeviceInfo))
+        testLooper.dispatchAll()
+
+        Assert.assertTrue(audioProxy.createHwAudioSourceCalled)
+    }
+
+    @Test
+    fun testOnDeviceAdded_withDedicatedDeviceTypeProperty_ignoresLegacyCentralDeviceType() {
+        org.junit.Assume.assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC())
+        mockSystemPropertyGet(
+            "bluetooth.profile.leaudio_peripheral.dedicated_audio_device.enabled",
+            true,
+        )
+        doReturn(device).whenever(policyManager).activeSinkDevice
+        deviceCallbackCaptor.value.onAudioDevicesAdded(arrayOf(mockPlaybackDeviceInfo))
+        testLooper.dispatchAll()
+
+        Assert.assertFalse(audioProxy.createHwAudioSourceCalled)
     }
 }

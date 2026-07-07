@@ -163,10 +163,8 @@ class DistanceMeasurementTracker {
                         .setDetectedAttackLevel(result.getDetectedAttackLevel())
                         .setVelocityMetersPerSecond(result.getVelocityMetersPerSecond());
 
-        if (Flags.includePowerAndRssiInDistanceMeasurementResult()) {
-            builder.setRemoteTxPowerDbm(result.getRemoteTxPowerDbm());
-            builder.setRssiDbm(result.getRssiDbm());
-        }
+        builder.setRemoteTxPowerDbm(result.getRemoteTxPowerDbm());
+        builder.setRssiDbm(result.getRssiDbm());
         if (!Double.isNaN(result.getAzimuthAngle())) {
             builder.setAzimuthAngle(result.getAzimuthAngle());
             builder.setErrorAzimuthAngle(result.getErrorAzimuthAngle());

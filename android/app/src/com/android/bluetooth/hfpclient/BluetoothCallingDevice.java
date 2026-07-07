@@ -55,8 +55,6 @@ import java.util.UUID;
 class BluetoothCallingDevice {
     private static final String TAG = BluetoothCallingDevice.class.getSimpleName();
 
-    private static final String KEY_SCO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
-
     private final BluetoothDevice mDevice;
     private final PhoneAccount mPhoneAccount;
     private final PhoneAccountHandle mPhoneAccountHandle;
@@ -65,7 +63,6 @@ class BluetoothCallingDevice {
 
     private final TelecomManager mTelecomManager;
     private final HfpClientConnectionService mConnServ;
-    private final Bundle mScoState;
     private final HeadsetClientServiceInterface mServiceInterface;
 
     BluetoothCallingDevice(
@@ -83,11 +80,6 @@ class BluetoothCallingDevice {
         mTelecomManager.registerPhoneAccount(mPhoneAccount);
         mTelecomManager.enablePhoneAccount(mPhoneAccountHandle, true);
         mTelecomManager.setUserSelectedOutgoingPhoneAccount(mPhoneAccountHandle);
-
-        mScoState = new Bundle();
-        int audioState = mServiceInterface.getAudioState(device);
-        mScoState.putInt(KEY_SCO_STATE, audioState);
-        debug("SCO state = " + audioState);
 
         List<DirectCall> calls = mServiceInterface.getCurrentCalls(mDevice);
         List<ConferenceCall> conferences = mServiceInterface.getCurrentConferenceCalls(mDevice);
@@ -123,11 +115,6 @@ class BluetoothCallingDevice {
     /** Get the device associated with this device registry */
     public BluetoothDevice getDevice() {
         return mDevice;
-    }
-
-    /** Get the current audio state for this device */
-    public int getAudioState() {
-        return mScoState.getInt(KEY_SCO_STATE);
     }
 
     /** Get the current list of calls associated with this device */
@@ -207,19 +194,6 @@ class BluetoothCallingDevice {
                 updateConferenceMembers(mConference);
             }
             updateAllConferenceables();
-        }
-    }
-
-    /** Notify this device registry of a change in audio state */
-    synchronized void onAudioStateChange(int newState, int oldState) {
-        debug("Call audio state changed " + oldState + " -> " + newState);
-        mScoState.putInt(KEY_SCO_STATE, newState);
-
-        for (BluetoothConnection connection : mConnections.values()) {
-            connection.setExtras(mScoState);
-        }
-        if (mConference != null) {
-            mConference.setExtras(mScoState);
         }
     }
 
@@ -317,7 +291,6 @@ class BluetoothCallingDevice {
     private synchronized BluetoothConnection createConnection(DirectCall call) {
         info("createConnection(call=" + call + ")");
         BluetoothConnection connection = new BluetoothConnection(mDevice, call, mConnServ);
-        connection.setExtras(mScoState);
         return connection;
     }
 
@@ -403,7 +376,6 @@ class BluetoothCallingDevice {
         if (mConference == null) {
             info("handleConferenceCall(conference=" + conferenceCall + "): Conference started");
             mConference = new BluetoothConference(mDevice, mPhoneAccountHandle, conferenceCall);
-            mConference.setExtras(mScoState);
         } else {
             // Otherwise, just update our conference state
             debug("handleConferenceCall(conference=" + conferenceCall + "): Conference updated");

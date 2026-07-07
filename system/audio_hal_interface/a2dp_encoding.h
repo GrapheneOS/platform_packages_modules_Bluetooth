@@ -98,7 +98,7 @@ bool is_hal_offloading();
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
-          StreamCallbacks const* stream_callbacks, bool offload_enabled,
+          StreamCallbacks const* stream_callbacks, bool offload_enabled, bool offload_v2_supported,
           const std::vector<btav_a2dp_codec_config_t>& offloading_preference);
 
 // Initialize BluetoothAudio HAL for decoding session

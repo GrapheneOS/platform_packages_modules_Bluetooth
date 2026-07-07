@@ -1330,7 +1330,7 @@ void btsock_rfc_signaled(int fd, int flags, uint32_t id) {
   if (need_close || (flags & SOCK_THREAD_FD_EXCEPTION)) {
     // Clean up if there's no data pending.
     int size = 0;
-    if (need_close || ioctl(slot->fd, FIONREAD, &size) != 0 || !size) {
+    if (need_close || slot->f.server || ioctl(slot->fd, FIONREAD, &size) != 0 || !size) {
       if (slot->f.doing_sdp_request) {
         BTA_JvCancelDiscovery(slot->id);
       }

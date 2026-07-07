@@ -589,24 +589,6 @@ struct btm_sec_l2cap_access_req {
 };
 extern struct btm_sec_l2cap_access_req btm_sec_l2cap_access_req;
 
-// Name: btm_sec_l2cap_access_req_by_requirement
-// Params: const RawAddress& bd_addr, uint16_t security_required, bool
-// outgoing, tBTM_SEC_CALLBACK* p_callback, void* p_ref_data Return:
-// tBTM_STATUS
-struct btm_sec_l2cap_access_req_by_requirement {
-  static tBTM_STATUS return_value;
-  std::function<tBTM_STATUS(const RawAddress& bd_addr, uint16_t security_required, bool outgoing,
-                            tBTM_SEC_CALLBACK* p_callback, void* p_ref_data)>
-          body{[](const RawAddress& /* bd_addr */, uint16_t /* security_required */,
-                  bool /* outgoing */, tBTM_SEC_CALLBACK* /* p_callback */,
-                  void* /* p_ref_data */) { return return_value; }};
-  tBTM_STATUS operator()(const RawAddress& bd_addr, uint16_t security_required, bool outgoing,
-                         tBTM_SEC_CALLBACK* p_callback, void* p_ref_data) {
-    return body(bd_addr, security_required, outgoing, p_callback, p_ref_data);
-  }
-};
-extern struct btm_sec_l2cap_access_req_by_requirement btm_sec_l2cap_access_req_by_requirement;
-
 // Name: btm_sec_link_key_notification
 // Params: const RawAddress& p_bda, const Octet16& link_key, uint8_t key_type,
 // std::optional<PairingVariant> pairing_variant

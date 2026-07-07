@@ -22,6 +22,8 @@
 
 #include <cstdint>
 
+#include "btif/include/stack_manager.h"
+
 #include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_sec.h"
@@ -40,6 +42,11 @@ static bool acl_ble_common_connection(const tBLE_BD_ADDR& address_with_type, uin
                                       tHCI_ROLE role, uint16_t conn_interval, uint16_t conn_latency,
                                       uint16_t conn_timeout,
                                       bool can_read_discoverable_characteristics) {
+  if (!stack_is_running()) {
+    log::warn("stack is not running");
+    return false;
+  }
+
   // Allocate or update the security device record for this device
   btm_ble_connected(address_with_type.bda, handle, HCI_ENCRYPT_MODE_DISABLED, role,
                     address_with_type.type, can_read_discoverable_characteristics);

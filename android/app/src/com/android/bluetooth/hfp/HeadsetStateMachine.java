@@ -1787,6 +1787,16 @@ class HeadsetStateMachine extends StateMachine {
         return true;
     }
 
+    public boolean hasIncomingCall() {
+        return mSystemInterface.isRinging();
+    }
+
+    public void silenceRinger() {
+        if (mNativeInterface != null) {
+            mNativeInterface.silenceRinger(mDevice);
+        }
+    }
+
     /*
      * Put the AT command, company ID, arguments, and device in an Intent and broadcast it.
      */

@@ -65,3 +65,13 @@ prop {
     access: Readonly
     prop_name: "bluetooth.le_audio.ipu.enabled"
 }
+
+# Use dedicated AudioDevice for peripheral role
+prop {
+    api_name: "leaudio_peripheral_dedicated_audio_device_enabled"
+    type: Boolean
+    default_value: "true"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.profile.leaudio_peripheral.dedicated_audio_device.enabled"
+}

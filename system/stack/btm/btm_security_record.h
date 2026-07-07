@@ -29,29 +29,6 @@
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/hci_error_code.h"
 
-/*
- * Define structure for Security Service Record.
- * A record exists for each service registered with the Security Manager
- */
-#define BTM_SEC_OUT_FLAGS (BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_ENCRYPT)
-#define BTM_SEC_IN_FLAGS (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_ENCRYPT)
-
-#define BTM_SEC_OUT_LEVEL4_FLAGS \
-  (BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_ENCRYPT | BTM_SEC_OUT_MITM | BTM_SEC_MODE4_LEVEL4)
-
-#define BTM_SEC_IN_LEVEL4_FLAGS \
-  (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_ENCRYPT | BTM_SEC_IN_MITM | BTM_SEC_MODE4_LEVEL4)
-typedef struct {
-  uint32_t mx_proto_id;     /* Service runs over this multiplexer protocol */
-  uint32_t orig_mx_chan_id; /* Channel on the multiplexer protocol */
-  uint32_t term_mx_chan_id; /* Channel on the multiplexer protocol */
-  uint16_t psm;             /* L2CAP PSM value */
-  uint16_t security_flags;  /* Bitmap of required security features */
-  uint8_t service_id;       /* Passed in authorization callback */
-  uint8_t orig_service_name[BT_MAX_SERVICE_NAME_LEN + 1];
-  uint8_t term_service_name[BT_MAX_SERVICE_NAME_LEN + 1];
-} tBTM_SEC_SERV_REC;
-
 /* LE Security information of device in Peripheral Role */
 typedef struct {
   Octet16 irk;   /* peer diverified identity root */
@@ -193,6 +170,9 @@ struct BtmSecurityRecord {
   // LE Link Key Info
   tBTM_SEC_BLE_KEYS ble_keys;
   PairingAlgorithm ble_pairing_algorithm; /* The pairing algorithm used for LE pairing */
+  bool auth_retry_allowed = false;        /* Whether authentication retry is allowed after CTKD */
+  bool is_link_key_ctkd_derived = false;  /* Whether current Classic Link Key was derived via
+                                             CTKD */
   // LE Hdt Info
   uint8_t mic_length;           /* The length of the MIC being used when encryption is enabled */
   uint8_t key_sched_enabled;    /* Whether Encryption Key Schedule based encryption is used */

@@ -704,9 +704,6 @@ struct Ascs::service_impl {
   }
 
   void OnGattConnect(const RawAddress& remote_bda, tCONN_ID conn_id, tBT_TRANSPORT transport) {
-    // TODO: Inject an initial state of the connected PAC device from the persistent storage
-    //       (e.g. CCCD values). For now, start with an empty state for all devices and notify
-    //       the device as connected, when it subscribes to the ASE Control Point notifications
     if (auto asc_device = device_tracker_.OnGattConnectedEventHandler(conn_id, remote_bda,
                                                                       transport, AscDevice())) {
       auto const& char_meta = char_metadata_by_value_handle_.at(ase_ctp_characteristic_handle_);
@@ -717,6 +714,48 @@ struct Ascs::service_impl {
                                 "GATT device {} connected with conn_id: {}",
                                 asc_device->pseudo_addr,
                                 device_tracker_.FindConnectionId(asc_device->pseudo_addr));
+
+        if (!com_android_bluetooth_flags_leaudio_peripheral_persistent_storage()) {
+          callbacks_->OnDeviceConnected(asc_device->pseudo_addr);
+          return;
+        }
+
+        // Notify on Reconnect for ASE states
+        for (auto const& [ase_id, handle] : ase_char_handle_by_id_) {
+          auto const& ase_char_meta = char_metadata_by_value_handle_.at(handle);
+          auto ase_ccc_value = asc_device->GetDescriptorValueAsU16(ase_char_meta.cccd_handle);
+          if ((ase_ccc_value & GATT_CLT_CONFIG_NOTIFICATION) == 0) {
+            log::verbose("ASE {} notification not enabled for device: {}", ase_id,
+                         asc_device->pseudo_addr);
+            continue;
+          }
+
+          auto current_state = callbacks_->OnGetAseState(asc_device->pseudo_addr, ase_id);
+          auto current_notify_value = BuildAseStateCharValue(ase_id, current_state);
+          asc_device->data.last_notified_ase_state_by_ase_id[ase_id] = current_state;
+
+          std::vector<uint8_t> persisted_value;
+          std::string key = std::string(kLastNotifiedAseStatePrefix) + std::to_string(ase_id);
+          if (device_tracker_.LoadAttribute(asc_device->pseudo_addr, key, persisted_value)) {
+            if (current_notify_value != persisted_value) {
+              log::info("ASE {} state changed while disconnected, notifying", ase_id);
+              BTA_GATTS_HandleValueNotification(conn_id, handle, current_notify_value);
+              device_tracker_.PersistAttribute(asc_device->pseudo_addr, key, current_notify_value);
+            }
+          } else {
+            // If there is no previously persisted state (e.g., first reconnection since bonding
+            // or configuration was cleared/lost), we proactively notify the client of the
+            // current ASE state. While not strictly required by GATT, this serves as a fail-safe
+            // synchronization step to guarantee that the client's ASE state cache is perfectly
+            // aligned for audio stream establishment.
+            log::warn(
+                    "No baseline state persisted for ASE {} - sending fail-safe sync notification",
+                    ase_id);
+            BTA_GATTS_HandleValueNotification(conn_id, handle, current_notify_value);
+            device_tracker_.PersistAttribute(asc_device->pseudo_addr, key, current_notify_value);
+          }
+        }
+
         callbacks_->OnDeviceConnected(asc_device->pseudo_addr);
       }
     }
@@ -807,6 +846,12 @@ struct Ascs::service_impl {
                             "Sending ASE {} state notification", ase_state.state);
 
     BTA_GATTS_HandleValueNotification(conn_id, char_value_handle, notify_value);
+
+    if (com_android_bluetooth_flags_leaudio_peripheral_persistent_storage()) {
+      device_tracker_.PersistAttribute(
+              pseudo_addr, std::string(kLastNotifiedAseStatePrefix) + std::to_string(ase_id),
+              notify_value);
+    }
   }
 
   uint16_t GetConnectionId(const RawAddress& pseudo_addr) const {

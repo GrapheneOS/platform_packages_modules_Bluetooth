@@ -16,6 +16,7 @@
 
 package android.bluetooth.pairing
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.PandoraDevice
@@ -29,6 +30,7 @@ import android.bluetooth.test_utils.EnableBluetoothRule
 import android.bluetooth.toAddressBytes
 import android.bluetooth.toAddressString
 import android.content.Context
+import android.content.Intent
 import android.os.ParcelUuid
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.util.Log
@@ -109,8 +111,33 @@ class PairingDualModeTest {
     @After
     fun tearDown() {
         Log.i(TAG, "Tearing Down")
-        for (device in adapter.bondedDevices) {
-            util.removeBond(null, device)
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val hasTurnedOff = java.util.concurrent.atomic.AtomicBoolean(false)
+        val receiver =
+            object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val state =
+                        intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                    if (
+                        state == BluetoothAdapter.STATE_OFF ||
+                            state == BluetoothAdapter.STATE_TURNING_OFF
+                    ) {
+                        hasTurnedOff.set(true)
+                    } else if (state == BluetoothAdapter.STATE_ON && hasTurnedOff.get()) {
+                        latch.countDown()
+                    }
+                }
+            }
+        context.registerReceiver(
+            receiver,
+            android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+        )
+        try {
+            assertThat(adapter.clearBluetooth()).isTrue()
+            assertThat(latch.await(15, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+        } finally {
+            context.unregisterReceiver(receiver)
         }
     }
 

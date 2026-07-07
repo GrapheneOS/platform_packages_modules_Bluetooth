@@ -433,6 +433,12 @@ public class A2dpService extends ConnectableProfile {
                 previousActiveDevice = mActiveDevice;
                 mActiveDevice = null;
             }
+
+            // Make sure the volume is stored before the device is removed from active status.
+            getAdapterService()
+                    .getAvrcpTargetService()
+                    .ifPresent(avrcpTarget -> avrcpTarget.handleA2dpActiveDeviceChanged(null));
+
             updateAndBroadcastActiveDevice(null);
 
             // Make sure the Audio Manager knows the previous active device is no longer active.
@@ -561,6 +567,8 @@ public class A2dpService extends ConnectableProfile {
             final var avrcpTarget = getAdapterService().getAvrcpTargetService();
             if (avrcpTarget.isPresent()) {
                 rememberedVolume = avrcpTarget.get().getRememberedVolumeForDevice(newActiveDevice);
+                // Make sure the volume is stored before the device is set to active.
+                avrcpTarget.get().handleA2dpActiveDeviceChanged(newActiveDevice);
             }
             // Make sure the Audio Manager knows the previous Active device is disconnected,
             // and the new Active device is connected.
@@ -1139,12 +1147,6 @@ public class A2dpService extends ConnectableProfile {
     @VisibleForTesting
     void updateAndBroadcastActiveDevice(BluetoothDevice device) {
         Log.d(TAG, "updateAndBroadcastActiveDevice(" + device + ")");
-
-        // Make sure volume has been store before device been remove from active.
-        getAdapterService()
-                .getAvrcpTargetService()
-                .ifPresent(avrcpTarget -> avrcpTarget.handleA2dpActiveDeviceChanged(device));
-
         getAdapterService().handleActiveDeviceChange(getProfileId(), device);
 
         BluetoothStatsLog.write(

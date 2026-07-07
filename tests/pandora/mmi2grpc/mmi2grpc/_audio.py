@@ -14,10 +14,10 @@
 """Audio tools."""
 
 import itertools
+import math
+import struct
 from collections.abc import Callable, Iterable
 from threading import Thread
-
-import numpy as np
 
 SINE_FREQUENCY = 440
 SINE_DURATION = 1.
@@ -46,22 +46,24 @@ class AudioSignal:
         self.thread.start()
 
     def _run(self, duration_s: float) -> None:
-        sine = self._generate_sine(SINE_FREQUENCY, SINE_DURATION)
-
-        # Interleaved audio.
-        stereo = np.zeros(sine.size * 2, dtype=sine.dtype)
-        stereo[0::2] = sine
+        stereo_bytes = self._generate_stereo_sine(SINE_FREQUENCY, SINE_DURATION)
 
         # Send the requested audio.
-        audio = itertools.repeat(stereo.tobytes(), int(duration_s / SINE_DURATION))
+        audio = itertools.repeat(stereo_bytes, int(duration_s / SINE_DURATION))
 
         self.transport(audio)
 
-    def _generate_sine(self, f: float, duration: float) -> np.ndarray:
-        sine = self.amplitude * \
-            np.sin(2 * np.pi * np.arange(self.fs * duration) * (f / self.fs))
-        s16le = (sine * 32767).astype('<i2')
-        return s16le
+    def _generate_stereo_sine(self, f: float, duration: float) -> bytes:
+        num_samples = int(self.fs * duration)
+        pack_format = f"<{num_samples * 2}h"
+        data = []
+        for i in range(num_samples):
+            val = self.amplitude * math.sin(2 * math.pi * i * (f / self.fs))
+            val_int = int(val * 32767)
+            val_int = max(-32768, min(32767, val_int))
+            data.append(val_int)
+            data.append(0)
+        return struct.pack(pack_format, *data)
 
     def wait_complete(self) -> None:
         """Waits until the audio signal is generated and sent."""

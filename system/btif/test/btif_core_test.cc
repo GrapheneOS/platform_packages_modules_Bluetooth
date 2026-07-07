@@ -46,6 +46,7 @@
 #include "hci/controller_mock.h"
 #include "hci/hci_layer_mock.h"
 #include "include/hardware/bluetooth.h"
+#include "include/hardware/bluetooth_headset_interface.h"
 #include "include/hardware/bt_av.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/mock/mock_osi_thread.h"
@@ -73,6 +74,10 @@ namespace bluetooth::legacy::testing {
 void bta_dm_acl_down(const AclLinkSpec& link_spec);
 void bta_dm_acl_up(const AclLinkSpec& acl_link_spec, uint16_t acl_handle, bool locally_initiated);
 }  // namespace bluetooth::legacy::testing
+
+namespace bluetooth::headset {
+  Interface* GetInterface();
+} //namespace bluetooth::headset
 
 const tBTA_AG_RES_DATA tBTA_AG_RES_DATA::kEmpty = {};
 
@@ -314,7 +319,7 @@ TEST_F(BtifCoreTest, test_post_on_bt_jni_simple3) {
 }
 
 TEST_F(BtifCoreTest, get_remote_device_properties_test) {
-  set_com_android_bluetooth_flags_report_le_appearance_value_to_apps(true);
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
 
   // Note: btif_storage_get_remote_device_property will currently fail because
   // the mock BtifConfigInterface::GetInt returns false by default, preventing
@@ -488,6 +493,13 @@ TEST_F(BtifCoreTest, bta_hh_event_text) {
     ASSERT_TRUE(bta_hh_event_text(event.first).starts_with(event.second));
   }
   ASSERT_TRUE(bta_hh_event_text(std::numeric_limits<uint16_t>::max()).starts_with("Unknown"));
+}
+
+TEST_F(BtifCoreTest, HeadsetInterfaceSilenceRinger) {
+  auto* hf = bluetooth::headset::GetInterface();
+  if (hf) {
+    hf->SilenceRinger(RawAddress::kEmpty);
+  }
 }
 
 TEST_F(BtifUtilsTest, dump_hd_event) {

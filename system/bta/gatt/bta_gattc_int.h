@@ -86,14 +86,6 @@ typedef uint16_t tBTA_GATTC_INT_EVT;
 
 #define BTA_GATTC_WRITE_PREPARE GATT_WRITE_PREPARE
 
-typedef enum : uint8_t {
-  BTA_GATTC_SERV_IDLE = 0,
-  BTA_GATTC_SERV_LOAD,
-  BTA_GATTC_SERV_SAVE,
-  BTA_GATTC_SERV_DISC,
-  BTA_GATTC_SERV_DISC_ACT
-} tBTA_GATTC_SERV_STATE;
-
 typedef struct {
   tGATT_READ_TYPE read_type;
   tGATT_READ_PARAM read_param;
@@ -157,7 +149,7 @@ typedef struct {
   RawAddress server_bda;
   bool connected;
 
-  tBTA_GATTC_SERV_STATE state;
+  bool discovery_in_progress;
 
   gatt::Database gatt_database;
   uint8_t update_count; /* indication received */
@@ -170,7 +162,7 @@ typedef struct {
   bool read_multiple_not_supported;
 
   bool srvc_hdl_chg;       /* service handle change indication pending */
-  bool srvc_hdl_db_hash;   /* read db hash pending */
+  bool force_full_discovery; /* skip reading hash, do full discovery */
   uint8_t srvc_disc_count; /* current discovery retry count */
   uint16_t attr_index;     /* cache NV saving/loading attribute index */
 
@@ -312,6 +304,7 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 
 void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
+void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover);
 void bta_gattc_start_discover_internal(tBTA_GATTC_CLCB* p_clcb);
 void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
@@ -419,18 +412,6 @@ inline std::string bta_clcb_state_text(const tBTA_GATTC_STATE& state) {
   }
 }
 
-inline std::string bta_server_state_text(const tBTA_GATTC_SERV_STATE& state) {
-  switch (state) {
-    CASE_RETURN_TEXT(BTA_GATTC_SERV_IDLE);
-    CASE_RETURN_TEXT(BTA_GATTC_SERV_LOAD);
-    CASE_RETURN_TEXT(BTA_GATTC_SERV_SAVE);
-    CASE_RETURN_TEXT(BTA_GATTC_SERV_DISC);
-    CASE_RETURN_TEXT(BTA_GATTC_SERV_DISC_ACT);
-    default:
-      return std::format("UNKNOWN[{}]", static_cast<int>(state));
-  }
-}
-
 inline std::string bta_gattc_state_text(const tBTA_GATTC_CB_STATE& state) {
   switch (state) {
     CASE_RETURN_TEXT(BTA_GATTC_STATE_DISABLED);
@@ -462,8 +443,6 @@ inline const std::string bta_gattc_evt_code_text(tBTA_GATTC_INT_EVT evt_code) {
 namespace std {
 template <>
 struct formatter<tBTA_GATTC_CB_STATE> : enum_formatter<tBTA_GATTC_CB_STATE> {};
-template <>
-struct formatter<tBTA_GATTC_SERV_STATE> : enum_formatter<tBTA_GATTC_SERV_STATE> {};
 template <>
 struct formatter<tBTA_GATTC_STATE> : enum_formatter<tBTA_GATTC_STATE> {};
 template <>

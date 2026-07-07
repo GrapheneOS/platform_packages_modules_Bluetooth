@@ -77,6 +77,7 @@ bool bta_av_co_set_codec_audio_config(const btav_a2dp_codec_config_t& codec_audi
 void bta_av_co_init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                     btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
                     std::vector<RawAddress> optional_codecs_disabled_devices, bool offload_enabled,
+                    bool offload_v2_supported,
                     std::vector<btav_a2dp_codec_info_t>* supported_codecs);
 
 // Checks whether the codec for |codec_index| is supported.

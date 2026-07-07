@@ -2785,7 +2785,7 @@ static void btif_on_name_read(const RawAddress& bd_addr, tHCI_ERROR_CODE hci_sta
   }
 
   uint32_t cod = btif_get_cod(bd_addr);
-  if (!com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
+  if (!com_android_bluetooth_flags_report_le_appearance_to_apps()) {
     if (cod != 0) {
       RawAddress addr = bd_addr;
       properties.push_back(bt_property_t{BT_PROPERTY_BDADDR, sizeof(addr), &addr});

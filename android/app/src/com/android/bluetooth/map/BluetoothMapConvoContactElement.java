@@ -25,8 +25,9 @@ import org.xmlpull.v1.XmlSerializer;
 
 import java.io.IOException;
 import java.text.ParseException;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -157,22 +158,27 @@ public class BluetoothMapConvoContactElement
         this.mChatState = Integer.valueOf(chatState);
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public String getLastActivityString() {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = new Date(mLastActivity);
-        return format.format(date); // Format to YYYYMMDDTHHMMSS local time
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        return format.format(
+                Instant.ofEpochMilli(mLastActivity)); // Format to YYYYMMDDTHHMMSS local time
     }
 
     public void setLastActivity(long dateTime) {
         this.mLastActivity = dateTime;
     }
 
-    @SuppressWarnings("JavaUtilDate") // TODO: b/365629730 -- prefer Instant or LocalDate
     public void setLastActivity(String lastActivity) throws ParseException {
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
-        Date date = format.parse(lastActivity);
-        this.mLastActivity = date.getTime();
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                        .withZone(ZoneId.systemDefault());
+        try {
+            this.mLastActivity = Instant.from(format.parse(lastActivity)).toEpochMilli();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ParseException(e.getMessage(), e.getErrorIndex());
+        }
     }
 
     public void setContactId(String uci) {

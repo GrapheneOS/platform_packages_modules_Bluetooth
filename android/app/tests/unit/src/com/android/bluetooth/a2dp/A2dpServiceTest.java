@@ -63,6 +63,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
+import com.android.bluetooth.avrcp.AvrcpTargetService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.SilenceDeviceManager;
 import com.android.bluetooth.flags.Flags;
@@ -88,6 +89,7 @@ import platform.test.runner.parameterized.Parameters;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /** Test cases for {@link A2dpService}. */
 @MediumTest
@@ -100,6 +102,7 @@ public class A2dpServiceTest extends BaseRealStorageManagerTest {
     @Mock private A2dpNativeInterface mMockNativeInterface;
     @Mock private ActiveDeviceManager mActiveDeviceManager;
     @Mock private AudioManager mAudioManager;
+    @Mock private AvrcpTargetService mAvrcpTargetService;
     @Mock private SilenceDeviceManager mSilenceDeviceManager;
 
     private static final int MAX_CONNECTED_AUDIO_DEVICES = 5;
@@ -135,6 +138,7 @@ public class A2dpServiceTest extends BaseRealStorageManagerTest {
         doReturn(InstrumentationRegistry.getInstrumentation().getContext().getResources())
                 .when(mAdapterService)
                 .getResources();
+        doReturn(Optional.of(mAvrcpTargetService)).when(mAdapterService).getAvrcpTargetService();
 
         if (Looper.myLooper() == null) {
             Looper.prepare();
@@ -754,6 +758,7 @@ public class A2dpServiceTest extends BaseRealStorageManagerTest {
         verifyConnectionStateIntent(mDevice, STATE_DISCONNECTING, STATE_CONNECTED);
         mA2dpService.removeActiveDevice(false);
 
+        verify(mAvrcpTargetService).handleA2dpActiveDeviceChanged(isNull());
         ArgumentCaptor<BluetoothProfileConnectionInfo> connectionInfoArgumentCaptor =
                 ArgumentCaptor.forClass(BluetoothProfileConnectionInfo.class);
         verify(mAudioManager)
@@ -781,6 +786,7 @@ public class A2dpServiceTest extends BaseRealStorageManagerTest {
         verifyConnectionStateIntent(mDevice, STATE_DISCONNECTING, STATE_CONNECTED);
         mA2dpService.removeActiveDevice(true);
 
+        verify(mAvrcpTargetService).handleA2dpActiveDeviceChanged(isNull());
         ArgumentCaptor<BluetoothProfileConnectionInfo> connectionInfoArgumentCaptor =
                 ArgumentCaptor.forClass(BluetoothProfileConnectionInfo.class);
         verify(mAudioManager)
@@ -962,6 +968,7 @@ public class A2dpServiceTest extends BaseRealStorageManagerTest {
         verifyIntentSent(
                 hasAction(BluetoothA2dp.ACTION_ACTIVE_DEVICE_CHANGED),
                 hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice));
+        verify(mAvrcpTargetService).handleA2dpActiveDeviceChanged(mDevice);
     }
 
     private void connectDeviceWithCodecStatus(

@@ -923,7 +923,7 @@ static void btm_ble_read_remote_appearance_cmpl(bool status, const RawAddress& b
   }
 
   LeAppearance appearance = static_cast<LeAppearance>(data[0] + (data[1] << 8));
-  if (com_android_bluetooth_flags_report_le_appearance_value_to_apps()) {
+  if (com_android_bluetooth_flags_report_le_appearance_to_apps()) {
     btif_dm_update_appearance(bda, appearance);
   }
   DEV_CLASS cod = btm_ble_appearance_to_cod(appearance);

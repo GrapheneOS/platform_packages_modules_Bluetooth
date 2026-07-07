@@ -58,7 +58,6 @@ void BtmSecurity::Init(uint8_t initial_security_mode) {
 }
 
 void BtmSecurity::Free() {
-  service_access_q_.clear();
   enc_request_q_.clear();
 
   device_records_ = {};
@@ -68,35 +67,6 @@ void BtmSecurity::Free() {
 
   alarm_free(pairing_timer_);
   pairing_timer_ = nullptr;
-}
-
-/*******************************************************************************
- *
- * Function         find_first_serv_rec
- *
- * Description      Look for the first record in the service database
- *                  with specified PSM
- *
- * Returns          Pointer to the record or NULL
- *
- ******************************************************************************/
-tBTM_SEC_SERV_REC* BtmSecurity::find_first_serv_rec(bool outgoing, uint16_t psm) {
-  tBTM_SEC_SERV_REC* p_serv_rec = &sec_serv_rec_[0];
-  int i;
-
-  if (outgoing && p_out_serv_ && p_out_serv_->psm == psm) {
-    /* If this is outgoing connection and the PSM matches p_out_serv_,
-     * use it as the current service */
-    return p_out_serv_;
-  }
-
-  /* otherwise, just find the first record with the specified PSM */
-  for (i = 0; i < BTM_SEC_MAX_SERVICE_RECORDS; i++, p_serv_rec++) {
-    if ((p_serv_rec->security_flags & BTM_SEC_IN_USE) && (p_serv_rec->psm == psm)) {
-      return p_serv_rec;
-    }
-  }
-  return NULL;
 }
 
 const BtmSecurityRecord* BtmSecurity::findSecRec(const RawAddress bd_addr) {
@@ -163,160 +133,6 @@ bool BtmSecurity::IsDeviceBonded(const RawAddress bd_addr, tBT_TRANSPORT transpo
   }
 
   return sec_rec->is_bonded(transport);
-}
-
-#define BTM_NO_AVAIL_SEC_SERVICES ((uint16_t)0xffff)
-bool BtmSecurity::AddService(bool outgoing, const char* p_name, uint8_t service_id,
-                             uint16_t sec_level, uint16_t psm, uint32_t mx_proto_id,
-                             uint32_t mx_chan_id) {
-  tBTM_SEC_SERV_REC* p_srec;
-  uint16_t index;
-  uint16_t first_unused_record = BTM_NO_AVAIL_SEC_SERVICES;
-  bool record_allocated = false;
-
-  log::verbose("sec_level:0x{:x}", sec_level);
-
-  /* See if the record can be reused (same service name, psm, mx_proto_id,
-     service_id, and mx_chan_id), or obtain the next unused record */
-
-  p_srec = &sec_serv_rec_[0];
-
-  for (index = 0; index < BTM_SEC_MAX_SERVICE_RECORDS; index++, p_srec++) {
-    /* Check if there is already a record for this service */
-    if (p_srec->security_flags & BTM_SEC_IN_USE) {
-      if (p_srec->psm == psm && p_srec->mx_proto_id == mx_proto_id &&
-          service_id == p_srec->service_id && p_name &&
-          (!strncmp(p_name, (char*)p_srec->orig_service_name,
-                    /* strlcpy replaces end char with termination char*/
-                    BT_MAX_SERVICE_NAME_LEN - 1) ||
-           !strncmp(p_name, (char*)p_srec->term_service_name,
-                    /* strlcpy replaces end char with termination char*/
-                    BT_MAX_SERVICE_NAME_LEN - 1))) {
-        record_allocated = true;
-        break;
-      }
-    } else if (!record_allocated) {
-      /* Mark the first available service record */
-      *p_srec = {};
-      record_allocated = true;
-      first_unused_record = index;
-    }
-  }
-
-  if (!record_allocated) {
-    log::warn("Out of Service Records ({})", BTM_SEC_MAX_SERVICE_RECORDS);
-    return record_allocated;
-  }
-
-  /* Process the request if service record is valid */
-  /* If a duplicate service wasn't found, use the first available */
-  if (index >= BTM_SEC_MAX_SERVICE_RECORDS) {
-    index = first_unused_record;
-    p_srec = &sec_serv_rec_[index];
-  }
-
-  p_srec->psm = psm;
-  p_srec->service_id = service_id;
-  p_srec->mx_proto_id = mx_proto_id;
-
-  if (outgoing) {
-    p_srec->orig_mx_chan_id = mx_chan_id;
-    osi_strlcpy((char*)p_srec->orig_service_name, p_name, BT_MAX_SERVICE_NAME_LEN + 1);
-    /* clear out the old setting, just in case it exists */
-    {
-      p_srec->security_flags &=
-              ~(BTM_SEC_OUT_ENCRYPT | BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_MITM);
-    }
-
-    /* Parameter validation.  Originator should not set requirements for
-     * incoming connections */
-    sec_level &= ~(BTM_SEC_IN_ENCRYPT | BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_MITM |
-                   BTM_SEC_IN_MIN_16_DIGIT_PIN);
-
-    if (security_mode_ == BTM_SEC_MODE_SP || security_mode_ == BTM_SEC_MODE_SC) {
-      if (sec_level & BTM_SEC_OUT_AUTHENTICATE) {
-        sec_level |= BTM_SEC_OUT_MITM;
-      }
-    }
-
-    /* Make sure the authenticate bit is set, when encrypt bit is set */
-    if (sec_level & BTM_SEC_OUT_ENCRYPT) {
-      sec_level |= BTM_SEC_OUT_AUTHENTICATE;
-    }
-
-    /* outgoing connections usually set the security level right before
-     * the connection is initiated.
-     * set it to be the outgoing service */
-    p_out_serv_ = p_srec;
-  } else {
-    p_srec->term_mx_chan_id = mx_chan_id;
-    osi_strlcpy((char*)p_srec->term_service_name, p_name, BT_MAX_SERVICE_NAME_LEN + 1);
-    /* clear out the old setting, just in case it exists */
-    {
-      p_srec->security_flags &= ~(BTM_SEC_IN_ENCRYPT | BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_MITM |
-                                  BTM_SEC_IN_MIN_16_DIGIT_PIN);
-    }
-
-    /* Parameter validation.  Acceptor should not set requirements for outgoing
-     * connections */
-    sec_level &= ~(BTM_SEC_OUT_ENCRYPT | BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_MITM);
-
-    if (security_mode_ == BTM_SEC_MODE_SP || security_mode_ == BTM_SEC_MODE_SC) {
-      if (sec_level & BTM_SEC_IN_AUTHENTICATE) {
-        sec_level |= BTM_SEC_IN_MITM;
-      }
-    }
-
-    /* Make sure the authenticate bit is set, when encrypt bit is set */
-    if (sec_level & BTM_SEC_IN_ENCRYPT) {
-      sec_level |= BTM_SEC_IN_AUTHENTICATE;
-    }
-  }
-
-  p_srec->security_flags |= (uint16_t)(sec_level | BTM_SEC_IN_USE);
-
-  log::debug(
-          "[{}]: id:{}, is_orig:{} psm:0x{:04x} proto_id:{} chan_id:{}  : "
-          "sec:0x{:x} service_name:[{}] (up to {} chars saved)",
-          index, service_id, outgoing, psm, mx_proto_id, mx_chan_id, p_srec->security_flags, p_name,
-          BT_MAX_SERVICE_NAME_LEN);
-
-  return record_allocated;
-}
-
-uint8_t BtmSecurity::RemoveServiceById(uint8_t service_id) {
-  tBTM_SEC_SERV_REC* p_srec = &sec_serv_rec_[0];
-  uint8_t num_freed = 0;
-  int i;
-
-  for (i = 0; i < BTM_SEC_MAX_SERVICE_RECORDS; i++, p_srec++) {
-    /* Delete services with specified name (if in use and not SDP) */
-    if ((p_srec->security_flags & BTM_SEC_IN_USE) && (p_srec->psm != BT_PSM_SDP) &&
-        (!service_id || (service_id == p_srec->service_id))) {
-      log::verbose("BTM_SEC_CLR[{}]: id:{}", i, service_id);
-      p_srec->security_flags = 0;
-      num_freed++;
-    }
-  }
-  return num_freed;
-}
-
-uint8_t BtmSecurity::RemoveServiceByPsm(uint16_t psm) {
-  tBTM_SEC_SERV_REC* p_srec = &sec_serv_rec_[0];
-  uint8_t num_freed = 0;
-  int i;
-
-  for (i = 0; i < BTM_SEC_MAX_SERVICE_RECORDS; i++, p_srec++) {
-    /* Delete services with specified name (if in use and not SDP) */
-    if ((p_srec->security_flags & BTM_SEC_IN_USE) && (p_srec->psm == psm)) {
-      log::verbose("BTM_SEC_CLR[{}]: id {}", i, p_srec->service_id);
-      p_srec->security_flags = 0;
-      num_freed++;
-    }
-  }
-  log::verbose("psm:0x{:x} num_freed:{}", psm, num_freed);
-
-  return num_freed;
 }
 
 // TODO: b/502092381 - See if we need to remove this, and replace all the instances with actual

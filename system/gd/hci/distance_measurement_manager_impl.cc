@@ -345,14 +345,12 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
               ranging_result.confidence_level_, elapsedRealtimeNanos);
 
     int reflector_rssi = kInvalidRssi;
-    if (com_android_bluetooth_flags_include_power_and_rssi_in_distance_measurement_result()) {
-      int rssi_count = cs_requester_trackers_[connection_handle].reflector_rssi_count;
-      if (rssi_count > 0) {
-        reflector_rssi = cs_requester_trackers_[connection_handle].reflector_rssi_sum / rssi_count;
-      }
-      cs_requester_trackers_[connection_handle].reflector_rssi_sum = 0;
-      cs_requester_trackers_[connection_handle].reflector_rssi_count = 0;
+    int rssi_count = cs_requester_trackers_[connection_handle].reflector_rssi_count;
+    if (rssi_count > 0) {
+      reflector_rssi = cs_requester_trackers_[connection_handle].reflector_rssi_sum / rssi_count;
     }
+    cs_requester_trackers_[connection_handle].reflector_rssi_sum = 0;
+    cs_requester_trackers_[connection_handle].reflector_rssi_count = 0;
 
     distance_measurement_callbacks_->OnDistanceMeasurementResult(
             cs_requester_trackers_[connection_handle].address, ranging_result.result_meters_ * 100,
@@ -2636,20 +2634,18 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
               live_tracker->procedure_sequence_after_enable;
     }
 
-    if (com_android_bluetooth_flags_include_power_and_rssi_in_distance_measurement_result()) {
       for (size_t i = 0; i < procedure_data->rssi_reflector.size(); i++) {
         live_tracker->reflector_rssi_sum += procedure_data->rssi_reflector[i];
       }
       live_tracker->reflector_rssi_count += procedure_data->rssi_reflector.size();
-    }
 
-    try_send_data_to_hal(connection_handle, live_tracker, procedure_data);
+      try_send_data_to_hal(connection_handle, live_tracker, procedure_data);
 
-    // If the procedure is completed or aborted, delete all previous data
-    if (procedure_data->local_status != CsProcedureDoneStatus::PARTIAL_RESULTS &&
-        procedure_data->remote_status != CsProcedureDoneStatus::PARTIAL_RESULTS) {
-      delete_consumed_procedure_data(live_tracker, procedure_data->counter);
-    }
+      // If the procedure is completed or aborted, delete all previous data
+      if (procedure_data->local_status != CsProcedureDoneStatus::PARTIAL_RESULTS &&
+          procedure_data->remote_status != CsProcedureDoneStatus::PARTIAL_RESULTS) {
+        delete_consumed_procedure_data(live_tracker, procedure_data->counter);
+      }
   }
 
   static void delete_consumed_procedure_data(CsTracker* live_tracker, uint16_t current_counter) {

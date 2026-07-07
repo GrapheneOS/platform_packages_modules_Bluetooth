@@ -92,15 +92,12 @@ void BtaAvCoState::Reset() {
 void BtaAvCo::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                    const btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
                    std::vector<RawAddress> optional_codecs_disabled_devices, bool offload_enabled,
+                   bool offload_v2_supported,
                    std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
   log::debug("");
 
   if (offload_enabled) {
-    tBTM_BLE_VSC_CB vsc_cb = {};
-    BTM_BleGetVendorCapabilities(&vsc_cb);
-    bool supports_a2dp_hw_offload_v2 =
-            vsc_cb.version_supported >= 0x0104 && vsc_cb.a2dp_offload_v2_support;
-    if (supports_a2dp_hw_offload_v2) {
+    if (offload_v2_supported) {
       auto provider_info_opt = bluetooth::audio::a2dp::get_provider_info();
       if (provider_info_opt.has_value()) {
         HardwareCodecManager::GetInstance()->Initialize(provider_info_opt.value());
@@ -1445,9 +1442,11 @@ tA2DP_STATUS BtaAvCo::SetCodecOtaConfig(BtaAvCoPeer* p_peer, const uint8_t* p_ot
 void bta_av_co_init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                     btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
                     std::vector<RawAddress> optional_codecs_disabled_devices, bool offload_enabled,
+                    bool offload_v2_supported,
                     std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
   bta_av_co_cb.Init(codec_priorities, supported_pcm_sample_rates,
-                    std::move(optional_codecs_disabled_devices), offload_enabled, supported_codecs);
+                    std::move(optional_codecs_disabled_devices), offload_enabled,
+                    offload_v2_supported, supported_codecs);
 }
 
 bool bta_av_co_is_supported_codec(btav_a2dp_codec_index_t codec_index) {

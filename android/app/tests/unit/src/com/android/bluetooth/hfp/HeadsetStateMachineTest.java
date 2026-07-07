@@ -1645,6 +1645,13 @@ public class HeadsetStateMachineTest extends BaseRealStorageManagerTest {
     }
 
     @Test
+    public void testSilenceRinger() {
+        mStateMachine.silenceRinger();
+
+        verify(mNativeInterface).silenceRinger(mDevice);
+    }
+
+    @Test
     @EnableFlags(android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO)
     public void testSetAudioParameters_isScoManagedByAudio() {
         doReturn(true).when(mSystemInterface).isScoManagedByAudioEnabled();

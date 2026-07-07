@@ -11,14 +11,6 @@ flag {
     }
 }
 
-
-flag {
-    name: "remove_handler_clear"
-    namespace: "bluetooth"
-    description: "Remove Handler::Clear(), and use the destructor instead."
-    bug: "428667010"
-}
-
 flag {
     name: "add_watchdog_with_timeout"
     namespace : "bluetooth"

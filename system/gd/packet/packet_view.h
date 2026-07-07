@@ -29,7 +29,7 @@ namespace packet {
 
 static const bool kLittleEndian = true;
 
-// Abstract base class that is subclassed to provide type-specifc accessors.
+// Abstract base class that is subclassed to provide type-specific accessors.
 // Holds a shared pointer to the underlying data.
 // The template parameter little_endian controls the generation of extract().
 template <bool little_endian>
@@ -38,6 +38,8 @@ public:
   explicit PacketView(std::forward_list<View> fragments);
   explicit PacketView(std::shared_ptr<const std::vector<uint8_t>> packet);
   PacketView(const PacketView& PacketView) = default;
+  PacketView(PacketView&& PacketView) = default;
+  PacketView& operator=(PacketView&&) = default;
   PacketView<little_endian>() = delete;
   virtual ~PacketView() = default;
 

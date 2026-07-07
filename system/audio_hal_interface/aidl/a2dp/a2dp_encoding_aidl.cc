@@ -69,6 +69,8 @@ bool is_low_latency_mode_allowed = false;
 
 bool capabilities_updated = false;
 
+bool offload_v2_support = false;
+
 }  // namespace
 
 // Checking if new bluetooth_audio is enabled
@@ -85,12 +87,17 @@ bool is_hal_offloading() {
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* /*message_loop*/,
-          StreamCallbacks const* stream_callbacks, bool offload_enabled,
+          StreamCallbacks const* stream_callbacks, bool offload_enabled, bool offload_v2_supported,
           const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   log::info("");
 
+  offload_v2_support = offload_v2_supported;
+
   if (offload_enabled && !capabilities_updated) {
-    UpdateOffloadingCapabilities(offloading_preference);
+    // Update legacy offloading capabilities only if ProviderInfo is not present.
+    if (!offload_v2_support) {
+      UpdateOffloadingCapabilities(offloading_preference);
+    }
     capabilities_updated = true;
   }
 

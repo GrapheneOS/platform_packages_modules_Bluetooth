@@ -289,8 +289,6 @@ static void bta_gattc_explore_srvc_finished(tCONN_ID conn_id, tBTA_GATTC_SERV* p
 #if (BTA_GATT_DEBUG == TRUE)
   bta_gattc_display_cache_server(p_srvc_cb->gatt_database);
 #endif
-  /* save cache to NV */
-  p_clcb->p_srcb->state = BTA_GATTC_SERV_SAVE;
 
   // If robust caching is enabled, do something optimized
   Octet16 hash = p_clcb->p_srcb->gatt_database.Hash();
@@ -685,7 +683,7 @@ static void bta_gattc_read_db_hash_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATT
 
   if (matched) {
     log::debug("hash is the same, skip service discovery");
-    p_clcb->p_srcb->state = BTA_GATTC_SERV_IDLE;
+    p_clcb->p_srcb->discovery_in_progress = false;
     bta_gattc_reset_discover_st(p_clcb->p_srcb, GATT_SUCCESS);
   } else {
     if (found) {
@@ -695,7 +693,7 @@ static void bta_gattc_read_db_hash_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATT
       bta_gattc_display_cache_server(p_clcb->p_srcb->gatt_database);
 #endif
 
-      p_clcb->p_srcb->state = BTA_GATTC_SERV_IDLE;
+      p_clcb->p_srcb->discovery_in_progress = false;
       bta_gattc_reset_discover_st(p_clcb->p_srcb, GATT_SUCCESS);
     } else {
       log::debug("hash is not the same, start service discovery");

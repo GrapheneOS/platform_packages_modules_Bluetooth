@@ -44,6 +44,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Manages discovery of Auracast sources based on system events and broadcasts findings.
@@ -151,7 +152,9 @@ constructor(
                             Log.d(TAG, "Blocklisted stream: $name until $formattedTime")
                         }
 
-                        storageManager.updateAuracastBlocklistedBroadcastNames(toAdd, toRemove)
+                        ioScope.launch {
+                            storageManager.updateAuracastBlocklistedBroadcastNames(toAdd, toRemove)
+                        }
                         // We do not stop scan or clear metadata on dismissal to allow discovering
                         // new sources while the repeat delay is active.
                     }
@@ -401,7 +404,7 @@ constructor(
         }
         // Clean it up if expired or invalid
         blocklistedBroadcastNames.remove(name)
-        storageManager.removeAuracastBlocklistedBroadcastName(name)
+        ioScope.launch { storageManager.removeAuracastBlocklistedBroadcastName(name) }
         return false
     }
 

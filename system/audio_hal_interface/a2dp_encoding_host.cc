@@ -75,7 +75,7 @@ static StreamCallbacks const* stream_callbacks_ = &null_stream_callbacks_;
 
 bool init([[maybe_unused]] bluetooth::common::MessageLoopThread* message_loop,
           [[maybe_unused]] StreamCallbacks const* stream_callbacks,
-          [[maybe_unused]] bool offload_enabled,
+          [[maybe_unused]] bool offload_enabled, [[maybe_unused]] bool offload_v2_supported,
           [[maybe_unused]] const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   stream_callbacks_ = stream_callbacks;
   return true;

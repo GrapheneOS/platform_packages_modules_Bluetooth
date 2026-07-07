@@ -45,6 +45,8 @@ public:
   static constexpr char const* kSinkAseCccdPrefix = "SinkAseCccd_";
   static constexpr char const* kSourceAseCccdPrefix = "SourceAseCccd_";
 
+  static constexpr char const* kLastNotifiedAseStatePrefix = "LastNotified_AseState_";
+
   /**
    * @brief Represents the state of a single Audio Stream Endpoint (ASE).
    */

@@ -565,7 +565,7 @@ TEST_F(BtifDmWithStackTest, btif_dm_update_appearance) {
 }
 
 TEST_F(BtifDmWithStackTest, btif_on_name_read_appearance_and_cod_unknown) {
-  set_com_android_bluetooth_flags_report_le_appearance_value_to_apps(true);
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
 
   // Explicitly set COD to 0
   uint32_t cod = 0;
@@ -590,7 +590,7 @@ TEST_F(BtifDmWithStackTest, btif_on_name_read_appearance_and_cod_unknown) {
 }
 
 TEST_F(BtifDmWithStackTest, btif_on_name_read_appearance) {
-  set_com_android_bluetooth_flags_report_le_appearance_value_to_apps(true);
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
 
   static int device_found_count = 0;
   static uint16_t found_appearance = 0;

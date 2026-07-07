@@ -247,3 +247,8 @@ void BTA_AgSetActiveDevice(const RawAddress& active_device_addr) {
     do_in_main_thread(base::BindOnce(&bta_ag_api_set_active_device, active_device_addr));
   }
 }
+
+void BTA_AgSilenceRinger(uint16_t handle) {
+  do_in_main_thread(base::BindOnce(&bta_ag_sm_execute_by_handle, handle, BTA_AG_SILENCE_RING_EVT,
+                                   tBTA_AG_DATA::kEmpty, NO_FAILURE));
+}

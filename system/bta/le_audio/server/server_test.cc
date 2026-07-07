@@ -38,6 +38,7 @@
 #include "mock_btif_config.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/mock/mock_stack_btm_interface.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/mock/mock_btif_profile_storage.h"
 #include "test/mock/mock_main_shim_entry.h"
 
@@ -159,6 +160,7 @@ public:
 class LeAudioServerTest : public Test {
 protected:
   void SetUp() override {
+    com_android_bluetooth_flags_reset_flags();
     mock_pacs_ = std::make_shared<le_audio::MockPacs>();
     mock_ascs_ = std::make_shared<le_audio::MockAscs>();
 
@@ -387,7 +389,7 @@ TEST_F(LeAudioServerTest, ConfirmStreamStartRequest_Allowed) {
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
   EXPECT_CALL(*mock_ase_manager_, ConfirmAseEnableRequest(addr, true));
-  le_audio::LeAudioServer::ConfirmStreamStartRequest(addr, true);
+  le_audio::LeAudioServer::Get()->ConfirmStreamStartRequest(addr, true);
 }
 
 TEST_F(LeAudioServerTest, ConfirmStreamStartRequest_Denied) {
@@ -395,7 +397,7 @@ TEST_F(LeAudioServerTest, ConfirmStreamStartRequest_Denied) {
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
   EXPECT_CALL(*mock_ase_manager_, ConfirmAseEnableRequest(addr, false));
-  le_audio::LeAudioServer::ConfirmStreamStartRequest(addr, false);
+  le_audio::LeAudioServer::Get()->ConfirmStreamStartRequest(addr, false);
 }
 
 TEST_F(LeAudioServerTest, StopStream) {
@@ -404,7 +406,7 @@ TEST_F(LeAudioServerTest, StopStream) {
   uint8_t stream_id = 1;
 
   EXPECT_CALL(*mock_ase_manager_, ReleaseAse(addr, stream_id));
-  le_audio::LeAudioServer::StopStream(addr, stream_id);
+  le_audio::LeAudioServer::Get()->StopStream(addr, stream_id);
 }
 
 TEST_F(LeAudioServerTest, OnAseEnableRequest) {
@@ -708,7 +710,7 @@ TEST_F(LeAudioServerTest, SetAvailableAudioContexts) {
   EXPECT_CALL(*mock_config_manager_, SetAvailableAudioContexts(addr, contexts));
   EXPECT_CALL(*mock_pacs_, UpdateAvailableAudioContexts(addr, contexts)).WillOnce(Return(true));
 
-  le_audio::LeAudioServer::SetAvailableAudioContexts(addr, context_type);
+  le_audio::LeAudioServer::Get()->SetAvailableAudioContexts(addr, context_type);
   EXPECT_TRUE(storage_sink_set);
   EXPECT_TRUE(storage_source_set);
 }
@@ -730,7 +732,7 @@ TEST_F(LeAudioServerTest, RemoveDevice) {
   EXPECT_CALL(*mock_config_manager_, EraseAvailableAudioContexts(addr));
   EXPECT_CALL(mock_callbacks_, OnDeviceRemoved(addr));
 
-  le_audio::LeAudioServer::RemoveDevice(addr);
+  le_audio::LeAudioServer::Get()->RemoveDevice(addr);
   EXPECT_TRUE(storage_erased);
 }
 
