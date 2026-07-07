@@ -528,6 +528,11 @@ def _print_diagnostics(r: TidyResult):
             logging.error(f"    ... truncated {len(lines) - 10} lines ...")
 
 
+def has_findings(result: TidyResult) -> bool:
+    output = (result.stdout or "") + (result.stderr or "")
+    return bool(re.search(r":\d+:\d+: (warning|error):", output))
+
+
 def _execute_jobs_parallel(
     tidy_jobs: List[TidyJob],
     temp_dir: pathlib.Path,
@@ -569,12 +574,11 @@ def _execute_jobs_parallel(
     printer_thread.start()
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as executor:
-        future_to_file = {
-            executor.submit(run_tidy_job, job, temp_dir): job.file for job in tidy_jobs
-        }
+        future_to_job = {executor.submit(run_tidy_job, job, temp_dir): job for job in tidy_jobs}
 
-        for future in concurrent.futures.as_completed(future_to_file):
-            file_path = future_to_file[future]
+        for future in concurrent.futures.as_completed(future_to_job):
+            job = future_to_job[future]
+            file_path = job.file
 
             try:
                 r = future.result()
@@ -590,6 +594,8 @@ def _execute_jobs_parallel(
                 )
 
             results.append(r)
+            if r.success and not has_findings(r):
+                write_timestamp_file(job)
 
             state['completed'] += 1
             state['percent'] = int((state['completed'] / total_files) * 100)
@@ -640,12 +646,107 @@ def _handle_results_and_fixes(results: List[TidyResult], fix: bool, temp_dir: pa
         print(f"{GREEN}\u2714  Tidy successfully completed with no errors.{RESET}")
 
 
-def run(fix: bool, build: bool, modules: List[str], jobs: int):
+def parse_d_file(d_file_path: pathlib.Path) -> Set[str]:
+    if not d_file_path.exists():
+        return set()
+
+    dependencies = set()
+    content = d_file_path.read_text(errors="ignore")
+    content = content.replace("\\\n", " ")
+    content = content.replace("\\\r\n", " ")
+
+    colon_idx = content.find(":")
+    if colon_idx == -1:
+        return set()
+
+    dep_part = content[colon_idx + 1:]
+    for dep in dep_part.split():
+        dep = dep.strip()
+        if dep:
+            dependencies.add(dep)
+
+    return dependencies
+
+
+def get_timestamp_path(tidy_file: str) -> pathlib.Path:
+    clean_path = re.sub(r"^out/", "", tidy_file)
+    return Env.product_out / "tidy_timestamps" / clean_path
+
+
+def write_timestamp_file(job: TidyJob):
+    timestamp_path = get_timestamp_path(job.tidy_file)
+    try:
+        timestamp_path.parent.mkdir(parents=True, exist_ok=True)
+        config = {"tidy_args": job.tidy_args, "compiler_args": job.compiler_args}
+        timestamp_path.write_text(json.dumps(config, indent=2))
+    except OSError as e:
+        logging.warning(f"Failed to write timestamp file {timestamp_path}: {e}")
+
+
+def is_job_dirty_timestamp(job: TidyJob) -> bool:
+    timestamp_path = get_timestamp_path(job.tidy_file)
+    if not timestamp_path.exists():
+        return True
+
+    # Check if command changed
+    try:
+        stored_config = json.loads(timestamp_path.read_text())
+        if stored_config.get("tidy_args") != job.tidy_args or stored_config.get(
+                "compiler_args") != job.compiler_args:
+            logging.info(f"Job {job.file} is dirty because tidy command changed")
+            return True
+    except (json.JSONDecodeError, OSError) as e:
+        logging.debug(f"Failed to read/parse timestamp file {timestamp_path}, assuming dirty: {e}")
+        return True
+
+    tidy_mtime = timestamp_path.stat().st_mtime
+
+    # Check source file
+    src_path = Env.build_top / job.file
+    if not src_path.exists():
+        return True
+    if src_path.stat().st_mtime > tidy_mtime:
+        return True
+
+    # Check header dependencies
+    tidy_path = Env.build_top / job.tidy_file
+    d_file_path = tidy_path.with_suffix(".o.d")
+    if not d_file_path.exists():
+        d_file_path = tidy_path.with_suffix(".d")
+
+    if not d_file_path.exists():
+        logging.debug(f"Dependency file not found for {job.file}, assuming dirty")
+        return True
+
+    deps = parse_d_file(d_file_path)
+    for dep in deps:
+        dep_path = Env.build_top / dep
+        if dep_path.exists() and dep_path.stat().st_mtime > tidy_mtime:
+            logging.debug(f"Job {job.file} is dirty because dep {dep} is newer than timestamp file")
+            return True
+
+    return False
+
+
+def filter_timestamp_jobs(tidy_jobs: List[TidyJob]) -> List[TidyJob]:
+    return [job for job in tidy_jobs if is_job_dirty_timestamp(job)]
+
+
+def run(fix: bool, build: bool, modules: List[str], jobs: int, all_files: bool = False):
     Env.setup()
     if not modules:
         modules = DEFAULT_MODULES
 
     tidy_jobs = _prepare_tidy_jobs(modules, build)
+
+    if not all_files:
+        logging.info("Filtering jobs to only modified files...")
+        original_count = len(tidy_jobs)
+        tidy_jobs = filter_timestamp_jobs(tidy_jobs)
+        logging.info(f"Filtered {original_count} jobs to {len(tidy_jobs)} modified jobs.")
+        if not tidy_jobs:
+            logging.info("No modified files to tidy.")
+            sys.exit(0)
 
     temp_dir = pathlib.Path(tempfile.mkdtemp(prefix="tidy_ninja_"))
     dummy_compdb = [{
@@ -691,6 +792,11 @@ def main():
         help="Build modules before tidying to generate headers/object files",
     )
     parser.add_argument("-j", "--jobs", type=int, help="Number of parallel jobs")
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Run tidy on all files (default is to run only on modified files)",
+    )
     parser.add_argument("modules", metavar="MODULE", nargs="*", type=str, help="Modules to test")
 
     args = parser.parse_args()
@@ -700,6 +806,7 @@ def main():
         build=args.build,
         modules=args.modules,
         jobs=args.jobs,
+        all_files=args.all,
     )
 
 
