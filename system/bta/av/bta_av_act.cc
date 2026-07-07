@@ -800,7 +800,7 @@ void bta_av_rc_meta_rsp(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
       p_rcb = &p_cb->rcb[p_data->hdr.layer_specific];
       if (p_rcb->handle != BTA_AV_RC_HANDLE_NONE) {
         AVRC_MsgReq(p_rcb->handle, p_data->api_meta_rsp.label, p_data->api_meta_rsp.rsp_code,
-                    p_data->api_meta_rsp.p_pkt, false);
+                    p_data->api_meta_rsp.p_pkt, /* vendor_header_present= */ false);
         do_free = false;
       }
     }
@@ -1161,7 +1161,8 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
       AVRC_BldResponse(0, &rc_rsp, &p_pkt);
     }
     if (p_pkt) {
-      AVRC_MsgReq(p_data->rc_msg.handle, p_data->rc_msg.label, ctype, p_pkt, false);
+      AVRC_MsgReq(p_data->rc_msg.handle, p_data->rc_msg.label, ctype, p_pkt,
+                  /* vendor_header_present= */ false);
     }
   }
 
