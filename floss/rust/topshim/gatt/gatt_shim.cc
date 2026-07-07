@@ -240,7 +240,9 @@ tBT_STATUS_LEGACY GattClientIntf::connect(int app_id, RawAddress bd_addr, uint8_
                                           bool is_direct, int transport, bool opportunistic,
                                           bool prefer_relax_mode, bool auto_mtu_enabled) const {
   return toLegacyStatus(client_intf_->connect(app_id, bd_addr, addr_type, is_direct, transport,
-                                              opportunistic, prefer_relax_mode, auto_mtu_enabled));
+                                              opportunistic, prefer_relax_mode, auto_mtu_enabled,
+                                              BTGATT_PATH_LOSS_THRESHOLD_NO_FILTERING,
+                                              BTGATT_RSSI_THRESHOLD_NO_FILTERING));
 }
 
 tBT_STATUS_LEGACY GattClientIntf::disconnect(int app_id, RawAddress bd_addr, int conn_id) const {
