@@ -169,7 +169,9 @@ typedef struct {
   uint16_t mtu;
 
   bool disc_blocked_waiting_on_version;
-  tCONN_ID blocked_conn_id;
+
+  tCONN_ID discovery_conn_id;        /* conn_id used for service discovery */
+  tBT_TRANSPORT discovery_transport; /* transport used for service discovery */
 } tBTA_GATTC_SERV;
 
 #ifndef BTA_GATTC_NOTIF_REG_MAX

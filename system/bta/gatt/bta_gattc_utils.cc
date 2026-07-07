@@ -815,7 +815,6 @@ void bta_gatt_client_dump(int fd) {
     entry_count++;
     stream << "  server_address: " << p_known_server->server_bda.ToRedactedStringForLogging()
            << "  mtu: " << p_known_server->mtu
-           << "  blocked_conn_id: " << loghex(p_known_server->blocked_conn_id)
            << "  num_clcb: " << +p_known_server->num_clcb
            << "  discovery_in_progress: " << p_known_server->discovery_in_progress
            << "  connected: " << p_known_server->connected
