@@ -941,6 +941,7 @@ private:
   BtStatus SetScoAllowed(bool value) override;
   BtStatus SendBsir(bool value, const RawAddress bd_addr) override;
   BtStatus SetActiveDevice(RawAddress active_device_addr) override;
+  BtStatus SilenceRinger(const RawAddress bd_addr) override;
   BtStatus SetIsScoManagedByAudio(bool value) override;
   BtStatus DebugDump() override;
 };
@@ -1631,6 +1632,17 @@ BtStatus HeadsetInterface::DebugDump() {
 BtStatus HeadsetInterface::SetIsScoManagedByAudio(bool value) {
   CHECK_BTHF_INIT();
   BTA_AgSetIsScoManagedByAudio(value);
+  return BtifStatus();
+}
+
+BtStatus HeadsetInterface::SilenceRinger(const RawAddress bd_addr) {
+  CHECK_BTHF_INIT();
+  int idx = btif_hf_idx_by_bdaddr(bd_addr);
+  if (idx < 0 || idx >= BTA_AG_MAX_NUM_CLIENTS) {
+    log::warn("Invalid index {} for {}", idx, bd_addr);
+    return BtifStatus(PARM_INVALID);
+  }
+  BTA_AgSilenceRinger(btif_hf_cb[idx].handle);
   return BtifStatus();
 }
 

@@ -106,6 +106,7 @@ static const char* bta_ag_evt_str(uint16_t event) {
     CASE_RETURN_STR(BTA_AG_RING_TIMEOUT_EVT)
     CASE_RETURN_STR(BTA_AG_SVC_TIMEOUT_EVT)
     CASE_RETURN_STR(BTA_AG_COLLISION_EVT)
+    CASE_RETURN_STR(BTA_AG_SILENCE_RING_EVT)
     default:
       return "Unknown AG Event";
   }
@@ -699,6 +700,9 @@ static void bta_ag_better_state_machine(tBTA_AG_SCB* p_scb, uint16_t event,
         case BTA_AG_RING_TIMEOUT_EVT:
           bta_ag_send_ring(p_scb, data);
           break;
+        case BTA_AG_SILENCE_RING_EVT:
+          bta_ag_silence_ringer(p_scb, data);
+          break;
         case BTA_AG_SVC_TIMEOUT_EVT:
           p_scb->state = BTA_AG_CLOSING_ST;
           bta_ag_start_close(p_scb, data);
@@ -799,6 +803,7 @@ bool bta_ag_hdl_event(const BT_HDR_RIGID* p_msg) {
   switch (p_msg->event) {
     case BTA_AG_RING_TIMEOUT_EVT:
     case BTA_AG_SVC_TIMEOUT_EVT:
+    case BTA_AG_SILENCE_RING_EVT:
       bta_ag_sm_execute_by_handle(p_msg->layer_specific, p_msg->event, tBTA_AG_DATA::kEmpty);
       break;
     default:

@@ -992,7 +992,25 @@ void bta_ag_post_sco_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
 
 /*******************************************************************************
  *
+ * Function         bta_ag_silence_ringer
+ *
+ * Description      Silence the ringer for the given SCB.
+ *
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void bta_ag_silence_ringer(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& /* data */) {
+  if (p_scb->ring_timer != nullptr) {
+    alarm_cancel(p_scb->ring_timer);
+    log::info("Silencing out-of-band ring signal for {}", p_scb->peer_addr.ToString());
+  }
+}
+
+/*******************************************************************************
+ *
  * Function         bta_ag_svc_conn_open
+ *
  *
  * Description      Service level connection opened
  *
@@ -1008,6 +1026,7 @@ void bta_ag_svc_conn_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& /* data */) {
     p_scb->svc_conn = true;
 
     /* Clear AT+BIA mask from previous SLC if any. */
+
     p_scb->bia_masked_out = 0;
 
     alarm_cancel(p_scb->ring_timer);

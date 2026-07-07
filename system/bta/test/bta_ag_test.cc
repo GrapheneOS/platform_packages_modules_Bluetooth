@@ -208,6 +208,31 @@ TEST_F(BtaAgActTest, rfc_fail_releases_rfcomm_port) {
   ASSERT_EQ(p_scb->state, BTA_AG_INIT_ST);
 }
 
+TEST_F(BtaAgActTest, bta_ag_silence_ringer) {
+  tBTA_AG_SCB* p_scb = &bta_ag_cb.scb[0];
+  p_scb->peer_addr = addr;
+  p_scb->ring_timer = alarm_new("bta_ag.scb_ring_timer");
+
+  ASSERT_TRUE(p_scb->ring_timer != nullptr);
+
+  bta_ag_silence_ringer(p_scb, tBTA_AG_DATA::kEmpty);
+
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+
+  alarm_free(p_scb->ring_timer);
+  p_scb->ring_timer = nullptr;
+}
+
+TEST_F(BtaAgActTest, bta_ag_silence_ringer_null_timer) {
+  tBTA_AG_SCB* p_scb = &bta_ag_cb.scb[0];
+  p_scb->peer_addr = addr;
+  p_scb->ring_timer = nullptr;
+
+  bta_ag_silence_ringer(p_scb, tBTA_AG_DATA::kEmpty);
+
+  ASSERT_EQ(0, get_func_call_count("alarm_cancel"));
+}
+
 class BtaAgCmdTest : public BtaAgTest {
 protected:
   void SetUp() override { BtaAgTest::SetUp(); }

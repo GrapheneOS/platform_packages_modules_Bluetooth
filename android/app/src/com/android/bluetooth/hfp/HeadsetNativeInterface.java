@@ -342,6 +342,10 @@ public class HeadsetNativeInterface extends NativeInterface<HeadsetNativeCallbac
         return setIsScoManagedByAudioNative(value);
     }
 
+    boolean silenceRinger(BluetoothDevice device) {
+        return silenceRingerNative(getByteAddress(device));
+    }
+
     /* Native methods */
     private native boolean atResponseCodeNative(int responseCode, int errorCode, byte[] address);
 
@@ -354,6 +358,8 @@ public class HeadsetNativeInterface extends NativeInterface<HeadsetNativeCallbac
     private native boolean connectHfpNative(byte[] address);
 
     private native boolean disconnectHfpNative(byte[] address);
+
+    private native boolean silenceRingerNative(byte[] address);
 
     private native boolean connectAudioNative(byte[] address);
 

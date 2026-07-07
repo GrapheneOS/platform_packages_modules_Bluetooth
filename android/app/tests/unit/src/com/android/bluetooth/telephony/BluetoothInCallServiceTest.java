@@ -79,6 +79,10 @@ import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+import com.android.bluetooth.flags.Flags;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -93,6 +97,7 @@ public class BluetoothInCallServiceTest {
 
     @Rule public final CheckFlagsRule mCheckFlagsRule = createCheckFlagsRule();
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(AdapterService.class);
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private TbsService mTbsService;
@@ -2184,5 +2189,12 @@ public class BluetoothInCallServiceTest {
         doReturn(STATE).when(call).getState();
         doReturn(Uri.parse(TeleString)).when(call).getHandle();
         doReturn(new GatewayInfo(null, null, Uri.parse(TeleString))).when(call).getGatewayInfo();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SILENCE_RINGER_DURING_INCOMING_CALL)
+    public void testOnSilenceRinger() {
+        mBluetoothInCallService.onSilenceRinger();
+        verify(mHeadsetService).silenceRinger();
     }
 }

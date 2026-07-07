@@ -94,6 +94,7 @@ enum {
   BTA_AG_RING_TIMEOUT_EVT,
   BTA_AG_SVC_TIMEOUT_EVT,
   BTA_AG_COLLISION_EVT,
+  BTA_AG_SILENCE_RING_EVT,
   BTA_AG_MAX_EVT,
 };
 
@@ -477,6 +478,7 @@ void bta_ag_sco_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data);
 void bta_ag_sco_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data);
 void bta_ag_sco_shutdown(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data);
 void bta_ag_sco_conn_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data);
+void bta_ag_silence_ringer(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data);
 void bta_ag_sco_conn_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data,
                            SCO_CONNECTION_FAILURES reason = NO_FAILURE);
 void bta_ag_post_sco_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data);
