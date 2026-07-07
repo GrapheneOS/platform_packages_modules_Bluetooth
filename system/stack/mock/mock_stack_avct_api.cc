@@ -29,8 +29,8 @@ AvctResult AVCT_CreateBrowse(uint8_t /* handle */, tAVCT_ROLE /* role */) {
   inc_func_call_count(__func__);
   return AvctResult::kSuccess;
 }
-AvctResult AVCT_CreateConn(uint8_t* /* p_handle */, tAVCT_CC* /* p_cc */,
-                           const RawAddress& /* peer_addr */) {
+AvctResult AVCT_CreateConnection(const RawAddress& /* peer_addr */, const tAVCT_CC& /* cc */,
+                                 uint8_t* /* p_handle */) {
   inc_func_call_count(__func__);
   return AvctResult::kSuccess;
 }
@@ -51,7 +51,7 @@ AvctResult AVCT_RemoveBrowse(uint8_t /* handle */) {
   inc_func_call_count(__func__);
   return AvctResult::kSuccess;
 }
-AvctResult AVCT_RemoveConn(uint8_t /* handle */) {
+AvctResult AVCT_RemoveConnection(uint8_t /* handle */) {
   inc_func_call_count(__func__);
   return AvctResult::kSuccess;
 }

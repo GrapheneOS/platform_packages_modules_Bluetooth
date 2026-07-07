@@ -45,14 +45,14 @@ using namespace bluetooth;
  * Returns          pointer to the ccb, or nullptr if none could be allocated.
  *
  ******************************************************************************/
-tAVCT_CCB* avct_ccb_alloc(tAVCT_CC* p_cc) {
+tAVCT_CCB* avct_ccb_alloc(const tAVCT_CC& cc) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   uint8_t i;
 
   for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (!p_ccb->allocated) {
       p_ccb->allocated = AVCT_ALOC_LCB;
-      memcpy(&p_ccb->cc, p_cc, sizeof(tAVCT_CC));
+      p_ccb->cc = cc;
       log::verbose("Allocated ccb idx:{}", i);
       break;
     }

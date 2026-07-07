@@ -98,7 +98,7 @@ void AVCT_Register() {
  *                  It is called when AVCTP is no longer being used by any
  *                  application in the system.  Before this function can be
  *                  called, all connections must be removed with
- *                  AVCT_RemoveConn().
+ *                  AVCT_RemoveConnection().
  *
  *
  * Returns          void
@@ -122,61 +122,53 @@ void AVCT_Deregister(void) {
   }
 }
 
-/*******************************************************************************
- *
- * Function         AVCT_CreateConn
- *
- * Description      Create an AVCTP connection.  There are two types of
- *                  connections, initiator and acceptor, as determined by
- *                  the p_cc->role parameter.  When this function is called to
- *                  create an initiator connection, an AVCTP connection to
- *                  the peer device is initiated if one does not already exist.
- *                  If an acceptor connection is created, the connection waits
- *                  passively for an incoming AVCTP connection from a peer
- *                  device.
- *
- *
- * Returns          AvctResult::kSuccess if successful, otherwise error.
- *
- ******************************************************************************/
-AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr) {
-  if (p_handle == nullptr || p_cc == nullptr) {
+// See avct_api.h for documentation.
+AvctResult AVCT_CreateConnection(const RawAddress& peer_addr, const tAVCT_CC& cc,
+                                 uint8_t* p_handle) {
+  if (p_handle == nullptr) {
     return AvctResult::kFail;
   }
 
-  log::verbose("AVCT_CreateConn:{}, target:{}, controller:{} peer:{}", avct_role_text(p_cc->role),
-               p_cc->is_target, p_cc->is_controller, peer_addr);
+  log::verbose("avct_role:{}, target:{}, controller:{} peer_addr:{}", avct_role_text(cc.role),
+               cc.is_target, cc.is_controller, peer_addr);
 
-  /* Allocate ccb; if no ccbs, return failure */
-  tAVCT_CCB* p_ccb = avct_ccb_alloc(p_cc);
+  // Connection Context Management:
+  // Allocate Connection Control Block (CCB) to manage the connection context.
+  // If no resources are available, return failure.
+  tAVCT_CCB* p_ccb = avct_ccb_alloc(cc);
   if (p_ccb == nullptr) {
     return AvctResult::kNoResources;
   }
 
-  /* get handle */
+  // Get the handle associated with this connection context
   *p_handle = avct_ccb_to_idx(p_ccb);
 
-  /* if acceptor connection, we are done */
-  if (p_cc->role != AVCT_ROLE_INITIATOR) {
+  // If acceptor connection, we are done for now. The connection context is
+  // established, but the physical channel is not created until the remote
+  // initiator connects.
+  if (cc.role != AVCT_ROLE_INITIATOR) {
     return AvctResult::kSuccess;
   }
 
-  /* find link; if none allocate a new one */
+  // Physical Channel Establishment (Initiator):
+  // We need to set up the control channel for this connection.
+
+  // Find existing link control block (LCB) for the peer; if none, allocate a new one.
   tAVCT_LCB* p_lcb = avct_lcb_by_bd(peer_addr);
   if (p_lcb == nullptr) {
     p_lcb = avct_lcb_alloc(peer_addr);
     if (p_lcb == nullptr) {
-      /* no link resources; free ccb as well */
+      // Free the allocated connection context if link resources are unavailable
       avct_ccb_dealloc(p_ccb);
       return AvctResult::kNoResources;
     }
-  } else if (avct_lcb_has_pid(p_lcb, p_cc->pid)) {
-    /* check if PID already in use */
+  } else if (avct_lcb_has_pid(p_lcb, cc.pid)) {
+    // Check if the Protocol ID (PID) is already in use on this link
     avct_ccb_dealloc(p_ccb);
     return AvctResult::kPidInUse;
   }
 
-  /* bind lcb to ccb */
+  // Bind the link to the connection context
   p_ccb->p_lcb = p_lcb;
   log::verbose("ch_state:{}", avct_ch_state_text(p_lcb->ch_state));
   tAVCT_LCB_EVT avct_lcb_evt = {
@@ -187,21 +179,9 @@ AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& 
   return AvctResult::kSuccess;
 }
 
-/*******************************************************************************
- *
- * Function         AVCT_RemoveConn
- *
- * Description      Remove an AVCTP connection.  This function is called when
- *                  the application is no longer using a connection.  If this
- *                  is the last connection to a peer the L2CAP channel for AVCTP
- *                  will be closed.
- *
- *
- * Returns          AvctResult::kSuccess if successful, otherwise error.
- *
- ******************************************************************************/
-AvctResult AVCT_RemoveConn(uint8_t handle) {
-  log::verbose("AVCT_RemoveConn");
+// See avct_api.h for documentation.
+AvctResult AVCT_RemoveConnection(uint8_t handle) {
+  log::verbose("handle:{}", handle);
 
   /* map handle to ccb */
   tAVCT_CCB* p_ccb = avct_ccb_by_idx(handle);
