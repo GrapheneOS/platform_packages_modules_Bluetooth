@@ -1826,15 +1826,25 @@ impl BtifBluetoothCallbacks for Bluetooth {
     }
 
     fn ssp_request(&mut self, remote_addr: RawAddress, variant: PairingVariant, passkey: u32) {
-        // Accept the Just-Works pairing that we initiated or accept incoming ssp pairing if the
-        // policy enabled, reject otherwise.
-        if variant == PairingVariant::Consent {
+        // Accept the Just-Works pairing and Passkey notification(*) that we initiated, or incoming
+        // ssp pairing if the policy enabled, reject otherwise.
+        // (*) Passkey notification requires extra user confirmation since b/530813397. On floss we
+        // auto-confirm instead of asking the user.
+        if variant == PairingVariant::Consent || variant == PairingVariant::PasskeyNotification {
             let initiated_by_us = Some(remote_addr) == self.active_pairing_address;
+            let accept = self.is_accept_ssp_request || initiated_by_us;
             self.set_pairing_confirmation(
                 BluetoothDevice::new(remote_addr, "".to_string()),
-                self.is_accept_ssp_request || initiated_by_us,
+                accept,
             );
-            return;
+
+            if variant == PairingVariant::Consent {
+                return;
+            }
+            // No need to show the passkey for a rejected bond
+            if variant == PairingVariant::PasskeyNotification && !accept {
+                return;
+            }
         }
 
         // Currently this supports many agent because we accept many callbacks.
