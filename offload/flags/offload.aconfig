@@ -7,3 +7,13 @@ flag {
   description: "Flag for enabling peripheral decoding feature in Software Offload Library"
   bug: "475344085"
 }
+
+flag {
+  name: "swoffload_mono_downmix"
+  namespace: "bluetooth"
+  description: "Flag for enabling mono downmix on single earbud in Software Offload Library"
+  bug: "531993510"
+  metadata {
+    purpose: PURPOSE_BUGFIX
+  }
+}
