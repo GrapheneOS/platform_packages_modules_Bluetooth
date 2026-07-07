@@ -27,3 +27,11 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "enable_sdp_pdl"
+    namespace: "bluetooth"
+    description: "Gate SDP packet serialization and parsing behind PDL"
+    bug: "527619724"
+}
+
