@@ -1368,7 +1368,7 @@ void btm_ble_connected(const RawAddress& bda, uint16_t handle, uint8_t /* enc_mo
 }
 
 static void get_appearance(const RawAddress& bda) {
-  const BtmDevice* p_device = btm_find_dev(bda);
+  BtmDevice* p_device = btm_get_dev(bda);
   if (p_device == nullptr) {
     log::warn("No security record for {}", bda);
     return;
@@ -1394,11 +1394,10 @@ static void get_appearance(const RawAddress& bda) {
   }
 
   // Read Appearance characteristic unless it is one of those devices which don't support it
-  BD_NAME remote_name = {};
-  if (p_device->sec_rec.is_name_known() && BTM_GetRemoteDeviceName(bda, remote_name) &&
-      interop_match_name(INTEROP_DISABLE_READ_LE_APPEARANCE, (const char*)remote_name)) {
+  if ((p_device->sec_rec.is_name_known() || BTM_GetRemoteDeviceName(bda, p_device->sec_bd_name)) &&
+      interop_match_name(INTEROP_DISABLE_READ_LE_APPEARANCE, (const char*)p_device->sec_bd_name)) {
     log::warn("Name {} matches IOP database, not reading appearance for {}",
-              (const char*)remote_name, bda);
+              (const char*)p_device->sec_bd_name, bda);
     return;
   }
 
