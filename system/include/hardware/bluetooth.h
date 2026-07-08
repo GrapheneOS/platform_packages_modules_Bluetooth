@@ -533,7 +533,9 @@ typedef struct {
 #define OOB_TK_SIZE 16
 #define OOB_LE_FLAG_SIZE 1
 #define OOB_LE_ROLE_SIZE 1
-#define OOB_LE_APPEARANCE_SIZE 2
+
+constexpr int OOB_LE_APPEARANCE_SIZE = sizeof(LeAppearance);
+
 /** Represents the actual Out of Band data itself */
 typedef struct bt_oob_data_s {
   // Both
@@ -552,7 +554,7 @@ typedef struct bt_oob_data_s {
   uint8_t le_device_role;                        /* Supported and preferred role of device */
   uint8_t sm_tk[OOB_TK_SIZE];                    /* Security Manager TK Value (LE Only) */
   uint8_t le_flags;                              /* LE Flags for discoverability and features */
-  uint8_t le_appearance[OOB_LE_APPEARANCE_SIZE]; /* For the appearance of the device */
+  LeAppearance le_appearance;                    /* For the appearance of the device */
 } bt_oob_data_t;
 
 /** Bluetooth Device Type */

@@ -266,7 +266,7 @@ static tBTM_BLE_PA_SYNC_TX_CB btm_ble_pa_sync_cb;
 static void btm_ble_stop_observe(void);
 static void btm_ble_inquiry_timer_timeout(void* data);
 static void btm_ble_observer_timer_timeout(void* data);
-static DEV_CLASS btm_ble_appearance_to_cod(uint16_t appearance);
+static DEV_CLASS btm_ble_appearance_to_cod(LeAppearance appearance);
 static void btm_ble_msft_adv_mon_enable(bool enable, bool restart_scan);
 static void btm_update_scanner_filter_policy(uint8_t policy);
 static bool use_msft_filtering();
@@ -1031,7 +1031,7 @@ static uint8_t btm_ble_is_discoverable(const RawAddress& /* bda */,
  * Note: To add mapping for a new BLE appearance value for a category, add the
  *  mapping under the appropriate APPEARANCE_TO_COD_XXXX macro.
  */
-static DEV_CLASS btm_ble_appearance_to_cod(uint16_t appearance) {
+static DEV_CLASS btm_ble_appearance_to_cod(LeAppearance appearance) {
   if (com_android_bluetooth_flags_add_hearing_aid_class_of_device()) {
     switch (appearance) {
       // Mapping for New Hearing Aid CoD based on add_hearing_aid_class_of_device flag.
@@ -1057,8 +1057,8 @@ DEV_CLASS btm_ble_get_appearance_as_cod(std::vector<uint8_t> const& data) {
     std::span<const uint8_t> ad(data.data(), data.size());
     auto app_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_APPEARANCE);
     if (app_field.has_value() && app_field->size() == 2) {
-      return btm_ble_appearance_to_cod((uint16_t)app_field->data()[0] |
-                                       (app_field->data()[1] << 8));
+      return btm_ble_appearance_to_cod(
+              static_cast<LeAppearance>(app_field->data()[0] | (app_field->data()[1] << 8)));
     }
 
     auto srv_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_16SRV_CMPL);
@@ -1084,7 +1084,7 @@ DEV_CLASS btm_ble_get_appearance_as_cod(std::vector<uint8_t> const& data) {
     const uint8_t* p_uuid16 =
             AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_APPEARANCE, &len);
     if (p_uuid16 && len == 2) {
-      return btm_ble_appearance_to_cod((uint16_t)p_uuid16[0] | (p_uuid16[1] << 8));
+      return btm_ble_appearance_to_cod(static_cast<LeAppearance>(p_uuid16[0] | (p_uuid16[1] << 8)));
     }
 
     p_uuid16 = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_16SRV_CMPL, &len);
