@@ -324,9 +324,15 @@ tBTA_GATTC_SERV* bta_gattc_find_scb_by_cid(tCONN_ID conn_id) {
 
   if (p_clcb) {
     return p_clcb->p_srcb;
-  } else {
-    return NULL;
   }
+
+  tBTA_GATTC_SERV* p_srcb = &bta_gattc_cb.known_server[0];
+  for (int i = 0; i < BTA_GATTC_KNOWN_SR_MAX; i++, p_srcb++) {
+    if (p_srcb->in_use && p_srcb->discovery_in_progress && p_srcb->discovery_conn_id == conn_id) {
+      return p_srcb;
+    }
+  }
+  return NULL;
 }
 /*******************************************************************************
  *
