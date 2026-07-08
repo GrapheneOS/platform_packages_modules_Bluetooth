@@ -36,7 +36,6 @@ cc_library_static {
         "src/config_cache_helper.cc",
         "src/device.cc",
         "src/legacy_config_file.cc",
-        "src/shim_config.cc",
         "src/storage_module.cc",
     ],
     static_libs: [

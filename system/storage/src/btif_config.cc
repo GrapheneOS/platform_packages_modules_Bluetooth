@@ -29,6 +29,7 @@
 #include <openssl/rand.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -37,8 +38,6 @@
 #include <unordered_map>
 
 #include "common/address_obfuscator.h"
-#include "main/shim/entry.h"
-#include "shim_config.h"
 
 #define TEMPORARY_SECTION_CAPACITY 10000
 
@@ -191,31 +190,43 @@ bool btif_set_device_clockoffset(const RawAddress& bda, int clock_offset) {
 bool btif_config_exist(const std::string& section, const std::string& key) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::HasProperty(section, key);
+  return bluetooth::storage::g_storage->HasProperty(section, key);
 }
 
 bool btif_config_get_int(const std::string& section, const std::string& key, int* value) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::GetInt(section, key, value);
+  log::assert_that(value != nullptr, "assert failed: value != nullptr");
+  auto ret = bluetooth::storage::g_storage->GetInt(section, key);
+  if (ret) {
+    *value = *ret;
+  }
+  return ret.has_value();
 }
 
 bool btif_config_set_int(const std::string& section, const std::string& key, int value) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::SetInt(section, key, value);
+  bluetooth::storage::g_storage->SetInt(section, key, value);
+  return true;
 }
 
 bool btif_config_get_uint64(const std::string& section, const std::string& key, uint64_t* value) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::GetUint64(section, key, value);
+  log::assert_that(value != nullptr, "assert failed: value != nullptr");
+  auto ret = bluetooth::storage::g_storage->GetUint64(section, key);
+  if (ret) {
+    *value = *ret;
+  }
+  return ret.has_value();
 }
 
 bool btif_config_set_uint64(const std::string& section, const std::string& key, uint64_t value) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::SetUint64(section, key, value);
+  bluetooth::storage::g_storage->SetUint64(section, key, value);
+  return true;
 }
 
 /*******************************************************************************
@@ -241,41 +252,71 @@ bool btif_config_get_str(const std::string& section, const std::string& key, cha
                          size_t* size_bytes) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::GetStr(section, key, value, size_bytes);
+  log::assert_that(value != nullptr, "assert failed: value != nullptr");
+  log::assert_that(size_bytes != nullptr, "assert failed: size_bytes != nullptr");
+  if (*size_bytes == 0) {
+    return bluetooth::storage::g_storage->HasProperty(section, key);
+  }
+  auto str = bluetooth::storage::g_storage->GetProperty(section, key);
+  if (!str) {
+    return false;
+  }
+  // std::string::copy does not null-terminate resultant string by default
+  // avoided using strlcpy to prevent extra dependency
+  *size_bytes = str->copy(value, *size_bytes - 1);
+  value[*size_bytes] = '\0';
+  *size_bytes += 1;
+  return true;
 }
 
 bool btif_config_set_str(const std::string& section, const std::string& key,
                          const std::string& value) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::SetStr(section, key, value);
+  bluetooth::storage::g_storage->SetProperty(section, key, value);
+  return true;
 }
 
 bool btif_config_get_bin(const std::string& section, const std::string& key, uint8_t* value,
                          size_t* length) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::GetBin(section, key, value, length);
+  log::assert_that(value != nullptr, "assert failed: value != nullptr");
+  log::assert_that(length != nullptr, "assert failed: length != nullptr");
+  auto value_vec = bluetooth::storage::g_storage->GetBin(section, key);
+  if (!value_vec) {
+    return false;
+  }
+  *length = std::min(value_vec->size(), *length);
+  std::memcpy(value, value_vec->data(), *length);
+  return true;
 }
 
 size_t btif_config_get_bin_length(const std::string& section, const std::string& key) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::GetBinLength(section, key);
+  auto value_vec = bluetooth::storage::g_storage->GetBin(section, key);
+  if (!value_vec) {
+    return 0;
+  }
+  return value_vec->size();
 }
 
 bool btif_config_set_bin(const std::string& section, const std::string& key, const uint8_t* value,
                          size_t length) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::SetBin(section, key, value, length);
+  log::assert_that(value != nullptr, "assert failed: value != nullptr");
+  std::vector<uint8_t> value_vec(value, value + length);
+  bluetooth::storage::g_storage->SetBin(section, key, value_vec);
+  return true;
 }
 
 std::vector<RawAddress> btif_config_get_paired_devices() {
   std::vector<std::string> names;
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  names = bluetooth::shim::BtifConfigInterface::GetPersistentDevices();
+  names = bluetooth::storage::g_storage->GetPersistentSections();
 
   std::vector<RawAddress> result;
   result.reserve(names.size());
@@ -292,21 +333,21 @@ std::vector<RawAddress> btif_config_get_paired_devices() {
 bool btif_config_remove(const std::string& section, const std::string& key) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  return bluetooth::shim::BtifConfigInterface::RemoveProperty(section, key);
+  return bluetooth::storage::g_storage->RemoveProperty(section, key);
 }
 
 void btif_config_remove_device(const std::string& section) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  bluetooth::shim::BtifConfigInterface::RemoveSection(section);
+  bluetooth::storage::g_storage->RemoveSection(section);
 }
 
 void btif_config_remove_device_with_key(const std::string& key) {
   log::assert_that(bluetooth::storage::g_storage != nullptr,
                    "assert failed: bluetooth::storage::g_storage != nullptr");
-  bluetooth::shim::BtifConfigInterface::RemoveSectionWithProperty(key);
+  bluetooth::storage::g_storage->RemoveSectionWithProperty(key);
 }
 
 void btif_config_convert_encrypt_or_decrypt_key_if_needed() {
-  bluetooth::shim::BtifConfigInterface::ConvertEncryptOrDecryptKeyIfNeeded();
+  bluetooth::storage::g_storage->ConvertEncryptOrDecryptKeyIfNeeded();
 }
