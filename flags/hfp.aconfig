@@ -254,3 +254,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "check_esco_support_when_initiate_sco"
+    namespace: "bluetooth"
+    description: "Check if peer supports eSCO when initiating SCO connection from AG."
+    bug: "532399317"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
