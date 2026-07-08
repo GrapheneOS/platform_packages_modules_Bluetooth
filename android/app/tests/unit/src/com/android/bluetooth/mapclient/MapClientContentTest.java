@@ -38,6 +38,8 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.UserManager;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.Telephony.Mms;
 import android.provider.Telephony.Sms;
 import android.telephony.SubscriptionInfo;
@@ -49,6 +51,7 @@ import android.util.Log;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 import com.android.vcard.VCardConstants;
@@ -71,6 +74,7 @@ import java.util.Map;
 @RunWith(BluetoothTestRunner.class)
 public class MapClientContentTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private MapClientContent.Callbacks mCallbacks;
@@ -356,17 +360,17 @@ public class MapClientContentTest {
      * <p>Actions: - Invoke {@link MapClientContent#setRemoteDeviceOwnNumber} with a non-null
      * number.
      *
-     * <p>Outcome: - {@link MapClientContent#mPhoneNumber} should now store the number.
+     * <p>Outcome: - {@link MapClientContent#getRemoteDeviceOwnNumber} should now store the number.
      */
     @Test
     public void testSetRemoteDeviceOwnNumber() {
         String testNumber = "5551212";
 
         mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
-        assertThat(mMapClientContent.mPhoneNumber).isNull();
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isNull();
 
         mMapClientContent.setRemoteDeviceOwnNumber(testNumber);
-        assertThat(mMapClientContent.mPhoneNumber).isEqualTo(testNumber);
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo(testNumber);
     }
 
     /** Test to validate that some poorly formatted messages don't crash. */
@@ -462,6 +466,114 @@ public class MapClientContentTest {
         mMapClientContent.deleteMessage(HANDLE_2);
         verify(missingContentProvider, never())
                 .delete(any(Uri.class), anyString(), any(String[].class));
+    }
+
+    /** Test our canonicalization scheme, the canonicalization of null should return null */
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_CLIENT_LOOSEN_CANONICALIZATION)
+    public void testCanonicalizePhoneNumber_nullNumber_returnsNull() {
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+        mMapClientContent.setRemoteDeviceOwnNumber(null);
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isNull();
+    }
+
+    /**
+     * Test our canonicalization scheme, the canonicalization of an empty phone number should return
+     * empty
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_CLIENT_LOOSEN_CANONICALIZATION)
+    public void testCanonicalizePhoneNumber_emptyNumber_returnsEmpty() {
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+        mMapClientContent.setRemoteDeviceOwnNumber("");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("");
+    }
+
+    /**
+     * Test our canonicalization scheme, the canonicalization of a vanity phone number with letters
+     * should return the same number, unaltered
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_CLIENT_LOOSEN_CANONICALIZATION)
+    public void testCanonicalizePhoneNumber_vanityPhoneNumber_returnsVanityPhoneNumber() {
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+        mMapClientContent.setRemoteDeviceOwnNumber("1-800-CALL-NOW");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("1-800-CALL-NOW");
+    }
+
+    /**
+     * Test our canonicalization scheme, the canonicalization of a phone number without any symbols
+     * should return that exact number
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_CLIENT_LOOSEN_CANONICALIZATION)
+    public void testCanonicalizePhoneNumber_numberWithoutSymbols_returnsNumber() {
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+        mMapClientContent.setRemoteDeviceOwnNumber("12345678901");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("12345678901");
+    }
+
+    /**
+     * Test our canonicalization scheme, the canonicalization of a phone number with symbols should
+     * return that exact number
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_CLIENT_LOOSEN_CANONICALIZATION)
+    public void testCanonicalizePhoneNumber_numberWithSymbols_returnsNumber() {
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+
+        // Try a handful of representations with different mixes of -, (), and + with a numerical
+        // phone number
+        mMapClientContent.setRemoteDeviceOwnNumber("1-234-567-8901");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("12345678901");
+
+        mMapClientContent.setRemoteDeviceOwnNumber("+1(234)567-8901");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("+12345678901");
+
+        mMapClientContent.setRemoteDeviceOwnNumber("+12345678901");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("+12345678901");
+
+        mMapClientContent.setRemoteDeviceOwnNumber("+1(234)5678901");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("+12345678901");
+
+        mMapClientContent.setRemoteDeviceOwnNumber("+1(234)-567-8901");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("+12345678901");
+    }
+
+    /**
+     * Test our canonicalization scheme, the canonicalization of a carrier phone number should
+     * return that number, unaltered
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_CLIENT_LOOSEN_CANONICALIZATION)
+    public void testCanonicalizePhoneNumber_carrierPhoneNumber_returnsCarrierPhoneNumber() {
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+        mMapClientContent.setRemoteDeviceOwnNumber("GOOGLE-FI");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("GOOGLE-FI");
+    }
+
+    /**
+     * Test our canonicalization scheme, the canonicalization of an email address should return the
+     * email address, unaltered
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_CLIENT_LOOSEN_CANONICALIZATION)
+    public void testCanonicalizePhoneNumber_emailAddress_returnsEmailAddress() {
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+        mMapClientContent.setRemoteDeviceOwnNumber("Name@email.com");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("Name@email.com");
+    }
+
+    /**
+     * Test our canonicalization scheme, the canonicalization of a friendly name should return the
+     * friendly name, unaltered
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_CLIENT_LOOSEN_CANONICALIZATION)
+    public void testCanonicalizePhoneNumber_friendyName_returnsFriendyName() {
+        mMapClientContent = new MapClientContent(mAdapterService, mCallbacks, mDevice);
+        mMapClientContent.setRemoteDeviceOwnNumber("First Name");
+        assertThat(mMapClientContent.getRemoteDeviceOwnNumber()).isEqualTo("First Name");
     }
 
     /**
