@@ -437,7 +437,6 @@ TEST_F_WITH_FLAGS(BtaGattTest, bta_gattc_op_cmpl_during_discovery_write,
                                   .write_cb = bta_gatt_write_complete_callback,
                                   .write_cb_data = static_cast<void*>(this),
                           }};
-  client_channel_control_block.request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
 
   tBTA_GATTC_DATA data = {
           .event = BTA_GATTC_OP_CMPL_EVT,

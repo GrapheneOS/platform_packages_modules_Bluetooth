@@ -136,9 +136,7 @@ static void bta_gattc_explore_next_service(tBTA_GATTC_SERV* p_srvc_cb) {
   const auto& descriptors = p_srvc_cb->pending_discovery.DescriptorHandlesToRead();
   if (!descriptors.empty()) {
     // set request field to READ_EXT_PROP_DESC
-    tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(p_srvc_cb->discovery_conn_id);
-    if (!p_clcb) return;
-    p_clcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_READ_EXT_PROP_DESC;
+    p_srvc_cb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_READ_EXT_PROP_DESC;
 
     if (p_srvc_cb->read_multiple_not_supported || descriptors.size() == 1) {
       tGATT_READ_PARAM read_param{
@@ -242,17 +240,26 @@ void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA
     log::warn("No pending gatt client command, fall thru");
   }
 
+  if (p_srcb->discovery_conn_id != p_clcb->bta_conn_id) {
+    /* for clients in "discovery" state that are not actually performing discovery, let the commands
+     * pass through */
+    if (p_clcb->p_q_cmd.has_value()) {
+      bta_gattc_op_cmpl(p_clcb, std::move(data));
+    }
+    return;
+  }
+
   // Currently, there are two cases needed to be handled.
   // 1. Read ext prop descriptor value after service discovery
   // 2. Read db hash before starting service discovery
-  switch (p_clcb->request_during_discovery) {
+  switch (p_srcb->request_during_discovery) {
     case BTA_GATTC_DISCOVER_REQ_READ_EXT_PROP_DESC:
       bta_gattc_read_ext_prop_desc_cmpl(p_srcb, &op_cmpl);
       break;
     case BTA_GATTC_DISCOVER_REQ_READ_DB_HASH:
     case BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG: {
       bool is_svc_chg =
-              (p_clcb->request_during_discovery == BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG);
+              (p_srcb->request_during_discovery == BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG);
       bta_gattc_read_db_hash_cmpl(p_srcb, &op_cmpl, is_svc_chg);
       break;
     }
@@ -389,13 +396,10 @@ static bool bta_gattc_read_db_hash(tBTA_GATTC_SERV* p_srcb, bool is_svc_chg) {
     return false;
   }
 
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(p_srcb->discovery_conn_id);
-  if (!p_clcb) return false;
-
   if (is_svc_chg) {
-    p_clcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG;
+    p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG;
   } else {
-    p_clcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_READ_DB_HASH;
+    p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_READ_DB_HASH;
   }
 
   return true;
@@ -410,9 +414,7 @@ static void bta_gattc_read_db_hash_cmpl(tBTA_GATTC_SERV* p_srcb, const tBTA_GATT
     return;
   }
 
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(p_srcb->discovery_conn_id);
-  if (!p_clcb) return;
-  p_clcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
+  p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
 
   // run match flow only if the status is success
   bool matched = false;
@@ -492,12 +494,11 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_SERV* p_srvc_cb,
     return;
   }
 
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(p_srvc_cb->discovery_conn_id);
-  if (!p_clcb || !p_srvc_cb->discovery_in_progress) {
+  if (!p_srvc_cb->discovery_in_progress) {
     log::verbose("not active in discover state");
     return;
   }
-  p_clcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
+  p_srvc_cb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
   const uint8_t status = p_data->status;
 
   if (status == GATT_REQ_NOT_SUPPORTED && !p_srvc_cb->read_multiple_not_supported) {
@@ -575,6 +576,7 @@ void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
 
 /** when a SRCB start discovery, tell all related clcb and set the state */
 static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
+  p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
   for (auto& p_clcb : bta_gattc_cb.clcb_set) {
     if (p_clcb->p_srcb != p_srcb) {
       continue;
@@ -593,7 +595,6 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
 
     p_clcb->status = GATT_SUCCESS;
     bta_gattc_set_state(p_clcb.get(), BTA_GATTC_DISCOVER_ST);
-    p_clcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
   }
 }
 
