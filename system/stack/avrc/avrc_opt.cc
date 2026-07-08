@@ -85,61 +85,14 @@ static BT_HDR* avrc_vendor_msg(tAVRC_MSG_VENDOR* p_msg) {
   return p_cmd;
 }
 
-/******************************************************************************
- *
- * Function         AVRC_VendorCmd
- *
- * Description      Send a VENDOR DEPENDENT command to the peer device.  This
- *                  function can only be called for controller role connections.
- *                  Any response message from the peer is passed back through
- *                  the tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.
- *
- *                      p_msg: Pointer to VENDOR DEPENDENT message structure.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+// See header for documentation.
 AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
-  BT_HDR* p_buf = avrc_vendor_msg(p_msg);
-  return p_buf ? AVCT_MsgReq(handle, label, AVCT_CMD, p_buf) : AvctResult::kNoResources;
+  return p_msg ? AVCT_ControlMsgReq(handle, label, AVCT_CMD, avrc_vendor_msg(p_msg))
+               : AvctResult::kNoResources;
 }
 
-/******************************************************************************
- *
- * Function         AVRC_VendorRsp
- *
- * Description      Send a VENDOR DEPENDENT response to the peer device.  This
- *                  function can only be called for target role connections.
- *                  This function must be called when a VENDOR DEPENDENT
- *                  command message is received from the peer through the
- *                  tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.  Must be the same value as
- *                      passed with the command message in the callback
- *                      function.
- *
- *                      p_msg: Pointer to VENDOR DEPENDENT message structure.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+// See header for documentation.
 AvctResult AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) {
-  BT_HDR* p_buf = avrc_vendor_msg(p_msg);
-  return p_buf ? AVCT_MsgReq(handle, label, AVCT_RSP, p_buf) : AvctResult::kNoResources;
+  return p_msg ? AVCT_ControlMsgReq(handle, label, AVCT_RSP, avrc_vendor_msg(p_msg))
+               : AvctResult::kNoResources;
 }

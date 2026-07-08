@@ -254,7 +254,7 @@ void avrc_send_next_vendor_cmd(uint8_t handle) {
                  std::format_ptr(p_next_cmd), handle, next_label);
 
     /* Send the message */
-    if ((AVCT_MsgReq(handle, next_label, AVCT_CMD, p_next_cmd)) == AvctResult::kSuccess) {
+    if ((AVCT_ControlMsgReq(handle, next_label, AVCT_CMD, p_next_cmd)) == AvctResult::kSuccess) {
       /* Start command timer to wait for response */
       avrc_start_cmd_timer(handle, next_label, AVRC_MSG_MASK_IS_VENDOR_CMD);
       return;
@@ -431,7 +431,7 @@ static AvctResult avrc_send_continue_frag(uint8_t handle, uint8_t label) {
     p_fcb->frag_enabled = false;
     p_fcb->p_fmsg = nullptr;
   }
-  return AVCT_MsgReq(handle, label, cr, p_pkt);
+  return AVCT_ControlMsgReq(handle, label, cr, p_pkt);
 }
 
 /******************************************************************************
@@ -480,7 +480,7 @@ static BT_HDR* avrc_proc_vendor_command(uint8_t handle, uint8_t label, BT_HDR* p
             UINT16_TO_BE_STREAM(p_data, 0);
             p_pkt->len = (p_data - p_begin);
           }
-          AVCT_MsgReq(handle, label, AVCT_RSP, p_pkt);
+          AVCT_ControlMsgReq(handle, label, AVCT_RSP, p_pkt);
           p_msg->hdr.opcode = AVRC_OP_DROP;
           break;
 
@@ -655,7 +655,7 @@ static tAVRC_DROP_CODE avrc_proc_far_msg(uint8_t handle, uint8_t label, uint8_t 
   if (cr == AVCT_CMD) {
     p_rsp = avrc_proc_vendor_command(handle, label, *pp_pkt, p_msg);
     if (p_rsp) {
-      AVCT_MsgReq(handle, label, AVCT_RSP, p_rsp);
+      AVCT_ControlMsgReq(handle, label, AVCT_RSP, p_rsp);
       osi_free_and_reset((void**)pp_pkt);
       drop_code = tAVRC_DROP_CODE::HANDLED_INTERNALLY;
     } else if (p_msg->hdr.opcode == AVRC_OP_DROP) {
@@ -993,7 +993,7 @@ static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT
 
   if (p_rsp) {
     /* set to send response right away */
-    AVCT_MsgReq(handle, label, cr, p_rsp);
+    AVCT_ControlMsgReq(handle, label, cr, p_rsp);
     drop = true;
   }
 
@@ -1385,7 +1385,11 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
   }
 
   /* Send the message */
-  status = AVCT_MsgReq(handle, label, cr, p_pkt);
+  if (p_pkt->layer_specific == AVCT_DATA_BROWSE) {
+    status = AVCT_BrowseMsgReq(handle, label, cr, p_pkt);
+  } else {
+    status = AVCT_ControlMsgReq(handle, label, cr, p_pkt);
+  }
   if ((status == AvctResult::kSuccess) && (cr == AVCT_CMD)) {
     /* If a command was successfully sent, indicate that a response is pending
      */
@@ -1398,85 +1402,24 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
   return status;
 }
 
-/******************************************************************************
- *
- * Function         AVRC_PassCmd
- *
- * Description      Send a PASS THROUGH command to the peer device.  This
- *                  function can only be called for controller role connections.
- *                  Any response message from the peer is passed back through
- *                  the tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.
- *
- *                      p_msg: Pointer to PASS THROUGH message structure.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+// See header for documentation.
 AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
-  BT_HDR* p_buf;
-  AvctResult status = AvctResult::kNoResources;
   if (!p_msg) {
     return AvctResult::kBadParam;
   }
-
   p_msg->hdr.ctype = AVRC_CMD_CTRL;
-  p_buf = avrc_pass_msg(p_msg);
-  if (p_buf) {
-    status = AVCT_MsgReq(handle, label, AVCT_CMD, p_buf);
-    if (status == AvctResult::kSuccess) {
-      /* Start command timer to wait for response */
-      avrc_start_cmd_timer(handle, label, 0);
-    }
+  AvctResult status = AVCT_ControlMsgReq(handle, label, AVCT_CMD, avrc_pass_msg(p_msg));
+  if (status == AvctResult::kSuccess) {
+    /* Start command timer to wait for response */
+    avrc_start_cmd_timer(handle, label, 0);
   }
   return status;
 }
 
-/******************************************************************************
- *
- * Function         AVRC_PassRsp
- *
- * Description      Send a PASS THROUGH response to the peer device.  This
- *                  function can only be called for target role connections.
- *                  This function must be called when a PASS THROUGH command
- *                  message is received from the peer through the
- *                  tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.  Must be the same value as
- *                      passed with the command message in the callback
- *                      function.
- *
- *                      p_msg: Pointer to PASS THROUGH message structure.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+// See header for documentation.
 AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
-  BT_HDR* p_buf;
-  if (!p_msg) {
-    return AvctResult::kBadParam;
-  }
-
-  p_buf = avrc_pass_msg(p_msg);
-  if (p_buf) {
-    return AVCT_MsgReq(handle, label, AVCT_RSP, p_buf);
-  }
-  return AvctResult::kNoResources;
+  return p_msg ? AVCT_ControlMsgReq(handle, label, AVCT_RSP, avrc_pass_msg(p_msg))
+               : AvctResult::kBadParam;
 }
 
 /******************************************************************************

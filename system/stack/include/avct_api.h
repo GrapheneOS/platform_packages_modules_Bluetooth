@@ -283,30 +283,55 @@ uint16_t AVCT_GetBrowseMtu(uint8_t handle);
  ******************************************************************************/
 uint16_t AVCT_GetPeerMtu(uint8_t handle);
 
-/*******************************************************************************
+/**
+ * Send an AVCTP control message to a peer device.
  *
- * Function         AVCT_MsgReq
+ * In calling AVCT_ControlMsgReq(), the application should keep track of the
+ * congestion state of AVCTP as communicated with events
+ * tAVCT_EVENT::CONG_IND and tAVCT_EVENT::UNCONG_IND on the control channel.
+ * If the application calls AVCT_ControlMsgReq() when AVCTP is congested,
+ * the message may be discarded.
  *
- * Description      Send an AVCTP message to a peer device.  In calling
- *                  AVCT_MsgReq(), the application should keep track of the
- *                  congestion state of AVCTP as communicated with events
- *                  tAVCT_EVENT::CONG_IND and tAVCT_EVENT::UNCONG_IND.   If the
- *                  application calls AVCT_MsgReq() when AVCTP is congested
- *                  the message may be discarded.  The application may make its
- *                  first call to AVCT_MsgReq() after it receives an
- *                  tAVCT_EVENT::CONNECT_CFM or tAVCT_EVENT::CONNECT_IND on control
- *                  channel or
- *                  tAVCT_EVENT::BROWSE_CONN_CFM or tAVCT_EVENT::BROWSE_CONN_IND on
- *                  browsing channel.
+ * The application may make its first call to AVCT_ControlMsgReq() after it
+ * receives a tAVCT_EVENT::CONNECT_CFM or tAVCT_EVENT::CONNECT_IND event
+ * on the control channel.
  *
- *                  p_msg->layer_specific must be set to
- *                  AVCT_DATA_CTRL for control channel traffic;
- *                  AVCT_DATA_BROWSE for for browse channel traffic.
+ * @param handle The connection handle.
+ * @param label The transaction label.
+ * @param cr Command/Response indicator (AVCT_CMD or AVCT_RSP).
+ * @param p_buf Pointer to the buffer containing the control message.
  *
- * Returns          AvctResult::kSuccess if successful, otherwise error.
+ * @return AvctResult::kSuccess if successful.
+ *         AvctResult::kBadHandle if the handle is invalid.
+ *         AvctResult::kNotOpen if the channel is not bound to a link.
+ *         AvctResult::kNoResources if p_buf is null.
+ */
+AvctResult AVCT_ControlMsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_buf);
+
+/**
+ * Send an AVCTP browse message to a peer device.
  *
- ******************************************************************************/
-AvctResult AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg);
+ * In calling AVCT_BrowseMsgReq(), the application should keep track of the
+ * congestion state of AVCTP as communicated with events
+ * tAVCT_EVENT::BROWSE_CONG_IND and tAVCT_EVENT::BROWSE_UNCONG_IND on the browsing channel.
+ * If the application calls AVCT_BrowseMsgReq() when AVCTP is congested,
+ * the message may be discarded.
+ *
+ * The application may make its first call to AVCT_BrowseMsgReq() after it
+ * receives a tAVCT_EVENT::BROWSE_CONN_CFM or tAVCT_EVENT::BROWSE_CONN_IND
+ * event on the browsing channel.
+ *
+ * @param handle The connection handle.
+ * @param label The transaction label.
+ * @param cr Command/Response indicator (AVCT_CMD or AVCT_RSP).
+ * @param p_buf Pointer to the buffer containing the browse message.
+ *
+ * @return AvctResult::kSuccess if successful.
+ *         AvctResult::kBadHandle if the handle is invalid or browse channel is not allocated.
+ *         AvctResult::kNotOpen if the channel is not bound to a link.
+ *         AvctResult::kNoResources if p_buf is null.
+ */
+AvctResult AVCT_BrowseMsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_buf);
 
 /*******************************************************************************
 **

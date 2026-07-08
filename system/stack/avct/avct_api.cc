@@ -358,74 +358,83 @@ uint16_t AVCT_GetPeerMtu(uint8_t handle) {
   return peer_mtu;
 }
 
-/*******************************************************************************
- *
- * Function         AVCT_MsgReq
- *
- * Description      Send an AVCTP message to a peer device.  In calling
- *                  AVCT_MsgReq(), the application should keep track of the
- *                  congestion state of AVCTP as communicated with events
- *                  tAVCT_EVENT::CONG_IND and tAVCT_EVENT::UNCONG_IND.   If the
- *                  application calls AVCT_MsgReq() when AVCTP is congested
- *                  the message may be discarded.  The application may make its
- *                  first call to AVCT_MsgReq() after it receives an
- *                  tAVCT_EVENT::CONNECT_CFM or tAVCT_EVENT::CONNECT_IND on control
- *                  channel or tAVCT_EVENT::BROWSE_CONN_CFM or
- *                  tAVCT_EVENT::BROWSE_CONN_IND on browsing channel.
- *
- *                  p_msg->layer_specific must be set to
- *                  AVCT_DATA_CTRL for control channel traffic;
- *                  AVCT_DATA_BROWSE for for browse channel traffic.
- *
- * Returns          AvctResult::kSuccess if successful, otherwise error.
- *
- ******************************************************************************/
-AvctResult AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg) {
-  if (p_msg == nullptr) {
+static AvctResult avct_validate_msg_req(uint8_t handle, BT_HDR* p_buf, const char* log_label,
+                                        tAVCT_CCB** pp_ccb) {
+  log::assert_that(pp_ccb != nullptr, "pp_ccb should not be nullptr");
+
+  if (p_buf == nullptr) {
     log::warn("No data to send to handle:{}", handle);
     return AvctResult::kNoResources;
   }
-  log::verbose("handle:{} msg_len:{} control/browse:{}", handle, p_msg->len, p_msg->layer_specific);
 
-  /* map handle to ccb */
   tAVCT_CCB* p_ccb = avct_ccb_by_idx(handle);
   if (p_ccb == nullptr) {
-    log::warn("Channel not found handle:{} control/browse:{}", handle, p_msg->layer_specific);
-    osi_free(p_msg);
+    log::warn("Channel not found handle:{} {}", handle, log_label);
     return AvctResult::kBadHandle;
   }
 
   if (p_ccb->p_lcb == nullptr) {
-    log::warn("Channel is not bound to link handle:{} control/browse:{}", handle,
-              p_msg->layer_specific);
-    osi_free(p_msg);
+    log::warn("Channel is not bound to link handle:{} {}", handle, log_label);
     return AvctResult::kNotOpen;
   }
+
+  *pp_ccb = p_ccb;
+  return AvctResult::kSuccess;
+}
+
+// See header for documentation.
+AvctResult AVCT_ControlMsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_buf) {
+  tAVCT_CCB* p_ccb = nullptr;
+  AvctResult result = avct_validate_msg_req(handle, p_buf, "control", &p_ccb);
+  if (result != AvctResult::kSuccess) {
+    osi_free(p_buf);
+    return result;
+  }
+  log::verbose("handle:{} msg_len:{} control", handle, p_buf->len);
 
   tAVCT_LCB_EVT avct_lcb_evt = {
           .ul_msg =
                   {
-                          .p_buf = p_msg,
+                          .p_buf = p_buf,
                           .p_ccb = p_ccb,
                           .label = label,
                           .cr = cr,
                   },
   };
 
-  // Send msg event to browse state machine
-  if (p_msg->layer_specific == AVCT_DATA_BROWSE) {
-    if (p_ccb->p_bcb == nullptr && (p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
-      log::warn("Browse channel is not open and not allocated handle:{}", handle);
-      osi_free(p_msg);
-      return AvctResult::kBadHandle;
-    }
-    p_ccb->p_bcb = avct_bcb_by_lcb(p_ccb->p_lcb);
-    avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_MSG_EVT, &avct_lcb_evt);
-    return AvctResult::kSuccess;
-  }
-
   // Send msg event to control state machine
   avct_lcb_event(p_ccb->p_lcb, AVCT_LCB_UL_MSG_EVT, &avct_lcb_evt);
+  return AvctResult::kSuccess;
+}
+
+// See header for documentation.
+AvctResult AVCT_BrowseMsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_buf) {
+  tAVCT_CCB* p_ccb = nullptr;
+  AvctResult result = avct_validate_msg_req(handle, p_buf, "browse", &p_ccb);
+  if (result != AvctResult::kSuccess) {
+    osi_free(p_buf);
+    return result;
+  }
+  log::verbose("handle:{} msg_len:{} browse", handle, p_buf->len);
+
+  if (p_ccb->p_bcb == nullptr && (p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
+    log::warn("Browse channel is not open and not allocated handle:{}", handle);
+    osi_free(p_buf);
+    return AvctResult::kBadHandle;
+  }
+  // Save away the browse control block
+  p_ccb->p_bcb = avct_bcb_by_lcb(p_ccb->p_lcb);
+
+  tAVCT_LCB_EVT avct_lcb_evt = {
+          .ul_msg =
+                  {
+                          .p_buf = p_buf,
+                          .p_ccb = p_ccb,
+                          .label = label,
+                          .cr = cr,
+                  },
+  };
+  avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_MSG_EVT, &avct_lcb_evt);
   return AvctResult::kSuccess;
 }
 
