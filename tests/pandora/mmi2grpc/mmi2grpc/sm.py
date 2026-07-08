@@ -70,7 +70,7 @@ class SMProxy(ProfileProxy):
             if self.connection:
                 self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-        Thread(target=secure).start()
+        Thread(target=secure, daemon=True).start()
         return "OK"
 
     @assert_description
@@ -239,4 +239,4 @@ class SMProxy(ProfileProxy):
                     except Empty:
                         debug("No passkey provided within 15 seconds")
 
-        Thread(target=task).start()
+        Thread(target=task, daemon=True).start()

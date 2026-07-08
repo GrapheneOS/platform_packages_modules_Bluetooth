@@ -79,8 +79,8 @@ class VCPProxy(ProfileProxy):
             assert self.connection is not None
             self.vcp.WaitConnect(connection=self.connection)
 
-        threading.Thread(target=secure).start()
-        threading.Thread(target=vcp_connect).start()
+        threading.Thread(target=secure, daemon=True).start()
+        threading.Thread(target=vcp_connect, daemon=True).start()
 
         return "OK"
 
@@ -134,7 +134,7 @@ class VCPProxy(ProfileProxy):
             self.gatt.ReadCharacteristicFromHandle(connection=self.connection,
                                                    handle=int(handle, base=16))
 
-        worker = threading.Thread(target=read)
+        worker = threading.Thread(target=read, daemon=True)
         worker.start()
         worker.join(timeout=30)
 

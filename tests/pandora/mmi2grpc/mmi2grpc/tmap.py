@@ -94,7 +94,7 @@ class TMAPProxy(ProfileProxy):
             assert self.connection is not None
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-        threading.Thread(target=secure).start()
+        threading.Thread(target=secure, daemon=True).start()
 
         # It may happen that VCP write triggered by Audio Framework happens too early,
         # when the service is not yet ready on the remote side. We will enable VCP
@@ -141,7 +141,7 @@ class TMAPProxy(ProfileProxy):
         def start_playback() -> None:
             self.audio.start()
 
-        playback_thread = threading.Thread(target=start_playback)
+        playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
         self.le_audio.LeAudioStart(
@@ -174,7 +174,7 @@ class TMAPProxy(ProfileProxy):
         def enable_call() -> None:
             self.modem.call(IXIT_PHONE_NUMBER)
 
-        threading.Thread(target=enable_call).start()
+        threading.Thread(target=enable_call, daemon=True).start()
         # Give Android some time to process the incoming call to ensure
         # the 'Incoming' call state is notified before we answer.
         time.sleep(5)
@@ -191,7 +191,7 @@ class TMAPProxy(ProfileProxy):
         def start_playback() -> None:
             self.audio.start()
 
-        playback_thread = threading.Thread(target=start_playback)
+        playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
         self.le_audio.LeAudioStart(connection=self.connection, audioUsage=AUDIO_USAGE_MEDIA)
@@ -211,7 +211,7 @@ class TMAPProxy(ProfileProxy):
         def start_playback() -> None:
             self.audio.start()
 
-        playback_thread = threading.Thread(target=start_playback)
+        playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
         self.le_audio.LeAudioStart(connection=self.connection, audioUsage=AUDIO_USAGE_MEDIA)

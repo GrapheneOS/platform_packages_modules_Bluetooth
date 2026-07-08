@@ -70,7 +70,7 @@ class HIDProxy(ProfileProxy):
             time.sleep(2)
             self.rootcanal.move_out_of_range()
 
-        Thread(target=disconnect).start()
+        Thread(target=disconnect, daemon=True).start()
 
         return "OK"
 
@@ -191,7 +191,7 @@ class HIDProxy(ProfileProxy):
             time.sleep(2)
             self.rootcanal.move_out_of_range()
 
-        Thread(target=disconnect).start()
+        Thread(target=disconnect, daemon=True).start()
 
         return "OK"
 
@@ -208,6 +208,6 @@ class HIDProxy(ProfileProxy):
             self.connection = self.host.Connect(address=pts_addr).connection
             self.hid.ConnectHost()
 
-        Thread(target=connect).start()
+        Thread(target=connect, daemon=True).start()
 
         return "OK"

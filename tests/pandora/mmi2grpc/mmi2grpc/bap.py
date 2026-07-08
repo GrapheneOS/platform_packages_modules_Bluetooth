@@ -87,7 +87,7 @@ class BAPProxy(ProfileProxy):
         def secure() -> None:
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-        threading.Thread(target=secure).start()
+        threading.Thread(target=secure, daemon=True).start()
         return "OK"
 
     @match_description
@@ -364,7 +364,7 @@ class BAPProxy(ProfileProxy):
             self.le_audio.LeAudioStart(connection=self.connection)
             self.audio.start()
         elif "SOURCE" in ase_role:
-            capture_thread = threading.Thread(target=start_capture)
+            capture_thread = threading.Thread(target=start_capture, daemon=True)
             self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
                                                  audioSource=AUDIO_SOURCE_VOICE_COMMUNICATION)
             capture_thread.start()
@@ -392,7 +392,7 @@ class BAPProxy(ProfileProxy):
             self.le_audio.LeAudioStart(connection=self.connection)
             self.audio.start()
         elif "SOURCE" in ase_role:
-            capture_thread = threading.Thread(target=start_capture)
+            capture_thread = threading.Thread(target=start_capture, daemon=True)
             self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
                                                  audioSource=AUDIO_SOURCE_VOICE_COMMUNICATION)
             capture_thread.start()
@@ -418,7 +418,7 @@ class BAPProxy(ProfileProxy):
             self.le_audio.LeAudioStart(connection=self.connection)
             self.audio.start()
         elif "SOURCE" in ase_role:
-            capture_thread = threading.Thread(target=start_capture)
+            capture_thread = threading.Thread(target=start_capture, daemon=True)
             self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
                                                  audioSource=AUDIO_SOURCE_VOICE_COMMUNICATION)
             capture_thread.start()
@@ -442,8 +442,8 @@ class BAPProxy(ProfileProxy):
         def start_capture() -> None:
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
 
-        capture_thread = threading.Thread(target=start_capture)
-        playback_thread = threading.Thread(target=start_playback)
+        capture_thread = threading.Thread(target=start_capture, daemon=True)
+        playback_thread = threading.Thread(target=start_playback, daemon=True)
         self.le_audio.Open(connection=self.connection)
         self.le_audio.LeAudioStart(connection=self.connection,
                                    audioUsage=AUDIO_USAGE_NOTIFICATION_RINGTONE,
