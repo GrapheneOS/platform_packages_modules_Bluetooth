@@ -266,6 +266,16 @@ def get_ninja_file() -> pathlib.Path:
 
 def load_valid_tidy_targets(ninja_file: pathlib.Path) -> Set[str]:
     """Queries Ninja for all targets and returns a set of valid .tidy targets."""
+    cache_file = Env.product_out / "tidy_valid_targets.cache"
+
+    if cache_file.exists() and cache_file.stat().st_mtime > ninja_file.stat().st_mtime:
+        logging.info(f"Loading valid tidy targets from cache: {cache_file}")
+        try:
+            return set(cache_file.read_text().splitlines())
+        except OSError as e:
+            logging.warning(f"Failed to read cache file {cache_file}: {e}. Querying Ninja...")
+
+    logging.info("Querying Ninja for valid tidy targets (this may take a while)...")
     cmd = [
         "prebuilts/build-tools/linux-x86/bin/ninja",
         "-f",
@@ -279,7 +289,17 @@ def load_valid_tidy_targets(ninja_file: pathlib.Path) -> Set[str]:
         logging.warning("ninja -t targets failed, proceeding without target validation.")
         return set()
 
-    return {line.split(":")[0].strip() for line in result.stdout.splitlines() if ".tidy:" in line}
+    targets = {
+        line.split(":")[0].strip() for line in result.stdout.splitlines() if ".tidy:" in line
+    }
+
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text("\n".join(targets))
+    except OSError as e:
+        logging.warning(f"Failed to write cache file {cache_file}: {e}")
+
+    return targets
 
 
 def check_manifest_stale(ninja_file: pathlib.Path, module_paths: List[str]) -> bool:
