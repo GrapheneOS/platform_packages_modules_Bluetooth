@@ -556,6 +556,12 @@ void bta_ag_create_sco(tBTA_AG_SCB* p_scb, bool is_orig) {
     }
   }
 
+  if (com_android_bluetooth_flags_check_esco_support_when_initiate_sco() &&
+      !btm_peer_supports_esco_ev3(p_scb->peer_addr)) {
+    log::warn("Remote does not support eSCO, use SCO_CODEC_CVSD_D1");
+    params = esco_parameters_for_codec(SCO_CODEC_CVSD_D1, offload);
+  }
+
   updateCodecParametersFromProviderInfo(esco_codec, params);
 
   /* Configure input/output data path based on HAL settings. */
