@@ -340,7 +340,14 @@ public:
             SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
             bool ok_to_create_cig = true;
             if (group->cig.GetState() == CigState::CREATED) {
-              if (PrepareAndSendQoSToTheGroup(group)) {
+              if (com_android_bluetooth_flags_leaudio_fix_cis_handle_assign_on_cig_reuse()) {
+                if (AssignCisIdsToTheGroup(group)) {
+                  group->AssignCisConnHandlesToAses();
+                  if (PrepareAndSendQoSToTheGroup(group)) {
+                    return true;
+                  }
+                }
+              } else if (PrepareAndSendQoSToTheGroup(group)) {
                 return true;
               }
               ClearGroup(group, true);
