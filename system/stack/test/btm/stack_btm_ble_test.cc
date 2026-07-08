@@ -20,6 +20,7 @@
 
 #include "ble_appearance.h"
 #include "hci/controller_mock.h"
+#include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_ble_sec.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_security.h"
@@ -477,6 +478,72 @@ TEST_F(StackBtmBleTest, BtmBleReadRemoteAppearance_Success) {
   // Verify that device class was updated
   EXPECT_NE(p_dev->dev_class, kDevClassEmpty);
   EXPECT_NE(p_dev->dev_class, kDevClassUnclassified);
+}
+
+TEST_F(StackBtmBleTest, BtmBleConnectionEstablished_CodKnown_AppearanceUnknown_ReadsAppearance) {
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
+
+  BtmDevice* p_dev = btm_sec_allocate_dev_rec(kTestAddress);
+  ASSERT_NE(p_dev, nullptr);
+  p_dev->device_type = BT_DEVICE_TYPE_BLE;
+  p_dev->dev_class = {0x01, 0x02, 0x03};  // COD is known
+  p_dev->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
+
+  test::mock::btif_storage::btif_storage_get_appearance.body =
+          [](const RawAddress&, LeAppearance* appearance) {
+            *appearance = LE_APPEARANCE_UNKNOWN;
+            return false;
+          };
+
+  gap_ble_read_peer_appearance_cb = nullptr;
+  btm_ble_connection_established(kTestAddress);
+
+  EXPECT_NE(gap_ble_read_peer_appearance_cb, nullptr);
+  test::mock::btif_storage::btif_storage_get_appearance.body = {};
+}
+
+TEST_F(StackBtmBleTest, BtmBleConnectionEstablished_CodKnown_AppearanceKnown_NoReadAppearance) {
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
+
+  BtmDevice* p_dev = btm_sec_allocate_dev_rec(kTestAddress);
+  ASSERT_NE(p_dev, nullptr);
+  p_dev->device_type = BT_DEVICE_TYPE_BLE;
+  p_dev->dev_class = {0x01, 0x02, 0x03};  // COD is known
+  p_dev->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
+
+  test::mock::btif_storage::btif_storage_get_appearance.body =
+          [](const RawAddress&, LeAppearance* appearance) {
+            *appearance = 0x0340;  // Known appearance (Generic Heart Rate Sensor)
+            return true;
+          };
+
+  gap_ble_read_peer_appearance_cb = nullptr;
+  btm_ble_connection_established(kTestAddress);
+
+  EXPECT_EQ(gap_ble_read_peer_appearance_cb, nullptr);
+  test::mock::btif_storage::btif_storage_get_appearance.body = {};
+}
+
+TEST_F(StackBtmBleTest, BtmBleConnectionEstablished_CodUnknown_AppearanceUnknown_ReadsAppearance) {
+  set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
+
+  BtmDevice* p_dev = btm_sec_allocate_dev_rec(kTestAddress);
+  ASSERT_NE(p_dev, nullptr);
+  p_dev->device_type = BT_DEVICE_TYPE_BLE;
+  p_dev->dev_class = kDevClassEmpty;  // COD is unknown
+  p_dev->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
+
+  test::mock::btif_storage::btif_storage_get_appearance.body =
+          [](const RawAddress&, LeAppearance* appearance) {
+            *appearance = LE_APPEARANCE_UNKNOWN;
+            return false;
+          };
+
+  gap_ble_read_peer_appearance_cb = nullptr;
+  btm_ble_connection_established(kTestAddress);
+
+  EXPECT_NE(gap_ble_read_peer_appearance_cb, nullptr);
+  test::mock::btif_storage::btif_storage_get_appearance.body = {};
 }
 
 }  // namespace

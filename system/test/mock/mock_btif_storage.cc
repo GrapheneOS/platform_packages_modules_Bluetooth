@@ -229,6 +229,10 @@ bool btif_storage_get_cod(const RawAddress& addr, uint32_t* cod) {
   inc_func_call_count(__func__);
   return test::mock::btif_storage::btif_storage_get_cod(addr, cod);
 }
+bool btif_storage_get_appearance(const RawAddress& addr, LeAppearance* appearance) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_storage::btif_storage_get_appearance(addr, appearance);
+}
 bool btif_storage_is_restricted_device(const RawAddress& addr) {
   inc_func_call_count(__func__);
   return test::mock::btif_storage::btif_storage_is_restricted_device(addr);
