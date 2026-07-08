@@ -31,7 +31,6 @@ const std::unordered_set<std::string_view> kEncryptKeyNameList = {
         "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK"};
 
 bool TrimAfterNewLine(std::string& value) {
-  std::string value_no_newline;
   size_t newline_position = value.find_first_of('\n');
   if (newline_position != std::string::npos) {
     value.erase(newline_position);
@@ -46,8 +45,7 @@ bool InEncryptKeyNameList(std::string key) {
 
 }  // namespace
 
-namespace bluetooth {
-namespace storage {
+namespace bluetooth::storage {
 
 const std::unordered_set<std::string_view> kLePropertyNames = {
         "LE_KEY_PENC", "LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK"};
@@ -71,7 +69,7 @@ void ConfigCache::SetPersistentConfigChangedCallback(
   persistent_config_changed_callback_ = std::move(persistent_config_changed_callback);
 }
 
-ConfigCache::ConfigCache(ConfigCache&& other) noexcept
+ConfigCache::ConfigCache(ConfigCache&& other)
     : persistent_config_changed_callback_(nullptr),
       persistent_property_names_(std::move(other.persistent_property_names_)),
       information_sections_(std::move(other.information_sections_)),
@@ -81,7 +79,7 @@ ConfigCache::ConfigCache(ConfigCache&& other) noexcept
                    "Can't assign after setting the callback");
 }
 
-ConfigCache& ConfigCache::operator=(ConfigCache&& other) noexcept {
+ConfigCache& ConfigCache::operator=(ConfigCache&& other) {
   if (&other == this) {
     return *this;
   }
@@ -96,17 +94,6 @@ ConfigCache& ConfigCache::operator=(ConfigCache&& other) noexcept {
   temporary_devices_ = std::move(other.temporary_devices_);
   return *this;
 }
-
-bool ConfigCache::operator==(const ConfigCache& rhs) const {
-  std::lock_guard<std::recursive_mutex> my_lock(mutex_);
-  std::lock_guard<std::recursive_mutex> others_lock(rhs.mutex_);
-  return persistent_property_names_ == rhs.persistent_property_names_ &&
-         information_sections_ == rhs.information_sections_ &&
-         persistent_devices_ == rhs.persistent_devices_ &&
-         temporary_devices_ == rhs.temporary_devices_;
-}
-
-bool ConfigCache::operator!=(const ConfigCache& rhs) const { return !(*this == rhs); }
 
 bool ConfigCache::HasSection(const std::string& section) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -525,10 +512,4 @@ bool ConfigCache::HasAtLeastOneMatchingPropertiesInSection(
   return false;
 }
 
-bool ConfigCache::IsPersistentSection(const std::string& section) const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return persistent_devices_.contains(section);
-}
-
-}  // namespace storage
-}  // namespace bluetooth
+}  // namespace bluetooth::storage

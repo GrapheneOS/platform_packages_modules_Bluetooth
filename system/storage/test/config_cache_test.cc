@@ -71,48 +71,6 @@ TEST(ConfigCacheTest, insert_boundary_device_with_linkkey_test) {
   ASSERT_TRUE(config.GetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME));
 }
 
-TEST(ConfigCacheTest, comparison_test) {
-  ConfigCache config_1(2, {BTIF_STORAGE_KEY_LINK_KEY});
-  config_1.SetProperty("A", "B", "C");
-  config_1.SetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME, "Hello");
-  config_1.SetProperty("CC:DD:EE:FF:00:09", BTIF_STORAGE_KEY_NAME, "Hello 2");
-  config_1.SetProperty("CC:DD:EE:FF:00:11", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
-  ConfigCache config_2(2, {BTIF_STORAGE_KEY_LINK_KEY});
-  config_2.SetProperty("A", "B", "C");
-  config_2.SetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME, "Hello");
-  config_2.SetProperty("CC:DD:EE:FF:00:09", BTIF_STORAGE_KEY_NAME, "Hello 2");
-  config_2.SetProperty("CC:DD:EE:FF:00:11", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
-  ASSERT_EQ(config_1, config_2);
-  // Config with different temp device order should not be equal
-  ASSERT_TRUE(config_2.GetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME));
-  ASSERT_NE(config_1, config_2);
-  ASSERT_TRUE(config_1.GetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME));
-  ASSERT_EQ(config_1, config_2);
-  // Config with different persistent device order should not be equal
-  config_1.SetProperty("CC:DD:EE:FF:00:12", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
-  config_2.RemoveSection("CC:DD:EE:FF:00:11");
-  config_2.SetProperty("CC:DD:EE:FF:00:12", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
-  config_2.SetProperty("CC:DD:EE:FF:00:11", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
-  ASSERT_NE(config_1, config_2);
-  // Config with different capacity should not be equal
-  ConfigCache config_3(3, {BTIF_STORAGE_KEY_LINK_KEY});
-  config_3.SetProperty("A", "B", "C");
-  config_3.SetProperty("CC:DD:EE:FF:00:10", BTIF_STORAGE_KEY_NAME, "Hello");
-  config_3.SetProperty("CC:DD:EE:FF:00:09", BTIF_STORAGE_KEY_NAME, "Hello 2");
-  config_3.SetProperty("CC:DD:EE:FF:00:11", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
-  config_3.SetProperty("CC:DD:EE:FF:00:12", BTIF_STORAGE_KEY_LINK_KEY, "AABBAABBCCDDEE");
-  ASSERT_NE(config_1, config_3);
-  // Empty config should not be equal to non-empty ones
-  ConfigCache config_4(2, {BTIF_STORAGE_KEY_LINK_KEY});
-  ASSERT_NE(config_1, config_4);
-  // Empty configs should be equal
-  ConfigCache config_5(2, {BTIF_STORAGE_KEY_LINK_KEY});
-  ASSERT_EQ(config_4, config_5);
-  // Empty configs with different capacity should not be equal
-  ConfigCache config_6(3, {BTIF_STORAGE_KEY_LINK_KEY});
-  ASSERT_NE(config_4, config_6);
-}
-
 TEST(ConfigCacheTest, empty_string_test) {
   ConfigCache config(100, {});
   config.SetProperty("A", "B", "");

@@ -47,12 +47,11 @@ TEST(LegacyConfigFileTest, write_and_read_loop_back_test) {
   EXPECT_TRUE(LegacyConfigFile::FromPath(temp_config.string()).Write(config));
   auto config_read = LegacyConfigFile::FromPath(temp_config.string()).Read(100);
   EXPECT_TRUE(config_read);
-  // Unpaired devices do not exist in persistent config file
-  config.RemoveSection("AA:BB:CC:DD:EE:FF");
-  EXPECT_EQ(config, *config_read);
+  // Unpaired devices do not exist in persistent config file, the device AA:BB:CC:DD:EE:FF
+  // will not be found in the new config.
   EXPECT_THAT(config_read->GetPersistentSections(), ElementsAre("CC:DD:EE:FF:00:11"));
   EXPECT_THAT(config_read->GetProperty("A", "B"), Optional(StrEq("C")));
-  EXPECT_THAT(config_read->GetProperty("CC:DD:EE:FF:00:11", "LinkKey"),
+  EXPECT_THAT(config_read->GetProperty("CC:DD:EE:FF:00:11", BTIF_STORAGE_KEY_LINK_KEY),
               Optional(StrEq("AABBAABBCCDDEE")));
 
   EXPECT_TRUE(std::filesystem::remove(temp_config));

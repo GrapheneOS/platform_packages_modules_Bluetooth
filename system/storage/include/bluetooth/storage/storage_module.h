@@ -15,7 +15,6 @@
  */
 #pragma once
 
-#include <bluetooth/storage/config_cache.h>
 #include <bluetooth/storage/device.h>
 
 #include <array>
