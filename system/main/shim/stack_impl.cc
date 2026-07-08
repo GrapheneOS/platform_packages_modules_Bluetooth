@@ -19,6 +19,7 @@
 #include "main/shim/stack_impl.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
@@ -39,27 +40,26 @@ using ::bluetooth::os::WakelockManager;
 
 namespace bluetooth::shim {
 
-StackImpl::Modules::Modules(os::Handler* handler)
-    : storage_(handler),
-      snoop_logger_(handler),
+StackImpl::Modules::Modules(os::Handler* handler, bluetooth::storage::StorageModule* storage)
+    : snoop_logger_(handler),
       link_clocker_(),
       hci_hal_(handler, link_clocker_, &snoop_logger_),
       ranging_hal_(),
-      hci_layer_(handler, &hci_hal_, &storage_),
+      hci_layer_(handler, &hci_hal_, storage),
       controller_(handler, &hci_layer_),
       acl_scheduler_(handler),
       remote_name_request_(handler, hci_layer_, acl_scheduler_),
       round_robin_scheduler_(handler, controller_, hci_layer_.GetAclQueueEnd()),
       acl_manager_classic_(handler, hci_layer_, acl_scheduler_, remote_name_request_,
                            round_robin_scheduler_),
-      acl_manager_(handler, hci_layer_, controller_, storage_, round_robin_scheduler_,
+      acl_manager_(handler, hci_layer_, controller_, *storage, round_robin_scheduler_,
                    acl_manager_classic_),
 #ifndef TARGET_FLOSS
       distance_measurement_manager_(handler, &hci_layer_, &controller_, &acl_manager_,
                                     &ranging_hal_),
 #endif
       le_scanning_manager_(handler, &hci_layer_, &controller_, acl_manager_.GetLeAddressManager(),
-                           &storage_),
+                           storage),
       msft_extension_manager_(handler, &hci_hal_, &hci_layer_),
       le_advertising_manager_(handler, &hci_layer_, &controller_,
                               acl_manager_.GetLeAddressManager(), &acl_manager_),
@@ -87,7 +87,7 @@ void StackImpl::StartEverything() {
     WakelockManager::Get().Acquire();
   }
 
-  modules_.emplace(stack_handler_);
+  modules_.emplace(stack_handler_, bluetooth::storage::GetStorage());
 
   {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -147,12 +147,6 @@ Acl* StackImpl::GetAcl() const {
   log::assert_that(is_running_, "assert failed: is_running_");
   log::assert_that(modules_->acl_ != nullptr, "Acl shim layer has not been created");
   return modules_->acl_;
-}
-
-storage::StorageModule* StackImpl::GetStorage() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
-  log::assert_that(is_running_, "assert failed: is_running_");
-  return &modules_->storage_;
 }
 
 hal::SnoopLogger* StackImpl::GetSnoopLogger() const {

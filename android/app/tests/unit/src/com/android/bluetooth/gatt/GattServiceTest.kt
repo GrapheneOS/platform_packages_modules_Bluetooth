@@ -632,6 +632,98 @@ class GattServiceTest(flags: FlagsWrapper) {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_GATT_CONCURRENT_NO_RESPONSE_WRITES)
+    fun clientWriteCharacteristic_LimitNoResponseWrites() {
+        val handle = 2
+        val writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        val authReq = 0
+        val value = byteArrayOf(5, 6)
+
+        // Simulate connection to add permit
+        service.onConnectedFromNative(
+            CLIENT_IF,
+            CLIENT_CONN_ID,
+            BluetoothDevice.TRANSPORT_LE,
+            BluetoothGatt.GATT_SUCCESS,
+            device,
+        )
+
+        // Write MAX_PENDING_NO_RESPONSE_WRITES times to reach the limit
+        for (i in 0 until GattService.MAX_PENDING_NO_RESPONSE_WRITES) {
+            val result =
+                service.writeCharacteristic(gattCallback, device, handle, writeType, authReq, value)
+            assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        }
+
+        // The 11th write should fail
+        val blockedResult =
+            service.writeCharacteristic(gattCallback, device, handle, writeType, authReq, value)
+        assertThat(blockedResult).isEqualTo(BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_GATT_CONCURRENT_NO_RESPONSE_WRITES)
+    fun clientWriteCharacteristic_WriteWithResponseAvailableAfterNoResponse() {
+        val handle = 2
+        val authReq = 0
+        val value = byteArrayOf(5, 6)
+
+        // Simulate connection
+        service.onConnectedFromNative(
+            CLIENT_IF,
+            CLIENT_CONN_ID,
+            BluetoothDevice.TRANSPORT_LE,
+            BluetoothGatt.GATT_SUCCESS,
+            device,
+        )
+        doReturn(device).whenever(clientMap).deviceByConnId(CLIENT_CONN_ID)
+
+        // 1. Write without response
+        var result =
+            service.writeCharacteristic(
+                gattCallback,
+                device,
+                handle,
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
+                authReq,
+                value,
+            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)
+
+        // 2. Write with response should fail because the no-response write is still pending
+        result =
+            service.writeCharacteristic(
+                gattCallback,
+                device,
+                handle,
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+                authReq,
+                value,
+            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY)
+
+        // 3. Simulate native callback for the no-response write
+        service.onWriteCharacteristicFromNative(
+            CLIENT_CONN_ID,
+            BluetoothGatt.GATT_SUCCESS,
+            handle,
+            value,
+        )
+
+        // 4. Write with response should now succeed
+        result =
+            service.writeCharacteristic(
+                gattCallback,
+                device,
+                handle,
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+                authReq,
+                value,
+            )
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)
+    }
+
+    @Test
     @EnableFlags(Flags.FLAG_FIX_GATT_SIGNED_WRITE)
     fun clientWriteCharacteristic_Signed() {
         val handle = 2

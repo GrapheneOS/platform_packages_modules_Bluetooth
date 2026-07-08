@@ -227,5 +227,57 @@ void Handler::reschedule_delayed_tasks() {
                    next_task_time_ms);
 }
 
+std::optional<base::OnceClosure> Handler::CallSynchronously(base::OnceClosure closure) {
+  if (thread_ == nullptr) {
+    log::warn("Handler thread is null, indicating block status to caller");
+    return std::move(closure);
+  }
+
+  if (thread_->IsSameThread()) {
+    std::move(closure).Run();
+    return std::nullopt;
+  }
+
+  auto target_thread_id = thread_->GetLinuxTid();
+  auto caller_thread_id = static_cast<pid_t>(syscall(SYS_gettid));
+  int task_number = ++sync_task_posted_count_;
+
+  if (blocked_threads_.testAndBlock(caller_thread_id, target_thread_id)) {
+    log::warn("Target thread: {}(tid: {}) is blocked, indicating block status to caller",
+              thread_->GetThreadName(), target_thread_id);
+    return std::move(closure);
+  }
+
+  auto promise = std::make_shared<std::promise<void>>();
+  std::future<void> future = promise->get_future();
+
+  auto task = [](std::shared_ptr<base::OnceClosure> func, std::shared_ptr<std::promise<void>> p,
+                 Handler* self, int task_num) {
+    log::verbose("Task#: {} started on thread: {}", task_num, self->thread().GetThreadName());
+    std::move(*func).Run();
+    p->set_value();
+  };
+
+  log::verbose("Blocked current_thread id: {}, on the target thread: {}({}), for task#: {}",
+               caller_thread_id, target_thread_id, thread_->GetThreadName(), task_number);
+
+  auto shared_closure = std::make_shared<base::OnceClosure>(std::move(closure));
+  std::optional<base::OnceClosure> posted_task =
+          Post(base::BindOnce(task, shared_closure, std::move(promise), this, task_number));
+
+  if (!posted_task.has_value()) {
+    auto result = future.wait_for(kHandlerStopTimeout);
+    blocked_threads_.unblock(caller_thread_id);
+    log::assert_that(result == std::future_status::ready,
+                     "assert failed: Thread: {}, is not idle after waiting for: {} ms",
+                     thread_->GetThreadName(), kHandlerStopTimeout.count());
+    return std::nullopt;
+  }
+
+  blocked_threads_.unblock(caller_thread_id);
+  log::warn("Failed to post task#: {} on thread: {}", task_number, thread_->GetThreadName());
+  return std::move(*shared_closure);
+}
+
 }  // namespace os
 }  // namespace bluetooth

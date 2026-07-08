@@ -779,7 +779,8 @@ impl fmt::Debug for IsoManagerImpl {
 }
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
-const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
+/// The buffer size for ISO data packet MPSC channels.
+const ISO_DATA_CHANNEL_BUFFER_SIZE: usize = 32;
 struct CisConfigs {
     cis_id: Vec<u8>,
     max_sdu_c_to_p: Vec<u16>,
@@ -1063,7 +1064,7 @@ impl IsoManagerImpl {
             big_params.packing,
             big_params.framing,
             big_params.encryption,
-            &big_params.broadcast_code,
+            big_params.broadcast_code.as_ref(),
         );
 
         let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
@@ -1129,7 +1130,7 @@ impl IsoManagerImpl {
             big_handle.into(),
             sync_params.sync_handle.into(),
             sync_params.encryption,
-            &sync_params.broadcast_code,
+            sync_params.broadcast_code.as_ref(),
             sync_params.mse,
             (sync_params.big_sync_timeout.as_millis() / (HCI_TIMEOUT_UNIT_MS as u128)) as u16,
             sync_params.bis_indices,
@@ -1314,7 +1315,7 @@ impl IsoManagerImpl {
         &self,
         cis_conn_handle: IsoConnectionHandle,
     ) -> ReceiverStream<IsoDataPacket> {
-        let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+        let (sender, receiver) = mpsc::channel(ISO_DATA_CHANNEL_BUFFER_SIZE);
         self.iso_registry
             .lock()
             .unwrap()
@@ -1330,7 +1331,7 @@ impl IsoManagerImpl {
         &self,
         bis_conn_handle: IsoConnectionHandle,
     ) -> ReceiverStream<IsoDataPacket> {
-        let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+        let (sender, receiver) = mpsc::channel(ISO_DATA_CHANNEL_BUFFER_SIZE);
         self.iso_registry
             .lock()
             .unwrap()
@@ -1478,6 +1479,7 @@ mod test {
         CreateBigParameters, CreateCisParameters, DataPathDirection, DataPathId,
     };
     use crate::le_audio::periodic_advertising_sync::traits::SyncHandle;
+    use crate::le_audio::types::BroadcastCode;
 
     const TEST_BUFFER_SIZE: usize = 10;
     const SINGLE_MESSAGE_BUFFER_SIZE: usize = 1;
@@ -2510,7 +2512,7 @@ mod test {
                 packing: false,
                 framing: false,
                 encryption: false,
-                broadcast_code: [0; 16],
+                broadcast_code: BroadcastCode::default(),
             }),
         )
         .await;
@@ -2539,7 +2541,7 @@ mod test {
             manager.big_create_sync(BigCreateSyncParameters {
                 sync_handle: SyncHandle::from_masked(1),
                 encryption: false,
-                broadcast_code: [0; 16],
+                broadcast_code: BroadcastCode::default(),
                 mse: 0,
                 big_sync_timeout: Duration::from_millis(1000),
                 bis_indices: vec![1],
@@ -2634,7 +2636,7 @@ mod test {
         let params = BigCreateSyncParameters {
             sync_handle: SyncHandle::from_masked(1),
             encryption: false,
-            broadcast_code: [0; 16],
+            broadcast_code: BroadcastCode::default(),
             mse: 0,
             big_sync_timeout: Duration::from_millis(100),
             bis_indices: vec![1],

@@ -52,7 +52,6 @@ public class BluetoothMapMasInstance implements IObexConnectionHandler {
 
     private static final int SDP_MAP_MSG_TYPE_EMAIL = 0x01;
     private static final int SDP_MAP_MSG_TYPE_SMS_GSM = 0x02;
-    private static final int SDP_MAP_MSG_TYPE_SMS_CDMA = 0x04;
     private static final int SDP_MAP_MSG_TYPE_MMS = 0x08;
     private static final int SDP_MAP_MSG_TYPE_IM = 0x10;
 
@@ -303,8 +302,7 @@ public class BluetoothMapMasInstance implements IObexConnectionHandler {
         int messageTypeFlags = 0;
         if (mEnableSmsMms) {
             masName = TYPE_SMS_MMS_STR;
-            messageTypeFlags |=
-                    SDP_MAP_MSG_TYPE_SMS_GSM | SDP_MAP_MSG_TYPE_SMS_CDMA | SDP_MAP_MSG_TYPE_MMS;
+            messageTypeFlags |= SDP_MAP_MSG_TYPE_SMS_GSM | SDP_MAP_MSG_TYPE_MMS;
         }
 
         if (mBaseUri != null) {

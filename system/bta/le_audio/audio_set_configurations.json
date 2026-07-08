@@ -801,6 +801,13 @@
       "latency_setting_name": "Latency_One_OneChan"
     },
     {
+      "name": "One-OneChan-SnkAse-Lc3_24_2_1",
+      "codec_config_name": "One-OneChan-SnkAse-Lc3_24_2",
+      "qos_config_name": [
+        "QoS_Config_24_2_1"
+      ]
+    },
+    {
       "name": "Two-OneChan-SnkAse-Lc3_32_2-Two-OneChan-SrcAse-Lc3_32_2_Low_Latency",
       "codec_config_name": "Two-OneChan-SnkAse-Lc3_32_2-Two-OneChan-SrcAse-Lc3_32_2",
       "qos_config_name": [

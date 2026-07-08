@@ -97,6 +97,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
 
         override fun onUnbind(intent: Intent?): Boolean {
             availableEndpointsFlow.value = emptyList()
+            inCallService = null
             return super.onUnbind(intent)
         }
 
@@ -182,8 +183,14 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
         responseObserver: StreamObserver<SwapActiveCallResponse>,
     ) {
         grpcUnary(scope, responseObserver) {
+            val service =
+                inCallService
+                    ?: throw io.grpc.Status.FAILED_PRECONDITION.withDescription(
+                            "InCallService not bound"
+                        )
+                        .asRuntimeException()
             val callsToActivate = mutableListOf<Call>()
-            for (call in inCallService.calls) {
+            for (call in service.calls) {
                 if (call.details.state == Call.STATE_ACTIVE) {
                     call.hold()
                 } else {
@@ -193,8 +200,8 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
             for (call in callsToActivate) {
                 call.answer(VideoProfile.STATE_AUDIO_ONLY)
             }
-            inCallService.calls[0].hold()
-            inCallService.calls[1].unhold()
+            service.calls[0].hold()
+            service.calls[1].unhold()
             SwapActiveCallResponse.getDefaultInstance()
         }
     }
@@ -251,6 +258,13 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
     }
 
     private suspend fun changeCallEndpoint(endpointType: Int, endpointTypeName: String) {
+        val service =
+            inCallService
+                ?: throw io.grpc.Status.FAILED_PRECONDITION.withDescription(
+                        "InCallService not bound"
+                    )
+                    .asRuntimeException()
+
         val endpoints =
             withTimeoutOrNull(ENDPOINT_TIMEOUT_MS) {
                 availableEndpointsFlow.first { it.any { ep -> ep.endpointType == endpointType } }
@@ -263,7 +277,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
             "Requesting CallEndpoint change to $endpointTypeName endpoint: ${endpoint.endpointName}",
         )
         val deferred = CompletableDeferred<Unit>()
-        inCallService.requestCallEndpointChange(
+        service.requestCallEndpointChange(
             endpoint,
             context.mainExecutor,
             object : OutcomeReceiver<Void, CallEndpointException> {
@@ -285,7 +299,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
     }
 
     companion object {
-        @SuppressLint("StaticFieldLeak") private lateinit var inCallService: InCallService
+        @SuppressLint("StaticFieldLeak") private var inCallService: InCallService? = null
         private val availableEndpointsFlow = MutableStateFlow<List<CallEndpoint>>(emptyList())
     }
 }

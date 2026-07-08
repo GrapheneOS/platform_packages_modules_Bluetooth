@@ -262,7 +262,10 @@ bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
                                               weak_ptr_factory_.GetWeakPtr())
                                  : base::Bind(&ConnectionHandler::AcceptorControlCb,
                                               weak_ptr_factory_.GetWeakPtr());
-  open_cb.msg_cback = base::Bind(&ConnectionHandler::MessageCb, weak_ptr_factory_.GetWeakPtr());
+  open_cb.msg_control_cback =
+          base::Bind(&ConnectionHandler::MessageControlCb, weak_ptr_factory_.GetWeakPtr());
+  open_cb.msg_browse_cback =
+          base::Bind(&ConnectionHandler::MessageBrowseCb, weak_ptr_factory_.GetWeakPtr());
 
   uint8_t handle = 0;
   AvctResult status = avrc_->Open(&handle, &open_cb, bdaddr);
@@ -482,28 +485,38 @@ void ConnectionHandler::AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, Avc
   }
 }
 
-void ConnectionHandler::MessageCb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg) {
+void ConnectionHandler::MessageControlCb(uint8_t handle, uint8_t label, uint8_t opcode,
+                                         tAVRC_MSG* p_msg) {
   if (device_map_.find(handle) == device_map_.end()) {
-    log::error("Message received for unconnected device: handle=0x{:x}", handle);
+    log::error("Control message received for unconnected device: handle=0x{:x} opcode:0x{:x}",
+               handle, opcode);
     return;
   }
 
   auto pkt = AvrcpMessageConverter::Parse(p_msg);
 
-  if (opcode == AVRC_OP_BROWSE) {
-    if (btif_av_src_sink_coexist_enabled() && btif_av_both_enable()) {
-      if (p_msg->browse.hdr.ctype == AVCT_RSP) {
-        log::verbose("ignore response handle {}", (unsigned int)handle);
-        return;
-      }
-    }
-    log::verbose("Browse Message received on handle {}", (unsigned int)handle);
-    device_map_[handle]->BrowseMessageReceived(label, BrowsePacket::Parse(pkt));
+  log::verbose("Control message received on handle {}", (unsigned int)handle);
+  device_map_[handle]->MessageReceived(label, Packet::Parse(pkt));
+}
+
+void ConnectionHandler::MessageBrowseCb(uint8_t handle, uint8_t label, uint8_t opcode,
+                                        tAVRC_MSG* p_msg) {
+  if (device_map_.find(handle) == device_map_.end()) {
+    log::error("Browse message received for unconnected device: handle=0x{:x}", handle);
     return;
   }
 
-  log::verbose("Message received on handle {}", (unsigned int)handle);
-  device_map_[handle]->MessageReceived(label, Packet::Parse(pkt));
+  log::assert_that(opcode == AVRC_OP_BROWSE, "Assertion failed: opcode == AVRC_OP_BROWSE");
+  auto pkt = AvrcpMessageConverter::Parse(p_msg);
+
+  if (btif_av_src_sink_coexist_enabled() && btif_av_both_enable()) {
+    if (p_msg->browse.hdr.ctype == AVCT_RSP) {
+      log::verbose("ignore response handle {}", (unsigned int)handle);
+      return;
+    }
+  }
+  log::verbose("Browse Message received on handle {}", (unsigned int)handle);
+  device_map_[handle]->BrowseMessageReceived(label, BrowsePacket::Parse(pkt));
 }
 
 void ConnectionHandler::SdpCb(RawAddress bdaddr, SdpCallback cb, tSDP_DISCOVERY_DB* disc_db,

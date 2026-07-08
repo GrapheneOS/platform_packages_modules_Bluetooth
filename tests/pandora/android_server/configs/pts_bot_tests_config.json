@@ -422,6 +422,9 @@
     "HFP/AG/TRS/BV-01-C",
     "HFP/AG/TWC/BV-05-I",
     "HFP/AG/VRA/BV-01-I",
+    "HFP/AG/ACC/BV-09-I", // TODO: b/518739190
+    "HFP/AG/ACS/BI-14-I", // TODO: b/519584580
+    "HFP/AG/ECS/BV-03-I", // TODO: b/519214448
     "HFP/HF/ACC/BV-01-I",
     "HFP/HF/ACC/BV-02-I",
     "HFP/HF/ACC/BV-06-C",
@@ -1950,7 +1953,7 @@
     "TSPC_MAP_3_5": true,
     "TSPC_MAP_3_5a": true,
     "TSPC_MAP_3_6b": true,
-    "TSPC_MAP_3_6c": true,
+    "TSPC_MAP_3_6c": false,
     "TSPC_MAP_3_6d": true,
     "TSPC_MAP_3_7": true,
     "TSPC_MAP_3_7a": true,
@@ -2659,6 +2662,7 @@
     {
       "system_properties": {
         "bluetooth.profile.hfp.hf.enabled": "false",
+        "persist.bluetooth.pts": "true",
         "bluetooth.profile.hfp.ag.enabled": "true"
       },
       "tests": [

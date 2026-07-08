@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <bluetooth/storage/storage_module.h>
+
 #include <chrono>
 #include <list>
 #include <memory>
@@ -39,7 +41,6 @@
 #include "hci/security_interface.h"
 #include "os/handler.h"
 #include "os/timed_mutex.h"
-#include "storage/storage_module.h"
 
 namespace bluetooth {
 namespace hci {

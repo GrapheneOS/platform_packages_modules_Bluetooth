@@ -194,8 +194,7 @@ bool BqrVseSubEvt::ParseBqrEnergyMonitorEvt(uint8_t length, const uint8_t* p_par
   bqr_energy_monitor_event_.bredr_rx_active_scan_total_time = 0;
   bqr_energy_monitor_event_.le_rx_active_scan_total_time = 0;
 
-  if (vendor_cap_supported_version >= kBqrVersion7_0 &&
-      com_android_bluetooth_flags_bqr_fix_energymonitor_params()) {
+  if (vendor_cap_supported_version >= kBqrVersion7_0) {
     if (length < kEnergyMonitorParamTotalLen + kEnergyMonitorVersion7_0ParamsTotalLen) {
       log::warn(
               "Parameter total length: {} is abnormal. "

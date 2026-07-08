@@ -587,7 +587,9 @@ static tBTM_STATUS btm_send_connect_request(uint16_t acl_handle, enh_esco_params
       const bool remote_supports_sc =
               get_security_client_interface().BTM_PeerSupportsSecureConnections(bd_addr);
 
-      if (local_supports_sc && remote_supports_sc) {
+      // TODO: b/515618870: Allow AMSCO codec fallback.
+      if (local_supports_sc && remote_supports_sc &&
+          !android::sysprop::bluetooth::Core::IsPtsModeEnabled()) {
         if (com_android_bluetooth_flags_fix_sco_type_mask_check()) {
           temp_packet_types &= ~(BTM_ESCO_PKT_SCO_TYPE_MASK);
         } else {

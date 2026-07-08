@@ -269,7 +269,9 @@ static void bta_ag_sco_disc_cback(uint16_t sco_idx, SCO_CONNECTION_FAILURES reas
           bta_ag_cb.sco.p_curr_scb->trying_cvsd_safe_settings = true;
         }
       }
-    } else if (bta_ag_sco_is_opening(bta_ag_cb.sco.p_curr_scb) && bta_ag_cb.sco.is_local) {
+    } else if (bta_ag_sco_is_opening(bta_ag_cb.sco.p_curr_scb) &&
+               (bta_ag_cb.sco.is_local ||
+                (android::sysprop::bluetooth::Core::IsPtsModeEnabled() && reason != NO_FAILURE))) {
       log::error("eSCO/SCO failed to open, no more fall back");
       if (bta_ag_is_sco_managed_by_audio()) {
         if (hfp_software_datapath_enabled) {
@@ -542,6 +544,15 @@ void bta_ag_create_sco(tBTA_AG_SCB* p_scb, bool is_orig) {
       log::info("Codec {} is not supported by controller, setting useControllerCodec to false",
                 bta_ag_uuid_codec_text(esco_codec));
       it->second.useControllerCodec = false;
+    }
+  }
+
+  // TODO: b/515618870: Allow AMSCO codec fallback.
+  if (bta_ag_is_sco_managed_by_audio() && android::sysprop::bluetooth::Core::IsPtsModeEnabled()) {
+    if (esco_codec == tBTA_AG_UUID_CODEC::UUID_CODEC_CVSD) {
+      log::warn("PTS mode: adding classic SCO packet types to eSCO CVSD parameters");
+      params.packet_types |=
+              (ESCO_PKT_TYPES_MASK_HV1 | ESCO_PKT_TYPES_MASK_HV2 | ESCO_PKT_TYPES_MASK_HV3);
     }
   }
 
@@ -1682,6 +1693,17 @@ void bta_ag_sco_conn_rsp(tBTA_AG_SCB* p_scb, tBTM_ESCO_CONN_REQ_EVT_DATA* /*p_da
   if (p_sco && (p_sco->esco.data.link_type == BTM_LINK_TYPE_SCO ||
                 !btm_peer_supports_esco_ev3(p_sco->esco.data.bd_addr))) {
     params = esco_parameters_for_codec(SCO_CODEC_CVSD_D1, offload);
+  }
+
+  // TODO: b/515618870: Allow AMSCO codec fallback.
+  if (bta_ag_is_sco_managed_by_audio() && android::sysprop::bluetooth::Core::IsPtsModeEnabled()) {
+    log::warn("PTS mode: making incoming eSCO CVSD parameters permissive");
+    params.packet_types |=
+            (ESCO_PKT_TYPES_MASK_HV1 | ESCO_PKT_TYPES_MASK_HV2 | ESCO_PKT_TYPES_MASK_HV3 |
+             ESCO_PKT_TYPES_MASK_EV3 | ESCO_PKT_TYPES_MASK_EV4 | ESCO_PKT_TYPES_MASK_EV5);
+    params.packet_types &= ~(ESCO_PKT_TYPES_MASK_NO_2_EV3 | ESCO_PKT_TYPES_MASK_NO_3_EV3 |
+                             ESCO_PKT_TYPES_MASK_NO_2_EV5 | ESCO_PKT_TYPES_MASK_NO_3_EV5);
+    params.retransmission_effort = ESCO_RETRANSMISSION_DONTCARE;
   }
 
   get_btm_client_interface().sco.BTM_EScoConnRsp(p_scb->sco_idx, HCI_SUCCESS, &params);

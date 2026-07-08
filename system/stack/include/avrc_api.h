@@ -180,7 +180,8 @@ using tAVRC_MSG_CBACK =
 
 typedef struct {
   tAVRC_CTRL_CBACK ctrl_cback; /* application control callback */
-  tAVRC_MSG_CBACK msg_cback;   /* application message callback */
+  tAVRC_MSG_CBACK msg_control_cback; /* application control message callback */
+  tAVRC_MSG_CBACK msg_browse_cback;  /* application browse message callback */
   uint32_t company_id;         /* the company ID  */
   tAVCT_ROLE conn;             /* Connection role (Initiator/acceptor) */
   bool is_controller;          /* Request Controller role */
@@ -387,8 +388,8 @@ tSDP_STATUS AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
  *                      p_ccb->p_ctrl_cback:  Pointer to the control callback
  *                                            function.
  *
- *                      p_ccb->p_msg_cback:  Pointer to the message callback
- *                                           function.
+ *                      p_ccb->msg_control_cback:  Pointer to the message callback
+ *                                                 function.
  *
  *                      p_ccb->conn: AVCTP connection role.  This is set to
  *                      AVCTP_INT for initiator connections and AVCTP_ACP

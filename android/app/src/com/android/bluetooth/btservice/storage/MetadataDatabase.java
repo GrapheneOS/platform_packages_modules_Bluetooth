@@ -33,6 +33,7 @@ import java.util.List;
 /** MetadataDatabase is a Room database stores Bluetooth persistence data */
 @Database(
         entities = {Metadata.class},
+        exportSchema = false,
         version = 125) // Deprecated. DO NOT ATTEMPT TO MODIFY. See user_data.proto instead
 public abstract class MetadataDatabase extends RoomDatabase {
     /** The metadata database file name */
@@ -83,6 +84,7 @@ public abstract class MetadataDatabase extends RoomDatabase {
      *
      * @param metadata the data wish to put into storage
      */
+    @VisibleForTesting
     public void insert(Metadata... metadata) {
         mMetadataDao().insert(metadata);
     }

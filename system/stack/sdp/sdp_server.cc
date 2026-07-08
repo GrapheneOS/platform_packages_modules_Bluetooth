@@ -26,7 +26,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/sysprop.h>
-#include <string.h>  // memcpy
+#include <string.h>
 
 #include <cstdint>
 
@@ -45,7 +45,7 @@
 #include "stack/include/sdpdefs.h"
 #include "stack/sdp/sdpint.h"
 
-/* Maximum number of bytes to reserve out of SDP MTU for response data */
+// Maximum number of bytes to reserve out of SDP MTU for response data
 #define SDP_MAX_SERVICE_RSPHDR_LEN 12
 #define SDP_MAX_SERVATTR_RSPHDR_LEN 10
 #define SDP_MAX_ATTR_RSPHDR_LEN 10
@@ -111,7 +111,7 @@ bool sdp_dynamic_change_hfp_version(const tSDP_ATTRIBUTE* p_attr,
   if ((p_attr->id != ATTR_ID_BT_PROFILE_DESC_LIST) || (p_attr->len < SDP_PROFILE_DESC_LENGTH)) {
     return false;
   }
-  /* As per current DB implementation UUID is condidered as 16 bit */
+  // As per current DB implementation UUID is considered as 16 bit
   if (((p_attr->value_ptr[3] << SDP_PROFILE_DESC_LENGTH) | (p_attr->value_ptr[4])) !=
       UUID_SERVCLASS_HF_HANDSFREE) {
     return false;
@@ -120,7 +120,7 @@ bool sdp_dynamic_change_hfp_version(const tSDP_ATTRIBUTE* p_attr,
                                                        &btif_storage_get_remote_device_property);
   bool is_allowlisted_1_9 = interop_match_addr_or_name(INTEROP_HFP_1_9_ALLOWLIST, remote_address,
                                                        &btif_storage_get_remote_device_property);
-  /* For PTS we should update AG's HFP version as 1.7 */
+  // For PTS we should update AG's HFP version as 1.7
   if (!(is_allowlisted_1_7) && !(is_allowlisted_1_9) &&
       !(bluetooth::os::GetSystemPropertyBool("vendor.bt.pts.certification", false))) {
     return false;
@@ -144,7 +144,7 @@ bool sdp_dynamic_change_hfp_version(const tSDP_ATTRIBUTE* p_attr,
  *
  *****************************************************************************/
 static void hfp_fallback(bool& is_hfp_fallback, const tSDP_ATTRIBUTE* p_attr) {
-  /* Update HFP version back to 1.6 */
+  // Update HFP version back to 1.6
   p_attr->value_ptr[PROFILE_VERSION_POSITION] = HFP_PROFILE_MINOR_VERSION_6;
   log::verbose("Restore HFP version to 1.6");
   is_hfp_fallback = false;
@@ -154,9 +154,9 @@ static void hfp_fallback(bool& is_hfp_fallback, const tSDP_ATTRIBUTE* p_attr) {
  *
  * Function         process_service_search
  *
- * Description      This function handles a service search request from the
- *                  client. It builds a reply message with info from the
- *                  database, and sends the reply back to the client.
+ * Description      This function handles a service search request from the client. It builds a
+ *                  reply message with info from the database, and sends the reply back to the
+ *                  client.
  *
  * Returns          void
  *
@@ -179,7 +179,7 @@ static void process_service_search(tCONN_CB* p_ccb, uint16_t trans_num, uint16_t
     return;
   }
 
-  /* Get the max replies we can send. Cap it at our max anyways. */
+  // Get the max replies we can send. Cap it at our max anyway.
   if (p_req + sizeof(max_replies) + sizeof(uint8_t) > p_req_end) {
     sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_REQ_SYNTAX,
                             SDP_TEXT_BAD_MAX_RECORDS_LIST);
@@ -191,7 +191,7 @@ static void process_service_search(tCONN_CB* p_ccb, uint16_t trans_num, uint16_t
     max_replies = SDP_MAX_RECORDS;
   }
 
-  /* Get a list of handles that match the UUIDs given to us */
+  // Get a list of handles that match the UUIDs given to us
   for (num_rsp_handles = 0; num_rsp_handles < max_replies;) {
     p_rec = sdp_db_service_search(p_rec, &uid_seq);
 
@@ -202,7 +202,7 @@ static void process_service_search(tCONN_CB* p_ccb, uint16_t trans_num, uint16_t
     }
   }
 
-  /* Check if this is a continuation request */
+  // Check if this is a continuation request
   if (p_req + 1 > p_req_end) {
     sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE,
                             SDP_TEXT_BAD_CONT_LEN);
@@ -222,45 +222,45 @@ static void process_service_search(tCONN_CB* p_ccb, uint16_t trans_num, uint16_t
       return;
     }
 
-    rem_handles = num_rsp_handles - cont_offset; /* extract the remaining handles */
+    rem_handles = num_rsp_handles - cont_offset;  // extract the remaining handles
   } else {
     rem_handles = num_rsp_handles;
     cont_offset = 0;
     p_ccb->cont_offset = 0;
   }
 
-  /* Calculate how many handles will fit in one PDU */
+  // Calculate how many handles will fit in one PDU
   cur_handles = (uint16_t)((p_ccb->rem_mtu_size - SDP_MAX_SERVICE_RSPHDR_LEN) / 4);
 
   if (rem_handles <= cur_handles) {
     cur_handles = rem_handles;
-  } else /* Continuation is set */
-  {
+  } else {  // Continuation is set
     p_ccb->cont_offset += cur_handles;
     is_cont = true;
   }
 
-  /* Get a buffer to use to build the response */
+  // Get a buffer to use to build the response
   BT_HDR* p_buf = (BT_HDR*)osi_malloc(SDP_DATA_BUF_SIZE);
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_rsp = p_rsp_start = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
 
-  /* Start building a rsponse */
+  // Start building a response
   UINT8_TO_BE_STREAM(p_rsp, SDP_PDU_SERVICE_SEARCH_RSP);
   UINT16_TO_BE_STREAM(p_rsp, trans_num);
 
-  /* Skip the length, we need to add it at the end */
+  // Skip the length, we need to add it at the end
   p_rsp_param_len = p_rsp;
   p_rsp += 2;
 
-  /* Put in total and current number of handles, and handles themselves */
+  // Put in total and current number of handles, and handles themselves
   UINT16_TO_BE_STREAM(p_rsp, num_rsp_handles);
   UINT16_TO_BE_STREAM(p_rsp, cur_handles);
 
   /*
     log::verbose("SDP Service Rsp: tothdl {}, curhdlr {}, start {}, end {}, cont
     {}", num_rsp_handles, cur_handles, cont_offset, cont_offset + cur_handles-1,
-    is_cont); */
+    is_cont);
+  */
   for (xx = cont_offset; xx < cont_offset + cur_handles; xx++) {
     UINT32_TO_BE_STREAM(p_rsp, rsp_handles[xx]);
   }
@@ -272,14 +272,14 @@ static void process_service_search(tCONN_CB* p_ccb, uint16_t trans_num, uint16_t
     UINT8_TO_BE_STREAM(p_rsp, 0);
   }
 
-  /* Go back and put the parameter length into the buffer */
+  // Go back and put the parameter length into the buffer
   rsp_param_len = p_rsp - p_rsp_param_len - 2;
   UINT16_TO_BE_STREAM(p_rsp_param_len, rsp_param_len);
 
-  /* Set the length of the SDP data in the buffer */
+  // Set the length of the SDP data in the buffer
   p_buf->len = p_rsp - p_rsp_start;
 
-  /* Send the buffer through L2CAP */
+  // Send the buffer through L2CAP
   if (stack::l2cap::get_interface().L2CA_DataWrite(p_ccb->connection_id, p_buf) !=
       tL2CAP_DW_RESULT::SUCCESS) {
     log::warn("Unable to write L2CAP data peer:{} cid:{} len:{}", p_ccb->device_address,
@@ -291,9 +291,8 @@ static void process_service_search(tCONN_CB* p_ccb, uint16_t trans_num, uint16_t
  *
  * Function         process_service_attr_req
  *
- * Description      This function handles an attribute request from the client.
- *                  It builds a reply message with info from the database,
- *                  and sends the reply back to the client.
+ * Description      This function handles an attribute request from the client. It builds a reply
+ *                  message with info from the database, and sends the reply back to the client.
  *
  * Returns          void
  *
@@ -318,11 +317,11 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
     return;
   }
 
-  /* Extract the record handle */
+  // Extract the record handle
   BE_STREAM_TO_UINT32(rec_handle, p_req);
   param_len -= sizeof(rec_handle);
 
-  /* Get the max list length we can send. Cap it at MTU size minus overhead */
+  // Get the max list length we can send. Cap it at MTU size minus overhead
   BE_STREAM_TO_UINT16(max_list_len, p_req);
   param_len -= sizeof(max_list_len);
 
@@ -340,7 +339,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
 
   memcpy(&attr_seq_sav, &attr_seq, sizeof(tSDP_ATTR_SEQ));
 
-  /* Find a record with the record handle */
+  // Find a record with the record handle
   p_rec = sdp_db_find_record(rec_handle);
   if (!p_rec) {
     sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_SERV_REC_HDL,
@@ -353,11 +352,11 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
     return;
   }
 
-  /* Free and reallocate buffer */
+  // Free and reallocate buffer
   osi_free(p_ccb->rsp_list);
   p_ccb->rsp_list = (uint8_t*)osi_malloc(max_list_len);
 
-  /* Check if this is a continuation request */
+  // Check if this is a continuation request
   if (p_req + 1 > p_req_end) {
     sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE,
                             SDP_TEXT_BAD_CONT_LEN);
@@ -378,15 +377,15 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
     }
     is_cont = true;
 
-    /* Initialise for continuation response */
+    // Initialize for continuation response
     p_rsp = &p_ccb->rsp_list[0];
     attr_seq.attr_entry[p_ccb->cont_info.next_attr_index].start =
             p_ccb->cont_info.next_attr_start_id;
   } else {
     p_ccb->cont_offset = 0;
-    p_rsp = &p_ccb->rsp_list[3]; /* Leave space for data elem descr */
+    p_rsp = &p_ccb->rsp_list[3];  // Leave space for data elem descr
 
-    /* Reset continuation parameters in p_ccb */
+    // Reset continuation parameters in p_ccb
     p_ccb->cont_info.prev_sdp_rec = NULL;
     p_ccb->cont_info.next_attr_index = 0;
     p_ccb->cont_info.attr_offset = 0;
@@ -404,7 +403,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
   if (p_attr_service_id) {
     is_service_avrc_target = sdpu_is_service_id_avrc_target(p_attr_service_id);
   }
-  /* Search for attributes that match the list given to us */
+  // Search for attributes that match the list given to us
   for (xx = p_ccb->cont_info.next_attr_index; xx < attr_seq.num_attr; xx++) {
     p_attr = sdp_db_find_attr_in_rec(p_rec, attr_seq.attr_entry[xx].start,
                                      attr_seq.attr_entry[xx].end);
@@ -425,10 +424,10 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
       }
     }
     is_hfp_fallback = sdp_dynamic_change_hfp_version(p_attr, p_ccb->device_address);
-    /* Check if attribute fits. Assume 3-byte value type/length */
+    // Check if attribute fits. Assume 3-byte value type/length
     rem_len = max_list_len - (int16_t)(p_rsp - &p_ccb->rsp_list[0]);
 
-    /* just in case */
+    // just in case
     if (rem_len <= 0) {
       p_ccb->cont_info.next_attr_index = xx;
       p_ccb->cont_info.next_attr_start_id = p_attr->id;
@@ -443,7 +442,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
       return;
     }
 
-    /* if there is a partial attribute pending to be sent */
+    // if there is a partial attribute pending to be sent
     if (p_ccb->cont_info.attr_offset) {
       if (attr_len < p_ccb->cont_info.attr_offset) {
         log::error("offset is bigger than attribute length");
@@ -454,28 +453,28 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
       p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, rem_len,
                                               &p_ccb->cont_info.attr_offset);
 
-      /* If the partial attrib could not been fully added yet */
+      // If the partial attrib could not been fully added yet
       if (p_ccb->cont_info.attr_offset != attr_len) {
         break;
-      } else {                            /* If the partial attrib has been added in full by now */
-        p_ccb->cont_info.attr_offset = 0; /* reset attr_offset */
+      } else {
+        // If the partial attrib has been added in full by now reset attr_offset
+        p_ccb->cont_info.attr_offset = 0;
       }
-    } else if (rem_len < attr_len) /* Not enough space for attr... so add partially */
-    {
-      /* add the partial attribute if possible */
+    } else if (rem_len < attr_len) {  // Not enough space for attr... so add partially
+      // add the partial attribute if possible
       p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, (uint16_t)rem_len,
                                               &p_ccb->cont_info.attr_offset);
 
       p_ccb->cont_info.next_attr_index = xx;
       p_ccb->cont_info.next_attr_start_id = p_attr->id;
       break;
-    } else { /* build the whole attribute */
+    } else {  // build the whole attribute
       p_rsp = sdpu_build_attrib_entry(p_rsp, p_attr);
     }
 
-    /* If doing a range, stick with this one till no more attributes found */
+    // If doing a range, stick with this one till no more attributes found
     if (attr_seq.attr_entry[xx].start != attr_seq.attr_entry[xx].end) {
-      /* Update for next time through */
+      // Update for next time through
       attr_seq.attr_entry[xx].start = p_attr->id + 1;
 
       xx--;
@@ -487,8 +486,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
   if (is_hfp_fallback) {
     hfp_fallback(is_hfp_fallback, p_attr);
   }
-  /* If all the attributes have been accomodated in p_rsp,
-     reset next_attr_index */
+  // If all the attributes have been accommodated in p_rsp, reset next_attr_index
   if (xx == attr_seq.num_attr) {
     p_ccb->cont_info.next_attr_index = 0;
   }
@@ -498,7 +496,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
 
   if (!is_cont) {
     p_ccb->list_len = sdpu_get_attrib_seq_len(p_rec, &attr_seq_sav) + 3;
-    /* Put in the sequence header (2 or 3 bytes) */
+    // Put in the sequence header (2 or 3 bytes)
     if (p_ccb->list_len > 255) {
       p_ccb->rsp_list[0] = (uint8_t)((DATA_ELE_SEQ_DESC_TYPE << 3) | SIZE_IN_NEXT_WORD);
       p_ccb->rsp_list[1] = (uint8_t)((p_ccb->list_len - 3) >> 8);
@@ -514,16 +512,16 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
     }
   }
 
-  /* Get a buffer to use to build the response */
+  // Get a buffer to use to build the response
   BT_HDR* p_buf = (BT_HDR*)osi_malloc(SDP_DATA_BUF_SIZE);
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_rsp = p_rsp_start = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
 
-  /* Start building a rsponse */
+  // Start building a response
   UINT8_TO_BE_STREAM(p_rsp, SDP_PDU_SERVICE_ATTR_RSP);
   UINT16_TO_BE_STREAM(p_rsp, trans_num);
 
-  /* Skip the parameter length, add it when we know the length */
+  // Skip the parameter length, add it when we know the length
   p_rsp_param_len = p_rsp;
   p_rsp += 2;
 
@@ -534,7 +532,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
 
   p_ccb->cont_offset += len_to_send;
 
-  /* If anything left to send, continuation needed */
+  // If anything left to send, continuation needed
   if (p_ccb->cont_offset < p_ccb->list_len) {
     is_cont = true;
 
@@ -544,14 +542,14 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
     UINT8_TO_BE_STREAM(p_rsp, 0);
   }
 
-  /* Go back and put the parameter length into the buffer */
+  // Go back and put the parameter length into the buffer
   rsp_param_len = p_rsp - p_rsp_param_len - 2;
   UINT16_TO_BE_STREAM(p_rsp_param_len, rsp_param_len);
 
-  /* Set the length of the SDP data in the buffer */
+  // Set the length of the SDP data in the buffer
   p_buf->len = p_rsp - p_rsp_start;
 
-  /* Send the buffer through L2CAP */
+  // Send the buffer through L2CAP
   if (stack::l2cap::get_interface().L2CA_DataWrite(p_ccb->connection_id, p_buf) !=
       tL2CAP_DW_RESULT::SUCCESS) {
     log::warn("Unable to write L2CAP data peer:{} cid:{} len:{}", p_ccb->device_address,
@@ -563,10 +561,9 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
  *
  * Function         process_service_search_attr_req
  *
- * Description      This function handles a combined service search and
- *                  attribute read request from the client. It builds a reply
- *                  message with info from the database, and sends the reply
- *                  back to the client.
+ * Description      This function handles a combined service search and attribute read request from
+ *                  the client. It builds a reply message with info from the database, and sends the
+ *                  reply back to the client.
  *
  * Returns          void
  *
@@ -588,7 +585,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
   bool is_hfp_fallback = false;
   uint16_t seq_len, attr_len;
 
-  /* Extract the UUID sequence to search for */
+  // Extract the UUID sequence to search for
   p_req = sdpu_extract_uid_seq(p_req, param_len, &uid_seq);
 
   if ((!p_req) || (!uid_seq.num_uids) || (p_req + sizeof(uint16_t) > p_req_end)) {
@@ -597,7 +594,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
     return;
   }
 
-  /* Get the max list length we can send. Cap it at our max list length. */
+  // Get the max list length we can send. Cap it at our max list length.
   BE_STREAM_TO_UINT16(max_list_len, p_req);
 
   if (max_list_len > (p_ccb->rem_mtu_size - SDP_MAX_SERVATTR_RSPHDR_LEN)) {
@@ -620,11 +617,11 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
     return;
   }
 
-  /* Free and reallocate buffer */
+  // Free and reallocate buffer
   osi_free(p_ccb->rsp_list);
   p_ccb->rsp_list = (uint8_t*)osi_malloc(max_list_len);
 
-  /* Check if this is a continuation request */
+  // Check if this is a continuation request
   if (p_req + 1 > p_req_end) {
     sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE,
                             SDP_TEXT_BAD_CONT_LEN);
@@ -645,34 +642,33 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
     }
     is_cont = true;
 
-    /* Initialise for continuation response */
+    // Initialize for continuation response
     p_rsp = &p_ccb->rsp_list[0];
     attr_seq.attr_entry[p_ccb->cont_info.next_attr_index].start =
             p_ccb->cont_info.next_attr_start_id;
   } else {
     p_ccb->cont_offset = 0;
-    p_rsp = &p_ccb->rsp_list[3]; /* Leave space for data elem descr */
+    p_rsp = &p_ccb->rsp_list[3];  // Leave space for data elem descr
 
-    /* Reset continuation parameters in p_ccb */
+    // Reset continuation parameters in p_ccb
     p_ccb->cont_info.prev_sdp_rec = NULL;
     p_ccb->cont_info.next_attr_index = 0;
     p_ccb->cont_info.last_attr_seq_desc_sent = false;
     p_ccb->cont_info.attr_offset = 0;
   }
 
-  /* Get a list of handles that match the UUIDs given to us */
+  // Get a list of handles that match the UUIDs given to us
   for (p_rec = sdp_db_service_search(p_ccb->cont_info.prev_sdp_rec, &uid_seq); p_rec;
        p_rec = sdp_db_service_search(p_rec, &uid_seq)) {
-    /* Store the actual record pointer which would be reused later */
+    // Store the actual record pointer which would be reused later
     p_prev_rec = (tSDP_RECORD*)p_rec;
-    /* Allow space for attribute sequence type and length */
+    // Allow space for attribute sequence type and length
     p_seq_start = p_rsp;
     if (!p_ccb->cont_info.last_attr_seq_desc_sent) {
-      /* See if there is enough room to include a new service in the current
-       * response */
+      // See if there is enough room to include a new service in the current response
       rem_len = max_list_len - (int16_t)(p_rsp - &p_ccb->rsp_list[0]);
       if (rem_len < 3) {
-        /* Not enough room. Update continuation info for next response */
+        // Not enough room. Update continuation info for next response
         p_ccb->cont_info.next_attr_index = 0;
         p_ccb->cont_info.next_attr_start_id = attr_seq.attr_entry[0].start;
         break;
@@ -691,7 +687,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
     if (p_attr_service_id) {
       is_service_avrc_target = sdpu_is_service_id_avrc_target(p_attr_service_id);
     }
-    /* Get a list of handles that match the UUIDs given to us */
+    // Get a list of handles that match the UUIDs given to us
     for (xx = p_ccb->cont_info.next_attr_index; xx < attr_seq.num_attr; xx++) {
       p_attr = sdp_db_find_attr_in_rec(p_rec, attr_seq.attr_entry[xx].start,
                                        attr_seq.attr_entry[xx].end);
@@ -708,10 +704,10 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
         }
       }
       is_hfp_fallback = sdp_dynamic_change_hfp_version(p_attr, p_ccb->device_address);
-      /* Check if attribute fits. Assume 3-byte value type/length */
+      // Check if attribute fits. Assume 3-byte value type/length
       rem_len = max_list_len - (int16_t)(p_rsp - &p_ccb->rsp_list[0]);
 
-      /* just in case */
+      // just in case
       if (rem_len <= 0) {
         p_ccb->cont_info.next_attr_index = xx;
         p_ccb->cont_info.next_attr_start_id = p_attr->id;
@@ -727,7 +723,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
         return;
       }
 
-      /* if there is a partial attribute pending to be sent */
+      // if there is a partial attribute pending to be sent
       if (p_ccb->cont_info.attr_offset) {
         if (attr_len < p_ccb->cont_info.attr_offset) {
           log::error("offset is bigger than attribute length");
@@ -738,15 +734,16 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
         p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, rem_len,
                                                 &p_ccb->cont_info.attr_offset);
 
-        /* If the partial attrib could not been fully added yet */
+        // If the partial attrib could not been fully added yet
         if (p_ccb->cont_info.attr_offset != attr_len) {
           maxxed_out = true;
           break;
-        } else { /* If the partial attrib has been added in full by now */
-          p_ccb->cont_info.attr_offset = 0; /* reset attr_offset */
+        } else {
+          // If the partial attrib has been added in full by now reset attr_offset
+          p_ccb->cont_info.attr_offset = 0;
         }
       } else if (rem_len < attr_len) {  // Not enough space for attr... so add partially
-        /* add the partial attribute if possible */
+        // add the partial attribute if possible
         p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, (uint16_t)rem_len,
                                                 &p_ccb->cont_info.attr_offset);
 
@@ -754,14 +751,13 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
         p_ccb->cont_info.next_attr_start_id = p_attr->id;
         maxxed_out = true;
         break;
-      } else { /* build the whole attribute */
+      } else {  // build the whole attribute
         p_rsp = sdpu_build_attrib_entry(p_rsp, p_attr);
       }
 
-      /* If doing a range, stick with this one till no more attributes found
-       */
+      // If doing a range, stick with this one till no more attributes found
       if (attr_seq.attr_entry[xx].start != attr_seq.attr_entry[xx].end) {
-        /* Update for next time through */
+        // Update for next time through
         attr_seq.attr_entry[xx].start = p_attr->id + 1;
 
         xx--;
@@ -775,7 +771,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
       hfp_fallback(is_hfp_fallback, p_attr);
     }
 
-    /* Go back and put the type and length into the buffer */
+    // Go back and put the type and length into the buffer
     if (!p_ccb->cont_info.last_attr_seq_desc_sent) {
       seq_len = sdpu_get_attrib_seq_len(p_rec, &attr_seq_sav);
       if (seq_len != 0) {
@@ -794,40 +790,35 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
       break;
     }
 
-    /* Restore the attr_seq to look for in the next sdp record */
+    // Restore the attr_seq to look for in the next sdp record
     memcpy(&attr_seq, &attr_seq_sav, sizeof(tSDP_ATTR_SEQ));
 
-    /* Reset the next attr index */
+    // Reset the next attr index
     p_ccb->cont_info.next_attr_index = 0;
-    /* restore the record pointer.*/
+    // restore the record pointer
     p_rec = p_prev_rec;
     p_ccb->cont_info.prev_sdp_rec = p_rec;
     p_ccb->cont_info.last_attr_seq_desc_sent = false;
   }
 
-  /* response length */
+  // response length
   len_to_send = (uint16_t)(p_rsp - &p_ccb->rsp_list[0]);
   cont_offset = 0;
 
-  // The current SDP server design has a critical flaw where it can run into
-  // an infinite request/response loop with the client. Here's the scenario:
+  // The current SDP server design has a critical flaw where it can run into an infinite
+  // request/response loop with the client. Here's the scenario:
   // - client makes SDP request
-  // - server returns the first fragment of the response with a continuation
-  //   token
+  // - server returns the first fragment of the response with a continuation token
   // - an SDP record is deleted from the server
   // - client issues another request with previous continuation token
-  // - server has nothing to send back because the record is unavailable but
-  //   in the first fragment, it had specified more response bytes than are
-  //   now available
-  // - server sends back no additional response bytes and returns the same
-  //   continuation token
-  // - client issues another request with the continuation token, and the
-  //   process repeats
+  // - server has nothing to send back because the record is unavailable but in the first fragment,
+  //   it had specified more response bytes than are now available
+  // - server sends back no additional response bytes and returns the same continuation token
+  // - client issues another request with the continuation token, and the process repeats
   //
-  // We work around this design flaw here by checking if we will make forward
-  // progress (i.e. we will send > 0 response bytes) on a continued request.
-  // If not, we must have run into the above situation and we tell the peer an
-  // error occurred.
+  // We work around this design flaw here by checking if we will make forward progress (i.e. we will
+  // send > 0 response bytes) on a continued request. If not, we must have run into the above
+  // situation, and we tell the peer an error occurred.
   //
   // TODO(sharvil): rewrite SDP server.
   if (is_cont && len_to_send == 0) {
@@ -835,19 +826,18 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
     return;
   }
 
-  /* If first response, insert sequence header */
+  // If first response, insert sequence header
   if (!is_cont) {
-    /* Get the total list length for requested uid and attribute sequence */
+    // Get the total list length for requested uid and attribute sequence
     p_ccb->list_len = sdpu_get_list_len(&uid_seq, &attr_seq_sav) + 3;
 
-    /* Get the length of denylisted attributes to be updated if device is
-     * denylisted */
+    // Get the length of denylisted attributes to be updated if device is denylisted
     p_ccb->pse_dynamic_attributes_len = 0;
 
     log::verbose("p_ccb->list_len = {} pse_dynamic_attributes_len = {}", p_ccb->list_len,
                  p_ccb->pse_dynamic_attributes_len);
 
-    /* Put in the sequence header (2 or 3 bytes) */
+    // Put in the sequence header (2 or 3 bytes)
     if (p_ccb->list_len > 255) {
       p_ccb->rsp_list[0] = (uint8_t)((DATA_ELE_SEQ_DESC_TYPE << 3) | SIZE_IN_NEXT_WORD);
       p_ccb->rsp_list[1] =
@@ -864,23 +854,23 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
     }
   }
 
-  /* Get a buffer to use to build the response */
+  // Get a buffer to use to build the response
   BT_HDR* p_buf = (BT_HDR*)osi_malloc(SDP_DATA_BUF_SIZE);
   p_buf->offset = L2CAP_MIN_OFFSET;
   p_rsp = p_rsp_start = (uint8_t*)(p_buf + 1) + L2CAP_MIN_OFFSET;
 
-  /* Start building a rsponse */
+  // Start building a response
   UINT8_TO_BE_STREAM(p_rsp, SDP_PDU_SERVICE_SEARCH_ATTR_RSP);
   UINT16_TO_BE_STREAM(p_rsp, trans_num);
 
-  /* Skip the parameter length, add it when we know the length */
+  // Skip the parameter length, add it when we know the length
   p_rsp_param_len = p_rsp;
   p_rsp += 2;
 
-  /* Stream the list length to send */
+  // Stream the list length to send
   UINT16_TO_BE_STREAM(p_rsp, len_to_send);
 
-  /* copy from rsp_list to the actual buffer to be sent */
+  // copy from rsp_list to the actual buffer to be sent
   memcpy(p_rsp, &p_ccb->rsp_list[cont_offset], len_to_send);
   p_rsp += len_to_send;
 
@@ -889,7 +879,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
   log::verbose("p_ccb->pse_dynamic_attributes_len {}, cont_offset = {}, p_ccb->list_len = {}",
                p_ccb->pse_dynamic_attributes_len, p_ccb->cont_offset,
                p_ccb->list_len + p_ccb->pse_dynamic_attributes_len);
-  /* If anything left to send, continuation needed */
+  // If anything left to send, continuation needed
   if (p_ccb->cont_offset < (p_ccb->list_len + p_ccb->pse_dynamic_attributes_len)) {
     is_cont = true;
     UINT8_TO_BE_STREAM(p_rsp, SDP_CONTINUATION_LEN);
@@ -901,14 +891,14 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
     }
   }
 
-  /* Go back and put the parameter length into the buffer */
+  // Go back and put the parameter length into the buffer
   rsp_param_len = p_rsp - p_rsp_param_len - 2;
   UINT16_TO_BE_STREAM(p_rsp_param_len, rsp_param_len);
 
-  /* Set the length of the SDP data in the buffer */
+  // Set the length of the SDP data in the buffer
   p_buf->len = p_rsp - p_rsp_start;
 
-  /* Send the buffer through L2CAP */
+  // Send the buffer through L2CAP
   if (stack::l2cap::get_interface().L2CA_DataWrite(p_ccb->connection_id, p_buf) !=
       tL2CAP_DW_RESULT::SUCCESS) {
     log::warn("Unable to write L2CAP data peer:{} cid:{} len:{}", p_ccb->device_address,
@@ -920,9 +910,8 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
  *
  * Function         sdp_server_handle_client_req
  *
- * Description      This is the main dispatcher of the SDP server. It is called
- *                  when any data is received from L2CAP, and dispatches the
- *                  request to the appropriate handler.
+ * Description      This is the main dispatcher of the SDP server. It is called when any data is
+ *                  received from L2CAP, and dispatches the request to the appropriate handler.
  *
  * Returns          void
  *
@@ -933,7 +922,7 @@ void sdp_server_handle_client_req(tCONN_CB* p_ccb, BT_HDR* p_msg) {
   uint8_t pdu_id;
   uint16_t trans_num, param_len;
 
-  /* Start inactivity timer */
+  // Start inactivity timer
   alarm_set_on_mloop(p_ccb->sdp_conn_timer, SDP_INACT_TIMEOUT_MS, sdp_conn_timer_timeout, p_ccb);
 
   if (p_req + sizeof(pdu_id) + sizeof(trans_num) > p_req_end) {
@@ -943,10 +932,10 @@ void sdp_server_handle_client_req(tCONN_CB* p_ccb, BT_HDR* p_msg) {
     return;
   }
 
-  /* The first byte in the message is the pdu type */
+  // The first byte in the message is the pdu type
   pdu_id = *p_req++;
 
-  /* Extract the transaction number and parameter length */
+  // Extract the transaction number and parameter length
   BE_STREAM_TO_UINT16(trans_num, p_req);
 
   if (p_req + sizeof(param_len) > p_req_end) {
@@ -1008,27 +997,27 @@ void sdp_register_sdp_discovery_server_records() {
   // Bluetooth Core Specification, Volume 3, Part B, Section 5.2:
   // "ServiceDiscoveryServer service class attribute definitions".
 
-  /* add service class */
+  // add service class
   status &= bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()->SDP_AddServiceClassIdList(
           handle, 1, &service_uuid);
 
-  /* add protocol list */
+  // add protocol list
   status &= bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()->SDP_AddProtocolList(
           handle, 1, &proto_elem_list);
 
-  /* Add a name entry */
+  // Add a name entry
   status &= bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()->SDP_AddAttribute(
           handle, (uint16_t)ATTR_ID_SERVICE_NAME, (uint8_t)TEXT_STR_DESC_TYPE,
           (uint32_t)(strlen(service_name) + 1),
           reinterpret_cast<uint8_t*>(const_cast<char*>(service_name)));
 
-  /* Add ServiceDatabaseState attribute */
+  // Add ServiceDatabaseState attribute
   UINT32_TO_BE_STREAM(db_state_ptr, db_state);
   status &= bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()->SDP_AddAttribute(
           handle, ATTR_ID_SERVICE_DATABASE_STATE, UINT_DESC_TYPE, sizeof(db_state_buf),
           db_state_buf);
 
-  /* Make the service browseable */
+  // Make the service browsable
   status &= bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api()->SDP_AddUuidSequence(
           handle, ATTR_ID_BROWSE_GROUP_LIST, 1, &browse);
 

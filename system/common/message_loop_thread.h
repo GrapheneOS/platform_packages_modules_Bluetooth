@@ -119,6 +119,11 @@ public:
   bool IsRunningOnSameThread() const;
 
   /**
+   * Get the handler associated with this thread.
+   */
+  os::Handler* GetHandler() const;
+
+  /**
    * Get this thread's name set in constructor
    *
    * @return this thread's name set in constructor

@@ -1029,7 +1029,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let params = BigCreateSyncParameters {
             sync_handle: pa_sync_data.pa_sync.handle(),
             encryption: broadcast_code.is_some(),
-            broadcast_code: broadcast_code.unwrap_or_default().into(),
+            broadcast_code: broadcast_code.unwrap_or_default(),
             mse: 0,
             big_sync_timeout: BIG_SYNC_TIMEOUT,
             bis_indices: bis_indices.indices().collect(),
@@ -3178,10 +3178,10 @@ mod tests {
     async fn update_source_not_skipped_when_broadcast_code_changes() {
         // Verify that UpdateSource is NOT skipped when target BIS indices and configuration
         // are identical but the broadcast code changes (re-keying).
-        let initial_code = Some(lea_types::BroadcastCode([1; 16]));
+        let initial_code = Some(lea_types::BroadcastCode::from([1; 16]));
         let initial_sampling_frequency = lea_types::SamplingFrequency::Hz16000;
         let target_bis_bits = 1;
-        let target_code = Some(lea_types::BroadcastCode([2; 16]));
+        let target_code = Some(lea_types::BroadcastCode::from([2; 16]));
         let should_skip = false;
 
         assert_update_source_skip_behavior(

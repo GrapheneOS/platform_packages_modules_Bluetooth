@@ -23,17 +23,6 @@
 #include <cstdio>
 
 #include "hci/enum_helper.h"
-#include "os/parameter_provider.h"
-
-namespace bluetooth::os {
-
-bool ParameterProvider::IsCommonCriteriaMode() { return false; }
-
-bluetooth_keystore::BluetoothKeystoreInterface* ParameterProvider::GetBtKeystoreInterface() {
-  return nullptr;
-}
-
-}  // namespace bluetooth::os
 
 namespace testing {
 

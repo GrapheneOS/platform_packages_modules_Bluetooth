@@ -18,15 +18,18 @@
 
 #include "shim_config.h"
 
+#include <bluetooth/storage/storage_module.h>
+
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 
 #include "main/shim/entry.h"
-#include "storage/storage_module.h"
 
 namespace bluetooth {
 namespace shim {
+
+using bluetooth::storage::GetStorage;
 
 bool BtifConfigInterface::HasSection(const std::string& section) {
   return GetStorage()->HasSection(section);

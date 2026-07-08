@@ -15,6 +15,7 @@
  */
 #pragma once
 
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/types/uuid.h>
 
 #include <memory>
@@ -27,7 +28,6 @@
 #include "hci/le_address_manager.h"
 #include "hci/le_scanning_callback.h"
 #include "hci/le_scanning_manager.h"
-#include "storage/storage_module.h"
 
 namespace bluetooth {
 namespace hci {

@@ -158,7 +158,8 @@ private:
                           const RawAddress* peer_addr);
   void AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                          const RawAddress* peer_addr);
-  void MessageCb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg);
+  void MessageControlCb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg);
+  void MessageBrowseCb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg);
 
   ConnectionHandler() : weak_ptr_factory_(this) {}
   ConnectionHandler(const ConnectionHandler&) = delete;

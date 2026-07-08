@@ -104,8 +104,6 @@ cc_test {
     ],
     srcs: [
         "adapter/adapter_unittest.cc",
-        "bt_status/bt_status_test.cc",
-        "bt_status/bt_status_unittest.cc",
         "bt_status/bt_status_unittest.cc",
         "gatt/gatt_test.cc",
         "gatt/gatt_unittest.cc",
@@ -119,7 +117,7 @@ cc_test {
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
-        "libbluetooth_storage_mock",
+        "libbluetooth_storage",
         "libbt-btu-main-thread",
         "libbt-jni-thread",
         "libchrome",

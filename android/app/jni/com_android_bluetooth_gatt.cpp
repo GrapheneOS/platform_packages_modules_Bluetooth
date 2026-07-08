@@ -153,7 +153,7 @@ static struct {
 static const btgatt_interface_t* sGattIf = NULL;
 
 // Whilst sGattIf is initialized (with the callbacks we use below), sPrivateGattServerManager *must*
-// be initialised because the callbacks make use of sPrivateGattServerManager.
+// be initialized because the callbacks make use of sPrivateGattServerManager.
 static bluetooth::gatt::PrivateGattServerManager* sPrivateGattServerManager = NULL;
 
 /** Pointer to the LE scanner interface methods.*/

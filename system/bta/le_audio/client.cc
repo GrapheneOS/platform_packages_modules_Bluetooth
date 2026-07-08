@@ -4463,8 +4463,7 @@ public:
     }
 
     if (group->GetCurrentActiveSdu().sink > 0) {
-      log::info("Apply ABR config. Target update packet sequence number: {} reached.",
-                group->GetTargetUpdatePacketSequenceNumber());
+      log::info("Apply ABR config.");
     } else {
       log::info("Target update packet sequence number: {} reached. Updating config.",
                 group->GetTargetUpdatePacketSequenceNumber());
@@ -4829,7 +4828,12 @@ public:
       }
     }
 
-    ConfirmLocalAudioSourceStartRequestAndUpdateConfig(group);
+    if (audio_sender_state_ == AudioState::ISO_PARAMETER_UPDATE_TRANSITION &&
+        !IsoUpdatePolicy::IsSuspensionRequired(*group)) {
+      SetAudioSenderState(AudioState::STARTED);
+    } else {
+      ConfirmLocalAudioSourceStartRequestAndUpdateConfig(group);
+    }
     notifyAudioLocalSource(UnicastMonitorModeStatus::STREAMING);
   }
 

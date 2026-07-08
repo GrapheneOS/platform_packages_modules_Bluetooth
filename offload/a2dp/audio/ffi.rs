@@ -91,7 +91,7 @@ pub struct CCallbacks {
 }
 
 //SAFETY: CCallbacks is safe to send between threads because we require the C code
-//        which initialises it to only use pointers to functions which are safe
+//        which initializes it to only use pointers to functions which are safe
 //        to call from any thread.
 unsafe impl Send for CCallbacks {}
 

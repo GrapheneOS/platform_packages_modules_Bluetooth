@@ -495,11 +495,16 @@ void bta_ag_rfc_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& /* data */) {
 
     /* else close port and deallocate scb */
   } else {
-    if (RFCOMM_RemoveServer(p_scb->conn_handle) != PORT_SUCCESS) {
-      log::warn("Unable to remove RFCOMM server peer:{} handle:{}", p_scb->peer_addr,
-                p_scb->conn_handle);
+    if (com_android_bluetooth_flags_bta_ag_rfc_cleanup_on_dealloc()) {
+      bta_ag_del_records(p_scb);
+      bta_ag_close_servers(p_scb, p_scb->reg_services);
+    } else {
+      if (RFCOMM_RemoveServer(p_scb->conn_handle) != PORT_SUCCESS) {
+        log::warn("Unable to remove RFCOMM server peer:{} handle:{}", p_scb->peer_addr,
+                  p_scb->conn_handle);
+      }
     }
-      /* reset sco state */
+    /* reset sco state */
     bta_ag_sco_reset(p_scb);
     bta_ag_scb_dealloc(p_scb);
   }
@@ -943,6 +948,12 @@ void bta_ag_post_sco_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
  ******************************************************************************/
 void bta_ag_post_sco_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
   switch (p_scb->post_sco) {
+    case BTA_AG_POST_SCO_RING:
+      log::warn("SCO failed to open for in-band ring, falling back to out-of-band");
+      bta_ag_send_ring(p_scb, data);
+      p_scb->post_sco = BTA_AG_POST_SCO_NONE;
+      break;
+
     case BTA_AG_POST_SCO_CLOSE_RFC:
       bta_ag_rfc_do_close(p_scb, data);
       p_scb->post_sco = BTA_AG_POST_SCO_NONE;

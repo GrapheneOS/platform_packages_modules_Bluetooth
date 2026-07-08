@@ -231,7 +231,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         let mut sync_registry = self.sync_registry.lock().unwrap();
 
         // Retrieve all waiting reg_ids for this physical sync source.
-        let waiters = sync_registry.pending_requests.ongoing_hardware_syncs.remove(&advertiser);
+        let waiters = sync_registry.pending_requests.hardware_sync_waiters.remove(&advertiser);
 
         let result = status.err_or(()).map_err(PeriodicAdvertisingSyncError::HciError);
 
@@ -256,13 +256,15 @@ impl PeriodicAdvertisingSyncCallbacks {
                         // Satisfy all pending create_sync senders for this waiter's reg_id
                         // and source.
                         let create_sync_key = (reg_id, advertiser);
-                        if let Some(senders_map) =
-                            sync_registry.pending_requests.create_sync.remove(&create_sync_key)
+                        if let Some(senders_map) = sync_registry
+                            .pending_requests
+                            .pending_create_sync_responders
+                            .remove(&create_sync_key)
                         {
                             // Physical count increments by the number of actual
                             // satisfied future instances.
                             let physical_count =
-                                sync_registry.ref_counts.entry(sync_handle).or_insert(0);
+                                sync_registry.physical_ref_counts.entry(sync_handle).or_insert(0);
                             *physical_count = physical_count.saturating_add(senders_map.len());
 
                             // Logical count increments by the number of satisfied
@@ -295,8 +297,10 @@ impl PeriodicAdvertisingSyncCallbacks {
                 if let Some(reg_ids) = waiters {
                     for reg_id in reg_ids {
                         let create_sync_key = (reg_id, advertiser);
-                        if let Some(senders_map) =
-                            sync_registry.pending_requests.create_sync.remove(&create_sync_key)
+                        if let Some(senders_map) = sync_registry
+                            .pending_requests
+                            .pending_create_sync_responders
+                            .remove(&create_sync_key)
                         {
                             for sender in senders_map.into_values() {
                                 let _ = sender.send(Err(err.clone()));
@@ -366,7 +370,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         for key in lost_keys {
             sync_registry.logical_ref_counts.remove(&key);
         }
-        sync_registry.ref_counts.remove(&sync_handle);
+        sync_registry.physical_ref_counts.remove(&sync_handle);
         sync_registry.event_subscribers.remove(&sync_handle);
     }
 
@@ -392,8 +396,10 @@ impl PeriodicAdvertisingSyncCallbacks {
         };
 
         let mut sync_registry = self.sync_registry.lock().unwrap();
-        if let Some(sender) =
-            sync_registry.pending_requests.sync_transfer.remove(&(*peer_addr, pa_source))
+        if let Some(sender) = sync_registry
+            .pending_requests
+            .pending_sync_transfer_responders
+            .remove(&(*peer_addr, pa_source))
         {
             let _ = sender.send(result);
         }
@@ -471,8 +477,10 @@ mod test {
                 advertiser_addr_type: AddressType::RandomDeviceAddress,
             };
             let create_sync_key = (TEST_REG_ID, advertiser);
-            reg.pending_requests.create_sync.insert(create_sync_key, senders_map);
-            reg.pending_requests.ongoing_hardware_syncs.insert(advertiser, vec![TEST_REG_ID]);
+            reg.pending_requests
+                .pending_create_sync_responders
+                .insert(create_sync_key, senders_map);
+            reg.pending_requests.hardware_sync_waiters.insert(advertiser, vec![TEST_REG_ID]);
         }
 
         callbacks.on_periodic_advertising_sync_created(
@@ -534,8 +542,10 @@ mod test {
                 advertiser_addr_type: AddressType::PublicDeviceAddress,
             };
             let create_sync_key = (TEST_REG_ID, advertiser);
-            reg.pending_requests.create_sync.insert(create_sync_key, senders_map);
-            reg.pending_requests.ongoing_hardware_syncs.insert(advertiser, vec![TEST_REG_ID]);
+            reg.pending_requests
+                .pending_create_sync_responders
+                .insert(create_sync_key, senders_map);
+            reg.pending_requests.hardware_sync_waiters.insert(advertiser, vec![TEST_REG_ID]);
         }
 
         callbacks.on_periodic_advertising_sync_created(
@@ -613,7 +623,7 @@ mod test {
                 create_test_info_with_id(TEST_SYNC_HANDLE, TEST_REG_ID),
             );
             reg.event_subscribers.entry(TEST_SYNC_HANDLE).or_default().push(subscriber_sender);
-            reg.ref_counts.insert(TEST_SYNC_HANDLE, 1);
+            reg.physical_ref_counts.insert(TEST_SYNC_HANDLE, 1);
         }
 
         // Trigger sync loss.
@@ -633,7 +643,7 @@ mod test {
         let reg = sync_registry.lock().unwrap();
         expect_that!(reg.active_syncs.is_empty(), is_true());
         expect_that!(reg.event_subscribers.contains_key(&TEST_SYNC_HANDLE), is_false());
-        expect_that!(reg.ref_counts.contains_key(&TEST_SYNC_HANDLE), is_false());
+        expect_that!(reg.physical_ref_counts.contains_key(&TEST_SYNC_HANDLE), is_false());
     }
 
     #[googletest::test]
@@ -700,7 +710,7 @@ mod test {
             .lock()
             .unwrap()
             .pending_requests
-            .sync_transfer
+            .pending_sync_transfer_responders
             .insert((address, PaSource::Local), sender);
 
         callbacks.on_periodic_advertising_sync_transferred(1, HciStatus::Success.into(), &address);

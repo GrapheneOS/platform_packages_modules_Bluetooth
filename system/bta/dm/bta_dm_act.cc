@@ -137,7 +137,7 @@ const WaitForAllAclConnectionsToDrain* WaitForAllAclConnectionsToDrain::FromAlar
 static void bta_dm_delay_role_switch_cback(void* data);
 static void bta_dm_wait_for_acl_to_drain_cback(void* data);
 
-/** Initialises the BT device manager */
+/** Initializes the BT device manager */
 void bta_dm_enable(const tBTA_DM_SEC_CBACK& sec_cback, tBTA_DM_ACL_CBACK* p_acl_cback) {
   if (p_acl_cback != NULL) {
     bta_dm_acl_cb.p_acl_cback = p_acl_cback;
@@ -274,10 +274,10 @@ void BTA_dm_on_hw_on(std::string local_name, std::promise<void> enable_promise) 
   bta_dm_disc_gattc_register();
 
   // Synchronize with the controller before continuing.
-  // In test this can be imeediate, so keep it at end of this function.
+  // In test this can be immediate, so keep it at end of this function.
   bta_dm_le_rand(get_main_thread()->BindOnce(
           [](std::string local_name, std::promise<void> enable_promise, uint64_t /*value*/) {
-            BTIF_dm_enable(local_name);
+            BTIF_dm_enable(std::move(local_name));
             enable_promise.set_value();
           },
           std::move(local_name), std::move(enable_promise)));

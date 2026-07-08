@@ -61,6 +61,7 @@ static_library("bta") {
     "gatt/bta_gattc_db_storage.cc",
     "gatt/bta_gattc_main.cc",
     "gatt/bta_gattc_queue.cc",
+    "gatt/bta_gattc_service_discovery.cc",
     "gatt/bta_gattc_utils.cc",
     "gatt/bta_gatts.cc",
     "gatt/database.cc",

@@ -89,6 +89,9 @@ public final class BluetoothGatt implements BluetoothProfile {
     @GuardedBy("mDeviceBusyLock")
     private boolean mDeviceBusy = false;
 
+    @GuardedBy("mDeviceBusyLock")
+    private int mPendingNoResponseCount = 0;
+
     private final int mTransport;
 
     private final boolean mOpportunistic;
@@ -104,6 +107,7 @@ public final class BluetoothGatt implements BluetoothProfile {
 
     private static final int WRITE_CHARACTERISTIC_MAX_RETRIES = 5;
     private static final int WRITE_CHARACTERISTIC_TIME_TO_WAIT = 10; // milliseconds
+    private static final int MAX_PENDING_NO_RESPONSE_WRITES = 10;
 
     private final CopyOnWriteArrayList<BluetoothGattService> mServices =
             new CopyOnWriteArrayList<>();
@@ -458,11 +462,18 @@ public final class BluetoothGatt implements BluetoothProfile {
                 return;
             }
 
-            synchronized (mDeviceBusyLock) {
-                mDeviceBusy = false;
-            }
-
             BluetoothGattCharacteristic characteristic = getCharacteristicById(mDevice, handle);
+            synchronized (mDeviceBusyLock) {
+                if (Flags.gattConcurrentNoResponseWrites()) {
+                    if (mPendingNoResponseCount > 0) {
+                        mPendingNoResponseCount--;
+                    } else {
+                        mDeviceBusy = false;
+                    }
+                } else {
+                    mDeviceBusy = false;
+                }
+            }
             if (characteristic == null) return;
 
             if ((status == GATT_INSUFFICIENT_AUTHENTICATION
@@ -1485,10 +1496,24 @@ public final class BluetoothGatt implements BluetoothProfile {
         }
 
         synchronized (mDeviceBusyLock) {
-            if (mDeviceBusy) {
-                return BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY;
+            if (Flags.gattConcurrentNoResponseWrites()) {
+                if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
+                    if (mDeviceBusy || mPendingNoResponseCount >= MAX_PENDING_NO_RESPONSE_WRITES) {
+                        return BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY;
+                    }
+                    mPendingNoResponseCount++;
+                } else {
+                    if (mDeviceBusy || mPendingNoResponseCount > 0) {
+                        return BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY;
+                    }
+                    mDeviceBusy = true;
+                }
+            } else {
+                if (mDeviceBusy) {
+                    return BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY;
+                }
+                mDeviceBusy = true;
             }
-            mDeviceBusy = true;
         }
 
         int requestStatus = BluetoothStatusCodes.ERROR_UNKNOWN;
@@ -1515,13 +1540,29 @@ public final class BluetoothGatt implements BluetoothProfile {
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
             synchronized (mDeviceBusyLock) {
-                mDeviceBusy = false;
+                if (Flags.gattConcurrentNoResponseWrites()) {
+                    if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
+                        mPendingNoResponseCount--;
+                    } else {
+                        mDeviceBusy = false;
+                    }
+                } else {
+                    mDeviceBusy = false;
+                }
             }
             throw e.rethrowAsRuntimeException();
         }
         if (requestStatus != BluetoothStatusCodes.SUCCESS) {
             synchronized (mDeviceBusyLock) {
-                mDeviceBusy = false;
+                if (Flags.gattConcurrentNoResponseWrites()) {
+                    if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
+                        mPendingNoResponseCount--;
+                    } else {
+                        mDeviceBusy = false;
+                    }
+                } else {
+                    mDeviceBusy = false;
+                }
             }
         }
 

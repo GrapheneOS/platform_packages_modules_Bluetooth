@@ -16,6 +16,7 @@
 
 #include "hci/hci_layer.h"
 
+#include <bluetooth/storage/storage_module_impl.h>
 #include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gtest/gtest.h>
@@ -29,7 +30,6 @@
 #include "os/fake_timer/fake_timerfd.h"
 #include "packet/bit_inserter.h"
 #include "packet/raw_builder.h"
-#include "storage/storage_module_impl.h"
 
 using bluetooth::os::Thread;
 using bluetooth::packet::BitInserter;

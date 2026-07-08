@@ -80,8 +80,7 @@ void btm_sec_on_hw_on() {
 }
 
 void bta_dm_ble_sirk_sec_cb_register(const tBTA_DM_SEC_CBACK& cback) {
-  /* Save the callback to be called when a request of member validation will be
-   * needed. */
+  // Save the callback to be called when a request of member validation will be needed.
   bta_dm_sec_cb.sec_sirk_cback = cback;
 }
 
@@ -108,7 +107,7 @@ void bta_dm_consolidate(const RawAddress& identity_addr, const RawAddress& rpa) 
 
 void btm_dm_sec_init() { get_security_client_interface().BTM_SecRegister(bta_security); }
 
-/** Initialises the BT device security manager */
+/** Initializes the BT device security manager */
 void bta_dm_sec_enable(const tBTA_DM_SEC_CBACK& sec_cback) {
   bta_dm_sec_cb.sec_cback = sec_cback;
 }
@@ -138,23 +137,19 @@ void bta_dm_bond(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSP
   tBTM_STATUS status =
           get_security_client_interface().BTM_SecBond(bd_addr, addr_type, transport);
 
-  // TODO (b/440298497): If the link exist with the bd_addr device, disconnect it now, as per status
+  // TODO (b/440298497): If the link exists with the device, disconnect it now, as per status
   if (bta_dm_sec_cb.sec_cback && status != tBTM_STATUS::BTM_CMD_STARTED) {
     tBTA_DM_SEC sec_event = {};
     sec_event.auth_cmpl.bd_addr = bd_addr;
     bd_name_from_char_pointer(sec_event.auth_cmpl.bd_name,
                               get_security_client_interface().BTM_SecReadDevName(bd_addr));
 
-    /*      taken care of by memset [above]
-            sec_event.auth_cmpl.key_present = false;
-            sec_event.auth_cmpl.success = false;
-    */
     sec_event.auth_cmpl.fail_reason = HCI_ERR_ILLEGAL_COMMAND;
     metrics::LogPairingBtmStatusEvent(bd_addr, status);
     if (status == tBTM_STATUS::BTM_SUCCESS) {
       sec_event.auth_cmpl.success = true;
     } else {
-      /* delete this device entry from Sec Dev DB */
+      // delete this device entry from Sec Dev DB
       bta_dm_remove_sec_dev_entry(bd_addr);
     }
     bta_dm_sec_cb.sec_cback(BTA_DM_AUTH_CMPL_EVT, &sec_event);
@@ -216,40 +211,40 @@ static void bta_dm_pinname_cback(const tBTM_REMOTE_DEV_NAME* p_data) {
   tBTA_DM_SEC_EVT event = bta_dm_sec_cb.pin_evt;
 
   if (BTA_DM_SP_CFM_REQ_EVT == event) {
-    /* Retrieved saved device class and bd_addr */
+    // Retrieved saved device class and bd_addr
     sec_event.cfm_req.bd_addr = bta_dm_sec_cb.pin_bd_addr;
     sec_event.cfm_req.dev_class = bta_dm_sec_cb.pin_dev_class;
     log::info("CoD: sec_event.cfm_req.dev_class = {}", dev_class_text(sec_event.cfm_req.dev_class));
 
     if (p_result && p_result->btm_status == tBTM_STATUS::BTM_SUCCESS) {
       bd_name_copy(sec_event.cfm_req.bd_name, p_result->remote_bd_name);
-    } else { /* No name found */
+    } else {  // No name found
       sec_event.cfm_req.bd_name[0] = 0;
     }
 
-    sec_event.key_notif.passkey = bta_dm_sec_cb.num_val; /* get PIN code numeric number */
+    sec_event.key_notif.passkey = bta_dm_sec_cb.num_val;  // get PIN code numeric number
 
-    /* 1 additional event data fields for this event */
+    // 1 additional event data fields for this event
     sec_event.cfm_req.just_works = bta_dm_sec_cb.just_works;
-    /* retrieve the loc and rmt caps */
+    // retrieve the loc and rmt caps
     sec_event.cfm_req.loc_io_caps = bta_dm_sec_cb.loc_io_caps;
     sec_event.cfm_req.rmt_io_caps = bta_dm_sec_cb.rmt_io_caps;
     sec_event.cfm_req.loc_auth_req = bta_dm_sec_cb.loc_auth_req;
     sec_event.cfm_req.rmt_auth_req = bta_dm_sec_cb.rmt_auth_req;
 
   } else {
-    /* Retrieved saved device class and bd_addr */
+    // Retrieved saved device class and bd_addr
     sec_event.pin_req.bd_addr = bta_dm_sec_cb.pin_bd_addr;
     sec_event.pin_req.dev_class = bta_dm_sec_cb.pin_dev_class;
 
     if (p_result && p_result->btm_status == tBTM_STATUS::BTM_SUCCESS) {
       bd_name_copy(sec_event.pin_req.bd_name, p_result->remote_bd_name);
-    } else { /* No name found */
+    } else {  // No name found
       sec_event.pin_req.bd_name[0] = 0;
     }
 
     event = bta_dm_sec_cb.pin_evt;
-    sec_event.key_notif.passkey = bta_dm_sec_cb.num_val; /* get PIN code numeric number */
+    sec_event.key_notif.passkey = bta_dm_sec_cb.num_val;  // get PIN code numeric number
   }
 
   if (bta_dm_sec_cb.sec_cback) {
@@ -273,8 +268,7 @@ static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, const DEV_CLASS& 
     return tBTM_STATUS::BTM_NOT_AUTHORIZED;
   }
 
-  /* If the device name is not known, save bdaddr and devclass and initiate a
-   * name request */
+  // If the device name is not known, save bd_addr and dev_class and initiate a name request
   if (bd_name[0] == 0) {
     bta_dm_sec_cb.pin_evt = BTA_DM_PIN_REQ_EVT;
     bta_dm_sec_cb.pin_bd_addr = bd_addr;
@@ -415,10 +409,10 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
   }
 
   bool sp_rmt_result = false;
-  /* TODO_SP */
+  // TODO_SP
   switch (event) {
     case BTM_SP_IO_REQ_EVT:
-      /* translate auth_req */
+      // translate auth_req
       btif_dm_set_oob_for_io_req(&p_data->io_req.oob_data);
       btif_dm_proc_io_req(&p_data->io_req.auth_req, p_data->io_req.is_orig);
       log::verbose("io mitm: {} oob_data:{}", p_data->io_req.auth_req, p_data->io_req.oob_data);
@@ -437,25 +431,24 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
       sec_event.cfm_req.rmt_io_caps = p_data->cfm_req.rmt_io_caps;
       sec_event.cfm_req.pairing_algorithm = p_data->cfm_req.pairing_algorithm;
       [[fallthrough]];
-    /* Passkey entry mode, mobile device with output capability is very
-        unlikely to receive key request, so skip this event */
-    /*case BTM_SP_KEY_REQ_EVT: */
+    // Passkey entry mode, mobile device with output capability is very unlikely to receive key
+    // request, so skip this event
+    // case BTM_SP_KEY_REQ_EVT:
     case BTM_SP_KEY_NOTIF_EVT:
       // TODO PleaseFix: This assignment only works with event
       // BTM_SP_KEY_NOTIF_EVT
       bta_dm_sec_cb.num_val = sec_event.key_notif.passkey = p_data->key_notif.passkey;
 
       if (BTM_SP_CFM_REQ_EVT == event) {
-        /* Due to the switch case falling through below to
-           BTM_SP_KEY_NOTIF_EVT,
-           copy these values into key_notif from cfm_req */
+        // Due to the switch case falling through below to BTM_SP_KEY_NOTIF_EVT, copy these values
+        // into key_notif from cfm_req
         sec_event.key_notif.bd_addr = p_data->cfm_req.bd_addr;
         sec_event.key_notif.dev_class = p_data->cfm_req.dev_class;
         log::info("CoD: sec_event.key_notif.dev_class = {}",
                   dev_class_text(sec_event.key_notif.dev_class));
         bd_name_copy(sec_event.key_notif.bd_name, p_data->cfm_req.bd_name);
-        /* Due to the switch case falling through below to BTM_SP_KEY_NOTIF_EVT,
-           call remote name request using values from cfm_req */
+        // Due to the switch case falling through below to BTM_SP_KEY_NOTIF_EVT, call remote name
+        // request using values from cfm_req
         if (p_data->cfm_req.bd_name[0] == 0) {
           bta_dm_sec_cb.pin_evt = pin_evt;
           bta_dm_sec_cb.pin_bd_addr = p_data->cfm_req.bd_addr;
@@ -483,8 +476,8 @@ static tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data) 
       }
 
       if (BTM_SP_KEY_NOTIF_EVT == event) {
-        /* If the device name is not known, save bdaddr and devclass
-           and initiate a name request with values from key_notif */
+        // If the device name is not known, save bd_addr and dev_class and initiate a name request
+        // with values from key_notif
         sec_event.key_notif.pairing_algorithm = p_data->key_notif.pairing_algorithm;
         if (p_data->key_notif.bd_name[0] == 0) {
           bta_dm_sec_cb.pin_evt = pin_evt;
@@ -562,11 +555,8 @@ static void bta_dm_reset_sec_dev_pending(const RawAddress& remote_bd_addr) {
  *
  * Function         bta_dm_remove_sec_dev_entry
  *
- * Description      Removes device entry from Security device DB if ACL
- connection with
- *                  remtoe device does not exist, else schedule for dev entry
- removal upon
-                     ACL close
+ * Description      Removes device entry from Security device DB if ACL connection with remote
+ *                  device does not exist, else schedule for dev entry removal upon ACL close
  *
  * Returns          void
  *
@@ -585,8 +575,7 @@ static void bta_dm_remove_sec_dev_entry(const RawAddress& remote_bd_addr) {
       }
     }
   } else {
-    // remote_bd_addr comes from security record, which is removed in
-    // BTM_SecDeleteDevice.
+    // remote_bd_addr comes from security record, which is removed in BTM_SecDeleteDevice.
     RawAddress addr_copy = remote_bd_addr;
     bta_dm_process_remove_device_no_callback(addr_copy);
   }
@@ -614,24 +603,23 @@ static void bta_dm_bond_cancel_complete_cback(tBTM_STATUS result) {
 static void ble_io_req(const RawAddress& bd_addr, BtIoCap* p_io_cap, tBTM_OOB_DATA* p_oob_data,
                        tBTM_LE_AUTH_REQ* p_auth_req, uint8_t* p_max_key_size,
                        tBTM_LE_KEY_TYPE* p_init_key, tBTM_LE_KEY_TYPE* p_resp_key) {
-  /* Retrieve the properties from file system if possible */
+  // Retrieve the properties from file system if possible
   tBTE_APPL_CFG nv_config;
   if (btif_dm_get_smp_config(&nv_config)) {
     bte_appl_cfg = nv_config;
   }
 
-  /* *p_auth_req by default is false for devices with NoInputNoOutput; true for
-   * other devices. */
+  // *p_auth_req by default is false for devices with NoInputNoOutput; true for other devices.
 
   if (bte_appl_cfg.ble_auth_req) {
     *p_auth_req =
             bte_appl_cfg.ble_auth_req | (bte_appl_cfg.ble_auth_req & 0x04) | ((*p_auth_req) & 0x04);
   }
 
-  /* If OOB is not supported, this call-out function does not need to do anything.
-   * Otherwise, look for the OOB data associated with the address and set *p_oob_data accordingly.
-   * If the answer can not be obtained right away, set *p_oob_data to BTA_OOB_UNKNOWN and call
-   * bta_dm_ci_io_req() when the answer is available. */
+  // If OOB is not supported, this call-out function does not need to do anything. Otherwise, look
+  // for the OOB data associated with the address and set *p_oob_data accordingly. If the answer can
+  // not be obtained right away, set *p_oob_data to BTA_OOB_UNKNOWN and call bta_dm_ci_io_req() when
+  // the answer is available.
 
   auto auth_req = btif_dm_le_oob_auth_req(bd_addr, *p_auth_req);
   if (auth_req.has_value()) {
@@ -639,11 +627,10 @@ static void ble_io_req(const RawAddress& bd_addr, BtIoCap* p_io_cap, tBTM_OOB_DA
     *p_auth_req = auth_req.value();
   }
 
-  /* Override priority order:
-  * 1. Application config
-  * 2. System property
-  * The override value must be valid in order to be applied.
-  */
+  // Override priority order:
+  //   1. Application config
+  //   2. System property
+  // The override value must be valid in order to be applied.
   if (bte_appl_cfg.ble_io_cap <= kBtIoCapLeMax) {
     *p_io_cap = static_cast<BtIoCap>(bte_appl_cfg.ble_io_cap);
   } else {
@@ -698,7 +685,6 @@ static BtIoCap bta_dm_le_iocap_from_sysprop() {
  * Function         bta_dm_ble_smp_cback
  *
  * Description      Callback for BLE SMP
- *
  *
  * Returns          void
  *
@@ -818,12 +804,11 @@ static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda
 
         if (get_security_client_interface().BTM_IsBonded(bda, BT_TRANSPORT_AUTO) &&
             p_data->complt.reason == SMP_CONN_TOUT && !p_data->complt.smp_over_br) {
-          // Bonded device failed to encrypt - to test this remove battery from
-          // HID device right after connection, but before encryption is
-          // established
+          // Bonded device failed to encrypt - to test this remove battery from HID device right
+          // after connection, but before encryption is established
           log::warn("bonded device disconnected when encrypting - no reason to unbond");
         } else {
-          /* delete this device entry from Sec Dev DB */
+          // Delete this device entry from Sec Dev DB
           if (!is_autonomous_repairing_supported() || !btm_is_bond_lost(bda)) {
             // DO NOT remove the device entry from DB. Only user should have the option to remove.
             bta_dm_remove_sec_dev_entry(bda);
@@ -1070,8 +1055,7 @@ void bta_dm_ble_passkey_reply(const RawAddress& bd_addr, bool accept, uint32_t p
           bd_addr, accept ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_NOT_AUTHORIZED, passkey);
 }
 
-/** This is response to SM numeric comparison request submitted to application.
- */
+/** This is response to SM numeric comparison request submitted to application. */
 void bta_dm_ble_confirm_reply(const RawAddress& bd_addr, bool accept) {
   get_security_client_interface().BTM_SecConfirmReqReply(
           accept ? tBTM_STATUS::BTM_SUCCESS : tBTM_STATUS::BTM_NOT_AUTHORIZED, BT_TRANSPORT_LE,

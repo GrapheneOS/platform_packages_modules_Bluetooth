@@ -60,6 +60,7 @@ use thiserror::Error;
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::le_audio::periodic_advertising_sync::traits::SyncHandle;
+use crate::le_audio::types::BroadcastCode;
 use crate::pdl::hci::HciStatus;
 
 /// Identifier for a CIS.
@@ -164,7 +165,7 @@ pub struct CreateBigParameters {
     /// Encryption.
     pub encryption: bool,
     /// Broadcast code.
-    pub broadcast_code: [u8; 16],
+    pub broadcast_code: BroadcastCode,
 }
 
 /// Parameters for synchronizing to a Broadcast Isochronous Group (BIG).
@@ -175,7 +176,7 @@ pub struct BigCreateSyncParameters {
     /// Encryption.
     pub encryption: bool,
     /// Broadcast code.
-    pub broadcast_code: [u8; 16],
+    pub broadcast_code: BroadcastCode,
     /// Maximum number of subevents.
     pub mse: u8,
     /// BIG sync timeout.

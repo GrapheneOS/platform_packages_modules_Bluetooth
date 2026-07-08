@@ -23,6 +23,7 @@
 #endif
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/sysprop.h>
 
 #include <map>
@@ -41,7 +42,6 @@
 #include "os/asserting_timed_guard.h"
 #include "os/queue.h"
 #include "packet/raw_builder.h"
-#include "storage/storage_module.h"
 
 namespace bluetooth {
 namespace hci {

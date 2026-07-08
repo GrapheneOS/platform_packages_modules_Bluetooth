@@ -17,9 +17,9 @@
 
 #define LOG_TAG "BluetoothServiceJni"
 
-#include <android/api-level.h>
 #include <android/log.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sdk_level.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
@@ -867,7 +867,7 @@ static bool initNative(JNIEnv* env, jobject obj, jboolean isGuest, jboolean isCo
 
   const std::string hci_instance_name = stringFromJstring(env, jHciInstanceName);
 
-  bool autonomous_repairing_initiation = android_get_device_api_level() >= 37;
+  bool autonomous_repairing_initiation = bluetooth::os::sdk_level::IsAtLeastC();
 
   bluetooth_init(&sBluetoothCallbacks, isGuest == JNI_TRUE, isCommonCriteriaMode == JNI_TRUE,
                  configCompareResult, isAtvDevice == JNI_TRUE, std::move(hci_instance_name),

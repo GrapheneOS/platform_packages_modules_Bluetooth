@@ -17,6 +17,7 @@
 #include "hci/acl_manager/le_impl.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/storage_module_impl.h>
 #include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
@@ -38,7 +39,6 @@
 #include "packet/bit_inserter.h"
 #include "packet/raw_builder.h"
 #include "stack/l2cap/l2c_api.h"
-#include "storage/storage_module_impl.h"
 
 using namespace bluetooth;
 using namespace std::chrono_literals;

@@ -185,6 +185,11 @@ bool MessageLoopThread::IsRunningOnSameThread() const {
   return handler_thread_ != nullptr && handler_thread_->IsSameThread();
 }
 
+os::Handler* MessageLoopThread::GetHandler() const {
+  std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
+  return handler_;
+}
+
 std::string MessageLoopThread::GetName() const { return thread_name_; }
 
 std::string MessageLoopThread::ToString() const {

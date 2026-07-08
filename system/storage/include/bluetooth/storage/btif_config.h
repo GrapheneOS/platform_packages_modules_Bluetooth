@@ -25,7 +25,9 @@
 #include <string>
 #include <vector>
 
-void btif_config_init();
+#include "os/handler.h"
+
+void btif_config_init(bluetooth::os::Handler* handler);
 void btif_config_clean_up();
 
 bool btif_config_exist(const std::string& section, const std::string& key);

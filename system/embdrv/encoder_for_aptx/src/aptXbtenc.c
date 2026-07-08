@@ -23,30 +23,29 @@
 #include "swversion.h"
 
 typedef struct aptxbtenc_t {
-  /* m_endian should either be 0 (little endian) or 8 (big endian). */
+  // m_endian should either be 0 (little endian) or 8 (big endian).
   int32_t m_endian;
 
-  /* m_sync_mode is an enumerated type and will be
-     0 (stereo sync),
-     1 (for dual mono sync), or
-     2 (for dual channel with no autosync).
-  */
+  // m_sync_mode is an enumerated type and will be
+  //    0 (stereo sync),
+  //    1 (for dual mono sync), or
+  //    2 (for dual channel with no autosync).
   int32_t m_sync_mode;
 
-  /* Autosync inserter & Checker for use with the stereo aptX codec. */
-  /* The current phase of the sync word insertion (7 down to 0) */
+  // Autosync inserter & Checker for use with the stereo aptX codec.
+  // The current phase of the sync word insertion (7 down to 0)
   uint32_t m_syncWordPhase;
 
-  /* Stereo channel aptX encoder (annotated to produce Kalimba test vectors
-   * for it's I/O. This will process valid PCM from a WAV file). */
-  /* Each Encoder_data structure requires 1592 bytes */
+  // Stereo channel aptX encoder (annotated to produce Kalimba test vectors for
+  // it's I/O. This will process valid PCM from a WAV file). Each Encoder_data
+  // structure requires 1592 bytes
   Encoder_data m_encoderData[2];
   Qmf_storage m_qmf_l;
   Qmf_storage m_qmf_r;
 } aptxbtenc;
 
-/* Log to linear lookup table used in inverse quantiser*/
-/* Size of Table: 32*4 = 128 bytes */
+// Log to linear lookup table used in inverse quantizer
+// Size of Table: 32*4 = 128 bytes
 static const int32_t IQuant_tableLogT[32] = {
         16384 * 256, 16744 * 256, 17112 * 256, 17488 * 256, 17864 * 256, 18256 * 256, 18656 * 256,
         19064 * 256, 19480 * 256, 19912 * 256, 20344 * 256, 20792 * 256, 21248 * 256, 21712 * 256,
@@ -86,15 +85,15 @@ APTXBTENCEXPORT int aptxbtenc_init(void* _state, short endian) {
     state->m_endian = 8;
   }
 
-  /* default setting should be stereo autosync,
-  for backwards-compatibility with legacy applications that use this library */
+  // Default setting should be stereo autosync, for backwards-compatibility with
+  // legacy applications that use this library
   state->m_sync_mode = stereo;
 
   for (j = 0; j < 2; j++) {
     Encoder_data* encode_dat = &state->m_encoderData[j];
     uint32_t i;
 
-    /* Create a quantiser and subband processor for each subband */
+    // Create a quantiser and subband processor for each subband
     for (i = LL; i <= HH; i++) {
       encode_dat->m_codewordHistory = 0L;
 
@@ -107,7 +106,7 @@ APTXBTENCEXPORT int aptxbtenc_init(void* _state, short endian) {
       encode_dat->m_qdata[i].altQcode = 0L;
       encode_dat->m_qdata[i].distPenalty = 0L;
 
-      /* initialisation of inverseQuantiser data */
+      // Initialization of inverseQuantiser data
       encode_dat->m_SubbandData[i].m_iqdata.thresholdTablePtr = subbandParameters[i].threshTable;
       encode_dat->m_SubbandData[i].m_iqdata.thresholdTablePtr_sl1 =
               subbandParameters[i].threshTable_sl1;
@@ -129,12 +128,11 @@ APTXBTENCEXPORT int aptxbtenc_init(void* _state, short endian) {
       }
 
       encode_dat->m_SubbandData[i].m_predData.m_zeroDelayLine.pointer = 0;
-      /* Initialise the previous zero filter output and predictor output to zero
-       */
+      // Initialize the previous zero filter output and predictor output to zero
       encode_dat->m_SubbandData[i].m_predData.m_zeroVal = 0L;
       encode_dat->m_SubbandData[i].m_predData.m_predVal = 0L;
       encode_dat->m_SubbandData[i].m_predData.m_numZeros = subbandParameters[i].numZeros;
-      /* Initialise the contents of the pole data delay line to zero */
+      // Initialize the contents of the pole data delay line to zero
       encode_dat->m_SubbandData[i].m_predData.m_poleDelayLine[0] = 0L;
       encode_dat->m_SubbandData[i].m_predData.m_poleDelayLine[1] = 0L;
 
@@ -144,11 +142,11 @@ APTXBTENCEXPORT int aptxbtenc_init(void* _state, short endian) {
       // Initializing data for zerocoeff update function.
       encode_dat->m_SubbandData[i].m_ZeroCoeffData.m_numZeros = subbandParameters[i].numZeros;
 
-      /* Initializing data for PoleCoeff Update function.
-       * Fill the adaptation delay line with +1 initially */
+      // Initializing data for PoleCoeff Update function.
+      // Fill the adaptation delay line with +1 initially
       encode_dat->m_SubbandData[i].m_PoleCoeffData.m_poleAdaptDelayLine.s32 = 0x00010001;
 
-      /* Zero the pole coefficients */
+      // Zero the pole coefficients
       encode_dat->m_SubbandData[i].m_PoleCoeffData.m_poleCoeff[0] = 0L;
       encode_dat->m_SubbandData[i].m_PoleCoeffData.m_poleCoeff[1] = 0L;
     }
@@ -179,10 +177,10 @@ APTXBTENCEXPORT int aptxbtenc_encodestereo(void* _state, void* _pcmL, void* _pcm
   // function.
   if (state->m_sync_mode != no_sync) {
     if (state->m_sync_mode == stereo) {
-      // Insert the autosync information into the stereo quantised codes
+      // Insert the autosync information into the stereo quantized codes
       xbtEncinsertSync(&state->m_encoderData[0], &state->m_encoderData[1], &state->m_syncWordPhase);
     } else {
-      // Insert the autosync information into the two individual mono quantised
+      // Insert the autosync information into the two individual mono quantized
       // codes
       xbtEncinsertSyncDualMono(&state->m_encoderData[0], &state->m_encoderData[1],
                                &state->m_syncWordPhase);

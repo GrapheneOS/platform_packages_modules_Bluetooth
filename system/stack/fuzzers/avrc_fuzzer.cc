@@ -186,7 +186,8 @@ static void Fuzz(const uint8_t* data, size_t size) {
 
   tAVRC_CONN_CB ccb = {
           .ctrl_cback = base::Bind(ctrl_cb),
-          .msg_cback = base::Bind(msg_cb),
+          .msg_control_cback = base::Bind(msg_cb),
+          .msg_browse_cback = base::Bind(msg_cb),
           .conn = (is_initiator ? AVCT_ROLE_INITIATOR : AVCT_ROLE_ACCEPTOR),
           .is_controller = is_controller,
           .is_target = !is_controller,

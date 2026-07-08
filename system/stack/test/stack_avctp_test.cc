@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <functional>
 
 #include "osi/fake/fake_osi.h"
@@ -47,6 +48,40 @@ constexpr uint16_t kProfileId = 0x2468;
 StackAvctpTest* g_active_test = nullptr;
 
 }  // namespace
+
+class MockAvctCallbacks {
+public:
+  virtual ~MockAvctCallbacks() = default;
+  MOCK_METHOD(void, ControlCallback,
+              (uint8_t handle, tAVCT_EVENT event, AvctResult result, const RawAddress* peer_addr));
+  MOCK_METHOD(void, MessageCallback, (uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt));
+  MOCK_METHOD(void, MessageBrowseCallback,
+              (uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt));
+};
+
+static MockAvctCallbacks* g_mock_callbacks = nullptr;
+
+static void static_control_callback(uint8_t handle, tAVCT_EVENT event, AvctResult result,
+                                    const RawAddress* peer_addr) {
+  if (g_mock_callbacks) {
+    g_mock_callbacks->ControlCallback(handle, event, result, peer_addr);
+  }
+}
+
+static void static_message_callback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
+  if (g_mock_callbacks) {
+    g_mock_callbacks->MessageCallback(handle, label, cr, p_pkt);
+  }
+  osi_free(p_pkt);
+}
+
+static void static_message_browse_callback(uint8_t handle, uint8_t label, uint8_t cr,
+                                           BT_HDR* p_pkt) {
+  if (g_mock_callbacks) {
+    g_mock_callbacks->MessageBrowseCallback(handle, label, cr, p_pkt);
+  }
+  osi_free(p_pkt);
+}
 
 class StackAvctpWithMocksTest : public ::testing::Test {
 protected:
@@ -84,9 +119,15 @@ public:
       msg_cback_(handle, label, cr, p_pkt);
     }
   }
+  virtual void OnMsgBrowseCback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
+    if (msg_browse_cback_) {
+      msg_browse_cback_(handle, label, cr, p_pkt);
+    }
+  }
 
   std::function<void(uint8_t, tAVCT_EVENT, AvctResult, const RawAddress*)> ctrl_cback_ = nullptr;
   std::function<void(uint8_t, uint8_t, uint8_t, BT_HDR*)> msg_cback_ = nullptr;
+  std::function<void(uint8_t, uint8_t, uint8_t, BT_HDR*)> msg_browse_cback_ = nullptr;
 
 protected:
   void SetUp() override {
@@ -114,6 +155,7 @@ protected:
     StackAvctpWithMocksTest::TearDown();
     ctrl_cback_ = nullptr;
     msg_cback_ = nullptr;
+    msg_browse_cback_ = nullptr;
     g_active_test = nullptr;
   }
 
@@ -140,10 +182,16 @@ protected:
                         g_active_test->OnCtrlCback(handle, event, result, peer_addr);
                       }
                     },
-            .p_msg_cback =
+            .p_msg_control_cback =
                     [](uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
                       if (g_active_test) {
                         g_active_test->OnMsgCback(handle, label, cr, p_pkt);
+                      }
+                    },
+            .p_msg_browse_cback =
+                    [](uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
+                      if (g_active_test) {
+                        g_active_test->OnMsgBrowseCback(handle, label, cr, p_pkt);
                       }
                     },
             .pid = kProfileId,
@@ -199,8 +247,10 @@ protected:
     cc = {
             .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */,
                                AvctResult /* result */, const RawAddress* /* peer_addr */) {},
-            .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
-                              BT_HDR* /* p_pkt */) {},
+            .p_msg_control_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                                      BT_HDR* /* p_pkt */) {},
+            .p_msg_browse_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                                     BT_HDR* /* p_pkt */) {},
             .pid = kProfileId,
             .role = AVCT_ROLE_ACCEPTOR,
             .is_controller = false,
@@ -240,8 +290,10 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse_Acceptor) {
   tAVCT_CC cc = {
           .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
-          .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
-                            BT_HDR* /* p_pkt */) {},
+          .p_msg_control_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                                    BT_HDR* /* p_pkt */) {},
+          .p_msg_browse_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                                   BT_HDR* /* p_pkt */) {},
           .pid = kProfileId,
           .role = AVCT_ROLE_ACCEPTOR,
           .is_controller = false,
@@ -262,8 +314,10 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse_NotOpen_NoLcb) {
   tAVCT_CC cc = {
           .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
-          .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
-                            BT_HDR* /* p_pkt */) {},
+          .p_msg_control_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                                    BT_HDR* /* p_pkt */) {},
+          .p_msg_browse_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                                   BT_HDR* /* p_pkt */) {},
           .pid = kProfileId,
           .role = AVCT_ROLE_ACCEPTOR,  // Acceptor connection does not create an LCB
           .is_controller = false,
@@ -378,8 +432,10 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
   tAVCT_CC cc = {
           .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
-          .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
-                            BT_HDR* /* p_pkt */) {},
+          .p_msg_control_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                                    BT_HDR* /* p_pkt */) {},
+          .p_msg_browse_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
+                                   BT_HDR* /* p_pkt */) {},
           .pid = kProfileId,
           .role = AVCT_ROLE_INITIATOR,
           .is_controller = false,
@@ -411,7 +467,7 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
 TEST_F(StackAvctpInitiatorBrowseTest, BrowseReceiveFragmented) {
   // Test Case 1: Receive a Single Packet (Not Fragmented)
   bool msg_received = false;
-  msg_cback_ = [&](uint8_t, uint8_t, uint8_t, BT_HDR* p_pkt) {
+  msg_browse_cback_ = [&](uint8_t, uint8_t, uint8_t, BT_HDR* p_pkt) {
     msg_received = true;
     osi_free(p_pkt);
   };
@@ -436,7 +492,7 @@ TEST_F(StackAvctpInitiatorBrowseTest, BrowseReceiveFragmented) {
 
   // Test Case 2: Receive a Fragmented Packet (START packet)
   msg_received = false;
-  msg_cback_ = [&](uint8_t, uint8_t, uint8_t, BT_HDR* p_pkt) {
+  msg_browse_cback_ = [&](uint8_t, uint8_t, uint8_t, BT_HDR* p_pkt) {
     msg_received = true;
     osi_free(p_pkt);
   };
@@ -457,4 +513,185 @@ TEST_F(StackAvctpInitiatorBrowseTest, BrowseReceiveFragmented) {
   callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_DataInd_Cb(kBrowseCid, p_msg);
 
   EXPECT_FALSE(msg_received);
+}
+
+TEST_F(StackAvctpTest, AVCT_ReceiveBrowseMessage_CallsBrowseCallback) {
+  MockAvctCallbacks mock_callbacks;
+  g_mock_callbacks = &mock_callbacks;
+
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectReqWithSecurity(BT_PSM_AVCTP, kRawAddress,
+                                          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
+          .WillOnce(::testing::Return(kControlCid));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_SetTxPriority(kControlCid, L2CAP_CHNL_PRIORITY_HIGH))
+          .WillOnce(::testing::Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectReqWithSecurity(BT_PSM_AVCTP_BROWSE, kRawAddress,
+                                          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
+          .WillOnce(::testing::Return(kBrowseCid));
+
+  tAVCT_CC test_cc = {
+          .p_ctrl_cback = static_control_callback,
+          .p_msg_control_cback = static_message_callback,
+          .p_msg_browse_cback = static_message_browse_callback,
+          .pid = kProfileId,
+          .role = AVCT_ROLE_INITIATOR,
+          .is_target = true,
+  };
+
+  uint8_t handle;
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle, &test_cc, kRawAddress));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+
+  // Open channels
+  tL2CAP_CFG_INFO l2cap_cfg{};
+  callback_map_[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kControlCid, tL2CAP_CONN::OK);
+  callback_map_[BT_PSM_AVCTP].pL2CA_ConfigCfm_Cb(kControlCid, 0, &l2cap_cfg);
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kBrowseCid, tL2CAP_CONN::OK);
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConfigCfm_Cb(kBrowseCid, 0, &l2cap_cfg);
+
+  // Prepare browse packet to receive
+  BT_HDR* p_pkt = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_BROWSE_OFFSET + 3 + 10);
+  p_pkt->len = 3 + 10;  // 3 bytes header + 10 bytes payload
+  p_pkt->offset = AVCT_BROWSE_OFFSET;
+  p_pkt->layer_specific = AVCT_DATA_BROWSE;
+
+  uint8_t* p = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+  uint8_t label = 1;
+  // cr_ipid = AVCT_CMD (0)
+  *p++ = (label << 4) | (AVCT_PKT_TYPE_SINGLE << 2) | AVCT_CMD;
+  UINT16_TO_BE_STREAM(p, kProfileId);
+  std::fill_n(p, 10, 0xAA);  // payload
+
+  // We expect MessageBrowseCallback to be called, and MessageCallback NOT to be called
+  EXPECT_CALL(mock_callbacks, MessageBrowseCallback(handle, label, AVCT_CMD, _))
+          .WillOnce([](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */, BT_HDR* p_pkt) {
+            // Verify payload
+            uint8_t* p = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+            EXPECT_EQ(0xAA, p[0]);
+          });
+  EXPECT_CALL(mock_callbacks, MessageCallback(_, _, _, _)).Times(0);
+
+  // Inject packet
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_DataInd_Cb(kBrowseCid, p_pkt);
+
+  // Cleanup
+  g_mock_callbacks = nullptr;
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveConn(handle));
+}
+
+TEST_F(StackAvctpTest, AVCT_ReceiveBrowseMessage_NoBrowseCallback_DropsPacket) {
+  MockAvctCallbacks mock_callbacks;
+  g_mock_callbacks = &mock_callbacks;
+
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectReqWithSecurity(BT_PSM_AVCTP, kRawAddress,
+                                          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
+          .WillOnce(::testing::Return(kControlCid));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_SetTxPriority(kControlCid, L2CAP_CHNL_PRIORITY_HIGH))
+          .WillOnce(::testing::Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectReqWithSecurity(BT_PSM_AVCTP_BROWSE, kRawAddress,
+                                          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
+          .WillOnce(::testing::Return(kBrowseCid));
+
+  tAVCT_CC test_cc = {
+          .p_ctrl_cback = static_control_callback,
+          .p_msg_control_cback = static_message_callback,
+          .p_msg_browse_cback = nullptr,  // No browse callback
+          .pid = kProfileId,
+          .role = AVCT_ROLE_INITIATOR,
+          .is_target = true,
+  };
+
+  uint8_t handle;
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle, &test_cc, kRawAddress));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+
+  // Open channels
+  tL2CAP_CFG_INFO l2cap_cfg{};
+  callback_map_[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kControlCid, tL2CAP_CONN::OK);
+  callback_map_[BT_PSM_AVCTP].pL2CA_ConfigCfm_Cb(kControlCid, 0, &l2cap_cfg);
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConnectCfm_Cb(kBrowseCid, tL2CAP_CONN::OK);
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_ConfigCfm_Cb(kBrowseCid, 0, &l2cap_cfg);
+
+  // Prepare browse packet to receive
+  BT_HDR* p_pkt = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_BROWSE_OFFSET + 3 + 10);
+  p_pkt->len = 3 + 10;
+  p_pkt->offset = AVCT_BROWSE_OFFSET;
+  p_pkt->layer_specific = AVCT_DATA_BROWSE;
+
+  uint8_t* p = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+  uint8_t label = 2;
+  *p++ = (label << 4) | (AVCT_PKT_TYPE_SINGLE << 2) | AVCT_CMD;
+  UINT16_TO_BE_STREAM(p, kProfileId);
+  std::fill_n(p, 10, 0xBB);  // payload
+
+  // We expect both callbacks NOT to be called
+  EXPECT_CALL(mock_callbacks, MessageCallback(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_callbacks, MessageBrowseCallback(_, _, _, _)).Times(0);
+
+  // Inject packet
+  callback_map_[BT_PSM_AVCTP_BROWSE].pL2CA_DataInd_Cb(kBrowseCid, p_pkt);
+
+  // Cleanup
+  g_mock_callbacks = nullptr;
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveConn(handle));
+}
+
+TEST_F(StackAvctpTest, AVCT_ReceiveControlMessage_NoControlCallback_DropsPacket) {
+  MockAvctCallbacks mock_callbacks;
+  g_mock_callbacks = &mock_callbacks;
+
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectReqWithSecurity(BT_PSM_AVCTP, kRawAddress,
+                                          BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT))
+          .WillOnce(::testing::Return(kControlCid));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_SetTxPriority(kControlCid, L2CAP_CHNL_PRIORITY_HIGH))
+          .WillOnce(::testing::Return(true));
+
+  tAVCT_CC test_cc = {
+          .p_ctrl_cback = static_control_callback,
+          .p_msg_control_cback = nullptr,  // No control callback
+          .p_msg_browse_cback = static_message_browse_callback,
+          .pid = kProfileId,
+          .role = AVCT_ROLE_INITIATOR,
+          .is_target = true,
+  };
+
+  uint8_t handle;
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_CreateConn(&handle, &test_cc, kRawAddress));
+
+  // Open channel
+  tL2CAP_CFG_INFO l2cap_cfg{};
+  callback_map_[BT_PSM_AVCTP].pL2CA_ConnectCfm_Cb(kControlCid, tL2CAP_CONN::OK);
+  callback_map_[BT_PSM_AVCTP].pL2CA_ConfigCfm_Cb(kControlCid, 0, &l2cap_cfg);
+
+  // Prepare control packet to receive
+  BT_HDR* p_pkt = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_MSG_OFFSET + 3 + 10);
+  p_pkt->len = 3 + 10;
+  p_pkt->offset = AVCT_MSG_OFFSET;
+  p_pkt->layer_specific = AVCT_DATA_CTRL;
+
+  uint8_t* p = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
+  uint8_t label = 3;
+  *p++ = (label << 4) | (AVCT_PKT_TYPE_SINGLE << 2) | AVCT_CMD;
+  UINT16_TO_BE_STREAM(p, kProfileId);
+  std::fill_n(p, 10, 0xCC);  // payload
+
+  // We expect both callbacks NOT to be called
+  EXPECT_CALL(mock_callbacks, MessageCallback(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_callbacks, MessageBrowseCallback(_, _, _, _)).Times(0);
+
+  // Inject packet
+  callback_map_[BT_PSM_AVCTP].pL2CA_DataInd_Cb(kControlCid, p_pkt);
+
+  // Cleanup
+  g_mock_callbacks = nullptr;
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_RemoveConn(handle));
 }

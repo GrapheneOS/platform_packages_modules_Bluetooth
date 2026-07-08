@@ -18,6 +18,7 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
+#include <bluetooth/storage/storage_module_impl.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -33,8 +34,6 @@
 #include "hci/hci_layer_fake.h"
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/thread.h"
-#include "storage/storage_module.h"
-#include "storage/storage_module_impl.h"
 
 using bluetooth::os::fake_timer::fake_timerfd_advance;
 using bluetooth::packet::kLittleEndian;
