@@ -13563,6 +13563,44 @@ TEST_F(StateMachineTest, testInvalidRemoteBehavior_SendingNewConfigurationWhileC
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
 }
 
+TEST_F(StateMachineTest, testSduResetOnIdle) {
+  const auto context_type = kContextTypeMedia;
+  const int leaudio_group_id = 4;
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+
+  // Start stream to get into active state
+  PrepareConfigureCodecHandler(group, 2);
+  PrepareConfigureQosHandler(group, 2);
+  PrepareEnableHandler(group, 2);
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(2);
+  InjectInitialIdleNotification(group);
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+
+  // Simulate ABR SDU change
+  group->SetCurrentActiveSdu({.sink = 100, .source = 0});
+  group->SetLastActiveSdu({.sink = 100, .source = 0});
+
+  // Stop stream
+  PrepareDisableHandler(group, 2);
+  PrepareReleaseHandler(group);
+  EXPECT_CALL(*mock_iso_manager_, RemoveCig(_, _)).Times(1);
+  StopStream_onMainloop(group);
+  InjectReleaseAndIdleStateForAGroup_andWait(group);
+
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
+
+  // Verify SDU is reset
+  EXPECT_EQ(group->GetCurrentActiveSdu().sink, 0);
+  EXPECT_EQ(group->GetCurrentActiveSdu().source, 0);
+  EXPECT_EQ(group->GetLastActiveSdu().sink, 0);
+  EXPECT_EQ(group->GetLastActiveSdu().source, 0);
+}
+
 class StateMachineIpuTest : public StateMachineTestBase {
 protected:
   void SetUp() override {

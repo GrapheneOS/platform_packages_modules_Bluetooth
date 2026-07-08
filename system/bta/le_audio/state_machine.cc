@@ -2392,6 +2392,8 @@ private:
 
         /* Last node is in releasing state*/
         group->SetState(AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
+        group->SetCurrentActiveSdu({.sink = 0, .source = 0});
+        group->SetLastActiveSdu({.sink = 0, .source = 0});
         group->PrintDebugState();
 
         /* If all CISes are disconnected, notify upper layer about IDLE state,
