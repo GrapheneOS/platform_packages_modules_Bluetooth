@@ -2219,7 +2219,16 @@ private:
             kLogStateMachineTag, leAudioDevice->group_id_, RawAddress::kEmpty,
             kLogCisCreateOp + "#CIS: " + std::to_string(conn_pairs.size()), extra_stream.str());
 
-    IsoManager::GetInstance()->EstablishCis({.conn_pairs = std::move(conn_pairs)});
+    uint8_t config_id = kDefaultConfigId;
+    if (group->IsIsoParameterUpdateSupported()) {
+      auto entry = ConfigIdManager::GetInstance()->AcquireConfigEntry(group);
+      if (entry && entry->config_id) {
+        config_id = *entry->config_id;
+      }
+    }
+
+    IsoManager::GetInstance()->EstablishCis(
+            {.config_id = config_id, .conn_pairs = std::move(conn_pairs)});
 
     return true;
   }
@@ -2264,7 +2273,16 @@ private:
       } while ((ase = leAudioDevice->GetNextActiveAse(ase)));
     } while ((leAudioDevice = group->GetNextActiveDevice(leAudioDevice)));
 
-    IsoManager::GetInstance()->EstablishCis({.conn_pairs = std::move(conn_pairs)});
+    uint8_t config_id = kDefaultConfigId;
+    if (group->IsIsoParameterUpdateSupported()) {
+      auto entry = ConfigIdManager::GetInstance()->AcquireConfigEntry(group);
+      if (entry && entry->config_id) {
+        config_id = *entry->config_id;
+      }
+    }
+
+    IsoManager::GetInstance()->EstablishCis(
+            {.config_id = config_id, .conn_pairs = std::move(conn_pairs)});
 
     return true;
   }
